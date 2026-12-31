@@ -23,7 +23,7 @@ local function is_harmless(tiff, directory_name, tag)
 	--: is(tiff, tiff_structure.Tiff); is(directory_name, String); is(tag, tiff_structure.TiffTag)
 	--: returns(Boolean)
 	if tag.byte_count <= MAX_UNCHECKED_BYTES then return true end
-	if exif_tags.get_tag_label(directory_name, tag.tag_number) == "Tag " .. tag.tag_number then return false end
+	if not exif_tags.is_known_tag(directory_name, tag.tag_number) then return false end
 	local text = exif_tags.is_text_tag(directory_name, tag) and exif_tags.format_tag_value(tiff, directory_name, tag)
 	return text and not text:find("[%z\1-\8\14-\31]") and not byte_functions.has_encoded_data(text) or false
 end

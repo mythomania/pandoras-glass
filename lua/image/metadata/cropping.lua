@@ -15,8 +15,9 @@ local xmp_metadata = require("image.metadata.xmp")
 local M = {}
 
 --: local Chunk = png_file.Chunk
--- kind: "exif", "xmp", "iptc" (as resources of Photoshop) or "text" (name: its keyword)
---: MetadataPart = { block_type = String, name = String, bytes = String }
+-- name: The keyword of a "text", otherwise empty. bytes: For "iptc", Photoshop image resources.
+--: MetadataPartType = OneOf("exif", "xmp", "iptc", "text")
+--: MetadataPart = { block_type = MetadataPartType, name = String, bytes = String }
 
 -- ImageMagick also writes EXIF values as separate texts.
 local STALE_TEXT_NAMES = { "^exif:Orientation$", "^exif:Pixel[XY]Dimension$", "^exif:Image[WL]%a+$", "^exif:SubjectArea$", "^date:", "^png:", "^tiff:Orientation$" }
@@ -25,6 +26,10 @@ local PICTURE_TEXT_NAMES = { "^exif:Thumbnail", "^exif:MakerNote$", "^Thumb::" }
 local MAX_UNREPORTED_BYTES = 1000
 -- The limit for the content of a JPEG segment after its identifier (T.81, B.1.1.4).
 local MAX_SEGMENT_DATA_BYTES = 65535 - 2 - 40
+
+-- What the message for the user calls the blocks that are never copied.
+local REMOVED_BLOCK_LABELS = { extended_xmp = "large XMP data", thumbnail = "thumbnail", other_images = "other images", content_credentials = "Content Credentials", photoshop_layers = "Photoshop layers", trailing_data = "data after the image" }
+--: is(REMOVED_BLOCK_LABELS, Map(String, String))
 
 local function matches_any_pattern(name, patterns)
 	--: is(name, String); is(patterns, List(String))
@@ -83,7 +88,7 @@ function M.filter_for_cropped_image(metadata, w, h, orientation)
 	--: is(report_removed, exif_edits.ReportRemovedContent)
 	local needs_orientation = orientation ~= nil and orientation ~= 1
 	local function add_part(block_type, name, part_bytes)
-		--: is(block_type, String); is(name, String); is(part_bytes, String)
+		--: is(block_type, MetadataPartType); is(name, String); is(part_bytes, String)
 		--: returns()
 		if orientation and #part_bytes > MAX_SEGMENT_DATA_BYTES then return report_removed("large metadata") end
 		if block_type == "exif" then needs_orientation = false end
@@ -105,10 +110,8 @@ function M.filter_for_cropped_image(metadata, w, h, orientation)
 			local worked, new = pcall(function() return exif_edits.crop_exif(block.bytes, metadata.found_metadata.format_name == "TIFF", w, h, orientation or 1, report_removed) end)
 			if not worked then error_message = new elseif new then add_part("exif", "", new) end
 		elseif block.block_type == "xmp" then
-			if block.name == "Extended XMP" then report_removed("large XMP data") else
-				local worked, new = pcall(function() return xmp_metadata.crop_xmp(block.bytes, w, h, report_removed) end)
-				if not worked then error_message = new elseif new then add_part("xmp", "", new) end
-			end
+			local worked, new = pcall(function() return xmp_metadata.crop_xmp(block.bytes, w, h, report_removed) end)
+			if not worked then error_message = new elseif new then add_part("xmp", "", new) end
 		elseif block.block_type == "iptc" then
 			local worked, new = pcall(function() return iptc.remove_pictures(block.bytes, report_removed) end)
 			if not worked then error_message = new
@@ -117,14 +120,12 @@ function M.filter_for_cropped_image(metadata, w, h, orientation)
 			end
 		elseif block.block_type == "text" then add_text(block.name, block.bytes)
 		elseif block.block_type == "other" then
-			if block.name:find("^Thumbnail") then report_removed("thumbnail") elseif block.name:find("MPF", 1, true) then report_removed("other images")
-			elseif block.name:find("C2PA", 1, true) then report_removed("Content Credentials") elseif block.name == "Photoshop layers" then report_removed("Photoshop layers")
-			elseif block.name:find("^Data after") then report_removed("data after the image") elseif block.byte_count > MAX_UNREPORTED_BYTES then report_removed("unknown data") end
-		end
+			if block.byte_count > MAX_UNREPORTED_BYTES then report_removed("unknown data") end
+		elseif REMOVED_BLOCK_LABELS[block.block_type] then report_removed(REMOVED_BLOCK_LABELS[block.block_type] or "") end
 		if error_message then damaged_names[#damaged_names + 1] = block.name end
 	end
 	-- Report unreadable parts, because they aren't copied.
-	for _, problem in ipairs(metadata.container and metadata.found_metadata.problems or {}) do if problem.part_name ~= "Color profile" and problem.part_name ~= "Metadata in the pixels" and #damaged_names == 0 then damaged_names[1] = "damaged metadata" end end
+	for _, problem in ipairs(metadata.container and metadata.found_metadata.problems or {}) do if problem.problem_source == "metadata" and #damaged_names == 0 then damaged_names[1] = "damaged metadata" end end
 	-- Cropping destroys metadata hidden in the pixels, so it's written as text.
 	local pixel_metadata = metadata.pixel_metadata
 	if pixel_metadata then

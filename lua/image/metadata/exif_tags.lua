@@ -133,6 +133,12 @@ local function find_tag_description(directory_name, tag_number)
 	return IMAGE_TAGS[tag_number] or EXIF_TAGS[tag_number]
 end
 
+function M.is_known_tag(directory_name, tag_number)
+	--: is(directory_name, String); is(tag_number, Number)
+	--: returns(Boolean)
+	return find_tag_description(directory_name, tag_number) ~= nil
+end
+
 -- get_tag_label(directory_name, tag_number): Returns the name of a tag, or "Tag 37510" if it's unknown.
 function M.get_tag_label(directory_name, tag_number)
 	--: is(directory_name, String); is(tag_number, Number)

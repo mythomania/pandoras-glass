@@ -4931,3 +4931,4 @@ lua/image/metadata/in_webp.lua WebpContainer: read_metadata remove_metadata
 lua/image/metadata/remove_metadata.lua ImageWithoutMetadata: bytes is_png
 lua/image/image_reader.lua ImageReader: open_image read_image
 lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg
+lua/image/metadata/ai_generator_metadata.lua GeneratorMetadata: entries model_name

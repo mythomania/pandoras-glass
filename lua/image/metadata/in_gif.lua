@@ -81,10 +81,10 @@ function M.read_metadata(s, found_metadata)
 			local application_id = s:sub(part.data_position + 1, part.data_position + 11)
 			if application_id == "XMP DataXMP" then metadata_blocks.add_block(found_metadata, "xmp", "XMP", s:sub(part.data_position + 12, part.end_position - XMP_TRAILER_BYTES))
 			elseif application_id == "ICCRGBG1012" then metadata_blocks.add_block(found_metadata, "icc", "Color profile", join_blocks(s, part.data_position + 12))
-			elseif not KEPT_APPLICATION_IDS[application_id] then metadata_blocks.add_block(found_metadata, "other", "Extension " .. byte_functions.utf8_from_utf8_or_latin1((application_id:gsub("%c", "?"))), s:sub(part.data_position, part.end_position)) end
+			elseif not KEPT_APPLICATION_IDS[application_id] then metadata_blocks.add_block(found_metadata, application_id:sub(1, 4) == "C2PA" and "content_credentials" or "other", "Extension " .. byte_functions.utf8_from_utf8_or_latin1((application_id:gsub("%c", "?"))), s:sub(part.data_position, part.end_position)) end
 		end
 	end
-	if end_position <= #s then metadata_blocks.add_block(found_metadata, "other", "Data after the image", s:sub(end_position)) end
+	if end_position <= #s then metadata_blocks.add_block(found_metadata, "trailing_data", "Data after the image", s:sub(end_position)) end
 end
 
 function M.remove_metadata(s)

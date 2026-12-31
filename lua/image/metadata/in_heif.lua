@@ -122,7 +122,7 @@ function M.read_metadata(s, found_metadata)
 	local boxes = read_boxes(s, 1, #s)
 	local meta_box = find_box(boxes, "meta")
 	for _, box in ipairs(boxes) do
-		if box.box_type == "uuid" and s:sub(box.content_position, box.content_position + 15) == C2PA_BOX_UUID then metadata_blocks.add_block(found_metadata, "other", "Content Credentials (C2PA)", s:sub(box.content_position, box.end_position))
+		if box.box_type == "uuid" and s:sub(box.content_position, box.content_position + 15) == C2PA_BOX_UUID then metadata_blocks.add_block(found_metadata, "content_credentials", "Content Credentials (C2PA)", s:sub(box.content_position, box.end_position))
 		elseif is_foreign_box(box) then metadata_blocks.add_block(found_metadata, "other", "Box " .. byte_functions.utf8_from_utf8_or_latin1(box.box_type), s:sub(box.content_position, box.end_position)) end
 	end
 	if not meta_box then return end

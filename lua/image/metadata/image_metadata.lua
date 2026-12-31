@@ -89,12 +89,12 @@ function M.create_metadata_reader(o)
 		if not open or not found_metadata.is_lossless or (found_metadata.bits_per_channel or 8) > 8 then return finish(nil) end
 		open({ bytes = s }, function(picture, error_message)
 			if not picture then
-				metadata_blocks.add_problem(found_metadata, "Metadata in the pixels", error_message or "the image can't be decoded")
+				metadata_blocks.add_pixel_problem(found_metadata, error_message or "the image can't be decoded")
 				return finish(nil)
 			end
 			stealth_pnginfo.read_pixel_metadata(picture, inflate, function(pixel_metadata, read_error)
 				picture:close()
-				if read_error then metadata_blocks.add_problem(found_metadata, "Metadata in the pixels", read_error) end
+				if read_error then metadata_blocks.add_pixel_problem(found_metadata, read_error) end
 				finish(pixel_metadata)
 			end)
 		end)

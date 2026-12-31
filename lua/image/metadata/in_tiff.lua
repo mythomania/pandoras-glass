@@ -36,7 +36,7 @@ function M.read_metadata(s, found_metadata)
 				if tag_number == XMP then metadata_blocks.add_block(found_metadata, "xmp", "XMP", byte_functions.read_byte_range(s, tag.value_position, tag.byte_count))
 				elseif tag_number == IPTC then metadata_blocks.add_block(found_metadata, "iptc", "IPTC", byte_functions.read_byte_range(s, tag.value_position, tag.byte_count))
 				elseif tag_number == PHOTOSHOP then metadata_blocks.add_photoshop_resources(found_metadata, byte_functions.read_byte_range(s, tag.value_position, tag.byte_count))
-				elseif tag_number == PHOTOSHOP_LAYERS then metadata_blocks.add_block(found_metadata, "other", "Photoshop layers", byte_functions.read_byte_range(s, tag.value_position, tag.byte_count))
+				elseif tag_number == PHOTOSHOP_LAYERS then metadata_blocks.add_block(found_metadata, "photoshop_layers", "Photoshop layers", byte_functions.read_byte_range(s, tag.value_position, tag.byte_count))
 				elseif tag_number == COLOR_PROFILE and directory.name == "Image" then metadata_blocks.add_block(found_metadata, "icc", "Color profile", byte_functions.read_byte_range(s, tag.value_position, tag.byte_count)) end
 			end)
 		end

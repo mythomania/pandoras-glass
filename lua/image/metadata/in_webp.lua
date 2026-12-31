@@ -59,10 +59,10 @@ function M.create_webp_container(read_png_chunks)
 				elseif chunk_type == "PNGC" then
 					local png_chunk_bytes = read_byte_range(s, data_position, chunk.byte_count)
 					read_png_chunks(found_metadata, png_chunk_bytes, (in_png.list_chunks(png_chunk_bytes, 1, function(error_message) metadata_blocks.add_problem(found_metadata, "PNGC", error_message) end)))
-				elseif not IMAGE_CHUNK_TYPES[chunk_type] then metadata_blocks.add_block(found_metadata, "other", "Chunk " .. byte_functions.utf8_from_utf8_or_latin1(chunk_type), read_byte_range(s, data_position, chunk.byte_count)) end
+				elseif not IMAGE_CHUNK_TYPES[chunk_type] then metadata_blocks.add_block(found_metadata, chunk_type == "C2PA" and "content_credentials" or "other", "Chunk " .. byte_functions.utf8_from_utf8_or_latin1(chunk_type), read_byte_range(s, data_position, chunk.byte_count)) end
 			end)
 		end
-		if end_position <= #s then metadata_blocks.add_block(found_metadata, "other", "Data after the image", s:sub(end_position)) end
+		if end_position <= #s then metadata_blocks.add_block(found_metadata, "trailing_data", "Data after the image", s:sub(end_position)) end
 	end, remove_metadata = function(s, orientation)
 		--: is(s, String); is(orientation, Number)
 		local parts = {} --: is(parts, List(String))

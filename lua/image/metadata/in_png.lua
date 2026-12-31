@@ -15,7 +15,7 @@ local XMP_KEYWORD = "XML:com.adobe.xmp"
 -- The chunks that affect how the image is displayed: pixels, transparency, animation, colors and pixel density.
 local COLOR_CHUNK_TYPES = { gAMA = true, cHRM = true, sRGB = true, iCCP = true, cICP = true, mDCV = true, cLLI = true } --: is(COLOR_CHUNK_TYPES, Set(String))
 local IMAGE_CHUNK_TYPES = { IHDR = true, PLTE = true, IDAT = true, IEND = true, tRNS = true, bKGD = true, sBIT = true, hIST = true, pHYs = true, acTL = true, fcTL = true, fdAT = true } --: is(IMAGE_CHUNK_TYPES, Set(String))
-local CHUNK_NAMES = { tIME = "Modification time", caBX = "Content Credentials (C2PA)", sPLT = "Suggested palette", vpAg = "Virtual page", oFFs = "Offset" } --: is(CHUNK_NAMES, Map(String, String))
+local CHUNK_NAMES = { tIME = "Modification time", sPLT = "Suggested palette", vpAg = "Virtual page", oFFs = "Offset" } --: is(CHUNK_NAMES, Map(String, String))
 
 -- list_chunks(s, position, on_error): Returns the chunks from this position up to IEND. If a chunk is truncated, calls
 -- on_error(error_message) and returns the chunks before it. Raises an error if on_error is nil.
@@ -78,6 +78,7 @@ function M.create_png_container(inflate)
 					local compressed_profile = data:match("^%Z*%z%z(.*)$")
 					if not compressed_profile then error("it isn't written as expected", 0) end
 					metadata_blocks.add_block(found_metadata, "icc", "Color profile", inflate(compressed_profile, metadata_blocks.MAX_TEXT_BYTES))
+				elseif chunk_type == "caBX" then metadata_blocks.add_block(found_metadata, "content_credentials", "Content Credentials (C2PA)", data)
 				else metadata_blocks.add_block(found_metadata, "other", CHUNK_NAMES[chunk_type] or "Chunk " .. byte_functions.utf8_from_utf8_or_latin1(chunk_type), data) end
 			end)
 		end
@@ -89,7 +90,7 @@ function M.create_png_container(inflate)
 		for _, chunk in ipairs(chunks) do if chunk.chunk_type == "acTL" then found_metadata.is_animated = true end end
 		read_chunks(found_metadata, s, chunks)
 		local last_chunk = chunks[#chunks]
-		if end_position <= #s and last_chunk and last_chunk.chunk_type == "IEND" then metadata_blocks.add_block(found_metadata, "other", "Data after the image", s:sub(end_position)) end
+		if end_position <= #s and last_chunk and last_chunk.chunk_type == "IEND" then metadata_blocks.add_block(found_metadata, "trailing_data", "Data after the image", s:sub(end_position)) end
 	end, remove_metadata = function(s, orientation, create_png_chunk)
 		--: is(s, String); is(orientation, Number); is(create_png_chunk, Function({ String, String }, { String }))
 		local parts = { M.SIGNATURE } --: is(parts, List(String))

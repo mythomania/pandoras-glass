@@ -9,7 +9,18 @@ local M = {}
 --: local Json = json.Json
 --: local Entry = metadata_entries.MetadataEntry
 --: TextFields = Map(String, String)
---: GeneratorProgram = { label = String, read = Function({ TextFields, Set(String) }, { Optional(List(Entry)) }) }
+-- entries: For the user. prompts: The positive prompts, without empty ones: first that of the whole image, then those of the characters.
+--: GeneratorMetadata = { entries = List(Entry), prompts = List(String), model_name = Optional(String) }
+--: GeneratorProgram = { label = String, read = Function({ TextFields, Set(String) }, { Optional(GeneratorMetadata) }) }
+
+-- Adds the entry for a positive prompt, and the prompt itself, unless it's empty.
+local function add_prompt(prompts, entries, prompt)
+	--: is(prompts, List(String)); is(entries, List(Entry)); is(prompt, Optional(String))
+	--: returns()
+	if not prompt or prompt == "" then return end
+	metadata_entries.add_text(entries, "Prompt", prompt)
+	prompts[#prompts + 1] = prompt
+end
 
 local function get_object_fields(value)
 	--: is(value, Optional(Json))
@@ -66,13 +77,13 @@ end
 
 local function read_webui(fields, shown_names)
 	--: is(fields, TextFields); is(shown_names, Set(String))
-	--: returns(Optional(List(Entry)))
+	--: returns(Optional(GeneratorMetadata))
 	local parameters = fields.parameters
 	if not parameters then return nil end
 	shown_names.parameters = true
 	-- Some programs write JSON in this field.
 	local json_text = parameters:find("^%s*{") and metadata_entries.json_from_text(parameters)
-	if json_text then return { metadata_entries.create_json_entry("Settings", json_text) } end
+	if json_text then return { entries = { metadata_entries.create_json_entry("Settings", json_text) }, prompts = {}, model_name = nil } end
 	local prompts, settings_line = parameters:match("^(.*)\n([^\n]*Steps: [^\n]*)%s*$")
 	if not prompts or not settings_line then
 		prompts, settings_line = "", parameters
@@ -82,12 +93,12 @@ local function read_webui(fields, shown_names)
 	if not settings and settings_line ~= "" then prompts = prompts == "" and settings_line or prompts .. "\n" .. settings_line end
 	local prompts_after_line_break = "\n" .. prompts
 	local negative_position, negative_text_position = prompts_after_line_break:find("\nNegative prompt:%s*")
-	local entries = {} --: is(entries, List(Entry))
-	metadata_entries.add_text(entries, "Prompt", (prompts_after_line_break:sub(2, (negative_position or #prompts_after_line_break + 1) - 1):gsub("%s+$", "")))
+	local entries, positive_prompts = {}, {} --: is(entries, List(Entry)); is(positive_prompts, List(String))
+	add_prompt(positive_prompts, entries, (prompts_after_line_break:sub(2, (negative_position or #prompts_after_line_break + 1) - 1):gsub("%s+$", "")))
 	if negative_text_position then metadata_entries.add_text(entries, "Negative prompt", (prompts_after_line_break:sub(negative_text_position + 1):gsub("%s+$", ""))) end
 	if settings then entries[#entries + 1] = metadata_entries.create_group_entry("Settings", settings) end
 	metadata_entries.add_text(entries, "Original text", parameters)
-	return entries
+	return { entries = entries, prompts = positive_prompts, model_name = settings and metadata_entries.find_text(settings, "Model") or nil }
 end
 
 -- NovelAI --------------------------------------------------------------------------------------------------------------
@@ -96,7 +107,7 @@ local NOVELAI_SETTINGS = { { "seed", "Seed" }, { "steps", "Steps" }, { "scale", 
 
 local function read_novelai(fields, shown_names)
 	--: is(fields, TextFields); is(shown_names, Set(String))
-	--: returns(Optional(List(Entry)))
+	--: returns(Optional(GeneratorMetadata))
 	local comment = fields.Comment
 	if fields.Software ~= "NovelAI" or not comment then return nil end
 	local parsed_comment, error_message = json.parse(metadata_entries.quote_long_integers(comment))
@@ -111,14 +122,14 @@ local function read_novelai(fields, shown_names)
 	end
 	local positive, positive_characters = get_captions("v4_prompt")
 	local negative, negative_characters = get_captions("v4_negative_prompt")
-	local entries, settings = {}, {} --: is(entries, List(Entry)); is(settings, List(Entry))
-	metadata_entries.add_text(entries, "Prompt", positive or get_string(parameters.prompt) or fields.Description)
+	local entries, settings, prompts = {}, {}, {} --: is(entries, List(Entry)); is(settings, List(Entry)); is(prompts, List(String))
+	add_prompt(prompts, entries, positive or get_string(parameters.prompt) or fields.Description)
 	metadata_entries.add_text(entries, "Negative prompt", negative or get_string(parameters.uc))
 	-- The two lists have the same order.
 	for i, character_json in ipairs(positive_characters) do
 		local character_entries, positive_character = {}, get_object_fields(character_json) --: is(character_entries, List(Entry))
 		local negative_character = get_object_fields(negative_characters[i])
-		metadata_entries.add_text(character_entries, "Prompt", positive_character and get_string(positive_character.char_caption))
+		add_prompt(prompts, character_entries, positive_character and get_string(positive_character.char_caption))
 		metadata_entries.add_text(character_entries, "Negative prompt", negative_character and get_string(negative_character.char_caption))
 		local center = get_object_fields(get_list_items(positive_character and positive_character.centers)[1])
 		local x, y = text_from_json_value(center and center.x), text_from_json_value(center and center.y)
@@ -133,7 +144,7 @@ local function read_novelai(fields, shown_names)
 	entries[#entries + 1] = metadata_entries.create_group_entry("Settings", settings)
 	entries[#entries + 1] = metadata_entries.create_json_entry("All settings", comment)
 	for _, name in ipairs({ "Software", "Comment", "Description", "Source", "Generation time" }) do shown_names[name] = true end
-	return entries
+	return { entries = entries, prompts = prompts, model_name = fields.Source }
 end
 
 -- ComfyUI --------------------------------------------------------------------------------------------------------------
@@ -209,7 +220,7 @@ local SAMPLING_INPUTS = { { "seed", "Seed" }, { "noise_seed", "Seed" }, { "steps
 
 local function read_comfyui(fields, shown_names)
 	--: is(fields, TextFields); is(shown_names, Set(String))
-	--: returns(Optional(List(Entry)))
+	--: returns(Optional(GeneratorMetadata))
 	local prompt, workflow = fields.prompt, fields.workflow
 	local prompt_json, workflow_json = prompt and metadata_entries.json_from_text(prompt) or nil, workflow and metadata_entries.json_from_text(workflow) or nil
 	local nodes, graph = get_object_fields(prompt_json and (json.parse(metadata_entries.quote_long_integers(prompt_json)))), get_object_fields(workflow_json and (json.parse(workflow_json)))
@@ -217,7 +228,7 @@ local function read_comfyui(fields, shown_names)
 	local has_nodes = false
 	for id in pairs(nodes or {}) do has_nodes = has_nodes or nodes ~= nil and get_node(nodes, id) ~= nil end
 	if not has_nodes and not graph then return nil end
-	local entries, settings, ids = {}, {}, {} --: is(entries, List(Entry)); is(settings, List(Entry)); is(ids, List(String))
+	local entries, settings, ids, prompts = {}, {}, {}, {} --: is(entries, List(Entry)); is(settings, List(Entry)); is(ids, List(String)); is(prompts, List(String))
 	for id in pairs(nodes or {}) do ids[#ids + 1] = id end
 	table.sort(ids, function(a, b) return (tonumber(a) or math.huge) < (tonumber(b) or math.huge) or tonumber(a) == tonumber(b) and a < b end)
 	local positive, negative = nil, nil --: is(positive, Optional(String)); is(negative, Optional(String))
@@ -248,12 +259,12 @@ local function read_comfyui(fields, shown_names)
 		positive = positive or find_prompt_in_graph(graph, "positive")
 		negative = negative or find_prompt_in_graph(graph, "negative")
 	end
-	metadata_entries.add_text(entries, "Prompt", positive)
+	add_prompt(prompts, entries, positive)
 	metadata_entries.add_text(entries, "Negative prompt", negative)
 	if #settings > 0 then entries[#entries + 1] = metadata_entries.create_group_entry("Settings", settings) end
 	if prompt_json then entries[#entries + 1], shown_names.prompt = metadata_entries.create_json_entry("Nodes that were run", prompt_json), true end
 	if workflow_json then entries[#entries + 1], shown_names.workflow = metadata_entries.create_json_entry("Workflow", workflow_json), true end
-	return entries
+	return { entries = entries, prompts = prompts, model_name = metadata_entries.find_text(settings, "Model") }
 end
 
 -- The first one that recognizes the fields is used. NovelAI's fields have common names, and are recognized by the field "Software".
@@ -263,16 +274,16 @@ local programs = {
 	{ label = "ComfyUI", read = read_comfyui },
 } --: is(programs, List(GeneratorProgram))
 
--- read_generator_metadata(fields, shown_names): Returns the entries to show, or nil if no known program writes such fields. Adds the names
+-- read_generator_metadata(fields, shown_names): Returns nil if no known program writes such fields. Adds the names
 -- of the fields that the entries include to shown_names.
 function M.read_generator_metadata(fields, shown_names)
 	--: is(fields, TextFields); is(shown_names, Set(String))
-	--: returns(Optional(List(Entry)))
+	--: returns(Optional(GeneratorMetadata))
 	for _, program in ipairs(programs) do
-		local entries = program.read(fields, shown_names)
-		if entries then
-			table.insert(entries, 1, metadata_entries.create_text_entry("Program", program.label))
-			return entries
+		local generator_metadata = program.read(fields, shown_names)
+		if generator_metadata then
+			table.insert(generator_metadata.entries, 1, metadata_entries.create_text_entry("Program", program.label))
+			return generator_metadata
 		end
 	end
 	return nil
@@ -296,7 +307,7 @@ end
 local CARD_FIELDS = { { "name", "Name" }, { "nickname", "Nickname" }, { "description", "Description" }, { "personality", "Personality" }, { "scenario", "Scenario" }, { "first_mes", "First message" }, { "alternate_greetings", "Alternate greetings" }, { "mes_example", "Example messages" }, { "system_prompt", "System prompt" }, { "post_history_instructions", "Post-history instructions" },
 	{ "creator", "Creator" }, { "creator_notes", "Creator's notes" }, { "character_version", "Character version" }, { "tags", "Tags" }, { "character_book", "Lorebook" }, { "extensions", "Extensions" } }
 
--- content: what the text stands for in Base64
+-- entries_from_character_card(card_json): Returns the entries for the user. Raises an error if the JSON is invalid.
 function M.entries_from_character_card(card_json)
 	--: is(card_json, String)
 	--: returns(List(Entry))

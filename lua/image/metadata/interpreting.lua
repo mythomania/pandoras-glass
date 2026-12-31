@@ -54,15 +54,11 @@ local function add_search_text(interpretation, name, text)
 	if #text > MAX_SEARCH_TEXT_BYTES then text = text:sub(1, MAX_SEARCH_TEXT_BYTES):gsub("[\192-\255]?[\128-\191]*$", "") end
 	interpretation.properties[#interpretation.properties + 1] = { discriminator = "text", name = name, text = text }
 end
-local function add_prompt_search_texts(interpretation, entries)
-	--: is(interpretation, MetadataInterpretation); is(entries, List(Entry))
+local function add_generator_search_texts(interpretation, generator_metadata)
+	--: is(interpretation, MetadataInterpretation); is(generator_metadata, ai_generator_metadata.GeneratorMetadata)
 	--: returns()
-	add_search_text(interpretation, "prompt", metadata_entries.find_text(entries, "Prompt"))
-	for _, entry in ipairs(entries) do
-		local child_entries = entry.child_entries or {} --: is(child_entries, List(Entry))
-		if entry.name:find("^Character %d") then add_search_text(interpretation, "prompt", metadata_entries.find_text(child_entries, "Prompt")) end
-		if entry.name == "Settings" then add_search_text(interpretation, "model", metadata_entries.find_text(child_entries, "Model")) end
-	end
+	for _, prompt in ipairs(generator_metadata.prompts) do add_search_text(interpretation, "prompt", prompt) end
+	add_search_text(interpretation, "model", generator_metadata.model_name)
 end
 
 local function format_byte_count(byte_count)
@@ -70,13 +66,6 @@ local function format_byte_count(byte_count)
 	--: returns(String)
 	if byte_count < 1000 then return byte_count .. (byte_count == 1 and " byte" or " bytes") end
 	return byte_count < 1e6 and ("%.1f kB"):format(byte_count / 1e3) or ("%.1f MB"):format(byte_count / 1e6)
-end
-
-local function has_prompt(entries)
-	--: is(entries, List(Entry))
-	--: returns(Boolean)
-	for _, entry in ipairs(entries) do if entry.name == "Prompt" then return true end end
-	return false
 end
 
 local function add_generator_section(interpretation)
@@ -101,12 +90,12 @@ local function add_generator_section(interpretation)
 			end
 		end
 	end
-	local entries = ai_generator_metadata.read_generator_metadata(fields, interpretation.shown_names)
-	if not entries then return end
+	local generator_metadata = ai_generator_metadata.read_generator_metadata(fields, interpretation.shown_names)
+	if not generator_metadata then return end
 	if comment_tag then interpretation.shown_tags[comment_tag] = true end
-	add_section(interpretation, "Image generation", entries)
-	add_prompt_search_texts(interpretation, entries)
-	add_content_label(interpretation, has_prompt(entries) and "prompt" or "image generation settings")
+	add_section(interpretation, "Image generation", generator_metadata.entries)
+	add_generator_search_texts(interpretation, generator_metadata)
+	add_content_label(interpretation, #generator_metadata.prompts > 0 and "prompt" or "image generation settings")
 end
 
 local function add_pixel_metadata_section(interpretation)
@@ -116,7 +105,8 @@ local function add_pixel_metadata_section(interpretation)
 	if not pixel_metadata then return end
 	local fields = ai_generator_metadata.fields_from_text(pixel_metadata.text)
 	local shown_names = {} --: is(shown_names, Set(String))
-	local entries = fields and ai_generator_metadata.read_generator_metadata(fields, shown_names) or {} --: is(entries, List(Entry))
+	local generator_metadata = fields and ai_generator_metadata.read_generator_metadata(fields, shown_names) or nil
+	local entries = generator_metadata and generator_metadata.entries or {} --: is(entries, List(Entry))
 	if fields then
 		local names = {} --: is(names, List(String))
 		for name in pairs(fields) do if not shown_names[name] then names[#names + 1] = name end end
@@ -124,7 +114,7 @@ local function add_pixel_metadata_section(interpretation)
 		for _, name in ipairs(names) do entries[#entries + 1] = metadata_entries.create_entry_from_text(name, fields[name] or "") end
 	else metadata_entries.add_text(entries, "Text", pixel_metadata.text) end
 	add_section(interpretation, "Hidden in the pixels", entries)
-	add_prompt_search_texts(interpretation, entries)
+	if generator_metadata then add_generator_search_texts(interpretation, generator_metadata) end
 	add_content_label(interpretation, "metadata hidden in the pixels")
 end
 
@@ -278,6 +268,8 @@ local function add_exif_section(interpretation)
 	end
 end
 
+local CONTENT_LABELS_BY_BLOCK_TYPE = { thumbnail = "thumbnail", content_credentials = "Content Credentials", trailing_data = "data after the image" } --: is(CONTENT_LABELS_BY_BLOCK_TYPE, Map(String, String))
+
 local function add_other_sections(interpretation)
 	--: is(interpretation, MetadataInterpretation)
 	--: returns()
@@ -285,15 +277,16 @@ local function add_other_sections(interpretation)
 	for _, iptc_fields in ipairs(interpretation.iptc_blocks) do add_section(interpretation, "IPTC", iptc.list_entries(iptc_fields)) end
 	local texts, other_entries = {}, {} --: is(texts, List(Entry)); is(other_entries, List(Entry))
 	for _, block in ipairs(interpretation.found_metadata.blocks) do
-		if block.block_type == "xmp" then add_content_label(interpretation, "XMP")
+		if block.block_type == "xmp" or block.block_type == "extended_xmp" then add_content_label(interpretation, "XMP")
 		elseif block.block_type == "iptc" then add_content_label(interpretation, "IPTC")
 		elseif block.block_type == "icc" then add_section(interpretation, "Color profile", { metadata_entries.create_text_entry("Name", icc.find_profile_name(block.bytes) or "Unknown"), metadata_entries.create_text_entry("Size", format_byte_count(block.byte_count)) })
-		elseif block.block_type == "other" then
-			other_entries[#other_entries + 1] = metadata_entries.create_text_entry(block.name, format_byte_count(block.byte_count))
-			add_content_label(interpretation, block.name:find("^Thumbnail") and "thumbnail" or block.name:find("C2PA", 1, true) and "Content Credentials" or block.name:find("^Data after") and "data after the image" or "other data")
-		elseif block.block_type == "text" and not interpretation.shown_names[block.name] then
+		elseif block.block_type == "text" then
+			if interpretation.shown_names[block.name] then continue end
 			texts[#texts + 1] = metadata_entries.create_entry_from_text(block.name, block.bytes)
 			add_content_label(interpretation, block.name == "Comment" and "comment" or "text")
+		elseif block.block_type ~= "exif" then
+			other_entries[#other_entries + 1] = metadata_entries.create_text_entry(block.name, format_byte_count(block.byte_count))
+			add_content_label(interpretation, CONTENT_LABELS_BY_BLOCK_TYPE[block.block_type] or "other data")
 		end
 	end
 	add_section(interpretation, "Text", texts)
@@ -322,7 +315,7 @@ function M.interpret(found_metadata, pixel_metadata, file_size)
 				interpretation.tiff_blocks[#interpretation.tiff_blocks + 1] = tiff
 				for _, problem in ipairs(tiff.structure_errors) do metadata_blocks.add_problem(found_metadata, block.name, problem) end
 			end)
-		elseif block.block_type == "xmp" then metadata_blocks.attempt_part(found_metadata, block.name, function() interpretation.xmp_blocks[#interpretation.xmp_blocks + 1] = xmp_metadata.parse_xmp(block.bytes) end)
+		elseif block.block_type == "xmp" or block.block_type == "extended_xmp" then metadata_blocks.attempt_part(found_metadata, block.name, function() interpretation.xmp_blocks[#interpretation.xmp_blocks + 1] = xmp_metadata.parse_xmp(block.bytes) end)
 		elseif block.block_type == "iptc" then metadata_blocks.attempt_part(found_metadata, block.name, function() interpretation.iptc_blocks[#interpretation.iptc_blocks + 1] = iptc.parse_iptc(block.bytes) end) end
 	end
 	for _, reader in ipairs(section_readers) do metadata_blocks.attempt_part(found_metadata, reader.section_name, function() reader.add_section(interpretation) end) end

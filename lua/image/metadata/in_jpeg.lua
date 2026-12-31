@@ -66,15 +66,15 @@ function M.is_frame_marker(marker)
 	return marker >= 0xC0 and marker <= 0xCF and marker ~= 0xC4 and marker ~= 0xC8 and marker ~= 0xCC
 end
 
-local function get_segment_label(marker, data)
+local function identify_segment(marker, data)
 	--: is(marker, Number); is(data, String)
-	--: returns(String)
+	--: returns(metadata_blocks.MetadataBlockType, String)
 	local segment_name = "APP" .. marker - APP0
-	if data:sub(1, 4) == "MPF\0" then return "Other images (MPF)" end
-	if data:sub(1, 5) == "JFXX\0" then return "Thumbnail (JFIF)" end
-	if marker == 0xEB and data:sub(1, 2) == "JP" then return "Content Credentials (C2PA)" end
+	if data:sub(1, 4) == "MPF\0" then return "other_images", "Other images (MPF)" end
+	if data:sub(1, 5) == "JFXX\0" then return "thumbnail", "Thumbnail (JFIF)" end
+	if marker == 0xEB and data:sub(1, 2) == "JP" then return "content_credentials", "Content Credentials (C2PA)" end
 	local identifier = data:match("^([%w%p ]+)%z")
-	return identifier and #identifier < 60 and segment_name .. " (" .. identifier .. ")" or segment_name
+	return "other", identifier and #identifier < 60 and segment_name .. " (" .. identifier .. ")" or segment_name
 end
 
 function M.read_metadata(s, found_metadata)
@@ -93,7 +93,7 @@ function M.read_metadata(s, found_metadata)
 		metadata_blocks.attempt_part(found_metadata, "Segment at " .. segment.marker_position - 1, function()
 			if marker == COM then metadata_blocks.add_block(found_metadata, "text", "Comment", byte_functions.utf8_from_utf8_or_latin1((data:gsub("%z+$", ""))))
 			elseif marker == APP0 and data:sub(1, 5) == "JFIF\0" then
-				if #data > 14 then metadata_blocks.add_block(found_metadata, "other", "Thumbnail (JFIF)", data:sub(15)) end
+				if #data > 14 then metadata_blocks.add_block(found_metadata, "thumbnail", "Thumbnail (JFIF)", data:sub(15)) end
 			elseif marker == 0xE1 and data:sub(1, #EXIF) == EXIF then metadata_blocks.add_block(found_metadata, "exif", "EXIF", data:sub(#EXIF + 2))
 			elseif marker == 0xE1 and data:sub(1, #XMP) == XMP then metadata_blocks.add_block(found_metadata, "xmp", "XMP", data:sub(#XMP + 1))
 			elseif marker == 0xE1 and data:sub(1, #EXTENDED_XMP) == EXTENDED_XMP then
@@ -105,7 +105,10 @@ function M.read_metadata(s, found_metadata)
 			elseif marker == 0xE2 and data:sub(1, #ICC) == ICC then profile_parts[read_unsigned_integer(data, #ICC + 1, 1, false)] = data:sub(#ICC + 3)
 			elseif marker == 0xED and data:sub(1, #PHOTOSHOP) == PHOTOSHOP then resource_parts[#resource_parts + 1] = data:sub(#PHOTOSHOP + 1)
 			elseif marker == 0xEE and data:sub(1, 5) == "Adobe" then return
-			else metadata_blocks.add_block(found_metadata, "other", get_segment_label(marker, data), data) end
+			else
+				local block_type, name = identify_segment(marker, data)
+				metadata_blocks.add_block(found_metadata, block_type, name, data)
+			end
 		end)
 	end
 	for id, parts in pairs(extended_xmp_parts) do
@@ -119,13 +122,13 @@ function M.read_metadata(s, found_metadata)
 				next_position = next_position + #part.replacement_bytes
 			end
 			if next_position ~= size + 1 then error("a part is missing", 0) end
-			metadata_blocks.add_block(found_metadata, "xmp", "Extended XMP", table.concat(xmp_parts))
+			metadata_blocks.add_block(found_metadata, "extended_xmp", "Extended XMP", table.concat(xmp_parts))
 		end)
 	end
-	if next(profile_parts) then metadata_blocks.attempt_part(found_metadata, "Color profile", function() metadata_blocks.add_block(found_metadata, "icc", "Color profile", table.concat(profile_parts)) end) end
+	if next(profile_parts) then metadata_blocks.attempt_color_profile(found_metadata, function() return table.concat(profile_parts) end) end
 	-- Resources can be spread over several segments.
 	if #resource_parts > 0 then metadata_blocks.attempt_part(found_metadata, "Photoshop resources", function() metadata_blocks.add_photoshop_resources(found_metadata, table.concat(resource_parts)) end) end
-	if end_position <= #s then metadata_blocks.add_block(found_metadata, "other", "Data after the image", s:sub(end_position)) end
+	if end_position <= #s then metadata_blocks.add_block(found_metadata, "trailing_data", "Data after the image", s:sub(end_position)) end
 end
 
 function M.remove_metadata(s, orientation)
