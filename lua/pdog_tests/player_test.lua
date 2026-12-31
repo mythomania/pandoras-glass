@@ -68,7 +68,7 @@ end
 
 -- Which picture it is, as in lua/pdog_tests/film_test.lua.
 local function which(shown)
-	return shown and math.floor(shown.px:get(math.floor(shown.h / 2) * shown.w + math.floor(shown.w / 2)) % 256 * 219 / 255 / 4 + 0.5)
+	return shown and math.floor(shown.pixels:get(math.floor(shown.height / 2) * shown.width + math.floor(shown.width / 2)) % 256 * 219 / 255 / 4 + 0.5)
 end
 -- Waits until picture n is the one that's seen.
 local function see(player, n)
@@ -123,7 +123,7 @@ end
 T.lines_that_are_pictures_follow_too = function()
 	-- lua/pdog_tests/film_test.lua describes drawn.mkv: number n is 40 + n wide, and in the first subtitles it begins at 2n.
 	local player, film = open("drawn.mkv", { text = 1, start_seconds = 4.1 })
-	local function wide() local line = player:lines()[1] return line and line.pictures[1].w end
+	local function wide() local line = player:lines()[1] return line and line.pictures[1].width end
 	wait_for(function() return wide() == 42 end, "the third picture")
 	eq(player:lines(), player:lines())
 	player:seek(2.2) wait_for(function() return wide() == 41 end, "the second picture")
@@ -471,11 +471,11 @@ end
 T.its_size = function()
 	local player, film = open("small.mkv", { size = { width = 32, height = 24 } })
 	see(player, 0)
-	eq(player:get_current_frame().w, 32)
+	eq(player:get_current_frame().width, 32)
 	player:resize({ width = 16, height = 12 })
-	wait_for(function() return player:get_current_frame().w == 16 end)
+	wait_for(function() return player:get_current_frame().width == 16 end)
 	player:resize(nil)
-	wait_for(function() return player:get_current_frame().w == 64 end)
+	wait_for(function() return player:get_current_frame().width == 64 end)
 	eq(which((player:get_current_frame())), 0)
 	close(player, film)
 end

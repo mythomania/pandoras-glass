@@ -1,6 +1,6 @@
 -- Encodes images for remote clients a few ms at a time, so that windows stay responsive, and caches the results.
 local files = require("files.file")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
 local M = {}
@@ -10,14 +10,14 @@ local MAX_CACHED_BYTES = 64 * 1024 * 1024
 -- How long encoding runs before other code can run.
 local MAX_SLICE_MS = 4
 
---: EncodeImage = Function({ raster.Image, Optional(Function({}, {})) }, { String })
+--: EncodeImage = Function({ pixel_images.PixelImage, Optional(Function({}, {})) }, { String })
 -- encode_jpeg(image, pause): Only gets opaque images.
 --: EncodedImageCacheOptions = { event_loop = results.EventLoop, encode_jpeg = EncodeImage, encode_png = EncodeImage }
 -- encode(image, callback): Encodes an opaque image as a JPEG and any other as a PNG.
 -- encode_as_png(image, callback): Encodes without loss.
 -- find_bytes(file, variant): Returns the bytes that were stored under this name for the file in its current state, or nil.
 -- store_bytes(file, variant, bytes): Caches bytes.
---: EncodedImageCache = { encode = Function({ raster.Image, results.ResultCallback(String) }, { results.Operation }), encode_as_png = Function({ raster.Image, results.ResultCallback(String) }, { results.Operation }), find_bytes = Function({ files.File, String }, { Optional(String) }), store_bytes = Function({ files.File, String, String }, {}) }
+--: EncodedImageCache = { encode = Function({ pixel_images.PixelImage, results.ResultCallback(String) }, { results.Operation }), encode_as_png = Function({ pixel_images.PixelImage, results.ResultCallback(String) }, { results.Operation }), find_bytes = Function({ files.File, String }, { Optional(String) }), store_bytes = Function({ files.File, String, String }, {}) }
 --: CachedEncodedImage = { file = files.File, bytes = String }
 
 function M.create_cache(options)
@@ -86,16 +86,16 @@ function M.create_cache(options)
 		end }
 	end
 	local function encode(image, callback)
-		--: is(image, raster.Image); is(callback, results.ResultCallback(String))
+		--: is(image, pixel_images.PixelImage); is(callback, results.ResultCallback(String))
 		--: returns(results.Operation)
 		return run_encoding(function(pause)
 			local is_opaque = true
-			for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
+			for i = 0, image.width * image.height - 1 do is_opaque = is_opaque and image.pixels:get(i) % 2 ^ 32 >= 0xFF000000 end
 			return (is_opaque and options.encode_jpeg or options.encode_png)(image, pause)
 		end, callback)
 	end
 	local function encode_as_png(image, callback)
-		--: is(image, raster.Image); is(callback, results.ResultCallback(String))
+		--: is(image, pixel_images.PixelImage); is(callback, results.ResultCallback(String))
 		--: returns(results.Operation)
 		return run_encoding(function(pause) return options.encode_png(image, pause) end, callback)
 	end

@@ -14,8 +14,8 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local engines = require("pages.web_engine")
 local html = require("pages.html")
-local lists = require("draw.list")
-local raster = require("draw.raster")
+local lists = require("draw.display_list")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local searching = require("ui.search")
 local viewings = require("pages.document_view")
@@ -76,7 +76,7 @@ function M.new(viewing, options)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
 	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
-	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.Draw)); is(self.view, Optional(engines.View)); is(self.image, Optional(raster.Image)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
+	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.Draw)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched(self)
 	return self
 end
@@ -136,7 +136,7 @@ local function start(self, source)
 	local function is_over() return self.shown ~= source end
 	local hearing = {
 		drew = function(image)
-			--: is(image, raster.Image)
+			--: is(image, pixel_images.PixelImage)
 			if is_over() then return end
 			self.image, self.stamp = image, self.stamp + 1
 			local own = self.view

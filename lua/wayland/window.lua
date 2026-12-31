@@ -41,7 +41,7 @@ local tagged = require("wayland.toplevel_tag_pinning")
 local popups = require("wayland.popup")
 local dmabufs = require("wayland.dmabuf")
 local images = require("text.glyphs")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local region = require("draw.region")
 local selections = require("wayland.data_exchange")
 local sockets = require("linux.sockets")
@@ -1621,7 +1621,7 @@ function Window:can_draw_frame() return self.configured and self.surface:ready()
 
 function Window:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.configured then self.surface:show(list, changed) end
 end

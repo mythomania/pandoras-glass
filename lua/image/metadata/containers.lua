@@ -30,7 +30,7 @@ local function create_signature_check(format_name)
 end
 
 -- create_containers(inflate, create_png_chunk): Returns the supported formats.
--- create_png_chunk(chunk_type, data): Returns the bytes of a PNG chunk, like draw.png_chunk.
+-- create_png_chunk(chunk_type, data): Returns the bytes of a PNG chunk, like a PngChunkEncoder of draw.png_chunk.
 function M.create_containers(inflate, create_png_chunk)
 	--: is(inflate, byte_functions.Inflate); is(create_png_chunk, Function({ String, String }, { String }))
 	--: returns(List(MetadataContainer))

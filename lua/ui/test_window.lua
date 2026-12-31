@@ -13,7 +13,7 @@
 --   options.came() -> whether something arrived from outside: called after each step, until it returns false
 --   trial.clock.now: the time (ms), which only advances through the trial. trial.clipboard, trial.primary: what was copied
 local controls = require("ui.control")
-local frame = require("draw.frame")
+local partial_redraw = require("draw.partial_redraw")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
@@ -46,7 +46,7 @@ function M.new(o)
 		get = function(which, fn) fn(copied[which]) end,
 	})
 	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied, came = o.came, glyphs = o.glyphs,
-		surface = raster.new(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
+		surface = raster.create_surface(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
 	self:settle()
 	return self
 end
@@ -57,7 +57,7 @@ local function show(self)
 	self.ui.hub.kept:timers():run(self.clock.now)
 	local function draw()
 		local list, changed = self.ui:frame()
-		if list then frame(self.surface, list, changed, self.ui.hub.scale, self.glyphs, false) end
+		if list then partial_redraw.redraw_rectangles(self.surface, list, changed, self.ui.hub.scale, self.glyphs, false) end
 	end
 	draw()
 	self.input:hover()

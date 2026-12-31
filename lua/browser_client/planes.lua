@@ -1,7 +1,7 @@
 -- The planes on the page (ui.page_description' Plane). The browser scrolls them; how large one is shown is said by ui.zoomable_plane, as in a window, and also what is seen of it once that has changed.
 --
 --   planes.new({ browser, native, matcher, root, prefix, signal, kept, soon, settle, large, share, pictures }) -> a Planes
---     native: what it needs that is written in JavaScript. draw_over(svg, over, w, h, seen): draws that into an SVG (page/drawings/over.js); seen: the part that is wanted, if it asks for that. coalesced(e): the moves that the browser has joined into this one, without itself
+--     native: what it needs that is written in JavaScript. draw_over(svg, over, w, h, seen): draws that into an SVG (page/drawings/svg_display_list.js); seen: the part that is wanted, if it asks for that. coalesced(e): the moves that the browser has joined into this one, without itself
 --     prefix: what the ids in it begin with. soon(): called when update() has something to do. settle(): called after something was done. large(name): a picture that comes in tiles, or a part of one, by the names that pages have for them
 --     planes.at(target) -> the plane that something is on, and its element. planes.has_way(node, key): whether the browser can scroll it for that key. planes.key(at, key): whether it has taken the key
 --     planes.press(at, e, press): something on it was pressed, if the pointer didn't move it. planes.update(): brings all of them up to date. planes.keep(): where each is goes into what is kept

@@ -22,14 +22,14 @@ local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local drawing = require("terminals.cell_renderer")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local looks = require("terminals.looks")
 local memories = require("bind.memory")
-local paints = require("draw.gradients_and_images")
 local folding = require("unicode.folding")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local rows = require("terminals.cell_rows")
 local searching = require("ui.search")
@@ -49,7 +49,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: WouldRunLines = { discriminator = "would run lines", text = results.Content(String), paste_anyway = Function({}, {}) }
 --: DidNotArrive = { discriminator = "did not arrive", error_message = String }
 --: Said = OneOf(terminals.Rang, terminals.Notified, terminals.CommandEnded, terminals.WantsToCopy, Ended, Waits, WantsToOpen, WouldRunLines, DidNotArrive)
---: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(paints.Image) })), on_event = Function({ Said }, {}) }
+--: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) })), on_event = Function({ Said }, {}) }
 --: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.ExitStatus), trouble = Optional(String) }
 -- row: 1 is the first of the screen, 0 the last that scrolled away. column: how many are before it
 --: Place = { row = Number, column = Number }
@@ -59,9 +59,9 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: Selection = { from = Place, to = Place }
 -- What a row was drawn with. stamp: another number whenever that is another
 --: Seen = { row = Optional(Row), shown = drawing.Shown, stamp = Number, version = Number }
---: Image = { x = Number, y = Number, w = Number, h = Number, own_x = Number, own_y = Number, own_w = Number, own_h = Number, image = paints.Image }
+--: Image = { x = Number, y = Number, w = Number, h = Number, own_x = Number, own_y = Number, own_w = Number, own_h = Number, image = pixel_images.PixelImage }
 --: Layer = { boxes = List(Image), draw = elements.Draw }
---: Known = { image = paints.Image, number = Number }
+--: Known = { image = pixel_images.PixelImage, number = Number }
 
 -- How far a wheel scrolls for each time that a program is told of it, logical pixels.
 local WHEEL = 54
@@ -809,7 +809,7 @@ local function layer()
 	local made = { boxes = {}, draw = function() end }
 	--: is(made, Layer)
 	made.draw = function(list)
-		for _, box in ipairs(made.boxes) do list:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { discriminator = "picture", image = box.image, x = box.own_x, y = box.own_y, w = box.own_w, h = box.own_h }) end
+		for _, box in ipairs(made.boxes) do list:shape({ x = box.x, y = box.y, width = box.w, height = box.h }, { discriminator = "image", image = box.image, x = box.own_x, y = box.own_y, width = box.own_w, height = box.own_h }) end
 	end
 	return made
 end
@@ -922,7 +922,7 @@ local function add_pictures(self, children, is_below)
 			if image then
 				local x, y, w, h = (one.column - 1 - self.left) * drawn.cell_width + one.shift_x_pixels, (number - 1) * drawn.cell_height + one.shift_y_pixels, one.columns * drawn.cell_width, one.rows * drawn.cell_height
 				local by_x, by_y = w / one.part.width, h / one.part.height
-				local box = { x = x, y = y, w = w, h = h, own_x = x - one.part.x * by_x, own_y = y - one.part.y * by_y, own_w = image.image.w * by_x, own_h = image.image.h * by_y, image = image.image }
+				local box = { x = x, y = y, w = w, h = h, own_x = x - one.part.x * by_x, own_y = y - one.part.y * by_y, own_w = image.image.width * by_x, own_h = image.image.height * by_y, image = image.image }
 				--: is(box, Image)
 				own.boxes[#own.boxes + 1] = box
 				for _, value in ipairs({ image.number, x, y, w, h, box.own_x, box.own_y }) do args[#args + 1] = value end
@@ -1061,11 +1061,11 @@ function Part:element(own_key, grows)
 	return elements.create_part(own_key, own)
 end
 
--- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png); what it gives is as large as the file says, up to its own limit.
+-- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png_decoder); what it gives is as large as the file says, up to its own limit.
 function M.pixels(memory, decode_png)
 	--: is(memory, memories.Memory)
-	--: is(decode_png, Function({ String }, { Optional(paints.Image), Optional(String) }))
-	--: returns(Function({ terminals.PictureData }, { Optional(paints.Image) }))
+	--: is(decode_png, Function({ String }, { Optional(pixel_images.PixelImage), Optional(String) }))
+	--: returns(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) }))
 	return function(data)
 		--: is(data, terminals.PictureData)
 		if data.kind == "png" then return (decode_png(data.bytes)) end
@@ -1080,7 +1080,7 @@ function M.pixels(memory, decode_png)
 				px:set(i, solid * 16777216 + floor(red * by + 0.5) * 65536 + floor(green * by + 0.5) * 256 + floor(blue * by + 0.5))
 			end
 		end
-		return { px = px, w = data.width, h = data.height }
+		return { pixels = px, width = data.width, height = data.height }
 	end
 end
 

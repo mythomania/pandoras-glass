@@ -1,7 +1,7 @@
 -- Finds the approximate opaque region of a transparent image over all frames of its animation, for a window that lets the pointer through
 -- elsewhere. For still images, draw.opaque_region is exact.
 local memories = require("bind.memory")
-local find_opaque_rectangles = require("draw.opaque_region")
+local opaque_regions = require("draw.opaque_region")
 local large_image = require("image.large_image")
 local image_reader = require("image.image_reader")
 local popups = require("window.popup")
@@ -38,10 +38,10 @@ function M.create_opaque_region(image_source, callback)
 	local function add_opaque_cells(image)
 		--: is(image, image_reader.Image)
 		--: returns()
-		local px, opaque_cells, column_count = image.px, self.opaque_cells, self.column_count
-		for y = 0, min(image.h, size.height) - 1 do
-			local row_offset, first_cell = y * image.w, floor(y / CELL_SIDE_PX) * column_count
-			for x = 0, min(image.w, size.width) - 1 do
+		local px, opaque_cells, column_count = image.pixels, self.opaque_cells, self.column_count
+		for y = 0, min(image.height, size.height) - 1 do
+			local row_offset, first_cell = y * image.width, floor(y / CELL_SIDE_PX) * column_count
+			for x = 0, min(image.width, size.width) - 1 do
 				if px:get(row_offset + x) >= MIN_VISIBLE_ALPHA * 2 ^ 24 then
 					opaque_cells[first_cell + floor(x / CELL_SIDE_PX)] = true
 					self.has_opaque_cells = true
@@ -106,7 +106,8 @@ function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
 end
 
 -- list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles): Returns the opaque rectangles for an
--- image that is displayed in an area of w x h in any arrangement, or nil if the region isn't loaded.
+-- image that is displayed in an area of w x h in any arrangement, or nil if the region isn't loaded, is empty or covers
+-- all of the area. Returning nil for an empty region keeps the image reachable.
 --   image_x_from_x(x), image_y_from_y(y): Return the position in the image that is displayed there.
 --   opaque_rectangles: Parts of the image, in image pixels, that count as opaque in any case.
 function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles)
@@ -132,8 +133,9 @@ function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, imag
 		local first_cell = get_cell_index(image_y_from_y(y + 0.5), self.height, row_count) * column_count
 		for x = 0, w - 1 do if is_cell_opaque:get(first_cell + columns_by_x:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
 	end
-	local pixel_buffer = { px = px, w = w, h = h, stride = w, memory = memory } --: is(pixel_buffer, find_opaque_rectangles.PixelBuffer)
-	return find_opaque_rectangles(pixel_buffer, 1, MAX_RECTANGLES)
+	local pixel_buffer = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(pixel_buffer, opaque_regions.PixelBuffer)
+	local rectangles = opaque_regions.find_input_rectangles(pixel_buffer, 1, MAX_RECTANGLES)
+	return rectangles and #rectangles > 0 and rectangles or nil
 end
 
 function OpaqueRegion:cancel()

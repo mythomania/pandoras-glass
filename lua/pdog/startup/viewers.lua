@@ -12,7 +12,7 @@ local also = require("pdog.viewers.alternative_views")
 local boards = require("boards.board")
 local crop_files = require("image.image_cropper")
 local declared_settings = require("pdog.settings_schema")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local document_ways = require("pdog.viewers.data")
 local drawn_document = require("pdog.drawn_document")
 local elements = require("ui.elements")
@@ -31,7 +31,7 @@ local names = require("unicode.names")
 local one_playing = require("pdog.exclusive_playback")
 local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local pictures = require("image.image_reader")
 local readings = require("image.metadata.image_metadata")
 local repository_signs = require("pdog.repository_signs")
@@ -60,7 +60,7 @@ local web_loading = require("pdog.web_loading")
 --:   cropping = crop_files.ImageCropper,
 --:   pixels_of = Function({ List(boards.Item), image_orientation.ImageRectangle, Number }, { memories.UInt32s }),
 --:   letters = Function({ Number }, { layouts.TextStyle }),
---:   blank = paints.Image,
+--:   blank = pixel_images.PixelImage,
 --: }
 --: Options = {
 --:   sys = abilities.Computer,
@@ -90,7 +90,7 @@ local web_loading = require("pdog.web_loading")
 --:   text_help = Optional(Function({ way.ViewerContext, fields.Field }, {})),
 --:   repositories = Optional(repository_signs.Following),
 --:   above = Function({ String }, { Optional(String) }),
---:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
+--:   picture_of = Function({ display.DisplayList, Number, Number }, { pixel_images.PixelImage }),
 --: }
 
 return function(o)
@@ -100,18 +100,18 @@ return function(o)
 	local backgrounds = { check = o.unreadable }
 	local pixels = sys.memory.UInt32s(1)
 	pixels:set(0, 0)
-	local blank = { px = pixels, w = 1, h = 1 } --: is(blank, paints.Image)
+	local blank = { pixels = pixels, width = 1, height = 1 } --: is(blank, pixel_images.PixelImage)
 	-- Two by two squares, and as large as they are at most seen, so that their edges stay sharp (pixels).
-	local CHECKER, checkers = 32, {} --: is(checkers, Map(String, paints.Image))
+	local CHECKER, checkers = 32, {} --: is(checkers, Map(String, pixel_images.PixelImage))
 	local function checkers_of(one, other)
 		--: is(one, Number); is(other, Number)
-		--: returns(paints.Image)
+		--: returns(pixel_images.PixelImage)
 		local key = one .. " " .. other
 		local known = checkers[key]
 		if known then return known end
 		local px = sys.memory.UInt32s(CHECKER * CHECKER * 4)
 		for y = 0, CHECKER * 2 - 1 do for x = 0, CHECKER * 2 - 1 do px:set(y * CHECKER * 2 + x, (x < CHECKER) == (y < CHECKER) and one or other) end end
-		local made = { px = px, w = CHECKER * 2, h = CHECKER * 2 } --: is(made, paints.Image)
+		local made = { pixels = px, width = CHECKER * 2, height = CHECKER * 2 } --: is(made, pixel_images.PixelImage)
 		checkers[key] = made
 		return made
 	end
@@ -136,7 +136,7 @@ return function(o)
 		--: returns(pictures.Request)
 		return sys.open_image_source(from, told, nil)
 	end
-	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = sys.memory, open = open_picture, create_png_chunk = require("draw.png_chunk")(sys.memory),
+	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = sys.memory, open = open_picture, create_png_chunk = require("draw.png_chunk").create_encoder(sys.memory).encode_chunk,
 		flattened_image_reader = require("image.flattened_reading").create_flattened_image_reader({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }) })
 	local executables = executable_facts.new({ file_exists = function(path) return sys.files.status(path) ~= nil end })
 	local properties = require("pdog.file_properties").chain({ pictures = metadata.property_reader, executables = executables, memory = sys.memory })
@@ -249,7 +249,7 @@ return function(o)
 	local function pixels_of(items, area, by)
 		--: is(items, List(boards.Item)); is(area, image_orientation.ImageRectangle); is(by, Number)
 		--: returns(memories.UInt32s)
-		return require("drawings.drawing_pixels").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, by, letters)
+		return require("drawings.drawing_pixels").render_drawing_pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, width = area.width, height = area.height }, by, letters)
 	end
 	local pdf_fonts = require("pdf.fonts")()
 	local document_drawing = require("pdog.drawn_document")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory, now_unix_seconds = sys.now_unix_seconds }, colorer = coloring.colorer, languages = function() return sys.syntax_languages end,
@@ -327,7 +327,7 @@ return function(o)
 		-- A folder that is a sound pack is still a folder as well.
 		also.new(sound_packs.pack_folder_viewer, { alternative_views = { sound_packs.alternative_folder_view }, return_action_id = "as_sound_pack" }),
 		folder_way,
-		also.new(require("pdog.viewers.image")({ checkers = checkers_of, opener = require("pdog.opening_images")({ open = open_picture, read = sys.read_image, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.random_ids")(sys.random_bytes) end } }), { alternative_views = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, return_action_id = "as_picture" }),
+		also.new(require("pdog.viewers.image")({ checkers = checkers_of, opener = require("pdog.opening_images")({ open = open_picture, read = sys.read_image, png = require("draw.png_encoder")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.random_ids")(sys.random_bytes) end } }), { alternative_views = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, return_action_id = "as_picture" }),
 		require("pdog.viewers.pdf").new(require("pdog.opening_pdf")({ pdf = sys.pdf_support, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.font_reader, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),

@@ -1,11 +1,11 @@
--- What a look can say, once as CSS and once as a display list (draw.list), for
+-- What a look can say, once as CSS and once as a display list (draw.display_list), for
 -- lua/pdog_tests/by_hand/looks_test.lua to compare. Each case is drawn in a cell of 160 x 160
 -- pixels, over white.
 --
 --   cases(pictures, text) -> { { name, html, draw = function(list) } }
 --     pictures: { [name] = { px, w, h } }, which the html
 --     knows as name.png; text(string, size): a layout in the font that it calls T
-local display = require("draw.list")
+local display = require("draw.display_list")
 local shapes = require("draw.shape")
 --: DrawCase = Function({ display.DisplayList }, {})
 
@@ -28,7 +28,7 @@ return function(pictures, text)
 	local function rect(more)
 		--: is(more, Optional(shapes.Shape))
 		--: returns(shapes.Shape)
-		local s = { x = 30, y = 30, w = 100, h = 100 }
+		local s = { x = 30, y = 30, width = 100, height = 100 }
 		for k, v in pairs(more or {}) do s[k] = v end
 		return s
 	end
@@ -50,7 +50,7 @@ return function(pictures, text)
 		l:shape(rect({ corners = { 90, 90, 60, 60, 10, 10, 20, 20 } }), BLUE)
 	end)
 	case("a border", box("border:3px solid #d03020;border-radius:20px;background:#3060c0"), function(l)
-		l:shape(display.inset(rect({ corner_radius = 20 }), 1.5), BLUE)
+		l:shape(shapes.inset_box(rect({ corner_radius = 20 }), 1.5), BLUE)
 		l:shape(rect({ corner_radius = 20, border = 3 }), RED)
 	end)
 	case("a translucent border", box("border:10px solid rgba(208,48,32,.5);border-radius:14px"), function(l)
@@ -63,7 +63,7 @@ return function(pictures, text)
 	local function shadow(css, blur, dx, dy, spread, round, color, more)
 		case("shadow " .. css, box("box-shadow:" .. css .. ";" .. (more or "background:#fff;") .. "border-radius:" .. (round or 0) .. "px"),
 			function(l)
-				local s = rect(display.inset({ x = 30 + dx, y = 30 + dy, w = 100, h = 100, corner_radius = round or 0, blur = blur }, -spread))
+				local s = rect(shapes.inset_box({ x = 30 + dx, y = 30 + dy, width = 100, height = 100, corner_radius = round or 0, blur = blur }, -spread))
 				s.hole = rect({ corner_radius = round or 0 })
 				l:shape(s, color)
 			end)
@@ -78,20 +78,20 @@ return function(pictures, text)
 	shadow("8px 8px 0 rgba(0,0,0,.5)", 0, 8, 8, 0, 10, 0x80000000, "background:none;")
 	shadow("0 0 20px rgba(0,0,0,.8)", 20, 0, 0, 0, 40, 0xcc000000, "background:none;")
 	case("shadow inside", box("box-shadow:inset 0 3px 16px 2px #000;border-radius:16px;background:#fff"), function(l)
-		l:shape(rect({ corner_radius = 16, hole = { x = 32, y = 35, w = 96, h = 96, corner_radius = 14, blur = 16 } }), 0xff000000)
+		l:shape(rect({ corner_radius = 16, hole = { x = 32, y = 35, width = 96, height = 96, corner_radius = 14, blur = 16 } }), 0xff000000)
 	end)
 	case("shadow of a circle", box("box-shadow:0 0 24px #000;border-radius:50%;background:#fff"), function(l)
 		l:shape(rect({ corner_radius = 50, blur = 24, hole = rect({ corner_radius = 50 }) }), 0xff000000)
 	end)
 	case("shadow of something thin", at(20, 76, 120, 6, "box-shadow:0 0 20px #000;border-radius:3px;background:#fff"), function(l)
-		l:shape({ x = 20, y = 76, w = 120, h = 6, corner_radius = 3, blur = 20, hole = { x = 20, y = 76, w = 120, h = 6, corner_radius = 3 } }, 0xff000000)
+		l:shape({ x = 20, y = 76, width = 120, height = 6, corner_radius = 3, blur = 20, hole = { x = 20, y = 76, width = 120, height = 6, corner_radius = 3 } }, 0xff000000)
 	end)
 	-- Gradients
 	local function gradient(css, paint)
 		case(css, box("background:" .. css), function(l) l:shape(rect(), type(paint) == "function" and paint() or paint) end)
 	end
 	local function linear(angle, stops, repeats)
-		local x0, y0, x1, y1 = display.line(30, 30, 100, 100, angle)
+		local x0, y0, x1, y1 = display.calculate_css_gradient_line(30, 30, 100, 100, angle)
 		return { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops, is_repeating = repeats }
 	end
 	gradient("linear-gradient(#d03020,#3060c0)", linear(math.pi, { { 0, RED }, { 1, BLUE } }))
@@ -104,90 +104,90 @@ return function(pictures, text)
 		return l
 	end)
 	gradient("radial-gradient(50px 30px at 40px 50px,#fff,#d03020 60%,#20242b)",
-		{ discriminator = "radial", x = 70, y = 80, rx = 50, ry = 30, color_stops = { { 0, 0xffffffff }, { 0.6, RED }, { 1, INK } } })
+		{ discriminator = "radial", x = 70, y = 80, radius_x = 50, radius_y = 30, color_stops = { { 0, 0xffffffff }, { 0.6, RED }, { 1, INK } } })
 	gradient("repeating-radial-gradient(circle 20px at 50px 50px,#fff,#3060c0)",
-		{ discriminator = "radial", x = 80, y = 80, rx = 20, ry = 20, color_stops = { { 0, 0xffffffff }, { 1, BLUE } }, is_repeating = true })
+		{ discriminator = "radial", x = 80, y = 80, radius_x = 20, radius_y = 20, color_stops = { { 0, 0xffffffff }, { 1, BLUE } }, is_repeating = true })
 	gradient("conic-gradient(from 45deg at 50px 60px,#d03020,#20a050,#3060c0,#d03020)",
 		{ discriminator = "conic", x = 80, y = 90, angle = math.pi / 4, color_stops = { { 0, RED }, { 1 / 3, GREEN }, { 2 / 3, BLUE }, { 1, RED } } })
 	-- Pictures
 	local photo, tile, frame = pictures.photo, pictures.tile, pictures.frame
 	case("a picture larger", box("background:url(photo.png) 0 0/100px 100px"), function(l)
-		l:shape(rect(), { discriminator = "picture", image = photo, x = 30, y = 30, w = 100, h = 100 })
+		l:shape(rect(), { discriminator = "image", image = photo, x = 30, y = 30, width = 100, height = 100 })
 	end)
 	case("a picture smaller", box("background:url(photo.png) 0 0/21px 14px no-repeat"), function(l)
-		l:shape({ x = 30, y = 30, w = 21, h = 14 }, { discriminator = "picture", image = photo, x = 30, y = 30, w = 21, h = 14 })
+		l:shape({ x = 30, y = 30, width = 21, height = 14 }, { discriminator = "image", image = photo, x = 30, y = 30, width = 21, height = 14 })
 	end)
 	case("a picture a little smaller", box("background:url(photo.png) 0 0/45px 30px no-repeat"), function(l)
-		l:shape({ x = 30, y = 30, w = 45, h = 30 }, { discriminator = "picture", image = photo, x = 30, y = 30, w = 45, h = 30 })
+		l:shape({ x = 30, y = 30, width = 45, height = 30 }, { discriminator = "image", image = photo, x = 30, y = 30, width = 45, height = 30 })
 	end)
 	case("a picture that fills", box("background:url(photo.png) center/cover;border-radius:20px"), function(l)
-		l:shape(rect({ corner_radius = 20 }), { discriminator = "picture", image = photo, x = 5, y = 30, w = 150, h = 100 })
+		l:shape(rect({ corner_radius = 20 }), { discriminator = "image", image = photo, x = 5, y = 30, width = 150, height = 100 })
 	end)
 	case("tiles", box("background:url(tile.png) 5px 7px #20a050"), function(l)
 		l:shape(rect(), GREEN)
-		l:shape(rect(), { discriminator = "picture", image = tile, x = 35, y = 37, w = 16, h = 16, tiled = true })
+		l:shape(rect(), { discriminator = "image", image = tile, x = 35, y = 37, width = 16, height = 16, is_tiled = true })
 	end)
 	case("larger tiles", box("background:url(tile.png) 0 0/25px 25px"), function(l)
-		l:shape(rect(), { discriminator = "picture", image = tile, x = 30, y = 30, w = 25, h = 25, tiled = true })
+		l:shape(rect(), { discriminator = "image", image = tile, x = 30, y = 30, width = 25, height = 25, is_tiled = true })
 	end)
 	case("a frame of nine", box("border:20px solid transparent;border-image:url(frame.png) 10 fill/20px"), function(l)
-		l:shape(rect(), { discriminator = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, nine_slice_insets = { 10, 10, 10, 10 },
+		l:shape(rect(), { discriminator = "image", image = frame, x = 30, y = 30, width = 100, height = 100, nine_slice_insets = { 10, 10, 10, 10 },
 			nine_slice_border_widths = { 20, 20, 20, 20 } })
 	end)
 	case("a frame of nine, round", box("border:10px solid transparent;border-image:url(frame.png) 10 fill/10px round"), function(l)
-		l:shape(rect(), { discriminator = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, nine_slice_insets = { 10, 10, 10, 10 },
-			nine_slice_border_widths = { 10, 10, 10, 10 }, tiled = true })
+		l:shape(rect(), { discriminator = "image", image = frame, x = 30, y = 30, width = 100, height = 100, nine_slice_insets = { 10, 10, 10, 10 },
+			nine_slice_border_widths = { 10, 10, 10, 10 }, is_tiled = true })
 	end)
 	-- Turned, scaled, moved
 	local function moved(name, css, inner_css, map, draw)
 		--: is(draw, DrawCase)
-		case(name, box("transform:" .. css .. ";" .. inner_css), function(l) l:group(new(draw), { map = map }) end)
+		case(name, box("transform:" .. css .. ";" .. inner_css), function(l) l:group(new(draw), { transform = map }) end)
 	end
-	local about = display.create_rotation_scale_matrix
+	local about = display.create_rotation_scale_affine
 	moved("turned", "rotate(17deg)", "background:#3060c0", about(80, 80, math.rad(17), 1, 1), function(l) l:fill(30, 30, 100, 100, BLUE) end)
 	moved("turned, with a border", "rotate(-30deg)", "background:#fff;border:4px solid #d03020;border-radius:16px;box-shadow:0 4px 16px #000",
 		about(80, 80, math.rad(-30), 1, 1), function(l)
 			-- As browsers do it: what lies under something solid reaches a little below it, so that nothing
 			-- shines through where both cover part of a pixel.
-			l:shape({ x = 30, y = 34, w = 100, h = 100, corner_radius = 16, blur = 16, hole = display.inset(rect({ corner_radius = 16 }), 1) }, 0xff000000)
-			l:shape(display.inset(rect({ corner_radius = 16 }), 2), 0xffffffff)
+			l:shape({ x = 30, y = 34, width = 100, height = 100, corner_radius = 16, blur = 16, hole = shapes.inset_box(rect({ corner_radius = 16 }), 1) }, 0xff000000)
+			l:shape(shapes.inset_box(rect({ corner_radius = 16 }), 2), 0xffffffff)
 			l:shape(rect({ corner_radius = 16, border = 4 }), RED)
 		end)
 	moved("larger", "scale(1.27)", "background:#3060c0;border-radius:10px", about(80, 80, 0, 1.27, 1.27), function(l)
 		l:shape(rect({ corner_radius = 10 }), BLUE)
 	end)
-	moved("moved by half a pixel", "translate(.5px,.5px)", "background:#3060c0", { 1, 0, 0, 1, 0.5, 0.5 }, function(l)
+	moved("moved by half a pixel", "translate(.5px,.5px)", "background:#3060c0", { a = 1, b = 0, c = 0, d = 1, e = 0.5, f = 0.5 }, function(l)
 		l:fill(30, 30, 100, 100, BLUE)
 	end)
 	moved("skewed", "matrix(1,.2,-.3,.8,0,0)", "background:linear-gradient(90deg,#d03020,#3060c0)",
-		{ 1, 0.2, -0.3, 0.8, 80 - 80 + 0.3 * 80, 80 - 0.2 * 80 - 0.8 * 80 }, function(l) l:shape(rect(), linear(math.pi / 2, { { 0, RED }, { 1, BLUE } })) end)
+		{ a = 1, b = 0.2, c = -0.3, d = 0.8, e = 80 - 80 + 0.3 * 80, f = 80 - 0.2 * 80 - 0.8 * 80 }, function(l) l:shape(rect(), linear(math.pi / 2, { { 0, RED }, { 1, BLUE } })) end)
 	moved("a turned picture", "rotate(20deg)", "background:url(photo.png) 0 0/100px 100px", about(80, 80, math.rad(20), 1, 1), function(l)
-		l:shape(rect(), { discriminator = "picture", image = photo, x = 30, y = 30, w = 100, h = 100 })
+		l:shape(rect(), { discriminator = "image", image = photo, x = 30, y = 30, width = 100, height = 100 })
 	end)
 	-- Text
 	local function written(name, css, map)
 		case(name, '<div style="position:absolute;left:20px;top:60px;font:20px/normal T;color:#20242b;white-space:pre;transform-origin:60px 20px;'
 			.. css .. '">Turned text</div>', function(l)
-			l:group(new(function(m) m:text(text("Turned text", 20), 20, 60, INK) end), { map = map })
+			l:group(new(function(m) m:text(text("Turned text", 20), 20, 60, INK) end), { transform = map })
 		end)
 	end
 	written("text", "", nil)
 	written("text, turned", "transform:rotate(-24deg)", about(80, 80, math.rad(-24), 1, 1))
 	written("text, larger", "transform:scale(1.4)", about(80, 80, 0, 1.4, 1.4))
-	written("text, skewed", "transform:matrix(1,0,-.5,1.5,0,0)", { 1, 0, -0.5, 1.5, 40, -40 })
+	written("text, skewed", "transform:matrix(1,0,-.5,1.5,0,0)", { a = 1, b = 0, c = -0.5, d = 1.5, e = 40, f = -40 })
 	-- Groups
 	local function two(l)
 		--: is(l, display.DisplayList)
-		l:shape({ x = 30, y = 30, w = 70, h = 70, corner_radius = 10 }, BLUE)
-		l:shape({ x = 60, y = 60, w = 70, h = 70, corner_radius = 10 }, RED)
+		l:shape({ x = 30, y = 30, width = 70, height = 70, corner_radius = 10 }, BLUE)
+		l:shape({ x = 60, y = 60, width = 70, height = 70, corner_radius = 10 }, RED)
 	end
 	local TWO = at(0, 0, 70, 70, "background:#3060c0;border-radius:10px") .. at(30, 30, 70, 70, "background:#d03020;border-radius:10px")
-	case("half solid", box("opacity:.5", TWO), function(l) l:group(new(two), { solid = 0.5 }) end)
+	case("half solid", box("opacity:.5", TWO), function(l) l:group(new(two), { opacity = 0.5 }) end)
 	case("half solid in half solid", box("opacity:.5", at(0, 0, 100, 100, "opacity:.5", TWO)), function(l)
-		l:group(new(function(m) m:group(new(two), { solid = 0.5 }) end), { solid = 0.5 })
+		l:group(new(function(m) m:group(new(two), { opacity = 0.5 }) end), { opacity = 0.5 })
 	end)
 	case("cut to an ellipse", box("clip-path:ellipse(50px 35px)", TWO), function(l)
-		l:group(new(two), { clip_shape = { x = 30, y = 45, w = 100, h = 70, corners = { 50, 35, 50, 35, 50, 35, 50, 35 } } })
+		l:group(new(two), { clip_shape = { x = 30, y = 45, width = 100, height = 70, corners = { 50, 35, 50, 35, 50, 35, 50, 35 } } })
 	end)
 	case("cut to round corners", box("overflow:hidden;border-radius:24px", TWO), function(l) l:group(new(two), { clip_shape = rect({ corner_radius = 24 }) }) end)
 	for _, mode in ipairs({ "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light",
@@ -196,9 +196,9 @@ return function(pictures, text)
 			.. at(20, 50, 120, 60, "mix-blend-mode:" .. mode .. ";background:linear-gradient(rgba(240,200,40,1),rgba(20,60,120,.4))"), function(l)
 			l:shape(rect(), linear(math.pi / 2, { { 0, RED }, { 0.5, GREEN }, { 1, BLUE } }))
 			l:group(new(function(m)
-				m:shape({ x = 20, y = 50, w = 120, h = 60 }, { discriminator = "linear", x0 = 0, y0 = 50, x1 = 0, y1 = 110,
+				m:shape({ x = 20, y = 50, width = 120, height = 60 }, { discriminator = "linear", x0 = 0, y0 = 50, x1 = 0, y1 = 110,
 					color_stops = { { 0, 0xfff0c828 }, { 1, 0x66143c78 } } })
-			end), { blend = (mode:gsub("-", "_")) })
+			end), { blend_mode = (mode:gsub("-", "_")) })
 		end)
 	end
 	return cases

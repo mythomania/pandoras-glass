@@ -5,9 +5,9 @@
 -- is closed, because the user may have copied it.
 local changes = require("object_store.change_tracking")
 local device_registry = require("web.device_registry")
+local pixel_images = require("draw.pixel_image")
 local style_sheets = require("ui.style_sheets")
 local memories = require("bind.memory")
-local gradients_and_images = require("draw.gradients_and_images")
 local qr_code = require("web.qr_code")
 local web_server = require("web.server")
 local page_description = require("ui.page_description")
@@ -39,7 +39,7 @@ end
 local function create_qr_code_image(memory, link)
 	--: is(memory, memories.Memory)
 	--: is(link, String)
-	--: returns(gradients_and_images.Image)
+	--: returns(pixel_images.PixelImage)
 	local encoded_link = qr_code.encode(link)
 	local size_with_quiet_zone = encoded_link.size + 2 * QUIET_ZONE_MODULES
 	local module_size_px = math.max(1, math.floor(TARGET_IMAGE_WIDTH_PX / size_with_quiet_zone))
@@ -52,7 +52,7 @@ local function create_qr_code_image(memory, link)
 			for pixel_row = y, y + module_size_px - 1 do pixels:fill(pixel_row * image_size_px + x, module_size_px, 0xff000000) end
 		end
 	end
-	return { px = pixels, w = image_size_px, h = image_size_px }
+	return { pixels = pixels, width = image_size_px, height = image_size_px }
 end
 
 local is_local_link = web_server.is_loopback_link
@@ -172,7 +172,7 @@ end
 -- Returns the image that an element of the view refers to by name, for ui.window_renderer.
 function DeviceConnectionView:find_image(image_name)
 	--: is(image_name, String)
-	--: returns(Optional(gradients_and_images.Image))
+	--: returns(Optional(pixel_images.PixelImage))
 	return image_name == "code" and self.qr_code_image or nil
 end
 

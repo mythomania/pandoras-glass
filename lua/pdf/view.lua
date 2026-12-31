@@ -16,10 +16,10 @@ local documents = require("documents.document")
 local elements = require("ui.elements")
 local kept_of = require("ui.persistent_state")
 local letters = require("pdf.pdf_text")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local pdfs = require("pdf.pdf")
+local pixel_images = require("draw.pixel_image")
 local places = require("ui.scroll_position")
-local raster = require("draw.raster")
 local searching = require("ui.search")
 local selections = require("window.data_exchange")
 local timers = require("ui.timer")
@@ -48,7 +48,7 @@ local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 --: Screen = { w = Number, h = Number, density = Number }
 --: Options = { document = pdfs.Document, ui_state = kept_of.Kept, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), show_message = Function({ String }, {}) }
 -- The tiles of a page at one size, by their number, row by row from 0.
---: Layer = { w = Number, h = Number, tiles = Map(Number, raster.Image), used = Number }
+--: Layer = { w = Number, h = Number, tiles = Map(Number, pixel_images.PixelImage), used = Number }
 --: Wanted = { layer = Layer, first = Number, last = Number, top = Number, bottom = Number }
 --: Spot = { x = Number, y = Number, w = Number, h = Number }
 --: Lettered = { letters = pdfs.Letters, used = Number, text = Optional(String), of = List(Number) }
@@ -256,7 +256,7 @@ local function forget(self)
 	for page, own in pairs(self.drawn) do
 		for _, layer in ipairs(own.layers) do
 			local size = 0
-			for _, image in pairs(layer.tiles) do size = size + image.w * image.h * 4 end
+			for _, image in pairs(layer.tiles) do size = size + image.width * image.height * 4 end
 			bytes = bytes + size
 			all[#all + 1] = { page = page, layer = layer, bytes = size }
 		end
@@ -768,10 +768,10 @@ local function draw_page(self, page, list, w, h, status)
 		local from, to = selected_on(self, page, #known.letters.codes)
 		mark(from, to, SELECTED)
 	end
-	list:shape({ x = 0, y = 0, w = w, h = h, corner_radius = 0, border = 1 }, EDGE)
+	list:shape({ x = 0, y = 0, width = w, height = h, corner_radius = 0, border = 1 }, EDGE)
 end
 
-local function ring(list, w, h, args, status) if status.focused and status.is_focused_by_keyboard then list:shape({ x = -2, y = -2, w = w + 4, h = h + 4, corner_radius = 3, border = 2 }, args[1] or 0xFF3584E4) end end
+local function ring(list, w, h, args, status) if status.focused and status.is_focused_by_keyboard then list:shape({ x = -2, y = -2, width = w + 4, height = h + 4, corner_radius = 3, border = 2 }, args[1] or 0xFF3584E4) end end
 --: is(ring, elements.Draw)
 
 local function item(self, key)

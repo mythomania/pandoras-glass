@@ -1,9 +1,9 @@
 -- Glyph outlines to anti-aliased coverage: the exact area each pixel
--- covers (draw.area), after vertical hinting for text. Outlines come
+-- covers (draw.outline_area), after vertical hinting for text. Outlines come
 -- from text.harfbuzz's Font:outline, glyf, CFF and CFF2 alike.
 --
 --   outline(memory) -> { coverage, mask }; memory: bind.memory
-local area = require("draw.area")
+local area = require("draw.outline_area")
 local fonts = require("text.fonts")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
@@ -13,7 +13,7 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 --: local Contour = harfbuzz.Contour
 --: local Affine = harfbuzz.Affine
 --: local Floats = memories.Floats
---: local Shape = area.Shape
+--: local Shape = area.OutlinePoints
 --: local Doubles = memories.Doubles
 -- An image of a glyph: its top-left corner in whole pixels from the whole
 -- pixel on the baseline where the glyph is, and either alpha, its coverage, to
@@ -50,10 +50,10 @@ local function orientation(shape)
 	--: is(shape, Shape)
 	--: returns(Number)
 	local at, best, sign = shape.point_data, 0, 1
-	for _, ring in ipairs(shape.rings) do
+	for _, ring in ipairs(shape.contour_ranges) do
 		local a = 0
-		for i = 0, ring.size - 1 do
-			local p, q = 3 * (ring.start_point_index + i), 3 * (ring.start_point_index + (i + 1) % ring.size)
+		for i = 0, ring.contour_point_count - 1 do
+			local p, q = 3 * (ring.start_point_index + i), 3 * (ring.start_point_index + (i + 1) % ring.contour_point_count)
 			a = a + (at:get(p) * at:get(q + 1) - at:get(q) * at:get(p + 1))
 		end
 		if abs(a) > best then best, sign = abs(a), a < 0 and 1 or -1 end
@@ -71,8 +71,8 @@ local function segments(shape, eps)
 	local out = {}
 	--: is(out, List(Segment))
 	local at, orient = shape.point_data, orientation(shape)
-	for _, ring in ipairs(shape.rings) do
-		local n = ring.size
+	for _, ring in ipairs(shape.contour_ranges) do
+		local n = ring.contour_point_count
 		-- Where the point is that comes i after the first.
 		local function place(i) return 3 * (ring.start_point_index + i % n) end
 		if n >= 2 then
@@ -179,7 +179,7 @@ local function measure(memory, face)
 			local gid = cp and face.font:glyph(cp)
 			local contours = gid and face.font:outline(gid)
 			if contours then
-				local segs = segments(area.shape(memory, contours, explicit), eps)
+				local segs = segments(area.create_outline_points(memory, contours, explicit), eps)
 				local best
 				for _, sg in ipairs(segs) do
 					if sg.top == b.top and (not best or (b.top and sg.y > best.y) or (not b.top and sg.y < best.y)) then
@@ -310,11 +310,11 @@ return function(memory)
 	local measured = weak_map()
 	--: is(measured, Map(fonts.Face, Blues))
 
-	-- draw.area's, for whoever is handed this.
+	-- draw.outline_area's, for whoever is handed this.
 	function M.coverage(contours, w, h, by)
 		--: is(contours, List(Contour)); is(w, Number); is(h, Number); is(by, Affine)
 		--: returns(Floats)
-		return (area.coverage(memory, contours, w, h, by))
+		return (area.calculate_outline_coverage(memory, contours, w, h, by))
 	end
 
 	-- The coverage of glyph gid of face at `px` pixels per em with its origin dx
@@ -331,8 +331,8 @@ return function(memory)
 			blues = measure(memory, face)
 			measured[face] = blues
 		end
-		local hy = hint_y(face, blues, area.shape(memory, contours, explicit), s)
-		local shape = area.shape(memory, contours, area.every)
+		local hy = hint_y(face, blues, area.create_outline_points(memory, contours, explicit), s)
+		local shape = area.create_outline_points(memory, contours, area.include_every_point)
 		local at = shape.point_data
 		local x_min, y_min, x_max, y_max = math.huge, math.huge, -math.huge, -math.huge
 		for o = 0, at:size() - 3, 3 do
@@ -344,8 +344,8 @@ return function(memory)
 				y_min, y_max = min(y_min, y), max(y_max, y)
 			end
 		end
-		for _, ring in ipairs(shape.rings) do
-			local n = ring.size
+		for _, ring in ipairs(shape.contour_ranges) do
+			local n = ring.contour_point_count
 			for i = 0, n - 1 do
 				local o = 3 * (ring.start_point_index + i)
 				if at:get(o + 2) == 3 then
@@ -362,12 +362,12 @@ return function(memory)
 			at:set(o, at:get(o) - left)
 			at:set(o + 1, top - at:get(o + 1))
 		end
-		local acc = memory.Floats(area.stride(w) * h)
-		area.fill(acc, w, h, shape, 1)
+		local acc = memory.Floats(area.get_accumulation_stride(w) * h)
+		area.accumulate_outline(acc, w, h, shape, 1)
 		local alpha = memory.Bytes(w * h)
 		local sum = 0
 		for y = 0, h - 1 do
-			local row = y * area.stride(w)
+			local row = y * area.get_accumulation_stride(w)
 			for x = 0, w - 1 do
 				sum = sum + acc:get(row + x)
 				alpha:set(y * w + x, ALPHA:get(min(255, floor(abs(sum) * 255 + 0.5))))

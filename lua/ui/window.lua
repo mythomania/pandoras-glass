@@ -30,7 +30,7 @@ local places = require("window.window_role")
 local popped = require("ui.menu_popup")
 local popups = require("window.popup")
 local regions = require("draw.region")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local selections = require("window.data_exchange")
 local text_input = require("window.text_input")
 local things = require("ui.page_description")
@@ -80,7 +80,7 @@ local M = {}
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
 -- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }), wrap = Function({ display.DisplayList, List(regions.PixelBounds) }, { display.DisplayList, List(regions.PixelBounds) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Heard = Function({ selections.DataSource }, { selections.DataSource })
 --: Uses = { next = List(Function({ windows.Window }, {})) }
@@ -126,7 +126,7 @@ local function along_of(list, x, y, w, h)
 	if w <= 0 or h <= 0 then return nil end
 	local by = 1 / max(1, w / ALONG, h / ALONG)
 	local small = display.new()
-	small:group(list, { clip_rect = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
+	small:group(list, { clip_rect = { x = x, y = y, width = w, height = h }, transform = { a = by, b = 0, c = 0, d = by, e = -x * by, f = -y * by } })
 	return { w = ceil(w * by), h = ceil(h * by), display_list = small }
 end
 
@@ -564,7 +564,7 @@ local function open_one(system, o, where, heard, uses, native)
 		if holes and fainter:put(holes()) then backs_are_new = true end
 		if is_stale() and win:can_draw_frame() then
 			local list, changed = seen, {}
-			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.Rect))
+			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.PixelBounds))
 			if ui.hub.stale then
 				local new, where = ui:frame()
 				if new then list, changed = new, where end

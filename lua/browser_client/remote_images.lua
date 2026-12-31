@@ -12,9 +12,9 @@ local carried = require("web.codec")
 local changes = require("object_store.change_tracking")
 local contents = require("browser_client.file_urls")
 local controls = require("ui.control")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local files = require("files.file")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local shown = require("ui.window_renderer")
 local stepped = require("image.tiled_image")
@@ -31,7 +31,7 @@ local M = {}
 -- Exactly one of the two: address: of all of it. tiles: it comes in these.
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, address = Optional(String), tiles = Optional(stepped.TiledImage(String)), close = Stop, problem = Optional(String), shows_preview = Optional(Boolean) }
 --: Found = { address = String, width = Number }
---: Shown = { picture = Optional(paints.Image), large = Optional(tiled.Large) }
+--: Shown = { picture = Optional(pixel_images.PixelImage), large = Optional(tiled.Large) }
 --: Options = { browser = browsers.Window, tiles = tiles_of.ImageTileReader, bytes = asking.Bytes, side = carried.Endpoint }
 --: local ToldAddress = Function({ Optional(String), Optional(String) }, {})
 --: Pictures = { small = Function({ File, ToldAddress }, { Stop }), open = Function({ File, Function({ Optional(Opened), Optional(String) }, {}) }, { Stop }), fitting = Function({ File, Number, Function({ Optional(Found), Optional(String) }, {}) }, { Stop }) }
@@ -206,7 +206,7 @@ function M.new(o)
 				return
 			end
 			local canvas = browser.OffscreenCanvas.new(steps.get_side_length_at_level(width, step), steps.get_side_length_at_level(height, step))
-			local pen, wanted = canvas.getContext("2d"), steps.list_visible_tiles(width, height, step, { x = 0, y = 0, w = width, h = height }, 0)
+			local pen, wanted = canvas.getContext("2d"), steps.list_visible_tiles(width, height, step, { x = 0, y = 0, width = width, height = height }, 0)
 			local left, at = #wanted, 0
 			local function failed(trouble)
 				--: is(trouble, Optional(String))

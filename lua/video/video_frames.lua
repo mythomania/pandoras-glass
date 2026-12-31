@@ -4,7 +4,7 @@
 --     puts them where the program reads them
 --   Pictures:
 --     want(mode, tick, width, height, takes_planes): what is looked for from now on. takes_planes: whether the caller
---       converts colors itself: then the picture is written as the decoder returned it, in its own size, if draw.planes can describe it.
+--       converts colors itself: then the picture is written as the decoder returned it, in its own size, if draw.video_frame_planes can describe it.
 --       mode:
 --       "at": what is seen at that time: the last picture that begins then or
 --         before, or the first of all
@@ -13,7 +13,7 @@
 --     go_on(is_late) -> its answer, or nil if is_late() was true before it was
 --       found, and then go_on goes on. The answer: { tick, length, is, format, size }, with
 --       the picture written. length: in ticks, or -1 if nobody knows. is: "opaque"; "alpha": it can have transparent pixels;
---       "planes": format and size are those of planes.pack; or "none", after the last one: nothing is written
+--       "planes": format and size are those of draw.video_frame_planes' pack_format; or "none", after the last one: nothing is written
 --
 -- A file can only be entered at a key frame. From there everything is decoded up
 -- to the picture that is wanted, so it is the same one as when the film is
@@ -26,7 +26,7 @@
 -- for "key".
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
-local planes = require("draw.planes")
+local planes = require("draw.video_frame_planes")
 local tracks = require("video.video_track")
 
 -- Whoever goes back a picture will go back another, so what was decoded on the way is kept, up to so many bytes.
@@ -168,15 +168,15 @@ local function taken(self, at)
 	return out
 end
 
--- The samples as the decoder returned them, or nil if draw.planes has no description for them. Everything with transparency, HDR or a wide
+-- The samples as the decoder returned them, or nil if draw.video_frame_planes has no description for them. Everything with transparency, HDR or a wide
 -- gamut is left to FFmpeg, which maps it to the screen's colors.
 local function planes_of(f, frame)
 	--: is(f, ffmpeg.Library)
 	--: is(frame, ffmpeg.AVFrame)
-	--: returns(Optional(planes.Format))
+	--: returns(Optional(planes.VideoFrameFormat))
 	local about = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 	local w, h = f.AVFrame_width(frame), f.AVFrame_height(frame)
-	if not about or f.AVPixFmtDescriptor_nb_components(about) ~= 3 or w > planes.MOST_SIDE or h > planes.MOST_SIDE then return nil end
+	if not about or f.AVPixFmtDescriptor_nb_components(about) ~= 3 or w > planes.MAX_SIDE_LENGTH or h > planes.MAX_SIDE_LENGTH then return nil end
 	local flags = f.AVPixFmtDescriptor_flags(about)
 	for _, flag in ipairs({ f.AV_PIX_FMT_FLAG_BE, f.AV_PIX_FMT_FLAG_PAL, f.AV_PIX_FMT_FLAG_BITSTREAM, f.AV_PIX_FMT_FLAG_HWACCEL, f.AV_PIX_FMT_FLAG_RGB, f.AV_PIX_FMT_FLAG_ALPHA,
 		f.AV_PIX_FMT_FLAG_BAYER, f.AV_PIX_FMT_FLAG_FLOAT, f.AV_PIX_FMT_FLAG_XYZ }) do
@@ -207,8 +207,8 @@ local function planes_of(f, frame)
 	-- Without a word in the file: as in MPEG-2, H.264 and most others.
 	local siting = f.AVFrame_chroma_location(frame)
 	local is_center, is_top = siting == f.AVCHROMA_LOC_CENTER or siting == f.AVCHROMA_LOC_TOP, siting == f.AVCHROMA_LOC_TOPLEFT or siting == f.AVCHROMA_LOC_TOP
-	return { w = w, h = h, depth = depth, shift = shift, chroma_sample_stride = step, shift_x = shift_x, shift_y = shift_y, siting_x = is_center and 1 or 0, siting_y = is_top and 0 or 1, matrix = matrix,
-		is_full = is_full }
+	return { width = w, height = h, bits_per_sample = depth, unused_low_bits = shift, chroma_sample_stride = step, chroma_shift_x = shift_x, chroma_shift_y = shift_y, chroma_siting_x = is_center and 1 or 0, chroma_siting_y = is_top and 0 or 1, matrix_index = matrix,
+		has_full_range = is_full }
 end
 
 local function room(self, size)
@@ -241,11 +241,11 @@ local function show(self, frame, goal)
 	local own = goal.takes_planes and planes_of(f, frame)
 	if own then
 		-- In whole words.
-		local bytes = room(self, 4 * math.ceil(planes.layout(own).size / 4))
+		local bytes = room(self, 4 * math.ceil(planes.calculate_layout(own).size_bytes / 4))
 		local ok, reason = f.av_image_copy_to_buffer(bytes, frame, 1)
 		if not ok then error(self.words("the picture can't be shown", reason), 0) end
 		self.write(bytes)
-		return "planes", planes.pack(own)
+		return "planes", planes.pack_format(own)
 	end
 	local primaries = f.AVFrame_color_primaries(frame)
 	if primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22 then f.AVFrame_set_color_primaries(frame, f.AVCOL_PRI_UNSPECIFIED) end

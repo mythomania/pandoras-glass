@@ -12,15 +12,15 @@
 --       texture has arrived. is_whole(): no texture is still on its way. close()
 local cameras = require("model_3d.camera")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local scenes = require("model_3d.scene")
 
 local M = {}
 
 --: Source = { fill = Function({ Number, memories.Bytes, Function({ Optional(String) }, {}) }, {}),
---:     picture = Function({ Number, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}) }
+--:     picture = Function({ Number, Function({ Optional(pixel_images.PixelImage), Optional(Number), Optional(Number) }, {}) }, {}) }
 --: Shown = { bounds_min = List(Number), bounds_max = List(Number), warnings = List(scenes.SceneWarning),
---:     draw = Function({ cameras.Projection, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
+--:     draw = Function({ cameras.Projection, Number, Number, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}),
 --:     subscribe_to_changes = Function({ Function({}, {}) }, {}), is_whole = Function({}, { Boolean }), close = Function({}, {}) }
 --: Drawer = { show = Function({ scenes.Scene, Source, Function({ Optional(Shown), Optional(String) }, {}) }, {}) }
 

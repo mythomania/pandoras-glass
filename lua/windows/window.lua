@@ -12,7 +12,7 @@ local placed = require("window.saved_position")
 local places = require("window.window_role")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local region = require("draw.region")
 local texts_of = require("windows.buffer_strings")
 local selections = require("window.data_exchange")
@@ -838,7 +838,7 @@ function Window:can_draw_frame()
 end
 
 function Window:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	local pane = self.pane
 	if not pane then return end

@@ -58,7 +58,7 @@ local function sound(film, from, count) return assert(wait(function(done) film:s
 
 -- Which picture it is.
 local function which(shown)
-	local light = shown.px:get(24 * shown.w + 32) % 256
+	local light = shown.pixels:get(24 * shown.width + 32) % 256
 	return math.floor(light * 219 / 255 / 4 + 0.5)
 end
 
@@ -157,15 +157,15 @@ T.its_size_and_what_it_covers = function()
 	eq(film.pictures.height, 32)
 	eq(film.pictures.rotation_degrees_clockwise, 270)
 	local small = picture(film, 0, { width = 10, height = 7 })
-	eq(small.w, 10)
-	eq(small.px:size(), 70)
+	eq(small.width, 10)
+	eq(small.pixels:size(), 70)
 	for _, wrong in ipairs({ { width = 0, height = 1 }, { width = 1.5, height = 1 }, { width = 1e6, height = 1e6 } }) do
 		assert(not pcall(function() film:picture(0, fail, wrong) end))
 	end
 	film:close()
 	film = open("half.mov")
 	-- 0x804020 at half its strength.
-	eq(picture(film, 0).px:get(100), 0x7f402010)
+	eq(picture(film, 0).pixels:get(100), 0x7f402010)
 	film:close()
 end
 
@@ -199,9 +199,9 @@ T.the_picture_that_belongs_to_a_sound = function()
 	eq(film.metadata_tags.title, "Sweep")
 	eq(film.has_cover, true)
 	local cover = wait(function(done) film:cover(done) end)
-	eq(cover.w, 16)
-	eq(cover.h, 8)
-	eq(cover.px:get(20), 0xffff0000)
+	eq(cover.width, 16)
+	eq(cover.height, 8)
+	eq(cover.pixels:get(20), 0xffff0000)
 	assert(near(sound(film, 8000, 1):get(0), 0.5 * math.sin(300), 1e-3))
 	film:close()
 end
@@ -284,7 +284,7 @@ end
 
 T.interlaced_films_have_no_comb = function()
 	local film = open("comb.mkv")
-	local function light(shown, x, y) return shown.px:get(y * shown.w + x) % 256 end
+	local function light(shown, x, y) return shown.pixels:get(y * shown.width + x) % 256 end
 	local all, shown = {}, picture(film, 0)
 	while shown do
 		all[#all + 1] = shown
@@ -307,8 +307,8 @@ T.interlaced_films_have_no_comb = function()
 	-- The same whichever way one comes to it.
 	local function same(got, n)
 		eq(got.at, all[n].at)
-		for i = 0, got.w * got.h - 1 do
-			if got.px:get(i) ~= all[n].px:get(i) then error("picture " .. n .. " differs at " .. i) end
+		for i = 0, got.width * got.height - 1 do
+			if got.pixels:get(i) ~= all[n].pixels:get(i) then error("picture " .. n .. " differs at " .. i) end
 		end
 	end
 	for _, n in ipairs({ 12, 1, 7, 6, 11, 2 }) do same(picture(film, all[n].at), n) end
@@ -350,14 +350,14 @@ T.subtitles_that_are_pictures = function()
 			eq(line.text, "") eq(#line.parts, 0)
 			local one = line.pictures[1]
 			if n < 3 or track == 1 then
-				eq(one.w, 40 + n) eq(one.h, 20) eq(#line.pictures, n == 3 and 2 or 1)
+				eq(one.width, 40 + n) eq(one.height, 20) eq(#line.pictures, n == 3 and 2 or 1)
 				assert(near(line.length, track == 1 and 1.5 or 2, 0.0011))
-				assert(near(one.left, (100 + 10 * n) / 720, 1e-6) and near(one.width, (40 + n) / 720, 1e-6))
+				assert(near(one.left, (100 + 10 * n) / 720, 1e-6) and near(one.width_fraction, (40 + n) / 720, 1e-6))
 				-- 88 lines are missing above.
-				assert(near(one.top, (476 - 88) / 400, 1e-6) and near(one.height, 20 / 400, 1e-6))
-				eq(one.px:size(), one.w * one.h)
-				eq(one.px:get(0), edge) eq(one.px:get(one.w * 19 + 7), edge) eq(one.px:get(one.w * 2 - 1), edge)
-				local red = one.px:get(one.w * 5 + 5)
+				assert(near(one.top, (476 - 88) / 400, 1e-6) and near(one.height_fraction, 20 / 400, 1e-6))
+				eq(one.pixels:size(), one.width * one.height)
+				eq(one.pixels:get(0), edge) eq(one.pixels:get(one.width * 19 + 7), edge) eq(one.pixels:get(one.width * 2 - 1), edge)
+				local red = one.pixels:get(one.width * 5 + 5)
 				eq(math.floor(red / 65536), 0xffff - (track == 1 and 1 or 0)) eq(red % 65536, 0)
 			end
 		end
@@ -369,7 +369,7 @@ T.subtitles_that_are_pictures = function()
 	-- Only those that are seen then, also after others were asked for.
 	local function at(from, to)
 		local names = {}
-		for i, line in ipairs(assert(lines(film, 1, from, to))) do names[i] = line.pictures[1].w - 40 end
+		for i, line in ipairs(assert(lines(film, 1, from, to))) do names[i] = line.pictures[1].width - 40 end
 		return table.concat(names, " ")
 	end
 	eq(at(6.1, 7), "3") eq(at(1.6, 1.9), "") eq(at(1.4, 2.1), "0 1") eq(at(7.6, 20), "") eq(at(0, 0.1), "0")
@@ -385,7 +385,7 @@ T.subtitles_that_are_pictures = function()
 		local found, why = lines(film, 1, 0, 100)
 		eq(found, nil) eq(why, "the subtitles are too large")
 		local some = assert(lines(film, 1, 10, 13))
-		eq(#some, 2) eq(some[1].start_seconds, 10) eq(some[2].start_seconds, 12) eq(some[1].pictures[1].w, 4000) eq(some[1].length, 2)
+		eq(#some, 2) eq(some[1].start_seconds, 10) eq(some[2].start_seconds, 12) eq(some[1].pictures[1].width, 4000) eq(some[1].length, 2)
 	end
 	film:close()
 	-- Its data are damaged: what can be read is there, and the film goes on.
@@ -479,7 +479,7 @@ end
 T.colors_that_nobody_has_given_a_meaning = function()
 	local film = open("odd.mov")
 	local shown = assert(picture(film, 0))
-	assert(shown.w > 0 and shown.h > 0)
+	assert(shown.width > 0 and shown.height > 0)
 	film:close()
 end
 

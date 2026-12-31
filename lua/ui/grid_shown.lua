@@ -18,7 +18,7 @@ local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local copied = require("tables.clipboard_cells")
 local copied_page = require("tables.html_cells")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local dresses = require("ui.window_styles")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
@@ -46,7 +46,7 @@ local abs = math.abs
 --: Options = { person = elements.Person, ui_state = keeping.Kept, colors = Function({}, { Colors }), name = String, thumbnail_options = Optional(Small), size = Optional(Number) }
 -- A part of the grid that is drawn at once: some of the columns and rows. what: "names", "numbers", "corner" or "cells". dx, dy: the position of its content in the grid's scrolling area, from the first column and below the names
 --: Region = { what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow), dx = Number, dy = Number }
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 -- letter: the width of a digit, line: the height of a row, pad: the space above the text in it, head: the height of the column names, base: the distance from its middle down to the baseline
 -- again: the offset at which text is drawn a second time as a substitute for a missing bold font
 --: Measures = { style = layouts.TextStyle, bold = layouts.TextStyle, again = Number, letter = Number, base = Number, line = Number, head = Number, gap = Number, pad = Number }
@@ -241,7 +241,7 @@ local function draw_text(list, layout, x, y, color, is_slanted, again, halo)
 	if again > 0 then draw_text(list, layout, x + again, y, color, is_slanted, 0, halo) end
 	local own, base = display.new(), layout.height * 0.75
 	own:text(layout, 0, 0, color, nil, halo)
-	list:group(own, { map = { 1, 0, -0.2, 1, x + 0.2 * base, y } })
+	list:group(own, { transform = { a = 1, b = 0, c = -0.2, d = 1, e = x + 0.2 * base, f = y } })
 end
 
 -- The layout of a number or date. If it's wider than its cell, it has fewer decimals if the file doesn't specify a format, or else it's "####", as in spreadsheets.
@@ -296,7 +296,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 		local own, top = display.new(), y + down_in(m, look, h, whole.height)
 		draw_text(own, whole, x + m.gap, top, color, is_old or look.is_slanted == true, is_bold and m.again or 0, halo)
 		if top + whole.height <= y + h then return list:group(own, {}) end
-		return list:group(own, { clip_shape = { x = x, y = y, w = w, h = h } })
+		return list:group(own, { clip_shape = { x = x, y = y, width = w, height = h } })
 	end
 	local line_high = 2 * (m.line / 2 - m.pad)
 	draw_text(list, layout, at, y + down_in(m, look, h, line_high) + line_high / 2 + m.base - base_of(layout), color, is_old or look ~= nil and look.is_slanted == true, is_bold and m.again or 0, halo)
@@ -530,7 +530,7 @@ local function draw_cells(self, list, region, is_focused)
 				if grid:is_cut(line, one.index) then
 					local own = display.new()
 					draw_value(own, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room)
-					list:group(own, { solid = DIMMED })
+					list:group(own, { opacity = DIMMED })
 				else draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room) end
 			end
 			local unsaved = from.row.unsaved
@@ -553,7 +553,7 @@ local function draw_cells(self, list, region, is_focused)
 						list:fill(left, up, wide, high, colors.solid)
 						local clipped = display.new()
 						clipped:text(layout, left + m.gap, up + m.line * 0.17, colors.ink)
-						list:group(clipped, { clip_shape = { x = left, y = up, w = wide, h = high } })
+						list:group(clipped, { clip_shape = { x = left, y = up, width = wide, height = high } })
 						return list:round_rect(left, up, wide, high, 2, nil, is_focused and 2 or 1, is_focused and colors.accent or thin(colors.ink, 0.4))
 					end
 					list:round_rect(place(x, w) - 1, top - 1, w + 1, h + 1, 2, nil, is_focused and 2 or 1, is_focused and colors.accent or thin(colors.ink, 0.4))

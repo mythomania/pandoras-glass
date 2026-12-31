@@ -11,8 +11,9 @@ local preview_cache = require("image.preview_cache")
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
 local image_reader = require("image.image_reader")
-local png_file = require("draw.png_file")
-local raster = require("draw.raster")
+local png_chunks = require("draw.png_chunk")
+local png_encoders = require("draw.png_encoder")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local permanent_drives = require("files.permanent_drives")
 
@@ -56,6 +57,13 @@ local function read_uint32(bytes, position)
 	return a and b and c and d and a * 2 ^ 24 + b * 65536 + c * 256 + d or nil
 end
 
+-- PNG, 11.3.3.2.
+local function create_text_chunk(keyword, text)
+	--: is(keyword, String); is(text, String)
+	--: returns(png_chunks.PngChunk)
+	return { chunk_type = "tEXt", data = keyword .. "\0" .. text }
+end
+
 -- Escapes the same characters as GLib, because all programs must calculate the same file name.
 local function file_uri_from_path(path)
 	--: is(path, String)
@@ -69,7 +77,7 @@ end
 function M.create_thumbnail_cache(options)
 	--: is(options, ThumbnailCacheOptions)
 	--: returns(preview_cache.PreviewCache)
-	local files, root, inflate, write_png = options.files, options.root, create_inflate(options.memory), png_file(options.memory)
+	local files, root, inflate, png_encoder = options.files, options.root, create_inflate(options.memory), png_encoders(options.memory)
 	local failed_folder = "fail/" .. options.name .. "-" .. FAILED_THUMBNAILS_VERSION
 
 	-- Returns the texts before the pixels of a PNG file by keyword (PNG, 11.3.3). Qt compresses long ones.
@@ -285,21 +293,22 @@ function M.create_thumbnail_cache(options)
 		for _, candidate in ipairs(THUMBNAIL_SIZES) do if candidate.side >= requested_side_px * MIN_SIZE_RATIO then bytes = bytes or read_matching_thumbnail(candidate.name) end end
 		if not bytes and read_matching_thumbnail(failed_folder) then return callback({ bytes = nil, image_info = nil, has_failed = true, requested_side_px = thumbnail_side_px, store_preview = nil }) end
 		if not get_storage_permission(path) then return callback({ bytes = bytes, image_info = image_info, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = nil }) end
-		local png_texts = { "Software\0" .. options.name, "Thumb::URI\0" .. file_uri, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. file_size } --: is(png_texts, List(String))
+		local text_chunks = { create_text_chunk("Software", options.name), create_text_chunk("Thumb::URI", file_uri), create_text_chunk("Thumb::MTime", changed_at),
+			create_text_chunk("Thumb::Size", file_size) }
 		local function store_preview(image, source_image_info, stored_callback)
-			--: is(image, Optional(raster.Image))
+			--: is(image, Optional(pixel_images.PixelImage))
 			--: is(source_image_info, Optional(image_reader.ImageInfo))
 			--: is(stored_callback, Function({ Optional(String) }, {}))
 			if not image then
 				local pixels = options.memory.UInt32s(1)
 				pixels:set(0, 0)
-				local empty_image = { px = pixels, w = 1, h = 1 } --: is(empty_image, raster.Image)
-				save_thumbnail(failed_folder, name, write_png(empty_image, nil, png_texts), path)
+				local empty_image = { pixels = pixels, width = 1, height = 1 } --: is(empty_image, pixel_images.PixelImage)
+				save_thumbnail(failed_folder, name, png_encoder.encode_image(empty_image, { chunks = text_chunks }), path)
 				return stored_callback(nil)
 			end
-			if source_image_info then png_texts[#png_texts + 1] = ("%s\0%d %d %d %d"):format(IMAGE_INFO_KEYWORD, source_image_info.width, source_image_info.height, source_image_info.frame_count, source_image_info.has_alpha and 1 or 0) end
+			if source_image_info then text_chunks[#text_chunks + 1] = create_text_chunk(IMAGE_INFO_KEYWORD, ("%d %d %d %d"):format(source_image_info.width, source_image_info.height, source_image_info.frame_count, source_image_info.has_alpha and 1 or 0)) end
 			local png_bytes = ""
-			local run_next_step = create_step_function(function(pause) png_bytes = write_png(image, pause, png_texts) end)
+			local run_next_step = create_step_function(function(pause) png_bytes = png_encoder.encode_image(image, { pause = pause, chunks = text_chunks }) end)
 			local function write_slice()
 				local slice_end_ms = options.event_loop.now_ms() + MAX_SLICE_MS
 				while not run_next_step() do

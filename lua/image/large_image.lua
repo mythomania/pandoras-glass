@@ -2,7 +2,8 @@
 -- visible tiles (image.tiled_image). Shows tiles of other levels until the right ones are loaded. ui.window_renderer draws it as `large`.
 local image_orientation = require("image.orientation")
 local controls = require("ui.control")
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
+local pixel_images = require("draw.pixel_image")
 local resampled_image = require("draw.resampled_image")
 local resampling = require("draw.resampling")
 local image_reader = require("image.image_reader")
@@ -31,10 +32,9 @@ local MAX_CATCH_UP_MS = 1000
 -- An image that can be read in parts: an open image file, a part of one (image.cropped_reader), or a generated image such as a spectrogram.
 --: ImageSource = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Number, read = Method({ image_reader.ImageReadOptions, image_reader.ImageReadCallback }, { CancelableRequest }) }
 --: extends(image_reader.OpenImage, ImageSource)
---: extends(controls.Box, mipmap_tiles.Box)
 -- Calls callback(image) once with a small version of the whole image, such as a cached preview, or with nil.
 --: PlaceholderReader = Function({ Function({ Optional(image_reader.Image) }, {}) }, {})
---: extends(image_reader.Image, resampled_image.Image)
+--: extends(image_reader.Image, pixel_images.PixelImage)
 --: CropOrigin = { uncropped_source = ImageSource, cropped_rectangle = image_orientation.ImageRectangle }
 
 local tile_cache = tiled_images.create_tile_cache(MAX_CACHED_TILE_BYTES)
@@ -80,7 +80,7 @@ local function get_shared_tiles(image_source)
 		end, fetch_tile = function(tile, callback)
 			local tile_placement = mipmap_tiles.get_tile_placement(image_source.width, image_source.height, tile)
 			local read_options = { frame_number = tile.frame_number, should_average_pixels = true, output_size = { width = tile_placement.tile_width_px, height = tile_placement.tile_height_px },
-				crop_rectangle = { x = tile_placement.x, y = tile_placement.y, width = min(tile_placement.w, image_source.width - tile_placement.x), height = min(tile_placement.h, image_source.height - tile_placement.y) } }
+				crop_rectangle = { x = tile_placement.x, y = tile_placement.y, width = min(tile_placement.width, image_source.width - tile_placement.x), height = min(tile_placement.height, image_source.height - tile_placement.y) } }
 			--: is(read_options, image_reader.ImageReadOptions)
 			local read_request = image_source:read(read_options, function(image, error_message)
 				for _, viewing_image in ipairs(viewing_images) do viewing_image.error_message = error_message end
@@ -98,7 +98,7 @@ local function get_shared_tiles(image_source)
 			if not image then return end
 			-- Another program may have added a border, or made it from another image. The sides are rounded, so the proportions can differ
 			-- by up to one pixel.
-			if math.abs(image.w * image_source.height - image.h * image_source.width) > max(image_source.width, image_source.height) then return end
+			if math.abs(image.width * image_source.height - image.height * image_source.width) > max(image_source.width, image_source.height) then return end
 			shared_tiles.placeholder_image = image
 			shared_tiles.shared_tiled_image.changes:record_change("")
 		end)
@@ -129,14 +129,14 @@ function M.create_view(image_source, timer_queue)
 	--: is(large_image.steps, Optional(resampled_image.ImagePyramid))
 	local tiled_image = shared_tiles.shared_tiled_image
 	-- The renderer requests its tiles here, so this also shows when the next frame of an animation can start.
-	local image_pyramid = { is_animated = uncropped_source.frame_count > 1, width = tiled_image.width, height = tiled_image.height, last_level = tiled_image.coarsest_mipmap_level, changes = tiled_image.changes, tile = tiled_image.find_tile, request_visible_tiles = function(visible_box, scale, frame_number, is_moving)
+	local image_pyramid = { is_animated = uncropped_source.frame_count > 1, width = tiled_image.width, height = tiled_image.height, coarsest_level = tiled_image.coarsest_mipmap_level, changes = tiled_image.changes, tile = tiled_image.find_tile, request_visible_tiles = function(visible_box, scale, frame_number, is_moving)
 		local visible_tiles, is_complete = large_image.viewer.select_tiles(visible_box, scale, frame_number, is_moving, large_image:count_frames_to_prefetch())
 		local tile_images = {}
 		--: is(tile_images, List(resampled_image.TileImage))
 		large_image.bytes = 0
 		for index, visible_tile in ipairs(visible_tiles) do
-			large_image.bytes = large_image.bytes + visible_tile.image.w * visible_tile.image.h * 4
-			tile_images[index] = { tile = visible_tile.tile, image = visible_tile.image, tile_placement = visible_tile.tile_placement, box = visible_tile.box }
+			large_image.bytes = large_image.bytes + visible_tile.image.width * visible_tile.image.height * 4
+			tile_images[index] = { tile = visible_tile.tile, image = visible_tile.image, tile_placement = visible_tile.tile_placement, source_box = visible_tile.box }
 		end
 		local first_tile = visible_tiles[1]
 		if first_tile then large_image.frame_durations_seconds = first_tile.image.frame_durations_seconds end
@@ -162,12 +162,12 @@ function LargeImageView:draw(drawing_list, w, h, visible_box, scale)
 	-- Pixels of the original per logical pixel.
 	local source_px_per_x, source_px_per_y = crop_rectangle.width / w, crop_rectangle.height / h
 	local left, top, right, bottom = max(0, visible_box.x * source_px_per_x), max(0, visible_box.y * source_px_per_y), min(crop_rectangle.width, (visible_box.x + visible_box.w) * source_px_per_x), min(crop_rectangle.height, (visible_box.y + visible_box.h) * source_px_per_y)
-	local visible_source_box = { x = crop_rectangle.x + left, y = crop_rectangle.y + top, w = right - left, h = bottom - top }
+	local visible_source_box = { x = crop_rectangle.x + left, y = crop_rectangle.y + top, width = right - left, height = bottom - top }
 	-- The placeholder is only drawn until the first tile is loaded. Below a transparent tile, both would be visible.
 	local placeholder_image = self.shared.placeholder_image
-	if placeholder_image then drawing_list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = placeholder_image, x = -crop_rectangle.x / source_px_per_x, y = -crop_rectangle.y / source_px_per_y, w = uncropped_source.width / source_px_per_x, h = uncropped_source.height / source_px_per_y }) end
-	--: is(visible_source_box, mipmap_tiles.Box)
-	drawing_list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "steps", image_pyramid = image_pyramid, number = self.frame_number, x = -crop_rectangle.x / source_px_per_x, y = -crop_rectangle.y / source_px_per_y, w = uncropped_source.width / source_px_per_x, h = uncropped_source.height / source_px_per_y,
+	if placeholder_image then drawing_list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = placeholder_image, x = -crop_rectangle.x / source_px_per_x, y = -crop_rectangle.y / source_px_per_y, width = uncropped_source.width / source_px_per_x, height = uncropped_source.height / source_px_per_y }) end
+	--: is(visible_source_box, image_orientation.ImageRectangle)
+	drawing_list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image_pyramid", image_pyramid = image_pyramid, displayed_frame_number = self.frame_number, x = -crop_rectangle.x / source_px_per_x, y = -crop_rectangle.y / source_px_per_y, width = uncropped_source.width / source_px_per_x, height = uncropped_source.height / source_px_per_y,
 		visible_source_box = visible_source_box, scaling = self.scaling })
 end
 

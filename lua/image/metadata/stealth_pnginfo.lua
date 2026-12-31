@@ -46,7 +46,7 @@ end
 local function read_hidden_bytes(image, orientation, column_count, height, is_in_alpha, start_bit, byte_count)
 	--: is(image, image_reader.Image); is(orientation, Number); is(column_count, Number); is(height, Number); is(is_in_alpha, Boolean); is(start_bit, Number); is(byte_count, Number)
 	--: returns(String)
-	local px, parts = image.px, {} --: is(parts, List(String))
+	local px, parts = image.pixels, {} --: is(parts, List(String))
 	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(orientation, column_count, height)
 	for i = 0, byte_count - 1 do
 		local value = 0

@@ -1,170 +1,177 @@
--- A painter (draw.painter) that draws into a surface of draw.raster.
---
---   on_processor(s) -> painter; its clip is the surface's
-local bends = require("draw.distortion")
+-- Implements draw.painter's interface for surfaces in memory (draw.raster).
+local distortions = require("draw.distortion")
 local filters = require("draw.filter")
-local covers = require("draw.shape_coverage")
-local memory = require("bind.memory")
+local glyph_rasterizers = require("text.glyph_rasterizer")
+local paints = require("draw.paint")
 local harfbuzz = require("text.harfbuzz")
-local outlines = require("text.glyph_rasterizer")
+local memories = require("bind.memory")
 local painters = require("draw.painter")
-local paints = require("draw.gradients_and_images")
 local raster = require("draw.raster")
-local scaled = require("draw.resampled_image")
+local resampled_images = require("draw.resampled_image")
+local shape_coverages = require("draw.shape_coverage")
 
 --: local Affine = harfbuzz.Affine
---: local As = painters.As
 --: local Painter = painters.Painter
 
-local Processor = {}
-Processor.__index = Processor
+local M = {}
 
--- Each surface keeps its own: in a frame each list is drawn once for each rectangle that changed, mostly to draw nothing.
-local function new(s)
-	--: is(s, raster.Surface)
+local CpuPainter = {}
+CpuPainter.__index = CpuPainter
+
+-- The painter of this surface, with the surface's clip. There is one for each surface: a frame draws each list once for each rectangle that
+-- changed, and mostly draws nothing.
+function M.get_surface_painter(surface)
+	--: is(surface, raster.Surface)
 	--: returns(Painter)
-	local on = s.painter
-	if not on then
-		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_slow = true, is_going_on = false, is_bending = false }, Processor)
+	local surface_painter = surface.painter
+	if not surface_painter then
+		surface_painter = setmetatable({
+			surface = surface, x0 = surface.x0, y0 = surface.y0, x1 = surface.x1, y1 = surface.y1, width = surface.width,
+			coverage_factory = surface.coverage_factory, is_slow_at_distortion = true, is_content_moving = false,
+			is_content_resizing_or_rotating = false,
+		}, CpuPainter)
 	end
-	on.x0, on.y0, on.x1, on.y1 = s.x0, s.y0, s.x1, s.y1
-	s.painter = on
-	return on
+	surface_painter.x0, surface_painter.y0, surface_painter.x1, surface_painter.y1 = surface.x0, surface.y0, surface.x1, surface.y1
+	surface.painter = surface_painter
+	return surface_painter
 end
 
-function Processor:moving(_, _, now, rest, _, _, _, _, contents)
-	--: is(now, Affine)
-	--: is(rest, Optional(painters.Place))
-	--: is(contents, painters.Contents)
+-- Draws content on another surface, as part of what this painter draws.
+function CpuPainter:draw_on_other_surface(surface, draw)
+	--: is(surface, raster.Surface); is(draw, Function({ Painter }, {}))
 	--: returns()
-	local place = rest or { by = now, snap = nil }
-	--: is(place, painters.Place)
-	contents(self, place)
+	local other = M.get_surface_painter(surface)
+	other.is_content_moving, other.is_content_resizing_or_rotating = self.is_content_moving, self.is_content_resizing_or_rotating
+	draw(other)
+	other.is_content_moving, other.is_content_resizing_or_rotating = false, false
 end
 
-function Processor:clip(x0, y0, x1, y1)
-	local s = self.s
-	raster.clip(s, x0, y0, x1, y1)
-	self.x0, self.y0, self.x1, self.y1 = s.x0, s.y0, s.x1, s.y1
-end
-
-function Processor:fill(x, y, w, h, color) raster.fill(self.s, x, y, w, h, color) end
-
-function Processor:round_rect(x, y, w, h, r, fill, bw, border)
-	--: is(fill, Optional(Number))
-	--: is(border, Optional(Number))
+function CpuPainter:draw_movable_group(_, _, to_device, placement_at_rest, _, _, _, _, draw_contents)
+	--: is(to_device, Affine); is(placement_at_rest, Optional(painters.ContentPlacement)); is(draw_contents, painters.DrawContent)
 	--: returns()
-	raster.round_rect(self.s, x, y, w, h, r, fill, bw, border)
+	local placement = placement_at_rest or { to_device = to_device, pixel_alignment = nil } --: is(placement, painters.ContentPlacement)
+	draw_contents(self, placement)
 end
 
-function Processor:stroke(points, t, color)
-	--: is(points, List(Number))
+function CpuPainter:clip(x0, y0, x1, y1)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns()
-	raster.stroke(self.s, points, t, color)
+	local surface = self.surface
+	raster.set_clip(surface, x0, y0, x1, y1)
+	self.x0, self.y0, self.x1, self.y1 = surface.x0, surface.y0, surface.x1, surface.y1
 end
 
-function Processor:mask(image, x, y, color)
-	--: is(image, outlines.Image)
+function CpuPainter:fill(x, y, width, height, color)
+	--: is(x, Number); is(y, Number); is(width, Number); is(height, Number); is(color, Number)
 	--: returns()
-	if image.alpha then raster.mask(self.s, image.alpha, image.w, image.h, x, y, color) end
+	raster.fill_rectangle(self.surface, x, y, width, height, color)
 end
 
-function Processor:image(px, w, h, x, y, is_opaque)
-	--: is(px, memory.UInt32s)
+function CpuPainter:round_rect(x, y, width, height, radius, fill_color, border_width, border_color)
+	--: is(x, Number); is(y, Number); is(width, Number); is(height, Number); is(radius, Number)
+	--: is(fill_color, Optional(Number)); is(border_width, Number); is(border_color, Optional(Number))
+	--: returns()
+	raster.draw_rounded_rectangle(self.surface, x, y, width, height, radius, fill_color, border_width, border_color)
+end
+
+function CpuPainter:stroke(points, line_width, color)
+	--: is(points, List(Number)); is(line_width, Number); is(color, Number)
+	--: returns()
+	raster.draw_polyline(self.surface, points, line_width, color)
+end
+
+function CpuPainter:mask(glyph_image, x, y, color)
+	--: is(glyph_image, glyph_rasterizers.Image); is(x, Number); is(y, Number); is(color, Number)
+	--: returns()
+	if glyph_image.alpha then raster.draw_mask(self.surface, glyph_image.alpha, glyph_image.w, glyph_image.h, x, y, color) end
+end
+
+function CpuPainter:image(pixels, width, height, x, y, is_opaque)
+	--: is(pixels, memories.UInt32s); is(width, Number); is(height, Number); is(x, Number); is(y, Number)
 	--: is(is_opaque, Optional(Boolean))
 	--: returns()
-	raster.image(self.s, px, w, h, x, y, is_opaque)
+	raster.draw_image(self.surface, pixels, width, height, x, y, is_opaque)
 end
 
-function Processor:color(source, color)
-	--: is(source, covers.Source)
+function CpuPainter:fill_coverage_with_color(coverage, color)
+	--: is(coverage, shape_coverages.Coverage); is(color, Number)
 	--: returns()
-	raster.paint(self.s, source, self.x0, self.y0, self.x1, self.y1, color, nil)
+	raster.fill_coverage(self.surface, coverage, self.x0, self.y0, self.x1, self.y1, color, nil)
 end
 
-function Processor:paint(source, paint, by)
-	--: is(source, covers.Source)
-	--: is(paint, paints.Paint)
-	--: is(by, Affine)
+function CpuPainter:fill_coverage_with_paint(coverage, paint, from_device)
+	--: is(coverage, shape_coverages.Coverage); is(paint, paints.Paint); is(from_device, Affine)
 	--: returns()
-	local s = self.s
-	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = s.w, bottom = s.h,
-		is_going_on = self.is_going_on, is_bending = self.is_bending, later = s.deferred_render_tasks }
-	--: is(where, scaled.Where)
-	local rows = raster.paints(s):rows(paint, by, where)
-	if rows then raster.paint(self.s, source, self.x0, self.y0, self.x1, self.y1, 0, rows) end
+	local surface = self.surface
+	local region = {
+		x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = surface.width, bottom = surface.height,
+		is_content_moving = self.is_content_moving, is_content_resizing_or_rotating = self.is_content_resizing_or_rotating,
+		deferred_render_tasks = surface.deferred_render_tasks,
+	}
+	--: is(region, resampled_images.PaintRegion)
+	local paint_rows = raster.get_paint_renderer(surface):create_rows(paint, from_device, region)
+	if paint_rows then raster.fill_coverage(surface, coverage, self.x0, self.y0, self.x1, self.y1, 0, paint_rows) end
 end
 
-function Processor:whole(as, contents)
-	--: is(as, As)
-	--: is(contents, Function({ Painter }, {}))
+function CpuPainter:draw_composited_group(options, draw_contents)
+	--: is(options, painters.CompositingOptions); is(draw_contents, Function({ Painter }, {}))
 	--: returns()
-	local s, source, solid = self.s, as.source, as.solid
+	local surface, clip_coverage, opacity = self.surface, options.clip_coverage, options.opacity
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
-	if as.blend == "normal" and not as.alone then
-		if source or solid < 1 then
-			local before = raster.spare(s, as.depth)
-			raster.save_backdrop(s, before, source, solid, x0, y0, x1, y1)
-			contents(self)
-			raster.lessen(s, before, source, solid, x0, y0, x1, y1)
-		else
-			contents(self)
-		end
+	if options.blend_mode == "normal" and not options.is_isolated then
+		if not clip_coverage and opacity >= 1 then return draw_contents(self) end
+		local backdrop = raster.get_group_surface(surface, options.nesting_depth)
+		raster.save_backdrop(surface, backdrop, clip_coverage, opacity, x0, y0, x1, y1)
+		draw_contents(self)
+		raster.apply_coverage_since_backdrop(surface, backdrop, clip_coverage, opacity, x0, y0, x1, y1)
 	else
-		local layer = raster.spare(s, as.depth)
-		raster.clip(layer, x0, y0, x1, y1)
-		raster.clear(layer, x0, y0, x1, y1)
-		layer.deferred_render_tasks = s.deferred_render_tasks
-		local on = new(layer)
-		on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
-		contents(on)
-		on.is_going_on, on.is_bending = false, false
-		raster.compose(s, layer, as.blend, source, solid, x0, y0, x1, y1)
+		local layer = raster.get_group_surface(surface, options.nesting_depth)
+		raster.set_clip(layer, x0, y0, x1, y1)
+		raster.clear_rectangle(layer, x0, y0, x1, y1)
+		layer.deferred_render_tasks = surface.deferred_render_tasks
+		self:draw_on_other_surface(layer, draw_contents)
+		raster.composite_layer(surface, layer, options.blend_mode, clip_coverage, opacity, x0, y0, x1, y1)
 	end
 end
 
-function Processor:bent(bend, is_coarse, contents)
-	--: is(bend, bends.Bend); is(is_coarse, Boolean); is(contents, Function({ Painter, bends.Level }, {}))
+function CpuPainter:draw_distorted_group(distortion_plan, is_coarse, draw_contents)
+	--: is(distortion_plan, distortions.Distortion); is(is_coarse, Boolean)
+	--: is(draw_contents, Function({ Painter, distortions.DistortionLevel }, {}))
 	--: returns()
-	local s = self.s
-	for index, level in ipairs(bend.levels) do
-		local from = raster.level(s, level.w, level.h)
-		raster.clip(from, 0, 0, level.w, level.h)
-		raster.clear(from, 0, 0, level.w, level.h)
-		local on = new(from)
-		on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
-		contents(on, level)
-		on.is_going_on, on.is_bending = false, false
-		raster.bent(s, from, bend, index, is_coarse and 2 or 1)
+	local surface = self.surface
+	for index, level in ipairs(distortion_plan.levels) do
+		local level_surface = raster.get_level_surface(surface, level.width, level.height)
+		raster.set_clip(level_surface, 0, 0, level.width, level.height)
+		raster.clear_rectangle(level_surface, 0, 0, level.width, level.height)
+		self:draw_on_other_surface(level_surface, function(level_painter) draw_contents(level_painter, level) end)
+		raster.draw_distorted_level(surface, level_surface, distortion_plan, index, is_coarse and 2 or 1)
 	end
 end
 
-function Processor:filtered(plan, x0, y0, x1, y1, contents)
-	--: is(plan, filters.Plan); is(contents, Function({ Painter }, {}))
+function CpuPainter:draw_filtered_group(filter_plan, x0, y0, x1, y1, draw_contents)
+	--: is(filter_plan, filters.FilterPlan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(draw_contents, Function({ Painter }, {}))
 	--: returns()
-	local s, first, passes = self.s, plan.first, plan.passes
-	local w, h = first.w, first.h
+	local surface, content_area, passes = self.surface, filter_plan.content_area, filter_plan.passes
+	local width, height = content_area.width, content_area.height
 	for index = 1, #passes - 1 do
 		local pass = passes[index]
-		if pass then w, h = math.max(w, pass.to.w), math.max(h, pass.to.h) end
+		if pass then width, height = math.max(width, pass.output_area.width), math.max(height, pass.output_area.height) end
 	end
-	-- Two pictures that take turns.
-	local from = raster.level(s, w, h)
-	raster.clip(from, 0, 0, first.w, first.h)
-	raster.clear(from, 0, 0, first.w, first.h)
-	local on, before = new(from), first
-	on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
-	contents(on)
-	on.is_going_on, on.is_bending = false, false
-	local other = #passes > 1 and raster.level(from, w, h) or from
+	-- The passes read one of two surfaces and write the other in turns.
+	local source_surface = raster.get_level_surface(surface, width, height)
+	raster.set_clip(source_surface, 0, 0, content_area.width, content_area.height)
+	raster.clear_rectangle(source_surface, 0, 0, content_area.width, content_area.height)
+	self:draw_on_other_surface(source_surface, draw_contents)
+	local source_area, target_surface = content_area, #passes > 1 and raster.get_level_surface(source_surface, width, height) or source_surface
 	for index, pass in ipairs(passes) do
 		if index < #passes then
-			raster.draw_filter_pass(other, from, before, pass)
-			from, other, before = other, from, pass.to
-		else raster.filtered(s, from, before, pass, plan, x0, y0, x1, y1) end
+			raster.draw_filter_pass(target_surface, source_surface, source_area, pass)
+			source_surface, target_surface, source_area = target_surface, source_surface, pass.output_area
+		else raster.draw_last_filter_pass(surface, source_surface, source_area, pass, filter_plan, x0, y0, x1, y1) end
 	end
 end
 
---: extends(Processor, Painter)
+--: extends(CpuPainter, Painter)
 
-return new
+return M

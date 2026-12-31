@@ -22,8 +22,8 @@ local files = require("files.file_system")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
+local pixel_images = require("draw.pixel_image")
 local processes = require("sandboxed_process.process")
-local raster = require("draw.raster")
 local values = require("web.json_validation")
 
 local M = {}
@@ -47,7 +47,7 @@ local WRONG = "its reader answered wrongly"
 --: Glyph = { contours = Optional(List(Contour)) }
 --: Laid = { height = Number, glyphs = List(Number) }
 --: Character = { code = Number, glyph = Number }
---: Colored = { image = raster.Image, left = Number, top = Number }
+--: Colored = { image = pixel_images.PixelImage, left = Number, top = Number }
 --: Font = {
 --:   faces = Number,
 --:   names = Function({ Function({ List(String) }, {}) }, {}),
@@ -237,7 +237,7 @@ local function new_font(o, process, file, count)
 			if not (w > 0 and h > 0 and w <= MOST_SIDE and h <= MOST_SIDE and math.abs(left) <= MOST_SIDE and math.abs(top) <= MOST_SIDE) then error(WRONG, 0) end
 			local px = memory.UInt32s(w * h)
 			if not process:read_from_shared_memory(0, px:bytes()) then error(WRONG, 0) end
-			told({ image = { px = px, w = w, h = h }, left = left, top = top })
+			told({ image = { pixels = px, width = w, height = h }, left = left, top = top })
 		end, function() told(nil) end)
 	end, close = function()
 		if is_closed then return end

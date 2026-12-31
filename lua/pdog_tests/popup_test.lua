@@ -1,6 +1,6 @@
 -- Popups (window.popup), on the compositor of lua/pdog_tests/compositor.lua, which
 -- refuses what the text of xdg-shell calls an error.
-local list = require("draw.list")
+local list = require("draw.display_list")
 local support = ...
 local wire = require("wayland.wire_format")
 

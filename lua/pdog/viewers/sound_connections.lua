@@ -28,14 +28,14 @@ local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local icon_files = require("applications.icon_files")
 local invoking = require("actions.action")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local carried = require("web.codec")
 local connection_keeper = require("audio_io.connection_keeper")
 local json = require("web.json")
 local lists = require("ui.list")
 local looks = require("ui.style_sheets")
 local other_windows = require("wayland.other_windows")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local results = require("results")
 local seens = require("pdog.theme")
@@ -83,7 +83,7 @@ local way = require("pdog.viewer")
 --:   remembered = List(connection_keeper.SavedConnection),
 --: }
 --: Options = {
---:   icon = Function({ icon_files.Names, Function({ Optional(paints.Image) }, {}) }, {}),
+--:   icon = Function({ icon_files.Names, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
@@ -276,7 +276,7 @@ return function(o, of)
 		local flows, flowed_ms = {}, nil --: is(flows, Map(String, Number)); is(flowed_ms, Optional(Number))
 		-- windows: of all programs, as they were told last. asked_ms: when they were asked for. icons: by what a thing says of itself; icons_asked: those that were asked for.
 		local windows, asked_ms = {}, nil --: is(windows, List(other_windows.Window)); is(asked_ms, Optional(Number))
-		local icons, icons_asked = {}, {} --: is(icons, Map(String, paints.Image)); is(icons_asked, Set(String))
+		local icons, icons_asked = {}, {} --: is(icons, Map(String, pixel_images.PixelImage)); is(icons_asked, Set(String))
 		local lay_again = function() end
 
 		local function changed()
@@ -938,8 +938,8 @@ return function(o, of)
 				local icon = icons[sign]
 				if icon then
 					local pictured = display.new()
-					pictured:shape({ x = x, y = y, w = side, h = side }, { discriminator = "picture", image = icon, x = x, y = y, w = side, h = side })
-					list_:group(pictured, { solid = faint })
+					pictured:shape({ x = x, y = y, width = side, height = side }, { discriminator = "image", image = icon, x = x, y = y, width = side, height = side })
+					list_:group(pictured, { opacity = faint })
 				else list_:round_rect(x, y, side, side, side / 5, thin(thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil) end
 			end
 			for _, group in ipairs(laid.groups) do

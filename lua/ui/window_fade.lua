@@ -3,12 +3,12 @@
 --   faded.new() -> Faded, for one window
 --   faded:put(holes) -> whether anything is other than before. holes: the places in logical pixels, and how much is taken away in each, 0 to 1
 --   faded:wrap(list, changed, w, h, scale) -> the list with that, and what has to be drawn again; changed: of the list alone, in device pixels
-local display = require("draw.list")
+local display = require("draw.display_list")
 local regions = require("draw.region")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: local Rect = regions.Rect
+--: local Rect = regions.PixelBounds
 --: Hole = { x = Number, y = Number, w = Number, h = Number, fade = Number }
 
 local M = {}
@@ -94,7 +94,7 @@ function Faded:wrap(list, changed, w, h, scale)
 	if #self.known == 0 then return list, out end
 	local new = display.new()
 	for _, one in ipairs(parts_of(self.known, w, h, scale)) do
-		new:group(list, { clip_shape = { x = one.x / scale, y = one.y / scale, w = one.w / scale, h = one.h / scale }, solid = 1 - one.fade })
+		new:group(list, { clip_shape = { x = one.x / scale, y = one.y / scale, width = one.w / scale, height = one.h / scale }, opacity = 1 - one.fade })
 	end
 	return new, out
 end

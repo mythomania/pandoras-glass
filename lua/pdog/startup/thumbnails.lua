@@ -5,7 +5,7 @@
 local abilities = require("computer.platform_interface")
 local looks = require("image.preview_cache")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local settings = require("pdog.settings")
 local smalls = require("pdog.thumbnails")
@@ -34,13 +34,13 @@ return function(o)
 	for _, one in ipairs(o.ways) do if one.id == "picture" then of_picture = one end end
 	local function image_of(small)
 		--: is(small, way.Thumbnail)
-		--: returns(Optional(raster.Image))
+		--: returns(Optional(pixel_images.PixelImage))
 		local picture = small.picture
 		if not picture then return nil end
-		local px, count = picture.px, picture.w * picture.h
+		local px, count = picture.pixels, picture.width * picture.height
 		local own = o.sys.memory.UInt32s(count)
 		for i = 0, count - 1 do own:set(i, px:get(i)) end
-		return { px = own, w = picture.w, h = picture.h }
+		return { pixels = own, width = picture.width, height = picture.height }
 	end
 	local function around(at, small)
 		--: is(at, String); is(small, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))

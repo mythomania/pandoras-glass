@@ -20,10 +20,10 @@ local filling_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
 local memory = require("bind.memory")
 local pages = require("ui.page")
-local paints = require("draw.gradients_and_images")
 local persons = require("ui.user_preferences")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
-local png = require("draw.png")
+local png = require("draw.png_decoder")
 local raster = require("draw.raster")
 local shown = require("ui.window_renderer")
 local styles = require("ui.styles")
@@ -32,7 +32,7 @@ local tree = require("ui.element_tree")
 local trials = require("ui.test_window")
 local types = require("ui.layouts.layout_interface")
 
---: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
+--: Png = { decode = Function({ String }, { Optional(pixel_images.PixelImage), Optional(String) }) }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
@@ -88,12 +88,12 @@ end
 local opened = changes.new()
 
 -- What stands for any picture that a page names: only its size matters here.
-local CAT = { px = support.memory.UInt32s(40 * 24), w = 40, h = 24 }
---: is(CAT, paints.Image)
-for y = 0, CAT.h - 1 do
-	for x = 0, CAT.w - 1 do
+local CAT = { pixels = support.memory.UInt32s(40 * 24), width = 40, height = 24 }
+--: is(CAT, pixel_images.PixelImage)
+for y = 0, CAT.height - 1 do
+	for x = 0, CAT.width - 1 do
 		local side = (x < 8 or x >= 32 or y < 6 or y >= 18) and 0x203080 or x + y < 32 and 0xe0b040 or 0x40a070
-		CAT.px:set(y * CAT.w + x, 0xff000000 + side)
+		CAT.pixels:set(y * CAT.width + x, 0xff000000 + side)
 	end
 end
 -- A BMP file, 24 bits for a pixel, the lowest line first.
@@ -122,7 +122,7 @@ local function bmp_of(px, w, h, stride)
 	end
 	return table.concat(out)
 end
-local function cat() return { address = "cat.bmp", w = CAT.w, h = CAT.h } end
+local function cat() return { address = "cat.bmp", w = CAT.width, h = CAT.height } end
 --: is(cat, filling_css.Pictures)
 
 -- In the window ----------------------------------------------------------------------------------
@@ -136,22 +136,22 @@ local function box_in(node, seen, at)
 	--: returns()
 	local box = { kind = "box", name = node.path, numbers = { node.sx, node.sy, node.w, node.h, 0 }, colors = { hex(nil), hex(nil), hex(nil) } }
 	--: is(box, Seen)
-	local ops = node.list and node.list.ops or {}
+	local ops = node.list and node.list.operations or {}
 	local first = ops[1]
 	-- One with round corners is cut to them.
-	if first and first.discriminator == "group" and first.clip_shape and #ops == 1 then ops = first.contents.ops else end
+	if first and first.discriminator == "group" and first.clip_shape and #ops == 1 then ops = first.contents.operations else end
 	for _, op in ipairs(ops) do
 		if op.discriminator == "round_rect" then
-			if op.bw == 2 then box.colors[3], box.numbers[5] = hex(op.border), op.r else
-				box.colors[1], box.numbers[5] = hex(op.fill), op.r
-				if op.bw == 1 then box.colors[2] = hex(op.border) end
+			if op.border_width == 2 then box.colors[3], box.numbers[5] = hex(op.border_color), op.corner_radius else
+				box.colors[1], box.numbers[5] = hex(op.fill_color), op.corner_radius
+				if op.border_width == 1 then box.colors[2] = hex(op.border_color) end
 			end
 		elseif op.discriminator == "shape" then
 			local shape, paint = op.shape, op.paint
-			if type(paint) == "table" and paint.discriminator == "picture" and (shape.w or 0) <= 0 then
+			if type(paint) == "table" and paint.discriminator == "image" and (shape.width or 0) <= 0 then
 				-- Nothing is seen of it.
-			elseif type(paint) == "table" and paint.discriminator == "picture" then
-				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.w or 0, shape.h or 0 }
+			elseif type(paint) == "table" and paint.discriminator == "image" then
+				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.width or 0, shape.height or 0 }
 				--: is(numbers, List(Number))
 				seen[#seen + 1] = { kind = "picture", name = "", numbers = numbers, colors = {} }
 			else
@@ -422,8 +422,8 @@ local function compare_pixels(surface, file, some)
 	--: returns(Optional(String))
 	local image, why = support.png.decode(file)
 	if not image then return "the picture can't be read: " .. (why or "") end
-	if image.w ~= surface.w or image.h ~= surface.h then return ("the picture is %d by %d"):format(image.w, image.h) end
-	local w, h, a, b, stride = image.w, image.h, surface.px, image.px, surface.stride
+	if image.width ~= surface.width or image.height ~= surface.height then return ("the picture is %d by %d"):format(image.width, image.height) end
+	local w, h, a, b, stride = image.width, image.height, surface.pixels, image.pixels, surface.stride
 	local function near(p, q)
 		--: is(p, Number)
 		--: is(q, Number)
@@ -657,7 +657,7 @@ local function check(kind, cases, scale)
 		directory.write("text", tostring(16 * (scale or 1)))
 		directory.write("weights.css", WEIGHTS)
 		directory.write("weights.ttf", assert(support.read(support.WEIGHTS)))
-		directory.write("cat.bmp", bmp_of(CAT.px, CAT.w, CAT.h, CAT.w))
+		directory.write("cat.bmp", bmp_of(CAT.pixels, CAT.width, CAT.height, CAT.width))
 		for _, case in ipairs(cases) do
 			for _, rtl in ipairs({ false, true }) do
 				n = n + 1
@@ -753,7 +753,7 @@ local function check(kind, cases, scale)
 			if surface and different and anew then
 				-- If a line hardly fits, a window that is narrower by a hair is as the page.
 				local _, narrower = anew(-HAIR)
-				tight = tight or narrower.w == surface.w and not compare_pixels(narrower, directory.read(i .. ".png"), allowed[name] or SOME)
+				tight = tight or narrower.width == surface.width and not compare_pixels(narrower, directory.read(i .. ".png"), allowed[name] or SOME)
 			end
 			local body = got[1]
 			-- Sometimes only the page says that it is higher.
@@ -766,7 +766,7 @@ local function check(kind, cases, scale)
 					--: is(all, List(String))
 					for n, one in ipairs(want) do all[n] = told(one) end
 					directory.write(i .. ".want", table.concat(all, "\n"))
-					if surface then directory.write(i .. ".bmp", bmp_of(surface.px, surface.w, surface.h, surface.stride)) end
+					if surface then directory.write(i .. ".bmp", bmp_of(surface.pixels, surface.width, surface.height, surface.stride)) end
 				end
 			end
 		end

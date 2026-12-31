@@ -18,12 +18,12 @@ local controls = require("ui.control")
 local desktop_palette = require("pdog.desktop_palette")
 local edged = require("ui.window_border")
 local elements = require("ui.elements")
-local filled = require("draw.opaque_region")
+local opaque_regions = require("draw.opaque_region")
 local help_popups = require("ui.help_popup")
 local json = require("web.json")
 local kinds = require("backdrop.effect_interface")
 local keeping = require("ui.persistent_state")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local behinds = require("backdrop.backdrop_renderer")
 local effects = require("backdrop.effects")
 local seens = require("pdog.theme")
@@ -522,8 +522,8 @@ local function open_window(o, options, over, is_added)
 		local tip, lines = ask(), {} --: is(lines, List(elements.Element))
 		local picture = tip.picture
 		if picture and inside then
-			local w, h = picture.w / inside.win.scale, picture.h / inside.win.scale
-			lines[1] = { discriminator = "group", arrange = arranges.row(0), children = { { discriminator = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = picture, x = 0, y = 0, w = w, h = h }) end, args = {} } } }
+			local w, h = picture.width / inside.win.scale, picture.height / inside.win.scale
+			lines[1] = { discriminator = "group", arrange = arranges.row(0), children = { { discriminator = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = picture, x = 0, y = 0, width = w, height = h }) end, args = {} } } }
 		end
 		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.text_halo } } } end
 		return { discriminator = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(4), children = lines } } }
@@ -812,7 +812,9 @@ local function open_window(o, options, over, is_added)
 					local list = given.list()
 					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
 					local by = win.w * win.h > HALVED_FROM and 2 or 1
-					places = list and filled(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
+					places = list and opaque_regions.find_input_rectangles(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
+					-- Without this, a window in which nothing is visible couldn't be reached with the pointer.
+					if places and #places == 0 then places = nil end
 					computed_at = o.now_ms()
 					took_ms = computed_at - began
 				end

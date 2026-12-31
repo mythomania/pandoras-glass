@@ -47,7 +47,7 @@ return function(o)
 	end, blank_picture = function()
 		local px = sys.memory.UInt32s(WIDE * HIGH)
 		px:fill(0, WIDE * HIGH, 0xffffffff)
-		return require("draw.png_file")(sys.memory)({ px = px, w = WIDE, h = HIGH })
+		return require("draw.png_encoder")(sys.memory).encode_image({ pixels = px, width = WIDE, height = HIGH }, {})
 	end, read_input = function(ticket)
 		for _, directory in ipairs(o.asked_folders()) do
 			local path = asked.input_path(directory, ticket)

@@ -23,7 +23,7 @@
 local boards = require("boards.board")
 local changing = require("boards.dependent_edits")
 local copying = require("boards.copying")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local painting = require("boards.item_renderer")
 local planes = require("ui.zoomable_plane")
 

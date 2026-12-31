@@ -387,7 +387,7 @@ function Tiled:read(wanted, shown)
 				at = at + LOOK
 			end
 			if not request.is_canceled then
-				local image = { px = px, w = across, h = down, frame_number = 0, frame_duration_seconds = nil, frame_durations_seconds = nil, full_width = self.width, full_height = self.height, image_info = nil, rgba16_pixels = nil } --: is(image, pictures.Image)
+				local image = { pixels = px, width = across, height = down, frame_number = 0, frame_duration_seconds = nil, frame_durations_seconds = nil, full_width = self.width, full_height = self.height, image_info = nil, rgba16_pixels = nil } --: is(image, pictures.Image)
 				shown(image, nil)
 			end
 			return true

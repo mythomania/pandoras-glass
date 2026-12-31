@@ -34,7 +34,7 @@
 --       { width, height } that it gets, or nil for its own
 --     picture_after(picture, done, size), picture_before(...): the one next to it. Without
 --       a frame and a reason, there is none
---     Whoever draws with draw.planes passes true after size, to picture, picture_after, picture_before and key_picture: then most frames come as
+--     Whoever draws with draw.video_frame_planes passes true after size, to picture, picture_after, picture_before and key_picture: then most frames come as
 --       the decoder returned them, in the video's resolution
 --     key_picture(at, done, size): one that is seen then or before, which is found
 --       sooner, for as long as somebody drags
@@ -54,7 +54,7 @@
 --     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
 --     close()
 --   Line: { at, length, pictures } and video.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
---     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the video's frame, whose
+--     { px, w, h, left, top, width, height }: px, w, h as draw.display_list's image takes them; and where that is on the video's frame, whose
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
@@ -62,9 +62,9 @@
 --     at in it was at full scale in a channel (video.peaks' FULL; pdog.sound_peaks' is_clipped reads it). fine: the same pairs as int16 (the low byte
 --     first, -32767 to 32767), four bytes a stretch. Before is_complete it has the beginning of a short track, and all of a long one coarsely (video.peaks):
 --     is_whole says that the pairs cover the whole track, and `decoded` how many of the stretches were decoded; the others have the values of the one before
---   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
+--   Picture: { px, w, h }, as draw.display_list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
---     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
+--     With `planes`, it's draw.video_frame_planes' Planes, already with the turn that the film needs, and px are their words
 --
 -- Times are seconds from where the video begins, which needn't be 0 in the file. A
 -- Number has 53 bits, so a time that comes from here says exactly which frame
@@ -73,9 +73,9 @@ local files = require("files.file_system")
 local libraries_of = require("video.libraries")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
-local planes = require("draw.planes")
+local pixel_images = require("draw.pixel_image")
+local planes = require("draw.video_frame_planes")
 local processes = require("sandboxed_process.process")
-local raster = require("draw.raster")
 local rewritten = require("draw.changed_pixels")
 local event_loops = require("event_loop")
 local source = require("video.video_source")
@@ -111,14 +111,14 @@ function Request:cancel() self.is_cancelled = true end
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), rotation_degrees_clockwise = Number, codec = String, count = Optional(Number) }
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
 --: Text = { language = String, title = String, codec = String, is_text = Boolean }
---: Drawn = { px = memories.UInt32s, w = Number, h = Number, left = Number, top = Number, width = Number, height = Number }
---: extends(Drawn, raster.Image)
+--: Drawn = { pixels = memories.UInt32s, width = Number, height = Number, left = Number, top = Number, width_fraction = Number, height_fraction = Number }
+--: extends(Drawn, pixel_images.PixelImage)
 --: Line = { start_seconds = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
 --: Chapter = { start_seconds = Number, title = String }
 --: Problem = { position_seconds = Optional(Number), error_message = String }
 -- tick: `at` in the unit of the file.
---: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
---: extends(Picture, raster.Image)
+--: Picture = { pixels = memories.UInt32s, width = Number, height = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.VideoFramePlanes) }
+--: extends(Picture, pixel_images.PixelImage)
 --: Answered = Function({ Optional(message.Message), Optional(String) }, {})
 -- What a process is asked, as video.sandboxed_video_decoder says. answered: gets the answer when it's done.
 --: Question = { word = String, numbers = List(Number), most_ms = Number, before_ms = Number, answered = Answered, request = Request }
@@ -302,21 +302,21 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		local is = numbers[4]
 		if is == 2 then return done(nil) end
 		local format, own, size_of = nil, nil, w * h * 4
-		--: is(format, Optional(planes.Format)); is(own, Optional(planes.Planes))
+		--: is(format, Optional(planes.VideoFrameFormat)); is(own, Optional(planes.VideoFramePlanes))
 		if is == 3 then
-			format = planes.unpack(numbers[5] or 0, numbers[6] or 0)
-			size_of = format and planes.layout(format).size or math.huge
+			format = planes.unpack_format(numbers[5] or 0, numbers[6] or 0)
+			size_of = format and planes.calculate_layout(format).size_bytes or math.huge
 			if not takes_planes or size_of > LIMITS.max_shared_memory_bytes then return done(nil, "the frame can't be read") end
 		end
 		local px = self:room(math.ceil(size_of / 4))
 		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
-			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, chroma_sample_stride = format.chroma_sample_stride, shift_x = format.shift_x,
-				shift_y = format.shift_y, siting_x = format.siting_x, siting_y = format.siting_y, matrix = format.matrix, is_full = format.is_full }
+			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, width = format.width, height = format.height, bits_per_sample = format.bits_per_sample, unused_low_bits = format.unused_low_bits, chroma_sample_stride = format.chroma_sample_stride, chroma_shift_x = format.chroma_shift_x,
+				chroma_shift_y = format.chroma_shift_y, chroma_siting_x = format.chroma_siting_x, chroma_siting_y = format.chroma_siting_y, matrix_index = format.matrix_index, has_full_range = format.has_full_range }
 		end
 		local at, length = numbers[2] or 0, numbers[3] or -1
-		done({ px = px, w = format and format.w or w, h = format and format.h or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
+		done({ pixels = px, width = format and format.width or w, height = format and format.height or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
 			length = length >= 0 and length * worker.num / worker.den or nil })
 	end)
 	return request
@@ -566,8 +566,8 @@ local function read_lines(room, texts, start, worker, nothing)
 			local left, top, width, height, w, h, next_at = all:match("^(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%-?%d+%.%d+)%z(%d+)%z(%d+)%z()", after)
 			local wide, high = tonumber(w), tonumber(h)
 			if not wide or not high or wide < 1 or high < 1 or pixels_at + wide * high + COLORS * 4 > room:size() then return nil end
-			local drawn = { px = nothing, w = wide, h = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width = tonumber(width) or 0,
-				height = tonumber(height) or 0 }
+			local drawn = { pixels = nothing, width = wide, height = high, left = tonumber(left) or 0, top = tonumber(top) or 0, width_fraction = tonumber(width) or 0,
+				height_fraction = tonumber(height) or 0 }
 			--: is(drawn, Drawn)
 			local later = { drawn = drawn, from = pixels_at }
 			--: is(later, Unpainted)
@@ -598,13 +598,13 @@ local function paint(self, room, list, request, done)
 			local one = list[number]
 			if not one then return done() end
 			local drawn = one.drawn
-			local w, h, from = drawn.w, drawn.h, one.from
+			local w, h, from = drawn.width, drawn.height, one.from
 			if y == 0 then
-				drawn.px = opts.memory.UInt32s(w * h)
+				drawn.pixels = opts.memory.UInt32s(w * h)
 				colors:bytes():copy(0, room, from + w * h, COLORS * 4)
 				multiply(colors, COLORS)
 			end
-			local px = drawn.px
+			local px = drawn.pixels
 			while y < h do
 				local at = y * w
 				for i = at, at + w - 1 do px:set(i, colors:get(room:get(from + i))) end

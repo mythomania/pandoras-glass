@@ -32,6 +32,7 @@
 local arranged = require("pdog.sorted_filtered_list")
 local arranging = require("pdog.list_sorting")
 local bindings = require("ui.input_bindings")
+local pixel_images = require("draw.pixel_image")
 local read_values = require("files.read_values")
 local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
@@ -46,7 +47,6 @@ local listed = require("pdog.folder_snapshot")
 local lists = require("ui.list")
 local measuring = require("pdog.folder_size_measurement")
 local looks = require("ui.style_sheets")
-local paints = require("draw.gradients_and_images")
 local percent = require("web.percent_encoding")
 local seens = require("pdog.theme")
 local shown = require("ui.window_renderer")
@@ -73,7 +73,7 @@ local M = {}
 --: extends(Small, way.Drawing)
 --: Options = {
 --:   search = Optional(Function({ way.ViewerContext, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })),
---:   blank = paints.Image,
+--:   blank = pixel_images.PixelImage,
 --:   draw_table = Optional(Function({ tables.Table, Small }, { shown.DocumentView })),
 --:   values = Optional(read_values.FilePropertyCache),
 --:   most_read = Optional(Function({}, { Number })),
@@ -1059,7 +1059,7 @@ function M.new(o, around, feed)
 	end
 	local function picture_of(name)
 		--: is(name, String)
-		--: returns(Optional(paints.Image))
+		--: returns(Optional(pixel_images.PixelImage))
 		local small = small_of(name)
 		return small and small.picture or o.blank
 	end

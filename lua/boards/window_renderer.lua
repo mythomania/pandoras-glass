@@ -6,11 +6,11 @@
 --     measure(text, size) -> the width and height of such a text on a board
 --     go_on() -> makes what was left out, for so long again; whether that is all. Then it can be drawn
 local boards = require("boards.board")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local harfbuzz = require("text.harfbuzz")
 local layouts = require("text.layout")
 local painting = require("boards.item_renderer")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local shapes = require("draw.shape")
 
 local abs = math.abs
@@ -20,7 +20,7 @@ local M = {}
 -- For what is new in one drawing. 20,000 new items would take 120 ms.
 local MOST_MS = 6
 
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 --: local Item = boards.Item
 --: local Box = painting.Box
 -- halo: around letters, where what is behind them isn't known. sources, colors, halo: the same ones as long as nothing about them has changed.
@@ -38,7 +38,7 @@ local MOST_MS = 6
 --:   colors = painting.Colors,
 --:   halo = Optional(display.Halo),
 --:   there = Optional(painting.FilePreview),
---:   image = Optional(paints.Image),
+--:   image = Optional(pixel_images.PixelImage),
 --:   why = String,
 --: }
 --: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, BoardRenderOptions, Optional(painting.ItemTranslation) }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), prepare_next_items = Function({}, { Boolean }) }
@@ -47,7 +47,7 @@ local function shape_of(kind, box, round, border)
 	--: is(kind, String); is(box, Box); is(round, Number); is(border, Optional(Number))
 	--: returns(shapes.Shape)
 	local across, down = box.w / 2, box.h / 2
-	return { x = box.x, y = box.y, w = box.w, h = box.h, corner_radius = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
+	return { x = box.x, y = box.y, width = box.w, height = box.h, corner_radius = kind ~= "ellipse" and round or nil, corners = kind == "ellipse" and { across, down, across, down, across, down, across, down } or nil, border = border }
 end
 
 function M.new(font, now_ms)
@@ -88,12 +88,12 @@ function M.new(font, now_ms)
 				if not words.is_cut or layout.height <= box.h and layout.width <= box.w then return list:text(layout, x, y, color, nil, words.is_bare and halo or nil) end
 				local inside = display.new()
 				inside:text(layout, x, math.max(y, box.y), color, nil, words.is_bare and halo or nil)
-				list:group(inside, { clip_rect = { x = box.x, y = box.y, w = box.w, h = box.h } })
+				list:group(inside, { clip_rect = { x = box.x, y = box.y, width = box.w, height = box.h } })
 			end, picture = function(image, box, part, is_across, is_down)
 				local own, w, h = display.new(), box.w / part.w, box.h / part.h
-				own:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { discriminator = "picture", image = image, x = box.x - part.x * w, y = box.y - part.y * h, w = w, h = h })
+				own:shape({ x = box.x, y = box.y, width = box.w, height = box.h }, { discriminator = "image", image = image, x = box.x - part.x * w, y = box.y - part.y * h, width = w, height = h })
 				if not is_across and not is_down then return list:group(own, {}) end
-				list:group(own, { map = { is_across and -1 or 1, 0, 0, is_down and -1 or 1, is_across and 2 * box.x + box.w or 0, is_down and 2 * box.y + box.h or 0 } })
+				list:group(own, { transform = { a = is_across and -1 or 1, b = 0, c = 0, d = is_down and -1 or 1, e = is_across and 2 * box.x + box.w or 0, f = is_down and 2 * box.y + box.h or 0 } })
 			end }
 	end
 
@@ -139,11 +139,11 @@ function M.new(font, now_ms)
 		local ids, run = moved and moved.ids, nil --: is(run, Optional(display.DisplayList))
 		local function end_run()
 			--: returns()
-			if run and moved then all:group(run, { map = { 1, 0, 0, 1, moved.dx, moved.dy } }) end
+			if run and moved then all:group(run, { transform = { a = 1, b = 0, c = 0, d = 1, e = moved.dx, f = moved.dy } }) end
 			run = nil
 		end
 		left, at, how, how_scale = {}, 1, look, scale
-		if look.background_color then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.background_color) end
+		if look.background_color then all:shape({ x = area.x, y = area.y, width = area.w, height = area.h }, look.background_color) end
 		for _, item in ipairs(painting.visible(board, area, scale, moved)) do
 			local before, _, make = made(item, look, scale)
 			if make and now_ms() > until_ms then left[#left + 1], is_whole = item, false elseif make then before = make() end
@@ -156,13 +156,13 @@ function M.new(font, now_ms)
 				run, into = own, own
 			else end_run() end
 			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then into:group(before.list, {}) else
-				local map = display.create_rotation_scale_matrix(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
-				local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
-				into:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, solid = opacity })
+				local rotation = display.create_rotation_scale_affine(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
+				local a, b, c, d = rotation.a, rotation.b, rotation.c, rotation.d
+				into:group(before.list, { transform = { a = a, b = b, c = c, d = d, e = a * dx + c * dy + rotation.e, f = b * dx + d * dy + rotation.f }, opacity = opacity })
 			end
 		end
 		end_run()
-		list:group(all, { map = { scale, 0, 0, scale, -x * scale, -y * scale } })
+		list:group(all, { transform = { a = scale, b = 0, c = 0, d = scale, e = -x * scale, f = -y * scale } })
 		return is_whole
 	end }
 end

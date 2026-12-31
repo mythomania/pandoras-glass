@@ -1,7 +1,7 @@
 -- Windows (window.window), on the compositor of lua/pdog_tests/compositor.lua.
 local keyboard = require("input.keyboard")
 local latin1 = require("window.latin1")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
 local xkb = require("input.xkb")
@@ -55,13 +55,13 @@ function T.a_buffer_shows_the_picture()
 			comp:release()
 			win:poll(0)
 		end
-		if i == 1 or i == 40 then list, s = lists.new(), raster.new(support.memory, win.w, win.h) end
+		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.w, win.h) end
 		local before, rects = comp:shown(), {}
 		local was = before and before:bytes():text(0, before:size() * 4)
 		for r = 1, i % 40 == 1 and 1 or pick_one(3) + 1 do
-			local x0, y0 = pick_one(s.w), pick_one(s.h)
-			local x1, y1 = x0 + 1 + pick_one(s.w - x0), y0 + 1 + pick_one(s.h - y0)
-			if i == 1 or i == 40 then x0, y0, x1, y1 = 0, 0, s.w, s.h end
+			local x0, y0 = pick_one(s.width), pick_one(s.height)
+			local x1, y1 = x0 + 1 + pick_one(s.width - x0), y0 + 1 + pick_one(s.height - y0)
+			if i == 1 or i == 40 then x0, y0, x1, y1 = 0, 0, s.width, s.height end
 			rects[r] = { x0, y0, x1, y1 }
 			local more = lists.new()
 			more:group(list, {})
@@ -69,11 +69,11 @@ function T.a_buffer_shows_the_picture()
 			list = more
 		end
 		eq(before and before:bytes():text(0, before:size() * 4), was, "what is shown while frame " .. i .. " is drawn")
-		list:replay(s, 0, 0, 1, support.glyphs())
+		list:draw_on_surface(s, 0, 0, 1, support.glyphs())
 		win:present_frame(list, rects)
 		local shown = comp:shown()
 		assert(shown ~= before, "another buffer")
-		eq(shown:bytes():text(0, s.w * s.h * 4), s.px:bytes():text(0, s.w * s.h * 4), "frame " .. i)
+		eq(shown:bytes():text(0, s.width * s.height * 4), s.pixels:bytes():text(0, s.width * s.height * 4), "frame " .. i)
 		comp:frame()
 		if pick_one(3) > 0 then comp:release() end
 		win:poll(0)

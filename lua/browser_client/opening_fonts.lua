@@ -12,7 +12,7 @@ local files = require("files.file")
 local font_views = require("pdog.font_views")
 local font_way = require("pdog.viewers.font")
 local looks = require("ui.style_sheets")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local searching = require("ui.search")
 local selections = require("window.data_exchange")
@@ -22,7 +22,7 @@ local thing = require("pdog.resource")
 --: extends(Specimen, font_way.FontPreview)
 --: ToShow = { address = String, names = Function({ List(Number), Function({ List(String) }, {}) }, {}), copy = Function({ String }, {}), set_axis = Function({ String, Number }, {}) }
 --: NewSpecimen = Function({ ToShow }, { Specimen })
---: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), address_of = Function({ thing.Resource }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { paints.Image }), ink = Function({}, { Number }) }
+--: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), address_of = Function({ thing.Resource }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), ink = Function({}, { Number }) }
 
 -- Of the side of a preview, that the letters fill at most.
 local FILLED = 0.7

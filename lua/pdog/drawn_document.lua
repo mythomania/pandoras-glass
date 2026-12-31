@@ -10,13 +10,13 @@ local colorers = require("writing.syntax_highlighter")
 local documents = require("documents.document")
 local formats = require("pdog.document_formats")
 local formatted = require("pdog.formatted_document_types")
+local pixel_images = require("draw.pixel_image")
 local text_files = require("pdog.text_files")
 local from_document = require("pages.from_document")
 local languages = require("writing.languages")
 local links = require("pdog.link_targets")
 local layouts = require("text.layout")
 
-local paints = require("draw.gradients_and_images")
 local page_fonts = require("pages.fonts")
 local parts = require("pages.document_element")
 local previews = require("pdog.document_previews")
@@ -31,10 +31,10 @@ local zips = require("files.formats.zip")
 --: extends(parts.Part, shown.DocumentView)
 --: extends(links.Offer, from_document.ImageReplacementLink)
 --: Fit = { width = Number, height = Number }
---: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, { results.Operation }) }
+--: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, { results.Operation }) }
 --: extends(zips.ZipFormatDependencies, results.EventLoop)
---: PictureOf = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {})
---: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
+--: PictureOf = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {})
+--: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46
@@ -127,7 +127,7 @@ return function(o)
 			coloring, code_count = {}, 0
 		end
 		local function image(address, told)
-			--: is(address, String); is(told, results.ResultCallback(paints.Image))
+			--: is(address, String); is(told, results.ResultCallback(pixel_images.PixelImage))
 			local own, remote, from_web = o.path_of(around.get_address()), links.loaded(address), o.web
 			local path, steps = own and links.path(own, address), results.create_operation_sequence()
 			local wide = math.ceil(COLUMN * TEXT * scale * math.max(1, o.screen().density))

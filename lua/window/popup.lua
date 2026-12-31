@@ -1,6 +1,6 @@
 -- Popups, such as menus, which can extend beyond their window. Created by open_popup of a window or a popup. docs/screens.md, "Fingers, and
 -- popups", has the reasons.
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
 local region = require("draw.region")
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
@@ -24,7 +24,7 @@ local region = require("draw.region")
 --   below it.
 -- is_pointer_transparent: The pointer goes to whatever is below the whole popup.
 --: PopupPlacement = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), constraint_adjustments = Optional(List(String)), grab = Optional(Boolean), is_translucent = Optional(Boolean), margin = Optional(Margin), reserved_right_px = Optional(Number), is_pointer_transparent = Optional(Boolean) }
---: local PixelRect = region.Rect
+--: local PixelRect = region.PixelBounds
 -- w, h, scale, can_draw_frame() and present_frame(list, changed_rects) are as for a window. can_draw_frame() returns false until the first
 -- "resize" event, which sets the size including the margin.
 -- margin: The actual margin, in device pixels.

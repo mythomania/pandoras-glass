@@ -36,8 +36,8 @@ return function(o)
 			if one == "" or taken >= MOST then return look(i + 1) end
 			read(one, { width = SIDE, height = SIDE }, function(image)
 				if image then
-					taken = taken + 4 * image.w * image.h
-					there[i] = { w = image.full_width, h = image.full_height, across = image.w, down = image.h, px = image.px:bytes():text(0, 4 * image.w * image.h) }
+					taken = taken + 4 * image.width * image.height
+					there[i] = { w = image.full_width, h = image.full_height, across = image.width, down = image.height, px = image.pixels:bytes():text(0, 4 * image.width * image.height) }
 				end
 				look(i + 1)
 			end)

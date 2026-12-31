@@ -12,7 +12,7 @@ programs, rolling back, and partitioning disks. `unknowns` lists what can't be p
 
 **Separate capabilities.** What shouldn't be granted together is separate:
 
-- `ScreenLight` (brightness) and `Screens` (arrangement). `plug_name` links the two.
+- `BrightnessControls` and `ScreenManager` (arrangement). `plug_name` links the two.
 - `PowerSupply` (read-only) and `Computer` (can shut down).
 - `Notifier` (show notifications) and `Notices` (receive those of other programs).
 - `Secrets` lists only names. Only `read_secret` returns a secret, and it's never logged.

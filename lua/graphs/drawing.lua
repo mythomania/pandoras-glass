@@ -5,7 +5,7 @@
 local boxes = require("draw.bounding_box_index")
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local graphs = require("graphs.graph")
 local highlights = require("ui.highlight")
 local layouts = require("text.layout")
@@ -32,7 +32,7 @@ local MOST_TEXT = 4000
 --: Colors = { ink = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
 --: Options = { style = Function({ Number }, { layouts.TextStyle }), colors = Colors }
 --: Curve = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number, bend = Number, color = Number, link = graphs.Link }
---: extends(Curve, boxes.Box); extends(layouts.Layout, display.Layout)
+--: extends(Curve, boxes.BoundingBox); extends(layouts.Layout, display.RecordableTextLayout)
 -- By detail: 1: boxes, 2: with ports, 3: with texts.
 --: Drawn = Map(Number, display.DisplayList)
 --: Heights = { inputs = List(Number), outputs = List(Number) }
@@ -111,7 +111,7 @@ end
 function M.new(graph, o)
 	--: is(graph, graphs.Graph); is(o, Options)
 	--: returns(Drawing)
-	local around, heights = {}, {} --: is(around, List(boxes.Box)); is(heights, Map(graphs.Node, Heights))
+	local around, heights = {}, {} --: is(around, List(boxes.BoundingBox)); is(heights, Map(graphs.Node, Heights))
 	for i, node in ipairs(graph.nodes) do
 		around[i] = { x0 = node.x, y0 = node.y, x1 = node.x + node.w, y1 = node.y + node.h }
 		heights[node] = { inputs = graphs.heights(node, node.inputs), outputs = graphs.heights(node, node.outputs) }
@@ -119,7 +119,7 @@ function M.new(graph, o)
 	local drawn = {} --: is(drawn, Map(graphs.Node, Drawn))
 	local drawing = setmetatable({ graph = graph, o = o, nodes = boxes(around), curves = {}, tree = boxes({}), by_node = {}, heights = heights, drawn = drawn }, Drawing)
 	local curves, by_node = drawing.curves, drawing.by_node
-	local bounds = {} --: is(bounds, List(boxes.Box))
+	local bounds = {} --: is(bounds, List(boxes.BoundingBox))
 	for i, link in ipairs(graph.links) do
 		local curve = curve_of(drawing, link)
 		curves[i], bounds[i] = curve, curve
@@ -242,7 +242,7 @@ local function draw(self, list, active, seen, scale)
 	end
 	local at = 1 --: is(at, Optional(Number))
 	while at do
-		at = self.tree:next(at, x0, y0, x1, y1)
+		at = self.tree:find_next_candidate(at, x0, y0, x1, y1)
 		local curve = at and self.curves[at]
 		if not at or not curve then break end
 		if not active or curve.link.source_node ~= active and curve.link.target_node ~= active then draw_curve(inner, curve, 2, scale) end
@@ -253,16 +253,16 @@ local function draw(self, list, active, seen, scale)
 	at = 1
 	while at do
 		-- The ports are half outside.
-		at = self.nodes:next(at, x0 - 5, y0, x1 + 5, y1)
+		at = self.nodes:find_next_candidate(at, x0 - 5, y0, x1 + 5, y1)
 		local node = at and self.graph.nodes[at]
 		if not at or not node then break end
 		local drawn = self.drawn[node] or {}
 		local own = drawn[detail] or node_list(self, node, detail)
 		drawn[detail], self.drawn[node] = own, drawn
-		inner:group(own, { translation_xy = { node.x, node.y } })
+		inner:group(own, { translation_x = node.x, translation_y = node.y })
 		at = at + 1
 	end
-	list:group(inner, { map = { scale, 0, 0, scale, 0, 0 } })
+	list:group(inner, { transform = { a = scale, b = 0, c = 0, d = scale, e = 0, f = 0 } })
 end
 
 local Shown = {}

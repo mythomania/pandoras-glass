@@ -3,7 +3,7 @@
 local bit = require("bit")
 local memories = require("bind.memory")
 local jpeg_block_transform = require("image.jpeg_block_transform")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local floor, max, min = math.floor, math.max, math.min
@@ -25,7 +25,7 @@ local CHROMA_AC = { code_counts = "\0\2\1\2\4\4\3\4\7\5\4\4\0\1\2\119",
 
 -- encode_jpeg(image, pause): Returns the bytes of the file. The image must be opaque.
 -- pause(): Called every few ms if it isn't nil. For create_step_function of sandbox.lua.
---: EncodeJpeg = Function({ raster.Image, Optional(Function({}, {})) }, { String })
+--: EncodeJpeg = Function({ pixel_images.PixelImage, Optional(Function({}, {})) }, { String })
 
 function M.create_jpeg_encoder(memory)
 	--: is(memory, memories.Memory)
@@ -75,9 +75,9 @@ function M.create_jpeg_encoder(memory)
 	end
 
 	return function(image, pause)
-		--: is(image, raster.Image)
+		--: is(image, pixel_images.PixelImage)
 		--: is(pause, Optional(Function({}, {})))
-		local px, w, h = image.px, image.w, image.h
+		local px, w, h = image.pixels, image.width, image.height
 		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("JPEG files can't have this size", 0) end
 		-- The chroma channels have half the resolution, so 16 x 16 pixels are 6 blocks.
 		local mcu_columns, mcu_rows = floor((w + 15) / 16), floor((h + 15) / 16)

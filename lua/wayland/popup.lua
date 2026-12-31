@@ -27,7 +27,7 @@
 local bit = require("bit")
 local blurs = require("wayland.background_blur")
 local layers = require("wayland.layer")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local region = require("draw.region")
 local popups = require("window.popup")
 local surfaces = require("wayland.surface")
@@ -445,7 +445,7 @@ end
 
 function Popup:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.configured and not self.is_popup_closed then self.surface:show(list, changed) end
 end

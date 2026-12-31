@@ -11,8 +11,8 @@ local jpeg_crop = require("image.jpeg_crop")
 local jpeg_writer = require("image.jpeg_writer")
 local memories = require("bind.memory")
 local image_reader = require("image.image_reader")
-local png_file = require("draw.png_file")
-local create_png_row_encoder = require("draw.png_rows")
+local png_chunks = require("draw.png_chunk")
+local png_row_encoders = require("draw.png_row_encoder")
 local image_metadata = require("image.metadata.image_metadata")
 local resized_image = require("image.resized_image")
 local resizing = require("image.resizing")
@@ -130,7 +130,7 @@ end
 function M.create_image_cropper(options)
 	--: is(options, ImageCropperOptions)
 	--: returns(ImageCropper)
-	local jpeg_cropper, jpeg_reencoder, writer, create_row_encoder = jpeg_crop.create_jpeg_cropper(options.memory), jpeg_reencoding.create_jpeg_reencoder(options.memory), jpeg_writer.create_jpeg_writer(options.memory), create_png_row_encoder(options.memory)
+	local jpeg_cropper, jpeg_reencoder, writer, png_row_encoder = jpeg_crop.create_jpeg_cropper(options.memory), jpeg_reencoding.create_jpeg_reencoder(options.memory), jpeg_writer.create_jpeg_writer(options.memory), png_row_encoders(options.memory)
 	-- run_in_slices(run_task, callback): Runs run_task(pause) in slices, each of which ends at a call of pause().
 	local function run_in_slices(run_task, callback)
 		--: is(run_task, Function({ Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
@@ -191,9 +191,9 @@ function M.create_image_cropper(options)
 	-- Returns the PNG chunks that define the colors, messages about what is lost, and whether the PNG can be grayscale.
 	local function get_png_color_chunks(job)
 		--: is(job, CropJob)
-		--: returns(List(png_file.Chunk), List(String), Boolean)
+		--: returns(List(png_chunks.PngChunk), List(String), Boolean)
 		local crop_request = job.crop_request
-		local source_image, chunks, data_loss_messages = crop_request.source_image, {}, {} --: is(chunks, List(png_file.Chunk)); is(data_loss_messages, List(String))
+		local source_image, chunks, data_loss_messages = crop_request.source_image, {}, {} --: is(chunks, List(png_chunks.PngChunk)); is(data_loss_messages, List(String))
 		if source_image.frame_count > 1 then data_loss_messages[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(job) then data_loss_messages[#data_loss_messages + 1] = "CMYK colors are converted to RGB." end
 		if source_image.bits_per_channel > 16 then data_loss_messages[#data_loss_messages + 1] = "Color depth is reduced to 16 bits per channel." end
@@ -223,20 +223,19 @@ function M.create_image_cropper(options)
 		local crop_request = job.crop_request
 		local source_image, rectangle = crop_request.source_image, crop_request.crop_rectangle
 		local chunks, data_loss_messages, is_gray = get_png_color_chunks(job)
-		local has_16_bit_channels, has_color_chunk, render_overlay = source_image.bits_per_channel > 8, false, crop_request.render_overlay
+		local has_16_bit_channels, render_overlay = source_image.bits_per_channel > 8, crop_request.render_overlay
 		local icc_profile_bytes = source_image.icc_profile_bytes
 		local color_conversion = render_overlay and icc_profile_bytes and colors.create_color_conversion(icc_profile_bytes, options.memory) or nil
 		if render_overlay then
 			-- The overlay can have colors, and a grayscale profile isn't valid for an image with colors.
 			if is_gray then
-				local remaining_chunks = {} --: is(remaining_chunks, List(png_file.Chunk))
+				local remaining_chunks = {} --: is(remaining_chunks, List(png_chunks.PngChunk))
 				for _, chunk in ipairs(chunks) do if chunk.chunk_type == "pHYs" then remaining_chunks[#remaining_chunks + 1] = chunk end end
 				if #remaining_chunks < #chunks then data_loss_messages[#data_loss_messages + 1] = "The grayscale color profile is removed." end
 				chunks, is_gray, color_conversion = remaining_chunks, false, nil
 			end
 			data_loss_messages[#data_loss_messages + 1] = get_overlay_color_warning(source_image)
 		end
-		for _, chunk in ipairs(chunks) do has_color_chunk = has_color_chunk or chunk.chunk_type ~= "pHYs" end
 		if source_metadata then
 			local metadata_parts, data_loss_message = cropping.filter_for_cropped_image(source_metadata, rectangle.width, rectangle.height, nil)
 			for _, chunk in ipairs(cropping.png_chunks_from_parts(metadata_parts)) do chunks[#chunks + 1] = chunk end
@@ -245,12 +244,14 @@ function M.create_image_cropper(options)
 		local function encode_rows(has_alpha)
 			--: is(has_alpha, Boolean)
 			--: returns()
-			local row_encoder = create_row_encoder({ w = rectangle.width, h = rectangle.height, bits = has_16_bit_channels and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks, has_color = has_color_chunk })
+			local row_encoder = png_row_encoder.create_row_encoder({
+				width = rectangle.width, height = rectangle.height, output_bits_per_channel = has_16_bit_channels and 16 or 8, is_gray = is_gray, has_alpha = has_alpha, chunks = chunks,
+			})
 			local next_row, blend_pixel = 0, create_pixel_blender(color_conversion)
 			read_bands(job, rectangle, has_16_bit_channels, function(image, pause)
-				local rgba16_pixels, px, overlay_pixels = image.rgba16_pixels, image.px, render_overlay and render_overlay({ x = rectangle.x, y = rectangle.y + next_row, width = image.w, height = image.h }) or nil
-				next_row = next_row + image.h
-				local width = image.w
+				local rgba16_pixels, px, overlay_pixels = image.rgba16_pixels, image.pixels, render_overlay and render_overlay({ x = rectangle.x, y = rectangle.y + next_row, width = image.width, height = image.height }) or nil
+				next_row = next_row + image.height
+				local width = image.width
 				local function read_row(y, channels)
 					--: is(y, Number); is(channels, memories.Int32s)
 					if rgba16_pixels then
@@ -265,8 +266,8 @@ function M.create_image_cropper(options)
 						channels:set(x * 4 + 3, floor(argb / 2 ^ 24))
 					end
 				end
-				--: is(read_row, create_png_row_encoder.PixelRowReader)
-				if not overlay_pixels then return row_encoder.write_rows(read_row, image.h, pause) end
+				--: is(read_row, png_row_encoders.PixelRowReader)
+				if not overlay_pixels then return row_encoder.encode_rows(read_row, image.height, pause) end
 				local max_channel_value, band_overlay = rgba16_pixels and 65535 or 255, overlay_pixels --: is(band_overlay, memories.UInt32s)
 				local function read_blended_row(y, channels)
 					--: is(y, Number); is(channels, memories.Int32s)
@@ -283,19 +284,19 @@ function M.create_image_cropper(options)
 						end
 					end
 				end
-				--: is(read_blended_row, create_png_row_encoder.PixelRowReader)
-				row_encoder.write_rows(read_blended_row, image.h, pause)
+				--: is(read_blended_row, png_row_encoders.PixelRowReader)
+				row_encoder.encode_rows(read_blended_row, image.height, pause)
 			end, function(error_message)
 				if error_message then return callback(nil, error_message) end
-				callback({ bytes = row_encoder.finish(), format = "png", data_loss_message = #data_loss_messages > 0 and table.concat(data_loss_messages, "\n") or nil })
+				callback({ bytes = row_encoder.finish_file(), format = "png", data_loss_message = #data_loss_messages > 0 and table.concat(data_loss_messages, "\n") or nil })
 			end)
 		end
 		if not source_image.has_alpha then return encode_rows(false) end
 		-- Many files support transparent pixels, but don't contain any.
 		local is_opaque = true
 		read_bands(job, rectangle, has_16_bit_channels, function(image, pause)
-			local rgba16_pixels, px, max_channel_value = image.rgba16_pixels, image.px, has_16_bit_channels and 65535 or 255
-			for i = 0, image.w * image.h - 1 do
+			local rgba16_pixels, px, max_channel_value = image.rgba16_pixels, image.pixels, has_16_bit_channels and 65535 or 255
+			for i = 0, image.width * image.height - 1 do
 				if (rgba16_pixels and rgba16_pixels:get(i * 4 + 3) or floor(px:get(i) / 2 ^ 24)) < max_channel_value then
 					is_opaque = false
 					return
@@ -373,7 +374,7 @@ function M.create_image_cropper(options)
 					local read_options = { crop_rectangle = band_rectangle, output_size = { width = band_rectangle.width, height = band_rectangle.height }, should_keep_stored_colors = true, should_read_16_bit_channels = has_16_bit_channels } --: is(read_options, image_reader.ImageReadOptions)
 					read_part(job, read_options, function(image, read_error)
 						if not image then return encoded_callback(read_error or "the image can't be read") end
-						local rgba16_pixels, px = image.rgba16_pixels, image.px
+						local rgba16_pixels, px = image.rgba16_pixels, image.pixels
 						local max_channel_value = rgba16_pixels and 65535 or 255
 						local scale = jpeg_form.max_channel_value / max_channel_value
 						local function get_pixel_channels(x, y)
@@ -564,9 +565,9 @@ function M.create_image_cropper(options)
 				local read_options = { frame_number = frame_number, crop_rectangle = band_rectangle, output_size = { width = rectangle.width, height = height }, should_keep_stored_colors = true } --: is(read_options, image_reader.ImageReadOptions)
 				read_part(job, read_options, function(band_image, read_error)
 					if not band_image then return fail_encoding(read_error) end
-					local px, overlay_pixels, offset = band_image.px, render_overlay and render_overlay(band_rectangle) or nil, y * rectangle.width * 4
+					local px, overlay_pixels, offset = band_image.pixels, render_overlay and render_overlay(band_rectangle) or nil, y * rectangle.width * 4
 					run_in_slices(function(pause)
-						for i = 0, band_image.w * band_image.h - 1 do
+						for i = 0, band_image.width * band_image.height - 1 do
 							local argb = px:get(i)
 							local r, g, b, a = floor(argb / 65536) % 256, floor(argb / 256) % 256, argb % 256, floor(argb / 2 ^ 24)
 							local overlay_argb = overlay_pixels and overlay_pixels:get(i) or 0

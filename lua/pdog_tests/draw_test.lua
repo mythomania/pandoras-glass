@@ -1,8 +1,8 @@
--- Drawing onto a surface (draw.raster) and display lists (draw.list).
+-- Drawing onto a surface (draw.raster) and display lists (draw.display_list).
 local bit = require("bit")
 local faded = require("ui.window_fade")
 local layout = require("text.layout")
-local list = require("draw.list")
+local list = require("draw.display_list")
 local raster = require("draw.raster")
 local support = ...
 
@@ -11,13 +11,13 @@ local eq = support.eq
 local BLACK, WHITE = 0xff000000, 0xffffffff
 
 local function surface(w, h)
-	local s = raster.new(support.memory, w, h)
-	raster.fill(s, 0, 0, w, h, BLACK)
+	local s = raster.create_surface(support.memory, w, h)
+	raster.fill_rectangle(s, 0, 0, w, h, BLACK)
 	return s
 end
 
 -- How white pixel (x, y) is, 0 to 1.
-local function at(s, x, y) return bit.band(s.px:get(y * s.stride + x), 0xff) / 255 end
+local function at(s, x, y) return bit.band(s.pixels:get(y * s.stride + x), 0xff) / 255 end
 
 -- The distance from (px, py) to the segment (x0, y0)-(x1, y1).
 local function distance(px, py, x0, y0, x1, y1)
@@ -50,7 +50,7 @@ function T.forty_windows_over_one_take_away_from_it_together()
 	local content, fainter, s = list.new(), faded.new(), surface(w, h)
 	content:fill(0, 0, w, h, WHITE)
 	fainter:put(holes)
-	fainter:wrap(content, {}, w, h, 1):replay(s, 0, 0, 1, nil)
+	fainter:wrap(content, {}, w, h, 1):draw_on_surface(s, 0, 0, 1, nil)
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do
 			local left = 1
@@ -65,7 +65,7 @@ end
 function T.a_polyline_covers_what_is_near_it()
 	local points = { 5, 5, 40, 12, 38, 30, 8, 33, 8, 33, 20, 3 }
 	local s = surface(48, 40)
-	raster.stroke(s, points, 5, WHITE)
+	raster.draw_polyline(s, points, 5, WHITE)
 	for y = 0, 39 do
 		for x = 0, 47 do
 			local d = math.huge
@@ -81,7 +81,7 @@ end
 function T.a_polyline_without_length_is_a_dot()
 	for _, points in ipairs({ { 10, 10, 10, 10 }, { 10, 10 }, { 10, 10, 10, 10, 10, 10 } }) do
 		local s = surface(20, 20)
-		raster.stroke(s, points, 8, WHITE)
+		raster.draw_polyline(s, points, 8, WHITE)
 		eq(at(s, 10, 10), 1, "its middle") eq(at(s, 7, 10), 1) eq(at(s, 3, 10), 0) eq(at(s, 10, 17), 0)
 	end
 end
@@ -96,7 +96,7 @@ function T.a_long_polyline_is_fast()
 		points[#points + 1] = 250 + 240 * math.sin(i / 300)
 	end
 	local started = support.clock()
-	raster.stroke(s, points, 2, WHITE)
+	raster.draw_polyline(s, points, 2, WHITE)
 	local took = support.clock() - started
 	eq(at(s, 0, 250), 1)
 	assert(took < 0.5, took .. " s")
@@ -105,7 +105,7 @@ end
 function T.a_round_rect_blends_each_pixel_once()
 	-- Narrower than its corners and border, so no row has pixels that lie wholly inside.
 	local s = surface(20, 40)
-	raster.round_rect(s, 5, 5, 10, 30, 5, 0x80ffffff, 3, 0x80ffffff)
+	raster.draw_rounded_rectangle(s, 5, 5, 10, 30, 5, 0x80ffffff, 3, 0x80ffffff)
 	for y = 0, 39 do
 		for x = 0, 19 do
 			local white = at(s, x, y)
@@ -127,33 +127,33 @@ function T.replay_skips_text_outside_the_clip()
 	l:text(text, 10, 10, WHITE)
 	l:text(text, 10, 50000, WHITE)
 	local whole = surface(300, 200)
-	l:replay(whole, 0, 0, 1, glyphs)
+	l:draw_on_surface(whole, 0, 0, 1, glyphs)
 	local all_lines = asked
 	assert(all_lines < 300, all_lines .. " glyphs for a 300 x 200 surface")
 	-- Repainting part gives the same pixels as painting it all.
 	asked = 0
 	local part = surface(300, 200)
-	raster.clip(part, 40, 60, 110, 90)
-	l:replay(part, 0, 0, 1, glyphs)
+	raster.set_clip(part, 40, 60, 110, 90)
+	l:draw_on_surface(part, 0, 0, 1, glyphs)
 	assert(asked > 0 and asked < 40, asked .. " glyphs for 70 x 30 pixels")
 	for y = 60, 89 do
-		for x = 40, 109 do eq(part.px:get(y * 300 + x), whole.px:get(y * 300 + x), "pixel " .. x .. "," .. y) end
+		for x = 40, 109 do eq(part.pixels:get(y * 300 + x), whole.pixels:get(y * 300 + x), "pixel " .. x .. "," .. y) end
 	end
-	raster.clip(part, 0, 0, 5, 5)
+	raster.set_clip(part, 0, 0, 5, 5)
 	asked = 0
-	l:replay(part, 0, 0, 1, glyphs)
+	l:draw_on_surface(part, 0, 0, 1, glyphs)
 	eq(asked, 0, "glyphs for a corner without text")
 end
 
 function T.bounds_hold_what_is_drawn()
 	local l = list.new()
-	eq(l:bounds(0, 0, 1), nil)
+	eq(l:get_device_bounds(0, 0, 1), nil)
 	l:text(layout.new("fjÅ", support.style(30)), 20, 20, WHITE)
 	l:stroke({ 70, 60, 90, 60 }, 6, WHITE)
 	for _, scale in ipairs({ 1, 1.25, 1.5, 2 }) do
 		local s = surface(240, 200)
-		l:replay(s, 3, 2, scale, support.glyphs())
-		local x0, y0, x1, y1 = l:bounds(3, 2, scale)
+		l:draw_on_surface(s, 3, 2, scale, support.glyphs())
+		local x0, y0, x1, y1 = l:get_device_bounds(3, 2, scale)
 		for y = 0, 199 do
 			for x = 0, 239 do
 				assert(at(s, x, y) == 0 or (x >= x0 and x < x1 and y >= y0 and y < y1), x .. "," .. y .. " at " .. scale)
@@ -168,7 +168,7 @@ function T.replaying_leaves_nothing_behind()
 	l:fill(1, 1, 5, 5, WHITE)
 	l:round_rect(8, 8, 9, 9, 3, WHITE, 1, BLACK)
 	local function replay(count)
-		for _ = 1, count do l:replay(s, 1, 1, 1, glyphs) end
+		for _ = 1, count do l:draw_on_surface(s, 1, 1, 1, glyphs) end
 	end
 	replay(200)
 	support.collectgarbage()

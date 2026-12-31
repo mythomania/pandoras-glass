@@ -15,9 +15,9 @@ local libc = require("c.libc")
 local cards = require("linux.gpu_process")
 local descriptors = require("linux.descriptors")
 local dmabufs = require("wayland.dmabuf")
-local frame = require("draw.frame")
+local partial_redraw = require("draw.partial_redraw")
 local images = require("text.glyphs")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local memory = require("bind.memory")
 local on_card = require("draw.gpu_painter")
 local pictures = require("wayland.frame_renderer")
@@ -32,10 +32,10 @@ local u32 = wire.u32
 --: local SharedMemory = descriptors.SharedMemory
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
 -- The picture on the card. writer: identifies the card's process that has it
---: OnCard = { card = cards.Card, writer = on_card.Cards, id = Number, w = Number, h = Number }
+--: OnCard = { card = cards.Card, writer = on_card.GpuPainter, id = Number, w = Number, h = Number }
 -- Either memory or place (on the card) is set. id: nil until the card has created it
 -- stale: what changed since it was last drawn. px: its pixels, if it's in shared memory.
---: Buffer = { id = Optional(Number), w = Number, h = Number, memory = Optional(SharedMemory), px = Optional(memory.UInt32s), place = Optional({ card = cards.Card, writer = on_card.Cards, id = Number }), busy = Boolean, stale = List(region.Rect) }
+--: Buffer = { id = Optional(Number), w = Number, h = Number, memory = Optional(SharedMemory), px = Optional(memory.UInt32s), place = Optional({ card = cards.Card, writer = on_card.GpuPainter, id = Number }), busy = Boolean, stale = List(region.PixelBounds) }
 
 local Pool = {}
 Pool.__index = Pool
@@ -68,7 +68,7 @@ end
 
 -- A buffer on the card. The compositor only gets it once it contains the first picture.
 function Pool:add_on_card(dmabuf, card, writer, w, h)
-	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.Card); is(writer, on_card.Cards)
+	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.Card); is(writer, on_card.GpuPainter)
 	--: is(w, Number); is(h, Number)
 	--: returns(Buffer)
 	local id = card:new_id()
@@ -113,7 +113,7 @@ end
 
 -- A buffer of w x h pixels for the next frame, or nil while the compositor uses all of them. writer: of the card that it stays on, or nil
 function Pool:take(w, h, writer)
-	--: is(writer, Optional(on_card.Cards))
+	--: is(writer, Optional(on_card.GpuPainter))
 	--: returns(Optional(Buffer))
 	local fitting = {}
 	for _, b in ipairs(self.list) do
@@ -139,28 +139,28 @@ end
 function Pool:draw_here(b, list, changed, scale)
 	--: is(b, Buffer)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: returns()
 	local surface, w, h, px = self.surface, b.w, b.h, b.px
 	if not px then error("the processor can't draw into this buffer", 0) end
-	if not surface or surface.w ~= w or surface.h ~= h then
+	if not surface or surface.width ~= w or surface.height ~= h then
 		surface = raster.wrap_pixels(self.new, px, w, h)
 		self.surface = surface
 	end
-	surface.px = px
-	for _, other in ipairs(self.list) do region.add_all(other.stale, changed) end
+	surface.pixels = px
+	for _, other in ipairs(self.list) do region.add_rects(other.stale, changed) end
 	if self.takes_time then self:forget_later(b.stale, w, h) end
 	surface.deferred_render_tasks = self.takes_time and self.later or nil
-	frame(surface, list, b.stale, scale, self.glyphs, self.translucent)
+	partial_redraw.redraw_rectangles(surface, list, b.stale, scale, self.glyphs, self.translucent)
 	b.stale = {}
 end
 
 function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 	--: is(card, cards.Card)
-	--: is(writer, on_card.Cards)
+	--: is(writer, on_card.GpuPainter)
 	--: is(b, Buffer)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: is(done, pictures.Done)
 	--: returns()
 	local w, h, rects, on = b.w, b.h, changed, self.on
@@ -169,15 +169,15 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		on = { card = card, writer = writer, id = card:new_id(), w = w, h = h }
 		--: is(on, OnCard)
 		self.on, self.surface, self.later, self.fresh = on, nil, {}, {}
-		writer:picture(on.id, w, h)
+		writer:create_image(on.id, w, h)
 		rects = region.clip_to_size({ { 0, 0, w, h } }, w, h)
 	end
 	if self.takes_time then self:forget_later(rects, w, h) end
-	for _, r in ipairs(rects) do list:draw(writer:start(on.id, w, r[1], r[2], r[3], r[4], self.takes_time and self.later or nil), 0, 0, scale, self.glyphs) end
-	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
+	for _, r in ipairs(rects) do list:draw_with_painter(writer:begin_drawing(on.id, w, r[1], r[2], r[3], r[4], self.takes_time and self.later or nil), 0, 0, scale, self.glyphs) end
+	for _, other in ipairs(self.list) do region.add_rects(other.stale, rects) end
 	local own, place = b.memory, b.place
 	for _, r in ipairs(b.stale) do
-		if place then writer:copy(on.id, place.id, r[1], r[2], r[3] - r[1], r[4] - r[2]) else writer:read(on.id, 0, r[2], w, r[4] - r[2], r[2] * w * 4) end
+		if place then writer:copy_pixels(on.id, place.id, r[1], r[2], r[3] - r[1], r[4] - r[2]) else writer:read_pixels(on.id, 0, r[2], w, r[4] - r[2], r[2] * w * 4) end
 	end
 	b.stale = {}
 	card:submit_commands(own and own.fd, function(is_done)
@@ -197,7 +197,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 				b = self:add(w, h)
 				b.busy = true
 			end
-			region.add_all(b.stale, all)
+			region.add_rects(b.stale, all)
 			self:draw_here(b, list, all, scale)
 			rects = all
 		end
@@ -206,12 +206,12 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		done(id, rects)
 	end)
 	-- In an order of its own: this one is answered, and its picture handed over, before the card begins with that.
-	if writer:prepare() then card:submit_commands(nil, function() end) end
+	if writer:prepare_next_video_frame() then card:submit_commands(nil, function() end) end
 end
 
 -- Parts that are drawn again request their slow work again if they still need it.
 function Pool:forget_later(rects, w, h)
-	--: is(rects, List(region.Rect))
+	--: is(rects, List(region.PixelBounds))
 	--: is(w, Number); is(h, Number)
 	--: returns()
 	local left = {}
@@ -253,7 +253,7 @@ end
 
 function Pool:draw(list, changed, w, h, scale, done)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: is(done, pictures.Done)
 	--: returns()
 	local card, dmabuf = self.card, self.dmabuf
@@ -264,7 +264,7 @@ function Pool:draw(list, changed, w, h, scale, done)
 	if not b then error("the compositor has all buffers", 0) end
 	b.busy = true
 	local all = {}
-	--: is(all, List(region.Rect))
+	--: is(all, List(region.PixelBounds))
 	for _, r in ipairs(changed) do all[#all + 1] = r end
 	if #self.later == 0 then
 		for _, r in ipairs(self.fresh) do all[#all + 1] = r end
@@ -300,6 +300,6 @@ return function(conn, shm, new, shared_memory, glyphs, card, dmabuf, translucent
 	local pool = setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, dmabuf = dmabuf, translucent = translucent, on_release = on_release,
 		list = {}, surface = nil, on = nil, is_closed = false, takes_time = false, later = {}, fresh = {} }, Pool)
 	--: is(pool.later, List(scaled.DeferredRenderTask))
-	--: is(pool.fresh, List(region.Rect))
+	--: is(pool.fresh, List(region.PixelBounds))
 	return pool
 end

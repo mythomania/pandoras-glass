@@ -8,11 +8,11 @@
 --   has_later(): whether there is some left
 --   is_made(): whether all of it is finished, so that drawing again will show it
 --   close(): done isn't called anymore
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local region = require("draw.region")
 
---: Done = Function({ Number, List(region.Rect) }, {})
---: Pictures = { available = Method({ Number, Number }, { Boolean }), draw = Method({ lists.DisplayList, List(region.Rect), Number, Number, Number, Done }, {}), close = Method({}, {}),
+--: Done = Function({ Number, List(region.PixelBounds) }, {})
+--: Pictures = { available = Method({ Number, Number }, { Boolean }), draw = Method({ lists.DisplayList, List(region.PixelBounds), Number, Number, Number, Done }, {}), close = Method({}, {}),
 --:     begin_later = Method({}, {}), go_on = Method({ Function({}, { Number }) }, {}), has_later = Method({}, { Boolean }), is_made = Method({}, { Boolean }) }
 
 return {}

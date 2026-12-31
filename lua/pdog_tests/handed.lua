@@ -13,7 +13,7 @@ local keyboards = require("input.keyboard")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local linux_files = require("linux.files")
-local png = require("draw.png")
+local png = require("draw.png_decoder")
 local sockets = require("linux.sockets")
 local descriptors = require("linux.descriptors")
 local windows = require("window.window")
@@ -30,7 +30,7 @@ local windows = require("window.window")
 --:     directory = Function({}, { Directory }), run = Function({ Number, Rest(String) }, { Boolean, String }),
 --:     program = Function({ String, Rest(String) }, { String }), setting = Function({ String, Number }, { Number }),
 --:     eq = Function({ Optional(ComparedValue), Optional(ComparedValue), Optional(String) }, {}), traceback = Function({ String }, { String }),
---:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.M, glyphs = Function({ Optional(Number) }, { glyphs.M }),
+--:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.PngDecoder, glyphs = Function({ Optional(Number) }, { glyphs.M }),
 --:     style = Function({ Optional(Number) }, { layouts.TextStyle }),
 --:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.UiStateSnapshot }, { keeping.UiStateSnapshot }),
 --:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),

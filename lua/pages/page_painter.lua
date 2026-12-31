@@ -6,8 +6,9 @@ local harfbuzz = require("text.harfbuzz")
 local inline = require("pages.inline_formatting")
 local laying = require("pages.formulas.formula_layout")
 local layouts = require("text.layout")
-local lists = require("draw.list")
-local paints = require("draw.gradients_and_images")
+local lists = require("draw.display_list")
+local paints = require("draw.paint")
+local pixel_images = require("draw.pixel_image")
 local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
 local shapes = require("draw.shape")
@@ -28,7 +29,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 -- picture: the pixels of an element's picture, nil: there are none yet. look: what lies behind parts of the text with that number, such as what is selected. bare: whose background is drawn already.
 -- colors: other colors for the letters of parts of that text, which don't overlap and are in its order; nil: none. halo: around all letters.
 --: Tint = { from = Number, to = Number, color = Number }
---: Options = { picture = Function({ Element }, { Optional(paints.Image) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), colors = Optional(Function({ Number }, { Optional(List(Tint)) })), halo = Optional(lists.Halo), bare = Optional(Element) }
+--: Options = { picture = Function({ Element }, { Optional(pixel_images.PixelImage) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), colors = Optional(Function({ Number }, { Optional(List(Tint)) })), halo = Optional(lists.Halo), bare = Optional(Element) }
 
 local function alpha(color) return floor(color / 0x1000000) end
 
@@ -94,7 +95,7 @@ local function inset(x, y, w, h, corners, edges)
 		local less = { left, top, right, top, right, bottom, left, bottom }
 		for i, value in ipairs(corners) do own[i] = max(0, value - (less[i] or 0)) end
 	end
-	return { x = x + left, y = y + top, w = max(0, w - left - right), h = max(0, h - top - bottom), corners = own }
+	return { x = x + left, y = y + top, width = max(0, w - left - right), height = max(0, h - top - bottom), corners = own }
 end
 
 -- One line of a border or under text, along x or y: how it's drawn if it's not in one piece. at: across it.
@@ -120,13 +121,13 @@ local function pattern(list, how, x0, x1, at, thick, color, is_across)
 	if how == "dotted" and thick > 2 then
 		-- Round ones, the first and last at the ends.
 		if long <= thick then
-			list:shape({ x = is_across and x0 or at, y = is_across and at or x0, w = thick, h = thick, corner_radius = thick / 2 }, color)
+			list:shape({ x = is_across and x0 or at, y = is_across and at or x0, width = thick, height = thick, corner_radius = thick / 2 }, color)
 			return
 		end
 		local count, step = fitting(long - thick, 0, 2 * thick)
 		for i = 0, count - 1 do
 			local from = x0 + i * step
-			list:shape({ x = is_across and from or at, y = is_across and at or from, w = thick, h = thick, corner_radius = thick / 2 }, color)
+			list:shape({ x = is_across and from or at, y = is_across and at or from, width = thick, height = thick, corner_radius = thick / 2 }, color)
 		end
 		return
 	end
@@ -170,7 +171,7 @@ local function border(list, style, x, y, w, h, corners, has_left, has_right, has
 	if not first then return end
 	local color = edge_color(first, style)
 	if is_same and first.style == "solid" then
-		if alpha(color) > 0 then list:shape({ x = x, y = y, w = w, h = h, corners = corners, border = widths }, color) end
+		if alpha(color) > 0 then list:shape({ x = x, y = y, width = w, height = h, corners = corners, border = widths }, color) end
 		return
 	end
 	local top, right, bottom, left = widths[1] or 0, widths[2] or 0, widths[3] or 0, widths[4] or 0
@@ -209,7 +210,7 @@ local function border(list, style, x, y, w, h, corners, has_left, has_right, has
 				--: returns()
 				-- Between two parts of its width, from outside.
 				local outer = inset(x, y, w, h, corners, { top * from, right * from, bottom * from, left * from })
-				part:shape({ x = outer.x, y = outer.y, w = outer.w, h = outer.h, corners = outer.corners, border = { top * (to - from), right * (to - from), bottom * (to - from), left * (to - from) } }, tint)
+				part:shape({ x = outer.x, y = outer.y, width = outer.width, height = outer.height, corners = outer.corners, border = { top * (to - from), right * (to - from), bottom * (to - from), left * (to - from) } }, tint)
 			end
 			if how == "double" and wide >= 3 then
 				ring(0, 1 / 3, own)
@@ -224,7 +225,7 @@ local function border(list, style, x, y, w, h, corners, has_left, has_right, has
 			elseif how == "dashed" or how == "dotted" then
 				if i % 2 == 1 then pattern(part, how, x, x + w, i == 1 and y or y + h - bottom, wide, own, true) else pattern(part, how, y, y + h, i == 4 and x or x + w - right, wide, own, false) end
 			else ring(0, 1, own) end
-			list:group(part, { clip_shape = (how == "dashed" or how == "dotted") and { x = x, y = y, w = w, h = h, corners = corners } or area })
+			list:group(part, { clip_shape = (how == "dashed" or how == "dotted") and { x = x, y = y, width = w, height = h, corners = corners } or area })
 		end
 	end
 end
@@ -246,13 +247,13 @@ local function decoration(list, style, x, y, w, h, has_left, has_right, has_top,
 					for k, value in ipairs(corners) do own[k] = value > 0 and max(0, value + s) or 0 end
 				end
 				if w + 2 * s > 0 and h + 2 * s > 0 then
-					list:shape({ x = x + one.x - s, y = y + one.y - s, w = w + 2 * s, h = h + 2 * s, corners = own, blur = one.blur > 0 and one.blur or nil, hole = { x = x, y = y, w = w, h = h, corners = corners } }, tint)
+					list:shape({ x = x + one.x - s, y = y + one.y - s, width = w + 2 * s, height = h + 2 * s, corners = own, blur = one.blur > 0 and one.blur or nil, hole = { x = x, y = y, width = w, height = h, corners = corners } }, tint)
 				end
 			end
 		end
 	end
 	if not is_bare and alpha(style.background) > 0 then
-		if corners then list:shape({ x = x, y = y, w = w, h = h, corners = corners }, style.background) else list:fill(x, y, w, h, style.background) end
+		if corners then list:shape({ x = x, y = y, width = w, height = h, corners = corners }, style.background) else list:fill(x, y, w, h, style.background) end
 	end
 	for i = #style.shadows, 1, -1 do
 		local one = style.shadows[i]
@@ -260,10 +261,10 @@ local function decoration(list, style, x, y, w, h, has_left, has_right, has_top,
 			-- Everything around the padding box is what throws it.
 			local edges = { has_top and placed.get_used_border_width(style.border_top) or 0, has_right and placed.get_used_border_width(style.border_right) or 0, has_bottom and placed.get_used_border_width(style.border_bottom) or 0, has_left and placed.get_used_border_width(style.border_left) or 0 }
 			local inner = inset(x, y, w, h, corners, edges)
-			local light = inset(inner.x or 0, inner.y or 0, inner.w or 0, inner.h or 0, inner.corners, { one.spread, one.spread, one.spread, one.spread })
+			local light = inset(inner.x or 0, inner.y or 0, inner.width or 0, inner.height or 0, inner.corners, { one.spread, one.spread, one.spread, one.spread })
 			local own = lists.new()
-			own:shape({ x = inner.x, y = inner.y, w = inner.w, h = inner.h, corners = inner.corners,
-				hole = { x = (light.x or 0) + one.x, y = (light.y or 0) + one.y, w = light.w, h = light.h, corners = light.corners, blur = one.blur > 0 and one.blur or nil } }, one.color or style.color)
+			own:shape({ x = inner.x, y = inner.y, width = inner.width, height = inner.height, corners = inner.corners,
+				hole = { x = (light.x or 0) + one.x, y = (light.y or 0) + one.y, width = light.width, height = light.height, corners = light.corners, blur = one.blur > 0 and one.blur or nil } }, one.color or style.color)
 			list:group(own, { clip_shape = inner })
 		end
 	end
@@ -343,7 +344,7 @@ local function text_line(list, bit, one, x, y)
 	end
 end
 
--- Which of its code points have other colors, as draw.list's text_line takes them.
+-- Which of its code points have other colors, as draw.display_list's text_line takes them.
 local function colored(bit, tints)
 	--: is(bit, inline.TextBit); is(tints, List(Tint))
 	--: returns(List(layouts.ColoredRange))
@@ -376,7 +377,7 @@ local function letters(list, bit, x, y, color, over, colors, halo)
 		local own = lists.new()
 		own:text_line(sized, bit.drawn, 0, 0, color, nil)
 		if bit.font.is_thickened then own:text_line(sized, bit.drawn, bit.size / 24, 0, color, nil) end
-		list:group(own, { map = { 1, 0, -0.25, 1, x, y } })
+		list:group(own, { transform = { a = 1, b = 0, c = -0.25, d = 1, e = x, f = y } })
 		return
 	end
 	list:text_line(sized, bit.drawn, x, y, color, over, colors, halo)
@@ -416,9 +417,9 @@ local function text(list, content, x, y, options)
 				--: is(over, Optional(lists.TextColorOverride))
 				for _, own in ipairs(overs) do
 					local rects = {}
-					--: is(rects, List(lists.Rect))
+					--: is(rects, List(lists.LogicalRect))
 					for _, rect in ipairs(own.rects) do
-						if rect.y < bit.y + bit.size and rect.y + rect.h > bit.y - bit.size and rect.x < bit.x + bit.w and rect.x + rect.w > bit.x then rects[#rects + 1] = { x = rect.x - bit.x, y = rect.y - bit.y, w = rect.w, h = rect.h } end
+						if rect.y < bit.y + bit.size and rect.y + rect.h > bit.y - bit.size and rect.x < bit.x + bit.w and rect.x + rect.w > bit.x then rects[#rects + 1] = { x = rect.x - bit.x, y = rect.y - bit.y, width = rect.w, height = rect.h } end
 					end
 					if #rects > 0 then over = { color = own.ink, recolored_rects = rects } end
 				end
@@ -451,7 +452,7 @@ local function symbol(list, name, style, x, y, options)
 	end
 	local left, top = x + 1, y - ascent + floor(3 * (ascent - two) / 2)
 	if name == "square" then list:fill(left, top, wide, wide, style.color)
-	else list:shape({ x = left, y = top, w = wide, h = wide, corner_radius = wide / 2, border = name == "circle" and 1 or nil }, style.color) end
+	else list:shape({ x = left, y = top, width = wide, height = wide, corner_radius = wide / 2, border = name == "circle" and 1 or nil }, style.color) end
 end
 
 local function check(list, element, x, y, w, h)
@@ -460,13 +461,13 @@ local function check(list, element, x, y, w, h)
 	local is_on, is_round = element.attributes.checked ~= nil, (element.attributes.type or ""):lower() == "radio"
 	local round = is_round and w / 2 or 2
 	if is_on and not is_round then
-		list:shape({ x = x, y = y, w = w, h = h, corner_radius = round }, 0xFF0075FF)
+		list:shape({ x = x, y = y, width = w, height = h, corner_radius = round }, 0xFF0075FF)
 		list:stroke({ x + w * 0.22, y + h * 0.52, x + w * 0.42, y + h * 0.72, x + w * 0.78, y + h * 0.3 }, w / 7, 0xFFFFFFFF)
 		return
 	end
-	list:shape({ x = x, y = y, w = w, h = h, corner_radius = round }, 0xFFFFFFFF)
-	list:shape({ x = x, y = y, w = w, h = h, corner_radius = round, border = 1 }, is_on and 0xFF0075FF or 0xFF767676)
-	if is_on then list:shape({ x = x + w * 0.25, y = y + h * 0.25, w = w / 2, h = h / 2, corner_radius = w / 4 }, 0xFF0075FF) end
+	list:shape({ x = x, y = y, width = w, height = h, corner_radius = round }, 0xFFFFFFFF)
+	list:shape({ x = x, y = y, width = w, height = h, corner_radius = round, border = 1 }, is_on and 0xFF0075FF or 0xFF767676)
+	if is_on then list:shape({ x = x + w * 0.25, y = y + h * 0.25, width = w / 2, height = h / 2, corner_radius = w / 4 }, 0xFF0075FF) end
 end
 
 local function rules(list, own, x, y)
@@ -508,10 +509,10 @@ local function inside(list, one, x, y, options)
 		elseif content.kind == "picture" then
 			local image = options.picture(content.element)
 			if image and one.content_w > 0 and one.content_h > 0 then
-				local paint = { discriminator = "picture", image = image, x = cx, y = cy, w = one.content_w, h = one.content_h }
-				--: is(paint, paints.Picture)
+				local paint = { discriminator = "image", image = image, x = cx, y = cy, width = one.content_w, height = one.content_h }
+				--: is(paint, paints.ImagePaint)
 				local edges = style and radii(style, one.w, one.h, true, true, true, true)
-				local shape = { x = cx, y = cy, w = one.content_w, h = one.content_h }
+				local shape = { x = cx, y = cy, width = one.content_w, height = one.content_h }
 				--: is(shape, shapes.Shape)
 				if edges then shape = inset(x, y, one.w, one.h, edges, { one.content_y, one.w - one.content_x - one.content_w, one.h - one.content_y - one.content_h, one.content_x }) end
 				list:shape(shape, paint)
@@ -566,7 +567,7 @@ function draw(list, one, x, y, options)
 			into:group(children, { clip_shape = inset(x, y, one.w, one.h, corners, edges) })
 		end
 	end
-	if into ~= list then list:group(into, { solid = one.opacity }) end
+	if into ~= list then list:group(into, { opacity = one.opacity }) end
 end
 M.draw = draw
 

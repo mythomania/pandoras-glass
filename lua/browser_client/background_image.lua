@@ -5,17 +5,17 @@ local browsers = require("web.browser")
 local changes = require("object_store.change_tracking")
 local fillings = require("image.background_pixels")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
 local pictures = require("browser_client.remote_images")
+local pixel_images = require("draw.pixel_image")
+local image_orientation = require("image.orientation")
 local steps = require("image.mipmap_tiles")
 local stepped = require("image.tiled_image")
 
 local M = {}
 
---: Part = { x = Number, y = Number, width = Number, height = Number }
---: Wanted = { part = Optional(Part), is_mirrored = Boolean, is_named_nine = Boolean }
+--: Wanted = { part = Optional(image_orientation.ImageRectangle), is_mirrored = Boolean, is_named_nine = Boolean }
 --: local Stop = Function({}, {})
---: local PictureAt = Function({ String, Number, Number }, { paints.Image })
+--: local PictureAt = Function({ String, Number, Number }, { pixel_images.PixelImage })
 --: local Open = Function({ Function({ Optional(pictures.Opened), Optional(String) }, {}) }, { Stop })
 --: Placed = { image = browsers.HTMLImageElement, at = steps.TilePlacement }
 
@@ -48,7 +48,7 @@ function M.new(browser, picture_at, open, wanted)
 	--: is(browser, browsers.Window); is(picture_at, PictureAt); is(open, Open); is(wanted, Wanted)
 	--: returns(fillings.BackgroundImage)
 	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.new()
-	local image, is_over, made = nil, false, nil --: is(image, Optional(paints.Image)); is(made, Optional(String))
+	local image, is_over, made = nil, false, nil --: is(image, Optional(pixel_images.PixelImage)); is(made, Optional(String))
 	local stops = {} --: is(stops, List(Stop))
 	local own = { changes = own_changes, width = 1, height = 1, nine_patch_insets = nil, error_message = nil, get_image = function()
 		own_changes:read("")
@@ -66,14 +66,14 @@ function M.new(browser, picture_at, open, wanted)
 		own_changes:record_change("")
 	end
 	local function scale_of(seen)
-		--: is(seen, Part)
+		--: is(seen, image_orientation.ImageRectangle)
 		--: returns(Number)
 		return is_named_nine and 1 or min(1, sqrt(MOST / (is_mirrored and 4 or 1) / (seen.width * seen.height)))
 	end
 
 	-- draw(pen): in the picture's own pixels.
 	local function compose(seen, draw)
-		--: is(seen, Part); is(draw, Function({ browsers.OffscreenCanvasRenderingContext2D }, {}))
+		--: is(seen, image_orientation.ImageRectangle); is(draw, Function({ browsers.OffscreenCanvasRenderingContext2D }, {}))
 		--: returns()
 		if is_over then return end
 		local by = scale_of(seen)
@@ -120,13 +120,13 @@ function M.new(browser, picture_at, open, wanted)
 	end
 
 	local function from_tiles(of, seen)
-		--: is(of, stepped.TiledImage(String)); is(seen, Part)
+		--: is(of, stepped.TiledImage(String)); is(seen, image_orientation.ImageRectangle)
 		--: returns()
 		local eye, by = stepped.create_view({ tiled_image = of, get_pixels_per_screen_pixel = function() return 1 end, is_remote = true }), scale_of(seen) --: is(eye, stepped.TiledImageView(String))
 		stops[#stops + 1] = function() eye.release() end
 		stops[#stops + 1] = until_done(browser, function()
 			of.changes:read("")
-			local pieces, is_all = eye.select_tiles({ x = seen.x, y = seen.y, w = seen.width, h = seen.height }, by, 0, false, 0)
+			local pieces, is_all = eye.select_tiles(seen, by, 0, false, 0)
 			if not is_all then
 				local trouble = of.get_last_error_message()
 				if trouble then failed(trouble) end
@@ -146,7 +146,7 @@ function M.new(browser, picture_at, open, wanted)
 							local own_one = placed[number]
 							if own_one then
 								local at = own_one.at
-								pen.drawImage(own_one.image, at.x, at.y, at.w, at.h)
+								pen.drawImage(own_one.image, at.x, at.y, at.width, at.height)
 							end
 						end
 					end)
@@ -164,7 +164,7 @@ function M.new(browser, picture_at, open, wanted)
 		if is_over then return opened.close() end
 		stops[#stops + 1] = opened.close
 		local width, height, address, tiles, part = opened.width, opened.height, opened.address, opened.tiles, wanted.part
-		local seen = part or { x = 0, y = 0, width = width, height = height } --: is(seen, Part)
+		local seen = part or { x = 0, y = 0, width = width, height = height } --: is(seen, image_orientation.ImageRectangle)
 		if tiles then return from_tiles(tiles, seen) end
 		if not address then return failed("Can't read the image.") end
 		if not part and not is_mirrored and not is_named_nine then

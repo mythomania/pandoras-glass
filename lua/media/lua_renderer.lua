@@ -327,9 +327,9 @@ return function(tools, memory, hb)
 					end
 					x0, y0, x1, y1 = max(0, floor(x0)), max(0, floor(y0)), min(frame.width_px, math.ceil(x1)), min(frame.height_px, math.ceil(y1))
 					if x0 < x1 and y0 < y1 then
-						local source = cover:outline(contours, { a = scale, b = 0, c = 0, d = -scale, e = left, f = base }, x0, y0, x1, y1)
+						local source = cover:create_outline(contours, { a = scale, b = 0, c = 0, d = -scale, e = left, f = base }, x0, y0, x1, y1)
 						for y = y0, y1 - 1 do
-							local a, b, m0, m1, all = source:row(y, row, x0, x1)
+							local a, b, m0, m1, all = source:write_row(y, row, x0, x1)
 							for at = a, b - 1 do
 								local covered = at >= m0 and at < m1 and all or row:get(at)
 								local i = (y * frame.width_px + at) * 4

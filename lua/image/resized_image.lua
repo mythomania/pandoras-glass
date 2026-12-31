@@ -15,7 +15,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 -- How many source pixels are read at once. A single row can need more.
 local MAX_BAND_PIXELS = 2 ^ 21
 local WHITE = 0xffffffff
-local BICUBIC_FILTER = resampling.bicubic.larger
+local BICUBIC_FILTER = resampling.bicubic.enlarging_kernel
 
 -- run_in_slices(f, callback): Runs f(pause) for a few ms at a time, then calls callback(error_message).
 --: ResizingDependencies = { pixel_memory = memories.Memory, run_in_slices = Function({ Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {}) }
@@ -28,9 +28,9 @@ local BICUBIC_FILTER = resampling.bicubic.larger
 --: SourcePixels = { packed_pixels = memories.UInt32s, rgba16_channels = Optional(memories.UInt16s) }
 -- offset_x, offset_y: Where the scaled image starts in the result. Negative where it's cut.
 -- border_argb: The color around the image.
--- has_straight_alpha: The colors aren't premultiplied.
+-- has_straight_source_alpha: The colors aren't premultiplied.
 -- fetch_pixels(x, y, width, height, callback): Reads these source pixels.
---: ResamplingJob = { axis_across = ResampledAxis, axis_down = ResampledAxis, offset_x = Number, offset_y = Number, scaled_width_px = Number, scaled_height_px = Number, border_argb = Number, may_be_transparent = Boolean, has_straight_alpha = Boolean, fetch_pixels = Function({ Number, Number, Number, Number, Function({ Optional(SourcePixels), Optional(String) }, {}) }, {}) }
+--: ResamplingJob = { axis_across = ResampledAxis, axis_down = ResampledAxis, offset_x = Number, offset_y = Number, scaled_width_px = Number, scaled_height_px = Number, border_argb = Number, may_be_transparent = Boolean, has_straight_source_alpha = Boolean, fetch_pixels = Function({ Number, Number, Number, Number, Function({ Optional(SourcePixels), Optional(String) }, {}) }, {}) }
 
 local function create_resampled_axis(memory, source_length, output_length)
 	--: is(memory, memories.Memory); is(source_length, Number); is(output_length, Number)
@@ -70,7 +70,7 @@ local function resample_area(dependencies, job, area, has_16_bit_channels, callb
 	if column_count > 0 then first_source_column, source_end_column = horizontal_axis.first_source_pixels:get(left), horizontal_axis.first_source_pixels:get(right - 1) + horizontal_axis.weights_per_pixel end
 	local source_width = source_end_column - first_source_column
 	local top, bottom = max(0, area.y - job.offset_y), min(job.scaled_height_px, area.y + area.height - job.offset_y)
-	local has_alpha, has_straight_alpha = job.may_be_transparent, job.has_straight_alpha
+	local has_alpha, has_straight_source_alpha = job.may_be_transparent, job.has_straight_source_alpha
 
 	local function resample_band(first_row)
 		--: is(first_row, Number)
@@ -96,7 +96,7 @@ local function resample_area(dependencies, job, area, has_16_bit_channels, callb
 							local value = source_px:get(y * source_width + x)
 							r, g, b, a = floor(value / 65536) % 256, floor(value / 256) % 256, value % 256, floor(value / 2 ^ 24)
 						end
-						if has_alpha and has_straight_alpha then
+						if has_alpha and has_straight_source_alpha then
 							local opacity = a / max_channel_value
 							r, g, b = r * opacity, g * opacity, b * opacity
 						end
@@ -138,7 +138,7 @@ local function resample_area(dependencies, job, area, has_16_bit_channels, callb
 						-- Bicubic weights can be negative, so values beside an edge can leave the valid range.
 						local r, g, b = sums:get(x * 4), sums:get(x * 4 + 1), sums:get(x * 4 + 2)
 						local highest = a
-						if has_alpha and has_straight_alpha then
+						if has_alpha and has_straight_source_alpha then
 							local color_scale = a > 0 and max_channel_value / sums:get(x * 4 + 3) or 0
 							r, g, b, highest = r * color_scale, g * color_scale, b * color_scale, max_channel_value
 						end
@@ -196,7 +196,7 @@ function M.create_resized_image(dependencies, source_image, source_rectangle, re
 		local full_rectangle = { x = 0, y = 0, width = resize_plan.result_width, height = resize_plan.result_height } --: is(full_rectangle, image_orientation.ImageRectangle)
 		local area, has_16_bit_channels = read_options.crop_rectangle or full_rectangle, read_options.should_read_16_bit_channels == true
 		local frame_duration_seconds, frame_durations_seconds = nil, nil --: is(frame_duration_seconds, Optional(Number)); is(frame_durations_seconds, Optional(List(Number)))
-		resample_area(dependencies, { axis_across = horizontal_axis, axis_down = vertical_axis, offset_x = x, offset_y = y, scaled_width_px = resize_plan.scaled_width, scaled_height_px = resize_plan.scaled_height, border_argb = WHITE, may_be_transparent = source_image.has_alpha, has_straight_alpha = true, fetch_pixels = function(from_x, from_y, width, height, callback)
+		resample_area(dependencies, { axis_across = horizontal_axis, axis_down = vertical_axis, offset_x = x, offset_y = y, scaled_width_px = resize_plan.scaled_width, scaled_height_px = resize_plan.scaled_height, border_argb = WHITE, may_be_transparent = source_image.has_alpha, has_straight_source_alpha = true, fetch_pixels = function(from_x, from_y, width, height, callback)
 			if source_image.is_closed then return callback(nil, "the image is closed") end
 			-- Whole pixels of the original, each of which has enlargement_factor pixels in each direction here.
 			local left, top = floor(from_x / enlargement_factor), floor(from_y / enlargement_factor)
@@ -205,14 +205,14 @@ function M.create_resized_image(dependencies, source_image, source_rectangle, re
 			source_image:read(request, function(image, error_message)
 				if not image then return callback(nil, error_message) end
 				frame_duration_seconds, frame_durations_seconds = image.frame_duration_seconds, image.frame_durations_seconds
-				if enlargement_factor == 1 then return callback({ packed_pixels = image.px, rgba16_channels = image.rgba16_pixels }, nil) end
+				if enlargement_factor == 1 then return callback({ packed_pixels = image.pixels, rgba16_channels = image.rgba16_pixels }, nil) end
 				local px = dependencies.pixel_memory.UInt32s(width * height)
-				for row = 0, height - 1 do px:copy(row * width, image.px, (row + from_y - top * enlargement_factor) * image.w + from_x - left * enlargement_factor, width) end
+				for row = 0, height - 1 do px:copy(row * width, image.pixels, (row + from_y - top * enlargement_factor) * image.width + from_x - left * enlargement_factor, width) end
 				callback({ packed_pixels = px, rgba16_channels = nil }, nil)
 			end)
 		end }, area, has_16_bit_channels, function(pixels, error_message)
 			if not pixels then return read_callback(nil, error_message) end
-			read_callback({ px = pixels.packed_pixels, rgba16_pixels = pixels.rgba16_channels, w = area.width, h = area.height, frame_number = read_options.frame_number or 0, frame_duration_seconds = frame_duration_seconds, frame_durations_seconds = frame_durations_seconds, full_width = resize_plan.result_width, full_height = resize_plan.result_height, image_info = nil }, nil)
+			read_callback({ pixels = pixels.packed_pixels, rgba16_pixels = pixels.rgba16_channels, width = area.width, height = area.height, frame_number = read_options.frame_number or 0, frame_duration_seconds = frame_duration_seconds, frame_durations_seconds = frame_durations_seconds, full_width = resize_plan.result_width, full_height = resize_plan.result_height, image_info = nil }, nil)
 		end)
 	end
 	return { resize_plan = resize_plan, read_resized = read_resized }
@@ -233,7 +233,7 @@ function M.resize_overlay(dependencies, render_overlay, source_rectangle, resize
 	end } --: is(blocking_dependencies, ResizingDependencies)
 	return function(area)
 		local resized_pixels = memory.UInt32s(area.width * area.height)
-		resample_area(blocking_dependencies, { axis_across = horizontal_axis, axis_down = vertical_axis, offset_x = x, offset_y = y, scaled_width_px = resize_plan.scaled_width, scaled_height_px = resize_plan.scaled_height, border_argb = 0, may_be_transparent = true, has_straight_alpha = false, fetch_pixels = function(from_x, from_y, width, height, callback)
+		resample_area(blocking_dependencies, { axis_across = horizontal_axis, axis_down = vertical_axis, offset_x = x, offset_y = y, scaled_width_px = resize_plan.scaled_width, scaled_height_px = resize_plan.scaled_height, border_argb = 0, may_be_transparent = true, has_straight_source_alpha = false, fetch_pixels = function(from_x, from_y, width, height, callback)
 			callback({ packed_pixels = render_overlay({ x = source_rectangle.x + from_x, y = source_rectangle.y + from_y, width = width, height = height }), rgba16_channels = nil }, nil)
 		end }, area, false, function(pixels) if pixels then resized_pixels = pixels.packed_pixels end end)
 		return resized_pixels

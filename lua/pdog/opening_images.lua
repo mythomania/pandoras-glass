@@ -1,19 +1,19 @@
 -- Opens pictures for pdog.viewers.image by decoding the file. Web pages have their own implementation, which loads tiles.
 --
---   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: image.metadata.image_metadata's
+--   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: a draw.png_encoder. reading: image.metadata.image_metadata's
 --     cropping: image.image_cropper's. pixels(shapes, area): drawings.drawing_pixels's, with everything else given. unreadable(file): the background picture that the settings name so can't be opened
 local changes = require("object_store.change_tracking")
 local boards = require("boards.board")
 local memories = require("bind.memory")
 local crop_files = require("image.image_cropper")
 local croppeds = require("image.cropped_reader")
+local pixel_images = require("draw.pixel_image")
 local turned = require("image.orientation")
 local in_png = require("image.metadata.in_png")
 local larges = require("image.large_image")
 local pictures = require("image.image_reader")
 local on_plane = require("pdog.zoomable_viewer")
-local png_file = require("draw.png_file")
-local raster = require("draw.raster")
+local png_encoders = require("draw.png_encoder")
 local planes = require("ui.zoomable_plane")
 local filled = require("image.background_pixels")
 local nine_patch = require("image.nine_patch")
@@ -30,9 +30,8 @@ local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
---: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = png_encoders.PngEncoder, reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
 --: extends(turned.BlockGridAxis, planes.Step)
---: extends(pictures.Image, raster.Image)
 --: extends(larges.LargeImageView, shown.LargeImage)
 --: extends(pictures.OpenImage, filled.BackgroundImageSource)
 --: extends(croppeds.CroppedImageSource, larges.ImageSource)
@@ -54,14 +53,14 @@ local CLEAR = 128
 local function is_shaped(image)
 	--: is(image, pictures.Image)
 	--: returns(Boolean)
-	local px = image.px
-	for i = 0, image.w * image.h - 1 do if px:get(i) < CLEAR * 2 ^ 24 then return true end end
+	local px = image.pixels
+	for i = 0, image.width * image.height - 1 do if px:get(i) < CLEAR * 2 ^ 24 then return true end end
 	return false
 end
 
 return function(o)
 	--: is(o, Options)
-	local without = removing.create_metadata_remover({ metadata_reader = o.reading, open = o.open, write_png = o.png, image_cropper = o.cropping })
+	local without = removing.create_metadata_remover({ metadata_reader = o.reading, open = o.open, png_encoder = o.png, image_cropper = o.cropping })
 	local function over_of(shapes, by)
 		--: is(shapes, List(boards.Item)); is(by, Number)
 		--: returns(Optional(pictures.RenderOverlay))

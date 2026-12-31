@@ -9,7 +9,7 @@ local display_conversion = require("image.display_conversion")
 local image_orientation = require("image.orientation")
 local memories = require("bind.memory")
 local sandboxed_process = require("sandboxed_process.process")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local event_loop = require("event_loop")
 local video_libraries = require("video.libraries")
 local open_media_source = require("video.video_source")
@@ -79,8 +79,8 @@ local MIN_VECTOR_MIPMAP_LEVEL = -9
 -- frame_durations_seconds: For how long each frame is shown, or nil if there is only one.
 -- full_width, full_height: The size of the whole image in the file.
 -- image_info: To open the same image again faster. nil if the pixels come from a smaller version of the image.
---: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, frame_number = Number, frame_duration_seconds = Optional(Number), frame_durations_seconds = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
---: extends(Image, raster.Image)
+--: Image = { rgba16_pixels = Optional(memories.UInt16s), pixels = memories.UInt32s, width = Number, height = Number, frame_number = Number, frame_duration_seconds = Optional(Number), frame_durations_seconds = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
+--: extends(Image, pixel_images.PixelImage)
 
 -- cancel(): The callback isn't called anymore. on_cancel: What else has to be done, or nil.
 local Request = {}
@@ -525,7 +525,7 @@ function read_pixels(self, process, options, request, callback)
 	end
 	local function report_image()
 		local frame_number, frame_durations_seconds, full_size = options.frame_number or 0, self.frame_durations_seconds, self.full_size
-		callback({ rgba16_pixels = rgba16_pixels, px = px, w = output_width, h = output_height, frame_number = frame_number, frame_duration_seconds = frame_durations_seconds and frame_durations_seconds[frame_number + 1] or nil, frame_durations_seconds = frame_durations_seconds, full_width = full_size and full_size.width or self.width, full_height = full_size and full_size.height or self.height,
+		callback({ rgba16_pixels = rgba16_pixels, pixels = px, width = output_width, height = output_height, frame_number = frame_number, frame_duration_seconds = frame_durations_seconds and frame_durations_seconds[frame_number + 1] or nil, frame_durations_seconds = frame_durations_seconds, full_width = full_size and full_size.width or self.width, full_height = full_size and full_size.height or self.height,
 			image_info = not full_size and { width = self.width, height = self.height, frame_count = self.frame_count, has_alpha = self.has_alpha, finest_mipmap_level = self.finest_mipmap_level } or nil })
 	end
 	-- Calls process_row(row) for each row, in slices.

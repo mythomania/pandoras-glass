@@ -5,17 +5,17 @@
 local bars = require("ui.bar")
 local cameras = require("model_3d.camera")
 local changes = require("object_store.change_tracking")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local model_opening = require("model_3d.open_model")
 local model_files = require("pdog.model_files")
 local file_at = require("pdog.resource_file")
+local pixel_images = require("draw.pixel_image")
 local reaching = require("pdog.resource_client")
 local described = require("web.type_descriptions")
 local thing = require("pdog.resource")
 local model_way = require("pdog.viewers.model")
 local declared_settings = require("pdog.settings_schema")
-local raster = require("draw.raster")
 local scenes = require("model_3d.scene")
 local shown = require("ui.window_renderer")
 
@@ -60,7 +60,7 @@ return function(o)
 		local path = o.path_of(around.get_address()) or around.get_address()
 		o.opening.open(file_of(around.resource_client, around.types, around.get_address(), around.viewed_part), false, function(model, why)
 			if not model then return told(nil, why or "Can't read this model.") end
-			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:timers() --: is(frames, List(raster.Image))
+			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:timers() --: is(frames, List(pixel_images.PixelImage))
 			local function show(done)
 				--: is(done, Function({ Optional(model_way.ModelRenderer), Optional(String) }, {}))
 				--: returns()
@@ -95,13 +95,13 @@ return function(o)
 						timers:schedule_after(0, function() wants(device_w, device_h) end)
 					end
 					local last = frames[#frames]
-					if last and last.w == device_w and last.h == device_h then
+					if last and last.width == device_w and last.height == device_h then
 						list:image(last, 0, 0, w, h, false)
 					elseif last then
 						-- A frame of another size, as while the view moves or the window is resized, fills the same place.
 						local smaller = display.new()
-						smaller:image(last, 0, 0, last.w / scale, last.h / scale, false)
-						list:group(smaller, { map = { device_w / last.w, 0, 0, device_h / last.h, 0, 0 } })
+						smaller:image(last, 0, 0, last.width / scale, last.height / scale, false)
+						list:group(smaller, { transform = { a = device_w / last.width, b = 0, c = 0, d = device_h / last.height, e = 0, f = 0 } })
 					end
 				end
 				--: is(draw, elements.Draw)

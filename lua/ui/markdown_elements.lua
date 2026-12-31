@@ -10,7 +10,7 @@ local colorer = require("writing.syntax_highlighter")
 local documents = require("documents.document")
 local elements = require("ui.elements")
 local short_markdown = require("documents.short_markdown")
-local display = require("draw.list")
+local display = require("draw.display_list")
 
 local M = {}
 

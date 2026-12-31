@@ -8,7 +8,7 @@
 -- turns here (pdog.sound_spectrograms), so timers of its own do, which the system's clock runs: several of them can come in a turn of the app's loop.
 local files = require("files.file")
 local films = require("video.video")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local sound_spectrograms = require("pdog.sound_spectrograms")
 local spectrograms = require("audio_analysis.spectrograms")
@@ -110,7 +110,7 @@ function M.new(o)
 				if is_over then return end
 				there.used_ms = now_ms()
 				if not image then return told(results.failed(trouble or "the audio can't be read")) end
-				local pixels = { px = image.px, w = image.w, h = image.h } --: is(pixels, raster.Image)
+				local pixels = { pixels = image.pixels, width = image.width, height = image.height } --: is(pixels, pixel_images.PixelImage)
 				local writing = o.written.encode(pixels, told)
 				stop = writing.cancel
 			end)

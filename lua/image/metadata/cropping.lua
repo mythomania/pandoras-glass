@@ -6,7 +6,7 @@ local metadata_blocks = require("image.metadata.metadata_blocks")
 local ai_generator_metadata = require("image.metadata.ai_generator_metadata")
 local hash = require("web.hash")
 local iptc = require("image.metadata.iptc")
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
 local image_metadata = require("image.metadata.image_metadata")
 local tiff_structure = require("image.metadata.tiff")
 local tag_labels = require("image.metadata.tag_labels")
@@ -14,7 +14,7 @@ local xmp_metadata = require("image.metadata.xmp")
 
 local M = {}
 
---: local Chunk = png_file.Chunk
+--: local Chunk = png_chunks.PngChunk
 -- name: The keyword of a "text", otherwise empty. bytes: For "iptc", Photoshop image resources.
 --: MetadataPartType = OneOf("exif", "xmp", "iptc", "text")
 --: MetadataPart = { block_type = MetadataPartType, name = String, bytes = String }
@@ -139,7 +139,7 @@ function M.filter_for_cropped_image(metadata, w, h, orientation)
 	return parts, #messages > 0 and table.concat(messages, "\n") or nil
 end
 
--- png_chunks_from_parts(parts): Returns the chunks in the form that draw.png_file writes.
+-- png_chunks_from_parts(parts): Returns the chunks in the form that draw.png_encoder writes.
 function M.png_chunks_from_parts(parts)
 	--: is(parts, List(MetadataPart))
 	--: returns(List(Chunk))

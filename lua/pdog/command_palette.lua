@@ -20,8 +20,8 @@ local controls = require("ui.control")
 local editors = require("text.editor")
 local keeping = require("ui.persistent_state")
 local key_setting = require("pdog.key_setting")
+local pixel_images = require("draw.pixel_image")
 local seens = require("pdog.theme")
-local paints = require("draw.gradients_and_images")
 local presentations = require("pdog.presentation")
 local palettes = require("ui.palette")
 local recently_closed = require("pdog.recently_closed")
@@ -38,7 +38,7 @@ local M = {}
 --: Keys = { shown = Function({ String }, { Optional(String) }), listen = Function({ String }, { key_setting.Listening }) }
 --: Conditions = { suggest = Function({ String, Number }, { List(arranging.Suggestion) }), tokens = Function({ String }, { List(editors.Token) }) }
 --: Options = { conditions = Optional(Conditions), keys = Optional(Keys), message = Optional(String), list = Optional(SearchableList), result_filter = String, initial_text = String, selects = Optional(Boolean), open_palette = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.ReopenClosedAction) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), schedule = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), find_thumbnail_by_address = Function({ String }, { Optional(palettes.ItemThumbnail) }),
---:   get_theme = Function({}, { seens.Theme }), blank = paints.Image, now_ms = Function({}, { Number }), find_accepted_media_type = Function({ selections.DataOffer }, { Optional(String) }), on_drop_or_paste = Function({ selections.DataOffer, Function({}, {}) }, {}), on_closed = Function({ Optional(String) }, {}) }
+--:   get_theme = Function({}, { seens.Theme }), blank = pixel_images.PixelImage, now_ms = Function({}, { Number }), find_accepted_media_type = Function({ selections.DataOffer }, { Optional(String) }), on_drop_or_paste = Function({ selections.DataOffer, Function({}, {}) }, {}), on_closed = Function({ Optional(String) }, {}) }
 --: extends(Options, presentations.PaletteOpener)
 --: Finder = { listed = Function({}, { List(palettes.Item), Boolean }), words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.DataSource }, {}) }
 

@@ -15,7 +15,7 @@
 --   ui:missed() -> what a part or a view should show but doesn't, because something was read or written without reporting
 --     it. It rebuilds everything, so it's for tests; ui/test_window.lua calls it each time.
 local changes = require("object_store.change_tracking")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local editor = require("text.editor")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
@@ -33,7 +33,7 @@ local texts = require("unicode.text_operations")
 local region = require("draw.region")
 local shapes = require("draw.shape")
 
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 
 local M = {}
 
@@ -59,7 +59,7 @@ Node.__index = Node
 --   guests: the parts with a ui.persistent_state of their own, by path.
 --   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
 --   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
---: Hub = { page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
+--: Hub = { page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.PixelBounds), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- State of views.
 --   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
@@ -171,7 +171,7 @@ end
 local function rect_of(at, scale)
 	--: is(at, Drawn)
 	--: is(scale, Number)
-	--: returns(region.Rect)
+	--: returns(region.PixelBounds)
 	-- Drawings can extend one pixel beyond their box if it isn't aligned to pixels.
 	return { floor(at.x * scale) - 2, floor(at.y * scale) - 2, ceil((at.x + at.w) * scale) + 2, ceil((at.y + at.h) * scale) + 2 }
 end
@@ -2085,7 +2085,7 @@ local function draw_lines(list, node, el, on)
 		end
 		for _, one in ipairs(on:folded_problems(shown.first, shown.last)) do draw_problem(list, one.problem_severity, one.fold_mark.x + left, one.fold_mark.y + one.fold_mark.h - 3, one.fold_mark.w, by_kind[one.problem_severity] or el.color) end
 	end
-	if beside ~= list then beside:group(list, { clip_shape = { x = gutter - CARET, y = max(0, typing.top), w = max(0, node.w - gutter + CARET), h = max(0, typing.bottom - max(0, typing.top)), corner_radius = 0 } }) end
+	if beside ~= list then beside:group(list, { clip_shape = { x = gutter - CARET, y = max(0, typing.top), width = max(0, node.w - gutter + CARET), height = max(0, typing.bottom - max(0, typing.top)), corner_radius = 0 } }) end
 	local quiet, parts = el.numbers, on.virtualized_layout
 	if not quiet or not parts then return end
 	local first, own = layout.lines[shown.first], el.caret and parts:line_number(on.edited_text.caret) or 0
@@ -2211,7 +2211,7 @@ local function without_corners(node, list, corners, x, y)
 			local cut = cuts[n]
 			if not cut or cut.of ~= out or cut.x ~= left or cut.y ~= top or cut.w ~= w or cut.h ~= h or cut.round ~= round then
 				local made = display.new()
-				made:group(out, { clip_shape = { x = left, y = top, w = w, h = h, corner_radius = round } })
+				made:group(out, { clip_shape = { x = left, y = top, width = w, height = h, corner_radius = round } })
 				cut = { of = out, x = left, y = top, w = w, h = h, round = round, list = made }
 				--: is(cut, CutOut)
 				cuts[n] = cut
@@ -2334,7 +2334,7 @@ local function map_of(as, w, h)
 	--: is(w, Number)
 	--: is(h, Number)
 	if not as.turned and not as.scaled then return nil end
-	return display.create_rotation_scale_matrix(w / 2, h / 2, as.turned or 0, as.scaled or 1, as.scaled or 1)
+	return display.create_rotation_scale_affine(w / 2, h / 2, as.turned or 0, as.scaled or 1, as.scaled or 1)
 end
 
 local function cut_of(cut, w, h)
@@ -2342,8 +2342,8 @@ local function cut_of(cut, w, h)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: returns(shapes.Shape)
-	if cut.discriminator == "round" then return { x = 0, y = 0, w = w, h = h, corner_radius = cut.corner_radius_rem }
-	elseif cut.discriminator == "ellipse" then return { x = 0, y = 0, w = w, h = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
+	if cut.discriminator == "round" then return { x = 0, y = 0, width = w, height = h, corner_radius = cut.corner_radius_rem }
+	elseif cut.discriminator == "ellipse" then return { x = 0, y = 0, width = w, height = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
 	for i, p in ipairs(cut.points) do
@@ -2395,19 +2395,19 @@ local function walk_whole(hub, on, l, as)
 		if under then
 			local all, moved = display.new(), display.new()
 			under.draw(all, root.w, root.h, under.args, status_of(hub, nil))
-			moved:group(all, { translation_xy = { -x, -y } })
-			inside:group(moved, { clip_shape = { x = 0, y = 0, w = w, h = h } })
+			moved:group(all, { translation_x = -x, translation_y = -y })
+			inside:group(moved, { clip_shape = { x = 0, y = 0, width = w, height = h } })
 		end
 		for _, leaf in ipairs(leaves) do
 			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
 			if some then into = display.new() end
-			into:group(leaf.list, { translation_xy = { leaf.x, leaf.y } })
+			into:group(leaf.list, { translation_x = leaf.x, translation_y = leaf.y })
 			if some then
-				inside:group(into, { clip_shape = { x = leaf.x0 / scale, y = leaf.y0 / scale, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
+				inside:group(into, { clip_shape = { x = leaf.x0 / scale, y = leaf.y0 / scale, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
 			end
 		end
 		list = display.new()
-		list:group(inside, { map = map_of(as, w, h), solid = as.solid, blend = as.blend, clip_shape = as.cut and cut_of(as.cut, w, h) })
+		list:group(inside, { transform = map_of(as, w, h), opacity = as.solid, blend_mode = as.blend, clip_shape = as.cut and cut_of(as.cut, w, h) })
 		node.list, node.whole = list, { leaves = leaves, w = w, h = h, high = root.h }
 	end
 	if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
@@ -2434,11 +2434,11 @@ end
 
 -- The current content as one list, and the areas that differ from the previous one, in device pixels; nil if nothing has changed.
 function UI:frame()
-	--: returns(Optional(display.DisplayList), List(region.Rect))
+	--: returns(Optional(display.DisplayList), List(region.PixelBounds))
 	self:update()
 	place_tops(self)
 	local hub, rects, leaves = self.hub, {}, {}
-	--: is(rects, List(region.Rect))
+	--: is(rects, List(region.PixelBounds))
 	--: is(leaves, List(Leaf))
 	if not hub.stale then return nil, rects end
 	local w, h, scale = ceil(self.w * hub.scale), ceil(self.h * hub.scale), hub.scale
@@ -2455,7 +2455,7 @@ function UI:frame()
 	local all = display.new()
 	for _, leaf in ipairs(leaves) do
 		local x, y = leaf.x, leaf.y
-		all:group(leaf.list, { translation_xy = { x, y }, clip_rect = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
+		all:group(leaf.list, { translation_x = x, translation_y = y, clip_rect = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, width = (leaf.x1 - leaf.x0) / scale, height = (leaf.y1 - leaf.y0) / scale } })
 	end
 	hub.damage, hub.spoiled, hub.stale = {}, 0, false
 	return all, rects
@@ -2608,7 +2608,7 @@ local function inward(whole, x, y)
 	x, y = x - whole.sx, y - whole.sy
 	local map = as and map_of(as, whole.w, whole.h)
 	if not map then return x, y end
-	local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+	local a, b, c, d, e, f = map.a, map.b, map.c, map.d, map.e, map.f
 	local det = a * d - b * c
 	if det == 0 then return huge, huge end
 	x, y = x - e, y - f
@@ -2640,7 +2640,7 @@ function M.box_around(node, x, y, w, h)
 		local as = as_of(whole.el)
 		local map = as and map_of(as, whole.w, whole.h)
 		if map then
-			local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+			local a, b, c, d, e, f = map.a, map.b, map.c, map.d, map.e, map.f
 			local x0, y0 = a * x + c * y + e, b * x + d * y + f
 			local x1, y1 = x0 + min(0, a * w) + min(0, c * h), y0 + min(0, b * w) + min(0, d * h)
 			x, y, w, h = x1, y1, abs(a * w) + abs(c * h), abs(b * w) + abs(d * h)

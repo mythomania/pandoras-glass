@@ -429,7 +429,7 @@ function M.blend(top, below, from, count, mode)
 	--: is(top, memories.Floats); is(below, memories.Floats); is(from, Number); is(count, Number); is(mode, String)
 	--: returns()
 	local name = mode:gsub("-", "_")
-	local separable, whole = blending.separable[name], blending.non_separable[name]
+	local separable, whole = blending.separable_functions_by_mode[name], blending.non_separable_functions_by_mode[name]
 	for i = 4 * from, 4 * (from + count) - 4, 4 do
 		local as = top:get(i + 3)
 		if as > 0 then

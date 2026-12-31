@@ -16,7 +16,7 @@ local looks = require("pdog.appearance")
 local making_tiles = require("image.tile_reader")
 local jpeg_encoder = require("image.jpeg_encoder")
 local pictures = require("image.image_reader")
-local png_file = require("draw.png_file")
+local png_encoders = require("draw.png_encoder")
 local sources = require("video.video_source")
 local tiles_of = require("image.tiles")
 local names = require("unicode.names")
@@ -84,8 +84,8 @@ return function(o)
 		return sys.open_image_source(from, told, nil)
 	end
 	local function new_written()
-		local encode_jpeg, encode_png = jpeg_encoder.create_jpeg_encoder(sys.memory), png_file(sys.memory)
-		return written_of.create_cache({ event_loop = tools, encode_jpeg = function(image, pause) return encode_jpeg(image, pause) end, encode_png = function(image, pause) return encode_png(image, pause) end })
+		local encode_jpeg, png_encoder = jpeg_encoder.create_jpeg_encoder(sys.memory), png_encoders(sys.memory)
+		return written_of.create_cache({ event_loop = tools, encode_jpeg = function(image, pause) return encode_jpeg(image, pause) end, encode_png = function(image, pause) return png_encoder.encode_image(image, { pause = pause }) end })
 	end
 	local function begin_shared(now, gives, device, is_private)
 		--: is(now, sharings.Settings); is(gives, String); is(device, String); is(is_private, Boolean)
@@ -109,7 +109,7 @@ return function(o)
 			--: is(shared, shared_folder.Shared)
 			local originals = shared.originals
 			return originals and editing_pictures.new({ tools = tools, open = open_picture, cropping = cropping, pixels = pixels_of, made = made, originals = originals,
-				without = require("image.metadata.remove_metadata").create_metadata_remover({ metadata_reader = metadata, open = open_picture, write_png = png_file(sys.memory), image_cropper = cropping }) })
+				without = require("image.metadata.remove_metadata").create_metadata_remover({ metadata_reader = metadata, open = open_picture, png_encoder = png_encoders(sys.memory), image_cropper = cropping }) })
 		end
 		local function models_of(shared, is_alone)
 			--: is(shared, shared_folder.Shared); is(is_alone, Boolean)

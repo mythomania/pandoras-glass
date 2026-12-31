@@ -13,8 +13,8 @@ local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local looks = require("ui.style_sheets")
 local markings = require("ui.marking_menu")
-local paints = require("draw.gradients_and_images")
 local parts = require("browser_client.javascript_modules")
+local pixel_images = require("draw.pixel_image")
 local presentations = require("pdog.presentation")
 local seens = require("pdog.theme")
 local signs = require("ui.icons")
@@ -32,9 +32,9 @@ M.BUTTONS = "buttons"
 --: local Difference = parts.Difference
 --: local Rule = Function({ String }, { Optional(looks.Rule) })
 --: Options = { tabs_above = Boolean, title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Theme, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.Item) }) }
---: local PictureOf = Function({ String, Number, Number }, { paints.Image })
+--: local PictureOf = Function({ String, Number, Number }, { pixel_images.PixelImage })
 --: Made = { group = things.Group, panels = List(things.Dialog) }
---: Bar = { of = Function({ Options }, { Made }), pictures = Function({ String }, { Optional(paints.Image) }) }
+--: Bar = { of = Function({ Options }, { Made }), pictures = Function({ String }, { Optional(pixel_images.PixelImage) }) }
 
 local function halo_of(name, colors)
 	--: is(name, String); is(colors, markings.Colors)
@@ -210,7 +210,7 @@ function M.new(picture_of)
 	--: is(picture_of, PictureOf)
 	--: returns(Bar)
 	-- Pictures that are only made of colors and lines, by their names.
-	local drawn = {} --: is(drawn, Map(String, paints.Image))
+	local drawn = {} --: is(drawn, Map(String, pixel_images.PixelImage))
 	local function draw(name, side, inside)
 		--: is(name, String); is(side, Number); is(inside, String)
 		--: returns(String)

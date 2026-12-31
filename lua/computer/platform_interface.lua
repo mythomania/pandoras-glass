@@ -1,10 +1,11 @@
 -- Everything that the program can use of the computer and its operating system. linux.system and windows.system implement it, and
 -- platform.lua passes it to the program, which gives each part only what that part needs. There is no other way to get any of it.
+local pixel_images = require("draw.pixel_image")
 local request_socket = require("linux.request_socket")
 local applications = require("applications.application")
 local tray = require("tray.tray")
 local libarchive = require("files.libarchive")
-local capturing = require("screens.capturing")
+local screen_capture = require("screens.screen_capture")
 local card_drawer = require("model_3d.card_drawer")
 local gpu_list = require("gpu.gpu_list")
 local syntax_highlighter = require("writing.syntax_highlighter")
@@ -35,7 +36,6 @@ local window_role = require("window.window_role")
 local player = require("video.player")
 local power_supply = require("power.power_supply")
 local program_rows = require("processes.program_rows")
-local raster = require("draw.raster")
 local networks = require("net.network")
 local process_runner = require("commands.process_runner")
 local save_queue = require("files.save_queue")
@@ -137,7 +137,7 @@ local windows = require("window.window")
 -- font_reader: For font files, not for the program's own fonts. fonts: Their `face` reads any file whose path it's given.
 -- user_font_folder_path: Where fonts are installed for this user only; nil if that isn't possible. fontconfig reads it unless its
 --   configuration was changed.
--- glyphs: For `replay` of draw.list.
+-- glyphs: For `replay` of draw.display_list.
 -- read_3d_model(source, callback): Reads the model in a sandboxed process (model_3d.model_reader). The callback runs while the program
 --   waits. Whoever receives the model has to close it.
 -- set_3d_model_limits(max_memory_bytes, max_ms): Limits the memory and time for reading a model from now on.
@@ -260,8 +260,8 @@ local windows = require("window.window")
 --:   popup_mode_selector = Optional({ select_popup_mode = Function({ String }, {}) }),
 --:   set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {})),
 --:   list_desktop_windows = Optional(Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {})),
---:   capture_all_screens = Optional(Function({ Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}) }, {})),
---:   create_screen_capturer = Optional(Function({}, { capturing.ScreenCapturer })),
+--:   capture_all_screens = Optional(Function({ Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}) }, {})),
+--:   create_screen_capturer = Optional(Function({}, { screen_capture.ScreenCapturer })),
 --:   pick_color = Optional(Function({ Function({ Optional(Number), Optional(String) }, {}) }, {})),
 --:   system_clipboards = Optional(system_clipboard.Clipboards),
 --:   is_serving_clipboard = Optional(Function({}, { Boolean })),

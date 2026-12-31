@@ -79,7 +79,7 @@ end
 
 local function pixels(own)
 	local out, surface = {}, own.trial.surface
-	for i = 0, surface.w * surface.h - 1 do out[i + 1] = surface.px:get(math.floor(i / surface.w) * surface.stride + i % surface.w) end
+	for i = 0, surface.width * surface.height - 1 do out[i + 1] = surface.pixels:get(math.floor(i / surface.width) * surface.stride + i % surface.width) end
 	return out
 end
 local function differing(a, b)
@@ -263,7 +263,7 @@ function CHECKS.with_an_engine(world, source, eq)
 	local size = opened.size
 	local px = support.memory.UInt32s(size.w * size.h)
 	for i = 0, size.w * size.h - 1 do px:set(i, 0xFF00FF00) end
-	hearing.drew({ px = px, w = size.w, h = size.h })
+	hearing.drew({ pixels = px, width = size.w, height = size.h })
 	done({ discriminator = "done", value = view })
 	own.trial:settle()
 	eq(pixels(own)[1000], 0xFF00FF00, "its picture")

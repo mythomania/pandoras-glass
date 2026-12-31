@@ -16,7 +16,7 @@
 -- edge of what is seen and the times along its top (the player's controls lie over its bottom when the window fills the screen), at round values that have room at this zoom. The window's note says the frequency and the time under the pointer.
 local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
 local films = require("video.video")
 local invoking = require("actions.action")
 local larges = require("image.large_image")

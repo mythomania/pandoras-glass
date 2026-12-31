@@ -4,7 +4,7 @@ local image_orientation = require("image.orientation")
 local changes = require("object_store.change_tracking")
 local memories = require("bind.memory")
 local nine_patch = require("image.nine_patch")
-local gradients_and_images = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local image_reader = require("image.image_reader")
 local timers = require("ui.timer")
 
@@ -19,7 +19,7 @@ local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
 
 --: BackgroundImageSource = { width = Number, height = Number, frame_count = Number, read = Method({ image_reader.ImageReadOptions, image_reader.ImageReadCallback }, { image_reader.Request }) }
 --: extends(image_reader.OpenImage, BackgroundImageSource)
---: extends(image_reader.Image, gradients_and_images.Image)
+--: extends(image_reader.Image, pixel_images.PixelImage)
 -- crop_rectangle: nil for the whole image.
 -- render_overlay: Draws over the image, or nil.
 -- object_fit: A mode of ui.object_fit.
@@ -30,7 +30,7 @@ local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
 -- get_image(): Returns nil until the image is loaded.
 -- width, height: The natural size, which can be larger than the pixels of the image.
 -- nine_patch_insets: From the marks, or nil.
---: BackgroundImage = { changes = changes.Changes, get_image = Function({}, { Optional(gradients_and_images.Image) }), width = Number, height = Number, nine_patch_insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
+--: BackgroundImage = { changes = changes.Changes, get_image = Function({}, { Optional(pixel_images.PixelImage) }), width = Number, height = Number, nine_patch_insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
 
 -- Blends premultiplied colors.
 local function blend_pixel(bottom_argb, top_argb)
@@ -42,27 +42,27 @@ local function blend_pixel(bottom_argb, top_argb)
 end
 
 local function remove_nine_patch_marks(memory, image)
-	--: is(memory, memories.Memory); is(image, gradients_and_images.Image)
-	--: returns(gradients_and_images.Image)
-	local w, h = image.w - 2, image.h - 2
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
+	local w, h = image.width - 2, image.height - 2
 	local px = memory.UInt32s(w * h)
-	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, image.px:get((y + 1) * image.w + x + 1)) end end
-	return { px = px, w = w, h = h }
+	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, image.pixels:get((y + 1) * image.width + x + 1)) end end
+	return { pixels = px, width = w, height = h }
 end
 
 local function create_mirrored_tile(memory, image)
-	--: is(memory, memories.Memory); is(image, gradients_and_images.Image)
-	--: returns(gradients_and_images.Image)
-	local w, h = image.w * 2, image.h * 2
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
+	local w, h = image.width * 2, image.height * 2
 	local px = memory.UInt32s(w * h)
-	for y = 0, image.h - 1 do
-		for x = 0, image.w - 1 do
-			local argb = image.px:get(y * image.w + x)
+	for y = 0, image.height - 1 do
+		for x = 0, image.width - 1 do
+			local argb = image.pixels:get(y * image.width + x)
 			px:set(y * w + x, argb) px:set(y * w + w - 1 - x, argb)
 			px:set((h - 1 - y) * w + x, argb) px:set((h - 1 - y) * w + w - 1 - x, argb)
 		end
 	end
-	return { px = px, w = w, h = h }
+	return { pixels = px, width = w, height = h }
 end
 
 -- create_background_image(source_image, options): Starts to read the image. The caller closes the source image.
@@ -72,7 +72,7 @@ function M.create_background_image(source_image, background_options)
 	local crop_rectangle, memory, render_overlay, is_mirrored = background_options.crop_rectangle or { x = 0, y = 0, width = source_image.width, height = source_image.height }, background_options.memory, background_options.render_overlay, background_options.object_fit == "mirrored_tile"
 	--: is(crop_rectangle, image_orientation.ImageRectangle)
 	local image, frame_number, is_released, read_request, timer, frame_ends_at_ms = nil, 0, false, nil, nil, nil
-	--: is(image, Optional(gradients_and_images.Image)); is(frame_number, Number); is(is_released, Boolean); is(read_request, Optional(image_reader.Request)); is(timer, Optional(timers.Timer)); is(frame_ends_at_ms, Optional(Number))
+	--: is(image, Optional(pixel_images.PixelImage)); is(frame_number, Number); is(is_released, Boolean); is(read_request, Optional(image_reader.Request)); is(timer, Optional(timers.Timer)); is(frame_ends_at_ms, Optional(Number))
 	local max_pixels = is_mirrored and MAX_PIXELS / 4 or MAX_PIXELS
 	-- Nine-patch marks are single pixels, and an overlay has one pixel per image pixel, so neither can be reduced.
 	local scale = (background_options.is_nine_patch_file or render_overlay) and 1 or min(1, sqrt(max_pixels / (crop_rectangle.width * crop_rectangle.height)))
@@ -102,18 +102,18 @@ function M.create_background_image(source_image, background_options)
 				background_image.error_message = error_message
 				return background_image.changes:record_change("")
 			end
-			local displayed_image = read_image --: is(displayed_image, gradients_and_images.Image)
+			local displayed_image = read_image --: is(displayed_image, pixel_images.PixelImage)
 			if render_overlay then
-				local overlay_pixels, px = render_overlay(crop_rectangle), memory.UInt32s(read_image.w * read_image.h)
-				for i = 0, read_image.w * read_image.h - 1 do
+				local overlay_pixels, px = render_overlay(crop_rectangle), memory.UInt32s(read_image.width * read_image.height)
+				for i = 0, read_image.width * read_image.height - 1 do
 					local overlay_argb = overlay_pixels:get(i)
-					px:set(i, overlay_argb < 2 ^ 24 and read_image.px:get(i) or blend_pixel(read_image.px:get(i), overlay_argb))
+					px:set(i, overlay_argb < 2 ^ 24 and read_image.pixels:get(i) or blend_pixel(read_image.pixels:get(i), overlay_argb))
 				end
-				displayed_image = { px = px, w = read_image.w, h = read_image.h }
+				displayed_image = { pixels = px, width = read_image.width, height = read_image.height }
 			end
 			if background_options.is_nine_patch_file then
 				local marked_image = displayed_image
-				local nine_patch_insets = nine_patch.find_stretch_insets(function(x, y) return marked_image.px:get(y * marked_image.w + x) == 0xff000000 end, marked_image.w, marked_image.h)
+				local nine_patch_insets = nine_patch.find_stretch_insets(function(x, y) return marked_image.pixels:get(y * marked_image.width + x) == 0xff000000 end, marked_image.width, marked_image.height)
 				if nine_patch_insets then
 					displayed_image = remove_nine_patch_marks(memory, marked_image)
 					background_image.nine_patch_insets, background_image.width, background_image.height = nine_patch_insets, crop_rectangle.width - 2, crop_rectangle.height - 2

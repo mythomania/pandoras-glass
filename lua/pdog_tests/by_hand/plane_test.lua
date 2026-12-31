@@ -16,8 +16,8 @@ local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local memory = require("bind.memory")
 local pages = require("ui.page")
-local paints = require("draw.gradients_and_images")
 local persons = require("ui.user_preferences")
+local pixel_images = require("draw.pixel_image")
 local plane_page = require("pdog_tests.page.plane")
 local planes = require("ui.zoomable_plane")
 local shown = require("ui.window_renderer")
@@ -244,9 +244,9 @@ local GIVEN = { ["== an area by dragging"] = "480 836 207 144", ["== an area wit
 	["== an area by keyboard"] = "393 701 407 487", ["== an area to the edge"] = "64 695 901 257", ["== rtl an area from the right"] = "368 734 164 154" }
 --: is(GIVEN, Map(String, String))
 
-local MAP = { px = support.memory.UInt32s(12 * 18), w = 12, h = 18 }
---: is(MAP, paints.Image)
-for i = 0, 12 * 18 - 1 do MAP.px:set(i, 0xff000000 + i * 0x010307) end
+local MAP = { pixels = support.memory.UInt32s(12 * 18), width = 12, height = 18 }
+--: is(MAP, pixel_images.PixelImage)
+for i = 0, 12 * 18 - 1 do MAP.pixels:set(i, 0xff000000 + i * 0x010307) end
 
 --: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.Plane, kept = keeping.Kept, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
 local function start(rtl, saved)

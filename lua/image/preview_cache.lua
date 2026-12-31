@@ -1,13 +1,13 @@
 -- Creates previews of images, videos and other files through a persistent cache, so that they aren't created again after each start. The
 -- storage depends on the system: image.thumbnails has the one that the file managers of Linux use.
 local image_reader = require("image.image_reader")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local video_source = require("video.video_source")
 
 local M = {}
 
---: local Image = raster.Image
+--: local Image = pixel_images.PixelImage
 -- store_preview(image, image_info, callback): Stores the preview of the file in the state in which it was found. image: nil if no preview
 -- can be created. Calls callback(bytes) with the stored file, even if it couldn't be written.
 --: StorePreview = Function({ Optional(Image), Optional(image_reader.ImageInfo), Function({ Optional(String) }, {}) }, {})
@@ -67,8 +67,8 @@ function M.wrap_with_cache(preview_cache, path, create_preview)
 					if not file_preview and has_read_content then return store_preview(nil, nil, function() callback(nil) end) end
 					if not preview_image then return callback(file_preview) end
 					-- The image wasn't reduced, so creating the preview again is as fast as reading a stored one.
-					if preview_image.w < cached_preview.requested_side_px and preview_image.h < cached_preview.requested_side_px then
-						if preview_image.w <= side_px and preview_image.h <= side_px then return callback(file_preview) end
+					if preview_image.width < cached_preview.requested_side_px and preview_image.height < cached_preview.requested_side_px then
+						if preview_image.width <= side_px and preview_image.height <= side_px then return callback(file_preview) end
 						return create_preview(first_bytes, read_content, side_px, callback)
 					end
 					store_preview(preview_image, file_preview and file_preview.image_info, function(bytes)

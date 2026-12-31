@@ -31,6 +31,9 @@ end
 expect("require, in code and in annotations", "lua/x/old.lua lua/y/new.lua", {
 	["lua/x/old.lua"] = "return {}\n", ["lua/user.lua"] = "local x = require(\"x.old\")\n--: local A = require(\"x.old\").A\nreturn x\n",
 }, { ["lua/y/new.lua"] = "return {}\n", ["lua/user.lua"] = "local x = require(\"y.new\")\n--: local A = require(\"y.new\").A\nreturn x\n" })
+expect("a file outside that loads another with dofile", "lua/x/old.lua lua/x/new.lua", {
+	["lua/x/old.lua"] = "return {}\n", ["lua/main.lua"] = "return {}\n", ["lua/start.lua"] = "local root = ...\ndofile(root .. \"/lua/main.lua\")\n",
+}, { ["lua/x/new.lua"] = "return {}\n", ["lua/main.lua"] = "return {}\n", ["lua/start.lua"] = "local root = ...\ndofile(root .. \"/lua/main.lua\")\n" })
 expect("a module without a folder", "lua/old.lua lua/new.lua", {
 	["lua/old.lua"] = "return {}\n", ["lua/user.lua"] = "local old = require('old')\nreturn old.old, \"old\"\n",
 }, { ["lua/new.lua"] = "return {}\n", ["lua/user.lua"] = "local old = require('new')\nreturn old.old, \"old\"\n" })

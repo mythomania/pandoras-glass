@@ -17,6 +17,7 @@ local image_orientation = require("image.orientation")
 local changes = require("object_store.change_tracking")
 local invoking = require("actions.action")
 local picture_formats = require("pdog.image_formats")
+local pixel_images = require("draw.pixel_image")
 local places = require("actions.new_item_location")
 local boards = require("boards.board")
 local drawings = require("drawings.drawing")
@@ -27,7 +28,7 @@ local filling = require("ui.object_fit")
 local json = require("web.json")
 local layouts = require("text.layout")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
+local paints = require("draw.paint")
 local pictures = require("image.image_reader")
 local on_picture = require("drawings.image_drawing")
 local on_plane = require("pdog.zoomable_viewer")
@@ -53,9 +54,9 @@ local way = require("pdog.viewer")
 -- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
 --: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { keeps_small = Optional(Function({ String, String }, { Boolean })), fill_behind = on_plane.FillBehind, open_viewed_image = Function({ way.ViewerContext, Function({ Optional(OpenedImage) }, {}) }, {}), of_content = Function({ String, Function({ Optional(OpenedImage) }, {}) }, {}), create_thumbnail = Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})) }
---: extends(drawings.Tool, way.Tool)
+--: extends(drawings.DrawingTool, way.Tool)
 --: Draw = { palette = List(color_choosers.NamedColor), new_id = Function({}, { String }) }
---: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Draw) }
+--: Options = { checkers = Function({ Number, Number }, { pixel_images.PixelImage }), opener = Opener, draw = Optional(Draw) }
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- How far from an edge a press still grabs it (logical pixels).
@@ -115,11 +116,11 @@ return function(o)
 				end
 				local painter = drawn.new(style, around.now_ms)
 				local function measure(text, size) return painter.measure(text, size) end
-				--: is(measure, drawings.Measure)
+				--: is(measure, drawings.TextMeasurer)
 				-- What is drawn over it (drawings.drawing).
 				local is_read, saved_shapes = pcall(function()
 					local f = values.expect_fields(around.saved_state)
-					return f.items and drawings.items_of(f.items) or drawings.of_shapes(f.shapes, measure)
+					return f.items and drawings.parse_items(f.items) or drawings.parse_legacy_shapes(f.shapes, measure)
 				end)
 				local shapes = is_read and saved_shapes or {} --: is(shapes, List(boards.Item))
 				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
@@ -170,7 +171,7 @@ return function(o)
 				local function put(edits)
 					--: is(edits, List(boards.Edit))
 					--: returns(List(boards.Edit))
-					local out = boards.change(drawings.board(shapes), edits)
+					local out = boards.change(drawings.create_board(shapes), edits)
 					shapes = out.board.items
 					noted:record_change("")
 					around.note()
@@ -178,7 +179,7 @@ return function(o)
 				end
 				-- A change that isn't saved to the file: of the visible part, of the drawing, or of both.
 				local function change_of(text, before, new, edit)
-					--: is(text, String); is(before, image_orientation.ImageRectangle); is(new, image_orientation.ImageRectangle); is(edit, Optional(drawings.Change))
+					--: is(text, String); is(before, image_orientation.ImageRectangle); is(new, image_orientation.ImageRectangle); is(edit, Optional(drawings.ReversibleEdits))
 					--: returns(way.Change)
 					local function go(to, change, done)
 						--: is(to, image_orientation.ImageRectangle); is(change, Optional(List(boards.Edit))); is(done, Function({ Optional(String) }, {}))
@@ -189,7 +190,7 @@ return function(o)
 					end
 					return { text = text, kept = function()
 						local fields = { text = text, before = part_json(before), after = part_json(new) } --: is(fields, Map(String, Json))
-						if edit then fields.edits = { discriminator = "object", fields = { forth = drawings.edits_json(edit.redo_edits), back = drawings.edits_json(edit.undo_edits) } } end
+						if edit then fields.edits = { discriminator = "object", fields = { forth = drawings.serialize_edits(edit.redo_edits), back = drawings.serialize_edits(edit.undo_edits) } } end
 						return { discriminator = "object", fields = fields }
 					end, back = function(done) go(before, edit and edit.undo_edits, done) end, forth = function(done) go(new, edit and edit.redo_edits, done) end }
 				end
@@ -207,7 +208,7 @@ return function(o)
 				local function discard()
 					local before, gone = part, {} --: is(gone, List(boards.Edit))
 					for _, one in ipairs(shapes) do gone[#gone + 1] = { discriminator = "remove", id = one.id } end
-					local edit = nil --: is(edit, Optional(drawings.Change))
+					local edit = nil --: is(edit, Optional(drawings.ReversibleEdits))
 					if #gone > 0 then edit = { redo_edits = gone, undo_edits = put(gone) } end
 					if is_cropped() then show(whole) end
 					around.did(change_of(#gone == 0 and "remove crop" or "discard changes", before, whole, edit))
@@ -217,11 +218,11 @@ return function(o)
 					--: is(data, Json)
 					--: returns(way.Change)
 					local f = values.expect_fields(data)
-					local edit, own = f.edit, nil --: is(own, Optional(drawings.Change))
+					local edit, own = f.edit, nil --: is(own, Optional(drawings.ReversibleEdits))
 					if f.edits then
 						local both = values.expect_fields(f.edits)
-						own = { redo_edits = drawings.edits_of(both.forth), undo_edits = drawings.edits_of(both.back) }
-					elseif edit then own = drawings.of_change(edit, measure) end
+						own = { redo_edits = drawings.parse_edits(both.forth), undo_edits = drawings.parse_edits(both.back) }
+					elseif edit then own = drawings.parse_legacy_change(edit, measure) end
 					return change_of(values.expect_text(f.text), part_of(f.before), part_of(f.after), own)
 				end
 				-- The part that is to be left of the file's next content.
@@ -405,19 +406,19 @@ return function(o)
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
 				local worked, drawn = pcall(function() return values.expect_fields(around.saved_state).drawing end)
 				if not worked then drawn = nil end
-				local drawing = draw and on_picture.new({ palette = draw.palette, new_id = draw.new_id, style = style, plane = plane, origin = function()
+				local drawing = draw and on_picture.new({ palette = draw.palette, create_id = draw.new_id, get_text_style = style, plane = plane, get_origin = function()
 					local now = visible()
 					return now.x, now.y
-				end, items = function() return shapes end, edit = function(edits, text)
+				end, get_items = function() return shapes end, apply_edits = function(edits, text)
 					around.did(change_of(text, part, part, { redo_edits = edits, undo_edits = put(edits) }))
-				end, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), show_message = around.show_message, ask = function(label, text, area, got)
+				end, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, initial_line_width = drawings.choose_line_width(whole.width, whole.height), show_message = around.show_message, ask_for_text = function(label, text, area, got)
 					local scale = plane:get_scale()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, read_clipboard = around.copied, saved_state = drawn }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, write_clipboard = around.copy, read_clipboard = around.copied, saved_state = drawn }) or nil --: is(drawing, Optional(drawings.ImageDrawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing()
 					--: returns(Boolean)
-					return drawing ~= nil and drawing.is_drawing()
+					return drawing ~= nil and drawing.is_tool_active()
 				end
 				look_at(part)
 				-- How it fills its window. While it's edited, all of it is seen as it is.
@@ -482,7 +483,7 @@ return function(o)
 							local of = fill(how)
 							if of then return placed.page(now.width, now.height, behind(), nil, nil, { of = of, mode = how, insets = around.get_theme("picture", around.resource).insets }) end
 						else empty() end
-						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.create_overlay(now.width, now.height) or nil)
+						return placed.page(now.width, now.height, behind(), left_out(), drawing and (#shapes > 0 or is_drawing()) and drawing.create_overlay(now.width) or nil)
 					end, size = function(w, h)
 						noted:read("")
 						local now = visible()
@@ -508,7 +509,7 @@ return function(o)
 					end, unsaved = function()
 						noted:read("")
 						return is_changed() or around.is_draft
-					end, choosers = drawing and drawing.choosers or nil, hold = drawing and drawing.handle_held_key or nil, shape = function()
+					end, choosers = drawing and drawing.list_choosers or nil, hold = drawing and drawing.handle_held_key or nil, shape = function()
 						noted:read("")
 						local now = visible()
 						if mode() ~= "fit" then return nil end
@@ -529,7 +530,7 @@ return function(o)
 						--: is(steps, List(Json))
 						if not is_taken and (kept_part.width ~= whole.width or kept_part.height ~= whole.height) then steps[1] = part_json(kept_part) end
 						local fields = { steps = { discriminator = "list", items = steps }, of_width = whole.width, of_height = whole.height } --: is(fields, Map(String, Json))
-						if #shapes > 0 and not is_taken then fields.items = drawings.items_json(shapes) end
+						if #shapes > 0 and not is_taken then fields.items = drawings.serialize_items(shapes) end
 						if drawing then fields.drawing = drawing.serialize_state() end
 						return { discriminator = "object", fields = fields }
 					end, find_large_image = function()
@@ -558,7 +559,7 @@ return function(o)
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:get_scale()
 						local boxes, says = {}, solid_number --: is(boxes, List(popups.Rect))
-						for i, one in ipairs(drawing and drawing.boxes() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
+						for i, one in ipairs(drawing and drawing.list_item_bounds() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
 						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.w .. " " .. one.h end
 						local how, of = mode(), filled
 						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then
@@ -586,18 +587,18 @@ return function(o)
 							--: is(list, List(invoking.Action))
 							--: returns(List(invoking.Action))
 							local now = drawing
-							if not now or not now.is_drawing() then return list end
+							if not now or not now.is_tool_active() then return list end
 							list[#list + 1] = { id = "thicker", required_parameters = {}, run = function(_, context)
-								now.resize(1)
+								now.change_line_width_by_steps(1)
 								context.finish()
 							end }
 							list[#list + 1] = { id = "thinner", required_parameters = {}, run = function(_, context)
-								now.resize(-1)
+								now.change_line_width_by_steps(-1)
 								context.finish()
 							end }
-							if now.is_selecting() then
+							if now.is_selection_tool_active() then
 								list[#list + 1] = { id = "duplicate_items", required_parameters = {}, run = function(_, context)
-									now.duplicate()
+									now.duplicate_selection()
 									context.finish()
 								end }
 								list[#list + 1] = { id = "select_all_items", required_parameters = {}, run = function(_, context)
@@ -605,9 +606,9 @@ return function(o)
 									context.finish()
 								end }
 								-- With nothing selected, their keys mean the picture.
-								if now.is_selected() then
+								if now.has_selection() then
 									list[#list + 1] = { id = "copy_items", required_parameters = {}, run = function(_, context)
-										now.clipboard.copy()
+										now.clipboard.copy_selection()
 										context.finish()
 									end }
 									list[#list + 1] = { id = "cut_items", required_parameters = {}, run = function(_, context)

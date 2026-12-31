@@ -1,12 +1,12 @@
 -- Reads and removes metadata in PNG files (third edition), and in the PNG chunks that some WebP files contain.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
 local tiff_structure = require("image.metadata.tiff")
 
 local M = {}
 
---: local Chunk = png_file.Chunk
+--: local Chunk = png_chunks.PngChunk
 --: PngChunkPosition = { chunk_type = String, start_position = Number, byte_count = Number }
 
 M.SIGNATURE = "\137PNG\r\n\26\n"

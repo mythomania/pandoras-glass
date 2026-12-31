@@ -1,7 +1,7 @@
 -- Reads what an ICC profile (ICC.1) says about itself, and embeds profiles in PNG files.
 local byte_functions = require("image.metadata.bytes")
 
-local png_file = require("draw.png_file")
+local png_chunks = require("draw.png_chunk")
 
 local M = {}
 
@@ -47,7 +47,7 @@ end
 -- compression (RFC 1950 and 1951).
 function M.create_png_profile_chunk(profile)
 	--: is(profile, String)
-	--: returns(png_file.Chunk)
+	--: returns(png_chunks.PngChunk)
 	local adler_low, adler_high, parts = 1, 0, {} --: is(parts, List(String))
 	for i = 1, #profile do
 		adler_low = (adler_low + (profile:byte(i) or 0)) % 65521

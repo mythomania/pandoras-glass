@@ -23,8 +23,8 @@ local files = require("files.file_system")
 local json = require("web.json")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
+local pixel_images = require("draw.pixel_image")
 local processes = require("sandboxed_process.process")
-local raster = require("draw.raster")
 
 local M = {}
 
@@ -49,7 +49,7 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --: Link = { left = Number, top = Number, right = Number, bottom = Number, address = Optional(String), target = Optional(Target) }
 --: Entry = { title = String, depth = Number, target = Optional(Target) }
 --: Document = { count = Number, no_letters = Letters, size = Function({ Number }, { Number, Number }), set_change_callback = Function({ Function({}, {}) }, {}),
---:     tile = Function({ Number, Number, Number, Number, Number, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
+--:     tile = Function({ Number, Number, Number, Number, Number, Number, Number, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}),
 --:     text = Function({ Number, Function({ Optional(Letters), Optional(String) }, {}) }, {}), words = Function({ Number, Function({ Optional(List(String)), Optional(String) }, {}) }, {}), links = Function({ Number, Function({ Optional(List(Link)), Optional(String) }, {}) }, {}),
 --:     outline = Function({ Function({ Optional(List(Entry)), Optional(String) }, {}) }, {}), target = Function({ Target, Function({ Optional(Number), Optional(Number) }, {}) }, {}), close = Function({}, {}) }
 --: Opened = Function({ Optional(Document), Optional(String), Optional(Boolean) }, {})
@@ -274,7 +274,7 @@ function M.reader(o)
 				if not running.process:read_from_shared_memory(0, px:bytes()) then return told(nil, WRONG) end
 				-- Whether every pixel is opaque is what the draw code takes from it, so it's made certain.
 				for i = 0, tile_w * tile_h - 1 do px:set(i, px:get(i) % 0x1000000 + 0xFF000000) end
-				told({ px = px, w = tile_w, h = tile_h }, nil)
+				told({ pixels = px, width = tile_w, height = tile_h }, nil)
 			end)
 		end, text = function(page, told)
 			on_page(page, "text", {}, function(why) told(nil, why) end, function(answer)

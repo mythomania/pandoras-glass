@@ -13,7 +13,7 @@
 local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
-local display_list = require("draw.list")
+local display_list = require("draw.display_list")
 local film_facts = require("video.container_metadata")
 local films = require("video.video")
 local invoking = require("actions.action")
@@ -25,9 +25,9 @@ local moving_levels = require("pdog.audio_level_animation")
 local each_frame = require("pdog.animation_frames")
 local on_plane = require("pdog.zoomable_viewer")
 local one_playing = require("pdog.exclusive_playback")
+local pixel_images = require("draw.pixel_image")
 local player_look = require("pdog.player_spectrum")
 local players = require("video.player")
-local raster = require("draw.raster")
 local recognized = require("pdog.content_detection")
 local results = require("results")
 local shown = require("ui.window_renderer")
@@ -44,7 +44,7 @@ local kinds = require("files.file_categories")
 --: Options = {
 --:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
 --:   play = Function({ films.Film, Optional(players.PlayerOptions) }, { players.Player }),
---:   small = Function({ films.VideoSource, Number, Function({ Optional(raster.Image) }, {}) }, {}),
+--:   small = Function({ films.VideoSource, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   beside = Function({ String }, { List(Beside) }),
 --:   facts = Optional(Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {})),
@@ -199,7 +199,7 @@ return function(o)
 
 			-- image: what is drawn of `picture`, or the cover. lines: the subtitles. waits_since: when something new was there that isn't drawn yet
 			local picture, image, lines, waits_since = nil, nil, {}, nil
-			--: is(picture, Optional(films.Picture)); is(image, Optional(raster.Image)); is(lines, List(films.Line)); is(waits_since, Optional(Number))
+			--: is(picture, Optional(films.Picture)); is(image, Optional(pixel_images.PixelImage)); is(lines, List(films.Line)); is(waits_since, Optional(Number))
 			-- The pixels of the last pictures that were drawn. A window can draw its last list again while it makes the next one, and so can a magnifier that shows it.
 			local drawn = {} --: is(drawn, List(memories.UInt32s))
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
@@ -273,7 +273,7 @@ return function(o)
 					if new and new ~= picture then
 						picture, image = new, new
 						local degrees = own.pictures and own.pictures.rotation_degrees_clockwise or 0
-						if degrees ~= 0 and not new.planes then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.px) end
+						if degrees ~= 0 and not new.planes then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.pixels) end
 					end
 					lines = new_lines
 					seen_changes:record_change("")
@@ -402,12 +402,12 @@ return function(o)
 				local planes = picture and one == picture and picture.planes or nil
 				local coming = planes and player and player:find_likely_next_frame() or nil
 				if planes then
-					list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
+					list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "video_frame", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, width = w, height = h })
 				elseif one then
-					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
-					else list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
+					if one.width == floor(w * scale + 0.5) and one.height == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
+					else list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = one, x = 0, y = 0, width = w, height = h }) end
 				end
-				if one and one.px ~= drawn[#drawn] then drawn[#drawn + 1] = one.px end
+				if one and one.pixels ~= drawn[#drawn] then drawn[#drawn + 1] = one.pixels end
 				local oldest = #drawn > DRAWN and table.remove(drawn, 1)
 				if oldest and film then film:give(oldest) end
 				local own = film
@@ -543,7 +543,7 @@ return function(o)
 			-- The picture at the pointer on the timeline --------------------------------------------------------------
 
 			local is_dragging, tip_film, is_tip_opening, tip_image, tip_at, tip_asked, tip_timer = false, nil, false, nil, nil, nil, nil
-			--: is(tip_film, Optional(films.Film)); is(tip_image, Optional(raster.Image)); is(tip_at, Optional(Number)); is(tip_asked, Optional(Number)); is(tip_timer, Optional(timers.Timer))
+			--: is(tip_film, Optional(films.Film)); is(tip_image, Optional(pixel_images.PixelImage)); is(tip_at, Optional(Number)); is(tip_asked, Optional(Number)); is(tip_timer, Optional(timers.Timer))
 			local function ask_tip()
 				local at, own = tip_at, tip_film
 				local about = own and own.pictures
@@ -809,7 +809,7 @@ return function(o)
 						elseif new.has_cover then
 							-- Its size isn't known before it's read.
 							return new:cover(function(cover)
-								if cover then image, wide, high = cover, cover.w, cover.h end
+								if cover then image, wide, high = cover, cover.width, cover.height end
 								begin()
 								noted:record_change("")
 								done(nil)
@@ -931,7 +931,7 @@ return function(o)
 		--: returns()
 		if not recognized.is(begins, "film") then return told(nil) end
 		local function got(image)
-			--: is(image, Optional(raster.Image))
+			--: is(image, Optional(pixel_images.PixelImage))
 			--: returns()
 			told(image and { picture = image } or nil)
 		end

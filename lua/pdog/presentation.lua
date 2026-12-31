@@ -38,6 +38,7 @@
 --     A presentation may give each tab a window of the desktop instead and have the desktop show them as one (a compositor's groups): add, come and is_front mean the same there
 --     tools: actions that only this presentation has
 local bindings = require("ui.input_bindings")
+local pixel_images = require("draw.pixel_image")
 local rows = require("ui.buttons")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -46,7 +47,6 @@ local fields = require("ui.text_field")
 local json = require("web.json")
 local keeping = require("ui.persistent_state")
 local markings = require("ui.marking_menu")
-local paints = require("draw.gradients_and_images")
 local planes = require("ui.zoomable_plane")
 local seens = require("pdog.theme")
 local selections = require("window.data_exchange")
@@ -94,7 +94,7 @@ local M = {}
 -- state(): pdog.window_states' State of the window, where windows have states.
 --: Window = { state = Optional(Function({}, { window_states.State })), open_tab = Optional(Function({ WindowOptions }, { Optional(Window), Optional(String) })), come = Optional(Function({}, {})), is_active_tab = Optional(Function({}, { Boolean })), replace = Optional(Function({ WindowOptions }, { Optional(Window), Optional(String) })), open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), switch_to_window = Function({}, {}), request_activation = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), move_and_resize = Function({ planes.WindowRectCallback, Function({}, {}) }, {}), copy = Function({ selections.DataSource }, {}), read_clipboard = Function({ selections.DataOfferCallback }, {}), clipboard = Function({}, { Optional(selections.DataOffer) }),
 --:   list_element_paths_at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.ItemActionCallback }, {}), hide_controls = Function({}, { Boolean }), pan = Optional(Function({ Boolean }, { Boolean })), move = Function({}, { Boolean }), maximize = Optional(Function({}, {})), drag = Function({ selections.DataSource, Optional(String) }, { Boolean }), presentation_actions = List(Tool) }
---: PaletteOptions = { title = String, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), get_theme = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer }, {}), on_closed = Function({ Optional(String) }, {}) }
+--: PaletteOptions = { title = String, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(pixel_images.PixelImage) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), get_theme = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer }, {}), on_closed = Function({ Optional(String) }, {}) }
 --: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.DataSource }, {}), allow_next_window_activation = Function({}, {}) }
 -- An action that is offered for something: is_destructive: as shipped's Person says it.
 --: Offer = {

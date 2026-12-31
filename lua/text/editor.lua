@@ -28,7 +28,7 @@
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
 --     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
 --   ed.coloring: what is known of its colors (writing.live_highlighting), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
---     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
+--     draw.display_list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
 --   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
 --   ed.tokens: between(from, to) gives the tokens there (ui.text_field's), or nil. ed:token_boxes(first, last) -> where they are in these lines, and where their names are
@@ -325,7 +325,7 @@ function Editor:follow_marks()
 	end
 end
 
--- What draw.list's text_line takes for the lines from first to last, by index. by: where the text of the lines begins in the one that the marks are of.
+-- What draw.display_list's text_line takes for the lines from first to last, by index. by: where the text of the lines begins in the one that the marks are of.
 local function color_lines(lines, first, last, marks, by, colors)
 	--: is(lines, List(layout.Line)); is(first, Number); is(last, Number); is(marks, List(colorers.HighlightedRange)); is(by, Number); is(colors, Map(String, Number))
 	--: returns(Map(Number, List(layout.ColoredRange)))

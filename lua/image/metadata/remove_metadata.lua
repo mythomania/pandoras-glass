@@ -5,8 +5,9 @@ local image_cropper = require("image.image_cropper")
 local icc = require("image.metadata.icc")
 local in_png = require("image.metadata.in_png")
 local image_reader = require("image.image_reader")
-local png_file = require("draw.png_file")
-local raster = require("draw.raster")
+local png_chunks = require("draw.png_chunk")
+local png_encoders = require("draw.png_encoder")
+local pixel_images = require("draw.pixel_image")
 local image_metadata = require("image.metadata.image_metadata")
 local interpreting = require("image.metadata.interpreting")
 local video_source = require("video.video_source")
@@ -25,7 +26,7 @@ local M = {}
 --   crop_rectangle: Keep only this part of the image as displayed, or nil.
 --   render_overlay: Drawn over the image, or nil.
 --: RemoveMetadata = Function({ String, Optional(image_orientation.ImageRectangle), Optional(image_reader.RenderOverlay), MetadataRemovedCallback }, {})
---: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = image_cropper.ImageCropper }
+--: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), png_encoder = png_encoders.PngEncoder, image_cropper = image_cropper.ImageCropper }
 
 -- Listed first, because they matter most to people.
 local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(interpreting.ContentLabel))
@@ -82,9 +83,9 @@ function M.create_metadata_remover(options)
 				picture:close()
 				if not image then return callback(nil, FAILURE_PREFIX .. (read_error or "")) end
 				-- Clear all pixels of a part, because it isn't determined which of the hidden data is in it.
-				if crop_rectangle then stealth_pnginfo.clear_pixel_metadata(image.px, image.w, image.h, 1, { text = "", is_in_alpha = pixel_metadata.is_in_alpha, bit_count = image.w * image.h * 3 })
-				else stealth_pnginfo.clear_pixel_metadata(image.px, image.w, image.h, orientation, pixel_metadata) end
-				local chunks = {} --: is(chunks, List(png_file.Chunk))
+				if crop_rectangle then stealth_pnginfo.clear_pixel_metadata(image.pixels, image.width, image.height, 1, { text = "", is_in_alpha = pixel_metadata.is_in_alpha, bit_count = image.width * image.height * 3 })
+				else stealth_pnginfo.clear_pixel_metadata(image.pixels, image.width, image.height, orientation, pixel_metadata) end
+				local chunks = {} --: is(chunks, List(png_chunks.PngChunk))
 				if metadata.found_metadata.format_name == "PNG" then
 					-- The new file is RGB, for which a grayscale profile isn't valid.
 					local color_type = bytes:byte(26) or 0
@@ -92,9 +93,7 @@ function M.create_metadata_remover(options)
 				else
 					for _, block in ipairs(metadata.found_metadata.blocks) do if block.block_type == "icc" and #chunks == 0 then chunks[1] = icc.create_png_profile_chunk(block.bytes) end end
 				end
-				local has_color = false
-				for _, chunk in ipairs(chunks) do has_color = has_color or chunk.chunk_type ~= "pHYs" end
-				callback(options.write_png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), nil)
+				callback(options.png_encoder.encode_image(image, { chunks = chunks, has_straight_alpha = true }), nil)
 			end)
 		end)
 	end

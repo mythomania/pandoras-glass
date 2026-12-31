@@ -11,7 +11,7 @@
 -- is seen the wrong way around, as it doesn't say so.
 local bidi = require("unicode.bidi")
 local bit = require("bit")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local layouts = require("text.layout")
 local rows = require("terminals.cell_rows")
 local terminal = require("terminals.terminal")
@@ -30,7 +30,7 @@ local band, bor, floor, lshift, max, min = bit.band, bit.bor, math.floor, bit.ls
 -- found: what is marked
 --: Span = { from = Number, to = Number }
 --: Shown = { found = List(Span), columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
---: extends(layouts.Layout, display.Layout)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 -- place: of its first cell from the left. by: how much narrower or wider it is drawn, to be as wide as its cells. shift: from there, logical pixels
 --: Piece = { layout = layouts.Layout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
 --: Stripe = { place = Number, cells = Number, look = Look }
@@ -261,7 +261,7 @@ function Drawn:row(list, row, shown)
 	for _, one in ipairs(shown.found) do mark(one.from, one.to, self.colors.found) end
 	mark(shown.from, shown.to, self.colors.selection)
 	local cursor, over = shown.cursor, nil
-	--: is(over, Optional(display.Rect))
+	--: is(over, Optional(display.LogicalRect))
 	if cursor then
 		local cells = 1
 		for _, one in ipairs(row.stretches) do
@@ -276,7 +276,7 @@ function Drawn:row(list, row, shown)
 			list:fill(x + w - 1, 1, 1, high - 2, color)
 		elseif cursor.shape == "block" then
 			list:fill(x, 0, w, high, color)
-			over = { x = x, y = 0, w = w, h = high }
+			over = { x = x, y = 0, width = w, height = high }
 		elseif cursor.shape == "underline" then list:fill(x, high - 2, w, 2, color)
 		else list:fill(x, 0, 2, high, color) end
 	end
@@ -286,22 +286,22 @@ function Drawn:row(list, row, shown)
 		local color = look.is_faint and bor(lshift(FAINT, 24), band(text, 0xFFFFFF)) or solid(text)
 		if color < 0 then color = color + 4294967296 end
 		if not look.is_hidden then
-			local is_covered = over and over.x < x + one.cells * wide and over.x + over.w > x
+			local is_covered = over and over.x < x + one.cells * wide and over.x + over.width > x
 			if one.by == 1 and not look.is_italic then
 				local turned = nil
 				--: is(turned, Optional(display.TextColorOverride))
-				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, w = over.w, h = high } } } end
+				if over and is_covered then turned = { color = back_of(self.colors, changed), recolored_rects = { { x = over.x - x - one.shift, y = -one.top, width = over.width, height = high } } } end
 				list:text(one.layout, x + one.shift, one.top, color, turned)
 			else
 				local own, slant = display.new(), look.is_italic and SLANT or 0
 				own:text(one.layout, 0, one.top, color)
-				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
+				list:group(own, { transform = { a = one.by, b = 0, c = -slant, d = 1, e = x + one.shift + slant * self.ascent, f = 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
 				if over and is_covered then
 					local again = display.new()
 					again:text(one.layout, 0, one.top, back_of(self.colors, changed))
 					local cut = display.new()
-					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
-					list:group(cut, { map = nil, solid = nil, blend = nil, clip_shape = { x = over.x, y = over.y, w = over.w, h = over.h } })
+					cut:group(again, { transform = { a = one.by, b = 0, c = -slant, d = 1, e = x + one.shift + slant * self.ascent, f = 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
+					list:group(cut, { transform = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, width = over.width, height = over.height } })
 				end
 			end
 		end

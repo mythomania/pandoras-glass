@@ -8,11 +8,12 @@
 --
 -- Where the desktop says where windows are and lets a program cover the screen, it covers all screens with their picture until a color is picked. Elsewhere it only works within the program's windows, and a click on
 -- something fully transparent there starts pick_elsewhere.
-local display = require("draw.list")
+local display = require("draw.display_list")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local markings = require("ui.marking_menu")
+local pixel_images = require("draw.pixel_image")
 local places = require("window.window_role")
 local raster = require("draw.raster")
 local regions = require("draw.region")
@@ -26,8 +27,8 @@ local M = {}
 
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
---: Pictures = Map(String, raster.Image)
---: extends(layouts.Layout, display.Layout)
+--: Pictures = Map(String, pixel_images.PixelImage)
+--: extends(layouts.Layout, display.RecordableTextLayout)
 --: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})
 --: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
@@ -121,11 +122,11 @@ local function around(o, own, x, y)
 	--: returns(Function({ Number, Number }, { Number }))
 	local side, s = 2 * REACH + 1, own.scale
 	local out = display.new()
-	out:group(own.list, { translation_xy = { (REACH - floor(x * s)) / s, (REACH - floor(y * s)) / s } })
+	out:group(own.list, { translation_x = (REACH - floor(x * s)) / s, translation_y = (REACH - floor(y * s)) / s })
 	local surface = o.picture_of(out, side, side, s)
 	return function(i, j)
 		--: is(i, Number); is(j, Number)
-		return surface.px:get((j + REACH) * surface.stride + i + REACH)
+		return surface.pixels:get((j + REACH) * surface.stride + i + REACH)
 	end
 end
 
@@ -147,7 +148,7 @@ local function snapshot_of(inside)
 end
 
 -- What all ways to pick have in common on one surface: the point, and the keys. look(): reads what is at x, y. done(color, nil)
---: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.Rect), is_stale = Boolean }
+--: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.PixelBounds), is_stale = Boolean }
 local function overlay_of(inside, point, view_at, press, cancel, wrap)
 	--: is(inside, shows.WindowContext); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
 	--: is(wrap, Function({ display.DisplayList, Optional(View) }, { display.DisplayList }))
@@ -178,15 +179,15 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 		else return e end
 		return nil
 	end, wrap = function(list, changed)
-		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
-		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.Rect)); is(view, Optional(View))
+		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
+		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.PixelBounds)); is(view, Optional(View))
 		for _, one in ipairs(changed) do all[#all + 1] = one end
 		if before then all[#all + 1] = before end
 		point.drawn, point.is_stale = nil, false
 		if point.is_here then
 			local s, new = win.scale, view_at(point.x, point.y)
 			local x, y = box_of(new)
-			local rect = { max(0, floor(x * s) - 1), max(0, floor(y * s) - 1), min(win.w, ceil((x + BOTH) * s) + 1), min(win.h, ceil((y + HIGH) * s) + 1) } --: is(rect, regions.Rect)
+			local rect = { max(0, floor(x * s) - 1), max(0, floor(y * s) - 1), min(win.w, ceil((x + BOTH) * s) + 1), min(win.h, ceil((y + HIGH) * s) + 1) } --: is(rect, regions.PixelBounds)
 			view, point.drawn, all[#all + 1] = new, rect, rect
 		end
 		return wrap(list, view), all
@@ -252,11 +253,11 @@ local function over_screens(o, standing, pictures, done)
 					local pixel, seen = mine or none, nil --: is(seen, Optional(Read))
 					if mine then seen = { color = plain(mine(0, 0)), is_mixed = false } end
 					if picture then
-						local by_x, by_y = picture.w / win.w, picture.h / win.h
+						local by_x, by_y = picture.width / win.w, picture.height / win.h
 						local at_x, at_y = floor(x * by_x), floor(y * by_y)
 						pixel = function(i, j)
 							local u, v = at_x + i, at_y + j
-							return u >= 0 and v >= 0 and u < picture.w and v < picture.h and picture.px:get(v * picture.w + u) or 0
+							return u >= 0 and v >= 0 and u < picture.width and v < picture.height and picture.pixels:get(v * picture.width + u) or 0
 						end
 						seen = seen or { color = pixel(0, 0), is_mixed = true }
 					end

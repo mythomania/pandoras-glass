@@ -193,7 +193,7 @@ function Near:backs(out)
 	local left, top, scale = 0, 0, self.win.scale
 	left, top = popup:get_position()
 	for _, one in ipairs(self.ui:grounds()) do
-		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, w = one.w, h = one.h, corner_radius_px = min(one.round, one.w / 2, one.h / 2), effects = wanted }
+		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, width = one.w, height = one.h, corner_radius_px = min(one.round, one.w / 2, one.h / 2), effects = wanted }
 	end
 end
 

@@ -27,7 +27,7 @@ local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local dmabufs = require("wayland.dmabuf")
 local images = require("text.glyphs")
-local lists = require("draw.list")
+local lists = require("draw.display_list")
 local memory = require("bind.memory")
 local region = require("draw.region")
 local wire = require("wayland.wire_format")
@@ -117,7 +117,7 @@ end
 
 function Surface:show(list, changed)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.shared.conn.dead then return end
 	if self.callback or self.is_drawing then error("a frame can only be shown when ready() is true", 0) end
@@ -133,7 +133,7 @@ end
 
 -- w, h, scale: of the surface at the time of drawing.
 function Surface:present(buffer, rects, w, h, scale)
-	--: is(rects, List(region.Rect))
+	--: is(rects, List(region.PixelBounds))
 	--: returns()
 	local conn, id, version = self.shared.conn, self.id, self.shared.compositor_version
 	local viewport = self.viewport

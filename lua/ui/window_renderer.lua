@@ -8,7 +8,7 @@ local arrange = require("ui.layout_functions")
 local changes = require("object_store.change_tracking")
 local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
-local display = require("draw.list")
+local display = require("draw.display_list")
 local dresses = require("ui.window_styles")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
@@ -21,7 +21,7 @@ local keeping = require("ui.persistent_state")
 local looks = require("ui.style_sheets")
 local marks = require("ui.control_symbols")
 local menus = require("ui.menu")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local radios = require("ui.radios")
 local searching = require("ui.search")
 local selects = require("ui.select")
@@ -46,7 +46,7 @@ local max, min, huge = math.max, math.min, math.huge
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
 --: DocumentView = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean) }
---: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
+--: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -63,8 +63,8 @@ local max, min, huge = math.max, math.min, math.huge
 --: Choosing = { el = things.Choose, select = selects.Select, radios = radios.Radios, bar = bars.Bar, option = Function({ String }, { elements.Element }), dress = Dress, ink = Ink, near = Near, value = Optional(String) }
 
 -- A picture as it was handed over last; it can be another one under the same name.
---: Image = { image = paints.Image, draw = elements.Draw }
---: Under = { large = Optional(LargeImage), image = Optional(paints.Image), draw = elements.Draw }
+--: Image = { image = pixel_images.PixelImage, draw = elements.Draw }
+--: Under = { large = Optional(LargeImage), image = Optional(pixel_images.PixelImage), draw = elements.Draw }
 
 -- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
 --: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.LayoutManager, across = bars.Bar, fill = elements.ScrollingLayout, size = dresses.Size, make = Function({ String }, { elements.Element }) }
@@ -357,11 +357,11 @@ function M.new(o)
 		local image, known = dresser.picture(name) or error("nobody handed over the picture " .. name, 0), images[name]
 		if known and known.image == image then return known.draw end
 		local function draw(list, w, h, corners)
-			local x, y, wide, high = filling.compute_image_rect("fit", image.w, image.h, w, h, 1)
+			local x, y, wide, high = filling.compute_image_rect("fit", image.width, image.height, w, h, 1)
 			local round = #corners > 0
 			local into = round and display.new() or list
-			into:shape({ x = x, y = y, w = wide, h = high }, { discriminator = "picture", image = image, x = x, y = y, w = wide, h = high })
-			if round then list:group(into, { clip_shape = { x = 0, y = 0, w = w, h = h, corners = corners } }) end
+			into:shape({ x = x, y = y, width = wide, height = high }, { discriminator = "image", image = image, x = x, y = y, width = wide, height = high })
+			if round then list:group(into, { clip_shape = { x = 0, y = 0, width = w, height = h, corners = corners } }) end
 		end
 		--: is(draw, elements.Draw)
 		images[name] = { image = image, draw = draw }
@@ -381,7 +381,7 @@ function M.new(o)
 		local worn = wear(dress, "picture", look)
 		local mask, may = met(worn, near_of("picture", look, around, around.path .. "/" .. tree.path_component_from_key(key), false, states))
 		local image = dresser.picture(name) or error("nobody handed over the picture " .. name, 0)
-		return dresser.pictured(worn, mask, may, inked(around.ink, rule_of(worn, mask)), { key = key, w = image.w, h = image.h,
+		return dresser.pictured(worn, mask, may, inked(around.ink, rule_of(worn, mask)), { key = key, w = image.width, h = image.height,
 			is = label ~= "" and { role = "img", name = label } or nil,
 			draw = image_of(name) })
 	end
@@ -890,7 +890,7 @@ function M.new(o)
 			local function draw(list, w, h, _, status)
 				local seen, scale = status.visible_box, status.scale
 				if large and seen and scale then large:draw(list, w, h, seen, scale)
-				elseif image then list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = image, x = 0, y = 0, w = w, h = h }) end
+				elseif image then list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = image, x = 0, y = 0, width = w, height = h }) end
 			end
 			--: is(draw, elements.Draw)
 			known = { large = large, image = image, draw = draw }
