@@ -39,8 +39,8 @@ function M.prepare_editor(text_field, text_style)
 		ed:fold_with(text_field.folding)
 		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = text_field.help, text_field.live_highlighting, code_colors.EMPHASIS_BY_NAME, text_field.code_options ~= nil and text_field.edited_text.can_change, text_field.token_provider
 		text_field.styled_editor, ed.wants_sight, text_field.is_caret_reveal_requested = { text_style = text_style, editor = ed }, text_field.is_caret_reveal_requested, false
-		local begins, parts = text_field.initial_scroll_position, ed.virtualized_layout
-		if begins and parts then parts:begin_at(begins) end
+		local initial_scroll_position, parts = text_field.initial_scroll_position, ed.virtualized_layout
+		if initial_scroll_position and parts then parts:begin_at(initial_scroll_position) end
 		return ed
 	elseif styled_editor.text_style ~= text_style then
 		styled_editor.text_style = text_style
@@ -78,10 +78,10 @@ end
 local function is_command_available(command, text_field)
 	--: is(command, text_commands.Command); is(text_field, text_fields.Field)
 	--: returns(Boolean)
-	local on, comparison, help = text_field.edited_text, text_field.comparison, text_field.help
+	local edited_text, comparison, help = text_field.edited_text, text_field.comparison, text_field.help
 	local helps = command.required_help_feature
 	if helps and not (help and help:is_feature_available(helps)) then return false end
-	return (not command.requires_swappable_comparison or comparison ~= nil and comparison.swap ~= nil) and (not command.requires_editable_text or on.can_change) and (not command.only_moves_caret or on.can_change or not on.multiline) and (not command.requires_multiline_text or on.multiline) and (not command.requires_code or text_field.code_options ~= nil) and (not command.requires_comparison or text_field.comparison ~= nil)
+	return (not command.requires_swappable_comparison or comparison ~= nil and comparison.swap ~= nil) and (not command.requires_editable_text or edited_text.can_change) and (not command.only_moves_caret or edited_text.can_change or not edited_text.multiline) and (not command.requires_multiline_text or edited_text.multiline) and (not command.requires_code or text_field.code_options ~= nil) and (not command.requires_comparison or text_field.comparison ~= nil)
 end
 
 local function run_command_for_key(text_editor, text_field, event)
@@ -161,73 +161,73 @@ end
 function M.create_text_field_control(options)
 	--: is(options, TextFieldControlOptions)
 	--: returns(controls.ControlProperties)
-	local of, done = options.text_field, options.on_editing_ended
-	local ed, on, over = M.get_editor(of), of.edited_text, false
-	of:get_edit_revision()
+	local text_field, on_editing_ended = options.text_field, options.on_editing_ended
+	local ed, edited_text, over = M.get_editor(text_field), text_field.edited_text, false
+	text_field:get_edit_revision()
 	local function finish(reason)
 		--: is(reason, text_fields.EditingEndReason)
 		--: returns()
-		if done and not over then
+		if on_editing_ended and not over then
 			over = true
-			done(reason)
+			on_editing_ended(reason)
 		end
 	end
 	return {
-		role = "textbox", name = options.accessible_name, value_text = (on.password or on.multiline) and "" or on:text(), is_focusable = true, text_field = of, is_focus_requested = of.is_focus_requested,
+		role = "textbox", name = options.accessible_name, value_text = (edited_text.password or edited_text.multiline) and "" or edited_text:text(), is_focusable = true, text_field = text_field, is_focus_requested = text_field.is_focus_requested,
 		on_focus_change = function(got)
-			of.is_focus_requested = false
-			local help = of.help
+			text_field.is_focus_requested = false
+			local help = text_field.help
 			if not got and help then help:close_popup() end
 			if not got then
 				ed:drop_preedit()
 				finish("left")
 			end
-			of:record_change()
+			text_field:record_change()
 		end,
 		on_key = function(e)
-			local help = of.help
+			local help = text_field.help
 			if help and help:handle_key(e) then return true end
-			if run_command_for_key(ed, of, e) then of:record_change() return true end
-			if done and e.key_name == "enter" and not on.multiline and not e.is_repeat then finish("enter")
-			elseif done and e.key_name == "escape" then finish("escape")
-			elseif not type_text_from_key(on, e) then return false end
+			if run_command_for_key(ed, text_field, e) then text_field:record_change() return true end
+			if on_editing_ended and e.key_name == "enter" and not edited_text.multiline and not e.is_repeat then finish("enter")
+			elseif on_editing_ended and e.key_name == "escape" then finish("escape")
+			elseif not type_text_from_key(edited_text, e) then return false end
 			local typed = e.text
-			if typed then text_commands.format_on_type(ed, of, typed) end
-			of:record_change()
+			if typed then text_commands.format_on_type(ed, text_field, typed) end
+			text_field:record_change()
 			if help and typed then help:handle_typed_text(typed) end
 			return true
 		end,
-		list_inner_controls = (of.comparison or of.folding) and function() return field_accessibility.list_inner_controls(ed, ed.width or 0) end or nil,
-		find_cursor_shape_at = (of.comparison or of.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
-		should_capture_key = (of.code_options or of.help) and function(e)
-			local help = of.help
-			return help ~= nil and help:should_capture_key(e) or of.code_options ~= nil and e.key_name == "tab" and not e.is_ctrl_pressed and on.can_change
+		list_inner_controls = (text_field.comparison or text_field.folding) and function() return field_accessibility.list_inner_controls(ed, ed.width or 0) end or nil,
+		find_cursor_shape_at = (text_field.comparison or text_field.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
+		should_capture_key = (text_field.code_options or text_field.help) and function(e)
+			local help = text_field.help
+			return help ~= nil and help:should_capture_key(e) or text_field.code_options ~= nil and e.key_name == "tab" and not e.is_ctrl_pressed and edited_text.can_change
 		end or nil,
-		announcement = of.help and of.help:get_announcement() or nil,
-		on_pointer_enter = (of.help or of.folding) and function(at)
-			local help, is_new, fold = of.help, ed:set_pointer_position(at.element_x, at.element_y)
-			if is_new then of:record_change() end
+		announcement = text_field.help and text_field.help:get_announcement() or nil,
+		on_pointer_enter = (text_field.help or text_field.folding) and function(at)
+			local help, is_new, fold = text_field.help, ed:set_pointer_position(at.element_x, at.element_y)
+			if is_new then text_field:record_change() end
 			-- Folded text has no position, so use the end of the line above.
-			if help and fold then help:handle_pointer_hover(fold.start_byte - (on:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), format_fold_preview(on, fold))
+			if help and fold then help:handle_pointer_hover(fold.start_byte - (edited_text:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), format_fold_preview(edited_text, fold))
 			elseif help then help:handle_pointer_hover(ed:byte_under(at.element_x, at.element_y), nil) end
 		end or nil,
-		on_pointer_leave = (of.help or of.folding) and function()
-			local help = of.help
-			if ed:set_pointer_position(nil, nil) then of:record_change() end
+		on_pointer_leave = (text_field.help or text_field.folding) and function()
+			local help = text_field.help
+			if ed:set_pointer_position(nil, nil) then text_field:record_change() end
 			if help then help:handle_pointer_hover(nil, nil) end
 		end or nil,
 		get_copied_text = function(cut)
-			if cut and not on.can_change then return nil end
+			if cut and not edited_text.can_change then return nil end
 			local text, is_in_base = ed:selected_text()
 			if text and cut and not is_in_base then
-				on:replace_selections({ "" }, "delete")
-				of:record_change()
+				edited_text:replace_selections({ "" }, "delete")
+				text_field:record_change()
 			end
 			return text
 		end,
 		paste_text = function(text)
-			on:paste(text)
-			of:record_change()
+			edited_text:paste(text)
+			text_field:record_change()
 		end,
 	}
 end

@@ -123,11 +123,11 @@ local function create_padding_layout(across, down)
 		return narrow + 2 * across, width + 2 * across
 	end, place_children = function(children, room)
 		local inner = children.get_child(2)
-		local w, h = inner:measure(max(1, room.width - 2 * across), nil)
+		local width, height = inner:measure(max(1, room.width - 2 * across), nil)
 		inner:set_position(across, down)
-		children.get_child(1):measure(max(room.width, w + 2 * across), h + 2 * down)
+		children.get_child(1):measure(max(room.width, width + 2 * across), height + 2 * down)
 		children.get_child(1):set_position(0, 0)
-		return max(room.width, w + 2 * across), h + 2 * down
+		return max(room.width, width + 2 * across), height + 2 * down
 	end }
 end
 -- Returns the same for elements of a toolbar.
@@ -139,12 +139,12 @@ local function create_toolbar_padding_layout(across)
 		return narrow + 2 * across, width + 2 * across
 	end, place_children = function(children, room)
 		local inner = children.get_child(2)
-		local w, h = inner:measure(max(1, room.width - 2 * across), nil)
+		local width, h = inner:measure(max(1, room.width - 2 * across), nil)
 		local height, top = control_height.get_height_and_content_top(h)
 		inner:set_position(across, top)
-		children.get_child(1):measure(max(room.width, w + 2 * across), height)
+		children.get_child(1):measure(max(room.width, width + 2 * across), height)
 		children.get_child(1):set_position(0, 0)
-		return max(room.width, w + 2 * across), height
+		return max(room.width, width + 2 * across), height
 	end }
 end
 -- ICON_BUTTON_LAYOUT: for a button that only shows an icon.
@@ -202,11 +202,11 @@ local function find_segmented_group(own, options)
 	--: is(own, Chooser); is(options, ChooserOptions)
 	--: returns(Optional(ChoiceGroup))
 	if (options.button_content or "icon") ~= "icon" then return nil end
-	local room = options.max_button_width_px
+	local max_button_width_px = options.max_button_width_px
 	for _, group in ipairs(own.list_groups()) do
 		if group.is_segmented and group.discriminator == "one" then
 			local count = #group.choices
-			if count < 2 or count > MAX_SEGMENT_COUNT or room and count * (ICON_SIZE_PX + 2 * SEGMENT_PADDING_PX) + ICON_SIZE_PX + 2 * OPENER_PADDING_PX > room then return nil end
+			if count < 2 or count > MAX_SEGMENT_COUNT or max_button_width_px and count * (ICON_SIZE_PX + 2 * SEGMENT_PADDING_PX) + ICON_SIZE_PX + 2 * OPENER_PADDING_PX > max_button_width_px then return nil end
 			for _, choice in ipairs(group.choices) do if not icons.ICONS[choice.icon_name or ""] then return nil end end
 			return group
 		end
@@ -217,14 +217,14 @@ end
 local function segments(own, group, options)
 	--: is(own, Chooser); is(group, ChoiceGroup); is(options, ChooserOptions)
 	--: returns(elements.Element)
-	local colors, over, parts = options.colors, options.on_hint_changed, {} --: is(parts, List(elements.Element))
+	local colors, on_hint_changed, parts = options.colors, options.on_hint_changed, {} --: is(parts, List(elements.Element))
 	local function hinted(control, hint)
 		--: is(control, controls.ControlProperties); is(hint, String)
 		--: returns(controls.ControlProperties)
 		control.cursor_shape = "pointer"
-		if over then
-			control.on_pointer_enter = function() over(hint) end
-			control.on_pointer_leave = function() over(nil) end
+		if on_hint_changed then
+			control.on_pointer_enter = function() on_hint_changed(hint) end
+			control.on_pointer_leave = function() on_hint_changed(nil) end
 		end
 		return control
 	end
@@ -246,7 +246,7 @@ end
 function M.create_chooser_button(own, options)
 	--: is(own, Chooser); is(options, ChooserOptions)
 	--: returns(elements.Element)
-	local colors, says, clear, shows, over = options.colors, own.get_value_text(), own.clear_value, options.button_content or "icon", options.on_hint_changed
+	local colors, says, clear, shows, on_hint_changed = options.colors, own.get_value_text(), own.clear_value, options.button_content or "icon", options.on_hint_changed
 	local args = { colors.background_color, colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }
 	local group = find_segmented_group(own, options)
 	local shown = nil --: is(shown, Optional(elements.Element))
@@ -265,9 +265,9 @@ function M.create_chooser_button(own, options)
 		local content = {} --: is(content, List(elements.Element))
 		if color_now then content[1] = create_color_sample(color_now(), colors) elseif named then content[1] = create_icon_or_space(named, is_alone and colors.text_color or colors.secondary_text_color, colors.text_halo) end
 		if not is_alone then content[#content + 1] = { discriminator = "text", text = says or own.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo } end
-		if is_alone and over then
-			control.on_pointer_enter = function() over(name) end
-			control.on_pointer_leave = function() over(nil) end
+		if is_alone and on_hint_changed then
+			control.on_pointer_enter = function() on_hint_changed(name) end
+			control.on_pointer_leave = function() on_hint_changed(nil) end
 		end
 		shown = { discriminator = "group", key = "open", control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = args, background_corner_radius = colors.corner_radius_px },
 			{ discriminator = "group", layout_manager = BESIDE, children = content } } }
@@ -289,12 +289,12 @@ local function row_of(own, group, choice, options)
 	control.cursor_shape = "pointer"
 	if group.discriminator ~= "do" then control.role, control.checked_state = group.discriminator == "one" and "radio" or "checkbox", choice.is_checked and "true" or "false" end
 	if group.discriminator == "any" then control.set_checked = function() own.select_choice(choice.id) end end
-	local ink, halo = colors.text_color, colors.text_halo
-	if choice.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end
+	local text_color, halo = colors.text_color, colors.text_halo
+	if choice.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
 	local before = choice.is_checked and (group.discriminator == "one" and "dot" or "tick") or "none"
 	if group.discriminator == "do" then before = choice.icon_name or "none" end
-	local children = { create_icon_or_space(before, ink, halo),
-		{ discriminator = "text", text = choice.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = ink, text_halo = halo } } --: is(children, List(elements.Element))
+	local children = { create_icon_or_space(before, text_color, halo),
+		{ discriminator = "text", text = choice.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = text_color, text_halo = halo } } --: is(children, List(elements.Element))
 	local note, color = choice.secondary_text, choice.sample_color
 	local mark = children[1]
 	if color and mark then children[1] = { discriminator = "group", layout_manager = BESIDE, children = { mark, create_color_sample(color, colors) } } end
@@ -347,9 +347,9 @@ function M.create_chooser_panel(own, options)
 	--: is(columns, List(elements.Element)); is(children, List(elements.Element))
 	if field then
 		local style = options.user_preferences.get_text_style(FONT_SIZE_PX + 1)
-		local ed = text_field_renderer.prepare_editor(field, style)
+		local editor = text_field_renderer.prepare_editor(field, style)
 		children[1] = { discriminator = "group", key = "text", layout_manager = ROW_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_panel_background, draw_arguments = { 0, colors.secondary_text_color, colors.corner_radius_px } },
-			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.text_color, text_halo = colors.text_halo, editor = ed, editor_revision = field:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.selected_text_outline_color, caret_color = colors.text_color, control = text_field_renderer.create_text_field_control({ accessible_name = own.label, text_field = field }) } } }
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.text_color, text_halo = colors.text_halo, editor = editor, editor_revision = field:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.selected_text_outline_color, caret_color = colors.text_color, control = text_field_renderer.create_text_field_control({ accessible_name = own.label, text_field = field }) } } }
 	end
 	local fills, fill = own.list_completions, own.accept_completion
 	local offered = field and fills and fill and fills() or {}
@@ -382,8 +382,8 @@ function M.create_chooser_panel(own, options)
 	end
 	local back = { discriminator = "drawing", width = 0, height = 0, draw = draw_panel_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px * 1.5 }, background_corner_radius = colors.corner_radius_px * 1.5 } --: is(back, elements.Element)
 	local all = { discriminator = "group", key = "all", layout_manager = PARTS, children = children } --: is(all, elements.Element)
-	local most, bar = options.max_panel_size, options.scroll_bar_state
-	if not most or not bar then return { discriminator = "group", key = "panel", layout_manager = PANEL_LAYOUT, children = { back, all } } end
+	local max_panel_size, bar = options.max_panel_size, options.scroll_bar_state
+	if not max_panel_size or not bar then return { discriminator = "group", key = "panel", layout_manager = PANEL_LAYOUT, children = { back, all } } end
 	local pale = colors.secondary_text_color
 	local part = elements.create_part("bar", function()
 		local from, to = bar:get_visible_range()
@@ -392,7 +392,7 @@ function M.create_chooser_panel(own, options)
 			return true
 		end }) }
 	end)
-	return { discriminator = "group", key = "panel", layout_manager = bounded(most), children = { back, elements.create_single_element_view(all, layout_functions.scrolling_list_layout, bar, true), part } }
+	return { discriminator = "group", key = "panel", layout_manager = bounded(max_panel_size), children = { back, elements.create_single_element_view(all, layout_functions.scrolling_list_layout, bar, true), part } }
 end
 
 return M

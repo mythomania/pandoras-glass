@@ -74,7 +74,7 @@ end
 function M.open(options)
 	--: is(options, AttachedPopupOptions)
 	--: returns(Optional(AttachedPopup), Optional(String))
-	local win = options.window
+	local window = options.window
 	local wants = { w = 1, h = 1 }
 	-- w: the width that the popup keeps, in logical pixels, nil if it can change.
 	local held = { w = nil } --: is(held, { w = Optional(Number) })
@@ -85,9 +85,9 @@ function M.open(options)
 	end, place_children = function(children, room)
 		local child = children.get_child(1)
 		local _, width = child:measure_intrinsic_widths()
-		local _, h = child:measure(width, nil)
+		local _, height = child:measure(width, nil)
 		child:set_position(0, 0)
-		return room.width, room.height or h
+		return room.width, room.height or height
 	end } --: is(arrange, elements.LayoutManager)
 	-- Records the preferred size of the content for the popup. If the popup keeps its width, wider content is clipped, because it would
 	-- otherwise extend into the space of what comes after the popup.
@@ -95,26 +95,26 @@ function M.open(options)
 		local child = children.get_child(1)
 		local narrow, width = child:measure_intrinsic_widths()
 		-- The logical pixels of the window are also those of the popup.
-		local most_w, most_h = win:get_available_size()
+		local most_w, most_h = window:get_available_size()
 		if most_w then width = max(narrow, min(width, most_w)) end
-		local w, h = child:measure(width, nil)
+		local w, height = child:measure(width, nil)
 		child:set_position(0, 0)
-		wants.w, wants.h = min(max(w, width), most_w or math.huge), min(h, most_h or math.huge)
-		return held.w or room.width, room.height or h
+		wants.w, wants.h = min(max(w, width), most_w or math.huge), min(height, most_h or math.huge)
+		return held.w or room.width, room.height or height
 	end } --: is(cut, elements.LayoutManager)
 	local inner = { discriminator = "group", layout_manager = cut, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", options.create_content) } } --: is(inner, elements.Element)
-	local ui = element_tree.new({ should_focus_first_element = false, person = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale,
+	local ui = element_tree.new({ should_focus_first_element = false, person = options.user_preferences, ui_state = options.ui_state, width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale,
 		create_root_element = function() return { discriminator = "group", layout_manager = arrange, children = { inner } } end })
 	ui:update()
-	local popup, error_message = win:open_popup(create_popup_placement(options.placement, wants.w * win.scale, wants.h * win.scale, 0))
+	local popup, error_message = window:open_popup(create_popup_placement(options.placement, wants.w * window.scale, wants.h * window.scale, 0))
 	if not popup then
 		-- Otherwise, what the content has read would keep notifying it, and the whole window would stay in memory.
 		ui:close()
 		return nil, error_message
 	end
-	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(which, fn) win:read_clipboard_text(which, fn) end })
-	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, window = win, options = options, preferred_size = wants, w = wants.w, h = wants.h, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held }, AttachedPopup)
+	local input = input_handlers.new(ui, options.now_ms, { set_text = options.copy_text, read_text = function(which, fn) window:read_clipboard_text(which, fn) end })
+	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), window.scale)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = window, options = options, preferred_size = wants, w = wants.w, h = wants.h, placement = options.placement, trailing_space_px = 0, placement_requested_at_ms = options.now_ms(), is_closed = false, is_pointer_inside = false, held_width = held }, AttachedPopup)
 end
 
 local function update_cursor(self)
@@ -127,7 +127,7 @@ end
 function AttachedPopup:handle_event(event)
 	--: is(event, windows.WindowEvent)
 	--: returns(Boolean)
-	local popup, input, tell = self.popup, self.input, self.options.on_pointer_event
+	local popup, input, on_pointer_event = self.popup, self.input, self.options.on_pointer_event
 	if self.is_closed or event.discriminator == "key" or event.discriminator == "key_up" or event.discriminator == "modifier" or event.discriminator == "ime" or event.discriminator == "close" or event.discriminator == "focus" or event.discriminator == "decoration" then return false end
 	-- The window handles drags and touches, also those over the popup.
 	if event.discriminator == "drag" or event.discriminator == "touch_down" or event.discriminator == "touch_move" or event.discriminator == "touch_up" or event.discriminator == "touch_cancel" then return false end
@@ -136,7 +136,7 @@ function AttachedPopup:handle_event(event)
 	local function told(what, x, y)
 		--: is(what, String); is(x, Number); is(y, Number)
 		--: returns(Boolean)
-		return tell ~= nil and tell(what, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
+		return on_pointer_event ~= nil and on_pointer_event(what, (left + x) / self.window.scale, (top + y) / self.window.scale, event)
 	end
 	if event.discriminator == "popup_done" then self.is_closed = true
 	elseif event.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
@@ -199,8 +199,8 @@ function AttachedPopup:add_backdrop_areas(out)
 	if self.is_closed or #wanted == 0 or not popup:can_draw_frame() then return end
 	local left, top, scale = 0, 0, self.window.scale
 	left, top = popup:get_position()
-	for _, one in ipairs(self.ui:list_backgrounds()) do
-		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, width = one.width, height = one.height, corner_radius_px = min(one.corner_radius_px, one.width / 2, one.height / 2), effects = wanted }
+	for _, background in ipairs(self.ui:list_backgrounds()) do
+		out[#out + 1] = { x = left / scale + background.x, y = top / scale + background.y, width = background.width, height = background.height, corner_radius_px = min(background.corner_radius_px, background.width / 2, background.height / 2), effects = wanted }
 	end
 end
 
@@ -208,9 +208,9 @@ function AttachedPopup:set_placement(placement)
 	--: is(placement, AttachedPopupPlacement)
 	--: returns()
 	self.placement, self.placement_requested_at_ms = placement, self.options.now_ms()
-	local after, most = self.trailing_space_px, self.window:get_available_size()
-	if most then after = max(0, min(after, most - self.w)) end
-	self.popup:move(create_popup_placement(placement, self.w * self.window.scale, self.h * self.window.scale, after * self.window.scale))
+	local trailing_space_px, available_size = self.trailing_space_px, self.window:get_available_size()
+	if available_size then trailing_space_px = max(0, min(trailing_space_px, available_size - self.w)) end
+	self.popup:move(create_popup_placement(placement, self.w * self.window.scale, self.h * self.window.scale, trailing_space_px * self.window.scale))
 end
 
 -- Returns whether get_box() returns the current box, and not one from before the popup was moved.
@@ -243,14 +243,14 @@ function AttachedPopup:draw_if_changed()
 	local popup, ui = self.popup, self.ui
 	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
-	local w = self.held_width.w or self.preferred_size.w
-	if w ~= self.w or self.preferred_size.h ~= self.h then
-		self.w, self.h = w, self.preferred_size.h
+	local width = self.held_width.w or self.preferred_size.w
+	if width ~= self.w or self.preferred_size.h ~= self.h then
+		self.w, self.h = width, self.preferred_size.h
 		self:set_placement(self.placement)
 	end
 	local parts = {} --: is(parts, List(popups.RoundedRect))
 	if effects.asks_blur(self.options.get_backdrop_effects()) then
-		for i, one in ipairs(ui:list_backgrounds()) do parts[i] = { x = one.x, y = one.y, w = one.width, h = one.height, corner_radius_px = one.corner_radius_px } end
+		for i, background in ipairs(ui:list_backgrounds()) do parts[i] = { x = background.x, y = background.y, w = background.width, h = background.height, corner_radius_px = background.corner_radius_px } end
 	end
 	if popup:set_background_blur(parts) then ui.tree_state.is_redraw_needed = true end
 	local list, changed = ui:create_frame()

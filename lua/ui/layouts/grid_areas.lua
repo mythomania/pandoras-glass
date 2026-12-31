@@ -268,12 +268,12 @@ function M.create_layout(style)
 		compute_intrinsic_widths = function(children)
 			--: is(children, layout_interface.LayoutChildren)
 			local all = needs(children)
-			local least, most = compute_track_sizes(columns, gap, all)
+			local track_sizes, most = compute_track_sizes(columns, gap, all)
 			local a, b, one = max(0, count - 1) * gap, max(0, count - 1) * gap, 0
 			-- If the space is unlimited, the column that needs the most in relation to its flex factor determines the size of all flexible
 			-- columns.
 			for c, column in ipairs(columns) do
-				if column.flex_factor > 0 then one = max(one, (least[c] or 0) / max(1, column.flex_factor)) end
+				if column.flex_factor > 0 then one = max(one, (track_sizes[c] or 0) / max(1, column.flex_factor)) end
 			end
 			for _, need in ipairs(all) do
 				local left, share = need.preferred_size - (need.last_track - need.first_track) * gap, 0
@@ -284,15 +284,15 @@ function M.create_layout(style)
 				if share > 0 then one = max(one, left / max(1, share)) end
 			end
 			for c, column in ipairs(columns) do
-				a, b = a + (least[c] or 0), b + (column.flex_factor > 0 and max(least[c] or 0, one * column.flex_factor) or most[c] or 0)
+				a, b = a + (track_sizes[c] or 0), b + (column.flex_factor > 0 and max(track_sizes[c] or 0, one * column.flex_factor) or most[c] or 0)
 			end
 			return a, b
 		end,
 		place_children = function(available_size, children)
 			--: is(available_size, layout_interface.AvailableSize)
 			--: is(children, layout_interface.LayoutChildren)
-			local least, most = compute_track_sizes(columns, gap, needs(children))
-			local wide = widths(least, most, available_size.width - max(0, count - 1) * gap)
+			local track_sizes, most = compute_track_sizes(columns, gap, needs(children))
+			local wide = widths(track_sizes, most, available_size.width - max(0, count - 1) * gap)
 			local xs, x, hs, ws, high_needs = {}, 0, {}, {}, {}
 			--: is(xs, List(Number))
 			--: is(hs, List(Number))
@@ -301,9 +301,9 @@ function M.create_layout(style)
 			for c = 1, count do xs[c], x = x, x + (wide[c] or 0) + gap end
 			for i = 1, children.count do
 				local s = span_of(children, i)
-				local w = (xs[s.last_column] or 0) + (wide[s.last_column] or 0) - (xs[s.first_column] or 0)
-				local h = children.measure_height(i, w)
-				ws[i], hs[i], high_needs[i] = w, h, { first_track = s.first_row, last_track = s.last_row, min_size = h, preferred_size = h }
+				local width = (xs[s.last_column] or 0) + (wide[s.last_column] or 0) - (xs[s.first_column] or 0)
+				local height = children.measure_height(i, width)
+				ws[i], hs[i], high_needs[i] = width, height, { first_track = s.first_row, last_track = s.last_row, min_size = height, preferred_size = height }
 			end
 			local highs = compute_track_sizes(rows, gap, high_needs)
 			local height = max(0, #lines - 1) * gap

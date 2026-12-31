@@ -61,15 +61,15 @@ function WindowFade:set_faded_areas(faded_areas)
 	--: is(faded_areas, List(FadedArea))
 	--: returns(Boolean)
 	local now, parts = {}, {} --: is(now, List(FadedArea)); is(parts, List(String))
-	for _, one in ipairs(faded_areas) do
-		if one.fade_amount > 0 and one.width > 0 and one.height > 0 then
-			now[#now + 1] = one
-			parts[#parts + 1] = ("%g %g %g %g %g"):format(one.x, one.y, one.width, one.height, one.fade_amount)
+	for _, faded_area in ipairs(faded_areas) do
+		if faded_area.fade_amount > 0 and faded_area.width > 0 and faded_area.height > 0 then
+			now[#now + 1] = faded_area
+			parts[#parts + 1] = ("%g %g %g %g %g"):format(faded_area.x, faded_area.y, faded_area.width, faded_area.height, faded_area.fade_amount)
 		end
 	end
 	local key = table.concat(parts, ";")
 	if key == self.areas_signature then return false end
-	for _, one in ipairs(self.faded_areas) do self.previous_faded_areas[#self.previous_faded_areas + 1] = one end
+	for _, faded_area in ipairs(self.faded_areas) do self.previous_faded_areas[#self.previous_faded_areas + 1] = faded_area end
 	self.faded_areas, self.areas_signature, self.has_changed = now, key, true
 	return true
 end
@@ -88,14 +88,14 @@ function WindowFade:apply_to_display_list(display_list, changed_rects, width, he
 		if x0 < x1 and y0 < y1 then out[#out + 1] = { x0, y0, x1, y1 } end
 	end
 	if self.has_changed then
-		for _, one in ipairs(self.previous_faded_areas) do add(one) end
-		for _, one in ipairs(self.faded_areas) do add(one) end
+		for _, previous_faded_area in ipairs(self.previous_faded_areas) do add(previous_faded_area) end
+		for _, faded_area in ipairs(self.faded_areas) do add(faded_area) end
 	end
 	self.previous_faded_areas, self.has_changed = {}, false
 	if #self.faded_areas == 0 then return display_list, out end
 	local new = display_lists.new()
-	for _, one in ipairs(compute_faded_parts(self.faded_areas, width, height, pixels_per_unit)) do
-		new:group(display_list, { clip_shape = { x = one.x / pixels_per_unit, y = one.y / pixels_per_unit, width = one.width / pixels_per_unit, height = one.height / pixels_per_unit }, opacity = 1 - one.fade_amount })
+	for _, faded_part in ipairs(compute_faded_parts(self.faded_areas, width, height, pixels_per_unit)) do
+		new:group(display_list, { clip_shape = { x = faded_part.x / pixels_per_unit, y = faded_part.y / pixels_per_unit, width = faded_part.width / pixels_per_unit, height = faded_part.height / pixels_per_unit }, opacity = 1 - faded_part.fade_amount })
 	end
 	return new, out
 end

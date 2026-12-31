@@ -25,17 +25,17 @@ function M.create_layout(style)
 		place_children = function(available_size, children)
 			--: is(available_size, layout_interface.AvailableSize)
 			--: is(children, layout_interface.LayoutChildren)
-			local w, height, heights = available_size.width, max(0, children.count - 1) * gap, {}
+			local width, height, heights = available_size.width, max(0, children.count - 1) * gap, {}
 			--: is(heights, List(Number))
 			for i = 1, children.count do
-				local h = children.measure_height(i, w)
+				local h = children.measure_height(i, width)
 				heights[i], height = h, height + h
 			end
 			local left = max(0, (available_size.height or 0) - height)
 			local more, y = style.should_align_to_start and 0 or left / max(1, children.count), 0
 			for i = 1, children.count do
 				local h = (heights[i] or 0) + more
-				children.place_child(i, 0, y, w, more > 0 and h or nil)
+				children.place_child(i, 0, y, width, more > 0 and h or nil)
 				y = y + h + gap
 			end
 			return height + left

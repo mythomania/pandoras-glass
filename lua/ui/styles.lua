@@ -304,9 +304,9 @@ local function do_declarations_conflict(declarations, other_declarations)
 	--: is(declarations, style_sheets.ConditionalStyle)
 	--: is(other_declarations, style_sheets.ConditionalStyle)
 	--: returns(Boolean)
-	local other = list_affected_properties(other_declarations)
+	local affected_properties = list_affected_properties(other_declarations)
 	for what, said in pairs(list_affected_properties(declarations)) do
-		if said and other[what] then return true end
+		if said and affected_properties[what] then return true end
 	end
 	return false
 end
@@ -684,7 +684,7 @@ local function format_clip_path(clip_shape)
 	elseif clip_shape.discriminator == "ellipse" then return "ellipse(50% 50%)" end
 	local parts = {}
 	--: is(parts, List(String))
-	for i, p in ipairs(clip_shape.points) do parts[i] = format_percentage(p[1]) .. " " .. format_percentage(p[2]) end
+	for i, point in ipairs(clip_shape.points) do parts[i] = format_percentage(point[1]) .. " " .. format_percentage(point[2]) end
 	return "polygon(" .. table.concat(parts, ", ") .. ")"
 end
 
@@ -698,19 +698,19 @@ local function add_padding_declarations(style_declarations, kind, declarations)
 	if kind == "box" then return end
 	-- A width that depends on the text of the page would include the padding of the picture, and wouldn't change with its height.
 	if kind == "picture" and (style_declarations.padding_inline_rem or style_declarations.padding_inline_start_rem or style_declarations.padding_inline_end_rem or style_declarations.border_color or style_declarations.min_height_rem or style_declarations.max_height_rem) then declarations[#declarations + 1] = "width: auto" end
-	local across, down = style_declarations.padding_inline_rem, style_declarations.padding_block_rem
+	local across, padding_block_rem = style_declarations.padding_inline_rem, style_declarations.padding_block_rem
 	if kind == "one_of" then
 		if across then
 			declarations[#declarations + 1] = "padding-inline-start: " .. format_rem(across)
 			declarations[#declarations + 1] = "--after: " .. (across == 0 and "0px" or format_rem(across))
 		end
-		if down then declarations[#declarations + 1] = "padding-block: " .. format_rem(down) end
-	elseif across and down then declarations[#declarations + 1] = format_pair_declaration("padding", format_rem(down), format_rem(across))
+		if padding_block_rem then declarations[#declarations + 1] = "padding-block: " .. format_rem(padding_block_rem) end
+	elseif across and padding_block_rem then declarations[#declarations + 1] = format_pair_declaration("padding", format_rem(padding_block_rem), format_rem(across))
 	elseif across then declarations[#declarations + 1] = "padding-inline: " .. format_rem(across)
-	elseif down then declarations[#declarations + 1] = "padding-block: " .. format_rem(down) end
+	elseif padding_block_rem then declarations[#declarations + 1] = "padding-block: " .. format_rem(padding_block_rem) end
 	if style_declarations.padding_inline_start_rem then declarations[#declarations + 1] = "padding-inline-start: " .. format_rem(style_declarations.padding_inline_start_rem) end
-	local after, one_of = style_declarations.padding_inline_end_rem, kind == "one_of"
-	if after then declarations[#declarations + 1] = (one_of and "--after: " or "padding-inline-end: ") .. (one_of and after == 0 and "0px" or format_rem(after)) end
+	local padding_inline_end_rem, one_of = style_declarations.padding_inline_end_rem, kind == "one_of"
+	if padding_inline_end_rem then declarations[#declarations + 1] = (one_of and "--after: " or "padding-inline-end: ") .. (one_of and padding_inline_end_rem == 0 and "0px" or format_rem(padding_inline_end_rem)) end
 	if style_declarations.padding_top_rem then declarations[#declarations + 1] = "padding-block-start: " .. format_rem(style_declarations.padding_top_rem) end
 	if style_declarations.padding_bottom_rem then declarations[#declarations + 1] = "padding-block-end: " .. format_rem(style_declarations.padding_bottom_rem) end
 end
@@ -724,21 +724,21 @@ local function create_declarations(state, style_declarations, style_name, kind, 
 	--: is(kind, String)
 	--: is(is_unconditional, Boolean)
 	--: returns(List(String), List(String))
-	local out, blocks, lay = {}, {}, style_declarations.layout
+	local out, blocks, layout = {}, {}, style_declarations.layout
 	--: is(out, List(String))
 	--: is(blocks, List(String))
-	if lay and KINDS_WITH_LAYOUT[kind] then
-		local rule, places = state.style_sheet[style_name], list_area_names(lay)
-		local css = create_layout_declarations(state, lay, style_name, not is_unconditional and rule and rule.layout or nil)
+	if layout and KINDS_WITH_LAYOUT[kind] then
+		local rule, places = state.style_sheet[style_name], list_area_names(layout)
+		local css = create_layout_declarations(state, layout, style_name, not is_unconditional and rule and rule.layout or nil)
 		local inner = {}
 		--: is(inner, List(String))
 		if state.has_nested_areas_by_name[style_name] and #places > 0 then
 			for _, one in ipairs(places) do inner[#inner + 1] = get_part_selector(state, kind, one) .. " {\n\tgrid-area: " .. one .. ";\n}" end
-			local over, above = get_overlay_areas(lay), {}
+			local overlay_areas, above = get_overlay_areas(layout), {}
 			--: is(above, List(String))
-			for one in pairs(over) do above[#above + 1] = one end
+			for one in pairs(overlay_areas) do above[#above + 1] = one end
 			table.sort(above)
-			for _, one in ipairs(above) do inner[#inner + 1] = get_part_selector(state, kind, one) .. " {\n\tgrid-area: " .. (over[one] or one) .. ";\n}" end
+			for _, one in ipairs(above) do inner[#inner + 1] = get_part_selector(state, kind, one) .. " {\n\tgrid-area: " .. (overlay_areas[one] or one) .. ";\n}" end
 		elseif state.has_nested_areas_by_name[style_name] then
 			local all, seen = {}, {}
 			--: is(all, List(String))
@@ -757,14 +757,14 @@ local function create_declarations(state, style_declarations, style_name, kind, 
 			end
 			if #all > 0 then inner[#inner + 1] = table.concat(all, ", ") .. " {\n\tgrid-area: auto;\n}" end
 		end
-		local least, wide = {}, list_spanning_area_names(lay)
+		local least, spanning_area_names = {}, list_spanning_area_names(layout)
 		--: is(least, Map(String, Boolean))
 		if not is_unconditional then
 			for _, other in ipairs(state.layout_styles_by_name[style_name] or {}) do
 				for _, one in ipairs(list_spanning_area_names(other)) do least[one] = false end
 			end
 		end
-		for _, one in ipairs(wide) do least[one] = true end
+		for _, one in ipairs(spanning_area_names) do least[one] = true end
 		for _, is_wide in ipairs({ true, false }) do
 			local all = {}
 			--: is(all, List(String))
@@ -872,16 +872,16 @@ local function format_style_rule(writer_state, style_name, kind, conditions)
 	local rule = writer_state.style_sheet[style_name] or {}
 	--: is(rule, style_sheets.StyleRule)
 	local declarations, blocks = create_declarations(writer_state, style_sheets.get_declarations(rule), style_name, kind, true)
-	for _, c in ipairs(conditions) do
-		local w, inner, within = c.conditional_style, "", c.conditional_style.ancestor_style_name
-		local own, more = create_declarations(writer_state, w, style_name, kind, false)
-		if within then
-			inner = (":where(%s%s) &"):format(get_selector(writer_state, within), format_state_selector(w, SELECTORS_BY_KIND[within] and within or writer_state.kind_by_style_name[within] or ""))
+	for _, condition in ipairs(conditions) do
+		local width, inner, ancestor_style_name = condition.conditional_style, "", condition.conditional_style.ancestor_style_name
+		local own, more = create_declarations(writer_state, width, style_name, kind, false)
+		if ancestor_style_name then
+			inner = (":where(%s%s) &"):format(get_selector(writer_state, ancestor_style_name), format_state_selector(width, SELECTORS_BY_KIND[ancestor_style_name] and ancestor_style_name or writer_state.kind_by_style_name[ancestor_style_name] or ""))
 		else
-			local state = format_state_selector(w, kind)
-			inner = state == "" and "" or c.has_zero_specificity and ("&:where(%s)"):format(state) or "&" .. state
+			local state = format_state_selector(width, kind)
+			inner = state == "" and "" or condition.has_zero_specificity and ("&:where(%s)"):format(state) or "&" .. state
 		end
-		local media, text = format_media_query(w), nil
+		local media, text = format_media_query(width), nil
 		if inner ~= "" then
 			text = format_css_rule(inner, own, more)
 			if media ~= "" then text = format_css_rule("@media " .. media, {}, { text }) end
@@ -920,8 +920,8 @@ local function collect_style_uses(page)
 			style_use = { name = name, element_kinds = {} }
 			--: is(style_use, StyleUse)
 		end
-		for _, one in ipairs(style_use.element_kinds) do
-			if one == kind then return end
+		for _, element_kind in ipairs(style_use.element_kinds) do
+			if element_kind == kind then return end
 		end
 		style_use.element_kinds[#style_use.element_kinds + 1] = kind
 		if not by[name] then uses[#uses + 1], by[name] = style_use, style_use end
@@ -961,7 +961,7 @@ local function collect_style_uses(page)
 		elseif page_element.discriminator == "field" then has.has_multiline_fields = has.has_multiline_fields or page_element.text_field.edited_text.multiline
 		else has.has_checkboxes = has.has_checkboxes or spread or page_element.discriminator == "check" end
 	end
-	for _, el in ipairs(page.header_elements) do walk(el) end
+	for _, header_element in ipairs(page.header_elements) do walk(header_element) end
 	walk(page.main_element)
 	local side = page.sidebar
 	if side then walk(side) end
@@ -1099,32 +1099,32 @@ function M.create_css(page, get_picture_resource, container_selector)
 		local kind = rule and rule.element_kind
 		if kind then uses[#uses + 1] = { name = name, element_kinds = { kind } } end
 	end
-	local look = add_focus_styles(sheet, uses)
-	if has.has_planes and not look.draft then look.draft = style_sheets.DRAFT end
-	local writer_state = { style_sheet = look, color_declarations = {}, color_values_by_name = {}, area_by_style_name = {}, is_centered_by_name = {}, has_nested_areas_by_name = {}, layout_styles_by_name = {}, kind_by_style_name = {}, selectors_by_kind = create_selectors_by_kind(has), get_picture_resource = get_picture_resource or find_no_picture,
-		has_background_layers = false, has_nine_patch_layers = false, max_page_layer_count = count_max_background_layers(look.page), can_page_show_through_header = false }
+	local focus_styles = add_focus_styles(sheet, uses)
+	if has.has_planes and not focus_styles.draft then focus_styles.draft = style_sheets.DRAFT end
+	local writer_state = { style_sheet = focus_styles, color_declarations = {}, color_values_by_name = {}, area_by_style_name = {}, is_centered_by_name = {}, has_nested_areas_by_name = {}, layout_styles_by_name = {}, kind_by_style_name = {}, selectors_by_kind = create_selectors_by_kind(has), get_picture_resource = get_picture_resource or find_no_picture,
+		has_background_layers = false, has_nine_patch_layers = false, max_page_layer_count = count_max_background_layers(focus_styles.page), can_page_show_through_header = false }
 	--: is(writer_state, CssWriterState)
 	if container_selector then writer_state.selectors_by_kind.page = "&" end
-	writer_state.can_page_show_through_header = writer_state.max_page_layer_count > 0 and count_max_background_layers(look.top) > 0 and not (look.top and look.top.background_color)
-	for name, rule in pairs(look) do
+	writer_state.can_page_show_through_header = writer_state.max_page_layer_count > 0 and count_max_background_layers(focus_styles.top) > 0 and not (focus_styles.top and focus_styles.top.background_color)
+	for name, rule in pairs(focus_styles) do
 		if SELECTORS_BY_KIND[name] then style_sheets.validate_rule(name, rule) end
 	end
 	for _, use in ipairs(uses) do
-		for _, kind in ipairs(use.element_kinds) do style_sheets.validate_rule(kind, style_sheets.merge_rules(look[kind], look[use.name])) end
+		for _, kind in ipairs(use.element_kinds) do style_sheets.validate_rule(kind, style_sheets.merge_rules(focus_styles[kind], focus_styles[use.name])) end
 	end
 	local main = page.main_element
 	if main.discriminator == "table" then
 		local own = main.style_rule and main.style_rule.name
-		style_sheets.validate_rule("main", style_sheets.merge_rules(look.table, own and look[own]))
+		style_sheets.validate_rule("main", style_sheets.merge_rules(focus_styles.table, own and focus_styles[own]))
 	else end
 	local conditions = {}
 	--: is(conditions, Map(String, List(SelectorCondition)))
-	for name, rule in pairs(look) do
+	for name, rule in pairs(focus_styles) do
 		local all, ways = {}, {}
 		--: is(all, List(SelectorCondition))
 		--: is(ways, List(layout_styles.LayoutStyle))
-		local lay = rule.layout
-		if lay then ways[1] = lay end
+		local layout = rule.layout
+		if layout then ways[1] = layout end
 		writer_state.has_background_layers, writer_state.has_nine_patch_layers = writer_state.has_background_layers or rule.background_layers ~= nil, writer_state.has_nine_patch_layers or has_nine_patch_layer(rule.background_layers)
 		for _, w in ipairs(rule.conditional_styles or {}) do
 			local condition = create_condition(w)
@@ -1144,7 +1144,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 		end
 	end
 	for name, ways in pairs(writer_state.layout_styles_by_name) do
-		local rule = look[name]
+		local rule = focus_styles[name]
 		-- Without a layout, the elements are placed below each other.
 		local pictures, others = 0, not (rule and rule.layout)
 		for _, lay in ipairs(ways) do
@@ -1187,7 +1187,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 	-- The conditions of the kind take precedence over the unconditional properties of the rule that the element names. Those with a
 	-- specificity that is too low for that are repeated in that rule, together with later ones that have to take precedence over them.
 	for _, use in ipairs(uses) do
-		local rule = look[use.name] or {}
+		local rule = focus_styles[use.name] or {}
 		--: is(rule, style_sheets.StyleRule)
 		local base, selector_conditions = style_sheets.get_declarations(rule), {}
 		--: is(selector_conditions, List(SelectorCondition))
@@ -1199,7 +1199,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 				-- indicator.
 				local again = not c.conditional_style.is_default_focus_style and (c.has_zero_specificity or c.selector_count == 0) and do_declarations_conflict(c.conditional_style, base)
 				if not c.conditional_style.is_default_focus_style or not has_usual and style_sheets.create_default_focus_style(kind, page.style_sheet[kind], page.style_sheet[use.name]) then
-					for _, before in ipairs(selector_conditions) do again = again or do_declarations_conflict(c.conditional_style, before.conditional_style) end
+					for _, previous_selector_condition in ipairs(selector_conditions) do again = again or do_declarations_conflict(c.conditional_style, previous_selector_condition.conditional_style) end
 				end
 				if again then
 					if #use.element_kinds > 1 then error(use.name .. " lies over several kinds, whose conditions a page can't tell apart", 0) end
@@ -1218,7 +1218,7 @@ function M.create_css(page, get_picture_resource, container_selector)
 		if all then rules[#rules + 1] = format_style_rule(writer_state, kind, kind, all) end
 	end
 	for _, use in ipairs(uses) do rules[#rules + 1] = format_style_rule(writer_state, use.name, use.element_kinds[1] or "", conditions[use.name] or {}) end
-	if can_page_show_beside_header(look.top) then rules[#rules + 1] = (container_selector and "&" or "body") .. (page.sidebar and (HEADER_COVER_CSS:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or HEADER_COVER_CSS) end
+	if can_page_show_beside_header(focus_styles.top) then rules[#rules + 1] = (container_selector and "&" or "body") .. (page.sidebar and (HEADER_COVER_CSS:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or HEADER_COVER_CSS) end
 	if #writer_state.color_declarations > 0 then table.insert(rules, 1, format_css_rule(container_selector and "&" or ":root", writer_state.color_declarations, {})) end
 	-- `:where` has no specificity, so the order of precedence within BASE_CSS and the style sheet stays the same.
 	if container_selector then return format_css_rule(":where(" .. container_selector .. ")", {}, rules) .. "\n" end

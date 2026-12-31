@@ -35,14 +35,14 @@ function M.create_layout(style)
 			--: is(hs, List(Number))
 			for i = 1, children.count do
 				local a, b = children.get_intrinsic_widths(i)
-				local w = max(children.get_min_and_empty_width(i) or a, min(b, available_size.width))
-				local h = children.measure_height(i, w)
-				if not line or x + w > available_size.width + 1e-4 then
+				local width = max(children.get_min_and_empty_width(i) or a, min(b, available_size.width))
+				local height = children.measure_height(i, width)
+				if not line or x + width > available_size.width + 1e-4 then
 					if line then lines[#lines + 1] = line end
 					line, x = { first_index = i, last_index = i, height = 0 }, 0
 				end
-				line.last_index, line.height = i, max(line.height, h)
-				xs[i], ws[i], hs[i], x = x, w, h, x + w + gap
+				line.last_index, line.height = i, max(line.height, height)
+				xs[i], ws[i], hs[i], x = x, width, height, x + width + gap
 			end
 			if line then lines[#lines + 1] = line end
 			local height = max(0, #lines - 1) * gap

@@ -35,18 +35,18 @@ function M.create_column_layout(gap_px, flex_factors)
 				local share = flex_factors and flex_factors[i] or 0
 				all = all + share
 				if share == 0 or not room.height then
-					local _, h = child:measure(room.width, nil)
-					taken = taken + h
+					local _, height = child:measure(room.width, nil)
+					taken = taken + height
 				end
 			end
 			local y, left = 0, max(0, (room.height or 0) - taken)
 			for i = 1, children.count do
 				local child = children.get_child(i)
-				local share, h = flex_factors and flex_factors[i] or 0, nil
-				if share > 0 and room.height then h = left * share / all end
-				local w, ch = child:measure(room.width, h)
-				child:set_position(room.is_right_to_left and room.width - w or 0, y)
-				y = y + (h or ch) + gap_px
+				local share, height = flex_factors and flex_factors[i] or 0, nil
+				if share > 0 and room.height then height = left * share / all end
+				local width, ch = child:measure(room.width, height)
+				child:set_position(room.is_right_to_left and room.width - width or 0, y)
+				y = y + (height or ch) + gap_px
 			end
 			return room.width, max(0, y - gap_px)
 		end,
@@ -105,8 +105,8 @@ function M.create_row_layout(gap_px, flex_factors)
 			local least, most, all = max(0, children.count - 1) * gap_px, max(0, children.count - 1) * gap_px, 0
 			for i = 1, children.count do
 				local child = children.get_child(i)
-				local n, w = child:measure_intrinsic_widths()
-				least, most, all = least + n, most + w, all + (flex_factors and flex_factors[i] or 0)
+				local n, width = child:measure_intrinsic_widths()
+				least, most, all = least + n, most + width, all + (flex_factors and flex_factors[i] or 0)
 			end
 			local give = most > least and min(1, max(0, most - room.width) / (most - least)) or 0
 			local spare = max(0, room.width - most)
@@ -116,17 +116,17 @@ function M.create_row_layout(gap_px, flex_factors)
 			--: is(heights, List(Number))
 			for i = 1, children.count do
 				local child = children.get_child(i)
-				local n, w = child:measure_intrinsic_widths()
-				local given = w - (w - n) * give + (all > 0 and spare * (flex_factors and flex_factors[i] or 0) / all or 0)
+				local n, width = child:measure_intrinsic_widths()
+				local given = width - (width - n) * give + (all > 0 and spare * (flex_factors and flex_factors[i] or 0) / all or 0)
 				local own, h = child:measure(given, room.height)
 				widths[i], owns[i], heights[i], height = given, own, h, max(height, h)
 			end
 			local x = 0
 			for i = 1, children.count do
 				local child = children.get_child(i)
-				local w, h = widths[i] or 0, heights[i] or 0
+				local width, h = widths[i] or 0, heights[i] or 0
 				child:set_position(room.is_right_to_left and room.width - x - (owns[i] or 0) or x, (height - h) / 2)
-				x = x + w + gap_px
+				x = x + width + gap_px
 			end
 			return all > 0 and room.width or min(room.width, x - gap_px), height
 		end,
@@ -142,21 +142,21 @@ function M.create_padded_layout(horizontal_padding_px, vertical_padding_px)
 		measure_intrinsic_widths = function(children)
 			if children.count == 0 then return 0, 0 end
 			local child = children.get_child(children.count)
-			local n, w = child:measure_intrinsic_widths()
-			return n + 2 * horizontal_padding_px, w + 2 * horizontal_padding_px
+			local n, width = child:measure_intrinsic_widths()
+			return n + 2 * horizontal_padding_px, width + 2 * horizontal_padding_px
 		end,
 		place_children = function(children, room)
 			if children.count == 0 then return 0, 0 end
 			local child = children.get_child(children.count)
-			local w, h = child:measure(max(0, room.width - 2 * horizontal_padding_px), room.height and max(0, room.height - 2 * vertical_padding_px) or nil)
+			local width, height = child:measure(max(0, room.width - 2 * horizontal_padding_px), room.height and max(0, room.height - 2 * vertical_padding_px) or nil)
 			child:set_position(horizontal_padding_px, vertical_padding_px)
-			w, h = w + 2 * horizontal_padding_px, max(room.height or 0, h + 2 * vertical_padding_px)
+			width, height = width + 2 * horizontal_padding_px, max(room.height or 0, height + 2 * vertical_padding_px)
 			for i = 1, children.count - 1 do
 				local other_child = children.get_child(i)
-				other_child:measure(w, h)
+				other_child:measure(width, height)
 				other_child:set_position(0, 0)
 			end
-			return w, h
+			return width, height
 		end,
 	}
 end
@@ -175,7 +175,7 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 	--: is(leading_space_px, Number)
 	--: is(trailing_space_px, Number)
 	--: returns(Number, Number)
-	local height, count, over = space.height or 0, children.count, space.max_overscroll_before or 0
+	local height, count, max_overscroll_before = space.height or 0, children.count, space.max_overscroll_before or 0
 	if count == 0 then return 1, 0 end
 	first_index = max(1, min(first_index, count))
 	local function height_of(i)
@@ -195,14 +195,14 @@ local function place_visible_lines(children, space, first_index, first_offset_px
 				first_index, first_offset_px, past = first_index - skip, first_offset_px - skip * past / passed, -huge
 			end
 		end
-		first_offset_px = min(first_offset_px, first_index == 1 and leading_space_px + over or 0)
+		first_offset_px = min(first_offset_px, first_index == 1 and leading_space_px + max_overscroll_before or 0)
 		local first, first_offset, y = first_index, first_offset_px, first_offset_px
 		passed, past = 0, 0
 		while first_index <= count and y < height do
 			local child = children.get_child(first_index)
-			local w, h = child:measure(space.width, nil)
+			local width, h = child:measure(space.width, nil)
 			-- Narrower items are aligned with the side where reading starts.
-			child:set_position(space.is_right_to_left and space.width - w or 0, y)
+			child:set_position(space.is_right_to_left and space.width - width or 0, y)
 			y, first_index, past, passed = y + h, first_index + 1, past + h, passed + 1
 			if past >= height and y < 0 then
 				local skip = min(count - first_index, floor(-y * passed / past))
@@ -259,8 +259,8 @@ function ItemRow:set_position(_, y)
 		local column = i - self.first
 		-- Items that are narrower than the column are aligned with the side where reading starts.
 		local child = self.items.get_child(i)
-		local w = child:measure(self.w, self.high)
-		child:set_position((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - w or 0), y)
+		local width = child:measure(self.w, self.high)
+		child:set_position((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - width or 0), y)
 	end
 end
 function ItemRow:get_content_height()
@@ -292,14 +292,14 @@ function M.create_scrolling_grid_layout(min_column_width_px, gap_px, leading_spa
 	return { find_item_delta_for_key = create_key_navigation(columns), leading_space_px = before, trailing_space_px = after, place_visible_items = function(items, room, index, offset)
 		local n, count = columns(room), items.count
 		if n == 1 and gap_px == 0 then return place_visible_lines(items, room, index, offset, before, after) end
-		local w, rows, made = (room.width - (n - 1) * gap_px) / n, ceil(count / n), {}
+		local width, rows, made = (room.width - (n - 1) * gap_px) / n, ceil(count / n), {}
 		--: is(made, Map(Number, elements.LayoutChild))
 		local function line(row)
 			--: is(row, Number)
 			--: returns(elements.LayoutChild)
 			local layout_child = made[row]
 			if layout_child then return layout_child end
-			local child = layout_child_from_item_row(setmetatable({ items = items, first = (row - 1) * n + 1, last = min(count, row * n), w = w,
+			local child = layout_child_from_item_row(setmetatable({ items = items, first = (row - 1) * n + 1, last = min(count, row * n), w = width,
 				gap = gap_px, below = row < rows and gap_px or 0, rtl = room.is_right_to_left, n = n, high = nil }, ItemRow))
 			made[row] = child
 			return child
@@ -335,10 +335,10 @@ function M.create_plane_layout(plane, content_width, content_height, horizontal_
 		plane.changes:read("wanted")
 		plane:scroll_to_active_mark(get_plane_content())
 		horizontal_scroll_bar.changes:read("wanted")
-		local all, x, from = { width = room.width, height = room.height or 0 }, room.horizontal_scroll_position or 0, horizontal_scroll_bar.requested_visible_start
+		local all, x, requested_visible_start = { width = room.width, height = room.height or 0 }, room.horizontal_scroll_position or 0, horizontal_scroll_bar.requested_visible_start
 		--: is(all, zoomable_planes.ViewSize)
 		local width, height = plane:compute_scaled_size(content_width, content_height, all)
-		if from then x, horizontal_scroll_bar.requested_visible_start = room.is_right_to_left and room.width - width + from * width or -from * width, nil end
+		if requested_visible_start then x, horizontal_scroll_bar.requested_visible_start = room.is_right_to_left and room.width - width + requested_visible_start * width or -requested_visible_start * width, nil end
 		local left, top
 		left, top, room.horizontal_scroll_position = plane:update_layout(content_width, content_height, all, room.is_right_to_left, x, offset)
 		-- update_layout() may have changed the scale.
@@ -416,10 +416,10 @@ function M.place_below(child, anchor_box, space)
 	--: is(anchor_box, controls.Box)
 	--: is(space, elements.AvailableSpace)
 	--: returns()
-	local w, h = measure_overlay(child, anchor_box.width, space)
+	local width, h = measure_overlay(child, anchor_box.width, space)
 	local y, height = anchor_box.y + anchor_box.height, space.height or 0
 	if y + h > height and anchor_box.y - h >= 0 then y = anchor_box.y - h end
-	place_within_ui(child, w, h, space.is_right_to_left and anchor_box.x + anchor_box.width - w or anchor_box.x, y, space)
+	place_within_ui(child, width, h, space.is_right_to_left and anchor_box.x + anchor_box.width - width or anchor_box.x, y, space)
 end
 
 -- Places it after the element in reading direction, or before it if there is only space there. For submenus.
@@ -428,11 +428,11 @@ function M.place_beside(child, anchor_box, space)
 	--: is(anchor_box, controls.Box)
 	--: is(space, elements.AvailableSpace)
 	--: returns()
-	local w, h = measure_overlay(child, 0, space)
-	local left, right = anchor_box.x - w, anchor_box.x + anchor_box.width
+	local width, height = measure_overlay(child, 0, space)
+	local left, right = anchor_box.x - width, anchor_box.x + anchor_box.width
 	local x = right
-	if space.is_right_to_left and left >= 0 or right + w > space.width and left >= 0 then x = left end
-	place_within_ui(child, w, h, x, anchor_box.y, space)
+	if space.is_right_to_left and left >= 0 or right + width > space.width and left >= 0 then x = left end
+	place_within_ui(child, width, height, x, anchor_box.y, space)
 end
 
 -- Returns a function that places its corner at a point relative to the element. For context menus.
@@ -441,8 +441,8 @@ function M.create_placement_at_point(x, y)
 	--: is(y, Number)
 	--: returns(Function({ elements.LayoutChild, controls.Box, elements.AvailableSpace }, {}))
 	return function(child, around, room)
-		local w, h = measure_overlay(child, 0, room)
-		place_within_ui(child, w, h, around.x + x - (room.is_right_to_left and w or 0), around.y + y, room)
+		local width, height = measure_overlay(child, 0, room)
+		place_within_ui(child, width, height, around.x + x - (room.is_right_to_left and width or 0), around.y + y, room)
 	end
 end
 
@@ -451,8 +451,8 @@ function M.place_centered(child, _, space)
 	--: is(child, elements.LayoutChild)
 	--: is(space, elements.AvailableSpace)
 	--: returns()
-	local w, h = measure_overlay(child, 0, space)
-	place_within_ui(child, w, h, (space.width - w) / 2, ((space.height or 0) - h) / 2, space)
+	local width, height = measure_overlay(child, 0, space)
+	place_within_ui(child, width, height, (space.width - width) / 2, ((space.height or 0) - height) / 2, space)
 end
 
 return M

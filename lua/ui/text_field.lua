@@ -158,8 +158,8 @@ end
 function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
 	--: returns(Boolean)
-	local on = self.edited_text
-	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > on:length() or at % 1 ~= 0 or is_continuation_byte_at(on:get_text_range(at, at + 1), 0) then return false end end
+	local edited_text = self.edited_text
+	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > edited_text:length() or at % 1 ~= 0 or is_continuation_byte_at(edited_text:get_text_range(at, at + 1), 0) then return false end end
 	self.edited_text:select(anchor, caret)
 	return true
 end
@@ -168,8 +168,8 @@ end
 -- this as soon as it is.
 function Field:reveal_caret()
 	--: returns()
-	local worn = self.styled_editor
-	if worn then worn.editor.wants_sight = true else self.is_caret_reveal_requested = true end
+	local styled_editor = self.styled_editor
+	if styled_editor then styled_editor.editor.wants_sight = true else self.is_caret_reveal_requested = true end
 	self:record_change()
 end
 
@@ -195,10 +195,10 @@ end
 function Field:copy_selection(should_cut)
 	--: is(should_cut, Boolean)
 	--: returns(Optional(String))
-	local on = self.edited_text
-	local text = on:selected_text()
-	if text and should_cut and on.can_change then
-		on:replace_selections({ "" }, "delete")
+	local edited_text = self.edited_text
+	local text = edited_text:selected_text()
+	if text and should_cut and edited_text.can_change then
+		edited_text:replace_selections({ "" }, "delete")
 		self:record_change()
 	end
 	return text
@@ -215,10 +215,10 @@ end
 function Field:update_content(version)
 	--: is(version, Version)
 	--: returns()
-	local on = self.edited_text
-	local from, to, other_to = piece_tree.get_changed_range(on.content, version)
+	local edited_text = self.edited_text
+	local from, to, other_to = piece_tree.get_changed_range(edited_text.content, version)
 	if from == to and from == other_to then return end
-	local removed, inserted = on:get_text_range(from, to), piece_tree.get_text_range(version, from, other_to)
+	local removed, inserted = edited_text:get_text_range(from, to), piece_tree.get_text_range(version, from, other_to)
 	local parts = #removed > MIN_LINE_DIFF_BYTES and #inserted > MIN_LINE_DIFF_BYTES and compute_line_replacements(from, removed, inserted) or { { pos = from, removed = removed, inserted = inserted } }
 	--: is(parts, List(text_edit.TextReplacement))
 	local function moved(at)
@@ -232,8 +232,8 @@ function Field:update_content(version)
 		end
 		return at + by
 	end
-	local after = { anchor = moved(on.anchor), caret = moved(on.caret) } --: is(after, text_edit.Selection)
-	on:change(parts, "set", { after })
+	local after = { anchor = moved(edited_text.anchor), caret = moved(edited_text.caret) } --: is(after, text_edit.Selection)
+	edited_text:change(parts, "set", { after })
 	self:record_change()
 end
 
@@ -273,19 +273,19 @@ end
 function Field:set_editable(is_editable)
 	--: is(is_editable, Boolean)
 	--: returns()
-	local on, help, worn = self.edited_text, self.help, self.styled_editor
-	if on.can_change == is_editable then return end
+	local edited_text, help, styled_editor = self.edited_text, self.help, self.styled_editor
+	if edited_text.can_change == is_editable then return end
 	if not is_editable then
 		if help then help:close_popup() end
-		if worn then worn.editor:drop_preedit() end
+		if styled_editor then styled_editor.editor:drop_preedit() end
 	end
-	on:let_change(is_editable)
+	edited_text:let_change(is_editable)
 	if is_editable and help then help:prepare_for_editing() end
 	-- A read-only field doesn't show its caret, and scrolling doesn't move it. So it could be outside of the visible part.
-	local parts = worn and worn.editor.virtualized_layout
+	local parts = styled_editor and styled_editor.editor.virtualized_layout
 	if is_editable and parts and #parts.viewport_layout.pars > 0 then
 		local at = parts:top().line_start_byte
-		if on.caret < at or not parts:is_laid_out(on.caret) then on:select(at, at) end
+		if edited_text.caret < at or not parts:is_laid_out(edited_text.caret) then edited_text:select(at, at) end
 	end
 	-- record_change() would scroll to the caret.
 	self:record_highlight_change()
@@ -296,8 +296,8 @@ end
 function Field:compare_with(base, difference_options, base_highlighting_session)
 	--: is(base, Optional(Version)); is(difference_options, Optional(difference.DifferenceOptions)); is(base_highlighting_session, Optional(syntax_highlighter.HighlightingSession))
 	--: returns()
-	local before = self.comparison
-	if before then before:close() end
+	local previous_comparison = self.comparison
+	if previous_comparison then previous_comparison:close() end
 	local new = base and text_comparisons.new(self.edited_text, base, difference_options or { ignores_space = false }, function() self:record_change() end) or nil
 	self.comparison = new
 	if new and base_highlighting_session then
@@ -314,7 +314,7 @@ end
 function Field:mark_changes_since(base, schedule)
 	--: is(base, Optional(Version)); is(schedule, Function({ Function({}, {}) }, {}))
 	--: returns()
-	local before, stop = self.change_marks, self.cancel_change_marking
+	local previous_change_marks, stop = self.change_marks, self.cancel_change_marking
 	if stop then stop() end
 	self.cancel_change_marking = nil
 	if base then
@@ -331,8 +331,8 @@ function Field:mark_changes_since(base, schedule)
 			own.on_closed = unfollow
 			if own.is_rough then schedule(look) end
 		end)
-	elseif before then
-		before:close()
+	elseif previous_change_marks then
+		previous_change_marks:close()
 		self.change_marks = nil
 		self:record_highlight_change()
 	end
@@ -413,9 +413,9 @@ end
 function Field:select_quoted_text(quoted_text_range)
 	--: is(quoted_text_range, QuotedTextRange)
 	--: returns()
-	local on, from, to = self.edited_text, quoted_text_range.from_byte, quoted_text_range.to_byte
-	if piece_tree.get_text_range(on.content, from, to) ~= quoted_text_range.text then
-		local text = on:text()
+	local edited_text, from, to = self.edited_text, quoted_text_range.from_byte, quoted_text_range.to_byte
+	if piece_tree.get_text_range(edited_text.content, from, to) ~= quoted_text_range.text then
+		local text = edited_text:text()
 		local after, before = text:find(quoted_text_range.text, math.min(from, #text) + 1, true), nil --: is(before, Optional(Number))
 		local position = text:find(quoted_text_range.text, 1, true)
 		while position and position <= from do
@@ -428,7 +428,7 @@ function Field:select_quoted_text(quoted_text_range)
 		while from > 0 and is_continuation_byte_at(text, from) do from = from - 1 end
 		to = nearest and from + #quoted_text_range.text or from
 	end
-	on:select(from, to)
+	edited_text:select(from, to)
 	self:request_focus()
 end
 
@@ -453,10 +453,10 @@ end
 function Field:replace_range(start_byte, end_byte, text)
 	--: is(start_byte, Number); is(end_byte, Number); is(text, String)
 	--: returns(Boolean)
-	local on = self.edited_text
-	if not on.can_change or start_byte < 0 or end_byte < start_byte or end_byte > on:length() then return false end
+	local edited_text = self.edited_text
+	if not edited_text.can_change or start_byte < 0 or end_byte < start_byte or end_byte > edited_text:length() then return false end
 	local after = { anchor = start_byte + #text, caret = start_byte + #text } --: is(after, text_edit.Selection)
-	on:change({ { pos = start_byte, removed = on:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { after })
+	edited_text:change({ { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { after })
 	self:record_change()
 	return true
 end
@@ -485,8 +485,8 @@ end
 function Field:set_help(help)
 	--: is(help, Optional(field_help.Help))
 	--: returns()
-	local before = self.help
-	if before then before:close() end
+	local previous_help = self.help
+	if previous_help then previous_help:close() end
 	self.help = help
 	self:record_change()
 end
@@ -520,8 +520,8 @@ end
 function Field:set_highlighting_session(highlighting_session)
 	--: is(highlighting_session, Optional(syntax_highlighter.HighlightingSession))
 	--: returns()
-	local before = self.live_highlighting
-	if before then before:close() end
+	local previous_live_highlighting = self.live_highlighting
+	if previous_live_highlighting then previous_live_highlighting:close() end
 	local unfollow = self.stop_following_edits
 	if unfollow then unfollow() end
 	self.live_highlighting, self.stop_following_edits = nil, nil

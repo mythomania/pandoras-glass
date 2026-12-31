@@ -26,16 +26,16 @@ function M.create_color_chooser(options)
 	end
 	--: is(trying, ColorPreviewCallback)
 	return { id = options.id, label = options.label, get_color = function() return options.get_color() or 0 end, get_value_text = function() return nil end, is_always_visible = function() return false end, list_groups = function()
-		local all, now = options.list_other_choices(), options.get_color()
+		local other_choices, now = options.list_other_choices(), options.get_color()
 		local is_known = now == nil or now == 0
 		for _, named_color in ipairs(options.palette) do
-			all[#all + 1] = { id = style_sheets.format_hex_color(named_color.color), label = named_color.label, sample_color = named_color.color, is_checked = named_color.color == now }
+			other_choices[#other_choices + 1] = { id = style_sheets.format_hex_color(named_color.color), label = named_color.label, sample_color = named_color.color, is_checked = named_color.color == now }
 			is_known = is_known or named_color.color == now
 		end
-		if now and not is_known then all[#all + 1] = { id = style_sheets.format_hex_color(now), label = style_sheets.format_hex_color(now), sample_color = now, is_checked = true } end
+		if now and not is_known then other_choices[#other_choices + 1] = { id = style_sheets.format_hex_color(now), label = style_sheets.format_hex_color(now), sample_color = now, is_checked = true } end
 		local more = { { id = "other", label = "Other…", is_checked = false } } --: is(more, List(choosers.ChooserChoice))
 		if options.pick_screen_color then more[2] = { id = "pick", label = "Pick from screen", is_checked = false } end
-		return { { label = "", discriminator = "one", choices = all }, { label = "", discriminator = "do", choices = more } }
+		return { { label = "", discriminator = "one", choices = other_choices }, { label = "", discriminator = "do", choices = more } }
 	end, select_choice = function(picked)
 		for _, named_color in ipairs(options.palette) do if style_sheets.format_hex_color(named_color.color) == picked then return options.set_color(named_color.color) end end
 		local pick_color, dialog, now = options.pick_screen_color, options.open_color_dialog, options.get_color()

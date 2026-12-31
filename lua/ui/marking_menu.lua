@@ -81,11 +81,11 @@ local ITEM_LAYOUT = { measure_intrinsic_widths = function(children)
 end, place_children = function(children, room)
 	local text = children.get_child(2)
 	local _, width = text:measure_intrinsic_widths()
-	local _, h = text:measure(width, nil)
+	local _, height = text:measure(width, nil)
 	text:set_position(14, 7)
-	children.get_child(1):measure(width + 28, h + 14)
+	children.get_child(1):measure(width + 28, height + 14)
 	children.get_child(1):set_position(0, 0)
-	return room.width, h + 14
+	return room.width, height + 14
 end } --: is(ITEM_LAYOUT, elements.LayoutManager)
 local ITEM_CONTENT_LAYOUT = { measure_intrinsic_widths = function(children)
 	local w = 0
@@ -116,7 +116,7 @@ local function create_menu_element(self)
 	--: is(self, MarkingMenu)
 	--: returns(elements.Element)
 	self.changes:read("")
-	local open_menu, colors, person = self.open_menu, self.options.get_colors(), self.options.user_preferences
+	local open_menu, colors, user_preferences = self.open_menu, self.options.get_colors(), self.options.user_preferences
 	if not open_menu then return { discriminator = "drawing", width = 1, height = 1, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } end
 	local children, numbers = { { discriminator = "drawing", key = "middle", width = 0, height = 0, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } }, {}
 	--: is(children, List(elements.Element)); is(numbers, List(Number))
@@ -124,13 +124,13 @@ local function create_menu_element(self)
 		local item = open_menu.items_by_slot[slot]
 		if item then
 			local is_active, hint = open_menu.active_slot == slot, item.shortcut_text
-			local ink, halo = colors.text_color, colors.text_halo
-			if item.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end
+			local text_color, halo = colors.text_color, colors.text_halo
+			if item.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
 			local texts = {} --: is(texts, List(elements.Element))
-			local sign = item.icon_name and icons.create_icon_element(item.icon_name, ink, halo and halo.color or 0)
+			local sign = item.icon_name and icons.create_icon_element(item.icon_name, text_color, halo and halo.color or 0)
 			if sign then texts[1] = sign end
-			texts[#texts + 1] = { discriminator = "text", key = "label", text = item.label, style = person.get_text_style(15), color = ink, text_halo = halo, is_single_line = true }
-			if hint then texts[#texts + 1] = { discriminator = "text", key = "hint", text = hint, style = person.get_text_style(13), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true } end
+			texts[#texts + 1] = { discriminator = "text", key = "label", text = item.label, style = user_preferences.get_text_style(15), color = text_color, text_halo = halo, is_single_line = true }
+			if hint then texts[#texts + 1] = { discriminator = "text", key = "hint", text = hint, style = user_preferences.get_text_style(13), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { discriminator = "group", key = tostring(slot), layout_manager = ITEM_LAYOUT, control = { role = "menuitem", name = item.label, is_selected = is_active }, children = {
 				{ discriminator = "drawing", width = 0, height = 0, draw = draw_item_background, draw_arguments = { is_active and colors.active_background_color or colors.background_color, is_active and colors.active_border_color or colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
@@ -294,7 +294,7 @@ function MarkingMenu:handle_release(x, y)
 	--: returns()
 	local open_menu = self.open_menu
 	if not open_menu then return end
-	local from, slot = open_menu.pressed_slot, find_slot_at(self, x, y)
+	local pressed_slot, slot = open_menu.pressed_slot, find_slot_at(self, x, y)
 	if open_menu.is_button_held then
 		local chosen = choose_slot_from_stroke(open_menu, slot, x, y)
 		if chosen then return run_slot(self, chosen) end
@@ -303,15 +303,15 @@ function MarkingMenu:handle_release(x, y)
 		open_popup(self)
 		return
 	end
-	if not from then return end
+	if not pressed_slot then return end
 	open_menu.pressed_slot = nil
-	if slot == from then return run_slot(self, slot) end
-	local item = open_menu.items_by_slot[from]
+	if slot == pressed_slot then return run_slot(self, slot) end
+	local item = open_menu.items_by_slot[pressed_slot]
 	local left, top = self.attached_popup and self.attached_popup.popup:get_position()
 	local dx, dy = x - (left or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - open_menu.width / 2, y - (top or 0) / (self.attached_popup and self.attached_popup.window.scale or 1) - open_menu.height / 2
 	if item and sqrt(dx * dx + dy * dy) >= MIN_STROKE_LENGTH_PX then
 		local to = slot or slot_from_direction(dx, dy)
-		open_menu.items_by_slot[from], open_menu.items_by_slot[to], open_menu.active_slot = open_menu.items_by_slot[to], item, to
+		open_menu.items_by_slot[pressed_slot], open_menu.items_by_slot[to], open_menu.active_slot = open_menu.items_by_slot[to], item, to
 		open_menu.boxes_by_slot = {}
 		open_menu.on_item_action("place", item.id, to)
 		self.changes:record_change("")

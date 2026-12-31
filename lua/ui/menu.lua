@@ -62,9 +62,9 @@ local function set_active_item(self, key)
 	for of, sub in pairs(self.submenus) do
 		if of ~= key then sub:close() end
 	end
-	local before = self.active_key
+	local previous_active_key = self.active_key
 	self.active_key, self.is_focus_requested = key, true
-	if before then self.changes:record_change(before) end
+	if previous_active_key then self.changes:record_change(previous_active_key) end
 	if key then self.changes:record_change(key) end
 end
 
@@ -188,11 +188,11 @@ end
 local function cancel_parent_timers(self)
 	--: is(self, Menu)
 	--: returns()
-	local above = self.parent_menu
-	while above do
-		cancel_timer(above)
-		above.pending_item_key, above.previous_pointer = nil, nil
-		above = above.parent_menu
+	local parent_menu = self.parent_menu
+	while parent_menu do
+		cancel_timer(parent_menu)
+		parent_menu.pending_item_key, parent_menu.previous_pointer = nil, nil
+		parent_menu = parent_menu.parent_menu
 	end
 end
 
@@ -201,7 +201,7 @@ local function handle_pointer_over_item(self, item, at)
 	--: is(item, MenuItem)
 	--: is(at, controls.PointerPosition)
 	--: returns()
-	local key, from, opened, on_way = item.key, self.previous_pointer, nil, false
+	local key, previous_pointer, opened, on_way = item.key, self.previous_pointer, nil, false
 	--: is(opened, Optional(String))
 	cancel_parent_timers(self)
 	self.previous_pointer = at
@@ -222,7 +222,7 @@ local function handle_pointer_over_item(self, item, at)
 		end
 		return
 	elseif opened then
-		for _, box in ipairs(at.open_overlay_boxes) do on_way = on_way or from ~= nil and is_moving_toward(from, at, box) end
+		for _, box in ipairs(at.open_overlay_boxes) do on_way = on_way or previous_pointer ~= nil and is_moving_toward(previous_pointer, at, box) end
 		if on_way or self.pending_item_key ~= key then schedule_submenu(self, item) end
 		return
 	end
@@ -259,8 +259,8 @@ local function handle_key(self, key_event)
 		self.key_with_closed_submenu = item.key
 	elseif key == "escape" or key == out and self.parent_menu then
 		self:close()
-		local above = self.parent_menu
-		if above then above.key_with_closed_submenu = self.parent_item_key end
+		local parent_menu = self.parent_menu
+		if parent_menu then parent_menu.key_with_closed_submenu = self.parent_item_key end
 	elseif count == 0 then return true
 	elseif key == "down" or key == "up" then
 		local to = items[key == "down" and index % count + 1 or (index - 2) % count + 1]

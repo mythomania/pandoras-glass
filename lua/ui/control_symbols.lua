@@ -40,8 +40,8 @@ function M.get_symbol(symbol_name, is_right_to_left)
 	if control_symbol then return control_symbol end
 	local points = {}
 	--: is(points, List(SymbolPoint))
-	for i, p in ipairs(mark.points) do
-		local x, y = p[1], p[2]
+	for i, point in ipairs(mark.points) do
+		local x, y = point[1], point[2]
 		local corner = { 1 - x, y }
 		--: is(corner, SymbolPoint)
 		points[i] = corner
@@ -58,7 +58,7 @@ function M.format_css_polygon(symbol)
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
-	for i, p in ipairs(symbol.points) do parts[i] = layout_interface.format_percentage(p[1]) .. " " .. layout_interface.format_percentage(p[2]) end
+	for i, point in ipairs(symbol.points) do parts[i] = layout_interface.format_percentage(point[1]) .. " " .. layout_interface.format_percentage(point[2]) end
 	return "polygon(" .. table.concat(parts, ", ") .. ")"
 end
 

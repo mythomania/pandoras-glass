@@ -76,10 +76,10 @@ local function create_limited_row_layout(room, fits)
 		for i = 1, children.count do
 			local child = children.get_child(i)
 			local _, own = child:measure_intrinsic_widths()
-			local w, h = child:measure(own, nil)
+			local width, h = child:measure(own, nil)
 			child:set_position(x, 0)
-			if x + w <= room then count, height = i, max(height, h) end
-			x = x + w + GAP_PX
+			if x + width <= room then count, height = i, max(height, h) end
+			x = x + width + GAP_PX
 		end
 		if count < children.count then fits(count) end
 		return math.min(room, within.width, x - GAP_PX), height
@@ -92,10 +92,10 @@ function M.create_button_row(options)
 	local colors, children, shows = options.colors, {}, options.button_content or "icon" --: is(children, List(elements.Element))
 	for i, button in ipairs(options.buttons) do
 		local id, hint, is_on = button.id, button.shortcut_text, button.is_checked
-		local ink, halo = colors.text_color, colors.text_halo
-		if button.is_destructive then ink, halo = colors.destructive_text_color, colors.destructive_text_halo end
+		local text_color, halo = colors.text_color, colors.text_halo
+		if button.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
 		local name = button.icon_name
-		local sign = name and shows ~= "label" and icons.create_icon_element(name, ink, halo and halo.color or 0) or nil
+		local sign = name and shows ~= "label" and icons.create_icon_element(name, text_color, halo and halo.color or 0) or nil
 		local is_alone = sign ~= nil and shows == "icon"
 		if is_alone then hint = button.label .. (hint and " · " .. hint or "") end
 		if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
@@ -106,7 +106,7 @@ function M.create_button_row(options)
 			control.on_pointer_enter = function() options.on_hint_changed(hint) end
 			control.on_pointer_leave = function() options.on_hint_changed(nil) end
 		end
-		local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = ink, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
+		local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = text_color, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
 		local content = text --: is(content, elements.Element)
 		if sign and is_alone then content = sign
 		elseif sign then
@@ -117,8 +117,8 @@ function M.create_button_row(options)
 			{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_on and colors.active_background_color or colors.background_color, is_on and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
 			content } }
 	end
-	local room, fits = options.max_width_px, options.on_visible_count_changed
-	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = room and fits and create_limited_row_layout(room, fits) or ROW_LAYOUT, children = children }
+	local max_width_px, fits = options.max_width_px, options.on_visible_count_changed
+	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = max_width_px and fits and create_limited_row_layout(max_width_px, fits) or ROW_LAYOUT, children = children }
 end
 
 return M

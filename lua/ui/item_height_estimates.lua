@@ -82,10 +82,10 @@ function ItemHeightEstimates:find_item_at_height(distance)
 	--: returns(Optional(Number), Optional(Number))
 	if self.known_count == 0 or self.item_count == 0 then return nil, nil end
 	-- The height before an index never decreases as the index grows.
-	local low, high = 1, self.item_count
-	while low < high do
-		local middle = floor((low + high + 1) / 2)
-		if (self:estimate_height_before(middle) or 0) <= distance then low = middle else high = middle - 1 end
+	local low, item_count = 1, self.item_count
+	while low < item_count do
+		local middle = floor((low + item_count + 1) / 2)
+		if (self:estimate_height_before(middle) or 0) <= distance then low = middle else item_count = middle - 1 end
 	end
 	return low, max(0, distance - (self:estimate_height_before(low) or 0))
 end

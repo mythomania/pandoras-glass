@@ -112,25 +112,25 @@ local function handle_key(self, key_event)
 	--: is(self, ListBox)
 	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	local first = self.list_options.on_key_before_list
-	if first and first(key_event) then return true end
+	local on_key_before_list = self.list_options.on_key_before_list
+	if on_key_before_list and on_key_before_list(key_event) then return true end
 	-- Lists don't use Alt. The elements around the list receive these keys, such as Alt+Up for the parent folder.
 	if key_event.is_alt_pressed then return false end
-	local o = self.list_options
-	local choice, turn, by, other, typed = o.list_selection, o.source_queries.run_after_pending_queries, key_event.item_delta, o.on_unhandled_key, type_ahead.typed_text_from_key_event(key_event)
-	if by then
+	local options = self.list_options
+	local choice, turn, item_delta, on_unhandled_key, typed = options.list_selection, options.source_queries.run_after_pending_queries, key_event.item_delta, options.on_unhandled_key, type_ahead.typed_text_from_key_event(key_event)
+	if item_delta then
 		turn(function()
-			local now = key_event.compute_item_delta_from and key_event.compute_item_delta_from(get_current_active_key(self)) or by
+			local now = key_event.compute_item_delta_from and key_event.compute_item_delta_from(get_current_active_key(self)) or item_delta
 			if now ~= 0 then move_active_item(self, key_event, false, now) end
 		end)
 	elseif key_event.key_name == "home" then turn(function() move_active_item(self, key_event, true, 1) end)
 	elseif key_event.key_name == "end" then turn(function() move_active_item(self, key_event, true, huge) end)
 	elseif key_event.is_ctrl_pressed and key_event.key_name == "a" then
-		o.source_queries.list_all_keys(function(keys) choice:set_selected_keys(keys) end)
+		options.source_queries.list_all_keys(function(keys) choice:set_selected_keys(keys) end)
 	elseif key_event.key_name == "enter" and not key_event.is_repeat then
 		turn(function()
-			o.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)
-				if #keys > 0 then o.open_items(keys) end
+			options.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)
+				if #keys > 0 then options.open_items(keys) end
 			end)
 		end)
 	elseif key_event.text == " " and (key_event.is_ctrl_pressed or key_event.is_shift_pressed or not self.type_ahead:is_typing(key_event.time_ms)) then
@@ -139,12 +139,12 @@ local function handle_key(self, key_event)
 			if not active then return end
 			if key_event.is_shift_pressed then select_range_to(self, active) elseif key_event.is_ctrl_pressed then choice:toggle_key(active) else choice:set_selected_keys_and_activate_first({ active }) end
 		end)
-	elseif key_event.key_name == "escape" and not o.should_open_on_single_press and choice.selected_count > 0 then turn(function() choice:set_selected_keys({}) end)
-	elseif other and other(key_event) then return true
+	elseif key_event.key_name == "escape" and not options.should_open_on_single_press and choice.selected_count > 0 then turn(function() choice:set_selected_keys({}) end)
+	elseif on_unhandled_key and on_unhandled_key(key_event) then return true
 	elseif typed then
 		local text, later = self.type_ahead:add_typed_text(typed, key_event.time_ms)
 		turn(function()
-			o.source_queries.find_next_by_name_prefix(text, get_current_active_key(self), later, function(found)
+			options.source_queries.find_next_by_name_prefix(text, get_current_active_key(self), later, function(found)
 				if found then choice:set_selected_keys_and_activate_first({ found }) end
 			end)
 		end)
@@ -155,22 +155,22 @@ end
 -- Returns the control for the view of a list whose items only contain text.
 function ListBox:get_list_control()
 	--: returns(controls.ControlProperties)
-	local o = self.list_options
-	local source, choice = o.item_source, o.list_selection
+	local options = self.list_options
+	local source, choice = options.item_source, options.list_selection
 	local _, asked = choice:get_active_key()
 	local active = get_current_active_key(self)
 	local press = nil --: is(press, Optional(Function({ controls.PressEvent }, {})))
 	-- With Shift or Ctrl, the user wanted to extend the selection and missed the item, so keep the selection.
-	if not o.should_open_on_single_press then press = function(p) if not p.is_shift_pressed and not p.is_ctrl_pressed then o.source_queries.run_after_pending_queries(function() choice:set_selected_keys({}) end) end end end
+	if not options.should_open_on_single_press then press = function(p) if not p.is_shift_pressed and not p.is_ctrl_pressed then options.source_queries.run_after_pending_queries(function() choice:set_selected_keys({}) end) end end end
 	return {
-		press = press, role = "listbox", name = o.name, is_focusable = true, active_item_key = active, scroll_request_id = asked, is_focus_requested = self.is_focus_requested, should_capture_key = o.should_capture_key, get_copied_text = o.get_copied_text, paste_text = o.paste_text,
+		press = press, role = "listbox", name = options.name, is_focusable = true, active_item_key = active, scroll_request_id = asked, is_focus_requested = self.is_focus_requested, should_capture_key = options.should_capture_key, get_copied_text = options.get_copied_text, paste_text = options.paste_text,
 		item_selection = { is_multiple = true, list_selected_keys = function() return self:list_selected_keys() end, set_selected_keys = function(keys) choice:set_selected_keys(keys) end },
 		-- Only if the focus was moved with the keyboard. A press on an item already determines the start, and the list must not scroll
 		-- under the pointer.
 		on_focus_change = function(got, by_key)
 			if got then self.is_focus_requested = false end
 			if not got or not by_key or choice.active_key then return end
-			o.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)
+			options.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)
 				--: is(keys, List(String))
 				if not choice.active_key then choice:set_active_key(keys[1] or source.find_key_at(1)) end
 			end)
@@ -183,15 +183,15 @@ end
 function ListBox:get_option_control(key)
 	--: is(key, String)
 	--: returns(controls.ControlProperties)
-	local o = self.list_options
-	local source, choice = o.item_source, o.list_selection
+	local options = self.list_options
+	local source, choice = options.item_source, options.list_selection
 	return {
 		role = "option", name = source.get_name(key), is_selected = choice:is_key_selected(key),
 		press = function(p)
-			local pressed = o.on_press_before_list
+			local pressed = options.on_press_before_list
 			if pressed and pressed(key, p) then return end
-			o.source_queries.run_after_pending_queries(function()
-				local opens, does = o.should_open_on_press, o.on_modified_press
+			options.source_queries.run_after_pending_queries(function()
+				local opens, does = options.should_open_on_press, options.on_modified_press
 				if (p.is_shift_pressed or p.is_ctrl_pressed) and does then
 					-- The first click of a double click with Ctrl has toggled the item. The double click must leave the selection as it was
 					-- before.
@@ -200,7 +200,7 @@ function ListBox:get_option_control(key)
 					if does(key, p) then return end
 					if toggled then choice:toggle_key(key) end
 				end
-				if (o.should_open_on_single_press or opens and opens(p) or not opens and p.press_count == 2) and not p.is_shift_pressed and not p.is_ctrl_pressed then o.open_items({ key })
+				if (options.should_open_on_single_press or opens and opens(p) or not opens and p.press_count == 2) and not p.is_shift_pressed and not p.is_ctrl_pressed then options.open_items({ key })
 				elseif p.is_shift_pressed then select_range_to(self, key)
 				elseif p.is_ctrl_pressed then choice:toggle_key(key)
 				else choice:set_selected_keys_and_activate_first({ key }) end
@@ -236,20 +236,20 @@ end
 -- Returns the control for the view of a list whose items have cells.
 function ListBox:get_grid_control()
 	--: returns(controls.ControlProperties)
-	local is = self:get_list_control()
-	is.role = self.list_options.get_tree_position and "treegrid" or "grid"
-	return is
+	local list_control = self:get_list_control()
+	list_control.role = self.list_options.get_tree_position and "treegrid" or "grid"
+	return list_control
 end
 
 -- Returns the control for the element of an item that has cells.
 function ListBox:get_row_control(key)
 	--: is(key, String)
 	--: returns(controls.ControlProperties)
-	local is = self:get_option_control(key)
-	is.role = "row"
+	local option_control = self:get_option_control(key)
+	option_control.role = "row"
 	local level = self.list_options.get_tree_position
-	if level then is.tree_position, is.is_expanded = level(key) end
-	return is
+	if level then option_control.tree_position, option_control.is_expanded = level(key) end
+	return option_control
 end
 
 M.ListBox = ListBox

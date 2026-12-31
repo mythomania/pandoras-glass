@@ -44,11 +44,11 @@ local function create_padded_layout(across, down, least, most)
 		return width, width
 	end, place_children = function(children, room)
 		local inner = children.get_child(2)
-		local _, h = inner:measure(max(1, room.width - 2 * across), nil)
+		local _, height = inner:measure(max(1, room.width - 2 * across), nil)
 		inner:set_position(across, down)
-		children.get_child(1):measure(room.width, h + 2 * down)
+		children.get_child(1):measure(room.width, height + 2 * down)
 		children.get_child(1):set_position(0, 0)
-		return room.width, h + 2 * down
+		return room.width, height + 2 * down
 	end }
 end
 local LIST_LAYOUT, TEXT_LAYOUT, ITEM_LAYOUT = create_padded_layout(PADDING_PX, PADDING_PX, LIST_WIDTH_PX, LIST_WIDTH_PX), create_padded_layout(PADDING_PX, PADDING_PX, 0, MAX_TEXT_WIDTH_PX), create_padded_layout(8, 4, 0, math.huge)
@@ -56,9 +56,9 @@ local SECTIONS_LAYOUT, ITEM_LINES_LAYOUT = layout_functions.create_column_layout
 -- As high as the items, up to the maximum height.
 local LIMITED_HEIGHT_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
 	local child = children.get_child(1)
-	local w, h = child:measure(room.width, MAX_LIST_HEIGHT_PX)
+	local width, height = child:measure(room.width, MAX_LIST_HEIGHT_PX)
 	child:set_position(0, 0)
-	return max(w, room.width), h
+	return max(width, room.width), height
 end } --: is(LIMITED_HEIGHT_LAYOUT, elements.LayoutManager)
 
 local HelpPopup = {}
@@ -77,12 +77,12 @@ end
 local function create_popup_element(options, help, popup, read)
 	--: is(options, HelpPopupOptions); is(help, field_help.Help); is(popup, field_help.HelpPopupContent); is(read, ExplanationCache)
 	--: returns(elements.Element)
-	local colors, person, items = options.get_colors(), options.user_preferences, popup.popup_items
+	local colors, user_preferences, items = options.get_colors(), options.user_preferences, popup.popup_items
 	local function explained(text, size, ink)
 		--: is(text, String); is(size, Number); is(ink, Number)
 		--: returns(List(elements.Element))
 		if read.text_color ~= colors.text_color then read.text_color, read.elements_by_markdown = colors.text_color, {} end
-		local new = read.elements_by_markdown[text] or markdown_elements.create_elements(text, { user_preferences = person, text_size_px = size, text_color = ink, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, most_bytes = field_help.MAX_EXPLANATION_BYTES })
+		local new = read.elements_by_markdown[text] or markdown_elements.create_elements(text, { user_preferences = user_preferences, text_size_px = size, text_color = ink, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, most_bytes = field_help.MAX_EXPLANATION_BYTES })
 		read.elements_by_markdown[text] = new
 		return new
 	end
@@ -94,7 +94,7 @@ local function create_popup_element(options, help, popup, read)
 			for j, el in ipairs(explained(text.text, TEXT_SIZE_PX, colors.text_color)) do explaining[#explaining + 1] = { discriminator = "group", key = "text " .. i .. " " .. j, layout_manager = ITEM_LINES_LAYOUT, children = { el } } end
 			continue
 		end
-		children[#children + 1] = { discriminator = "text", key = "text " .. i, text = field_help.format_popup_text(text), style = person.get_text_style(TEXT_SIZE_PX), color = kind and by_kind[kind] or colors.text_color, text_halo = colors.text_halo, should_fill_width = true }
+		children[#children + 1] = { discriminator = "text", key = "text " .. i, text = field_help.format_popup_text(text), style = user_preferences.get_text_style(TEXT_SIZE_PX), color = kind and by_kind[kind] or colors.text_color, text_halo = colors.text_halo, should_fill_width = true }
 	end
 	if #items > 0 then
 		local source = { count_items = function() return #items end, find_key_at = function(i) return items[i] and tostring(i) or nil end, find_index_of = function(key)
@@ -110,7 +110,7 @@ local function create_popup_element(options, help, popup, read)
 			local i = tonumber(key) or 0
 			local popup_item, is_active = items[i], i == popup.active_item_index
 			if not popup_item then return { discriminator = "drawing", width = 0, height = 0, draw = draw_popup_background, draw_arguments = {} } end
-			local lines, about = { { discriminator = "text", text = popup_item.label, style = person.get_text_style(TEXT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true } }, popup_item.explanation --: is(lines, List(elements.Element))
+			local lines, about = { { discriminator = "text", text = popup_item.label, style = user_preferences.get_text_style(TEXT_SIZE_PX), color = colors.text_color, text_halo = colors.text_halo, is_single_line = true } }, popup_item.explanation --: is(lines, List(elements.Element))
 			if is_active and about then lines[2] = { discriminator = "group", layout_manager = SECTIONS_LAYOUT, children = explained(about, TEXT_SIZE_PX - 2, colors.secondary_text_color) } end
 			return { discriminator = "group", control = { role = "option", name = popup_item.label, is_selected = is_active, cursor_shape = "pointer", should_preserve_focus = true, press = function() help:apply_item(i) end }, layout_manager = ITEM_LAYOUT, children = {
 				{ discriminator = "drawing", width = 0, height = 0, draw = draw_item_background, draw_arguments = { colors.corner_radius_px, colors.active_background_color, is_active and 1 or 0, colors.active_border_color or colors.text_color } },

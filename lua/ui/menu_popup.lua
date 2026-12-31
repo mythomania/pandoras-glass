@@ -31,11 +31,11 @@ MenuPopup.__index = MenuPopup
 local function find_menu_node(node)
 	--: is(node, element_tree.Node)
 	--: returns(Optional(element_tree.Node))
-	local is = node.element.control
-	if is and is.role == "menu" then return node end
+	local control = node.element.control
+	if control and control.role == "menu" then return node end
 	for _, child in ipairs(node.children) do
-		local found = find_menu_node(child)
-		if found then return found end
+		local menu_node = find_menu_node(child)
+		if menu_node then return menu_node end
 	end
 	return nil
 end
@@ -58,14 +58,14 @@ local backgroundless_style_sheets = weak_map()
 function M.open(options)
 	--: is(options, MenuPopupOptions)
 	--: returns(Optional(MenuPopup), Optional(String))
-	local kept, win = persistent_state.new(nil), options.window
+	local kept, window = persistent_state.new(nil), options.window
 	local look = backgroundless_style_sheets[options.style_sheet] or create_backgroundless_style_sheet(options.style_sheet)
 	backgroundless_style_sheets[options.style_sheet] = look
 	local page = { title = options.accessible_name, style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = options.accessible_name, list_menu_items = options.list_items, children = {
 		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, page_description.Page)
 	local ui = element_tree.new({ should_focus_first_element = true, person = options.user_preferences, ui_state = kept,
-		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
+		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = window.scale })
 	ui:update()
 	local input = input_handlers.new(ui, options.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
 	-- Open the menu with its key, because the popup determines the position, and not a pointer.
@@ -76,15 +76,15 @@ function M.open(options)
 		ui:close()
 		return nil, "there is nothing in the menu"
 	end
-	local _, _, w, h = element_tree.compute_visible_box(menu)
-	local popup, error_message = win:open_popup({ rect = options.anchor_rect, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
+	local _, _, width, height = element_tree.compute_visible_box(menu)
+	local popup, error_message = window:open_popup({ rect = options.anchor_rect, w = ceil(width * window.scale), h = ceil(height * window.scale), anchor = "top_left",
 		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, is_translucent = true })
 	if not popup then
 		ui:close()
 		return nil, error_message
 	end
-	ui:resize(ceil(w), ceil(h), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, window = win, ui_state = kept, now_ms = options.now_ms, is_closed = false }, MenuPopup)
+	ui:resize(ceil(width), ceil(height), window.scale)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = window, ui_state = kept, now_ms = options.now_ms, is_closed = false }, MenuPopup)
 end
 
 -- Returns whether the menu handled the event. It must receive every event of the window before anything else.

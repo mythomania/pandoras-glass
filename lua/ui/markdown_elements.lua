@@ -28,9 +28,9 @@ local QUOTE_BAR_WIDTH_PX, LIST_INDENT_EM = 3, 1.5
 local function take_text_within_budget(text, budget)
 	--: is(text, String); is(budget, ByteBudget)
 	--: returns(String)
-	local most = budget.remaining_bytes
-	budget.remaining_bytes = most - #text
-	return short_markdown.truncate(text, most)
+	local remaining_bytes = budget.remaining_bytes
+	budget.remaining_bytes = remaining_bytes - #text
+	return short_markdown.truncate(text, remaining_bytes)
 end
 
 local function create_highlighted_ranges(all, length, name)
@@ -64,11 +64,11 @@ local function create_indented_layout(width, high)
 		return narrow + width, wide + width
 	end, place_children = function(children, room)
 		local sign, inner = children.get_child(1), children.get_child(2)
-		local w, h = inner:measure(max(1, room.width - width), nil)
+		local w, height = inner:measure(max(1, room.width - width), nil)
 		inner:set_position(width, 0)
-		local _, sign_h = sign:measure(high and QUOTE_BAR_WIDTH_PX or width, high and h or nil)
+		local _, sign_h = sign:measure(high and QUOTE_BAR_WIDTH_PX or width, high and height or nil)
 		sign:set_position(0, 0)
-		return w + width, max(h, high and 0 or sign_h)
+		return w + width, max(height, high and 0 or sign_h)
 	end }
 end
 local QUOTE_LAYOUT, BLOCKS_LAYOUT, LIST_LAYOUT = create_indented_layout(12, true), layout_functions.create_column_layout(6), layout_functions.create_column_layout(2)
@@ -78,18 +78,18 @@ local create_block_elements = nil --: is(create_block_elements, Optional(Functio
 local function create_group_element(blocks, options, budget, how)
 	--: is(blocks, List(document.Block)); is(options, MarkdownElementsOptions); is(budget, ByteBudget); is(how, elements.LayoutManager)
 	--: returns(elements.Element)
-	local known = create_block_elements
-	return { discriminator = "group", layout_manager = how, children = known and known(blocks, options, budget) or {} }
+	local block_elements = create_block_elements
+	return { discriminator = "group", layout_manager = how, children = block_elements and block_elements(blocks, options, budget) or {} }
 end
 
 create_block_elements = function(blocks, o, budget)
-	local out, person = {}, o.user_preferences --: is(out, List(elements.Element))
+	local out, user_preferences = {}, o.user_preferences --: is(out, List(elements.Element))
 	local function words(text, marks, name, size, letters)
 		--: is(text, String); is(marks, List(document.Mark)); is(name, Optional(String)); is(size, Number); is(letters, Optional(String))
 		--: returns()
 		if not text:find("%S") then return end
-		local lettered, shown = person.find_text_style_in_font, take_text_within_budget(text, budget)
-		out[#out + 1] = { discriminator = "text", text = shown, style = letters and lettered and lettered(size, letters) or person.get_text_style(size), color = o.text_color, text_halo = o.text_halo, should_fill_width = o.should_fill_width,
+		local lettered, shown = user_preferences.find_text_style_in_font, take_text_within_budget(text, budget)
+		out[#out + 1] = { discriminator = "text", text = shown, style = letters and lettered and lettered(size, letters) or user_preferences.get_text_style(size), color = o.text_color, text_halo = o.text_halo, should_fill_width = o.should_fill_width,
 			highlighted_ranges = not letters and create_highlighted_ranges(marks, min(#text, #shown), name) or nil, highlight_colors = code_colors.get_syntax_colors(o.text_color) }
 	end
 	for _, block in ipairs(blocks) do
@@ -109,7 +109,7 @@ create_block_elements = function(blocks, o, budget)
 			for i, item in ipairs(block.items) do
 				if budget.remaining_bytes <= 0 then break end
 				local sign = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or block.is_numbered and (block.first_number + i - 1) .. "." or "•"
-				rows[i] = { discriminator = "group", layout_manager = how, children = { { discriminator = "text", text = sign, style = person.get_text_style(o.text_size_px), color = o.text_color, text_halo = o.text_halo, is_single_line = true }, create_group_element(item.blocks, o, budget, LIST_LAYOUT) } }
+				rows[i] = { discriminator = "group", layout_manager = how, children = { { discriminator = "text", text = sign, style = user_preferences.get_text_style(o.text_size_px), color = o.text_color, text_halo = o.text_halo, is_single_line = true }, create_group_element(item.blocks, o, budget, LIST_LAYOUT) } }
 			end
 			out[#out + 1] = { discriminator = "group", layout_manager = LIST_LAYOUT, children = rows }
 		elseif block.discriminator == "table" then
@@ -128,8 +128,8 @@ end
 function M.create_elements(markdown, options)
 	--: is(markdown, String); is(options, MarkdownElementsOptions)
 	--: returns(List(elements.Element))
-	local known = create_block_elements
-	return known and known(short_markdown.blocks(markdown), options, { remaining_bytes = options.most_bytes }) or {}
+	local block_elements = create_block_elements
+	return block_elements and block_elements(short_markdown.blocks(markdown), options, { remaining_bytes = options.most_bytes }) or {}
 end
 
 

@@ -134,8 +134,8 @@ local cached_waveform_drawings, MAX_CACHED_WAVEFORM_DRAWINGS = {}, 8 --: is(cach
 function M.get_waveform_draw_function(wave)
 	--: is(wave, Waveform)
 	--: returns(elements.DrawFunction)
-	for _, one in ipairs(cached_waveform_drawings) do
-		if one.wave == wave then return one.draw end
+	for _, cached_waveform_drawing in ipairs(cached_waveform_drawings) do
+		if cached_waveform_drawing.wave == wave then return cached_waveform_drawing.draw end
 	end
 	-- Returns the smallest and the largest sample for each pixel of the known part of a track. If there are more sections than pixels,
 	-- combines them. If there are fewer, interpolates.
@@ -381,9 +381,9 @@ local row_layouts_by_flexible_index = {} --: is(row_layouts_by_flexible_index, M
 -- Has the width of the second child, which isn't drawn.
 local WIDEST_TEXT_LAYOUT = { measure_intrinsic_widths = function(children) return children.get_child(2):measure_intrinsic_widths() end, place_children = function(children)
 	local _, width = children.get_child(2):measure_intrinsic_widths()
-	local w, h = children.get_child(1):measure(width, nil)
+	local w, height = children.get_child(1):measure(width, nil)
 	children.get_child(1):set_position(width - w, 0)
-	return width, h
+	return width, height
 end } --: is(WIDEST_TEXT_LAYOUT, elements.LayoutManager)
 
 local function create_toolbar_layout(width)
@@ -392,8 +392,8 @@ local function create_toolbar_layout(width)
 	return { measure_intrinsic_widths = function() return width, width end, place_children = function(children)
 		children.get_child(1):measure(width, TOOLBAR_HEIGHT_PX)
 		children.get_child(1):set_position(0, 0)
-		local _, h = children.get_child(2):measure(width - 12, TOOLBAR_HEIGHT_PX)
-		children.get_child(2):set_position(6, (TOOLBAR_HEIGHT_PX - h) / 2)
+		local _, height = children.get_child(2):measure(width - 12, TOOLBAR_HEIGHT_PX)
+		children.get_child(2):set_position(6, (TOOLBAR_HEIGHT_PX - height) / 2)
 		return width, TOOLBAR_HEIGHT_PX
 	end }
 end

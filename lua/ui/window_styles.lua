@@ -275,9 +275,9 @@ local function create_box_layout(rule, child_style_names, box_structure)
 	--: is(box_structure, BoxStructure)
 	--: returns(elements.LayoutManager)
 	local em, rtl, first, own, others = box_structure.em_px, box_structure.is_right_to_left, box_structure.has_background and 1 or 0, box_structure.intrinsic_widths, (box_structure.has_background and 1 or 0) + box_structure.overlay_count
-	local s = compute_box_metrics(rule, em, own)
-	local before, after, top, bottom, least_w, most_w, least_h, most_h = s.start_inset, s.end_inset, s.top_inset, s.bottom_inset, s.min_width, s.max_width, s.min_height, s.max_height
-	local left = rtl and after or before
+	local box_metrics = compute_box_metrics(rule, em, own)
+	local start_inset, end_inset, top, bottom, least_w, most_w, least_h, most_h = box_metrics.start_inset, box_metrics.end_inset, box_metrics.top_inset, box_metrics.bottom_inset, box_metrics.min_width, box_metrics.max_width, box_metrics.min_height, box_metrics.max_height
+	local left = rtl and end_inset or start_inset
 	-- A single child doesn't need a layout of its own.
 	local lay = rule.layout and #child_style_names > 0 and layout_styles.get_layout(rule.layout) or #child_style_names > 0 and layout_styles.DEFAULT_LAYOUT or nil
 
@@ -297,9 +297,9 @@ local function create_box_layout(rule, child_style_names, box_structure)
 				return a and a / em, bare / em
 			end,
 			measure_height = function(i, width)
-				local got, h = children.get_child(first + i):measure(width * em, nil)
+				local got, height = children.get_child(first + i):measure(width * em, nil)
 				owns[i] = got
-				return h / em
+				return height / em
 			end,
 			place_child = function(i, x, y, width, h)
 				local child = children.get_child(first + i)
@@ -310,7 +310,7 @@ local function create_box_layout(rule, child_style_names, box_structure)
 		return kids
 	end
 
-	local room = before + after
+	local room = start_inset + end_inset
 	local limits = { min_width = rule.min_width_rem and (least_w - room) / em, max_width = rule.max_width_rem and (most_w - room) / em }
 	--: is(limits, layout_interface.ContainerWidthLimits)
 	local arrangement = {
@@ -321,14 +321,14 @@ local function create_box_layout(rule, child_style_names, box_structure)
 					a, b = lay.compute_intrinsic_widths(kids_of(children, 0), limits)
 					a, b = a * em, b * em
 				elseif children.count > others then a, b = children.get_child(first + 1):measure_intrinsic_widths() end
-				a, b = a + before + after, b + before + after
+				a, b = a + start_inset + end_inset, b + start_inset + end_inset
 			end
 			a = max(least_w, min(most_w, a))
 			return a, max(a, min(most_w, b))
 		end,
 		place_children = function(children, room)
-			local w = max(least_w, min(most_w, room.width), before + after + (box_structure.reserved_width or 0))
-			local inside, height = max(0, w - before - after), max(least_h, min(most_h, room.height or 0))
+			local width = max(least_w, min(most_w, room.width), start_inset + end_inset + (box_structure.reserved_width or 0))
+			local inside, height = max(0, width - start_inset - end_inset), max(least_h, min(most_h, room.height or 0))
 			local inner, h = max(0, height - top - bottom), 0
 			if lay then
 				h = lay.place_children({ width = inside / em, height = not box_structure.should_keep_content_height and inner > 0 and inner / em or nil }, kids_of(children, inside)) * em
@@ -339,8 +339,8 @@ local function create_box_layout(rule, child_style_names, box_structure)
 				h = ch
 			end
 			height = max(least_h, min(most_h, max(height, h + top + bottom)), top + bottom)
-			place_decorations(children, w, height, box_structure)
-			return w, height
+			place_decorations(children, width, height, box_structure)
+			return width, height
 		end,
 	}
 	--: is(arrangement, elements.LayoutManager)
@@ -356,9 +356,9 @@ local function create_scrolling_box_layout(rule, scroll_bar_state, box_structure
 	--: is(options, ScrollingBoxOptions)
 	--: returns(elements.LayoutManager)
 	local first, own, sides, natural = box_structure.has_background and 1 or 0, box_structure.intrinsic_widths, options.has_side_padding, options.default_height
-	local s = compute_box_metrics(rule, box_structure.em_px, own)
-	local border, most_h = s.border_width, rule.max_height_rem and s.max_height or options.max_height or huge
-	local before, after = sides and s.start_inset or border, sides and s.end_inset or border
+	local box_metrics = compute_box_metrics(rule, box_structure.em_px, own)
+	local border, most_h = box_metrics.border_width, rule.max_height_rem and box_metrics.max_height or options.max_height or huge
+	local before, after = sides and box_metrics.start_inset or border, sides and box_metrics.end_inset or border
 	local arrangement = {
 		measure_intrinsic_widths = function(children)
 			local a, b = 0, 0
@@ -366,15 +366,15 @@ local function create_scrolling_box_layout(rule, scroll_bar_state, box_structure
 				a, b = children.get_child(first + 1):measure_intrinsic_widths()
 				a, b = a + before + after, b + before + after
 			end
-			a = max(s.min_width, min(s.max_width, a))
-			return a, max(a, min(s.max_width, b))
+			a = max(box_metrics.min_width, min(box_metrics.max_width, a))
+			return a, max(a, min(box_metrics.max_width, b))
 		end,
 		place_children = function(children, room)
-			local w, view, thumb = max(s.min_width, min(s.max_width, room.width), before + after), children.get_child(first + 1), children.get_child(first + 2)
-			if options.is_limited_to_available_width then w = min(w, room.width) end
+			local width, view, thumb = max(box_metrics.min_width, min(box_metrics.max_width, room.width), before + after), children.get_child(first + 1), children.get_child(first + 2)
+			if options.is_limited_to_available_width then width = min(width, room.width) end
 			local wanted = natural or room.height
-			local height = wanted and max(s.min_height, min(most_h, wanted)) or max(s.min_height, most_h)
-			local inside, below = max(0, w - before - after), options.bottom_scroll_bar_thumb and SCROLL_BAR_WIDTH_PX or 0
+			local height = wanted and max(box_metrics.min_height, min(most_h, wanted)) or max(box_metrics.min_height, most_h)
+			local inside, below = max(0, width - before - after), options.bottom_scroll_bar_thumb and SCROLL_BAR_WIDTH_PX or 0
 			local inner = max(0, height - 2 * border - below)
 			local limit, h = inner < huge and inner or nil, 0 --: is(limit, Optional(Number))
 			local function tries(with_bar)
@@ -395,19 +395,19 @@ local function create_scrolling_box_layout(rule, scroll_bar_state, box_structure
 					scrolls = true
 				end
 			end
-			if not wanted then height = max(s.min_height, h + 2 * border + below) end
+			if not wanted then height = max(box_metrics.min_height, h + 2 * border + below) end
 			view:set_position(box_structure.is_right_to_left and after + (scrolls and SCROLL_BAR_WIDTH_PX or 0) or before, border)
 			if scrolls then
 				thumb:measure(SCROLL_BAR_WIDTH_PX, height - 2 * border - below)
-				thumb:set_position(box_structure.is_right_to_left and border or w - border - SCROLL_BAR_WIDTH_PX, border)
+				thumb:set_position(box_structure.is_right_to_left and border or width - border - SCROLL_BAR_WIDTH_PX, border)
 			else thumb:set_position(0, -huge) end
 			if options.bottom_scroll_bar_thumb then
 				local across, seen = children.get_child(first + 3), scrolls and inside - SCROLL_BAR_WIDTH_PX or inside
 				across:measure(seen, SCROLL_BAR_WIDTH_PX)
-				across:set_position(box_structure.is_right_to_left and w - before - seen or before, height - border - SCROLL_BAR_WIDTH_PX)
+				across:set_position(box_structure.is_right_to_left and width - before - seen or before, height - border - SCROLL_BAR_WIDTH_PX)
 			end
-			place_decorations(children, w, height, box_structure)
-			return w, height
+			place_decorations(children, width, height, box_structure)
+			return width, height
 		end,
 	}
 	--: is(arrangement, elements.LayoutManager)
@@ -422,17 +422,17 @@ local function create_two_way_scrolling_box_layout(rule, box_structure, options,
 	--: is(options, ScrollingBoxOptions)
 	--: is(compute_content_size, Function({ Number, Number }, { Number, Number }))
 	--: returns(elements.LayoutManager)
-	local first, own, natural, s = box_structure.has_background and 1 or 0, box_structure.intrinsic_widths, options.default_height, compute_box_metrics(rule, box_structure.em_px, box_structure.intrinsic_widths)
-	local border, lies_over = s.border_width, options.horizontal_scrolling ~= nil and options.horizontal_scrolling.has_overlaid_scroll_bars == true
+	local first, own, natural, box_metrics = box_structure.has_background and 1 or 0, box_structure.intrinsic_widths, options.default_height, compute_box_metrics(rule, box_structure.em_px, box_structure.intrinsic_widths)
+	local border, lies_over = box_metrics.border_width, options.horizontal_scrolling ~= nil and options.horizontal_scrolling.has_overlaid_scroll_bars == true
 	local arrangement = {
 		measure_intrinsic_widths = function()
 			-- The width that a plane wants doesn't include its border.
-			local a = max(s.min_width, min(s.max_width, own and own[1] or 0))
-			return a, max(a, min(s.max_width, (own and own[2] or 0) + 2 * border))
+			local a = max(box_metrics.min_width, min(box_metrics.max_width, own and own[1] or 0))
+			return a, max(a, min(box_metrics.max_width, (own and own[2] or 0) + 2 * border))
 		end,
 		place_children = function(children, room)
-			local w, view, down, across = max(s.min_width, min(s.max_width, room.width), 2 * border), children.get_child(first + 1), children.get_child(first + 2), children.get_child(first + 3)
-			local height = max(s.min_height, min(s.max_height, natural or room.height or 0), 2 * border)
+			local w, view, down, across = max(box_metrics.min_width, min(box_metrics.max_width, room.width), 2 * border), children.get_child(first + 1), children.get_child(first + 2), children.get_child(first + 3)
+			local height = max(box_metrics.min_height, min(box_metrics.max_height, natural or room.height or 0), 2 * border)
 			local inside, inner = w - 2 * border, height - 2 * border
 			-- Each scroll bar takes up space, so one can make the other necessary.
 			local beside, below = 0, 0
@@ -498,23 +498,23 @@ local function create_picture_layout(rule, w, h, box_structure)
 	--: is(h, Number)
 	--: is(box_structure, BoxStructure)
 	--: returns(elements.LayoutManager)
-	local s, first = compute_box_metrics(rule, box_structure.em_px, nil), box_structure.has_background and 1 or 0
-	local across, down = s.start_inset + s.end_inset, s.top_inset + s.bottom_inset
+	local box_metrics, first = compute_box_metrics(rule, box_structure.em_px, nil), box_structure.has_background and 1 or 0
+	local across, down = box_metrics.start_inset + box_metrics.end_inset, box_metrics.top_inset + box_metrics.bottom_inset
 	local function fit(room)
 		--: is(room, Number)
 		--: returns(Number, Number)
-		return constrain_picture_size(w, h, max(0, s.min_width - across), max(0, min(s.max_width, room) - across), max(0, s.min_height - down), max(0, s.max_height - down))
+		return constrain_picture_size(w, h, max(0, box_metrics.min_width - across), max(0, min(box_metrics.max_width, room) - across), max(0, box_metrics.min_height - down), max(0, box_metrics.max_height - down))
 	end
 	local arrangement = {
 		measure_intrinsic_widths = function()
 			local width = fit(huge)
-			return max(s.min_width, across), width + across
+			return max(box_metrics.min_width, across), width + across
 		end,
 		place_children = function(children, room)
 			local width, height = fit(room.width)
 			local picture = children.get_child(first + 1)
 			picture:measure(width, height)
-			picture:set_position(box_structure.is_right_to_left and s.end_inset or s.start_inset, s.top_inset)
+			picture:set_position(box_structure.is_right_to_left and box_metrics.end_inset or box_metrics.start_inset, box_metrics.top_inset)
 			place_decorations(children, width + across, height + down, box_structure)
 			return width + across, height + down
 		end,
@@ -529,16 +529,16 @@ local function create_square_layout(rule, size, box_structure)
 	--: is(size, Number)
 	--: is(box_structure, BoxStructure)
 	--: returns(elements.LayoutManager)
-	local s, first = compute_box_metrics(rule, box_structure.em_px, nil), box_structure.has_background and 1 or 0
-	local w, h = max(s.min_width, min(s.max_width, size)), max(s.min_height, min(s.max_height, size))
+	local box_metrics, first = compute_box_metrics(rule, box_structure.em_px, nil), box_structure.has_background and 1 or 0
+	local width, height = max(box_metrics.min_width, min(box_metrics.max_width, size)), max(box_metrics.min_height, min(box_metrics.max_height, size))
 	local arrangement = {
-		measure_intrinsic_widths = function() return w, w end,
+		measure_intrinsic_widths = function() return width, width end,
 		place_children = function(children)
 			local mark = children.get_child(first + 1)
-			mark:measure(max(0, w - 2 * s.border_width), max(0, h - 2 * s.border_width))
-			mark:set_position(s.border_width, s.border_width)
-			place_decorations(children, w, h, box_structure)
-			return w, h
+			mark:measure(max(0, width - 2 * box_metrics.border_width), max(0, height - 2 * box_metrics.border_width))
+			mark:set_position(box_metrics.border_width, box_metrics.border_width)
+			place_decorations(children, width, height, box_structure)
+			return width, height
 		end,
 	}
 	--: is(arrangement, elements.LayoutManager)
@@ -552,27 +552,27 @@ local function create_main_area_layout(rule, box_structure)
 	--: is(rule, style_sheets.StyleRule)
 	--: is(box_structure, BoxStructure)
 	--: returns(elements.LayoutManager)
-	local s, first = compute_box_metrics(rule, box_structure.em_px, nil), box_structure.has_background and 1 or 0
-	local before, after = s.start_inset, s.end_inset
+	local box_metrics, first = compute_box_metrics(rule, box_structure.em_px, nil), box_structure.has_background and 1 or 0
+	local start_inset, end_inset = box_metrics.start_inset, box_metrics.end_inset
 	local arrangement = {
-		measure_intrinsic_widths = function() return SCROLL_BAR_WIDTH_PX + before + after, SCROLL_BAR_WIDTH_PX + before + after end,
+		measure_intrinsic_widths = function() return SCROLL_BAR_WIDTH_PX + start_inset + end_inset, SCROLL_BAR_WIDTH_PX + start_inset + end_inset end,
 		place_children = function(children, room)
 			local all, h = room.width - SCROLL_BAR_WIDTH_PX, room.height or 0
-			local w = max(s.min_width, min(s.max_width, all))
-			local view, bar, x = children.get_child(first + 1), children.get_child(first + 2), box_structure.is_right_to_left and SCROLL_BAR_WIDTH_PX + all - w or 0
-			view:measure(max(0, w - before - after), max(0, h - 2 * s.border_width))
+			local width = max(box_metrics.min_width, min(box_metrics.max_width, all))
+			local view, bar, x = children.get_child(first + 1), children.get_child(first + 2), box_structure.is_right_to_left and SCROLL_BAR_WIDTH_PX + all - width or 0
+			view:measure(max(0, width - start_inset - end_inset), max(0, h - 2 * box_metrics.border_width))
 			local content = view:get_content_height()
-			local height = max(s.min_height, content and content + 2 * s.border_width or h)
+			local height = max(box_metrics.min_height, content and content + 2 * box_metrics.border_width or h)
 			if first == 1 then
-				children.get_child(1):measure(w, height)
+				children.get_child(1):measure(width, height)
 				children.get_child(1):set_position(x, 0)
 			end
-			view:set_position(x + (box_structure.is_right_to_left and after or before), s.border_width)
+			view:set_position(x + (box_structure.is_right_to_left and end_inset or start_inset), box_metrics.border_width)
 			bar:measure(SCROLL_BAR_WIDTH_PX, h)
 			bar:set_position(box_structure.is_right_to_left and 0 or all, 0)
 			for i = children.count - box_structure.overlay_count + 1, children.count do
 				local over = children.get_child(i)
-				over:measure(w, height)
+				over:measure(width, height)
 				over:set_position(x, 0)
 			end
 			return room.width, h
@@ -603,7 +603,7 @@ local function create_color_stops(gradient_stops, text_color)
 	--: returns(paints.ColorStops)
 	local out = {}
 	--: is(out, paints.ColorStops)
-	for i, one in ipairs(gradient_stops) do out[i] = { one.offset, resolve_color(one.color, text_color) } end
+	for i, gradient_stop in ipairs(gradient_stops) do out[i] = { gradient_stop.offset, resolve_color(gradient_stop.color, text_color) } end
 	return out
 end
 
@@ -699,14 +699,14 @@ local function draw_background(display_list, rule, width, height, em_px, text_co
 	--: is(should_draw_outline, Boolean)
 	--: returns()
 	local round, border = (rule.corner_radius_rem or 0) * em_px, rule.border_color and 1 or 0
-	local fill, line, behind, shadows = rule.background_color and resolve_color(rule.background_color, text_color), rule.border_color and resolve_color(rule.border_color, text_color), rule.background_layers or {}, rule.shadows or {}
+	local fill, line, background_layers, shadows = rule.background_color and resolve_color(rule.background_color, text_color), rule.border_color and resolve_color(rule.border_color, text_color), rule.background_layers or {}, rule.shadows or {}
 	local under = fill ~= nil and is_opaque(fill) and (not line or is_opaque(line))
-	for _, one in ipairs(shadows) do
-		if not one.is_inset then draw_shadow(display_list, one, width, height, round, border, em_px, text_color, under) end
+	for _, shadow in ipairs(shadows) do
+		if not shadow.is_inset then draw_shadow(display_list, shadow, width, height, round, border, em_px, text_color, under) end
 	end
 	local inside = false
-	for _, one in ipairs(shadows) do inside = inside or one.is_inset == true end
-	if #behind == 0 and not inside then
+	for _, shadow in ipairs(shadows) do inside = inside or shadow.is_inset == true end
+	if #background_layers == 0 and not inside then
 		if fill or line then display_list:round_rect(0, 0, width, height, round, fill or 0, border, line or 0) end
 	else
 		local box = { x = 0, y = 0, width = width, height = height, corner_radius = round }
@@ -715,15 +715,15 @@ local function draw_background(display_list, rule, width, height, em_px, text_co
 		local base = line and is_opaque(line) and inset_shape(box, 0.5) or box
 		if fill then display_list:shape(base, fill) end
 		local function shade()
-			for _, one in ipairs(shadows) do
-				if one.is_inset then draw_shadow(display_list, one, width, height, round, border, em_px, text_color, false) end
+			for _, shadow in ipairs(shadows) do
+				if shadow.is_inset then draw_shadow(display_list, shadow, width, height, round, border, em_px, text_color, false) end
 			end
 		end
 		-- A nine-patch picture replaces the border, so the inner shadow is below it.
-		local last = behind[#behind]
+		local last = background_layers[#background_layers]
 		local framed = last ~= nil and style_sheets.is_nine_patch_layer(last)
-		for i, layer in ipairs(behind) do
-			if framed and i == #behind then shade() end
+		for i, layer in ipairs(background_layers) do
+			if framed and i == #background_layers then shade() end
 			draw_layer(display_list, layer, base, width, height, em_px, text_color, find_picture)
 		end
 		if not framed then shade() end
@@ -755,10 +755,10 @@ local OVERLAY_COUNT_SUFFIXES = { "", " 1", " 2" }
 local FILL_LAYOUT = {
 	measure_intrinsic_widths = function() return 0, 0 end,
 	place_children = function(children, room)
-		local w, h, child = room.width, room.height or 0, children.get_child(1)
-		child:measure(w, h)
+		local width, height, child = room.width, room.height or 0, children.get_child(1)
+		child:measure(width, height)
 		child:set_position(0, 0)
-		return w, h
+		return width, height
 	end,
 }
 --: is(FILL_LAYOUT, elements.LayoutManager)
@@ -781,9 +781,9 @@ end
 function M.new(options)
 	--: is(options, WindowStylerOptions)
 	--: returns(WindowStyler)
-	local person, state, rtl, pictures = options.user_preferences, options.interaction_state, options.user_preferences.is_right_to_left, options.find_picture or find_no_picture
+	local user_preferences, state, rtl, pictures = options.user_preferences, options.interaction_state, options.user_preferences.is_right_to_left, options.find_picture or find_no_picture
 	-- The unit of lengths in style sheets is the size of the user's text.
-	local em = person.em_px or person.get_text_style(16).size
+	local em = user_preferences.em_px or user_preferences.get_text_style(16).size
 	local dresses, inks, styles, halos = {}, {}, {}, {}
 	--: is(halos, Map(String, display_lists.Halo))
 	--: is(dresses, Map(style_sheets.StyleSheet, PreparedStyleSheet))
@@ -836,8 +836,8 @@ function M.new(options)
 		--: returns(text_layouts.TextStyle)
 		local align = inherited_style.text_align == "center" and "center" or (inherited_style.text_align == "end") == rtl and "left" or "right"
 		local name = inherited_style.font_size_rem .. " " .. inherited_style.font_weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
-		local lettered = person.find_text_style_in_font
-		local base = letters and lettered and lettered(inherited_style.font_size_rem * 16, letters) or person.get_text_style(inherited_style.font_size_rem * 16, inherited_style.font_weight)
+		local lettered = user_preferences.find_text_style_in_font
+		local base = letters and lettered and lettered(inherited_style.font_size_rem * 16, letters) or user_preferences.get_text_style(inherited_style.font_size_rem * 16, inherited_style.font_weight)
 		local known = styles[name]
 		if known and known.base == base then return known.style end
 		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, should_indent_wrapped_lines = hangs }
@@ -914,10 +914,10 @@ function M.new(options)
 			--: returns(style_sheets.StyleRule)
 			local mask, may = args[1] or 0, args[2] or 0
 			if may > 0 then
-				for i, c in ipairs(conditions) do
-					local when = c.conditional_style
-					if is_bit_set(may, i) and (not when.is_hovered or status.is_hovered) and (not when.is_pressed or status.is_pressed)
-						and (not when.is_focused or status.is_focused and (always or status.is_focused_by_keyboard)) then
+				for i, condition in ipairs(conditions) do
+					local conditional_style = condition.conditional_style
+					if is_bit_set(may, i) and (not conditional_style.is_hovered or status.is_hovered) and (not conditional_style.is_pressed or status.is_pressed)
+						and (not conditional_style.is_focused or status.is_focused and (always or status.is_focused_by_keyboard)) then
 						mask = mask + 2 ^ (i - 1)
 					end
 				end
@@ -975,13 +975,13 @@ function M.new(options)
 		--: is(style_context, StyleContext)
 		--: is(pointer, Boolean)
 		--: returns(Boolean)
-		if conditional_style.page_width_below_rem and not state:is_narrower_than(conditional_style.page_width_below_rem * em) or conditional_style.page_width_from_rem and state:is_narrower_than(conditional_style.page_width_from_rem * em) or conditional_style.prefers_dark_colors and not person.prefers_dark_colors
-			or conditional_style.prefers_reduced_motion and not person.prefers_reduced_motion or conditional_style.has_no_hover and not person.has_no_hover then return false end
+		if conditional_style.page_width_below_rem and not state:is_narrower_than(conditional_style.page_width_below_rem * em) or conditional_style.page_width_from_rem and state:is_narrower_than(conditional_style.page_width_from_rem * em) or conditional_style.prefers_dark_colors and not user_preferences.prefers_dark_colors
+			or conditional_style.prefers_reduced_motion and not user_preferences.prefers_reduced_motion or conditional_style.has_no_hover and not user_preferences.has_no_hover then return false end
 		if not conditional_style.ancestor_style_name then return does_context_meet_condition(conditional_style, style_context, pointer) end
-		local above, met = style_context.parent_context, false
-		while above and not met do
-			met = (above.style_name == conditional_style.ancestor_style_name or above.element_kind == conditional_style.ancestor_style_name) and does_context_meet_condition(conditional_style, above, pointer)
-			above = above.parent_context
+		local parent_context, met = style_context.parent_context, false
+		while parent_context and not met do
+			met = (parent_context.style_name == conditional_style.ancestor_style_name or parent_context.element_kind == conditional_style.ancestor_style_name) and does_context_meet_condition(conditional_style, parent_context, pointer)
+			parent_context = parent_context.parent_context
 		end
 		return met
 	end
@@ -992,9 +992,9 @@ function M.new(options)
 		--: is(style_context, StyleContext)
 		--: returns(Number, Number)
 		local mask, may = 0, 0
-		for i, c in ipairs(element_style.conditional_rule.conditions) do
-			if is_condition_met(c.conditional_style, style_context, not c.is_resolved_when_drawn) then
-				if c.is_resolved_when_drawn then may = may + 2 ^ (i - 1) else mask = mask + 2 ^ (i - 1) end
+		for i, condition in ipairs(element_style.conditional_rule.conditions) do
+			if is_condition_met(condition.conditional_style, style_context, not condition.is_resolved_when_drawn) then
+				if condition.is_resolved_when_drawn then may = may + 2 ^ (i - 1) else mask = mask + 2 ^ (i - 1) end
 			end
 		end
 		return mask, may
@@ -1084,15 +1084,15 @@ function M.new(options)
 		--: is(d, ScrollingBoxOptions)
 		--: returns(elements.Element)
 		local now, own, ring = resolve_rule(element_style.conditional_rule, mask, em), d.intrinsic_widths, d.is_focusable == true
-		local rule, bar, both = now.rule, d.scroll_bar_state, d.horizontal_scrolling
+		local rule, bar, horizontal_scrolling = now.rule, d.scroll_bar_state, d.horizontal_scrolling
 		-- The layout reads the scroll bar and the content size, so each combination needs its own.
 		local arranged = get_cached_layout(now, NO_STYLE_NAMES, (own and table.concat(own, " ") or "") .. (d.bottom_scroll_bar_thumb and " below" or "") .. (OVERLAY_COUNT_SUFFIXES[count_overlays(element_style, ring, false) + 1] or ""), bar, function()
 			local shape = { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, ring, false), is_vertically_centered = false, intrinsic_widths = own }
 			--: is(shape, BoxStructure)
-			if both then return create_two_way_scrolling_box_layout(rule, shape, d, both.compute_content_size) end
+			if horizontal_scrolling then return create_two_way_scrolling_box_layout(rule, shape, d, horizontal_scrolling.compute_content_size) end
 			return create_scrolling_box_layout(rule, bar, shape, d)
-		end, both and both.compute_content_size)
-		local children = { d.scrolling_view, d.scroll_bar_thumb, both and both.scroll_bar_thumb or d.bottom_scroll_bar_thumb }
+		end, horizontal_scrolling and horizontal_scrolling.compute_content_size)
+		local children = { d.scrolling_view, d.scroll_bar_thumb, horizontal_scrolling and horizontal_scrolling.scroll_bar_thumb or d.bottom_scroll_bar_thumb }
 		--: is(children, List(elements.Element))
 		add_decorations(element_style, mask, may, inherited_style, ring, children, false)
 		children[#children + 1] = d.popup_element
@@ -1120,9 +1120,9 @@ function M.new(options)
 		local round, children = (now.rule.corner_radius_rem or 0) * em, { { discriminator = "drawing", width = 0, height = 0, draw = d.draw_picture, draw_arguments = SHARP } }
 		--: is(children, List(elements.Element))
 		if round > 0 then
-			local s = compute_box_metrics(now.rule, em, nil)
-			local left, right = max(0, round - (rtl and s.end_inset or s.start_inset)), max(0, round - (rtl and s.start_inset or s.end_inset))
-			local top, bottom = max(0, round - s.top_inset), max(0, round - s.bottom_inset)
+			local box_metrics = compute_box_metrics(now.rule, em, nil)
+			local left, right = max(0, round - (rtl and box_metrics.end_inset or box_metrics.start_inset)), max(0, round - (rtl and box_metrics.start_inset or box_metrics.end_inset))
+			local top, bottom = max(0, round - box_metrics.top_inset), max(0, round - box_metrics.bottom_inset)
 			children[1] = { discriminator = "drawing", width = 0, height = 0, draw = d.draw_picture, draw_arguments = { left, top, right, top, right, bottom, left, bottom } }
 		end
 		add_decorations(element_style, mask, may, inherited_style, false, children, false)
@@ -1146,10 +1146,10 @@ function M.new(options)
 		local children = { drawing }
 		--: is(children, List(elements.Element))
 		add_decorations(element_style, mask, may, inherited_style, false, children, false)
-		local s = compute_box_metrics(now.rule, em, nil)
+		local box_metrics = compute_box_metrics(now.rule, em, nil)
 		return { discriminator = "group", layout_manager = arranged, children = children, is_hover_tracked = element_style.is_hover_tracked, effects = now.group_effects,
 			-- Never make it narrower.
-			min_width_px = max(s.min_width, min(s.max_width, size)) }
+			min_width_px = max(box_metrics.min_width, min(box_metrics.max_width, size)) }
 	end
 
 	-- Returns the layout for the main area of a page. Its children are the background if there is one, the view, its scroll bar, and the

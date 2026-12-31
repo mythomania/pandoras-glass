@@ -84,7 +84,7 @@ end
 function Search:open(name, searched, mode)
 	--: is(name, String); is(searched, SearchableContent); is(mode, text_fields.SearchMode)
 	--: returns()
-	local before, was, field, editing = self.searchable_content, self.mode, get_search_field(self), searched.editable_content
+	local before, previous_mode, field, editing = self.searchable_content, self.mode, get_search_field(self), searched.editable_content
 	local wanted = editing and mode or "find" --: is(wanted, text_fields.SearchMode)
 	self.content_name, self.mode, self.replacement_message = name, wanted, ""
 	if before ~= searched then
@@ -101,7 +101,7 @@ function Search:open(name, searched, mode)
 		line:request_focus()
 		return
 	end
-	local is_new = before ~= searched or was == "line"
+	local is_new = before ~= searched or previous_mode == "line"
 	if editing and is_new then editing.start_at_caret() end
 	-- If the user has selected something other than a match that the search went to, search for that.
 	local selected = editing and (is_new or searched.get_state().current_match_index == nil) and editing.get_selected_text() or nil
@@ -128,13 +128,13 @@ end
 local function format_status(state)
 	--: is(state, SearchState)
 	--: returns(String)
-	local count, at = state.match_count, state.current_match_index
+	local count, current_match_index = state.match_count, state.current_match_index
 	local wrong = state.error_message
 	if wrong then return wrong end
 	if count == 0 then return state.is_complete and "No results" or "Searching…" end
 	local all = ("%d"):format(count) .. (state.is_complete and "" or "+")
-	if not at then return all .. " found" end
-	return ("%d of "):format(at) .. all .. (state.current_match_text ~= "" and ": " .. state.current_match_text or "")
+	if not current_match_index then return all .. " found" end
+	return ("%d of "):format(current_match_index) .. all .. (state.current_match_text ~= "" and ": " .. state.current_match_text or "")
 end
 
 local function create_line_bar(self, editing, own)

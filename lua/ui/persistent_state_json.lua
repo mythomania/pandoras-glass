@@ -70,7 +70,7 @@ local function is_there(edit)
 		--: returns(Boolean)
 		return not text_source or text_source.read_text_range(text_source.bytes - 1, text_source.bytes) ~= nil
 	end
-	for _, part in ipairs(edit.replacements) do if not can(part.removed_held) or not can(part.inserted_held) then return false end end
+	for _, replacement in ipairs(edit.replacements) do if not can(replacement.removed_held) or not can(replacement.inserted_held) then return false end end
 	return true
 end
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
@@ -95,10 +95,10 @@ local function write_edits(all, text_sources)
 		local edit = all[i]
 		if not edit then break end
 		local parts = {} --: is(parts, List(Json))
-		for _, part in ipairs(edit.replacements) do
-			parts[#parts + 1] = part.pos
-			parts[#parts + 1] = written(part.removed, part.removed_held)
-			parts[#parts + 1] = written(part.inserted, part.inserted_held)
+		for _, replacement in ipairs(edit.replacements) do
+			parts[#parts + 1] = replacement.pos
+			parts[#parts + 1] = written(replacement.removed, replacement.removed_held)
+			parts[#parts + 1] = written(replacement.inserted, replacement.inserted_held)
 		end
 		out[#out + 1] = list({ edit.edit_category, edit.edited_at_ms, list(parts), write_selections(edit.selections_before), write_selections(edit.selections_after) })
 	end

@@ -25,7 +25,7 @@ function M.new(text_field, timer_queue)
 	--: is(text_field, text_fields.Field); is(timer_queue, timer_queues.TimerQueue)
 	--: returns(search_bars.SearchableContent)
 	local options = { case = false, word = false, pattern = false } --: is(options, Map(String, Boolean))
-	local on, sought, start = text_field.edited_text, "", 0
+	local edited_text, sought, start = text_field.edited_text, "", 0
 	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(piece_tree.PieceTree)); is(all, List(regular_expression.Match))
 	local with, wrong, timer, goes = nil, nil, nil, false --: is(with, Optional(find_and_replace.Matching)); is(wrong, Optional(String)); is(timer, Optional(timer_queues.Timer))
 
@@ -47,10 +47,10 @@ function M.new(text_field, timer_queue)
 
 	local function current()
 		--: returns(Optional(Number))
-		local from, to = on:selection()
+		local from, to = edited_text:selection()
 		local index = index_from(from)
 		local match = all[index]
-		return match and match.start_byte == from and match.end_byte == to and #on.selected == 1 and index or nil
+		return match and match.start_byte == from and match.end_byte == to and #edited_text.selected == 1 and index or nil
 	end
 
 	local function choose(index)
@@ -58,7 +58,7 @@ function M.new(text_field, timer_queue)
 		--: returns()
 		local match = all[index]
 		if not match then return end
-		on:select(match.start_byte, match.end_byte)
+		edited_text:select(match.start_byte, match.end_byte)
 		text_field:reveal_caret()
 	end
 
@@ -77,14 +77,14 @@ function M.new(text_field, timer_queue)
 
 	local function begin()
 		stop()
-		all, has_more, is_done, content = {}, false, true, on.content
+		all, has_more, is_done, content = {}, false, true, edited_text.content
 		local own = with
 		if not own then return end
 		local step = nil --: is(step, Optional(find_and_replace.Step))
 		is_done = false
 		local function go_on()
 			timer = nil
-			local mine = step or own.start_search(on:text(), MAX_MATCH_COUNT)
+			local mine = step or own.start_search(edited_text:text(), MAX_MATCH_COUNT)
 			step = mine
 			local matches, more = mine()
 			if not matches then
@@ -104,7 +104,7 @@ function M.new(text_field, timer_queue)
 				timer = timer_queue:schedule_after(0, later)
 			end
 		end
-		if on:length() > LONG_TEXT_BYTES then timer = timer_queue:schedule_after(TYPING_PAUSE_MS, later) return end
+		if edited_text:length() > LONG_TEXT_BYTES then timer = timer_queue:schedule_after(TYPING_PAUSE_MS, later) return end
 		go_on()
 		if not is_done then
 			stop()
@@ -112,7 +112,7 @@ function M.new(text_field, timer_queue)
 		end
 	end
 
-	local function up_to_date() if content ~= on.content then begin() end end
+	local function up_to_date() if content ~= edited_text.content then begin() end end
 
 	local function search_for(text)
 		--: is(text, String)
@@ -148,8 +148,8 @@ function M.new(text_field, timer_queue)
 	local function find(text)
 		--: is(text, String)
 		--: returns()
-		local worn = text_field.styled_editor
-		if worn then worn.editor.search_match_provider = text ~= "" and mark or nil end
+		local styled_editor = text_field.styled_editor
+		if styled_editor then styled_editor.editor.search_match_provider = text ~= "" and mark or nil end
 		if text ~= sought then goes = text ~= "" end
 		search_for(text)
 		arrive()
@@ -171,7 +171,7 @@ function M.new(text_field, timer_queue)
 		--: returns()
 		up_to_date()
 		if #all == 0 then return end
-		local from, to = on:selection()
+		local from, to = edited_text:selection()
 		local at = current()
 		local next_ = 0
 		if at then next_ = at + by
@@ -198,10 +198,10 @@ function M.new(text_field, timer_queue)
 		up_to_date()
 		local at = current()
 		local match, matcher = all[at or 0], with
-		if not on.can_change or not matcher then return end
+		if not edited_text.can_change or not matcher then return end
 		if not match then return go(1) end
-		local new = matcher.replaced(on:text(), match, by)
-		on:change({ { pos = match.start_byte, removed = on:get_text_range(match.start_byte, match.end_byte), inserted = new } }, "replace", { { anchor = match.start_byte + #new, caret = match.start_byte + #new } })
+		local new = matcher.replaced(edited_text:text(), match, by)
+		edited_text:change({ { pos = match.start_byte, removed = edited_text:get_text_range(match.start_byte, match.end_byte), inserted = new } }, "replace", { { anchor = match.start_byte + #new, caret = match.start_byte + #new } })
 		text_field:record_change()
 		go(1)
 	end
@@ -211,8 +211,8 @@ function M.new(text_field, timer_queue)
 		--: returns(Number)
 		up_to_date()
 		local matcher, first, last = with, all[1], all[#all]
-		if not on.can_change or not matcher or not is_done or not first or not last then return 0 end
-		local text, parts, caret, moved = on:text(), {}, on.caret, 0 --: is(parts, List(text_edit.TextReplacement))
+		if not edited_text.can_change or not matcher or not is_done or not first or not last then return 0 end
+		local text, parts, caret, moved = edited_text:text(), {}, edited_text.caret, 0 --: is(parts, List(text_edit.TextReplacement))
 		for i, match in ipairs(all) do
 			local new = matcher.replaced(text, match, by)
 			parts[i] = { pos = match.start_byte, removed = text:sub(match.start_byte + 1, match.end_byte), inserted = new }
@@ -229,14 +229,14 @@ function M.new(text_field, timer_queue)
 			end
 			parts = { { pos = first.start_byte, removed = text:sub(first.start_byte + 1, last.end_byte), inserted = table.concat(out) } }
 		end
-		on:change(parts, "replace", { { anchor = max(0, caret + moved), caret = max(0, caret + moved) } })
+		edited_text:change(parts, "replace", { { anchor = max(0, caret + moved), caret = max(0, caret + moved) } })
 		text_field:record_change()
 		return count
 	end
 
 	local function count_lines()
 		--: returns(Number)
-		return (piece_tree.measured(on.content, piece_tree.lines)[1] or 0) + 1
+		return (piece_tree.measured(edited_text.content, piece_tree.lines)[1] or 0) + 1
 	end
 
 	-- text: line and column, both counted from 1, such as "12" or "12:5". The column is in characters.
@@ -246,16 +246,16 @@ function M.new(text_field, timer_queue)
 		local line, column = text:match("^%s*(%d+)%s*[:,]?%s*(%d*)")
 		local number = tonumber(line)
 		if not number then return false end
-		local now = on.content
+		local now = edited_text.content
 		number = max(1, min(number, count_lines()))
-		local at, stop = piece_tree.line_start(now, number), piece_tree.line_start(now, number + 1)
-		local inside = piece_tree.get_text_range(now, at, min(stop, at + 1000000)):gsub("[\r\n]+$", "")
+		local line_start, stop = piece_tree.line_start(now, number), piece_tree.line_start(now, number + 1)
+		local inside = piece_tree.get_text_range(now, line_start, min(stop, line_start + 1000000)):gsub("[\r\n]+$", "")
 		local left = (tonumber(column) or 1) - 1
 		for letter in inside:gmatch("[^\128-\191][\128-\191]*") do
 			if left <= 0 then break end
-			at, left = at + #letter, left - 1
+			line_start, left = line_start + #letter, left - 1
 		end
-		on:select(at, at)
+		edited_text:select(line_start, line_start)
 		text_field:reveal_caret()
 		return true
 	end
@@ -263,9 +263,9 @@ function M.new(text_field, timer_queue)
 	-- Returns a function that restores the current position.
 	local function leaves()
 		--: returns(Function({}, {}))
-		local anchor, caret = on.anchor, on.caret
+		local anchor, caret = edited_text.anchor, edited_text.caret
 		return function()
-			if on.content.bytes >= max(anchor, caret) and text_field:select(anchor, caret) then
+			if edited_text.content.bytes >= max(anchor, caret) and text_field:select(anchor, caret) then
 				text_field:reveal_caret()
 			end
 		end
@@ -274,13 +274,13 @@ function M.new(text_field, timer_queue)
 	-- Returns the selected text if it's suitable for a search.
 	local function selected()
 		--: returns(Optional(String))
-		local from, to = on:selection()
+		local from, to = edited_text:selection()
 		if to == from or to - from > 200 then return nil end
-		local text = on:get_text_range(from, to)
+		local text = edited_text:get_text_range(from, to)
 		return not text:find("[\r\n]") and text or nil
 	end
 
-	local editing = { is_option_enabled = options, set_option = check, start_at_caret = function() start = (on:selection()) end, create_caret_restorer = leaves, get_selected_text = selected, can_replace = function() return text_field:is_editable() end, replace_current_match = replace,
+	local editing = { is_option_enabled = options, set_option = check, start_at_caret = function() start = (edited_text:selection()) end, create_caret_restorer = leaves, get_selected_text = selected, can_replace = function() return text_field:is_editable() end, replace_current_match = replace,
 		replace_all = replace_all, go_to_line = go_to_line, count_lines = count_lines }  --: is(editing, search_bars.EditableContent)
 	local searchable_content = { set_search_text = find, move_by_matches = go, get_state = state, editable_content = editing } --: is(searchable_content, search_bars.SearchableContent)
 	return searchable_content

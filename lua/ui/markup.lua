@@ -203,18 +203,18 @@ local function create_menu_element(writer, menu_items, accessible_name, menu_id,
 	--: is(html_nodes, List(HtmlNode))
 	for _, item in ipairs(menu_items) do
 		if item.has_separator_above then html_nodes[#html_nodes + 1] = create_element("li", { { "role", "separator" } }, {}) end
-		local all, more, opens, inner = create_attribute_list():add("class", format_class_names(nil, item.state_names)):add("role", item.checked_state and "menuitemcheckbox" or "menuitem"):add("type", "button"), item.list_submenu_items, item.opened_dialog_key, menu_id .. "//" .. encode_key(item.key)
+		local all, submenu_items, opens, inner = create_attribute_list():add("class", format_class_names(nil, item.state_names)):add("role", item.checked_state and "menuitemcheckbox" or "menuitem"):add("type", "button"), item.list_submenu_items, item.opened_dialog_key, menu_id .. "//" .. encode_key(item.key)
 		if item.checked_state then all:add("aria-checked", item.checked_state) end
 		if item.is_disabled then all:add("aria-disabled", "true")
-		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
+		elseif submenu_items then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
 		elseif opens then all:add("command", "show-modal"):add("commandfor", format_dialog_id(writer.options, opens))
 		else all:add("popovertarget", outermost_menu_id):add("popovertargetaction", "hide") end
 		-- The first item gets the focus when the menu opens, as in a window.
 		all:add_if("autofocus", first)
 		first = false
-		local children = { create_element("button", all.list, create_button_content(writer, item.text, nil, (more or item.checked_state) ~= nil), { discriminator = "item", item = item }) }
+		local children = { create_element("button", all.list, create_button_content(writer, item.text, nil, (submenu_items or item.checked_state) ~= nil), { discriminator = "item", item = item }) }
 		--: is(children, List(HtmlNode))
-		if more and not item.is_disabled then children[2] = create_menu_element(writer, more(), item.text, inner, outermost_menu_id) end
+		if submenu_items and not item.is_disabled then children[2] = create_menu_element(writer, submenu_items(), item.text, inner, outermost_menu_id) end
 		html_nodes[#html_nodes + 1] = create_element("li", { { "role", "none" } }, children)
 	end
 	return create_element("menu", { { "id", menu_id }, { "role", "menu" }, { "aria-label", accessible_name }, { "popover", "" } }, html_nodes)
@@ -350,9 +350,9 @@ local function create_row_element(writer, table_element, row_key, row_index)
 	-- Tab moves to the active row, and not to each link in all rows.
 	writer.is_in_list = list ~= nil
 	for i, cell in ipairs(table_element.create_row_cells(row_key, writer.options.is_unseen or false)) do
-		local inside = cell.page_element
+		local page_element = cell.page_element
 		writer.id_prefix = own .. "/" .. encode_key(cell.style_rule.name or "") .. "/"
-		cells[i] = create_element("td", create_attribute_list():add("class", format_class_names(cell.style_rule, cell.state_names)).list, inside and writer.create_nodes(writer, inside) or { create_text_node(cell.text or "") })
+		cells[i] = create_element("td", create_attribute_list():add("class", format_class_names(cell.style_rule, cell.state_names)).list, page_element and writer.create_nodes(writer, page_element) or { create_text_node(cell.text or "") })
 	end
 	writer.id_prefix, writer.is_in_list = before, false
 	local all = create_attribute_list():add("id", own):add("class", format_class_names(table_element.row_style_rule, states and states(row_key))):add("aria-rowindex", ("%d"):format(row_index + 1)):add("draggable", table_element.is_row_draggable and "true" or nil)
@@ -376,8 +376,8 @@ local function create_table_nodes(writer, table_element)
 	--: is(heads, List(HtmlNode))
 	--: is(rows, List(HtmlNode))
 	for i, column in ipairs(table_element.columns) do heads[i] = create_element("th", { { "scope", "col" } }, { create_text_node(column.name) }) end
-	local own, reached, from, to = writer.id_prefix .. encode_key(table_element.key), false, writer.options.get_visible_rows(table_element)
-	for i = from, math.min(count, to) do
+	local own, reached, visible_rows, to = writer.id_prefix .. encode_key(table_element.key), false, writer.options.get_visible_rows(table_element)
+	for i = visible_rows, math.min(count, to) do
 		local id = table_element.item_source.find_key_at(i)
 		if id then
 			rows[#rows + 1] = create_row_element(writer, table_element, id, i)
@@ -459,9 +459,9 @@ local function create_nodes_from_page_element(writer, page_element)
 	--: is(from, ElementOrigin)
 	if page_element.discriminator == "heading" then return { create_element("h1", all.list, { create_text_node(page_element.text) }, from) }
 	elseif page_element.discriminator == "text" then
-		local done = page_element.progress
-		if done then
-			all:add("role", "progressbar"):add("aria-label", page_element.accessible_name):add("aria-valuenow", ("%d"):format(math.floor(done * 100))):add("aria-valuetext", page_element.text)
+		local progress = page_element.progress
+		if progress then
+			all:add("role", "progressbar"):add("aria-label", page_element.accessible_name):add("aria-valuenow", ("%d"):format(math.floor(progress * 100))):add("aria-valuetext", page_element.text)
 		else all:add("role", page_element.live_region_politeness) end
 		return { create_element(page_element.font_family == "fixed" and "pre" or "p", all.list, { create_text_node(page_element.text) }, from) }
 	elseif page_element.discriminator == "picture" then return { create_picture_element(writer, page_element.picture_name, all, page_element.alternative_text, from) }
@@ -563,18 +563,18 @@ function M.create_body_nodes(page, options)
 	--: is(page, page_description.Page)
 	--: is(options, MarkupOptions)
 	--: returns(List(HtmlNode))
-	local on, before = create_writer(page, options, ""), options.id_prefix or ""
+	local writer, before = create_writer(page, options, ""), options.id_prefix or ""
 	-- An HTML document can only have one <main>.
-	local html_nodes = { create_element("header", {}, create_child_nodes(on, page.header_elements, before)), create_element(before == "" and "main" or "section", {}, create_child_nodes(on, { page.main_element }, before .. "main:")) }
+	local html_nodes = { create_element("header", {}, create_child_nodes(writer, page.header_elements, before)), create_element(before == "" and "main" or "section", {}, create_child_nodes(writer, { page.main_element }, before .. "main:")) }
 	--: is(html_nodes, List(HtmlNode))
 	local side = page_description.get_sidebar(page)
-	if side then html_nodes[#html_nodes + 1] = create_element("aside", {}, create_child_nodes(on, { side }, before .. "side:")) end
+	if side then html_nodes[#html_nodes + 1] = create_element("aside", {}, create_child_nodes(writer, { side }, before .. "side:")) end
 	for _, dialog in ipairs(page.dialogs or {}) do
 		html_nodes[#html_nodes + 1] = create_element("dialog", create_attribute_list():add("id", format_dialog_id(options, dialog.key)):add("class", format_class_names(dialog.style_rule, dialog.state_names)):add("aria-label", dialog.accessible_name):add_if("open", dialog.is_open).list,
-			create_child_nodes(on, dialog.children, format_dialog_id(options, dialog.key) .. "/"), { discriminator = "dialog", dialog = dialog })
+			create_child_nodes(writer, dialog.children, format_dialog_id(options, dialog.key) .. "/"), { discriminator = "dialog", dialog = dialog })
 	end
-	local asks = on.focused_attributes
-	if asks then asks:add("autofocus", "") end
+	local focused_attributes = writer.focused_attributes
+	if focused_attributes then focused_attributes:add("autofocus", "") end
 	return html_nodes
 end
 

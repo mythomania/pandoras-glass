@@ -331,8 +331,8 @@ function PlaneView:scroll_by(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
-	local before = self.pending_scroll
-	local moved = { x = x + (before and before.x or 0), y = y + (before and before.y or 0) }
+	local pending_scroll = self.pending_scroll
+	local moved = { x = x + (pending_scroll and pending_scroll.x or 0), y = y + (pending_scroll and pending_scroll.y or 0) }
 	--: is(moved, Point)
 	self.pending_scroll = moved
 	self.changes:record_change("wanted")
@@ -420,9 +420,9 @@ end
 function PlaneView:set_selected_area(area)
 	--: is(area, PlaneArea)
 	--: returns()
-	local giving = self.area_selection
-	if not giving then return end
-	giving.area, giving.drag_start = area, nil
+	local area_selection = self.area_selection
+	if not area_selection then return end
+	area_selection.area, area_selection.drag_start = area, nil
 	self.changes:record_change("area")
 end
 
@@ -430,18 +430,18 @@ local function finish_area_selection(self, area)
 	--: is(self, PlaneView)
 	--: is(area, Optional(PlaneArea))
 	--: returns()
-	local giving = self.area_selection
+	local area_selection = self.area_selection
 	self.area_selection = nil
 	self.changes:record_change("area")
 	self.changes:record_change("asks")
-	if giving then giving.on_finished(area) end
+	if area_selection then area_selection.on_finished(area) end
 end
 
 -- Finishes the selection, like Enter.
 function PlaneView:accept_area_selection()
 	--: returns()
-	local giving = self.area_selection
-	if giving and giving.area then finish_area_selection(self, giving.area) end
+	local area_selection = self.area_selection
+	if area_selection and area_selection.area then finish_area_selection(self, area_selection.area) end
 end
 
 -- Ends the selection without an area, like Escape.
@@ -470,14 +470,14 @@ end
 -- Restores the area at the start of the drag. Must be called when the system cancels a drag.
 function PlaneView:cancel_drag()
 	--: returns()
-	local hand = self.tool
-	if hand and self.is_tool_active then
+	local tool = self.tool
+	if tool and self.is_tool_active then
 		self.is_tool_active = false
-		hand.cancel_stroke()
+		tool.cancel_stroke()
 	end
-	local giving = self.area_selection
-	if not giving or not giving.drag_start then return end
-	giving.area, giving.drag_start = giving.area_at_drag_start, nil
+	local area_selection = self.area_selection
+	if not area_selection or not area_selection.drag_start then return end
+	area_selection.area, area_selection.drag_start = area_selection.area_at_drag_start, nil
 	self.changes:record_change("area")
 end
 
@@ -491,10 +491,10 @@ end
 function PlaneView:get_visible_selected_area()
 	--: returns(Optional(PlaneArea))
 	self.changes:read("area")
-	local giving = self.area_selection
-	if not giving then return nil end
-	local corner = giving.first_corner
-	if not corner then return giving.area end
+	local area_selection = self.area_selection
+	if not area_selection then return nil end
+	local corner = area_selection.first_corner
+	if not corner then return area_selection.area end
 	self.changes:read("")
 	local size = max(1, floor(CORNER_MARKER_SIZE_PX / (self.displayed_scale or 1) + 0.5))
 	local out = { x = corner.x - floor(size / 2), y = corner.y - floor(size / 2), width = size, height = size }
@@ -521,9 +521,9 @@ local function area_from_corners(self, a, b)
 	--: is(b, Point)
 	--: returns(Optional(PlaneArea))
 	local tiny = MIN_AREA_SIZE_PX / (self.displayed_scale or 1)
-	local w, h = max(a.x, b.x) - min(a.x, b.x), max(a.y, b.y) - min(a.y, b.y)
-	if w < tiny and h < tiny then return nil end
-	local out = { x = min(a.x, b.x, self.content_width - 1), y = min(a.y, b.y, self.content_height - 1), width = max(1, w), height = max(1, h) }
+	local width, height = max(a.x, b.x) - min(a.x, b.x), max(a.y, b.y) - min(a.y, b.y)
+	if width < tiny and height < tiny then return nil end
+	local out = { x = min(a.x, b.x, self.content_width - 1), y = min(a.y, b.y, self.content_height - 1), width = max(1, width), height = max(1, height) }
 	--: is(out, PlaneArea)
 	return out
 end
@@ -593,25 +593,25 @@ local function handle_area_drag(self, area_selection, drag_event)
 	if drag_event.is_start then
 		-- An area with only its first corner can't be grabbed.
 		local area = not area_selection.first_corner and area_selection.area or nil
-		local near, each = drag_event.device == "touch" and TOUCH_GRIP_DISTANCE_PX or GRIP_DISTANCE_PX, area_selection.on_area_changed
+		local near, on_area_changed = drag_event.device == "touch" and TOUCH_GRIP_DISTANCE_PX or GRIP_DISTANCE_PX, area_selection.on_area_changed
 		area_selection.drag_start, area_selection.area_at_drag_start = at, area
-		if each then area_selection.gripped_edges = find_edge_grip(self, area_selection, at, near) else area_selection.gripped_edges = area and find_grip(self, area, at, near) end
+		if on_area_changed then area_selection.gripped_edges = find_edge_grip(self, area_selection, at, near) else area_selection.gripped_edges = area and find_grip(self, area, at, near) end
 		-- The press was beside an existing area.
-		if not area_selection.gripped_edges and not area_selection.is_new and not each then area_selection.drag_start = nil else area_selection.first_corner = nil end
+		if not area_selection.gripped_edges and not area_selection.is_new and not on_area_changed then area_selection.drag_start = nil else area_selection.first_corner = nil end
 	end
-	local from, was, grip = area_selection.drag_start, area_selection.area_at_drag_start, area_selection.gripped_edges
-	if not from then return false end
-	if was and grip then area_selection.area = move_area_edges(self, was, grip, at.x - from.x, at.y - from.y)
-	else area_selection.area = area_from_corners(self, from, at) or area_selection.on_area_changed and was or nil end
+	local drag_start, area_at_drag_start, gripped_edges = area_selection.drag_start, area_selection.area_at_drag_start, area_selection.gripped_edges
+	if not drag_start then return false end
+	if area_at_drag_start and gripped_edges then area_selection.area = move_area_edges(self, area_at_drag_start, gripped_edges, at.x - drag_start.x, at.y - drag_start.y)
+	else area_selection.area = area_from_corners(self, drag_start, at) or area_selection.on_area_changed and area_at_drag_start or nil end
 	local area, grid = area_selection.area, area_selection.grid
-	if area and area ~= was and grid and drag_event.is_ctrl_pressed then area_selection.area = snap_area_to_grid(area, grid, self.content_width, self.content_height) end
+	if area and area ~= area_at_drag_start and grid and drag_event.is_ctrl_pressed then area_selection.area = snap_area_to_grid(area, grid, self.content_width, self.content_height) end
 	self.changes:record_change("area")
 	if drag_event.is_end then
 		area_selection.drag_start = nil
-		local each, new = area_selection.on_area_changed, area_selection.area
-		if each then
-			if new and was and (new.x ~= was.x or new.y ~= was.y or new.width ~= was.width or new.height ~= was.height) then each(new) end
-		elseif area_selection.is_new and not grip then self:accept_area_selection() end
+		local on_area_changed, new = area_selection.on_area_changed, area_selection.area
+		if on_area_changed then
+			if new and area_at_drag_start and (new.x ~= area_at_drag_start.x or new.y ~= area_at_drag_start.y or new.width ~= area_at_drag_start.width or new.height ~= area_at_drag_start.height) then on_area_changed(new) end
+		elseif area_selection.is_new and not gripped_edges then self:accept_area_selection() end
 	end
 	return true
 end
@@ -644,16 +644,16 @@ local function handle_area_key(self, area_selection, key_event)
 	--: is(area_selection, AreaSelection)
 	--: is(key_event, controls.Key)
 	--: returns(Boolean)
-	local arrow, area, scale, room = DIRECTION_BY_KEY[key_event.key_name or ""], area_selection.area, self.displayed_scale or 1, self.view_size
-	local each = area_selection.on_area_changed
+	local arrow, area, scale, view_size = DIRECTION_BY_KEY[key_event.key_name or ""], area_selection.area, self.displayed_scale or 1, self.view_size
+	local on_area_changed = area_selection.on_area_changed
 	if key_event.key_name == "escape" then
-		if each then return false end
+		if on_area_changed then return false end
 		self:cancel_area_selection()
 		return true
 	end
 	if not arrow and key_event.key_name ~= "enter" then return false end
 	if area and not arrow then
-		if each then return false end
+		if on_area_changed then return false end
 		if not key_event.is_repeat then self:accept_area_selection() end
 		return true
 	end
@@ -665,7 +665,7 @@ local function handle_area_key(self, area_selection, key_event)
 	else
 		-- Start with a third of the visible part.
 		local left, top = max(0, self.left), max(0, self.top)
-		local width, height = min(room.width, self.left + self.content_width * scale) - left, min(room.height, self.top + self.content_height * scale) - top
+		local width, height = min(view_size.width, self.left + self.content_width * scale) - left, min(view_size.height, self.top + self.content_height * scale) - top
 		local a, b = point_from_view_position(self, left + width / 3, top + height / 3), point_from_view_position(self, left + width * 2 / 3, top + height * 2 / 3)
 		local smallest = { x = min(a.x, self.content_width - 1), y = min(a.y, self.content_height - 1), width = 1, height = 1 }
 		--: is(smallest, PlaneArea)
@@ -674,7 +674,7 @@ local function handle_area_key(self, area_selection, key_event)
 	area_selection.area, area_selection.first_corner, self.area_to_reveal = area, nil, area
 	self.changes:record_change("area")
 	self.changes:record_change("wanted")
-	if each then each(area) end
+	if on_area_changed then on_area_changed(area) end
 	return true
 end
 
@@ -793,22 +793,22 @@ function PlaneView:update_layout(w, h, view_size, rtl, x, y)
 	local put_at = self.last_position
 	-- Browsers only scroll by whole pixels.
 	if self.pending_scroll or self.area_to_reveal or not self.fit_mode or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.is_centered = false end
-	local scale, was, at, moved = compute_scale(self, w, h, view_size), self.displayed_scale, self.zoom_center, self.pending_scroll
+	local scale, displayed_scale, zoom_center, moved = compute_scale(self, w, h, view_size), self.displayed_scale, self.zoom_center, self.pending_scroll
 	local width, height = w * scale, h * scale
-	if was and was ~= scale and not has_come then
-		local stays_x, stays_y = at and at.x or view_size.width / 2, at and at.y or view_size.height / 2
+	if displayed_scale and displayed_scale ~= scale and not has_come then
+		local stays_x, stays_y = zoom_center and zoom_center.x or view_size.width / 2, zoom_center and zoom_center.y or view_size.height / 2
 		if rtl then stays_x = view_size.width - stays_x end
-		x, y = stays_x - (stays_x - x) * scale / was, stays_y - (stays_y - y) * scale / was
+		x, y = stays_x - (stays_x - x) * scale / displayed_scale, stays_y - (stays_y - y) * scale / displayed_scale
 	end
 	if moved then x, y = x + (rtl and moved.x or -moved.x), y - moved.y end
-	local sight = self.area_to_reveal
-	if sight then
-		x = scroll_range_into_view(x, (rtl and w - sight.x - sight.width or sight.x) * scale, sight.width * scale, view_size.width)
-		y = scroll_range_into_view(y, sight.y * scale, sight.height * scale, view_size.height)
+	local area_to_reveal = self.area_to_reveal
+	if area_to_reveal then
+		x = scroll_range_into_view(x, (rtl and w - area_to_reveal.x - area_to_reveal.width or area_to_reveal.x) * scale, area_to_reveal.width * scale, view_size.width)
+		y = scroll_range_into_view(y, area_to_reveal.y * scale, area_to_reveal.height * scale, view_size.height)
 	end
 	self.zoom_center, self.pending_scroll, self.area_to_reveal = nil, nil, nil
 	self.content_width, self.content_height, self.view_size = w, h, view_size
-	if was ~= scale then
+	if displayed_scale ~= scale then
 		self.displayed_scale = scale
 		self.changes:record_change("")
 	end
@@ -857,12 +857,12 @@ function PlaneView:get_control(plane_content)
 		role = "group", name = plane_content.accessible_name, is_focusable = true, is_focus_requested = self.is_focus_requested, get_pixels_per_unit = function() return self.content_width > 1 and self.displayed_scale or nil end,
 		on_focus_change = function(got) if got then self.is_focus_requested = false end end,
 		on_key = function(e)
-			local giving = self.area_selection
+			local area_selection = self.area_selection
 			if e.is_alt_pressed or e.is_super_pressed then return false end
-			if giving and (not e.is_ctrl_pressed or giving.grid) and handle_area_key(self, giving, e) then return true end
+			if area_selection and (not e.is_ctrl_pressed or area_selection.grid) and handle_area_key(self, area_selection, e) then return true end
 			if e.is_ctrl_pressed then return false end
-			local hand = self.tool
-			local of_hand, name = hand and hand.on_key, e.key_name
+			local tool = self.tool
+			local of_hand, name = tool and tool.on_key, e.key_name
 			if of_hand and name and of_hand((e.is_shift_pressed and "shift+" or "") .. name) then return true end
 			if e.text == "+" then self:zoom_by(ZOOM_FACTOR) elseif e.text == "-" then self:zoom_by(1 / ZOOM_FACTOR) elseif e.text == "0" then self:reset_zoom() else return false end
 			return true
@@ -870,8 +870,8 @@ function PlaneView:get_control(plane_content)
 		-- Limits one step, because the wheel of a mouse sends a few large steps and touchpads send many small ones.
 		zoom_at = function(dy, x, y) self:zoom_by(1.01 ^ -max(-20, min(20, dy)), x, y) end,
 		press = function(p)
-			local giving = self.area_selection
-			if giving then return handle_area_press(self, giving, p.x, p.y) end
+			local area_selection = self.area_selection
+			if area_selection then return handle_area_press(self, area_selection, p.x, p.y) end
 			local list, marks, scale = plane_content.list_box, plane_content.marks or {}, self.displayed_scale or 1
 			local x, y = (p.x - self.left) / scale, (p.y - self.top) / scale
 			for i = #marks, 1, -1 do
@@ -885,18 +885,18 @@ function PlaneView:get_control(plane_content)
 			if plane_content.on_press then plane_content.on_press(p) end
 		end,
 		on_pointer_leave = self.on_pointer_move and function()
-			local told = self.on_pointer_move
-			if told then told(nil, nil) end
+			local on_pointer_move = self.on_pointer_move
+			if on_pointer_move then on_pointer_move(nil, nil) end
 		end or nil,
 		on_pointer_input = function(p)
-			local giving, hand, told = self.area_selection, self.tool, self.on_pointer_move
-			if told and p.discriminator == "move" then
+			local area_selection, tool, on_pointer_move = self.area_selection, self.tool, self.on_pointer_move
+			if on_pointer_move and p.discriminator == "move" then
 				local scale = self.displayed_scale or 1
-				told((p.x - self.left) / scale, (p.y - self.top) / scale)
+				on_pointer_move((p.x - self.left) / scale, (p.y - self.top) / scale)
 			end
-			if hand then return pass_pointer_input_to_tool(self, hand, p) end
+			if tool then return pass_pointer_input_to_tool(self, tool, p) end
 			if p.discriminator ~= "move" or p.button then return false end
-			local grip = giving and giving.on_area_changed and find_edge_grip(self, giving, point_from_view_position(self, p.x, p.y), GRIP_DISTANCE_PX) or nil
+			local grip = area_selection and area_selection.on_area_changed and find_edge_grip(self, area_selection, point_from_view_position(self, p.x, p.y), GRIP_DISTANCE_PX) or nil
 			local edge = grip and (grip.top and "top" or grip.bottom and "bottom" or "") .. ((grip.top or grip.bottom) and (grip.left or grip.right) and "_" or "") .. (grip.left and "left" or grip.right and "right" or "") .. "_resize" or nil
 			if edge ~= self.edge then
 				self.edge = edge
@@ -906,18 +906,18 @@ function PlaneView:get_control(plane_content)
 		end,
 		cursor_shape = self.tool and (self.tool_cursor_shape or self.tool.get_cursor_shape(nil)) or self.area_selection and self.edge or self.area_selection and "crosshair" or self.is_partly_hidden and "grab" or nil,
 		can_drag = function()
-			local scale, room = self.displayed_scale or 1, self.view_size
+			local scale, view_size = self.displayed_scale or 1, self.view_size
 			-- The whole plane is visible, so there is nothing to scroll.
-			return self.area_selection ~= nil or self.content_width * scale > room.width + 0.5 or self.content_height * scale > room.height + 0.5
+			return self.area_selection ~= nil or self.content_width * scale > view_size.width + 0.5 or self.content_height * scale > view_size.height + 0.5
 		end,
 		pan_by = function(dx, dy) self:scroll_by(-dx, -dy) end,
 		can_pan = function()
-			local scale, room = self.displayed_scale or 1, self.view_size
-			return self.content_width * scale > room.width + 0.5 or self.content_height * scale > room.height + 0.5
+			local scale, view_size = self.displayed_scale or 1, self.view_size
+			return self.content_width * scale > view_size.width + 0.5 or self.content_height * scale > view_size.height + 0.5
 		end,
 		on_drag = function(d)
-			local point, giving = self.drag_position, self.area_selection
-			if giving and handle_area_drag(self, giving, d) then return end
+			local point, area_selection = self.drag_position, self.area_selection
+			if area_selection and handle_area_drag(self, area_selection, d) then return end
 			if point and not d.is_start then self:scroll_by(point.x - d.x, point.y - d.y) end
 			local at = { x = d.x, y = d.y }
 			--: is(at, Point)

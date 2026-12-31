@@ -131,7 +131,7 @@ function Select:get_list_control()
 			if got then self.is_focus_requested = false end
 		end,
 		on_key = function(e)
-			local active, by = self.active_key, e.item_delta
+			local active, item_delta = self.active_key, e.item_delta
 			if handle_jump_key(self, e) then return true
 			elseif e.key_name == "tab" then
 				select_key(self, active)
@@ -139,8 +139,8 @@ function Select:get_list_control()
 			elseif e.key_name == "escape" then self:close()
 			elseif e.key_name == "enter" or e.text == " " or e.key_name == "up" and e.is_alt_pressed then
 				if not e.is_repeat then select_key(self, active) end
-			elseif by then
-				o.source_queries.find_key_at_delta(active, by, function(found) set_active_key(self, found) end)
+			elseif item_delta then
+				o.source_queries.find_key_at_delta(active, item_delta, function(found) set_active_key(self, found) end)
 			else return false end
 			return true
 		end,

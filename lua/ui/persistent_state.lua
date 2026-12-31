@@ -257,8 +257,8 @@ function UiState:create_saved_state_without_text_fields()
 	for name, choice in pairs(store.list_selections) do
 		if choice.active_key or choice.selected_count > 0 then saved_state.list_selections[name] = choice:create_saved_state() end
 	end
-	for name, place in pairs(store.scroll_positions) do
-		if not place:is_at_start() then saved_state.scroll_positions[name] = place:get_scroll_anchor() end
+	for name, scroll_position in pairs(store.scroll_positions) do
+		if not scroll_position:is_at_start() then saved_state.scroll_positions[name] = scroll_position:get_scroll_anchor() end
 	end
 	for name, focus in pairs(store.focus_by_scope) do saved_state.focus_by_scope[name] = { path = focus.path, is_focused_by_keyboard = focus.is_focused_by_keyboard } end
 	return saved_state

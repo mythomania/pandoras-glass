@@ -152,24 +152,24 @@ local function compute_states(object)
 	--: returns(StateSet)
 	local about, states = object.accessible_object, { [VISIBLE] = true }
 	--: is(states, StateSet)
-	local is = about.control
-	if not is.is_disabled then states[ENABLED], states[SENSITIVE] = true, true end
+	local control = about.control
+	if not control.is_disabled then states[ENABLED], states[SENSITIVE] = true, true end
 	if about.box then states[SHOWING] = true end
-	if is.is_focusable or is_item_role(is) then states[FOCUSABLE] = true end
+	if control.is_focusable or is_item_role(control) then states[FOCUSABLE] = true end
 	if about.is_focused then states[FOCUSED] = true end
-	if is_item_role(is) then states[SELECTABLE] = true end
-	if is.is_selected then states[SELECTED] = true end
-	if is.checked_state then states[CHECKABLE] = true end
-	if is.checked_state == "true" then states[CHECKED] = true elseif is.checked_state == "mixed" then states[INDETERMINATE] = true end
-	if is.is_expanded ~= nil then states[EXPANDABLE], states[is.is_expanded and EXPANDED or COLLAPSED] = true, true end
-	if is.popup_role then states[HAS_POPUP] = true end
-	if is.is_modal then states[MODAL] = true end
-	if is.text_field then
-		states[is.text_field.edited_text.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[is.text_field.edited_text.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
+	if is_item_role(control) then states[SELECTABLE] = true end
+	if control.is_selected then states[SELECTED] = true end
+	if control.checked_state then states[CHECKABLE] = true end
+	if control.checked_state == "true" then states[CHECKED] = true elseif control.checked_state == "mixed" then states[INDETERMINATE] = true end
+	if control.is_expanded ~= nil then states[EXPANDABLE], states[control.is_expanded and EXPANDED or COLLAPSED] = true, true end
+	if control.popup_role then states[HAS_POPUP] = true end
+	if control.is_modal then states[MODAL] = true end
+	if control.text_field then
+		states[control.text_field.edited_text.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[control.text_field.edited_text.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
 	end
 	if about.are_children_virtual then states[MANAGES] = true end
-	if is.item_selection and is.item_selection.is_multiple then states[MULTISELECTABLE] = true end
-	if is.role == "scrollbar" then states[is.is_horizontal and HORIZONTAL or VERTICAL] = true end
+	if control.item_selection and control.item_selection.is_multiple then states[MULTISELECTABLE] = true end
+	if control.role == "scrollbar" then states[control.is_horizontal and HORIZONTAL or VERTICAL] = true end
 	if object.id == "" and object.window.element_tree.tree_state.is_window_active then states[ACTIVE] = true end
 	return states
 end
@@ -366,16 +366,16 @@ end
 local function list_interfaces(object)
 	--: is(object, ServedObject)
 	--: returns(List(String))
-	local is, list = object.accessible_object.control, { INTERFACE_PREFIX .. "Accessible", INTERFACE_PREFIX .. "Component" }
-	if is.press then list[#list + 1] = INTERFACE_PREFIX .. "Action" end
-	if is.text_field then
+	local control, list = object.accessible_object.control, { INTERFACE_PREFIX .. "Accessible", INTERFACE_PREFIX .. "Component" }
+	if control.press then list[#list + 1] = INTERFACE_PREFIX .. "Action" end
+	if control.text_field then
 		list[#list + 1] = INTERFACE_PREFIX .. "Text"
-		if is.text_field.edited_text.can_change then list[#list + 1] = INTERFACE_PREFIX .. "EditableText" end
+		if control.text_field.edited_text.can_change then list[#list + 1] = INTERFACE_PREFIX .. "EditableText" end
 	end
-	if is.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[is.role] then list[#list + 1] = INTERFACE_PREFIX .. "Value" end
-	if is.item_selection then list[#list + 1] = INTERFACE_PREFIX .. "Selection" end
-	if is_table_role(is) then list[#list + 1] = INTERFACE_PREFIX .. "Table" end
-	if is_cell_role(is) then list[#list + 1] = INTERFACE_PREFIX .. "TableCell" end
+	if control.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[control.role] then list[#list + 1] = INTERFACE_PREFIX .. "Value" end
+	if control.item_selection then list[#list + 1] = INTERFACE_PREFIX .. "Selection" end
+	if is_table_role(control) then list[#list + 1] = INTERFACE_PREFIX .. "Table" end
+	if is_cell_role(control) then list[#list + 1] = INTERFACE_PREFIX .. "TableCell" end
 	return list
 end
 
@@ -424,8 +424,8 @@ local ACCESSIBLE_METHODS = {
 		if o.accessible_object.control.role == "combobox" then
 			attributes.valuetext = o.accessible_object.control.value_text or ""
 		elseif is_item_role(o.accessible_object.control) then
-			local above, index = o.window.accessibility_tree:get_parent_id(o.id)
-			local about = above and o.window.accessibility_tree:describe_object(above)
+			local parent_id, index = o.window.accessibility_tree:get_parent_id(o.id)
+			local about = parent_id and o.window.accessibility_tree:describe_object(parent_id)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.child_count or 0)
 			local level = o.accessible_object.control.tree_position
 			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.depth), tostring(level.sibling_index), tostring(level.sibling_count) end
@@ -746,11 +746,11 @@ local function find_cell_position(served_object)
 		local _, place = meaning:get_parent_id(served_object.id)
 		return row, floor((place - 1) / max(1, count)), (place - 1) % max(1, count)
 	end
-	local above, index = meaning:get_parent_id(row)
+	local parent_id, index = meaning:get_parent_id(row)
 	for i, id in ipairs(list_row_cell_ids(served_object, row)) do
-		if id == served_object.id then return above, index - 1, i - 1 end
+		if id == served_object.id then return parent_id, index - 1, i - 1 end
 	end
-	return above, index - 1, -1
+	return parent_id, index - 1, -1
 end
 
 local function list_selected_row_indices(served_object)
@@ -829,8 +829,8 @@ local TABLE_CELL_METHODS = {
 	end,
 	GetRowHeaderCells = function() return create_reply("a(so)", { dbus_value.items({}) }) end,
 	GetColumnHeaderCells = function(self, o)
-		local above, _, column = find_cell_position(o)
-		local header = find_column_header_path(o, above, column)
+		local cell_position, _, column = find_cell_position(o)
+		local header = find_column_header_path(o, cell_position, column)
 		local cells = { header and create_object_reference(self, header) or nil }
 		--: is(cells, Values)
 		return create_reply("a(so)", { dbus_value.items(cells) })
@@ -856,7 +856,7 @@ local function find_property(self, served_object, interface, name)
 	--: is(interface, String)
 	--: is(name, String)
 	--: returns(Optional(Property))
-	local is, field_text = served_object.accessible_object.control, get_field_text(served_object)
+	local control, field_text = served_object.accessible_object.control, get_field_text(served_object)
 	if interface == "Accessible" then
 		if name == "Name" then
 			start_reporting_changes(served_object)
@@ -869,34 +869,34 @@ local function find_property(self, served_object, interface, name)
 			end
 			return { "i", dbus_value.number(served_object.accessible_object.child_count) }
 		elseif name == "Parent" then
-			local above = served_object.window.accessibility_tree:get_parent_id(served_object.id)
-			return { "(so)", create_object_reference(self, above and format_object_path(served_object.window, above) or ROOT_PATH) }
+			local parent_id = served_object.window.accessibility_tree:get_parent_id(served_object.id)
+			return { "(so)", create_object_reference(self, parent_id and format_object_path(served_object.window, parent_id) or ROOT_PATH) }
 		elseif name == "AccessibleId" then return { "s", dbus_value.text(served_object.id) }
 		elseif name == "Description" or name == "Locale" or name == "HelpText" then return { "s", dbus_value.text("") } end
 	elseif interface == "Text" and field_text then
 		if name == "CharacterCount" then return { "i", dbus_value.number(field_text.code_point_count) }
 		elseif name == "CaretOffset" then return { "i", dbus_value.number(code_point_from_byte(field_text, field_text.edited_text.caret)) } end
 	elseif interface == "Action" and name == "NActions" then
-		return { "i", dbus_value.number(is.press and 1 or 0) }
-	elseif interface == "Selection" and is.item_selection then
+		return { "i", dbus_value.number(control.press and 1 or 0) }
+	elseif interface == "Selection" and control.item_selection then
 		if name == "NSelectedChildren" then return { "i", dbus_value.number(#get_selected_keys(served_object)) } end
-	elseif interface == "Table" and is_table_role(is) then
+	elseif interface == "Table" and is_table_role(control) then
 		if name == "NRows" then
-			local cells = is.table_cells
+			local cells = control.table_cells
 			return { "i", dbus_value.number(cells and (cells.count_rows() or -1) or served_object.accessible_object.child_count) }
 		elseif name == "NColumns" then return { "i", dbus_value.number(count_columns(served_object)) }
-		elseif name == "NSelectedRows" then return { "i", dbus_value.number(is.item_selection and #get_selected_keys(served_object) or 0) }
+		elseif name == "NSelectedRows" then return { "i", dbus_value.number(control.item_selection and #get_selected_keys(served_object) or 0) }
 		elseif name == "NSelectedColumns" then return { "i", dbus_value.number(0) }
 		elseif name == "Caption" or name == "Summary" then return { "(so)", create_object_reference(self, nil) } end
-	elseif interface == "TableCell" and is_cell_role(is) then
-		local above, row, column = find_cell_position(served_object)
+	elseif interface == "TableCell" and is_cell_role(control) then
+		local cell_position, row, column = find_cell_position(served_object)
 		if name == "Position" then return { "(ii)", dbus_value.items({ dbus_value.number(row), dbus_value.number(column) }) }
 		elseif name == "RowSpan" or name == "ColumnSpan" then return { "i", dbus_value.number(1) }
-		elseif name == "Table" then return { "(so)", create_object_reference(self, above and format_object_path(served_object.window, above)) } end
-	elseif interface == "Value" and (is.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[is.role]) then
+		elseif name == "Table" then return { "(so)", create_object_reference(self, cell_position and format_object_path(served_object.window, cell_position)) } end
+	elseif interface == "Value" and (control.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[control.role]) then
 		if name == "MinimumValue" or name == "MinimumIncrement" then return { "d", dbus_value.number(0) }
 		elseif name == "MaximumValue" then return { "d", dbus_value.number(1) }
-		elseif name == "CurrentValue" then return { "d", dbus_value.number(compute_accessible_value(is)) }
+		elseif name == "CurrentValue" then return { "d", dbus_value.number(compute_accessible_value(control)) }
 		elseif name == "Text" then return { "s", dbus_value.text("") } end
 	end
 	if name == "version" then return { "u", dbus_value.number(1) } end
@@ -1107,13 +1107,13 @@ local function report_object_changes(self, window, id, reported_object)
 		end
 	end
 	reported_object.reported_states = states
-	local before = reported_object.child_ids
-	if not before then return end
+	local previous_child_ids = reported_object.child_ids
+	if not previous_child_ids then return end
 	local now, there, was = about.child_count <= MAX_CHILDREN_PER_REPLY and list_child_ids(served_object) or nil, {}, {}
 	--: is(there, Map(String, Boolean))
 	--: is(was, Map(String, Boolean))
 	for _, child in ipairs(now or {}) do there[child] = true end
-	for i, child in ipairs(before) do
+	for i, child in ipairs(previous_child_ids) do
 		was[child] = true
 		if not there[child] then
 			send_object_event(self, window, id, "ChildrenChanged", "remove", i - 1, dbus_value.variant("(so)", create_object_reference(self, format_object_path(window, child))))
@@ -1177,8 +1177,8 @@ local function report_announcements(self, window)
 	local said = {}
 	--: is(said, Map(String, String))
 	for path, node in pairs(window.element_tree.tree_state.nodes_by_path) do
-		local is = node.element.control
-		local soon, words = is and (LIVE_PRIORITIES_BY_ROLE[is.role] or is.announcement and 1), is and (is.announcement or is.name) or ""
+		local control = node.element.control
+		local soon, words = control and (LIVE_PRIORITIES_BY_ROLE[control.role] or control.announcement and 1), control and (control.announcement or control.name) or ""
 		if soon then
 			said[path] = words
 			if words ~= "" and words ~= window.announcements_by_path[path] then send_object_event(self, window, path, "Announcement", "", soon, dbus_value.variant("s", dbus_value.text(words))) end
@@ -1208,9 +1208,9 @@ function AtspiServer:report_changes()
 		end
 		local focus = window.accessibility_tree:get_focused_id()
 		if active and focus ~= window.reported_focused_id then
-			local before = window.reported_focused_id
+			local reported_focused_id = window.reported_focused_id
 			window.reported_focused_id = focus
-			if before then send_object_event(self, window, before, "StateChanged", "focused", 0, nil) end
+			if reported_focused_id then send_object_event(self, window, reported_focused_id, "StateChanged", "focused", 0, nil) end
 			if focus then send_object_event(self, window, focus, "StateChanged", "focused", 1, nil) end
 		end
 		report_text_changes(self, window, focus)

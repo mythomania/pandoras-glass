@@ -91,10 +91,10 @@ local function search(node, role, name, seen)
 	--: is(seen, List(String))
 	--: returns(Optional(element_tree.Node))
 	if node.y == -math.huge then return nil end
-	local is = node.element.control
-	if is then
-		if is.role == role and is.name == name then return node end
-		seen[#seen + 1] = is.role .. " " .. (is.name or "")
+	local control = node.element.control
+	if control then
+		if control.role == role and control.name == name then return node end
+		seen[#seen + 1] = control.role .. " " .. (control.name or "")
 	end
 	for _, child in ipairs(node.children) do
 		local found = search(child, role, name, seen)

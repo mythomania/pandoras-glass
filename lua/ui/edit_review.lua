@@ -46,10 +46,10 @@ local function index_rows(self)
 	for i in ipairs(self.edit_set.texts) do by_text[i] = {} end
 	for i, entry in ipairs(self.edit_set.entries) do
 		local seen = {} --: is(seen, Set(Number))
-		for _, part in ipairs(entry.edit_parts) do
-			local list = by_text[part.text]
-			if list and not seen[part.text] then
-				list[#list + 1], seen[part.text] = { text_index = part.text, entry_index = i, edit_part = part, sibling_index = 0, sibling_count = 0 }, true
+		for _, edit_part in ipairs(entry.edit_parts) do
+			local list = by_text[edit_part.text]
+			if list and not seen[edit_part.text] then
+				list[#list + 1], seen[edit_part.text] = { text_index = edit_part.text, entry_index = i, edit_part = edit_part, sibling_index = 0, sibling_count = 0 }, true
 			end
 		end
 	end
@@ -200,9 +200,9 @@ function EditReview:get_checked_state(row_key)
 	--: is(row_key, String)
 	--: returns(controls.CheckedState)
 	self.changes:read("chosen")
-	local all, count = self:list_entry_indices(row_key), 0
-	for _, index in ipairs(all) do if self.selected_entries[index] then count = count + 1 end end
-	return count == 0 and "false" or count == #all and "true" or "mixed"
+	local entry_indices, count = self:list_entry_indices(row_key), 0
+	for _, index in ipairs(entry_indices) do if self.selected_entries[index] then count = count + 1 end end
+	return count == 0 and "false" or count == #entry_indices and "true" or "mixed"
 end
 
 -- Selects or deselects the entries with these indices.
@@ -271,11 +271,11 @@ function EditReview:get_row_label(row_key)
 	local row = self.rows_by_key[row_key]
 	local text = row and self.edit_set.texts[row.text_index]
 	if not row or not text then return "" end
-	local entry, part = row.entry_index and self.edit_set.entries[row.entry_index], row.edit_part
-	if not entry or not part then return self.options.get_text_name(text.address) end
+	local entry, edit_part = row.entry_index and self.edit_set.entries[row.entry_index], row.edit_part
+	if not entry or not edit_part then return self.options.get_text_name(text.address) end
 	if entry.label then return entry.label end
-	local line = format_changed_line(text.content, part.from_byte, part.to_byte, part.replacement)
-	if line == "" then line = "Delete “" .. text.content:sub(part.from_byte + 1, math.min(part.to_byte, part.from_byte + MAX_LINE_BYTES)):gsub("^%s+", ""):gsub("[\r\n].*$", "") .. "”" end
+	local line = format_changed_line(text.content, edit_part.from_byte, edit_part.to_byte, edit_part.replacement)
+	if line == "" then line = "Delete “" .. text.content:sub(edit_part.from_byte + 1, math.min(edit_part.to_byte, edit_part.from_byte + MAX_LINE_BYTES)):gsub("^%s+", ""):gsub("[\r\n].*$", "") .. "”" end
 	return line
 end
 
@@ -323,12 +323,12 @@ function EditReview:update_preview(row_key)
 		field.edited_text:select(math.min(caret, #whole), math.min(caret, #whole))
 	end
 	self.previewed_text = whole
-	local part = row and row.edit_part
-	if part and self.is_proposal then
-		local to = edit_sets.map_position(parts, part.from_byte)
+	local edit_part = row and row.edit_part
+	if edit_part and self.is_proposal then
+		local to = edit_sets.map_position(parts, edit_part.from_byte)
 		field.edited_text:select(to, to)
-	elseif part then field.edited_text:select(part.from_byte, part.to_byte) end
-	if part then field:reveal_caret() else field:record_change() end
+	elseif edit_part then field.edited_text:select(edit_part.from_byte, edit_part.to_byte) end
+	if edit_part then field:reveal_caret() else field:record_change() end
 	self.changes:record_change("shown")
 end
 
@@ -336,11 +336,11 @@ end
 function EditReview:add_entries(texts, entries)
 	--: is(texts, List(edit_sets.EditedText)); is(entries, List(edit_sets.EditEntry))
 	--: returns()
-	local set = self.edit_set
-	for _, text in ipairs(texts) do set.texts[#set.texts + 1] = text end
+	local edit_set = self.edit_set
+	for _, text in ipairs(texts) do edit_set.texts[#edit_set.texts + 1] = text end
 	for _, entry in ipairs(entries) do
-		set.entries[#set.entries + 1] = entry
-		self.selected_entries[#set.entries] = true
+		edit_set.entries[#edit_set.entries + 1] = entry
+		self.selected_entries[#edit_set.entries] = true
 	end
 	index_rows(self)
 	self.changes:record_change("rows")
@@ -370,10 +370,10 @@ function EditReview:replace_edit_set(new_edit_set, removed_entry_indices)
 	end
 	self.edit_set, self.selected_entries = new_edit_set, picked
 	index_rows(self)
-	local shown = self.previewed_text_index
+	local previewed_text_index = self.previewed_text_index
 	self:close()
 	self.previewed_text_index = nil
-	self:select_row(shown and self.row_index_by_key[("text %d"):format(shown)] and ("text %d"):format(shown) or self.row_keys[1])
+	self:select_row(previewed_text_index and self.row_index_by_key[("text %d"):format(previewed_text_index)] and ("text %d"):format(previewed_text_index) or self.row_keys[1])
 	self.changes:record_change("rows")
 	self.changes:record_change("chosen")
 end
@@ -388,8 +388,8 @@ function EditReview:get_status_text()
 	for i, entry in ipairs(self.edit_set.entries) do
 		if self.selected_entries[i] or not self.is_proposal then
 			count = count + 1
-			for _, part in ipairs(entry.edit_parts) do
-				if not seen[part.text] then seen[part.text], texts = true, texts + 1 end
+			for _, edit_part in ipairs(entry.edit_parts) do
+				if not seen[edit_part.text] then seen[edit_part.text], texts = true, texts + 1 end
 			end
 		end
 	end

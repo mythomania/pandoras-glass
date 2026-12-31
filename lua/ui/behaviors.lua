@@ -49,9 +49,9 @@ end
 function M.create_disclosure_control(options)
 	--: is(options, DisclosureOptions)
 	--: returns(controls.ControlProperties)
-	local is = M.create_button_control({ name = options.name, press = function() options.set_open(not options.is_open) end })
-	is.is_expanded = options.is_open
-	return is
+	local button_control = M.create_button_control({ name = options.name, press = function() options.set_open(not options.is_open) end })
+	button_control.is_expanded = options.is_open
+	return button_control
 end
 
 -- checked_state: "true", "false", or "mixed" if it stands for several values that differ. set_checked(is_checked): receives the new state.

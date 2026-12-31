@@ -79,9 +79,9 @@ add_caret_command("end", "ctrl+end", run_and_handle(function(ed, extend) ed:move
 -- e.item_delta: the number of lines for Page Up and Page Down, which only the enclosing view knows.
 local function move_by_lines(text_editor, extend, key_event)
 	--: is(text_editor, editor.Editor); is(extend, Boolean); is(key_event, Optional(controls.Key))
-	local by = key_event and key_event.item_delta
-	if not by or not text_editor.edited_text.multiline then return false end
-	text_editor:move_lines(by, extend)
+	local item_delta = key_event and key_event.item_delta
+	if not item_delta or not text_editor.edited_text.multiline then return false end
+	text_editor:move_lines(item_delta, extend)
 	return true
 end
 --: is(move_by_lines, MoveCaretFunction)
@@ -110,9 +110,9 @@ add_command("cursor_below", "Add cursor below", { "ctrl+alt+down" }, { requires_
 	return true
 end)
 add_command("one_cursor", nil, { "escape" }, { requires_multiline_text = true }, function(ed)
-	local on = ed.edited_text
-	if #on.selected < 2 then return false end
-	on:select(on.anchor, on.caret, on.affinity)
+	local edited_text = ed.edited_text
+	if #edited_text.selected < 2 then return false end
+	edited_text:select(edited_text.anchor, edited_text.caret, edited_text.affinity)
 	return true
 end)
 
@@ -185,10 +185,10 @@ add_help_command("find_uses", "Find uses", "shift+f12", "uses", function(help) h
 local function select_adjacent_change(text_editor, text_field, direction)
 	--: is(text_editor, editor.Editor); is(text_field, text_fields.Field); is(direction, Number)
 	--: returns()
-	local comparison, on = text_field.comparison, text_editor.edited_text
+	local comparison, edited_text = text_field.comparison, text_editor.edited_text
 	-- Wraps around at both ends.
-	local region = comparison and (comparison:next(on.caret, direction) or comparison:next(direction > 0 and -1 or on:length() + 1, direction))
-	if region then on:select(region.from_after, region.from_after) end
+	local region = comparison and (comparison:next(edited_text.caret, direction) or comparison:next(direction > 0 and -1 or edited_text:length() + 1, direction))
+	if region then edited_text:select(region.from_after, region.from_after) end
 end
 
 add_command("next_change", "Next change", { "f7" }, { requires_comparison = true }, function(ed, field)
@@ -213,9 +213,9 @@ add_command("swap_sides", "Swap sides", {}, { requires_comparison = true, requir
 end)
 
 add_command("revert_change", "Revert change", { "ctrl+alt+z" }, { requires_comparison = true, requires_editable_text = true }, function(ed, field)
-	local comparison, at = field.comparison, ed.edited_text.caret
-	local region = comparison and comparison.regions[comparison:get_first_region_index(at)]
-	if comparison and region and region.from_after <= at then comparison:revert(region) end
+	local comparison, caret = field.comparison, ed.edited_text.caret
+	local region = comparison and comparison.regions[comparison:get_first_region_index(caret)]
+	if comparison and region and region.from_after <= caret then comparison:revert(region) end
 	return true
 end)
 
@@ -302,14 +302,14 @@ add_line_command("indent", "Indent", { "ctrl+]" }, {}, function(ed, field) line_
 add_line_command("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
 -- In texts that aren't code, Tab moves to the next control.
 add_command("insert_tab", nil, { "tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(ed, field)
-	local on, unit = ed.edited_text, get_indentation(ed, field)
-	for _, selection in ipairs(on.selected) do
+	local edited_text, unit = ed.edited_text, get_indentation(ed, field)
+	for _, selection in ipairs(edited_text.selected) do
 		if selection.anchor ~= selection.caret then
-			line_edits.indent(on, unit)
+			line_edits.indent(edited_text, unit)
 			return true
 		end
 	end
-	line_edits.insert_tab(on, unit)
+	line_edits.insert_tab(edited_text, unit)
 	return true
 end)
 add_command("remove_tab", nil, { "shift+tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(ed, field)
