@@ -296,6 +296,17 @@ local function checker(data, inside, files)
 		end
 	end
 
+	-- modules.require("web.hash"), where `modules` is a local that has the `require` of the sandbox, gives what `require` does inside. Only in files outside.
+	local function read_module(member, call)
+		local argument = call and call.type == "Call" and #call.args == 1 and call.args[1]
+		if member and member.type == "Index" and member.key.type == "String" and member.key.value == "require" and argument and argument.type == "String" then
+			local file = find_module(directories, argument.value)
+			if file and not data.unrestricted_files[file] then
+				requires[#requires + 1] = { file = file, name = argument.value, call = call, level = level }
+			end
+		end
+	end
+
 	local expression, statements
 
 	local function expressions(list)
@@ -342,6 +353,9 @@ local function checker(data, inside, files)
 			expression(node)
 		end
 		local top = around_count
+		if is_outside and not entry and node.type == "Name" and top >= bottom + 2 then
+			read_module(around[top], around[top - 1])
+		end
 		around_count = bottom
 		while entry do
 			local parent = top > bottom and around[top]

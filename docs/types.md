@@ -425,7 +425,7 @@ In a file without types, such as the entry point of a process or a test, one thi
 - **Everything else** is not an error, as before: a wrong type, a value that can be `nil`, a parameter without a type. What such a file hands in isn't covered by the guarantee.
 - **What is known** is what the checker infers. Of a parameter it knows nothing, so a file that gets its objects as parameters needs `is` for them, as `lua/pdog_tests/looks/cases.lua` has. What `is` says there is only used for the names.
 - **Not noticed:** an old name in a table that another file made, a value that is loaded by a computed name, the name of an entry of a `Map`, and an old name that another type has that can be there.
-- `dofile(root .. "/lua/linux.lua")` gives what that file returns, as `require` does, if the path is written out from "/lua/" on.
+- `dofile(root .. "/lua/linux.lua")` gives what that file returns, as `require` does, if the path is written out from "/lua/" on. So does `modules.require("web.hash")` in a file outside the sandbox, whatever the local before the dot is called.
 
 `unchecked_names` in `lua/pdog/conventions.lua` lists the files where not even names are checked, each with the reason: the checker's own, those that call made-up C libraries, and tests with such names that nobody has gone through yet.
 

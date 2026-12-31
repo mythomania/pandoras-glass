@@ -183,6 +183,7 @@ return {
 		["lua/annotated_lua/"] = "is part of the checker",
 		["lua/pdog_tests/bind/"] = "calls C libraries that are made up there, whose functions no type has",
 		["lua/pdog_tests/locked/calls.lua"] = "calls the C library directly, whose type isn't known where it is opened",
+		["lua/windows/packaged/test_sandbox.lua"] = "calls the C library directly, whose type isn't known where it is opened",
 		["lua/pdog_tests/box_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
 		["lua/pdog_tests/by_hand/engines_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
 		["lua/pdog_tests/by_hand/writing_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
