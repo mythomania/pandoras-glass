@@ -169,9 +169,9 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The image has changed."))
 			end
-			local own_part = steps_of.enlarged({ x = x, y = y, width = w, height = h }, picture.enlargement_factor, picture.width, picture.height)
+			local own_part = steps_of.enlarge_rectangle({ x = x, y = y, width = w, height = h }, picture.enlargement_factor, picture.width, picture.height)
 			-- Rounding can add a row and a column.
-			if picture.enlargement_factor > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MOST_ENLARGED then
+			if picture.enlargement_factor > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MAX_ENLARGED_PIXELS then
 				picture:close()
 				return told(results.failed("The image would be too large."))
 			end

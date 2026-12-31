@@ -33,9 +33,9 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 --: local Scaling = scalings.Scaling
 --: local Taps = scalings.Taps
 --: Image = { px = Pixels, w = Number, h = Number }
---: TileImage = { tile = steps.Tile, image = Image, tile_placement = steps.TilePlacement, box = steps.Box }
+--: TileImage = { tile = steps.MipmapTile, image = Image, tile_placement = steps.TilePlacement, box = steps.Box }
 -- A picture in steps, as implemented by image.tiled_image's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
---: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
+--: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.MipmapTile }, { Optional(Image) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
 --: Stepped = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
 --: Whole = { discriminator = "picture", image = Image, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
@@ -145,7 +145,7 @@ function Scaler:with_edges(of, part, edge)
 	local function there(at, size, length)
 		--: is(at, Number); is(size, Number); is(length, Number)
 		--: returns(Optional(Number))
-		if at < 0 then return steps.TILE + at end
+		if at < 0 then return steps.TILE_SIDE_PX + at end
 		return at - size < length and at - size or nil
 	end
 	local function pixel(x, y)

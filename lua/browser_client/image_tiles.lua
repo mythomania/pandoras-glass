@@ -10,7 +10,7 @@ local stepped = require("image.tiled_image")
 local M = {}
 
 --: local Element = browsers.Element
---: local Tile = steps.Tile
+--: local Tile = steps.MipmapTile
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 -- Exactly one of the two: tiles: it comes in these. address: the browser has it as one file. part: what is seen of the original; nil: all. changes: "" is written there for anything new to draw.
 --: Large = { width = Number, height = Number, part = Optional(Part), changes = changes.Changes, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
@@ -64,7 +64,7 @@ end
 local function in_tiles(browser, of, part, source, share)
 	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(source, stepped.TiledImage(String)); is(share, Function({}, { Number }))
 	--: returns(Shown)
-	local viewer = stepped.viewer({ tiled_image = source, share = share, is_remote = true }) --: is(viewer, stepped.TiledImageView(String))
+	local viewer = stepped.create_view({ tiled_image = source, get_pixels_per_screen_pixel = share, is_remote = true }) --: is(viewer, stepped.TiledImageView(String))
 	local all, scale, rests = {}, 0, nil --: is(all, Map(String, One)); is(rests, Optional(browsers.Timer))
 	local draw = function(_) end --: is(draw, Function({ Element }, {}))
 
@@ -87,7 +87,7 @@ local function in_tiles(browser, of, part, source, share)
 	local function add(inside, tile, address, decoded)
 		--: is(inside, Element); is(tile, Tile); is(address, String); is(decoded, Function({}, {}))
 		--: returns()
-		local name = steps.name(tile)
+		local name = steps.get_tile_key(tile)
 		if all[name] then return end
 		local img = image(browser, address)
 		-- The first of those that are finer lies above it.
@@ -133,9 +133,9 @@ local function in_tiles(browser, of, part, source, share)
 		local waits, names, has_names = source.has_alpha and not is_all, {}, false --: is(names, Set(String))
 		if not waits or next(all) == nil then
 			for _, piece in ipairs(pieces) do
-				if not waits or piece.tile.mipmap_level == source.coarsest_mipmap_level then names[steps.name(piece.tile)], has_names = true, true end
+				if not waits or piece.tile.mipmap_level == source.coarsest_mipmap_level then names[steps.get_tile_key(piece.tile)], has_names = true, true end
 			end
-			for _, piece in ipairs(pieces) do if names[steps.name(piece.tile)] then add(inside, piece.tile, piece.image, function() clear(names) end) end end
+			for _, piece in ipairs(pieces) do if names[steps.get_tile_key(piece.tile)] then add(inside, piece.tile, piece.image, function() clear(names) end) end end
 		end
 		-- At whole pixels of the screen, so that two beside each other leave no line between them.
 		local function edge(from, v)

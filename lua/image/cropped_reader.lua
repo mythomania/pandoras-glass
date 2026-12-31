@@ -10,11 +10,11 @@ local Cropped = {}
 Cropped.__index = Cropped
 
 function M.new(picture, part)
-	--: is(picture, larges.Source)
+	--: is(picture, larges.ImageSource)
 	--: is(part, pictures.ImageRectangle)
 	--: returns(Cropped)
 	local cropped = setmetatable({ of = picture, part = part, width = part.width, height = part.height, frame_count = picture.frame_count, has_alpha = picture.has_alpha, finest_mipmap_level = picture.finest_mipmap_level }, Cropped)
-	larges.say_part(cropped, picture, part)
+	larges.register_cropped_source(cropped, picture, part)
 	return cropped
 end
 
@@ -27,7 +27,7 @@ function Cropped:read(wanted, done)
 	--: is(all, pictures.ImageReadOptions)
 	return self.of:read(all, done)
 end
---: extends(Cropped, larges.Source)
+--: extends(Cropped, larges.ImageSource)
 
 M.Cropped = Cropped
 

@@ -102,7 +102,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --:   height = Number,
 --:   per = Number,
 --:   rate = Number,
---:   picture = Function({ String, String, Optional(films.Peaks) }, { larges.Source }),
+--:   picture = Function({ String, String, Optional(films.Peaks) }, { larges.ImageSource }),
 --:   close = Function({}, {}),
 --: }
 --: Service = {
@@ -117,7 +117,7 @@ function Asked:cancel()
 	local ends = self.on_cancel
 	if ends then ends() end
 end
---: extends(Asked, larges.Request)
+--: extends(Asked, larges.CancelableRequest)
 
 -- strip(wanted, heard) -> what ends it: the levels of a tile's columns.
 local Tiled = {}
@@ -318,10 +318,10 @@ function M.new(o)
 		end
 		--: is(strip_of, StripOf)
 
-		local sources = {} --: is(sources, Map(String, larges.Source))
+		local sources = {} --: is(sources, Map(String, larges.ImageSource))
 		local function picture(scale, colors, peaks)
 			--: is(scale, String); is(colors, String); is(peaks, Optional(films.Peaks))
-			--: returns(larges.Source)
+			--: returns(larges.ImageSource)
 			local key = scale .. " " .. colors .. (peaks and " " .. peaks.count .. " " .. peaks.per or "")
 			local known = sources[key]
 			if known then return known end
@@ -399,6 +399,6 @@ function Tiled:read(wanted, shown)
 	request.on_cancel = self.strip(columns, heard)
 	return request
 end
---: extends(Tiled, larges.Source)
+--: extends(Tiled, larges.ImageSource)
 
 return M

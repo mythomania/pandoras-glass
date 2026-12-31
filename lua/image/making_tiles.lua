@@ -138,7 +138,7 @@ function M.new(o)
 		-- Of an image inside another file, a browser would get that file.
 		if not SHOWN[opened.format] or opened.is_extracted then return false end
 		-- A browser plays what moves, and a tile of each of its pictures would be far more.
-		return opened.frame_count > 1 or size <= steps.SMALL and (opened.finest_mipmap_level < 0 or opened.width * opened.height <= SMALL_PIXELS)
+		return opened.frame_count > 1 or size <= steps.MAX_DISPLAYED_FILE_BYTES and (opened.finest_mipmap_level < 0 or opened.width * opened.height <= SMALL_PIXELS)
 	end
 
 	local function look(file, callback)
@@ -166,12 +166,12 @@ function M.new(o)
 			local w, h = opened.width, opened.height
 			local all_of_it = { mipmap_level = steps.get_coarsest_level(w, h), column = 0, row = 0, frame_number = 0 } --: is(all_of_it, tiles.Tile)
 			-- Without pixels, it's as sharp in a list as that needs.
-			while all_of_it.mipmap_level > opened.finest_mipmap_level and steps.size(math.max(w, h), all_of_it.mipmap_level - 1) <= steps.TILE do all_of_it.mipmap_level = all_of_it.mipmap_level - 1 end
+			while all_of_it.mipmap_level > opened.finest_mipmap_level and steps.get_side_length_at_level(math.max(w, h), all_of_it.mipmap_level - 1) <= steps.TILE_SIDE_PX do all_of_it.mipmap_level = all_of_it.mipmap_level - 1 end
 			local one = tile or all_of_it
 			local step = one.mipmap_level
 			local is_there = step >= opened.finest_mipmap_level and step <= steps.get_coarsest_level(w, h) and step % 1 == 0 and one.frame_number >= 0 and one.frame_number < opened.frame_count and one.frame_number % 1 == 0
 				and one.column >= 0 and one.row >= 0 and one.column % 1 == 0 and one.row % 1 == 0
-				and one.column * steps.TILE < steps.size(w, step) and one.row * steps.TILE < steps.size(h, step)
+				and one.column * steps.TILE_SIDE_PX < steps.get_side_length_at_level(w, step) and one.row * steps.TILE_SIDE_PX < steps.get_side_length_at_level(h, step)
 			if not is_there then return tell(results.failed("This tile doesn't exist.")) end
 			local at, is_over = steps.get_tile_placement(w, h, one), false
 			local request = opened:read({ frame_number = one.frame_number, crop_rectangle = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
@@ -199,7 +199,7 @@ function M.new(o)
 	end
 
 	return { read_info = look, read_small = function(file, callback) return read(file, nil, "small", callback) end, read_tile = function(tile_request, callback)
-		return read(tile_request.file, tile_request.tile, steps.name(tile_request.tile), callback)
+		return read(tile_request.file, tile_request.tile, steps.get_tile_key(tile_request.tile), callback)
 	end }
 end
 

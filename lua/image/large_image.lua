@@ -34,49 +34,49 @@ local AHEAD, MOST_AHEAD = 300, 2 ^ 25
 local LOST = 1000
 
 -- What a Source's `read` gives back: cancel() makes that nobody hears of it any more. For a Source that isn't a file's picture, such as a spectrogram.
---: Request = { cancel = Method({}, {}) }
---: extends(pictures.Request, Request)
---: Source = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { Request }) }
---: extends(pictures.Picture, Source)
+--: CancelableRequest = { cancel = Method({}, {}) }
+--: extends(pictures.Request, CancelableRequest)
+--: ImageSource = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { CancelableRequest }) }
+--: extends(pictures.Picture, ImageSource)
 --: extends(controls.Box, steps.Box)
---: Begin = Function({ Function({ Optional(pictures.Image) }, {}) }, {})
+--: PlaceholderReader = Function({ Function({ Optional(pictures.Image) }, {}) }, {})
 --: extends(pictures.Image, scaled.Image)
---: Within = { of = Source, part = pictures.ImageRectangle }
+--: CropOrigin = { uncropped_source = ImageSource, cropped_rectangle = pictures.ImageRectangle }
 
-local room = steppeds.room(MOST)
+local room = steppeds.create_tile_cache(MOST)
 
 local Large = {}
 Large.__index = Large
 
 -- shown: all that show it now. first: what is seen before anything else is there.
---: Shared = { of = steppeds.TiledImage(pictures.Image), shown = List(Large), first = Optional(pictures.Image) }
-local shares = weak_map() --: is(shares, Map(Source, Shared))
-local within = weak_map() --: is(within, Map(Source, Within))
-local firsts = weak_map() --: is(firsts, Map(Source, Begin))
+--: SharedTiles = { shared_tiled_image = steppeds.TiledImage(pictures.Image), viewing_images = List(Large), placeholder_image = Optional(pictures.Image) }
+local shares = weak_map() --: is(shares, Map(ImageSource, SharedTiles))
+local within = weak_map() --: is(within, Map(ImageSource, CropOrigin))
+local firsts = weak_map() --: is(firsts, Map(ImageSource, PlaceholderReader))
 
-function M.say_first(picture, begin)
-	--: is(picture, Source)
-	--: is(begin, Begin)
+function M.set_placeholder_reader(picture, begin)
+	--: is(picture, ImageSource)
+	--: is(begin, PlaceholderReader)
 	--: returns()
 	firsts[picture] = begin
 end
 
-function M.say_part(source, picture, part)
-	--: is(source, Source)
-	--: is(picture, Source)
+function M.register_cropped_source(source, picture, part)
+	--: is(source, ImageSource)
+	--: is(picture, ImageSource)
 	--: is(part, pictures.ImageRectangle)
 	--: returns()
-	within[source] = { of = picture, part = part }
+	within[source] = { uncropped_source = picture, cropped_rectangle = part }
 end
 
 local function share_of(picture)
-	--: is(picture, Source)
-	--: returns(Shared)
+	--: is(picture, ImageSource)
+	--: returns(SharedTiles)
 	local known = shares[picture]
 	if known then return known end
 	local shown = {} --: is(shown, List(Large))
 	local source = { width = picture.width, height = picture.height, frame_count = picture.frame_count, has_alpha = picture.has_alpha, finest_mipmap_level = picture.finest_mipmap_level, release_image = function() end,
-		bytes = function(tile)
+		get_tile_byte_count = function(tile)
 			local at = steps.get_tile_placement(picture.width, picture.height, tile)
 			return at.tile_width_px * at.tile_height_px * 4
 		end, fetch_tile = function(tile, done)
@@ -90,9 +90,9 @@ local function share_of(picture)
 			end)
 			return function() request:cancel() end
 		end }
-	--: is(source, steppeds.Source(pictures.Image))
-	local new = { of = steppeds.new({ source = source, room = room, max_concurrent_fetches = 1 }), shown = shown, first = nil }
-	--: is(new, Shared)
+	--: is(source, steppeds.TileSource(pictures.Image))
+	local new = { shared_tiled_image = steppeds.new({ source = source, tile_cache = room, max_concurrent_fetches = 1 }), viewing_images = shown, placeholder_image = nil }
+	--: is(new, SharedTiles)
 	shares[picture] = new
 	local begin = firsts[picture]
 	if begin then
@@ -100,23 +100,23 @@ local function share_of(picture)
 			if not image then return end
 			-- Another program may have put something around it, or made it of another picture. Its sides are whole pixels, so they are off by up to one.
 			if math.abs(image.w * picture.height - image.h * picture.width) > max(picture.width, picture.height) then return end
-			new.first = image
-			new.of.changes:record_change("")
+			new.placeholder_image = image
+			new.shared_tiled_image.changes:record_change("")
 		end)
 	end
 	return new
 end
 
 function M.new(picture, all)
-	--: is(picture, Source)
+	--: is(picture, ImageSource)
 	--: is(all, timers.Timers)
 	--: returns(Large)
 	local whole, part, inside = picture, { x = 0, y = 0, width = picture.width, height = picture.height }, within[picture]
 	--: is(part, pictures.ImageRectangle)
-	if inside then whole, part = inside.of, inside.part end
+	if inside then whole, part = inside.uncropped_source, inside.cropped_rectangle end
 	local shared = share_of(whole)
-	local large = setmetatable({ part = part, whole = whole, timers = all, viewer = steppeds.viewer({ tiled_image = shared.of, share = function() return 1 end, is_remote = false }),
-		shared = shared, timer = nil, frame_number = 0, frame_end_ms = nil, frame_durations_seconds = nil, bytes = 0, error_message = nil, scaling = nil, changes = shared.of.changes, steps = nil }, Large)
+	local large = setmetatable({ part = part, whole = whole, timers = all, viewer = steppeds.create_view({ tiled_image = shared.shared_tiled_image, get_pixels_per_screen_pixel = function() return 1 end, is_remote = false }),
+		shared = shared, timer = nil, frame_number = 0, frame_end_ms = nil, frame_durations_seconds = nil, bytes = 0, error_message = nil, scaling = nil, changes = shared.shared_tiled_image.changes, steps = nil }, Large)
 	--: is(large.timer, Optional(timers.Timer))
 	-- ends: when the time of the picture is over, on the clock of the timers; nil: nothing has played yet. bytes: of what is seen of one picture
 	--: is(large.frame_end_ms, Optional(Number))
@@ -124,16 +124,16 @@ function M.new(picture, all)
 	--: is(large.error_message, Optional(String))
 	--: is(large.scaling, Optional(scalings.Scaling))
 	--: is(large.steps, Optional(scaled.ImagePyramid))
-	local of = shared.of
+	local of = shared.shared_tiled_image
 	-- What draws it asks here, so it's also known then whether the next of several can come.
-	local as = { is_animated = whole.frame_count > 1, width = of.width, height = of.height, last_level = of.coarsest_mipmap_level, changes = of.changes, tile = of.tile, request_visible_tiles = function(visible_box, scale, number, is_moving)
+	local as = { is_animated = whole.frame_count > 1, width = of.width, height = of.height, last_level = of.coarsest_mipmap_level, changes = of.changes, tile = of.find_tile, request_visible_tiles = function(visible_box, scale, number, is_moving)
 		local pieces, is_all = large.viewer.select_tiles(visible_box, scale, number, is_moving, large:ahead())
 		local parts = {}
 		--: is(parts, List(scaled.TileImage))
 		large.bytes = 0
 		for index, piece in ipairs(pieces) do
 			large.bytes = large.bytes + piece.image.w * piece.image.h * 4
-			parts[index] = { tile = piece.tile, image = piece.image, tile_placement = piece.at, box = piece.box }
+			parts[index] = { tile = piece.tile, image = piece.image, tile_placement = piece.tile_placement, box = piece.box }
 		end
 		local first = pieces[1]
 		if first then large.frame_durations_seconds = first.image.frame_durations_seconds end
@@ -142,7 +142,7 @@ function M.new(picture, all)
 	end }
 	--: is(as, scaled.ImagePyramid)
 	large.steps = as
-	shared.shown[#shared.shown + 1] = large
+	shared.viewing_images[#shared.viewing_images + 1] = large
 	return large
 end
 
@@ -160,7 +160,7 @@ function Large:draw(list, w, h, visible_box, scale)
 	local x0, y0, x1, y1 = max(0, visible_box.x * across), max(0, visible_box.y * down), min(part.width, (visible_box.x + visible_box.w) * across), min(part.height, (visible_box.y + visible_box.h) * down)
 	local box = { x = part.x + x0, y = part.y + y0, w = x1 - x0, h = y1 - y0 }
 	-- Until the first tile is there. Not below one, since transparent parts would show both.
-	local before = self.shared.first
+	local before = self.shared.placeholder_image
 	if before then list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = before, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down }) end
 	--: is(box, steps.Box)
 	list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "steps", image_pyramid = of, number = self.frame_number, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down,
@@ -217,11 +217,11 @@ function Large:release()
 	if timer then self.timers:cancel_timer(timer) end
 	self.timer = nil
 	self.viewer.release()
-	for i = #shared.shown, 1, -1 do
-		if shared.shown[i] == self then
-			table.remove(shared.shown, i)
-			if #shared.shown == 0 then
-				shared.of.release()
+	for i = #shared.viewing_images, 1, -1 do
+		if shared.viewing_images[i] == self then
+			table.remove(shared.viewing_images, i)
+			if #shared.viewing_images == 0 then
+				shared.shared_tiled_image.release()
 				-- It has the picture, so nothing else would ever let go of both.
 				shares[self.whole] = nil
 			end

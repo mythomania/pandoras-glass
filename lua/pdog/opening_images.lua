@@ -35,7 +35,7 @@ local way = require("pdog.viewer")
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.LargeImage)
 --: extends(pictures.Picture, filled.Source)
---: extends(croppeds.Cropped, larges.Source)
+--: extends(croppeds.Cropped, larges.ImageSource)
 --: extends(crop_files.RenderOverlay, filled.RenderOverlay)
 
 -- An animation (PNG, third edition, 5.6) would lose all images but the first.
@@ -76,7 +76,7 @@ return function(o)
 		local function show(part, timers, told)
 			--: is(part, Optional(pictures.ImageRectangle))
 			--: returns(views.Showing)
-			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.Source)
+			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.ImageSource)
 			local large = larges.new(source, timers)
 			local solid, own, opening = nil, nil, nil --: is(solid, Optional(solids.Solid)); is(own, Optional(pictures.Picture)); is(opening, Optional(pictures.Request))
 			local has_solid = picture.has_alpha and picture.frame_count > 1
@@ -90,7 +90,7 @@ return function(o)
 				opening = o.open({ bytes = bytes }, function(new)
 					opening, own = nil, new
 					if not new then return end
-					local its = part and croppeds.new(new, part) or new --: is(its, larges.Source)
+					local its = part and croppeds.new(new, part) or new --: is(its, larges.ImageSource)
 					solid = solids.new(its, function()
 						close()
 						told()
@@ -140,7 +140,7 @@ return function(o)
 			if by <= 1 then return run(picture, part, function() end) end
 			o.open({ bytes = bytes, enlarged = by }, function(new, why)
 				if not new then return give(nil, why) end
-				local its = steps.enlarged(part, new.enlargement_factor, new.width, new.height)
+				local its = steps.enlarge_rectangle(part, new.enlargement_factor, new.width, new.height)
 				run(new, { x = its.x, y = its.y, width = its.width, height = its.height }, function() new:close() end)
 			end)
 		end, create_copy_without_metadata = function(part, shapes, give) without(bytes, part, over_of(shapes, 1), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }

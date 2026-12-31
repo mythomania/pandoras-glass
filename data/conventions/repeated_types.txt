@@ -770,7 +770,6 @@ lua/image/jpeg_blocks.lua: Blocks
 lua/image/jpeg_crop.lua: Changed Jpeg Plane
 lua/image/jpeg_file.lua: Codes
 lua/image/jpeg_writing.lua: Component What Add From Writing Codes
-lua/image/large_image.lua: Request Source Begin Within Shared
 lua/image/libraries.lua: Build Options
 lua/image/previews.lua: Found Look Small Read
 lua/image/making_tiles.lua: Tools Open
@@ -795,8 +794,7 @@ lua/image/metadata/stealth_pnginfo.lua: Way
 lua/image/metadata/tiff.lua: Tag Range
 lua/image/metadata/xmp.lua: Property
 lua/image/image.lua: ImageRectangle Image Job
-lua/image/tiled_image.lua: Held Room Source Options Who Kept Wants Piece Seen
-lua/image/mipmap_tiles.lua: Tile Box ImageRectangle
+lua/image/mipmap_tiles.lua: Box ImageRectangle
 lua/image/thumbnails.lua: Options Own
 lua/image/tiles.lua: Tile Tiles
 lua/image/orientation.lua: Area Step

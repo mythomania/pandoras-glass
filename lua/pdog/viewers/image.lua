@@ -257,7 +257,7 @@ return function(o)
 				-- A copy of a picture without pixels, such as an SVG, is as large as it's shown.
 				local function enlargement()
 					--: returns(Number)
-					return steps.enlargement(picture.finest, plane:get_scale(), part, whole.width, whole.height)
+					return steps.get_enlargement_factor(picture.finest, plane:get_scale(), part, whole.width, whole.height)
 				end
 				local function copy_size()
 					--: returns(Optional(String))

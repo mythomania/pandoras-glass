@@ -35,73 +35,73 @@ local KEEPS = 0.8
 -- How much more than what is seen is wanted on each side if it's near, in parts of that.
 local BESIDE = 0.5
 
---: local Tile = steps.Tile
+--: local Tile = steps.MipmapTile
 --: local Box = steps.Box
---: Held = { cost = Number, used = Number, is_wanted = Function({}, { Boolean }), forget = Function({}, {}) }
---: Room = { most = Number, taken = Number, clock = Number, all = List(Held) }
---: function Source(I) return { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number), fetch_tile = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), release_image = Function({ I }, {}), bytes = Function({ Tile }, { Number }) } end
---: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, tile = Function({ Tile }, { Optional(I) }), want = Function({ Who, List(Tile), Optional(List(Tile)) }, {}), changes = changes.Changes, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
---: function Options(I) return { source = Source(I), room = Room, max_concurrent_fetches = Number } end
+--: CachedTile = { cached_byte_count = Number, last_use = Number, is_requested = Function({}, { Boolean }), evict = Function({}, {}) }
+--: TileCache = { max_cached_bytes = Number, cached_bytes = Number, use_count = Number, cached_tiles = List(CachedTile) }
+--: function TileSource(I) return { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number), fetch_tile = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), release_image = Function({ I }, {}), get_tile_byte_count = Function({ Tile }, { Number }) } end
+--: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, find_tile = Function({ Tile }, { Optional(I) }), request_tiles = Function({ TileRequester, List(Tile), Optional(List(Tile)) }, {}), changes = changes.Changes, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
+--: function TiledImageOptions(I) return { source = TileSource(I), tile_cache = TileCache, max_concurrent_fetches = Number } end
 -- Whoever wants something is told apart by which table it is.
---: Who = {}
---: function Kept(I) return { image = I, held = Held } end
---: Wants = { who = Who, tiles = List(Tile), later = List(Tile) }
---: Getting = { name = String, stop = Function({}, {}), is_over = Boolean }
---: function Piece(I) return { tile = Tile, image = I, at = steps.TilePlacement, box = Box } end
---: function TiledImageView(I) return { select_tiles = Function({ Box, Number, Number, Boolean, Optional(Number) }, { List(Piece(I)), Boolean }), release = Function({}, {}) } end
---: function Seen(I) return { tiled_image = TiledImage(I), share = Function({}, { Number }), is_remote = Boolean } end
+--: TileRequester = {}
+--: function TileEntry(I) return { image = I, cached_tile = CachedTile } end
+--: RequestedTiles = { requester = TileRequester, visible_tiles = List(Tile), upcoming_tiles = List(Tile) }
+--: TileFetch = { tile_key = String, cancel_fetch = Function({}, {}), is_fetch_finished = Boolean }
+--: function VisibleTile(I) return { tile = Tile, image = I, tile_placement = steps.TilePlacement, box = Box } end
+--: function TiledImageView(I) return { select_tiles = Function({ Box, Number, Number, Boolean, Optional(Number) }, { List(VisibleTile(I)), Boolean }), release = Function({}, {}) } end
+--: function TiledImageViewOptions(I) return { tiled_image = TiledImage(I), get_pixels_per_screen_pixel = Function({}, { Number }), is_remote = Boolean } end
 
-function M.room(most_bytes)
+function M.create_tile_cache(most_bytes)
 	--: is(most_bytes, Number)
-	--: returns(Room)
-	local all = {} --: is(all, List(Held))
-	return { most = most_bytes, taken = 0, clock = 0, all = all }
+	--: returns(TileCache)
+	local all = {} --: is(all, List(CachedTile))
+	return { max_cached_bytes = most_bytes, cached_bytes = 0, use_count = 0, cached_tiles = all }
 end
 
 local function leave(room, held)
-	--: is(room, Room)
-	--: is(held, Held)
+	--: is(room, TileCache)
+	--: is(held, CachedTile)
 	--: returns()
-	for i = #room.all, 1, -1 do
-		if room.all[i] == held then
-			table.remove(room.all, i)
-			room.taken = room.taken - held.cost
+	for i = #room.cached_tiles, 1, -1 do
+		if room.cached_tiles[i] == held then
+			table.remove(room.cached_tiles, i)
+			room.cached_bytes = room.cached_bytes - held.cached_byte_count
 		end
 	end
 end
 
 local function make_room(room)
-	--: is(room, Room)
+	--: is(room, TileCache)
 	--: returns()
-	while room.taken > room.most do
+	while room.cached_bytes > room.max_cached_bytes do
 		local oldest = nil
-		--: is(oldest, Optional(Held))
-		for _, held in ipairs(room.all) do
-			if (not oldest or held.used < oldest.used) and not held.is_wanted() then oldest = held end
+		--: is(oldest, Optional(CachedTile))
+		for _, held in ipairs(room.cached_tiles) do
+			if (not oldest or held.last_use < oldest.last_use) and not held.is_requested() then oldest = held end
 		end
 		if not oldest then return end
 		leave(room, oldest)
-		oldest.forget()
+		oldest.evict()
 	end
 end
 
 function M.new(o)
-	--: is(o, Options(I))
+	--: is(o, TiledImageOptions(I))
 	--: returns(TiledImage(I))
-	local source, room, noted = o.source, o.room, changes.new()
+	local source, room, noted = o.source, o.tile_cache, changes.new()
 	local last = steps.get_coarsest_level(source.width, source.height)
 	local kept, failed, wanted, getting, why = {}, {}, {}, {}, nil
-	--: is(kept, Map(String, Kept(I)))
+	--: is(kept, Map(String, TileEntry(I)))
 	--: is(failed, Map(String, Boolean))
-	--: is(wanted, List(Wants))
-	--: is(getting, List(Getting))
+	--: is(wanted, List(RequestedTiles))
+	--: is(getting, List(TileFetch))
 	--: is(why, Optional(String))
 	local function is_wanted(name)
 		--: is(name, String)
 		--: returns(Boolean)
 		for _, one in ipairs(wanted) do
-			for _, tile in ipairs(one.tiles) do if steps.name(tile) == name then return true end end
-			for _, tile in ipairs(one.later) do if steps.name(tile) == name then return true end end
+			for _, tile in ipairs(one.visible_tiles) do if steps.get_tile_key(tile) == name then return true end end
+			for _, tile in ipairs(one.upcoming_tiles) do if steps.get_tile_key(tile) == name then return true end end
 		end
 		return false
 	end
@@ -109,11 +109,11 @@ function M.new(o)
 	local function is_new(tile)
 		--: is(tile, Tile)
 		--: returns(Boolean)
-		local name = steps.name(tile)
+		local name = steps.get_tile_key(tile)
 		for _, one in ipairs(wanted) do
 			local is_its, is_all = false, true
-			for _, other_tile in ipairs(one.tiles) do
-				local its_name = steps.name(other_tile)
+			for _, other_tile in ipairs(one.visible_tiles) do
+				local its_name = steps.get_tile_key(other_tile)
 				if its_name == name then is_its = true end
 				if not kept[its_name] and not failed[its_name] then is_all = false end
 			end
@@ -124,36 +124,36 @@ function M.new(o)
 	local function is_getting(name)
 		--: is(name, String)
 		--: returns(Boolean)
-		for _, one in ipairs(getting) do if one.name == name then return true end end
+		for _, one in ipairs(getting) do if one.tile_key == name then return true end end
 		return false
 	end
 	local go_on
 	local function get(tile)
 		--: is(tile, Tile)
 		--: returns()
-		local name = steps.name(tile)
+		local name = steps.get_tile_key(tile)
 		local stop_it = function() end
 		--: is_function(stop_it, {}, {})
-		local one = { name = name, stop = function() stop_it() end, is_over = false }
-		--: is(one, Getting)
+		local one = { tile_key = name, cancel_fetch = function() stop_it() end, is_fetch_finished = false }
+		--: is(one, TileFetch)
 		getting[#getting + 1] = one
 		stop_it = source.fetch_tile(tile, function(image, error_message)
-			if one.is_over then return end
-			one.is_over = true
+			if one.is_fetch_finished then return end
+			one.is_fetch_finished = true
 			for i = #getting, 1, -1 do if getting[i] == one then table.remove(getting, i) end end
 			why = error_message
 			if image then
-				room.clock = room.clock + 1
-				local held = { cost = source.bytes(tile), used = room.clock, is_wanted = function() return tile.mipmap_level == last and tile.frame_number == 0 or is_wanted(name) end, forget = function()
+				room.use_count = room.use_count + 1
+				local held = { cached_byte_count = source.get_tile_byte_count(tile), last_use = room.use_count, is_requested = function() return tile.mipmap_level == last and tile.frame_number == 0 or is_wanted(name) end, evict = function()
 					kept[name] = nil
 					source.release_image(image)
 				end }
-				--: is(held, Held)
-				local new = { image = image, held = held }
-				--: is(new, Kept(I))
+				--: is(held, CachedTile)
+				local new = { image = image, cached_tile = held }
+				--: is(new, TileEntry(I))
 				kept[name] = new
-				room.all[#room.all + 1] = held
-				room.taken = room.taken + held.cost
+				room.cached_tiles[#room.cached_tiles + 1] = held
+				room.cached_bytes = room.cached_bytes + held.cached_byte_count
 				make_room(room)
 			else
 				failed[name] = true
@@ -168,31 +168,31 @@ function M.new(o)
 		--: returns()
 		for _, tile in ipairs(tiles) do
 			if #getting >= o.max_concurrent_fetches then return end
-			local name = steps.name(tile)
+			local name = steps.get_tile_key(tile)
 			if not kept[name] and not failed[name] and not is_getting(name) then get(tile) end
 		end
 	end
 	function go_on()
 		--: returns()
-		for _, one in ipairs(wanted) do get_all(one.tiles) end
-		for _, one in ipairs(wanted) do get_all(one.later) end
+		for _, one in ipairs(wanted) do get_all(one.visible_tiles) end
+		for _, one in ipairs(wanted) do get_all(one.upcoming_tiles) end
 	end
 	local function want(who, tiles, later)
-		--: is(who, Who)
+		--: is(who, TileRequester)
 		--: is(tiles, List(Tile))
 		--: is(later, Optional(List(Tile)))
 		--: returns()
 		local others = {}
-		--: is(others, List(Wants))
-		if #tiles > 0 then others[1] = { who = who, tiles = tiles, later = later or {} } end
-		for _, one in ipairs(wanted) do if one.who ~= who then others[#others + 1] = one end end
+		--: is(others, List(RequestedTiles))
+		if #tiles > 0 then others[1] = { requester = who, visible_tiles = tiles, upcoming_tiles = later or {} } end
+		for _, one in ipairs(wanted) do if one.requester ~= who then others[#others + 1] = one end end
 		wanted = others
 		for i = #getting, 1, -1 do
 			local one = getting[i]
-			if one and not is_wanted(one.name) then
+			if one and not is_wanted(one.tile_key) then
 				table.remove(getting, i)
-				one.is_over = true
-				one.stop()
+				one.is_fetch_finished = true
+				one.cancel_fetch()
 			end
 		end
 		go_on()
@@ -200,60 +200,60 @@ function M.new(o)
 	local function tile_of(tile)
 		--: is(tile, Tile)
 		--: returns(Optional(I))
-		local one = kept[steps.name(tile)]
+		local one = kept[steps.get_tile_key(tile)]
 		if not one then return nil end
-		room.clock = room.clock + 1
-		one.held.used = room.clock
+		room.use_count = room.use_count + 1
+		one.cached_tile.last_use = room.use_count
 		return one.image
 	end
 	local function stop()
 		wanted, failed = {}, {}
 		for _, one in ipairs(getting) do
-			one.is_over = true
-			one.stop()
+			one.is_fetch_finished = true
+			one.cancel_fetch()
 		end
 		getting = {}
 		local all = kept
 		kept = {}
 		for _, one in pairs(all) do
-			leave(room, one.held)
+			leave(room, one.cached_tile)
 			source.release_image(one.image)
 		end
 	end
-	return { width = source.width, height = source.height, coarsest_mipmap_level = last, finest_mipmap_level = source.finest_mipmap_level or 0, frame_count = source.frame_count, has_alpha = source.has_alpha, tile = tile_of, want = want, changes = noted,
+	return { width = source.width, height = source.height, coarsest_mipmap_level = last, finest_mipmap_level = source.finest_mipmap_level or 0, frame_count = source.frame_count, has_alpha = source.has_alpha, find_tile = tile_of, request_tiles = want, changes = noted,
 		get_last_error_message = function() return why end, release = stop }
 end
 
-function M.viewer(o)
-	--: is(o, Seen(I))
+function M.create_view(o)
+	--: is(o, TiledImageViewOptions(I))
 	--: returns(TiledImageView(I))
 	local of, who, shown = o.tiled_image, {}, nil
-	--: is(who, Who)
+	--: is(who, TileRequester)
 	--: is(shown, Optional(Number))
 	local w, h, last, finest = of.width, of.height, of.coarsest_mipmap_level, of.finest_mipmap_level
 	local function in_sight(step, visible_box, number)
 		--: is(step, Number); is(visible_box, Box); is(number, Number)
 		--: returns(List(Tile))
-		return steps.in_sight(w, h, step, visible_box, number)
+		return steps.list_visible_tiles(w, h, step, visible_box, number)
 	end
 	local function has_all(tiles)
 		--: is(tiles, List(Tile))
 		--: returns(Boolean)
 		for _, tile in ipairs(tiles) do
-			local image = of.tile(tile)
+			local image = of.find_tile(tile)
 			if not image then return false end
 		end
 		return #tiles > 0
 	end
 	local function add(pieces, tile, box)
-		--: is(pieces, List(Piece(I)))
+		--: is(pieces, List(VisibleTile(I)))
 		--: is(tile, Tile)
 		--: is(box, Box)
 		--: returns(Boolean)
-		local image = of.tile(tile)
+		local image = of.find_tile(tile)
 		if not image then return false end
-		local piece = { tile = tile, image = image, at = steps.get_tile_placement(w, h, tile), box = box }
-		--: is(piece, Piece(I))
+		local piece = { tile = tile, image = image, tile_placement = steps.get_tile_placement(w, h, tile), box = box }
+		--: is(piece, VisibleTile(I))
 		pieces[#pieces + 1] = piece
 		return true
 	end
@@ -265,7 +265,7 @@ function M.viewer(o)
 	end
 	-- The tile, or the four of the next finer step, or a part of the finest coarser one that is there.
 	local function put(pieces, tile)
-		--: is(pieces, List(Piece(I)))
+		--: is(pieces, List(VisibleTile(I)))
 		--: is(tile, Tile)
 		--: returns()
 		local box = box_of(tile)
@@ -289,12 +289,12 @@ function M.viewer(o)
 		--: is(scale, Number)
 		--: is(number, Number)
 		--: returns(Number)
-		local share = o.share()
-		local step = steps.enough(last, scale, share, finest)
+		local share = o.get_pixels_per_screen_pixel()
+		local step = steps.find_sufficient_level(last, scale, share, finest)
 		if not o.is_remote or has_all(in_sight(step, visible_box, number)) then return step end
 		-- What is there already costs nothing.
 		if step > finest and has_all(in_sight(step - 1, visible_box, number)) then return step - 1 end
-		local coarser = share < 1 and steps.enough(last, scale, share * KEEPS, finest) or step
+		local coarser = share < 1 and steps.find_sufficient_level(last, scale, share * KEEPS, finest) or step
 		return coarser > step and has_all(in_sight(coarser, visible_box, number)) and coarser or step
 	end
 
@@ -304,7 +304,7 @@ function M.viewer(o)
 		--: is(scale, Number)
 		--: is(number, Number)
 		--: is(is_moving, Boolean)
-		--: returns(List(Piece(I)), Boolean)
+		--: returns(List(VisibleTile(I)), Boolean)
 		local step = step_for(visible_box, scale, number)
 		local tiles, wanted = in_sight(step, visible_box, number), {}
 		--: is(wanted, List(Tile))
@@ -333,14 +333,14 @@ function M.viewer(o)
 				for _, tile in ipairs(in_sight(step - 1, middle, number)) do wanted[#wanted + 1] = tile end
 			end
 		end
-		if not (o.is_remote and is_moving) then of.want(who, wanted, later) end
+		if not (o.is_remote and is_moving) then of.request_tiles(who, wanted, later) end
 		if is_all or shown == nil or of.frame_count == 1 then shown = number end
 		local pieces = {}
-		--: is(pieces, List(Piece(I)))
+		--: is(pieces, List(VisibleTile(I)))
 		for _, tile in ipairs(in_sight(step, visible_box, shown or number)) do put(pieces, tile) end
 		return pieces, is_all
 	end
-	return { select_tiles = look, release = function() of.want(who, {}) end }
+	return { select_tiles = look, release = function() of.request_tiles(who, {}) end }
 end
 
 return M

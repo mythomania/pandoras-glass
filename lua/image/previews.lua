@@ -92,7 +92,7 @@ end
 -- As large as a list shows them, so that what was kept for one is found; and more than any that is kept.
 local ASKED, MOST = 320, 1024
 
-function M.first(looks, path, read_picture, callback)
+function M.read_cached_preview(looks, path, read_picture, callback)
 	--: is(looks, PreviewCache)
 	--: is(path, String)
 	--: is(read_picture, Read)

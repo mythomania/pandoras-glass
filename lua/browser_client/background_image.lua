@@ -122,7 +122,7 @@ function M.new(browser, picture_at, open, wanted)
 	local function from_tiles(of, seen)
 		--: is(of, stepped.TiledImage(String)); is(seen, Part)
 		--: returns()
-		local eye, by = stepped.viewer({ tiled_image = of, share = function() return 1 end, is_remote = true }), scale_of(seen) --: is(eye, stepped.TiledImageView(String))
+		local eye, by = stepped.create_view({ tiled_image = of, get_pixels_per_screen_pixel = function() return 1 end, is_remote = true }), scale_of(seen) --: is(eye, stepped.TiledImageView(String))
 		stops[#stops + 1] = function() eye.release() end
 		stops[#stops + 1] = until_done(browser, function()
 			of.changes:read("")

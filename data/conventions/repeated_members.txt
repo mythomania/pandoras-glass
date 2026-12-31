@@ -863,7 +863,7 @@ lua/draw/png_rows.lua Rows: finish
 lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter
 lua/draw/raster.lua Segment: by top bottom first last
 lua/draw/resampled_image.lua Image: px w h
-lua/draw/resampled_image.lua TileImage: tile image box
+lua/draw/resampled_image.lua TileImage: tile image tile_placement box
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
 lua/draw/resampled_image.lua Stepped: discriminator number x y w h scaling
 lua/draw/resampled_image.lua Whole: discriminator image x y w h scaling
@@ -1215,7 +1215,7 @@ lua/pdog/inline_playback.lua Wanted: start_seconds volume speed
 lua/pdog/inline_playback.lua Voices: first_volume display open
 lua/pdog/inline_playback.lua Host: thing order redraw chosen
 lua/pdog/inline_playback.lua Playing: control progress toolbars actions label close
-lua/pdog/inline_playback.lua Current: key at name fields position volume is_muted speed dragged is_wanted is_ended said told
+lua/pdog/inline_playback.lua Current: key at name fields position volume is_muted speed dragged is_ended said told
 lua/pdog/presentation.lua Tab: label is_active is_unsaved activate close drag
 lua/pdog/presentation.lua DropBeside: takes joins take
 lua/pdog/presentation.lua Control: sign tabs is_cut buttons run is_done id label lines more about is_kept at is_wide field
@@ -3292,10 +3292,8 @@ lua/image/jpeg_writing.lua What: width height bits components quantizers density
 lua/image/jpeg_writing.lua From: bytes segments
 lua/image/jpeg_writing.lua Writing: file blocks kept
 lua/image/jpeg_writing.lua Codes: counts symbols codes
-lua/image/large_image.lua Request: cancel
-lua/image/large_image.lua Source: width height frame_count has_alpha finest_mipmap_level read
-lua/image/large_image.lua Within: of part
-lua/image/large_image.lua Shared: of shown first
+lua/image/large_image.lua CancelableRequest: cancel
+lua/image/large_image.lua ImageSource: width height frame_count has_alpha finest_mipmap_level read
 lua/image/libraries.lua Build: sha256 size
 lua/image/libraries.lua Options: files root architecture folder
 lua/image/previews.lua Found: bytes known side keep
@@ -3347,18 +3345,14 @@ lua/image/image.lua ImageInfo: width height frame_count has_alpha finest_mipmap_
 lua/image/image.lua Image: frame_number image_info
 lua/image/image.lua Job: request fit run failed
 lua/image/image.lua Pool: waiting
-lua/image/tiled_image.lua Held: used is_wanted forget
-lua/image/tiled_image.lua Room: most taken clock all
-lua/image/tiled_image.lua Source: width height frame_count has_alpha finest_mipmap_level bytes
-lua/image/tiled_image.lua TiledImage: width height finest_mipmap_level frame_count has_alpha tile want changes release
-lua/image/tiled_image.lua Options: source room
-lua/image/tiled_image.lua Kept: image held
-lua/image/tiled_image.lua Wants: who tiles later
-lua/image/tiled_image.lua Getting: name stop is_over
-lua/image/tiled_image.lua Piece: tile image at box
+lua/image/tiled_image.lua CachedTile: is_requested
+lua/image/tiled_image.lua TileSource: width height frame_count has_alpha finest_mipmap_level
+lua/image/tiled_image.lua TiledImage: width height finest_mipmap_level frame_count has_alpha changes release
+lua/image/tiled_image.lua TiledImageOptions: source
+lua/image/tiled_image.lua TileEntry: image
+lua/image/tiled_image.lua VisibleTile: tile image tile_placement box
 lua/image/tiled_image.lua TiledImageView: release
-lua/image/tiled_image.lua Seen: share
-lua/image/mipmap_tiles.lua Tile: column row frame_number
+lua/image/mipmap_tiles.lua MipmapTile: column row frame_number
 lua/image/mipmap_tiles.lua Box: x y w h
 lua/image/mipmap_tiles.lua ImageRectangle: x y width height
 lua/image/mipmap_tiles.lua TilePlacement: x y w h
