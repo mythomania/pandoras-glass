@@ -73,9 +73,9 @@ local files = require("files.file_system")
 local libraries_of = require("video.libraries")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
+local pixel_images = require("draw.pixel_image")
 local planes = require("draw.planes")
 local processes = require("sandboxed_process.process")
-local raster = require("draw.raster")
 local rewritten = require("draw.changed_pixels")
 local event_loops = require("event_loop")
 local source = require("video.video_source")
@@ -112,13 +112,13 @@ function Request:cancel() self.is_cancelled = true end
 --: Sound = { rate = Number, channels = Number, language = String, title = String, codec = String, length = Optional(Number), is_measured = Boolean }
 --: Text = { language = String, title = String, codec = String, is_text = Boolean }
 --: Drawn = { pixels = memories.UInt32s, width = Number, height = Number, left = Number, top = Number, width_fraction = Number, height_fraction = Number }
---: extends(Drawn, raster.Image)
+--: extends(Drawn, pixel_images.PixelImage)
 --: Line = { start_seconds = Number, length = Optional(Number), text = String, parts = List(styled.Part), place = Number, event = String, pictures = List(Drawn) }
 --: Chapter = { start_seconds = Number, title = String }
 --: Problem = { position_seconds = Optional(Number), error_message = String }
 -- tick: `at` in the unit of the file.
 --: Picture = { pixels = memories.UInt32s, width = Number, height = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
---: extends(Picture, raster.Image)
+--: extends(Picture, pixel_images.PixelImage)
 --: Answered = Function({ Optional(message.Message), Optional(String) }, {})
 -- What a process is asked, as video.sandboxed_video_decoder says. answered: gets the answer when it's done.
 --: Question = { word = String, numbers = List(Number), most_ms = Number, before_ms = Number, answered = Answered, request = Request }

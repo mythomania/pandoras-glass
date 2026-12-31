@@ -10,7 +10,7 @@
 local fillings = require("image.background_pixels")
 local filling = require("ui.object_fit")
 local looks = require("ui.style_sheets")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local seens = require("pdog.theme")
 local things = require("ui.page_description")
@@ -23,7 +23,7 @@ local M = {}
 
 --: FillBehind = Function({ seens.Background }, { fillings.BackgroundImage })
 --: Filled = { of = fillings.BackgroundImage, mode = String, insets = Optional(List(Number)) }
---: OnPlane = { pictures = Function({ String }, { Optional(paints.Image) }), close = Function({}, {}), hug = Function({ Number, Number }, {}), plane = planes.Plane, zoom = Function({ Optional(Number) }, {}), shape = Function({ Number, Number }, { Optional(Number) }), size = Function({ Number, Number, Number, Number, Optional(Number), Optional(Number) }, { Number, Number }), page = Function({ Number, Number, String, Optional(List(planes.PlaneMark)), Optional(planes.PlaneOverlay), Optional(Filled) }, { things.Page }) }
+--: OnPlane = { pictures = Function({ String }, { Optional(pixel_images.PixelImage) }), close = Function({}, {}), hug = Function({ Number, Number }, {}), plane = planes.Plane, zoom = Function({ Optional(Number) }, {}), shape = Function({ Number, Number }, { Optional(Number) }), size = Function({ Number, Number, Number, Number, Optional(Number), Optional(Number) }, { Number, Number }), page = Function({ Number, Number, String, Optional(List(planes.PlaneMark)), Optional(planes.PlaneOverlay), Optional(Filled) }, { things.Page }) }
 
 function M.new(around, id, fill_behind)
 	--: is(around, way.ViewerContext); is(id, String); is(fill_behind, Optional(FillBehind))
@@ -44,12 +44,12 @@ function M.new(around, id, fill_behind)
 		wanted, background = so, so and fill_behind and fill_behind(so) or nil
 		if before then before.release() end
 	end
-	local images, fills, says = {}, {}, "" --: is(images, Map(String, paints.Image)); is(fills, List(looks.Picture)); is(says, String)
+	local images, fills, says = {}, {}, "" --: is(images, Map(String, pixel_images.PixelImage)); is(fills, List(looks.Picture)); is(says, String)
 	-- The same list as long as nothing has changed, since it's drawn again for another one.
 	local function fills_of(filled)
 		--: is(filled, Optional(Filled))
 		--: returns(Optional(List(looks.Picture)))
-		local new, now, text = {}, {}, "" --: is(new, List(looks.Picture)); is(now, Map(String, paints.Image))
+		local new, now, text = {}, {}, "" --: is(new, List(looks.Picture)); is(now, Map(String, pixel_images.PixelImage))
 		local function add(name, of, mode, scale, insets)
 			--: is(name, String); is(of, fillings.BackgroundImage); is(mode, String); is(scale, Number); is(insets, Optional(List(Number)))
 			--: returns()

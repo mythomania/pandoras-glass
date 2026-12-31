@@ -13,14 +13,14 @@ local commands = require("commands.process_runner")
 local engine = require("pages.web_engine")
 local hash = require("web.hash")
 local json = require("web.json")
+local pixel_images = require("draw.pixel_image")
 local places = require("commands.path_capabilities")
-local raster = require("draw.raster")
 local results = require("results")
 local steering = require("pages.engine_control")
 
 local number, object, text = asking.number, asking.object, asking.text
 
---: Png = { decode = Function({ String, Optional(Number) }, { Optional(raster.Image), Optional(String) }) }
+--: Png = { decode = Function({ String, Optional(Number) }, { Optional(pixel_images.PixelImage), Optional(String) }) }
 --: Options = { tools = results.EventLoop, folder = String, program = commands.Program, place = places.PathCapability, png = Png, arguments = Optional(List(String)) }
 --: Node = { id = Number, kind = Number, value = String, nodes = List(Node) }
 -- What WebKit says of an element, and whether it did by now.

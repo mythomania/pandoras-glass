@@ -34,6 +34,7 @@ local offered = require("pdog.available_actions")
 local arranging = require("pdog.list_sorting")
 local asking = require("pdog.external_questions")
 local notifiers = require("notifications.notifier")
+local pixel_images = require("draw.pixel_image")
 local switches = require("pdog.toggles")
 local arounds = require("pdog.window_layout")
 local bindings = require("ui.input_bindings")
@@ -77,12 +78,10 @@ local looks = require("pdog.appearance")
 local markings = require("ui.marking_menu")
 local links = require("pdog.link_targets")
 local next_to = require("pdog.adjacent_window_position")
-local paints = require("draw.gradients_and_images")
 local open_windows = require("pdog.open_windows")
 local opener = require("pdog.resource_opener")
 local symbols = require("pdog.symbols")
 local palettes = require("ui.palette")
-local raster = require("draw.raster")
 local reaching = require("pdog.resource_client")
 local global_keys = require("keys.global_shortcuts")
 local notices = require("pdog.notice_window")
@@ -141,7 +140,7 @@ local M = {}
 --:   drops = Map(String, String),
 --:   slots = Map(String, List(String)),
 --:   layout = arounds.Layout,
---:   blank = paints.Image,
+--:   blank = pixel_images.PixelImage,
 --: }
 -- indexes: folders: pdog.indexed_folders'. open(bindings, pending): opens pdog.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }

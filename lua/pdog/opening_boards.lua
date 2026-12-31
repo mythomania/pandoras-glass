@@ -21,7 +21,7 @@ local hash = require("web.hash")
 local ids = require("boards.random_ids")
 local layouts = require("text.layout")
 local painting = require("boards.item_renderer")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local readers = require("boards.reader")
 local results = require("results")
 local taking = require("data_transfer.received_data")
@@ -52,14 +52,14 @@ local ANSWER_MS = 1000
 --:   collect_for = Optional(Function({ Number }, { Boolean })),
 --: }
 --: extends(Tools, results.EventLoop)
---: Embedded = { image = Optional(paints.Image), why = String }
+--: Embedded = { image = Optional(pixel_images.PixelImage), why = String }
 --: Options = {
 --:   palette = List(color_choosers.NamedColor),
 --:   random_bytes = Function({ Number }, { String }),
 --:   tools = Tools,
 --:   readers = Map(String, readers.BoardCodec),
---:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
---:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
+--:   read_picture = Function({ String, Number, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}) }, {}),
+--:   picture_of = Function({ display.DisplayList, Number, Number }, { pixel_images.PixelImage }),
 --:   font = Function({ Number }, { layouts.TextStyle }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String) }),
@@ -150,7 +150,7 @@ function M.new(o)
 			o.tools.schedule(function()
 				if is_closed then return end
 				local function put(image, why)
-					--: is(image, Optional(paints.Image)); is(why, Optional(String))
+					--: is(image, Optional(pixel_images.PixelImage)); is(why, Optional(String))
 					--: returns()
 					if is_closed then return end
 					new.image, new.why = image, image and "" or why or "This image can't be read."

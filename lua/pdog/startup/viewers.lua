@@ -30,8 +30,8 @@ local names = require("unicode.names")
 local one_playing = require("pdog.exclusive_playback")
 local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
-local paints = require("draw.gradients_and_images")
 local pictures = require("image.image")
+local pixel_images = require("draw.pixel_image")
 local readings = require("image.metadata.image_metadata")
 local repository_signs = require("pdog.repository_signs")
 local results = require("results")
@@ -59,7 +59,7 @@ local web_loading = require("pdog.web_loading")
 --:   cropping = crop_files.Cropping,
 --:   pixels_of = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }),
 --:   letters = Function({ Number }, { layouts.TextStyle }),
---:   blank = paints.Image,
+--:   blank = pixel_images.PixelImage,
 --: }
 --: Options = {
 --:   sys = abilities.Computer,
@@ -89,7 +89,7 @@ local web_loading = require("pdog.web_loading")
 --:   text_help = Optional(Function({ way.ViewerContext, fields.Field }, {})),
 --:   repositories = Optional(repository_signs.Following),
 --:   above = Function({ String }, { Optional(String) }),
---:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
+--:   picture_of = Function({ display.DisplayList, Number, Number }, { pixel_images.PixelImage }),
 --: }
 
 return function(o)
@@ -99,18 +99,18 @@ return function(o)
 	local backgrounds = { check = o.unreadable }
 	local pixels = sys.memory.UInt32s(1)
 	pixels:set(0, 0)
-	local blank = { pixels = pixels, width = 1, height = 1 } --: is(blank, paints.Image)
+	local blank = { pixels = pixels, width = 1, height = 1 } --: is(blank, pixel_images.PixelImage)
 	-- Two by two squares, and as large as they are at most seen, so that their edges stay sharp (pixels).
-	local CHECKER, checkers = 32, {} --: is(checkers, Map(String, paints.Image))
+	local CHECKER, checkers = 32, {} --: is(checkers, Map(String, pixel_images.PixelImage))
 	local function checkers_of(one, other)
 		--: is(one, Number); is(other, Number)
-		--: returns(paints.Image)
+		--: returns(pixel_images.PixelImage)
 		local key = one .. " " .. other
 		local known = checkers[key]
 		if known then return known end
 		local px = sys.memory.UInt32s(CHECKER * CHECKER * 4)
 		for y = 0, CHECKER * 2 - 1 do for x = 0, CHECKER * 2 - 1 do px:set(y * CHECKER * 2 + x, (x < CHECKER) == (y < CHECKER) and one or other) end end
-		local made = { pixels = px, width = CHECKER * 2, height = CHECKER * 2 } --: is(made, paints.Image)
+		local made = { pixels = px, width = CHECKER * 2, height = CHECKER * 2 } --: is(made, pixel_images.PixelImage)
 		checkers[key] = made
 		return made
 	end

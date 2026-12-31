@@ -10,8 +10,8 @@ local crop_files = require("image.crop_file")
 local icc = require("image.metadata.icc")
 local in_png = require("image.metadata.in_png")
 local pictures = require("image.image")
+local pixel_images = require("draw.pixel_image")
 local png_file = require("draw.png_file")
-local raster = require("draw.raster")
 local readings = require("image.metadata.image_metadata")
 local sources = require("video.video_source")
 local stealth = require("image.metadata.stealth_pnginfo")
@@ -20,7 +20,7 @@ local words = require("image.metadata.tag_labels")
 
 --: Told = Function({ Optional(String), Boolean, String }, {})
 --: RemoveMetadata = Function({ String, Optional(pictures.ImageRectangle), Optional(crop_files.RenderOverlay), Told }, {})
---: Options = { metadata_reader = readings.MetadataReader, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), cropping = crop_files.Cropping }
+--: Options = { metadata_reader = readings.MetadataReader, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), png = Function({ pixel_images.PixelImage, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), cropping = crop_files.Cropping }
 
 -- What people care about most comes first.
 local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))

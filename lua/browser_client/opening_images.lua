@@ -13,10 +13,10 @@ local files = require("files.file")
 local filled = require("browser_client.background_image")
 local folders = require("folders.folder")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
 local picture = require("pdog.viewers.image")
 local picture_edits = require("pdog.remote_image_edits")
 local pictures = require("browser_client.remote_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local results = require("results")
 local shown = require("ui.window_renderer")
@@ -34,7 +34,7 @@ local way = require("pdog.viewer")
 --: extends(decoded.ImageRectangle, tiled.Part)
 --: extends(decoded.ImageRectangle, picture_edits.Area)
 --: extends(turned.Step, planes.Step)
---: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { paints.Image }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
+--: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { pixel_images.PixelImage }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
 
 -- Enough to see whether something is transparent in a thumbnail (pixels).
 local SIDE = 32

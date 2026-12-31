@@ -2,15 +2,15 @@
 --
 --   turned(room, image, degrees) -> a new image. degrees: 90, 180 or 270. room(count): the memory for it
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 local min = math.min
 -- In squares of this side, as rows of one picture are columns of the other: 1920x1080 takes 9 ms.
 local SIDE = 32
 
 local function turned(room, image, degrees)
-	--: is(room, Function({ Number }, { memories.UInt32s })); is(image, raster.Image); is(degrees, Number)
-	--: returns(raster.Image)
+	--: is(room, Function({ Number }, { memories.UInt32s })); is(image, pixel_images.PixelImage); is(degrees, Number)
+	--: returns(pixel_images.PixelImage)
 	local px, w, h, out = image.pixels, image.width, image.height, room(image.width * image.height)
 	-- Where the first pixel goes, and how far apart those are that were next to each other in a row and in a column.
 	local first, across, down = h - 1, h, -1

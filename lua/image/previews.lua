@@ -14,13 +14,13 @@
 --     Known beside it if there is one: told(image, known).
 --     read_picture: linux.system's
 local pictures = require("image.image")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local source = require("video.video_source")
 
 local M = {}
 
---: local Image = raster.Image
+--: local Image = pixel_images.PixelImage
 --: Keep = Function({ Optional(Image), Optional(pictures.ImageInfo), Function({ Optional(String) }, {}) }, {})
 --: Found = { bytes = Optional(String), known = Optional(pictures.ImageInfo), has_failed = Boolean, side = Number, keep = Optional(Keep) }
 --: PreviewCache = { find = Function({ String, Number, Function({ Found }, {}) }, {}), forget = Function({ String }, {}) }

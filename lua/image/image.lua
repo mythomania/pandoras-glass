@@ -42,11 +42,11 @@
 local colors = require("image.colors")
 local files = require("files.file_system")
 local finishing = require("image.display_conversion")
+local pixel_images = require("draw.pixel_image")
 local turned = require("image.orientation")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local processes = require("sandboxed_process.process")
-local raster = require("draw.raster")
 local event_loops = require("event_loop")
 local libraries_of = require("video.libraries")
 local source = require("video.video_source")
@@ -84,7 +84,7 @@ local FINEST = -9
 --: ImageReadOptions = { number = Optional(Number), crop_rectangle = Optional(ImageRectangle), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), should_average_pixels = Optional(Boolean), is_deep = Optional(Boolean) }
 --: ImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number) }
 --: Image = { rgba16_pixels = Optional(memories.UInt16s), pixels = memories.UInt32s, width = Number, height = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
---: extends(Image, raster.Image)
+--: extends(Image, pixel_images.PixelImage)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
 local Request = {}

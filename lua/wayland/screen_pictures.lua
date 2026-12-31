@@ -10,7 +10,7 @@ local capturing = require("screens.capturing")
 local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local wire = require("wayland.wire_format")
 
@@ -22,7 +22,7 @@ local M = {}
 --: Options = { conn = connection.Connection, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), memory = memories.Memory }
 --: Offer = { format = Number, w = Number, h = Number, stride = Number }
 -- x, y, scale: wl_output's. logical: xdg-output's position and size, where there is one.
---: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(raster.Image), x = Number, y = Number, scale = Number, logical = Optional(capturing.ScreenRectangle) }
+--: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(pixel_images.PixelImage), x = Number, y = Number, scale = Number, logical = Optional(capturing.ScreenRectangle) }
 
 local MANAGER, OUTPUT, SHM, PLACES = "zwlr_screencopy_manager_v1", "wl_output", "wl_shm", "zxdg_output_manager_v1"
 -- wl_output: the event `name` came with this version.
@@ -39,7 +39,7 @@ local FORMATS = { [0] = ARGB, [1] = ARGB, [0x34324241] = ABGR, [0x34324258] = AB
 -- Copies the compositor's pixels, upright. turn: wl_output's transform: how the content is turned on the screen's own pixels, counterclockwise in quarters; from 4 on it was mirrored before.
 local function upright(new, from, offer, channels, turn, is_upside_down)
 	--: is(new, memories.Memory); is(from, memories.UInt32s); is(offer, Offer); is(channels, Channels); is(turn, Number); is(is_upside_down, Boolean)
-	--: returns(raster.Image)
+	--: returns(pixel_images.PixelImage)
 	local w, h, row = offer.w, offer.h, offer.stride / 4
 	local quarters, is_mirrored = turn % 4, turn >= 4
 	local out_w, out_h = w, h
@@ -170,11 +170,11 @@ local function take_all(o, with_pointer, told)
 end
 
 function M.capture_screens(o, told)
-	--: is(o, Options); is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+	--: is(o, Options); is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
 	--: returns()
 	take_all(o, false, function(outputs, why)
 		if not outputs then return told(nil, why) end
-		local all = {} --: is(all, Map(String, raster.Image))
+		local all = {} --: is(all, Map(String, pixel_images.PixelImage))
 		for _, one in ipairs(outputs) do all[one.name] = one.picture end
 		told(all, nil)
 	end)

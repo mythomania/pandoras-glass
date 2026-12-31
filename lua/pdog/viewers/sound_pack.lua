@@ -17,7 +17,7 @@ local disk = require("pdog.disk")
 local key_places = require("key_sounds.key_places")
 local looks = require("ui.style_sheets")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local results = require("results")
 local seens = require("pdog.theme")
@@ -35,7 +35,7 @@ local M = {}
 --: SoundPackDependencies = {
 --:   sound_output = sound_outputs.SoundOutput,
 --:   pack_sound_decoder = decoded_sounds.SoundDecoder,
---:   decode_pack_icon = Function({ String, Number, Function({ Optional(paints.Image) }, {}) }, {}),
+--:   decode_pack_icon = Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --:   generate_random_bytes = Function({ Number }, { String }),
 --:   default_folder_viewer = way.Viewer,
 --: }
@@ -146,7 +146,7 @@ function M.new(dependencies)
 		--: returns()
 		local change_log, is_closed, load_count = changes.new(), false, 0
 		local plane = context.kept:plane("keyboard")
-		local pack, open_error_message, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(open_error_message, Optional(String)); is(icon, Optional(paints.Image))
+		local pack, open_error_message, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(open_error_message, Optional(String)); is(icon, Optional(pixel_images.PixelImage))
 		local decoded_pack, player = nil, nil --: is(decoded_pack, Optional(decoded_sounds.DecodedSounds)); is(player, Optional(typed_sounds.KeySoundPlayer))
 		local drawn_keys, plane_height = {}, 0 --: is(drawn_keys, List(DrawnKey))
 		-- As part of another thing's window: key_moved is then called on the view of that thing instead.

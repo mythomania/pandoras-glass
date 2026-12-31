@@ -15,12 +15,12 @@ local harfbuzz = require("text.harfbuzz")
 local images = require("draw.png")
 local memories = require("bind.memory")
 local outlines = require("text.glyph_rasterizer")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 --: local Affine = harfbuzz.Affine
 --: local Floats = memories.Floats
 --: local Doubles = memories.Doubles
---: local Picture = raster.Image
+--: local Picture = pixel_images.PixelImage
 
 local floor, ceil, min, max, abs, sqrt, atan2, pi =
 	math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt, math.atan2, math.pi

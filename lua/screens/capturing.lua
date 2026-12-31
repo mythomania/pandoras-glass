@@ -9,11 +9,11 @@
 --   Can: screens: nil: not possible. "free", "asked once", "asked each time": what it costs the person. pointer: nil: it can't be in the picture; "in the picture"
 --
 -- There's no region: a region is a crop of what was taken. Windows as sources, a pointer that comes apart from the pixels and colors beyond sRGB are in the design and not here yet, as nothing takes them.
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
 --: ScreenRectangle = { x = Number, y = Number, w = Number, h = Number }
---: ScreenImage = { picture = raster.Image, name = Optional(String), logical_rectangle = Optional(ScreenRectangle) }
+--: ScreenImage = { picture = pixel_images.PixelImage, name = Optional(String), logical_rectangle = Optional(ScreenRectangle) }
 --: ScreenCapture = { screen_images = List(ScreenImage) }
 --: CaptureRequest = { capture_source = String, with_pointer = Boolean }
 --: CaptureCapabilities = { screens = Optional(String), pointer = Optional(String) }

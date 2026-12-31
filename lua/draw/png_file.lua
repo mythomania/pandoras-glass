@@ -8,8 +8,8 @@
 local bit = require("bit")
 local create_deflate = require("deflate")
 local memories = require("bind.memory")
+local pixel_images = require("draw.pixel_image")
 local png_chunk = require("draw.png_chunk")
-local raster = require("draw.raster")
 
 local band, rshift = bit.band, bit.rshift
 local floor, min = math.floor, math.min
@@ -51,7 +51,7 @@ return function(memory)
 
 	return function(image, pause, texts, more)
 		--: is(more, Optional(PngFileOptions))
-		--: is(image, raster.Image)
+		--: is(image, pixel_images.PixelImage)
 		--: is(pause, Optional(Function({}, {})))
 		--: is(texts, Optional(List(String)))
 		local px, w, h, is_opaque, is_straight = image.pixels, image.width, image.height, true, more ~= nil and more.is_straight == true

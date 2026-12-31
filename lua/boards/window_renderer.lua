@@ -10,7 +10,7 @@ local display = require("draw.list")
 local harfbuzz = require("text.harfbuzz")
 local layouts = require("text.layout")
 local painting = require("boards.item_renderer")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local shapes = require("draw.shape")
 
 local abs = math.abs
@@ -38,7 +38,7 @@ local MOST_MS = 6
 --:   colors = painting.Colors,
 --:   halo = Optional(display.Halo),
 --:   there = Optional(painting.FilePreview),
---:   image = Optional(paints.Image),
+--:   image = Optional(pixel_images.PixelImage),
 --:   why = String,
 --: }
 --: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, BoardRenderOptions, Optional(painting.ItemTranslation) }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), prepare_next_items = Function({}, { Boolean }) }

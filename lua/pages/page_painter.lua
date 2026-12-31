@@ -8,6 +8,7 @@ local laying = require("pages.formulas.formula_layout")
 local layouts = require("text.layout")
 local lists = require("draw.list")
 local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
 local shapes = require("draw.shape")
@@ -28,7 +29,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 -- picture: the pixels of an element's picture, nil: there are none yet. look: what lies behind parts of the text with that number, such as what is selected. bare: whose background is drawn already.
 -- colors: other colors for the letters of parts of that text, which don't overlap and are in its order; nil: none. halo: around all letters.
 --: Tint = { from = Number, to = Number, color = Number }
---: Options = { picture = Function({ Element }, { Optional(paints.Image) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), colors = Optional(Function({ Number }, { Optional(List(Tint)) })), halo = Optional(lists.Halo), bare = Optional(Element) }
+--: Options = { picture = Function({ Element }, { Optional(pixel_images.PixelImage) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), colors = Optional(Function({ Number }, { Optional(List(Tint)) })), halo = Optional(lists.Halo), bare = Optional(Element) }
 
 local function alpha(color) return floor(color / 0x1000000) end
 

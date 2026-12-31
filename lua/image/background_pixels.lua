@@ -8,8 +8,8 @@
 local changes = require("object_store.change_tracking")
 local memories = require("bind.memory")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
 local pictures = require("image.image")
+local pixel_images = require("draw.pixel_image")
 local timers = require("ui.timer")
 
 local M = {}
@@ -23,10 +23,9 @@ local TOO_SHORT, INSTEAD = 10, 100
 
 --: Source = { width = Number, height = Number, count = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
 --: extends(pictures.Picture, Source)
---: extends(pictures.Image, paints.Image)
 --: RenderOverlay = Function({ pictures.ImageRectangle }, { memories.UInt32s })
 --: Wanted = { memory = memories.Memory, crop_rectangle = Optional(pictures.ImageRectangle), render_overlay = Optional(RenderOverlay), mode = String, is_named_nine = Boolean, timers = Optional(timers.Timers) }
---: BackgroundImage = { changes = changes.Changes, image = Function({}, { Optional(paints.Image) }), width = Number, height = Number, insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
+--: BackgroundImage = { changes = changes.Changes, image = Function({}, { Optional(pixel_images.PixelImage) }), width = Number, height = Number, insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
 
 -- Premultiplied, one over the other.
 local function mix(under, over)
@@ -38,8 +37,8 @@ local function mix(under, over)
 end
 
 local function without_marks(memory, image)
-	--: is(memory, memories.Memory); is(image, paints.Image)
-	--: returns(paints.Image)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
 	local w, h = image.width - 2, image.height - 2
 	local px = memory.UInt32s(w * h)
 	for y = 0, h - 1 do for x = 0, w - 1 do px:set(y * w + x, image.pixels:get((y + 1) * image.width + x + 1)) end end
@@ -47,8 +46,8 @@ local function without_marks(memory, image)
 end
 
 local function mirrored(memory, image)
-	--: is(memory, memories.Memory); is(image, paints.Image)
-	--: returns(paints.Image)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
 	local w, h = image.width * 2, image.height * 2
 	local px = memory.UInt32s(w * h)
 	for y = 0, image.height - 1 do
@@ -67,7 +66,7 @@ function M.new(picture, wanted)
 	local part, memory, over, is_mirrored = wanted.crop_rectangle or { x = 0, y = 0, width = picture.width, height = picture.height }, wanted.memory, wanted.render_overlay, wanted.mode == "mirrored_tile"
 	--: is(part, pictures.ImageRectangle)
 	local image, number, is_over, request, timer, ends = nil, 0, false, nil, nil, nil
-	--: is(image, Optional(paints.Image)); is(number, Number); is(is_over, Boolean); is(request, Optional(pictures.Request)); is(timer, Optional(timers.Timer)); is(ends, Optional(Number))
+	--: is(image, Optional(pixel_images.PixelImage)); is(number, Number); is(is_over, Boolean); is(request, Optional(pictures.Request)); is(timer, Optional(timers.Timer)); is(ends, Optional(Number))
 	local most = is_mirrored and MOST / 4 or MOST
 	-- Marks are single pixels, and what is drawn over it has one for each of the picture.
 	local by = (wanted.is_named_nine or over) and 1 or min(1, sqrt(most / (part.width * part.height)))
@@ -97,7 +96,7 @@ function M.new(picture, wanted)
 				own.error_message = why
 				return own.changes:record_change("")
 			end
-			local now = got --: is(now, paints.Image)
+			local now = got --: is(now, pixel_images.PixelImage)
 			if over then
 				local drawn, px = over(part), memory.UInt32s(got.width * got.height)
 				for i = 0, got.width * got.height - 1 do

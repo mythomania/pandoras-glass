@@ -18,8 +18,8 @@ local kept_of = require("ui.persistent_state")
 local letters = require("pdf.pdf_text")
 local lists = require("draw.list")
 local pdfs = require("pdf.pdf")
+local pixel_images = require("draw.pixel_image")
 local places = require("ui.scroll_position")
-local raster = require("draw.raster")
 local searching = require("ui.search")
 local selections = require("window.data_exchange")
 local timers = require("ui.timer")
@@ -48,7 +48,7 @@ local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 --: Screen = { w = Number, h = Number, density = Number }
 --: Options = { document = pdfs.Document, ui_state = kept_of.Kept, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), show_message = Function({ String }, {}) }
 -- The tiles of a page at one size, by their number, row by row from 0.
---: Layer = { w = Number, h = Number, tiles = Map(Number, raster.Image), used = Number }
+--: Layer = { w = Number, h = Number, tiles = Map(Number, pixel_images.PixelImage), used = Number }
 --: Wanted = { layer = Layer, first = Number, last = Number, top = Number, bottom = Number }
 --: Spot = { x = Number, y = Number, w = Number, h = Number }
 --: Lettered = { letters = pdfs.Letters, used = Number, text = Optional(String), of = List(Number) }

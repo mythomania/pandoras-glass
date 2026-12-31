@@ -8,8 +8,8 @@
 --       look: browser_client.browser_appearance's. show: opens a palette. seen, blank, now_ms, wake, log: as elsewhere in the page
 local finders = require("pdog.command_palette")
 local look_here = require("browser_client.browser_appearance")
-local paints = require("draw.gradients_and_images")
 local palettes = require("ui.palette")
+local pixel_images = require("draw.pixel_image")
 local presentations = require("pdog.presentation")
 local recently_closed = require("pdog.recently_closed")
 local results = require("results")
@@ -23,7 +23,7 @@ local M = {}
 
 --: local Own = thing_windows.ResourceWindow
 --: Found = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), now_unix_seconds = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), now_unix_seconds = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = pixel_images.PixelImage, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
 --: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.SearchableList), Optional(Function({ String }, {})) }, {}), set_there = Function({ searches.Search }, {}) }
 
 function M.new(o)

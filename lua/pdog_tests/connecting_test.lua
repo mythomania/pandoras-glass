@@ -9,8 +9,8 @@ local layouts = require("text.layout")
 local lines = require("web.shared_object_server")
 local looks = require("ui.style_sheets")
 local memory = require("bind.memory")
-local paints = require("draw.gradients_and_images")
 local persons = require("ui.user_preferences")
+local pixel_images = require("draw.pixel_image")
 local qr = require("web.qr_code")
 local servers = require("web.server")
 local shown = require("ui.window_renderer")
@@ -61,7 +61,7 @@ end
 
 local FIREFOX = "Mozilla/5.0 (Android 16; Mobile; rv:160.0) Gecko/160.0 Firefox/160.0"
 -- time: unix_time's
---: Started = { trial = trials.Trial, handing = servers.HostedSite, copied = List(String), picture = Function({}, { Optional(paints.Image) }), time = trials.Clock }
+--: Started = { trial = trials.Trial, handing = servers.HostedSite, copied = List(String), picture = Function({}, { Optional(pixel_images.PixelImage) }), time = trials.Clock }
 -- A listener that nobody connects to.
 local Listener = {}
 Listener.__index = Listener

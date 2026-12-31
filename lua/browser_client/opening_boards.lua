@@ -12,15 +12,15 @@ local color_choosers = require("ui.color_chooser")
 local files = require("files.file")
 local ids = require("boards.random_ids")
 local json = require("web.json")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local selections = require("window.data_exchange")
 local texts = require("unicode.text_operations")
 local thing = require("pdog.resource")
 local transfer = require("browser_client.data_transfer")
 
---: Options = { palette = List(color_choosers.NamedColor), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Endpoint, file_of = Function({ thing.Resource }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
---: Embedded = { image = Optional(paints.Image), why = String }
+--: Options = { palette = List(color_choosers.NamedColor), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Endpoint, file_of = Function({ thing.Resource }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), browser = browsers.Window }
+--: Embedded = { image = Optional(pixel_images.PixelImage), why = String }
 
 -- Bytes: as pdog.opening_boards has it.
 local MOST_EMBEDDED = 16 * 1000 * 1000
@@ -67,7 +67,7 @@ return function(o)
 			local new = { image = nil, why = "" } --: is(new, Embedded)
 			all[address] = new
 			local function put(image)
-				--: is(image, Optional(paints.Image))
+				--: is(image, Optional(pixel_images.PixelImage))
 				--: returns()
 				if is_closed then
 					if image then o.let_go(image) end

@@ -19,7 +19,7 @@
 --     read(told): what somebody who can't see it is told, as a tree. press(Spoken): as if they had pressed there. show(Spoken): it's scrolled there
 --     place(): how far it is scrolled, 0 to 1. go(place). The engine draws no scroll bar of the page, as whoever shows it can
 --     close()
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
 local M = {}
@@ -29,7 +29,7 @@ local M = {}
 --: Size = { w = Number, h = Number, scale = Number, is_dark = Boolean }
 --: Source = { html = results.Content(String), size = Size, text_px = Number, load = Optional(Load), runs_scripts = Boolean }
 --: Wish = { address = String, is_link = Boolean }
---: Hearing = { drew = Function({ raster.Image }, {}), asked_for = Function({ Wish }, {}), changed = Function({}, {}), ended = Function({ String }, {}) }
+--: Hearing = { drew = Function({ pixel_images.PixelImage }, {}), asked_for = Function({ Wish }, {}), changed = Function({}, {}), ended = Function({ String }, {}) }
 -- does: "down", "up", "move", "wheel" or "leave". by_x, by_y: of a wheel, how far it scrolls. count: 2 for the second press of a double one
 --: Pointed = { does = OneOf("down", "up", "move", "wheel", "leave"), x = Number, y = Number, button = OneOf("left", "middle", "right", "none"), count = Number, by_x = Number, by_y = Number, shift = Boolean, ctrl = Boolean, alt = Boolean }
 -- key, text: as in ui.control's Key

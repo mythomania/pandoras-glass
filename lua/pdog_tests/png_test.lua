@@ -2,7 +2,7 @@
 -- glyph from Noto Color Emoji), premultiplied with exact rounding; crc is
 -- the CRC-32 of the expected uint32 array in little-endian byte order.
 local handed = require("pdog_tests.handed")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local bit = require("bit")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
@@ -69,7 +69,7 @@ local function refused(data, pattern)
 end
 
 local function px_crc(img)
-	--: is(img, raster.Image)
+	--: is(img, pixel_images.PixelImage)
 	--: returns(Number)
 	return zlib.crc32(0, img.pixels:bytes():text(0, img.width * img.height * 4))
 end

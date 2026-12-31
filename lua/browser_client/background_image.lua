@@ -5,8 +5,8 @@ local browsers = require("web.browser")
 local changes = require("object_store.change_tracking")
 local fillings = require("image.background_pixels")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
 local pictures = require("browser_client.remote_images")
+local pixel_images = require("draw.pixel_image")
 local steps = require("image.mipmap_tiles")
 local stepped = require("image.tiled_image")
 
@@ -15,7 +15,7 @@ local M = {}
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Wanted = { part = Optional(Part), is_mirrored = Boolean, is_named_nine = Boolean }
 --: local Stop = Function({}, {})
---: local PictureAt = Function({ String, Number, Number }, { paints.Image })
+--: local PictureAt = Function({ String, Number, Number }, { pixel_images.PixelImage })
 --: local Open = Function({ Function({ Optional(pictures.Opened), Optional(String) }, {}) }, { Stop })
 --: Placed = { image = browsers.HTMLImageElement, at = steps.TilePlacement }
 
@@ -48,7 +48,7 @@ function M.new(browser, picture_at, open, wanted)
 	--: is(browser, browsers.Window); is(picture_at, PictureAt); is(open, Open); is(wanted, Wanted)
 	--: returns(fillings.BackgroundImage)
 	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.new()
-	local image, is_over, made = nil, false, nil --: is(image, Optional(paints.Image)); is(made, Optional(String))
+	local image, is_over, made = nil, false, nil --: is(image, Optional(pixel_images.PixelImage)); is(made, Optional(String))
 	local stops = {} --: is(stops, List(Stop))
 	local own = { changes = own_changes, width = 1, height = 1, insets = nil, error_message = nil, image = function()
 		own_changes:read("")

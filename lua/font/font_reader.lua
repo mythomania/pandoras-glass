@@ -22,8 +22,8 @@ local files = require("files.file_system")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
+local pixel_images = require("draw.pixel_image")
 local processes = require("sandboxed_process.process")
-local raster = require("draw.raster")
 local values = require("web.json_validation")
 
 local M = {}
@@ -47,7 +47,7 @@ local WRONG = "its reader answered wrongly"
 --: Glyph = { contours = Optional(List(Contour)) }
 --: Laid = { height = Number, glyphs = List(Number) }
 --: Character = { code = Number, glyph = Number }
---: Colored = { image = raster.Image, left = Number, top = Number }
+--: Colored = { image = pixel_images.PixelImage, left = Number, top = Number }
 --: Font = {
 --:   faces = Number,
 --:   names = Function({ Function({ List(String) }, {}) }, {}),

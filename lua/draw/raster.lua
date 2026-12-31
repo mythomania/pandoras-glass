@@ -27,7 +27,6 @@ local huge = math.huge
 
 --: local Pixels = memory.UInt32s
 --: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, memory = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)) }
---: Image = { pixels = Pixels, width = Number, height = Number }
 
 local M = {}
 

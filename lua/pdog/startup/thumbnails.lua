@@ -5,7 +5,7 @@
 local abilities = require("computer.platform_interface")
 local looks = require("image.previews")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local settings = require("pdog.settings")
 local smalls = require("pdog.thumbnails")
@@ -34,7 +34,7 @@ return function(o)
 	for _, one in ipairs(o.ways) do if one.id == "picture" then of_picture = one end end
 	local function image_of(small)
 		--: is(small, way.Thumbnail)
-		--: returns(Optional(raster.Image))
+		--: returns(Optional(pixel_images.PixelImage))
 		local picture = small.picture
 		if not picture then return nil end
 		local px, count = picture.pixels, picture.width * picture.height

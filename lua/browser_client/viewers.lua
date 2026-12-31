@@ -32,10 +32,10 @@ local model_views_codec = require("pdog.model_views_codec")
 local model_way = require("pdog.viewers.model")
 local links = require("pdog.link_targets")
 local outlines = require("writing.outlines")
-local paints = require("draw.gradients_and_images")
 local also = require("pdog.viewers.alternative_views")
 local picture = require("pdog.viewers.image")
 local pictures = require("browser_client.remote_images")
+local pixel_images = require("draw.pixel_image")
 local remote_image_edits_codec = require("pdog.remote_image_edits_codec")
 local rendered_texts = require("pdog.rendered_texts")
 local rendered_texts_codec = require("pdog.rendered_texts_codec")
@@ -60,7 +60,7 @@ local seens = require("pdog.theme")
 
 local M = {}
 
---: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.TypeDescriptions, now_ms = Function({}, { Number }), log = Function({ String }, {}),
+--: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = pixel_images.PixelImage, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.TypeDescriptions, now_ms = Function({}, { Number }), log = Function({ String }, {}),
 --:   sound = playing_here.Sound }
 
 -- What the computer has under this name, for all who ask for it, once it's there.
@@ -128,7 +128,7 @@ function M.new(o, told)
 	carried.call_remote_method(side, "tiles", "", "reads", nil, tiles_codec.Tiles(side), function(found)
 		if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 		local ways = {} --: is(ways, List(way.Viewer))
-		local folder_kind, checkers = folder_codec.Folder(side), {} --: is(checkers, Map(String, paints.Image))
+		local folder_kind, checkers = folder_codec.Folder(side), {} --: is(checkers, Map(String, pixel_images.PixelImage))
 		local palette = {} --: is(palette, List(color_choosers.NamedColor))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })

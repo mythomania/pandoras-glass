@@ -34,14 +34,14 @@ local display_lists = require("draw.list")
 local harfbuzz = require("text.harfbuzz")
 local elements = require("ui.elements")
 local markings = require("ui.marking_menu")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local signs = require("ui.icons")
 
 local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
---: Tip = { text = String, picture = Optional(paints.Image) }
+--: Tip = { text = String, picture = Optional(pixel_images.PixelImage) }
 --: Wave = {
 --:   pairs = String,
 --:   count = Number,

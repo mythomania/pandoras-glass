@@ -13,6 +13,7 @@ local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local markings = require("ui.marking_menu")
+local pixel_images = require("draw.pixel_image")
 local places = require("window.window_role")
 local raster = require("draw.raster")
 local regions = require("draw.region")
@@ -26,7 +27,7 @@ local M = {}
 
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
---: Pictures = Map(String, raster.Image)
+--: Pictures = Map(String, pixel_images.PixelImage)
 --: extends(layouts.Layout, display.Layout)
 --: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})

@@ -36,6 +36,7 @@
 local bit = require("bit")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
+local pixel_images = require("draw.pixel_image")
 local planes = require("draw.planes")
 local scaled = require("draw.resampled_image")
 local scalings = require("draw.resampling")
@@ -45,12 +46,11 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 
 --: local Affine = harfbuzz.Affine
 --: local Pixels = memories.UInt32s
---: Image = { pixels = Pixels, width = Number, height = Number }
 --: ColorStops = List({ Number, Number })
 --: Linear = { discriminator = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: Radial = { discriminator = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: Conic = { discriminator = "conic", x = Number, y = Number, angle = Number, color_stops = ColorStops }
---: Picture = { discriminator = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
+--: Picture = { discriminator = "picture", image = pixel_images.PixelImage, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
 --: local Stepped = scaled.Stepped
 --: Film = { discriminator = "planes", planes = planes.Planes, next_planes = Optional(planes.Planes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
 --: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped, Film)
@@ -61,12 +61,10 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: IsLinear = { discriminator = "linear", t = Table, from = Number, dx = Number, dy = Number, repeats = Boolean }
 --: IsRadial = { discriminator = "radial", t = Table, by = Affine, repeats = Boolean }
 --: IsConic = { discriminator = "conic", t = Table, by = Affine, angle = Number }
---: Laid = { discriminator = "picture", by = Affine, image = Image, across = List(Piece), down = List(Piece), again = Boolean }
+--: Laid = { discriminator = "picture", by = Affine, image = pixel_images.PixelImage, across = List(Piece), down = List(Piece), again = Boolean }
 --: local Scaled = scaled.Plan
 --: Plan = OneOf(IsLinear, IsRadial, IsConic, Laid, Scaled)
 --: local Where = scaled.Where
---: extends(Image, scaled.Image)
---: extends(planes.Image, Image)
 
 --: extends(scaled.Moving, Source); extends(scaled.Cells, Source)
 
@@ -258,11 +256,11 @@ end
 -- Each new pixel is the mean of the area it covers.
 local function resized(memory, image, across, w, down, h)
 	--: is(memory, memories.Memory)
-	--: is(image, Image)
+	--: is(image, pixel_images.PixelImage)
 	--: is(across, List(Piece))
 	--: is(down, List(Piece))
 	--: is(w, Number); is(h, Number)
-	--: returns(Image)
+	--: returns(pixel_images.PixelImage)
 	-- First horizontally, then vertically.
 	local wide, src = memory.Floats(4 * w * image.height), image.pixels
 	for _, c in ipairs(across) do
@@ -302,14 +300,14 @@ end
 
 -- The number of sizes that are cached per image.
 local SIZES = 6
---: Sizes = List({ String, Image })
+--: Sizes = List({ String, pixel_images.PixelImage })
 
 function Paints:smaller(image, across, w, down, h)
-	--: is(image, Image)
+	--: is(image, pixel_images.PixelImage)
 	--: is(across, List(Piece))
 	--: is(down, List(Piece))
 	--: is(w, Number); is(h, Number)
-	--: returns(Image)
+	--: returns(pixel_images.PixelImage)
 	local name = {}
 	for _, list in ipairs({ across, down }) do
 		for _, c in ipairs(list) do name[#name + 1] = c.p0 .. "," .. c.p1 .. "," .. c.u1 end
@@ -500,9 +498,9 @@ local function of_scaled(p)
 end
 
 -- The converted picture has the size at which it's drawn. x, y: its place, in device pixels
---: Placed = { discriminator = "placed", image = scaled.Image, x = Number, y = Number }
+--: Placed = { discriminator = "placed", image = pixel_images.PixelImage, x = Number, y = Number }
 -- The paint with the converted picture, and if that has the size at which it's drawn, its place in device pixels.
---: Convert = Function({ Number, Number }, { Image })
+--: Convert = Function({ Number, Number }, { pixel_images.PixelImage })
 local function of_planes(p, by, where, convert)
 	--: is(p, Film); is(by, Affine); is(where, Where); is(convert, Convert)
 	--: returns(Optional(scaled.Whole), Optional(Number), Optional(Number))
@@ -616,8 +614,8 @@ function M.new(memory)
 	--: returns(Paints)
 	local tables, sizes = weak_map(), weak_map()
 	--: is(tables, Map(Paint, Table))
-	--: is(sizes, Map(Image, Sizes))
-	local films = weak_map() --: is(films, Map(planes.Planes, Image))
+	--: is(sizes, Map(pixel_images.PixelImage, Sizes))
+	local films = weak_map() --: is(films, Map(planes.Planes, pixel_images.PixelImage))
 	return setmetatable({ memory = memory, films = films, tables = tables, sizes = sizes, scaler = scaled.new(memory) }, Paints)
 end
 

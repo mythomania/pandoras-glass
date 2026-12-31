@@ -19,8 +19,8 @@
 --   images.for_screen(memory, image) -> as draw.list and lua/film have them: 8 bits, multiplied by the opacity. images.of_screen(memory, picture, left_px, top_px)
 --   images.intersection(a, b), images.grown(frame, px), images.same_frame(a, b), images.whole(frame, scale): the edges times scale, rounded to whole px, at least 1 px apart
 local memories = require("bind.memory")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
-local raster = require("draw.raster")
 
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 
@@ -212,7 +212,7 @@ end
 function M.for_screen(memory, image)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
-	--: returns(raster.Image)
+	--: returns(pixel_images.PixelImage)
 	local width, height, values = image.frame.width_px, image.frame.height_px, image.values
 	local px = memory.UInt32s(max(1, width * height))
 	for i = 0, width * height - 1 do
@@ -225,7 +225,7 @@ end
 
 function M.of_screen(memory, picture, left_px, top_px)
 	--: is(memory, memories.Memory)
-	--: is(picture, raster.Image)
+	--: is(picture, pixel_images.PixelImage)
 	--: is(left_px, Number); is(top_px, Number)
 	--: returns(Image)
 	local image = M.new(memory, { left_px = left_px, top_px = top_px, width_px = picture.width, height_px = picture.height })

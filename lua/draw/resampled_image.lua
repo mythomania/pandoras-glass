@@ -19,6 +19,7 @@ local affines = require("draw.affine")
 local changes = require("object_store.change_tracking")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
+local pixel_images = require("draw.pixel_image")
 local scalings = require("draw.resampling")
 local steps = require("image.mipmap_tiles")
 
@@ -32,22 +33,21 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 --: local Pixels = memories.UInt32s
 --: local Scaling = scalings.Scaling
 --: local Taps = scalings.Taps
---: Image = { pixels = Pixels, width = Number, height = Number }
---: TileImage = { tile = steps.Tile, image = Image, tile_placement = steps.TilePlacement, box = steps.Box }
+--: TileImage = { tile = steps.Tile, image = pixel_images.PixelImage, tile_placement = steps.TilePlacement, box = steps.Box }
 -- A picture in steps, as implemented by image.tiled_image's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
---: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
+--: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(pixel_images.PixelImage) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
 --: Stepped = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
---: Whole = { discriminator = "picture", image = Image, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
+--: Whole = { discriminator = "picture", image = pixel_images.PixelImage, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
 -- is_on_card: the image's pixels aren't here, so it can't be halved.
 -- What cells are cached for: an image or a picture in steps.
 --: Key = {}
---: extends(Image, Key); extends(ImagePyramid, Key)
+--: extends(pixel_images.PixelImage, Key); extends(ImagePyramid, Key)
 --: DeferredRenderTask = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, run = Function({}, {}) }
 --: Where = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, left = Number, top = Number, right = Number, bottom = Number, is_going_on = Boolean, is_bending = Boolean, later = Optional(List(DeferredRenderTask)) }
 -- x0 to y1: the half-open box in the original that this piece shows; x, y: where its image starts in the original; size: original
 -- pixels per pixel of the image. a to d: the box in device pixels, with a small margin
---: Piece = { image = Image, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
+--: Piece = { image = pixel_images.PixelImage, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
 -- by: from device pixels to the original's. stands_in: it's a temporary approximation of what the list requests
 --: Plan = { discriminator = "scaled", by = Affine, pieces = List(Piece), scaling = Scaling, stands_in = Boolean }
 
@@ -57,7 +57,7 @@ local Scaler = {}
 Scaler.__index = Scaler
 
 -- A tile's pixels with a margin. has: a bit mask of the neighbors that were available
---: Edged = { image = Image, edge = Number, has = Number }
+--: Edged = { image = pixel_images.PixelImage, edge = Number, has = Number }
 -- images: the numbers of the images it was calculated from
 --: Cell = { is_opaque = Boolean, px = Pixels, images = List(Number), used = Number }
 -- The cached cells of one picture. They're shared by maps that only differ by a translation in whole pixels.
@@ -76,16 +76,16 @@ function M.new(memory)
 	--: is(memory, memories.Memory)
 	--: returns(Scaler)
 	local halves, edged, grids, numbers = weak_map(), weak_map(), weak_map(), weak_map()
-	--: is(numbers, Map(Image, Number))
-	--: is(halves, Map(Image, Image))
-	--: is(edged, Map(Image, Edged))
+	--: is(numbers, Map(pixel_images.PixelImage, Number))
+	--: is(halves, Map(pixel_images.PixelImage, pixel_images.PixelImage))
+	--: is(edged, Map(pixel_images.PixelImage, Edged))
 	--: is(grids, Map(Key, List(Grid)))
 	return setmetatable({ memory = memory, halves = halves, edged = edged, grids = grids, numbers = numbers, last = 0, count = 0, clock = 0 }, Scaler)
 end
 
 -- Cells refer to images by number, because a reference would keep the image from being collected.
 function Scaler:number(image)
-	--: is(image, Image)
+	--: is(image, pixel_images.PixelImage)
 	--: returns(Number)
 	local known = self.numbers[image]
 	if known then return known end
@@ -98,8 +98,8 @@ end
 
 -- The image at half its size. Each pixel is the mean of up to four.
 function Scaler:half(image)
-	--: is(image, Image)
-	--: returns(Image)
+	--: is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
 	local known = self.halves[image]
 	if known then return known end
 	local w, h, from = ceil(image.width / 2), ceil(image.height / 2), image.pixels
@@ -115,7 +115,7 @@ function Scaler:half(image)
 		end
 	end
 	local new = { pixels = px, width = w, height = h }
-	--: is(new, Image)
+	--: is(new, pixel_images.PixelImage)
 	self.halves[image] = new
 	return new
 end
@@ -125,10 +125,10 @@ function Scaler:with_edges(of, part, edge)
 	--: is(of, ImagePyramid)
 	--: is(part, TileImage)
 	--: is(edge, Number)
-	--: returns(Image, Number)
+	--: returns(pixel_images.PixelImage, Number)
 	local image, tile = part.image, part.tile
 	local around, has = {}, 0
-	--: is(around, Map(Number, Image))
+	--: is(around, Map(Number, pixel_images.PixelImage))
 	for index = 0, 8 do
 		local column, row = tile.column + index % 3 - 1, tile.row + floor(index / 3) - 1
 		if index ~= 4 and column >= 0 and row >= 0 then
@@ -185,7 +185,7 @@ function Scaler:plan(paint, by, where)
 	--: is(where, Where)
 	--: returns(Optional(Plan))
 	local of, image, seen = nil, nil, nil
-	--: is(of, Optional(ImagePyramid)); is(image, Optional(Image)); is(seen, Optional(steps.Box))
+	--: is(of, Optional(ImagePyramid)); is(image, Optional(pixel_images.PixelImage)); is(seen, Optional(steps.Box))
 	if paint.discriminator == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
 	local width, height = of and of.width or image and image.width or 0, of and of.height or image and image.height or 0
 	if width <= 0 or height <= 0 or paint.w <= 0 or paint.h <= 0 then return nil end
@@ -205,7 +205,7 @@ function Scaler:plan(paint, by, where)
 	--: is(pieces, List(Piece))
 	local upright = map.b == 0 and map.c == 0
 	local function add(one, x0, y0, x1, y1, x, y, size)
-		--: is(one, Image)
+		--: is(one, pixel_images.PixelImage)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(size, Number)
 		--: returns()
 		local a, b, c, d = affines.transform_bounds(forth, x0, y0, x1, y1)
@@ -232,9 +232,9 @@ function Scaler:plan(paint, by, where)
 	end
 	-- Halves the image until it has no more pixels than needed.
 	local function halved(one, size)
-		--: is(one, Image)
+		--: is(one, pixel_images.PixelImage)
 		--: is(size, Number)
-		--: returns(Image, Number)
+		--: returns(pixel_images.PixelImage, Number)
 		while least / size >= 2 * finer * 0.995 and max(one.width, one.height) > 1 do one, size = self:half(one), size * 2 end
 		return one, size
 	end

@@ -5,7 +5,7 @@
 --     is_resampled says so. Parts without a place are put side by side, from left to right.
 local capturing = require("screens.capturing")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -14,7 +14,7 @@ return function(memory, parts)
 	local first = parts[1]
 	if not first then return nil, false end
 	if #parts == 1 then return first.picture, false end
-	local placed, beside = {}, 0 --: is(placed, List({ picture = raster.Image, place = capturing.ScreenRectangle }))
+	local placed, beside = {}, 0 --: is(placed, List({ picture = pixel_images.PixelImage, place = capturing.ScreenRectangle }))
 	for _, part in ipairs(parts) do if not part.logical_rectangle then beside = beside + 1 end end
 	local next_x = 0
 	for _, part in ipairs(parts) do
@@ -47,6 +47,6 @@ return function(memory, parts)
 			end
 		end
 	end
-	local image = { pixels = px, width = w, height = h } --: is(image, raster.Image)
+	local image = { pixels = px, width = w, height = h } --: is(image, pixel_images.PixelImage)
 	return image, is_resampled
 end

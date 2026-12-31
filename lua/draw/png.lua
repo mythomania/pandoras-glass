@@ -15,7 +15,7 @@
 local bit = require("bit")
 local inflate = require("inflate")
 local memory = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, abs = math.floor, math.abs
@@ -303,7 +303,7 @@ return function(new, zlib)
 	function M.decode(data, max_pixels)
 		--: is(data, String)
 		--: is(max_pixels, Optional(Number))
-		--: returns(Optional(raster.Image), Optional(String))
+		--: returns(Optional(pixel_images.PixelImage), Optional(String))
 		if data:sub(1, 8) ~= SIGNATURE then return fail("not a PNG file") end
 		local header, colors, transparency = nil, nil, nil
 		--: is(header, Optional(Header))

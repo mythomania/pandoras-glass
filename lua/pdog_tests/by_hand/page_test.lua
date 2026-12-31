@@ -20,8 +20,8 @@ local filling_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
 local memory = require("bind.memory")
 local pages = require("ui.page")
-local paints = require("draw.gradients_and_images")
 local persons = require("ui.user_preferences")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local png = require("draw.png")
 local raster = require("draw.raster")
@@ -32,7 +32,7 @@ local tree = require("ui.element_tree")
 local trials = require("ui.test_window")
 local types = require("ui.layouts.layout_interface")
 
---: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
+--: Png = { decode = Function({ String }, { Optional(pixel_images.PixelImage), Optional(String) }) }
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
@@ -89,7 +89,7 @@ local opened = changes.new()
 
 -- What stands for any picture that a page names: only its size matters here.
 local CAT = { pixels = support.memory.UInt32s(40 * 24), width = 40, height = 24 }
---: is(CAT, paints.Image)
+--: is(CAT, pixel_images.PixelImage)
 for y = 0, CAT.height - 1 do
 	for x = 0, CAT.width - 1 do
 		local side = (x < 8 or x >= 32 or y < 6 or y >= 18) and 0x203080 or x + y < 32 and 0xe0b040 or 0x40a070

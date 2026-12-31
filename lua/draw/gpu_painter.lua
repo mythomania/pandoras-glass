@@ -34,6 +34,7 @@ local orders = require("gpu.command_protocol")
 local outlines = require("text.glyph_rasterizer")
 local painters = require("draw.painter")
 local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("draw.planes")
 local movables = require("draw.movable_group")
 local raster = require("draw.raster")
@@ -48,7 +49,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: local Bytes = memories.Bytes
 --: local Floats = memories.Floats
 --: local Pixels = memories.UInt32s
---: local Image = paints.Image
+--: local PixelImage = pixel_images.PixelImage
 --: local As = painters.As
 --: local Painter = painters.Painter
 --: Page = { id = Number, w = Number, h = Number, shelves = List(Shelf), bottom = Number }
@@ -60,7 +61,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 -- The converted picture of a film. image: its px only identifies the picture on the card. count: from draw.changed_pixels, for the samples that were converted
 -- The samples of a film's picture in this order. at: the word that needs their position in bytes; from: which word of the order's pixels they begin at
 --: Sample = { at = Number, from = Number }
---: Converted = { image = Image, count = Number }
+--: Converted = { image = PixelImage, count = Number }
 -- The parameters for drawing a group. id: of its records; items: where in them its items begin; draws: as in orders.code.draw
 --: Piece = { id = Number, items = Number, draws = List(Number) }
 -- The recorded part of a movable group, drawn at `place`. x0 to y1: the part, in the group's coordinates. what: identifies the group's contents.
@@ -288,7 +289,7 @@ end
 -- Converts a picture of a film on the card to w x h pixels.
 function Cards:put_planes(p, w, h)
 	--: is(p, planes.Planes); is(w, Number); is(h, Number)
-	--: returns(Image)
+	--: returns(PixelImage)
 	local all, count = self.converted[p.sample_data] or {}, rewritten.get_change_count(p.sample_data)
 	--: is(all, Map(Number, Converted))
 	local size = w * 65536 + h
@@ -309,7 +310,7 @@ function Cards:put_planes(p, w, h)
 		local page, px = self:new_page("color", w, h), self.memory.UInt32s(1)
 		local own = { px = px, used = self.order } --: is(own, Large)
 		local there, image = { page = page, x = 0, y = 0, w = w, h = h }, { pixels = px, width = w, height = h }
-		--: is(there, Place); is(image, Image)
+		--: is(there, Place); is(image, PixelImage)
 		local new = { image = image, count = count } --: is(new, Converted)
 		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
 		all[size] = new

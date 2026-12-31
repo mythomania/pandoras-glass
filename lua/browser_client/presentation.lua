@@ -17,9 +17,9 @@ local looks = require("ui.style_sheets")
 local markings = require("ui.marking_menu")
 local offering = require("browser_client.drag_and_copy")
 local palettes = require("browser_client.palette")
-local paints = require("draw.gradients_and_images")
 local parts = require("browser_client.javascript_modules")
 local pictures_of = require("browser_client.remote_images")
+local pixel_images = require("draw.pixel_image")
 local presentations = require("pdog.presentation")
 local selections = require("window.data_exchange")
 local side_previews = require("browser_client.side_preview")
@@ -58,7 +58,7 @@ end
 
 local function picture_in(view, name)
 	--: is(view, ways.View); is(name, String)
-	--: returns(Optional(paints.Image))
+	--: returns(Optional(pixel_images.PixelImage))
 	local pictures, large = view.pictures, view.find_large_image
 	local own = pictures and pictures(name) or nil
 	if own then return own end

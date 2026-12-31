@@ -27,7 +27,7 @@ local drawn = require("boards.window_renderer")
 local invoking = require("actions.action")
 local json = require("web.json")
 local painting = require("boards.item_renderer")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local planes = require("ui.zoomable_plane")
 local results = require("results")
 local saved_board = require("boards.saved_board")
@@ -43,7 +43,7 @@ local M = {}
 --: local Item = boards.Item
 --: local Edit = boards.Edit
 --: extends(drawings.Tool, way.Tool)
---: Pictures = { picture = Function({ String }, { Optional(paints.Image), String }), close = Function({}, {}) }
+--: Pictures = { picture = Function({ String }, { Optional(pixel_images.PixelImage), String }), close = Function({}, {}) }
 --: Opener = { read = Function({ way.ViewerContext, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
 --:     change = Function({ way.ViewerContext, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.NamedColor), create_thumbnail = Optional(Function({ String, String, Number, Function({ Optional(way.Thumbnail) }, {}) }, {})), read_pasted_items = Optional(clipboards.ReadPastedItems) }
 --: Options = { text = way.Viewer, opener = Opener, find_default_view = Function({ String }, { Optional(String) }), find_parent_folder_address = Function({ String }, { Optional(String) }) }

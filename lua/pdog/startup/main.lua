@@ -31,8 +31,8 @@ local on_disks = require("folders.disk_folder")
 local origins = require("pdog.download_origin")
 local earlier_name = require("files.former_app_name")
 local own_places = require("files.app_folders")
+local pixel_images = require("draw.pixel_image")
 
-local paints = require("draw.gradients_and_images")
 local passing = require("pdog.startup.single_instance")
 local programs = require("pdog.program")
 local results = require("results")
@@ -557,7 +557,7 @@ return function(outside, start)
 			return place and on_disk.folder_address_from_path(reach, place == "" and "/" or place)
 		end, picture_of = function(list, w, h) 
 			local surface = picture_of(list, w, h, 1)
-			local image = { pixels = surface.px, width = surface.w, height = surface.h } --: is(image, paints.Image)
+			local image = { pixels = surface.px, width = surface.w, height = surface.h } --: is(image, pixel_images.PixelImage)
 			return image
 		end })
 

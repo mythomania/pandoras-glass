@@ -19,6 +19,7 @@ local images = require("text.glyphs")
 local layouts = require("text.layout")
 local on_processor = require("draw.cpu_painter")
 local painters = require("draw.painter")
+local pixel_images = require("draw.pixel_image")
 local raster = require("draw.raster")
 local harfbuzz = require("text.harfbuzz")
 local movables = require("draw.movable_group")
@@ -45,7 +46,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Halo = { color = Number, width_em = Number }
 -- size: its layout's.
 --: TextLine = { discriminator = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.DrawableLine, x = Number, y = Number, color = Number, color_override = Optional(TextColorOverride), colors = Optional(List(Colored)), halo = Optional(Halo) }
---: Picture = { discriminator = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number, is_opaque = Boolean }
+--: Picture = { discriminator = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = pixel_images.PixelImage, x = Number, y = Number, is_opaque = Boolean }
 --: local Affine = harfbuzz.Affine
 --: local Painter = painters.Painter
 --: Paint = OneOf(Number, paints.Paint)
@@ -68,9 +69,8 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 local M = {}
 
 -- The glyph images as pictures.
---: extends(raster.Image, paints.Image)
 local pictures = weak_map()
---: is(pictures, Map(outlines.Image, paints.Image))
+--: is(pictures, Map(outlines.Image, pixel_images.PixelImage))
 
 -- Bounds for unlimited content, larger than any screen.
 local FAR = 1e7
@@ -213,7 +213,7 @@ end
 -- device pixel, top-left at (x, y); w and h are its logical size at scale. is_opaque: none of its pixels is transparent, which makes
 -- drawing it faster.
 function DisplayList:image(img, x, y, w, h, is_opaque)
-	--: is(img, raster.Image)
+	--: is(img, pixel_images.PixelImage)
 	--: is(is_opaque, Optional(Boolean))
 	--: returns()
 	add(self, { discriminator = "image", x0 = x, y0 = y, x1 = x + w, y1 = y + h, image = img, x = x, y = y, is_opaque = is_opaque or false })
@@ -448,7 +448,7 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 						local image = pictures[m]
 						if not image then
 							local new = { pixels = m.px, width = m.w, height = m.h }
-							--: is(new, paints.Image)
+							--: is(new, pixel_images.PixelImage)
 							image = new
 							pictures[m] = new
 						end

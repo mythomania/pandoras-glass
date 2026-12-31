@@ -7,7 +7,7 @@
 local bit = require("bit")
 local memories = require("bind.memory")
 local blocks_of = require("image.jpeg_blocks")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local floor, max, min = math.floor, math.max, math.min
@@ -72,7 +72,7 @@ return function(memory)
 	end
 
 	return function(image, pause)
-		--: is(image, raster.Image)
+		--: is(image, pixel_images.PixelImage)
 		--: is(pause, Optional(Function({}, {})))
 		local px, w, h = image.pixels, image.width, image.height
 		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("JPEG files can't have this size", 0) end

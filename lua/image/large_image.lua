@@ -40,7 +40,6 @@ local LOST = 1000
 --: extends(pictures.Picture, Source)
 --: extends(controls.Box, steps.Box)
 --: Begin = Function({ Function({ Optional(pictures.Image) }, {}) }, {})
---: extends(pictures.Image, scaled.Image)
 --: Within = { of = Source, part = pictures.ImageRectangle }
 
 local room = steppeds.room(MOST)

@@ -165,14 +165,14 @@ lua/draw/shape_coverage.lua: Box Extent Source
 lua/draw/filter.lua: Color Noise Filter Edge Picture Pass Plan
 lua/draw/list.lua: Layout Rect Stroke Text Halo Picture Paint Shape Group At Filtered Contents As
 lua/draw/gpu_painter.lua: Page Shelf Place Large Sample Converted Piece Scene Pending Taken Kind
-lua/draw/gradients_and_images.lua: Image Linear Radial Conic Picture Film Paint Source Laid Plan Table Piece Sizes Placed
+lua/draw/gradients_and_images.lua: Linear Radial Conic Picture Film Paint Source Laid Plan Table Piece Sizes Placed
 lua/draw/painter.lua: Place What Contents As Painter
-lua/draw/planes.lua: Format Planes Layout Image
+lua/draw/planes.lua: Format Planes Layout
 lua/draw/png.lua: Step Pass Header Samples
 lua/draw/png_file.lua: Chunk
 lua/draw/png_rows.lua: Options Rows
-lua/draw/raster.lua: Surface Image Segment
-lua/draw/resampled_image.lua: Image Whole Key Where Piece Plan Cell Grid Upright
+lua/draw/raster.lua: Surface Segment
+lua/draw/resampled_image.lua: Whole Key Where Piece Plan Cell Grid Upright
 lua/draw/resampling.lua: Kernel Known
 lua/draw/shape.lua: Shape
 lua/drawings/clipboard.lua: Options Clipboard

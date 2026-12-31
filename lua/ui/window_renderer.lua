@@ -21,7 +21,7 @@ local keeping = require("ui.persistent_state")
 local looks = require("ui.style_sheets")
 local marks = require("ui.control_symbols")
 local menus = require("ui.menu")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local radios = require("ui.radios")
 local searching = require("ui.search")
 local selects = require("ui.select")
@@ -46,7 +46,7 @@ local max, min, huge = math.max, math.min, math.huge
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
 --: DocumentView = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean) }
---: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
+--: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -63,8 +63,8 @@ local max, min, huge = math.max, math.min, math.huge
 --: Choosing = { el = things.Choose, select = selects.Select, radios = radios.Radios, bar = bars.Bar, option = Function({ String }, { elements.Element }), dress = Dress, ink = Ink, near = Near, value = Optional(String) }
 
 -- A picture as it was handed over last; it can be another one under the same name.
---: Image = { image = paints.Image, draw = elements.Draw }
---: Under = { large = Optional(LargeImage), image = Optional(paints.Image), draw = elements.Draw }
+--: Image = { image = pixel_images.PixelImage, draw = elements.Draw }
+--: Under = { large = Optional(LargeImage), image = Optional(pixel_images.PixelImage), draw = elements.Draw }
 
 -- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
 --: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.LayoutManager, across = bars.Bar, fill = elements.ScrollingLayout, size = dresses.Size, make = Function({ String }, { elements.Element }) }

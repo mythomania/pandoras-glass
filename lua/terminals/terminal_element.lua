@@ -28,8 +28,8 @@ local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local looks = require("terminals.looks")
 local memories = require("bind.memory")
-local paints = require("draw.gradients_and_images")
 local folding = require("unicode.folding")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local rows = require("terminals.cell_rows")
 local searching = require("ui.search")
@@ -49,7 +49,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: WouldRunLines = { discriminator = "would run lines", text = results.Content(String), paste_anyway = Function({}, {}) }
 --: DidNotArrive = { discriminator = "did not arrive", error_message = String }
 --: Said = OneOf(terminals.Rang, terminals.Notified, terminals.CommandEnded, terminals.WantsToCopy, Ended, Waits, WantsToOpen, WouldRunLines, DidNotArrive)
---: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(paints.Image) })), on_event = Function({ Said }, {}) }
+--: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) })), on_event = Function({ Said }, {}) }
 --: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.ExitStatus), trouble = Optional(String) }
 -- row: 1 is the first of the screen, 0 the last that scrolled away. column: how many are before it
 --: Place = { row = Number, column = Number }
@@ -59,9 +59,9 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: Selection = { from = Place, to = Place }
 -- What a row was drawn with. stamp: another number whenever that is another
 --: Seen = { row = Optional(Row), shown = drawing.Shown, stamp = Number, version = Number }
---: Image = { x = Number, y = Number, w = Number, h = Number, own_x = Number, own_y = Number, own_w = Number, own_h = Number, image = paints.Image }
+--: Image = { x = Number, y = Number, w = Number, h = Number, own_x = Number, own_y = Number, own_w = Number, own_h = Number, image = pixel_images.PixelImage }
 --: Layer = { boxes = List(Image), draw = elements.Draw }
---: Known = { image = paints.Image, number = Number }
+--: Known = { image = pixel_images.PixelImage, number = Number }
 
 -- How far a wheel scrolls for each time that a program is told of it, logical pixels.
 local WHEEL = 54
@@ -1064,8 +1064,8 @@ end
 -- What turns the pictures of a terminal into pixels. decode_png(data) -> a surface, or nil and why (draw.png); what it gives is as large as the file says, up to its own limit.
 function M.pixels(memory, decode_png)
 	--: is(memory, memories.Memory)
-	--: is(decode_png, Function({ String }, { Optional(paints.Image), Optional(String) }))
-	--: returns(Function({ terminals.PictureData }, { Optional(paints.Image) }))
+	--: is(decode_png, Function({ String }, { Optional(pixel_images.PixelImage), Optional(String) }))
+	--: returns(Function({ terminals.PictureData }, { Optional(pixel_images.PixelImage) }))
 	return function(data)
 		--: is(data, terminals.PictureData)
 		if data.kind == "png" then return (decode_png(data.bytes)) end

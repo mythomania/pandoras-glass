@@ -6,7 +6,7 @@
 --   write(image, told, is_exact) -> a Running: told(bytes), later. is_exact: as a PNG, also if it's opaque
 --   find(file, what) -> the bytes that were kept as `what` of this file, or nil. keep(file, what, bytes)
 local files = require("files.file")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
 local M = {}
@@ -16,9 +16,9 @@ local MOST = 64 * 1024 * 1024
 -- For how long it writes until the program can do something else (ms).
 local SLICE = 4
 
---: Write = Function({ raster.Image, Optional(Function({}, {})) }, { String })
+--: Write = Function({ pixel_images.PixelImage, Optional(Function({}, {})) }, { String })
 --: Options = { event_loop = results.EventLoop, write_jpeg = Write, write_png = Write }
---: EncodedImageCache = { write = Function({ raster.Image, results.ResultCallback(String), Optional(Boolean) }, { results.Operation }), find_bytes = Function({ files.File, String }, { Optional(String) }), store_bytes = Function({ files.File, String, String }, {}) }
+--: EncodedImageCache = { write = Function({ pixel_images.PixelImage, results.ResultCallback(String), Optional(Boolean) }, { results.Operation }), find_bytes = Function({ files.File, String }, { Optional(String) }), store_bytes = Function({ files.File, String, String }, {}) }
 --: Kept = { file = files.File, bytes = String }
 
 function M.new(o)
@@ -65,7 +65,7 @@ function M.new(o)
 	end
 	local function write(image, told, is_exact)
 		--: is(is_exact, Optional(Boolean))
-		--: is(image, raster.Image)
+		--: is(image, pixel_images.PixelImage)
 		--: is(told, results.ResultCallback(String))
 		--: returns(results.Operation)
 		local bytes, is_over = "", false

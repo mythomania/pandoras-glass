@@ -19,6 +19,7 @@ local lays = require("ui.lays")
 local layouts = require("text.layout")
 local looks = require("ui.style_sheets")
 local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local shapes = require("draw.shape")
 local shifted = require("ui.offset_drawing")
 local states = require("ui.interaction_state")
@@ -28,7 +29,7 @@ local M = {}
 
 local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, math.rad
 
---: Options = { person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(paints.Image) })) }
+--: Options = { person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })) }
 
 -- What is passed on to what is inside.
 --: Ink = { size = Number, color = looks.Color, weight = Number, align = String, halo = Optional(display.Halo) }
@@ -568,7 +569,7 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	--: is(h, Number)
 	--: is(em, Number)
 	--: is(ink, Number)
-	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
+	--: is(pictures, Function({ String }, { Optional(pixel_images.PixelImage) }))
 	--: returns()
 	if layer.discriminator == "linear" then
 		local x0, y0, x1, y1 = display.line(0, 0, w, h, rad(layer.angle))
@@ -647,7 +648,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 	--: is(h, Number)
 	--: is(em, Number)
 	--: is(ink, Number)
-	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
+	--: is(pictures, Function({ String }, { Optional(pixel_images.PixelImage) }))
 	--: is(ring, Boolean)
 	--: returns()
 	local round, border = (r.corner_radius_rem or 0) * em, r.line and 1 or 0
@@ -726,7 +727,7 @@ local function has(all, word)
 end
 
 local function no_pictures()
-	--: returns(Optional(paints.Image))
+	--: returns(Optional(pixel_images.PixelImage))
 	return nil
 end
 

@@ -9,8 +9,8 @@
 -- A link of the page is "?path=" and a path, or "?row=" and the address of a row of a list, both percent-encoded: neither is a file seen from the page.
 local arranging = require("pdog.list_sorting")
 local json = require("web.json")
-local paints = require("draw.gradients_and_images")
 local percent = require("web.percent_encoding")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local thing = require("pdog.resource")
 local values = require("web.json_validation")
@@ -25,7 +25,7 @@ local way = require("pdog.viewer")
 --:   running_at = String,
 --:   open = Function({ String, String }, {}),
 --:   at_of_path = Function({ String }, { String }),
---:   read_icon = Function({ String, Number, Function({ Optional(paints.Image) }, {}) }, {}),
+--:   read_icon = Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --: }
 
 local PATH, ROW = "?path=", "?row="

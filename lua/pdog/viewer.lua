@@ -76,6 +76,7 @@ local confirms = require("pdog.confirmation_dialog")
 local controls = require("ui.control")
 local fields = require("ui.text_field")
 local looks = require("ui.style_sheets")
+local pixel_images = require("draw.pixel_image")
 local texts_at = require("pdog.file_texts")
 local timers = require("ui.timer")
 local described = require("web.type_descriptions")
@@ -91,7 +92,6 @@ local listed = require("pdog.folder_snapshot")
 local listing = require("search.item_list")
 local stepping = require("pdog.neighbor_navigation")
 local keeping = require("ui.persistent_state")
-local paints = require("draw.gradients_and_images")
 local palettes = require("ui.palette")
 local planes = require("ui.zoomable_plane")
 local reaching = require("pdog.resource_client")
@@ -122,7 +122,7 @@ M.STOPPED = "It was stopped."
 -- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
 --: Drawing = { person = elements.Person, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
 -- count: of a folder, how many items it has that aren't hidden.
---: Thumbnail = { count = Optional(Number), table = Optional(tables.Table), create_renderer = Optional(Function({ Drawing }, { shown.DocumentView })), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
+--: Thumbnail = { count = Optional(Number), table = Optional(tables.Table), create_renderer = Optional(Function({ Drawing }, { shown.DocumentView })), picture = Optional(pixel_images.PixelImage), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
 --: ThumbnailRequest = { at = String, name = String, reach = reaching.ResourceClient, types = described.TypeDescriptions, viewed_part = thing.Resource }
 -- What is dragged over a view, before it's there.
 --: Held = { name = String, small = Thumbnail }
@@ -325,7 +325,7 @@ M.STOPPED = "It was stopped."
 --:   count = Number,
 --:   tiles = Function({}, { things.PageElement }),
 --:   look = looks.Sheet,
---:   pictures = Function({ String }, { Optional(paints.Image) }),
+--:   pictures = Function({ String }, { Optional(pixel_images.PixelImage) }),
 --:   documents = Function({ String }, { shown.DocumentView }),
 --:   summed = Function({}, { arranging.Summed }),
 --:   read = Function({ List(String) }, {}),
@@ -373,7 +373,7 @@ M.STOPPED = "It was stopped."
 --:   notes = Optional(Function({}, { Optional(String), Boolean })),
 --:   given = Optional(Function({}, { Optional(Given) })),
 --:   find_large_image = Optional(Function({ String }, { Optional(shown.LargeImage) })),
---:   pictures = Optional(Function({ String }, { Optional(paints.Image) })),
+--:   pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --:   documents = Optional(Function({ String }, { shown.DocumentView })),
 --:   point = Optional(Function({ Function({ Function({ String }, { Boolean }) }, { Optional(controls.Box) }), Number, Number }, {})),
 --:   actions = Function({}, { List(invoking.Action) }),

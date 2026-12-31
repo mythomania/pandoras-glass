@@ -20,6 +20,7 @@
 --     without resampling twice: it averages the same whole number of them for each
 --   planes.image(memory, planes, w, h) -> the converted Image, calculated by the processor
 local memories = require("bind.memory")
+local pixel_images = require("draw.pixel_image")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
@@ -30,7 +31,6 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: extends(Planes, Format)
 -- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
 --: Layout = { bytes = Number, pitch = Number, at_u = Number, at_v = Number, pitch_color = Number, color_w = Number, color_h = Number, size = Number }
---: Image = { pixels = memories.UInt32s, width = Number, height = Number }
 
 local M = {}
 
@@ -117,7 +117,7 @@ end
 
 function M.image(memory, p, across, down)
 	--: is(memory, memories.Memory); is(p, Planes); is(across, Number); is(down, Number)
-	--: returns(Image)
+	--: returns(pixel_images.PixelImage)
 	local layout, all, bytes = M.layout(p), M.coefficients(p), p.sample_data:bytes()
 	local wide = layout.bytes == 2
 	local function sample(offset)

@@ -18,7 +18,7 @@ local hash = require("web.hash")
 local indexed = require("search.indexed_source")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local toolbars = require("ui.toolbar")
 
 local M = {}
@@ -89,9 +89,9 @@ end
 -- timeline's are: they are enlarged by one factor for the whole file, so that the shape fills the height (SHARE_ABOVE, CUT_FROM, MOST_GAIN).
 function M.picture(memory, peaks, w, h, color)
 	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
-	--: returns(raster.Image)
+	--: returns(pixel_images.PixelImage)
 	local px, fine, count = memory.UInt32s(w * h), peaks.fine, peaks.count
-	-- A raster.Image has its pixels multiplied by their alpha.
+	-- A pixel_images.PixelImage has its pixels multiplied by their alpha.
 	local alpha = floor(color / 0x1000000) % 256
 	local function part(shift)
 		--: is(shift, Number)
@@ -125,7 +125,7 @@ function M.picture(memory, peaks, w, h, color)
 		if count == 0 then low, high = 0, 0 end
 		for y = max(0, floor(middle - high * middle / whole)), min(h - 1, ceil(middle - low * middle / whole)) do px:set(y * w + x, color) end
 	end
-	local image = { pixels = px, width = w, height = h } --: is(image, raster.Image)
+	local image = { pixels = px, width = w, height = h } --: is(image, pixel_images.PixelImage)
 	return image
 end
 

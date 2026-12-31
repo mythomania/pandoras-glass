@@ -16,6 +16,7 @@
 local changes = require("object_store.change_tracking")
 local invoking = require("actions.action")
 local picture_formats = require("pdog.image_formats")
+local pixel_images = require("draw.pixel_image")
 local places = require("actions.new_item_location")
 local boards = require("boards.board")
 local drawings = require("drawings.drawing")
@@ -26,7 +27,6 @@ local filling = require("ui.object_fit")
 local json = require("web.json")
 local layouts = require("text.layout")
 local nine_patch = require("image.nine_patch")
-local paints = require("draw.gradients_and_images")
 local pictures = require("image.image")
 local on_picture = require("drawings.image_drawing")
 local on_plane = require("pdog.zoomable_viewer")
@@ -55,7 +55,7 @@ local way = require("pdog.viewer")
 --: extends(drawings.Tool, way.Tool)
 --: extends(pictures.ImageRectangle, steps.ImageRectangle)
 --: Draw = { palette = List(color_choosers.NamedColor), new_id = Function({}, { String }) }
---: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Draw) }
+--: Options = { checkers = Function({ Number, Number }, { pixel_images.PixelImage }), opener = Opener, draw = Optional(Draw) }
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- How far from an edge a press still grabs it (logical pixels).

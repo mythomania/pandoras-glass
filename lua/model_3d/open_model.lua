@@ -19,7 +19,7 @@
 local cameras = require("model_3d.camera")
 local drawing = require("model_3d.drawing")
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local reading = require("model_3d.model_reader")
 local scenes = require("model_3d.scene")
 
@@ -36,15 +36,15 @@ local PIECE = 4 * 1024 * 1024
 --:     read_referenced_file = Function({ List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     picture_beside = Function({ List(String), Function({ Optional(From) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, schedule = Function({ Function({}, {}), Optional(Number) }, {}),
---:     picture = Function({ From, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}), drawer = drawing.Drawer }
+--:     picture = Function({ From, Function({ Optional(pixel_images.PixelImage), Optional(Number), Optional(Number) }, {}) }, {}), drawer = drawing.Drawer }
 --: OpenedModel = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.FileCamera), warnings = List(scenes.SceneWarning), prepare_rendering = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 
---: Opening = { open = Function({ File, Boolean, Function({ Optional(OpenedModel), Optional(String) }, {}) }, {}), create_thumbnail = Function({ File, Number, Boolean, cameras.InitialViewOptions, Function({ Optional(raster.Image) }, {}) }, {}) }
+--: Opening = { open = Function({ File, Boolean, Function({ Optional(OpenedModel), Optional(String) }, {}) }, {}), create_thumbnail = Function({ File, Number, Boolean, cameras.InitialViewOptions, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}) }
 
 -- An image's colors as they were before they were multiplied with alpha, in a memory of its own.
 local function plain(memory, image)
-	--: is(memory, memories.Memory); is(image, raster.Image)
-	--: returns(raster.Image)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
 	local count = image.width * image.height
 	local out = memory.UInt32s(count)
 	local bytes = out:bytes()
@@ -128,7 +128,7 @@ return function(o)
 			local image = scene.images[index]
 			local buffer = image and image.buffer and scene.buffers[image.buffer]
 			local function decoded(got, wide, high)
-				--: is(got, Optional(raster.Image)); is(wide, Optional(Number)); is(high, Optional(Number))
+				--: is(got, Optional(pixel_images.PixelImage)); is(wide, Optional(Number)); is(high, Optional(Number))
 				--: returns()
 				done(got and not is_closed() and plain(o.memory, got) or nil, wide, high)
 			end
@@ -193,7 +193,7 @@ return function(o)
 		end)
 	end
 	local function small(file, side, is_alone, how, done)
-		--: is(file, File); is(side, Number); is(is_alone, Boolean); is(how, cameras.InitialViewOptions); is(done, Function({ Optional(raster.Image) }, {}))
+		--: is(file, File); is(side, Number); is(is_alone, Boolean); is(how, cameras.InitialViewOptions); is(done, Function({ Optional(pixel_images.PixelImage) }, {}))
 		--: returns()
 		file.read(function(model)
 			if not model then return done(nil) end

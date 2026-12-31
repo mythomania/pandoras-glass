@@ -10,7 +10,7 @@ local cameras = require("model_3d.camera")
 local memories = require("bind.memory")
 local model_opening = require("model_3d.open_model")
 local declared_settings = require("pdog.settings_schema")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local scenes = require("model_3d.scene")
 local sent = require("model_3d.sent")
@@ -49,8 +49,8 @@ end
 
 -- A picture's colors multiplied with alpha, as the writers of files take them, in a memory of its own.
 local function multiplied(memory, image)
-	--: is(memory, memories.Memory); is(image, raster.Image)
-	--: returns(raster.Image)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
 	local count = image.width * image.height
 	local out = memory.UInt32s(count)
 	local bytes = out:bytes()

@@ -4,7 +4,7 @@
 --   smaller.halve(memory, image) -> one of half the width and height
 --   smaller.fit(memory, image, side) -> the image, halved until neither side is longer than `side`
 local memories = require("bind.memory")
-local raster = require("draw.raster")
+local pixel_images = require("draw.pixel_image")
 
 local M = {}
 
@@ -13,8 +13,8 @@ local floor, max = math.floor, math.max
 -- A picture at half the width and height: each pixel the mean of four, colors weighted by their alpha as they aren't
 -- multiplied with it.
 function M.halve(memory, image)
-	--: is(memory, memories.Memory); is(image, raster.Image)
-	--: returns(raster.Image)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage)
+	--: returns(pixel_images.PixelImage)
 	local w, h = max(1, floor(image.width / 2)), max(1, floor(image.height / 2))
 	local out = memory.UInt32s(w * h)
 	local from, to = image.pixels:bytes(), out:bytes()
@@ -36,8 +36,8 @@ function M.halve(memory, image)
 end
 
 function M.fit(memory, image, side)
-	--: is(memory, memories.Memory); is(image, raster.Image); is(side, Number)
-	--: returns(raster.Image)
+	--: is(memory, memories.Memory); is(image, pixel_images.PixelImage); is(side, Number)
+	--: returns(pixel_images.PixelImage)
 	while (image.width > side or image.height > side) and (image.width > 1 or image.height > 1) do image = M.halve(memory, image) end
 	return image
 end

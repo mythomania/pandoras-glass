@@ -51,7 +51,7 @@ local lists = require("draw.list")
 local media = require("pages.media")
 local outside = require("pages.unsupported_features")
 local paint = require("pages.page_painter")
-local paints = require("draw.gradients_and_images")
+local pixel_images = require("draw.pixel_image")
 local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
 local results = require("results")
@@ -72,7 +72,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Source = OneOf(PageSource, DocumentSource)
 --: Loaded = { content = results.Content(String) }
 --: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
---: ReadPicture = Function({ String, results.ResultCallback(paints.Image) }, { results.Operation })
+--: ReadPicture = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
 --: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, name = String, id = String }
 --: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
@@ -87,7 +87,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Room = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number }
 --: Found = { text = Number, from = Number, to = Number }
 -- image, bytes: nil while they are on their way, or if there are none.
---: Held = { image = Optional(paints.Image), bytes = Optional(String) }
+--: Held = { image = Optional(pixel_images.PixelImage), bytes = Optional(String) }
 
 local SELECTED, FOUND = 0x663584E4, 0x66F5C211
 
@@ -168,7 +168,7 @@ end
 
 local function image_of(self, element)
 	--: is(self, Viewing); is(element, Element)
-	--: returns(Optional(paints.Image))
+	--: returns(Optional(pixel_images.PixelImage))
 	local address, read = element.attributes.src or "", self.options.picture
 	local known = self.held[address]
 	if known then return known.image end
@@ -178,7 +178,7 @@ local function image_of(self, element)
 	--: is(own, Held)
 	self.held[address] = own
 	local function shows(image)
-		--: is(image, paints.Image)
+		--: is(image, pixel_images.PixelImage)
 		--: returns()
 		if self.held[address] ~= own then return end
 		own.image = image
@@ -188,7 +188,7 @@ local function image_of(self, element)
 	local direct = self.options.image
 	if direct and address ~= "" and not address:find("^%s*[dD][aA][tT][aA]:") then
 		self.pending_operations[#self.pending_operations + 1] = direct(address, function(result)
-			--: is(result, results.Result(paints.Image))
+			--: is(result, results.Result(pixel_images.PixelImage))
 			if result.discriminator == "done" then shows(result.value) else end
 		end)
 	elseif address ~= "" then
@@ -197,7 +197,7 @@ local function image_of(self, element)
 			own.bytes = bytes
 			if not read then return wrote(self) end
 			self.pending_operations[#self.pending_operations + 1] = read(bytes, function(result)
-				--: is(result, results.Result(paints.Image))
+				--: is(result, results.Result(pixel_images.PixelImage))
 				if result.discriminator == "done" then shows(result.value) else end
 			end)
 		end)
