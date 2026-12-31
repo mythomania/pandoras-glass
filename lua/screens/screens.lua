@@ -46,7 +46,7 @@ local M = {}
 
 -- Restores the previous arrangement after timeout_ms, unless `keep` or `restore` of the TemporaryArrangement is called before, because
 -- whoever arranges screens may not see anything afterwards.
--- on_timeout_restore: gets the result of restoring the arrangement after the timeout.
+-- on_timeout_restore: gets the result of restoring the arrangement after the timeout. From then on, `keep` fails.
 function M.arrange_temporarily(event_loop, screen_manager, placements, timeout_ms, callback, on_timeout_restore)
 	--: is(event_loop, results.EventLoop); is(screen_manager, ScreenManager); is(placements, List(ScreenPlacement)); is(timeout_ms, Number)
 	--: is(callback, results.ResultCallback(TemporaryArrangement)); is(on_timeout_restore, results.ResultCallback(NoValue))
@@ -58,17 +58,20 @@ function M.arrange_temporarily(event_loop, screen_manager, placements, timeout_m
 		steps.set_current_operation(screen_manager.arrange(placements, function(arrange_result)
 			--: is(arrange_result, results.Result(NoValue))
 			if arrange_result.discriminator ~= "done" then return callback(arrange_result) end
-			local is_settled = false
+			local is_settled, is_restored = false, false
 			local function restore(done)
 				--: is(done, results.ResultCallback(NoValue))
 				--: returns(Operation)
-				is_settled = true
+				is_settled, is_restored = true, true
 				return M.restore_arrangement(screen_manager, list_result.value, done)
 			end
 			event_loop.schedule(function()
 				if not is_settled then restore(on_timeout_restore) end
 			end, event_loop.now_ms() + timeout_ms)
 			local temporary_arrangement = { keep = function(done)
+				if is_restored then
+					return results.deliver_later(event_loop, done, results.failed("the earlier arrangement is already being restored"))
+				end
 				is_settled = true
 				return results.deliver_later(event_loop, done, results.success_without_value)
 			end, restore = restore } --: is(temporary_arrangement, TemporaryArrangement)
