@@ -1198,10 +1198,10 @@ end
 
 -- Returns by how many items a key moves, or nil if the node isn't a view whose layout supports this key.
 -- active: the active item. nil: the one that was active when the view was last drawn.
-local function find_item_delta(node, key, rtl, active)
+local function find_item_delta(node, key, is_right_to_left, active)
 	--: is(node, element_tree.Node)
 	--: is(key, Optional(String))
-	--: is(rtl, Boolean)
+	--: is(is_right_to_left, Boolean)
 	--: is(active, Optional(String))
 	local element, view_state, control = node.element, node.view_state, node.element.control
 	local field = control and control.text_field
@@ -1213,7 +1213,7 @@ local function find_item_delta(node, key, rtl, active)
 	end
 	if element.discriminator ~= "view" or not view_state or not key then return nil end
 	active = active or control and control.active_item_key
-	return element.scrolling_layout.find_item_delta_for_key(key, { width = node.width, height = node.height, is_right_to_left = rtl }, max(1, view_state.last_index - view_state.first_index),
+	return element.scrolling_layout.find_item_delta_for_key(key, { width = node.width, height = node.height, is_right_to_left = is_right_to_left }, max(1, view_state.last_index - view_state.first_index),
 		active and element.item_source.find_index_of(active) or 0, element.item_source.count_items())
 end
 

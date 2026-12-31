@@ -369,7 +369,7 @@ local function draw_column_labels(self, display_list, region)
 	display_list:fill(0, 0, region.width, height, apply_opacity(colors.text_color, 0.045))
 	for _, column in ipairs(region.columns) do
 		local x, width = compute_column_x_and_width(self, column, region)
-		if self.is_rtl then x = region.width - x - width end
+		if self.is_right_to_left then x = region.width - x - width end
 		if column.is_selected then draw_selection_background(display_list, colors, x, 0, width, height, ALL_SIDES) end
 		local name, letter = column.column.name, column.column.letter
 		local remaining_width = width - 2 * measures.horizontal_padding_px
@@ -391,7 +391,7 @@ local function draw_column_labels(self, display_list, region)
 			local letter_x = name == "" and x + (width - layout.width) / 2 or x + measures.horizontal_padding_px + (width - 2 * measures.horizontal_padding_px - remaining_width) + remaining_width - layout.width
 			display_list:text(layout, letter_x, height / 2 + measures.baseline_offset_px - get_first_baseline(layout), apply_opacity(colors.text_color, colors.text_halo and 0.8 or name == "" and 0.7 or 0.4), nil, colors.text_halo)
 		end
-		display_list:fill(self.is_rtl and x or x + width - 1, 0, 1, height, apply_opacity(colors.text_color, 0.12))
+		display_list:fill(self.is_right_to_left and x or x + width - 1, 0, 1, height, apply_opacity(colors.text_color, 0.12))
 	end
 	display_list:fill(0, height - 1, region.width, 1, apply_opacity(colors.text_color, 0.2))
 end
@@ -407,13 +407,13 @@ local function draw_row_numbers(self, display_list, region)
 		if grid:is_row_selected(row.line) then draw_selection_background(display_list, colors, 0, y, region.width, height, ALL_SIDES) end
 		if number and height >= measures.row_height_px * 0.6 then
 			local layout = get_line_layout(self.text_layout_cache, measures, ("%d"):format(number), false, nil)
-			display_list:text(layout, self.is_rtl and measures.horizontal_padding_px or region.width - measures.horizontal_padding_px - layout.width, y + height / 2 + measures.baseline_offset_px - get_first_baseline(layout), apply_opacity(colors.text_color, colors.text_halo and 0.8 or 0.5), nil, colors.text_halo)
+			display_list:text(layout, self.is_right_to_left and measures.horizontal_padding_px or region.width - measures.horizontal_padding_px - layout.width, y + height / 2 + measures.baseline_offset_px - get_first_baseline(layout), apply_opacity(colors.text_color, colors.text_halo and 0.8 or 0.5), nil, colors.text_halo)
 		end
 		local change_color = get_change_color(row.line.row, colors)
-		if change_color then display_list:fill(self.is_rtl and 0 or region.width - 4, y, 3, height - 1, change_color) end
+		if change_color then display_list:fill(self.is_right_to_left and 0 or region.width - 4, y, 3, height - 1, change_color) end
 		if row.line.is_after_hidden then display_list:fill(0, y - 1, region.width, 2, apply_opacity(colors.text_color, 0.4)) end
 	end
-	display_list:fill(self.is_rtl and 0 or region.width - 1, 0, 1, region.height, apply_opacity(colors.text_color, 0.2))
+	display_list:fill(self.is_right_to_left and 0 or region.width - 1, 0, 1, region.height, apply_opacity(colors.text_color, 0.2))
 end
 
 -- covered_cells: the visible cells that belong to a merged cell. range_by_cell: the merged cell that a visible cell represents. Both use
@@ -446,7 +446,7 @@ local function draw_cells(self, display_list, region, is_focused)
 	local function mirror_x(x, width)
 		--: is(x, Number); is(width, Number)
 		--: returns(Number)
-		return self.is_rtl and region.width - x - width or x
+		return self.is_right_to_left and region.width - x - width or x
 	end
 	local active, draw_active_cell_outline = visible_cells.active_cell, nil
 	--: is(draw_active_cell_outline, Optional(Function({}, {})))
@@ -467,7 +467,7 @@ local function draw_cells(self, display_list, region, is_focused)
 		end
 		local is_first, is_last = is_edge(previous_column and grid:is_cell_selected(row.line, previous_column.index), visible_column.x == 0), is_edge(next_column and grid:is_cell_selected(row.line, next_column.index), x + width < region.width)
 		return { above = is_edge(row_above and grid:is_cell_selected(row_above.line, visible_column.index), row.y == 0), below = is_edge(row_below and grid:is_cell_selected(row_below.line, visible_column.index), y + row.height * measures.row_height_px < region.height),
-			left = self.is_rtl and is_last or not self.is_rtl and is_first, right = self.is_rtl and is_first or not self.is_rtl and is_last }
+			left = self.is_right_to_left and is_last or not self.is_right_to_left and is_first, right = self.is_right_to_left and is_first or not self.is_right_to_left and is_last }
 	end
 	-- Draw opaque backgrounds first, because text can extend over the empty cells next to it.
 	if colors.selection_highlight then
@@ -517,12 +517,12 @@ local function draw_cells(self, display_list, region, is_focused)
 					is_edge_covered[next_index - 1], text_width = true, text_width + next_width
 				end
 			end
-			if not is_edge_covered[column_index] then display_list:fill(self.is_rtl and mirror_x(x, cell_width) or x + cell_width - 1, top, 1, cell_height, rule) end
+			if not is_edge_covered[column_index] then display_list:fill(self.is_right_to_left and mirror_x(x, cell_width) or x + cell_width - 1, top, 1, cell_height, rule) end
 			display_list:fill(mirror_x(x, cell_width), top + cell_height - 1, cell_width, 1, rule)
 
 			if text ~= "" then
-				local text_x = self.is_rtl and region.width - x - text_width or x
-				local visible_text_width = self.is_rtl and text_width or cell_width
+				local text_x = self.is_right_to_left and region.width - x - text_width or x
+				local visible_text_width = self.is_right_to_left and text_width or cell_width
 				if grid:is_cut(line, column.index) then
 					local cut_cell_list = display_lists.new()
 					draw_cell_text(cut_cell_list, self.text_layout_cache, measures, colors, value, cell_style, column.column, text, text_x, top, visible_text_width, cell_height, text_width)
@@ -560,7 +560,7 @@ local function draw_cells(self, display_list, region, is_focused)
 		if unsaved and change_color then
 			if unsaved.discriminator == "removed" then display_list:fill(0, y + floor(height / 2), region.width, 1, apply_opacity(colors.text_color, 0.6)) end
 			-- Without row numbers, the mark is at the edge.
-			if self.row_number_width == 0 and region.content_x == 0 then display_list:fill(self.is_rtl and region.width - 3 or 0, y, 3, height - 1, change_color) end
+			if self.row_number_width == 0 and region.content_x == 0 then display_list:fill(self.is_right_to_left and region.width - 3 or 0, y, 3, height - 1, change_color) end
 		end
 		if line.is_after_hidden then display_list:fill(0, y - 1, region.width, 1, apply_opacity(colors.text_color, 0.3)) end
 	end
@@ -580,7 +580,7 @@ local function get_region_drawing(self, region_index)
 		elseif region.content_kind == "corner" then
 			display_list:fill(0, 0, region.width, region.height, apply_opacity(self.resolved_colors.text_color, 0.045))
 			display_list:fill(0, region.height - 1, region.width, 1, apply_opacity(self.resolved_colors.text_color, 0.2))
-			display_list:fill(self.is_rtl and 0 or region.width - 1, 0, 1, region.height, apply_opacity(self.resolved_colors.text_color, 0.2))
+			display_list:fill(self.is_right_to_left and 0 or region.width - 1, 0, 1, region.height, apply_opacity(self.resolved_colors.text_color, 0.2))
 		else draw_cells(self, display_list, region, status.is_focused) end
 	end
 	--: is(draw, elements.DrawFunction)
@@ -618,7 +618,7 @@ function M.new(grid, options)
 	local measures, text_layout_cache = compute_measures(options.user_preferences, options.thumbnail_options and options.thumbnail_options.text_size_px or options.text_size_px or DEFAULT_TEXT_SIZE_PX, options.thumbnail_options ~= nil), { layouts_by_key = {}, layout_count = 0 }
 	--: is(text_layout_cache, TextLayoutCache)
 	local bar, across = scroll_bars.new(), scroll_bars.new()
-	local self = setmetatable({ grid = grid, options = options, measures = measures, resolved_colors = options.get_colors(), is_rtl = options.user_preferences.is_right_to_left, scroll_bar_state = bar, horizontal_scroll_bar_state = across, has_fixed_size = options.thumbnail_options ~= nil, searchable_content = not options.thumbnail_options and grid:get_searchable_content() or nil, regions = {}, region_drawings = {}, visible_cells = nil, layout_signature = "", text_layout_cache = text_layout_cache, width = 0, height = 0, requested_width = 0, requested_height = 0, row_number_width = 0, should_fit_content = false, control = nil, create_table_element = nil, layout_manager = nil,
+	local self = setmetatable({ grid = grid, options = options, measures = measures, resolved_colors = options.get_colors(), is_right_to_left = options.user_preferences.is_right_to_left, scroll_bar_state = bar, horizontal_scroll_bar_state = across, has_fixed_size = options.thumbnail_options ~= nil, searchable_content = not options.thumbnail_options and grid:get_searchable_content() or nil, regions = {}, region_drawings = {}, visible_cells = nil, layout_signature = "", text_layout_cache = text_layout_cache, width = 0, height = 0, requested_width = 0, requested_height = 0, row_number_width = 0, should_fit_content = false, control = nil, create_table_element = nil, layout_manager = nil,
 		on_context_menu = nil, resized_column_index = nil, is_selecting_by_drag = false, drag_scroll_timer = nil, pointer_x = 0, pointer_y = 0, is_over_column_edge = false, hovered_header_index = nil, last_touch_input = nil, has_touch_moved = false, resize_timer = nil, edited_cell = nil, edit_field = nil, editor_box = nil, named_columns = nil, editor_layout_signature = "", editor_layout_manager = nil, editor_padding_layout = layout_functions.create_padded_layout(measures.horizontal_padding_px, floor(measures.vertical_padding_px + 0.5)) }, GridView)
 	--: is(self.edited_cell, Optional(grids.CellEditState)); is(self.edit_field, Optional(text_fields.Field)); is(self.editor_box, Optional(CellEditorBox))
 	--: is(self.named_columns, Optional(List(tables.Column))); is(self.editor_layout_manager, Optional(elements.LayoutManager))
@@ -858,7 +858,7 @@ end
 local function find_cell_and_edge_at(self, x, y)
 	--: is(self, GridView); is(x, Number); is(y, Number)
 	--: returns(Number, Number, Optional(Number))
-	if self.is_rtl then x = self.width - x end
+	if self.is_right_to_left then x = self.width - x end
 	local measures, grid = self.measures, self.grid
 	local row, column = grid:find_cell_at((y - measures.header_height_px) / measures.row_height_px, (x - self.row_number_width) / measures.digit_width_px)
 	local edge = nil
@@ -877,7 +877,7 @@ local function find_header_at(self, x, y)
 	--: is(self, GridView); is(x, Number); is(y, Number)
 	--: returns(Optional(Number), Boolean)
 	local measures, visible_cells = self.measures, self.visible_cells
-	if self.is_rtl then x = self.width - x end
+	if self.is_right_to_left then x = self.width - x end
 	if y < 0 or y >= measures.header_height_px or x < self.row_number_width or not visible_cells or self.options.thumbnail_options then return nil, false end
 	for _, column in ipairs(visible_cells.columns) do
 		local right = self.row_number_width + (column.x + column.width) * measures.digit_width_px
@@ -900,7 +900,7 @@ local function extend_selection_to_pointer(self)
 	--: returns()
 	stop_drag_scrolling(self)
 	local measures, x, y = self.measures, self.pointer_x, self.pointer_y
-	if self.is_rtl then x = self.width - x end
+	if self.is_right_to_left then x = self.width - x end
 	local rows_down, columns_right = 0, 0
 	if y > self.height then rows_down = 1 + (y - self.height) / measures.row_height_px elseif y < measures.header_height_px then rows_down = -1 - (measures.header_height_px - y) / measures.row_height_px end
 	if x > self.width then columns_right = 2 + (x - self.width) / measures.digit_width_px elseif x < self.row_number_width then columns_right = -2 - (self.row_number_width - x) / measures.digit_width_px end
@@ -922,7 +922,7 @@ local function handle_pointer_input(self, input)
 	if input.discriminator == "wheel" then
 		local dx, dy = input.scroll_dx, input.scroll_dy
 		if input.is_shift_pressed and dx == 0 then dx, dy = dy, 0 end
-		return grid:scroll_by(dy / measures.row_height_px, (self.is_rtl and -dx or dx) / measures.digit_width_px)
+		return grid:scroll_by(dy / measures.row_height_px, (self.is_right_to_left and -dx or dx) / measures.digit_width_px)
 	end
 	self.pointer_x, self.pointer_y = input.x, input.y
 	if input.device == "touch" then
@@ -933,7 +933,7 @@ local function handle_pointer_input(self, input)
 		elseif input.discriminator == "move" and last_touch_input then
 			if not self.has_touch_moved and math.abs(input.y - last_touch_input.y) < 10 and math.abs(input.x - last_touch_input.x) < 10 then return true end
 			self.has_touch_moved, self.last_touch_input = true, input
-			grid:scroll_by((last_touch_input.y - input.y) / measures.row_height_px, (last_touch_input.x - input.x) * (self.is_rtl and -1 or 1) / measures.digit_width_px)
+			grid:scroll_by((last_touch_input.y - input.y) / measures.row_height_px, (last_touch_input.x - input.x) * (self.is_right_to_left and -1 or 1) / measures.digit_width_px)
 			return true
 		elseif input.discriminator == "release" and last_touch_input then
 			self.last_touch_input = nil
@@ -975,7 +975,7 @@ local function handle_pointer_input(self, input)
 	end
 	local resized = self.resized_column_index
 	if resized then
-		local x = (self.is_rtl and self.width - input.x or input.x) - self.row_number_width
+		local x = (self.is_right_to_left and self.width - input.x or input.x) - self.row_number_width
 		for _, visible_column in ipairs(self.visible_cells and self.visible_cells.columns or {}) do if visible_column.index == resized then grid:set_column_width(resized, max(2, floor(x / measures.digit_width_px - visible_column.x + 0.5))) end end
 	elseif self.is_selecting_by_drag then extend_selection_to_pointer(self)
 	else
@@ -1023,7 +1023,7 @@ local function create_table_cells(self)
 						if visible_column.index == column then
 							local x, width = compute_column_x_and_width(self, visible_column, region)
 							x = region.x + x
-							box = { x = self.is_rtl and self.width - x - width or x, y = region.y + row.y * measures.row_height_px - region.content_y, width = width, height = row.height * measures.row_height_px }
+							box = { x = self.is_right_to_left and self.width - x - width or x, y = region.y + row.y * measures.row_height_px - region.content_y, width = width, height = row.height * measures.row_height_px }
 						end
 					end
 				end
@@ -1160,7 +1160,7 @@ local function create_control(self)
 	--: is(self, GridView)
 	--: returns(controls.ControlProperties)
 	return { role = "grid", table_cells = create_table_cells(self), name = self.options.accessible_name, is_focusable = true, should_capture_key = function(key_event) return self.grid:can_handle_key(key_event) end, on_focus_change = function() self.grid.is_focus_requested = false end, on_key = function(key_event)
-		if self.is_rtl and (key_event.key_name == "left" or key_event.key_name == "right") then key_event.key_name = key_event.key_name == "left" and "right" or "left" end
+		if self.is_right_to_left and (key_event.key_name == "left" or key_event.key_name == "right") then key_event.key_name = key_event.key_name == "left" and "right" or "left" end
 		return self.grid:handle_key(key_event)
 	end, on_pointer_input = function(pointer_input) return handle_pointer_input(self, pointer_input) end, get_copied_text = function(should_cut)
 		local text = self.grid:copy_selection()
@@ -1187,14 +1187,14 @@ local function create_element(self)
 	local requested_vertical_start, requested_horizontal_start = bar.requested_visible_start, across.requested_visible_start
 	bar.requested_visible_start, across.requested_visible_start = nil, nil
 	if requested_vertical_start then grid:scroll_to_row_fraction(requested_vertical_start) end
-	if requested_horizontal_start then grid:scroll_to_column_fraction(self.is_rtl and 1 - requested_horizontal_start - (across.visible_end - across.visible_start) or requested_horizontal_start) end
+	if requested_horizontal_start then grid:scroll_to_column_fraction(self.is_right_to_left and 1 - requested_horizontal_start - (across.visible_end - across.visible_start) or requested_horizontal_start) end
 	update_regions(self)
 	-- More digits may make the row numbers wider.
 	if self.width > 0 then update_grid_view_size(self) end
 	local visible_start, visible_end = grid:get_visible_row_range()
 	bar:set_visible_range("grid", self.options.thumbnail_options and 0 or visible_start, self.options.thumbnail_options and 1 or visible_end)
 	visible_start, visible_end = grid:get_visible_column_range()
-	if self.is_rtl then visible_start, visible_end = 1 - visible_end, 1 - visible_start end
+	if self.is_right_to_left then visible_start, visible_end = 1 - visible_end, 1 - visible_start end
 	across:set_visible_range("grid", visible_start, visible_end)
 	local children, measures, visible_cells = {}, self.measures, self.visible_cells
 	--: is(children, List(elements.Element))

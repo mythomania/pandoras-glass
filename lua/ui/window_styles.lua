@@ -781,7 +781,7 @@ end
 function M.new(options)
 	--: is(options, WindowStylerOptions)
 	--: returns(WindowStyler)
-	local user_preferences, state, rtl, pictures = options.user_preferences, options.interaction_state, options.user_preferences.is_right_to_left, options.find_picture or find_no_picture
+	local user_preferences, state, is_right_to_left, pictures = options.user_preferences, options.interaction_state, options.user_preferences.is_right_to_left, options.find_picture or find_no_picture
 	-- The unit of lengths in style sheets is the size of the user's text.
 	local em = user_preferences.em_px or user_preferences.get_text_style(16).size
 	local dresses, inks, styles, halos = {}, {}, {}, {}
@@ -834,7 +834,7 @@ function M.new(options)
 		--: is(tab_width, Optional(Number))
 		--: is(should_indent_wrapped_lines, Optional(Boolean))
 		--: returns(text_layouts.TextStyle)
-		local align = inherited_style.text_align == "center" and "center" or (inherited_style.text_align == "end") == rtl and "left" or "right"
+		local align = inherited_style.text_align == "center" and "center" or (inherited_style.text_align == "end") == is_right_to_left and "left" or "right"
 		local name = inherited_style.font_size_rem .. " " .. inherited_style.font_weight .. " " .. align .. " " .. (tab_width or "") .. " " .. (font_family or "") .. (should_indent_wrapped_lines and " hangs" or "")
 		local find_text_style_in_font = user_preferences.find_text_style_in_font
 		local base = font_family and find_text_style_in_font and find_text_style_in_font(inherited_style.font_size_rem * 16, font_family) or user_preferences.get_text_style(inherited_style.font_size_rem * 16, inherited_style.font_weight)
@@ -1069,7 +1069,7 @@ function M.new(options)
 		local overlay_count = count_overlays(element_style, is_focusable, has_opaque_content)
 		-- The widths depend on other style rules, so there can be several layouts for the same names.
 		local layout_manager = get_cached_layout(resolved_style, box_options.child_style_names, (intrinsic_widths and table.concat(intrinsic_widths, " ") .. (is_vertically_centered and " m" or "") or is_vertically_centered and "m" or box_options.should_keep_content_height and "s" or "") .. (OVERLAY_COUNT_SUFFIXES[overlay_count + 1] or ""), nil, function()
-			return create_box_layout(rule, box_options.child_style_names, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = overlay_count, is_vertically_centered = is_vertically_centered, should_keep_content_height = box_options.should_keep_content_height, intrinsic_widths = intrinsic_widths, reserved_width = box_options.reserved_width })
+			return create_box_layout(rule, box_options.child_style_names, { em_px = em, is_right_to_left = is_right_to_left, has_background = element_style.has_background, overlay_count = overlay_count, is_vertically_centered = is_vertically_centered, should_keep_content_height = box_options.should_keep_content_height, intrinsic_widths = intrinsic_widths, reserved_width = box_options.reserved_width })
 		end)
 		add_decorations(element_style, active_conditions, deferred_conditions, inherited_style, is_focusable, box_options.children, has_opaque_content)
 		return { discriminator = "group", key = box_options.key, control = box_options.control, layout_manager = layout_manager, children = box_options.children, is_merged_with_inner_control = box_options.is_merged_with_inner_control, is_hover_tracked = element_style.is_hover_tracked, overlay = box_options.overlay,
@@ -1087,7 +1087,7 @@ function M.new(options)
 		local rule, scroll_bar_state, horizontal_scrolling = resolved_style.rule, box_options.scroll_bar_state, box_options.horizontal_scrolling
 		-- The layout reads the scroll bar and the content size, so each combination needs its own.
 		local layout_manager = get_cached_layout(resolved_style, NO_STYLE_NAMES, (intrinsic_widths and table.concat(intrinsic_widths, " ") or "") .. (box_options.bottom_scroll_bar_thumb and " below" or "") .. (OVERLAY_COUNT_SUFFIXES[count_overlays(element_style, is_focusable, false) + 1] or ""), scroll_bar_state, function()
-			local box_structure = { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, is_focusable, false), is_vertically_centered = false, intrinsic_widths = intrinsic_widths }
+			local box_structure = { em_px = em, is_right_to_left = is_right_to_left, has_background = element_style.has_background, overlay_count = count_overlays(element_style, is_focusable, false), is_vertically_centered = false, intrinsic_widths = intrinsic_widths }
 			--: is(box_structure, BoxStructure)
 			if horizontal_scrolling then return create_two_way_scrolling_box_layout(rule, box_structure, box_options, horizontal_scrolling.compute_content_size) end
 			return create_scrolling_box_layout(rule, scroll_bar_state, box_structure, box_options)
@@ -1115,13 +1115,13 @@ function M.new(options)
 		--: returns(elements.Element)
 		local resolved_style = resolve_rule(element_style.conditional_rule, active_conditions, em)
 		local layout_manager = get_cached_layout(resolved_style, NO_STYLE_NAMES, "picture " .. box_options.width .. " " .. box_options.height, nil, function()
-			return create_picture_layout(resolved_style.rule, box_options.width, box_options.height, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
+			return create_picture_layout(resolved_style.rule, box_options.width, box_options.height, { em_px = em, is_right_to_left = is_right_to_left, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
 		end)
 		local corner_radius, children = (resolved_style.rule.corner_radius_rem or 0) * em, { { discriminator = "drawing", width = 0, height = 0, draw = box_options.draw_picture, draw_arguments = SHARP } }
 		--: is(children, List(elements.Element))
 		if corner_radius > 0 then
 			local box_metrics = compute_box_metrics(resolved_style.rule, em, nil)
-			local left_radius, right_radius = max(0, corner_radius - (rtl and box_metrics.end_inset or box_metrics.start_inset)), max(0, corner_radius - (rtl and box_metrics.start_inset or box_metrics.end_inset))
+			local left_radius, right_radius = max(0, corner_radius - (is_right_to_left and box_metrics.end_inset or box_metrics.start_inset)), max(0, corner_radius - (is_right_to_left and box_metrics.start_inset or box_metrics.end_inset))
 			local top_radius, bottom_radius = max(0, corner_radius - box_metrics.top_inset), max(0, corner_radius - box_metrics.bottom_inset)
 			children[1] = { discriminator = "drawing", width = 0, height = 0, draw = box_options.draw_picture, draw_arguments = { left_radius, top_radius, right_radius, top_radius, right_radius, bottom_radius, left_radius, bottom_radius } }
 		end
@@ -1141,7 +1141,7 @@ function M.new(options)
 		--: returns(elements.Element)
 		local resolved_style = resolve_rule(element_style.conditional_rule, active_conditions, em)
 		local layout_manager = get_cached_layout(resolved_style, NO_STYLE_NAMES, "square " .. size, nil, function()
-			return create_square_layout(resolved_style.rule, size, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
+			return create_square_layout(resolved_style.rule, size, { em_px = em, is_right_to_left = is_right_to_left, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
 		end)
 		local children = { drawing }
 		--: is(children, List(elements.Element))
@@ -1160,7 +1160,7 @@ function M.new(options)
 		--: returns(elements.LayoutManager)
 		local resolved_style = resolve_rule(element_style.conditional_rule, active_conditions, em)
 		return get_cached_layout(resolved_style, NO_STYLE_NAMES, "main", nil, function()
-			return create_main_area_layout(resolved_style.rule, { em_px = em, is_right_to_left = rtl, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
+			return create_main_area_layout(resolved_style.rule, { em_px = em, is_right_to_left = is_right_to_left, has_background = element_style.has_background, overlay_count = count_overlays(element_style, false, false), is_vertically_centered = false, intrinsic_widths = nil })
 		end)
 	end
 
