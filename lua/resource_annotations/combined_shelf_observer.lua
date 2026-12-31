@@ -39,7 +39,7 @@ local page_observer = require("pages.page_observer")
 --: Visitor = { Mark = Optional(Function({ Mark }, {})), Shelf = Optional(Function({ combined_shelf.Shelf }, {})), SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ chat_observer.Message }, {})), Chat = Optional(Function({ chat.Chat }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), folder_Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})), GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), page_Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Mark_originals = weak_map() --: is(Mark_originals, Map(combined_shelf.Mark, combined_shelf.Mark))
 local Shelf_originals = weak_map() --: is(Shelf_originals, Map(combined_shelf.Shelf, combined_shelf.Shelf))
 local Mark_whole = weak_map() --: is(Mark_whole, Map(Mark, combined_shelf.Mark))
@@ -1089,6 +1089,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

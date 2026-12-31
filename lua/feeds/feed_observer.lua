@@ -23,7 +23,7 @@ local folder_observer = require("folders.folder_observer")
 --: Visitor = { Medium = Optional(Function({ feed.Medium }, {})), Entry = Optional(Function({ Entry }, {})), Feed = Optional(Function({ feed.Feed }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Medium_originals = weak_map() --: is(Medium_originals, Map(feed.Medium, feed.Medium))
 local Entry_originals = weak_map() --: is(Entry_originals, Map(feed.Entry, feed.Entry))
 local Feed_originals = weak_map() --: is(Feed_originals, Map(feed.Feed, feed.Feed))
@@ -532,6 +532,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -18,7 +18,7 @@ local file_observer = require("files.file_observer")
 --: Visitor = { Collection = Optional(Function({ collection.Collection }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Collection_originals = weak_map() --: is(Collection_originals, Map(collection.Collection, collection.Collection))
 
 local function keeps(watcher, place)
@@ -262,6 +262,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

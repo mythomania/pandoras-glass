@@ -32,7 +32,7 @@ local videos_observer = require("media.videos_observer")
 --: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local PictureSaver_originals = weak_map() --: is(PictureSaver_originals, Map(saving.PictureSaver, saving.PictureSaver))
 local NewFile_originals = weak_map() --: is(NewFile_originals, Map(saving.NewFile, saving.NewFile))
 local FilmSaver_originals = weak_map() --: is(FilmSaver_originals, Map(saving.FilmSaver, saving.FilmSaver))
@@ -736,6 +736,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

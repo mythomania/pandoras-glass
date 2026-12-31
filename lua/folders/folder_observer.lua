@@ -45,7 +45,7 @@ local file_observer = require("files.file_observer")
 --: Visitor = { NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local NewFileWriter_originals = weak_map() --: is(NewFileWriter_originals, Map(folder.NewFileWriter, folder.NewFileWriter))
 local FileEntry_originals = weak_map() --: is(FileEntry_originals, Map(folder.FileEntry, folder.FileEntry))
 local Folder_originals = weak_map() --: is(Folder_originals, Map(folder.Folder, folder.Folder))
@@ -1008,6 +1008,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

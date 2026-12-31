@@ -34,7 +34,7 @@ local pixel_buffer_observer = require("media.pixel_buffer_observer")
 --: Visitor = { PictureSource = Optional(Function({ images.PictureSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local PictureSource_originals = weak_map() --: is(PictureSource_originals, Map(images.PictureSource, images.PictureSource))
 
 local function keeps(watcher, place)
@@ -1015,6 +1015,6 @@ function M.to_text(call)
 	return texts.PictureSource(call.on) .. ": read(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(pixel_buffer_observer.texts.Image)(call.result)
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

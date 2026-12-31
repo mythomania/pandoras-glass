@@ -32,7 +32,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Problem = Optional(Function({ Problem }, {})), OpenText = Optional(Function({ OpenText }, {})), LanguageAssistant = Optional(Function({ language_assistant.LanguageAssistant }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Problem_originals = weak_map() --: is(Problem_originals, Map(language_assistant.Problem, language_assistant.Problem))
 local OpenText_originals = weak_map() --: is(OpenText_originals, Map(language_assistant.OpenText, language_assistant.OpenText))
 local LanguageAssistant_originals = weak_map() --: is(LanguageAssistant_originals, Map(language_assistant.LanguageAssistant, language_assistant.LanguageAssistant))
@@ -516,6 +516,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -28,7 +28,7 @@ local images_observer = require("media.images_observer")
 --: Visitor = { Painter = Optional(Function({ rendering.Painter }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Painter_originals = weak_map() --: is(Painter_originals, Map(rendering.Painter, rendering.Painter))
 
 local function keeps(watcher, place)
@@ -377,6 +377,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

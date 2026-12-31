@@ -6,7 +6,7 @@ local call_observer = require("call_observer")
 --: Watcher = {  }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 
 function kinds.SaidText(_)
 	--: is(_, Watcher)
@@ -53,6 +53,6 @@ function texts.StructuredDataItem(value)
 	return call_observer.format_record("StructuredDataItem", call_observer.format_field("kinds", call_observer.create_list_formatter(call_observer.quote_text)(value.kinds)) .. call_observer.format_field("properties", call_observer.create_list_formatter(texts.Said)(value.properties)))
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

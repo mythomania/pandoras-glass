@@ -17,7 +17,7 @@ local call_observer = require("call_observer")
 --: Visitor = { NeedsPassword = Optional(Function({ network.NeedsPassword }, {})), Network = Optional(Function({ network.Network }, {})), Radio = Optional(Function({ network.Radio }, {})), Networks = Optional(Function({ network.Networks }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local NeedsPassword_originals = weak_map() --: is(NeedsPassword_originals, Map(network.NeedsPassword, network.NeedsPassword))
 local Network_originals = weak_map() --: is(Network_originals, Map(network.Network, network.Network))
 local Radio_originals = weak_map() --: is(Radio_originals, Map(network.Radio, network.Radio))
@@ -366,6 +366,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

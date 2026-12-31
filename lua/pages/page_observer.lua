@@ -16,7 +16,7 @@ local structured_data_observer = require("pages.structured_data_observer")
 --: Visitor = { Link = Optional(Function({ page.Link }, {})), Form = Optional(Function({ page.Form }, {})), Web = Optional(Function({ page.Web }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Link_originals = weak_map() --: is(Link_originals, Map(page.Link, page.Link))
 local Form_originals = weak_map() --: is(Form_originals, Map(page.Form, page.Form))
 local Web_originals = weak_map() --: is(Web_originals, Map(page.Web, page.Web))
@@ -322,6 +322,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

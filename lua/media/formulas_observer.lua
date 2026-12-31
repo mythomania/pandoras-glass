@@ -8,7 +8,7 @@ local animated_values_observer = require("media.animated_values_observer")
 --: Watcher = {  }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 
 local function animated_values_watcher(watcher)
 	--: is(watcher, Watcher)
@@ -200,6 +200,6 @@ function texts.Formula(value)
 		else return texts.IfLess(value) end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

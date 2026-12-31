@@ -24,7 +24,7 @@ local call_observer = require("call_observer")
 --: Watcher = { keeps_content = Optional(Function({ Place }, { Boolean })) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -503,6 +503,6 @@ function texts.File(value)
 	return call_observer.format_record("File", call_observer.format_field("format", call_observer.quote_text(value.format)) .. call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("board", texts.Board(value.board)))
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

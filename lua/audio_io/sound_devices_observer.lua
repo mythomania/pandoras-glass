@@ -20,7 +20,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Plug = Optional(Function({ sound_devices.Plug }, {})), Levels = Optional(Function({ sound_devices.Levels }, {})), SoundDevice = Optional(Function({ sound_devices.SoundDevice }, {})), Playing = Optional(Function({ sound_devices.Playing }, {})), Recording = Optional(Function({ sound_devices.Recording }, {})), SoundDevices = Optional(Function({ sound_devices.SoundDevices }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Plug_originals = weak_map() --: is(Plug_originals, Map(sound_devices.Plug, sound_devices.Plug))
 local Levels_originals = weak_map() --: is(Levels_originals, Map(sound_devices.Levels, sound_devices.Levels))
 local SoundDevice_originals = weak_map() --: is(SoundDevice_originals, Map(sound_devices.SoundDevice, sound_devices.SoundDevice))
@@ -448,6 +448,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

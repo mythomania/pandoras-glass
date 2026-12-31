@@ -13,7 +13,7 @@ local amount_observer = require("money.amount_observer")
 --: Visitor = { Offer = Optional(Function({ store.Offer }, {})), Store = Optional(Function({ store.Store }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Offer_originals = weak_map() --: is(Offer_originals, Map(store.Offer, store.Offer))
 local Store_originals = weak_map() --: is(Store_originals, Map(store.Store, store.Store))
 
@@ -187,6 +187,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

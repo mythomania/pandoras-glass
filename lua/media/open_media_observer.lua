@@ -35,7 +35,7 @@ local playing_observer = require("media.playing_observer")
 --: Visitor = { OpenedPicture = Optional(Function({ OpenedPicture }, {})), PictureOpener = Optional(Function({ open_media.PictureOpener }, {})), OpenedFilm = Optional(Function({ OpenedFilm }, {})), FilmOpener = Optional(Function({ open_media.FilmOpener }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})), Player = Optional(Function({ playing.Player }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local OpenedPicture_originals = weak_map() --: is(OpenedPicture_originals, Map(open_media.OpenedPicture, open_media.OpenedPicture))
 local PictureOpener_originals = weak_map() --: is(PictureOpener_originals, Map(open_media.PictureOpener, open_media.PictureOpener))
 local OpenedFilm_originals = weak_map() --: is(OpenedFilm_originals, Map(open_media.OpenedFilm, open_media.OpenedFilm))
@@ -590,6 +590,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

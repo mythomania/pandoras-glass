@@ -17,7 +17,7 @@ local change_plan_observer = require("change_plans.change_plan_observer")
 --: Visitor = { Holding = Optional(Function({ task.Holding }, {})), NotingEnds = Optional(Function({ task.NotingEnds }, {})), Task = Optional(Function({ task.Task }, {})), Tasks = Optional(Function({ task.Tasks }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Holding_originals = weak_map() --: is(Holding_originals, Map(task.Holding, task.Holding))
 local NotingEnds_originals = weak_map() --: is(NotingEnds_originals, Map(task.NotingEnds, task.NotingEnds))
 local Task_originals = weak_map() --: is(Task_originals, Map(task.Task, task.Task))
@@ -451,6 +451,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

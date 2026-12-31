@@ -40,7 +40,7 @@ local property_observer = require("search.property_observer")
 --: Visitor = { Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Attachment_originals = weak_map() --: is(Attachment_originals, Map(mail.Attachment, mail.Attachment))
 local Mail_originals = weak_map() --: is(Mail_originals, Map(mail.Mail, mail.Mail))
 local Draft_originals = weak_map() --: is(Draft_originals, Map(mail.Draft, mail.Draft))
@@ -778,6 +778,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M
