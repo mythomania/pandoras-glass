@@ -52,8 +52,8 @@ function M.up_to(list, is_it)
 			end
 			local more = result.value.list_more
 			local missing = { lost_item_description = "what was said before the session was gone on with", reason = "the entry that it was gone on from isn't there any more" } --: is(missing, results.DataLoss)
-			if is_there then return told(results.list_page_result(left, more, result.value.data_losses)) end
-			if not more then return told(results.list_page_result(left, nil, { missing })) end
+			if is_there then return told(results.success_with_list_page(left, more, result.value.data_losses)) end
+			if not more then return told(results.success_with_list_page(left, nil, { missing })) end
 			steps.set_current_operation(more(look))
 		end
 		--: is(look, results.ResultCallback(results.ListPage(sessions.Entry)))
@@ -137,7 +137,7 @@ function M.new(options)
 		for i = from, last + 1, -1 do part[#part + 1] = entries[i] end
 		local more = options.earlier
 		if last > 0 then more = function(hear) return list(last, hear) end end
-		return results.deliver_later(tools, told, results.list_page_result(part, more, last == 0 and { unpack(losses) } or nil))
+		return results.deliver_later(tools, told, results.success_with_list_page(part, more, last == 0 and { unpack(losses) } or nil))
 	end
 
 	local function settle(key)

@@ -1,41 +1,49 @@
--- The types of what a page gets from its browser, for modules that only run in one. It's what the browser itself has, under the same names, and no code: a module is handed `window` (or what it needs of it) as a parameter.
--- lua/annotated_lua/javascript/browser.lua says how calls of these are compiled:
---   Class.new(...): new Class(...). Class.of(value): the value if it's an instance of that class, or else nil
---   node.listen.click(hear, how): node.addEventListener("click", hear, how), so that each event has its own type. node.unlisten.click(hear): removes it
---   null becomes nil. A function can only be called on its object, not kept
---   array.put(i, value): array[i] = value, for typed arrays, whose indices count from 0. array.at(i) reads one
---   A promise is heard with promise["then"](done, failed), as `then` is a word of Lua
--- Only what is used is here. What browsers have, and where it can be null: the IDL of the standards (https://github.com/w3c/webref); which event is of which class is only in their prose.
+-- Type declarations of the browser's own interfaces, under their own names, for modules that only run in a page. There is no code here:
+-- a module receives `window`, or the parts of it that it needs, as a parameter. Only what is used is declared.
+--
+-- lua/annotated_lua/javascript/browser.lua compiles the uses of these types. What differs from JavaScript:
+--   Class.new(...): new Class(...)
+--   Class.of(value): Returns the value if it is an instance of the class, otherwise nil.
+--   node.listen.click(callback, options): node.addEventListener("click", callback, options). Each event has its own type this way.
+--   node.unlisten.click(callback): node.removeEventListener("click", callback)
+--   array.put(index, value): array[index] = value, for typed arrays. Indices count from 0. array.at(index) reads an element.
+--   promise["then"](on_success, on_failure): `then` is a keyword of Lua.
+--   null is nil. A function can only be called on its object, not stored.
+--
+-- Source: the interface definitions (IDL) of the standards (https://github.com/w3c/webref), which also say what can be null. The class of
+-- each event is only in the text of the standards.
 
---: Style = { background = String, colorScheme = String, cssText = String, overflow = String, overflowAnchor = String, marginBlock = String, marginBlockStart = String, blockSize = String, lineHeight = String, whiteSpace = String, contentVisibility = String, containIntrinsicBlockSize = String,
+--: CSSStyleDeclaration = { background = String, colorScheme = String, cssText = String, overflow = String, overflowAnchor = String, marginBlock = String, marginBlockStart = String, blockSize = String, lineHeight = String, whiteSpace = String, contentVisibility = String, containIntrinsicBlockSize = String,
 --:   scrollMarginBlockStart = String, display = String, cursor = String, touchAction = String, margin = String, left = String, top = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
--- What applies to an element. Lengths are in CSS pixels, as "12.5px".
+-- The computed style of an element. Lengths are in CSS pixels, such as "12.5px".
 --: ComputedStyle = { display = String, overflowY = String, paddingBottom = String, borderBottomWidth = String, gridTemplateColumns = String, rowGap = String }
---: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean), signal = Optional(AbortSignal) }
---: function Listen(E) return Function({ Function({ E }, {}), Optional(Listening) }, {}) end
+--: AddEventListenerOptions = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean), signal = Optional(AbortSignal) }
+--: function Listen(E) return Function({ Function({ E }, {}), Optional(AddEventListenerOptions) }, {}) end
 --: AbortEvents = { abort = Listen(Event) }
 --: AbortSignal = { aborted = Boolean, listen = AbortEvents, unlisten = AbortEvents }
 --: AbortController = { signal = AbortSignal, abort = Function({}, {}) }
 --: AbortControllers = { new = Function({}, { AbortController }) }
 --: Event = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}) }
--- button: 0 is the main one. clientX, clientY: CSS pixels, relative to the visible part of the page.
--- buttons: 0 if none is down. detail: how many clicks in a row, 0 for one without a pointer. timeStamp: in ms, as performance.now.
+-- button: 0 is the main button. buttons: 0 if none is pressed.
+-- clientX, clientY: In CSS pixels, relative to the visible part of the page.
+-- detail: The number of consecutive clicks, 0 for a click without a pointer.
+-- timeStamp: In ms, on the same clock as performance.now().
 --: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number }
--- pointerType: "mouse", "pen", "touch", or "" if it isn't known. Browsers whose click is only a MouseEvent have none.
+-- pointerType: "mouse", "pen", "touch", or "" if unknown. nil in browsers where a click is only a MouseEvent.
 --: ClickEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number, pointerType = Optional(String) }
 --: extends(ClickEvent, MouseEvent)
 --: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number, pointerId = Number, pointerType = String, isPrimary = Boolean }
 --: extends(PointerEvent, MouseEvent)
--- deltaMode: 0 if the deltas are in CSS pixels, 1 in lines, 2 in pages.
+-- deltaMode: The unit of the deltas: 0 for CSS pixels, 1 for lines, 2 for pages.
 --: WheelEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, clientX = Number, clientY = Number, deltaX = Number, deltaY = Number, deltaMode = Number, defaultPrevented = Boolean }
 --: Touch = { clientX = Number, clientY = Number }
 --: TouchList = { length = Number, item = Function({ Number }, { Optional(Touch) }) }
 --: TouchEvent = { target = Optional(EventTarget), cancelable = Boolean, preventDefault = Function({}, {}), touches = TouchList }
--- key: what it types, or its name.
+-- key: The typed character, or the name of the key.
 --: KeyboardEvent = { key = String, ["repeat"] = Boolean, timeStamp = Number, ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, getModifierState = Function({ String }, { Boolean }), defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), isComposing = Boolean }
--- The data can only be read and written while the event is handled.
--- kind: "string" or "file". webkitGetAsEntry: for what may be a folder.
+-- kind: "string" or "file". webkitGetAsEntry(): Also supports folders, unlike getAsFile().
 --: DataTransferItem = { kind = String, getAsFile = Function({}, { Optional(File) }), webkitGetAsEntry = Function({}, { Optional(FileSystemEntry) }) }
+-- The data can only be read and written while the event is being handled.
 --: DataTransfer = { types = List(String), items = List(DataTransferItem), dropEffect = String, effectAllowed = String, getData = Function({ String }, { String }), setData = Function({ String, String }, {}) }
 --: DragEvent = { stopPropagation = Function({}, {}), ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
 --: ClipboardEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), clipboardData = Optional(DataTransfer) }
@@ -44,23 +52,23 @@
 --:   scroll = Listen(Event), input = Listen(Event), change = Listen(Event), toggle = Listen(Event), cancel = Listen(Event), focusin = Listen(Event), focusout = Listen(Event), dblclick = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), close = Listen(Event) }
 --: DOMRect = { left = Number, top = Number, right = Number, bottom = Number, width = Number, height = Number }
 --: DOMTokenList = { contains = Function({ String }, { Boolean }), toggle = Function({ String, Boolean }, {}) }
--- Counted from 0. That of `children` follows what changes, that of querySelectorAll doesn't.
+-- Indices count from 0. The list in `children` is updated when the document changes, the result of querySelectorAll isn't.
 --: NodeList = { length = Number, item = Function({ Number }, { Optional(Element) }) }
 --: FocusOptions = { preventScroll = Optional(Boolean) }
---: ViewOptions = { block = Optional(String) }
---: ScrollOptions = { left = Optional(Number), top = Optional(Number), behavior = Optional(String) }
---: PopoverOptions = { source = Optional(Element) }
+--: ScrollIntoViewOptions = { block = Optional(String) }
+--: ScrollToOptions = { left = Optional(Number), top = Optional(Number), behavior = Optional(String) }
+--: ShowPopoverOptions = { source = Optional(Element) }
 --: Element = { role = Optional(String), textContent = Optional(String), localName = String, isConnected = Boolean, closest = Function({ String }, { Optional(Element) }), matches = Function({ String }, { Boolean }), click = Function({}, {}), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
---:   id = String, className = String, classList = DOMTokenList, style = Style, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
+--:   id = String, className = String, classList = DOMTokenList, style = CSSStyleDeclaration, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
 --:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), firstElementChild = Optional(Element), nextElementSibling = Optional(Element), previousElementSibling = Optional(Element), hasAttribute = Function({ String }, { Boolean }), getAttributeNames = Function({}, { List(String) }),
---:   insertBefore = Function({ Element, Optional(Element) }, {}), scrollIntoView = Function({ ViewOptions }, {}), scrollTo = Function({ ScrollOptions }, {}), scrollBy = Function({ ScrollOptions }, {}), showPopover = Function({ PopoverOptions }, {}), hidePopover = Function({}, {}),
+--:   insertBefore = Function({ Element, Optional(Element) }, {}), scrollIntoView = Function({ ScrollIntoViewOptions }, {}), scrollTo = Function({ ScrollToOptions }, {}), scrollBy = Function({ ScrollToOptions }, {}), showPopover = Function({ ShowPopoverOptions }, {}), hidePopover = Function({}, {}),
 --:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
 --: extends(Element, EventTarget)
--- files: what was picked in one of the type "file".
+-- files: The chosen files if the type is "file".
 --: HTMLInputElement = { showPicker = Function({}, {}), value = String, valueAsNumber = Number, checked = Boolean, indeterminate = Boolean, files = Optional(FileList) }
 --: EyeDroppers = { new = Function({}, { { open = Function({}, { Promise({ sRGBHex = String }) }) } }) }
 --: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
--- Positions count UTF-16 units, from 0.
+-- Positions count UTF-16 code units, from 0.
 --: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
 --: TextAreas = { of = Function({ Optional(EventTarget) }, { Optional(HTMLTextAreaElement) }) }
 --: HTMLSelectElement = { value = String }
@@ -68,23 +76,25 @@
 --: HTMLDetailsElement = { open = Boolean }
 --: DetailsElements = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDetailsElement) }) }
 --: HTMLImageElement = { src = String, naturalWidth = Number, naturalHeight = Number, decode = Function({}, { Promise(Boolean) }) }
---: extends(HTMLImageElement, CanvasImage)
+--: extends(HTMLImageElement, CanvasImageSource)
 --: Images = { of = Function({ Optional(EventTarget) }, { Optional(HTMLImageElement) }) }
 --: HTMLDialogElement = { open = Boolean, showModal = Function({}, {}), close = Function({}, {}) }
 --: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
--- href: the whole address, also of a relative one.
+-- href: Always the absolute URL.
 --: HTMLAnchorElement = { href = String, download = String, click = Function({}, {}) }
 --: Anchors = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAnchorElement) }) }
 --: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), playing = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event), timeupdate = Listen(Event), ended = Listen(Event), durationchange = Listen(Event) }
--- In seconds. videoWidth, videoHeight: 0 until it's known, and without pictures. readyState: 0 until its metadata is there. play(): fails if the browser doesn't let it.
+-- Times are in seconds. videoWidth, videoHeight: 0 until they are known, and if there is no video track.
+-- readyState: 0 until the metadata is loaded. play(): Fails if the browser doesn't allow playback.
 --: HTMLVideoElement = { src = String, controls = Boolean, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, readyState = Number, videoWidth = Number, videoHeight = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
 --: MediaError = { code = Number }
--- duration: in seconds; not a number until the metadata is there, and infinite for a stream. volume: from 0 to 1.
+-- duration: In seconds. NaN until the metadata is loaded, infinite for a stream. volume: From 0 to 1.
 --: HTMLAudioElement = { src = String, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, duration = Number, volume = Number, playbackRate = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
 --: Audios = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAudioElement) }) }
--- Web Audio (https://webaudio.github.io/web-audio-api/). connect(to) gives `to`.
+-- Web Audio (https://webaudio.github.io/web-audio-api/). connect(destination): Returns the destination.
 --: AudioNode = { connect = Function({ AudioNode }, { AudioNode }) }
--- getFloatTimeDomainData(array): the last fftSize samples, from -1 to 1. getFloatFrequencyData(array): fftSize / 2 levels in dB, of a Blackman window.
+-- getFloatTimeDomainData(array): Writes the last fftSize samples, from -1 to 1.
+-- getFloatFrequencyData(array): Writes fftSize / 2 levels in dB, calculated with a Blackman window.
 --: AnalyserNode = {
 --:   fftSize = Number,
 --:   smoothingTimeConstant = Number,
@@ -93,8 +103,8 @@
 --:   getFloatFrequencyData = Function({ TypedArray }, {}),
 --: }
 --: extends(AnalyserNode, AudioNode)
--- state: "suspended" until the person has done something in the page, then "running"; "closed". createMediaElementSource: once for an element, whose sound
--- then only goes where the node is connected to.
+-- state: "suspended" until the user has interacted with the page, then "running"; "closed" at the end.
+-- createMediaElementSource(element): Can only be called once for an element. After that, its sound only goes to the connected nodes.
 --: AudioContext = {
 --:   state = String,
 --:   sampleRate = Number,
@@ -106,9 +116,9 @@
 --: AudioContexts = { new = Function({}, { AudioContext }) }
 --: Videos = { of = Function({ Optional(EventTarget) }, { Optional(HTMLVideoElement) }) }
 --: Selection = { isCollapsed = Boolean, removeAllRanges = Function({}, {}) }
---: ResizeEntry = { target = Element }
+--: ResizeObserverEntry = { target = Element }
 --: ResizeObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
---: ResizeObservers = { new = Function({ Function({ List(ResizeEntry) }, {}) }, { ResizeObserver }) }
+--: ResizeObservers = { new = Function({ Function({ List(ResizeObserverEntry) }, {}) }, { ResizeObserver }) }
 --: CSSStyleSheet = { replaceSync = Function({ String }, {}) }
 --: CSSStyleSheets = { new = Function({}, { CSSStyleSheet }) }
 --: AdoptedStyleSheets = { push = Function({ CSSStyleSheet }, {}) }
@@ -117,55 +127,60 @@
 --: Documents = { of = Function({ Optional(EventTarget) }, { Optional(Document) }) }
 --: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = DocumentEvents }
 
--- protocol: with its colon. host: with the port, if there is one.
+-- protocol: Includes the colon. host: Includes the port, if any.
 --: Location = { protocol = String, host = String, hostname = String, pathname = String, search = String }
 --: History = { pushState = Function({ Optional(String), String, String }, {}), replaceState = Function({ Optional(String), String, String }, {}) }
 --: Storage = { getItem = Function({ String }, { Optional(String) }), setItem = Function({ String, String }, {}), removeItem = Function({ String }, {}) }
---: Clock = { now = Function({}, { Number }) }
+--: Performance = { now = Function({}, { Number }) }
 --: Navigator = { language = String, onLine = Boolean }
 
---: MediaEvents = { change = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
---: MediaQuery = { matches = Boolean, listen = MediaEvents }
+--: MediaQueryListEvents = { change = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}) }
+--: MediaQueryList = { matches = Boolean, listen = MediaQueryListEvents }
 
 --: Blob = { size = Number, type = String, slice = Function({ Number, Number }, { Blob }), arrayBuffer = Function({}, { Promise(ArrayBuffer) }) }
--- lastModified: as Date's getTime.
+-- lastModified: In ms since 1970.
 --: File = { name = String, lastModified = Number, size = Number, type = String, slice = Function({ Number, Number }, { Blob }), arrayBuffer = Function({}, { Promise(ArrayBuffer) }) }
 --: extends(File, Blob)
 --: FileList = { length = Number, item = Function({ Number }, { Optional(File) }) }
--- A file or a folder that was dropped. file: only of a file. createReader: only of a folder; readEntries gives some at a time, and none at the end.
---: FileSystemEntry = { name = String, isDirectory = Boolean, file = Function({ Function({ File }, {}), Function({ Error }, {}) }, {}), createReader = Function({}, { FileSystemReader }) }
---: FileSystemReader = { readEntries = Function({ Function({ List(FileSystemEntry) }, {}), Function({ Error }, {}) }, {}) }
---: BlobOptions = { type = Optional(String) }
--- Of a text: { browser.TextEncoder.new().encode(text) }.
---: Blobs = { new = Function({ List(ArrayBufferView), Optional(BlobOptions) }, { Blob }) }
+-- A dropped file or folder. file(): Only for a file. createReader(): Only for a folder. readEntries() passes some entries to its callback
+-- at each call, and none at the end.
+--: FileSystemEntry = { name = String, isDirectory = Boolean, file = Function({ Function({ File }, {}), Function({ Error }, {}) }, {}), createReader = Function({}, { FileSystemDirectoryReader }) }
+--: FileSystemDirectoryReader = { readEntries = Function({ Function({ List(FileSystemEntry) }, {}), Function({ Error }, {}) }, {}) }
+--: BlobPropertyBag = { type = Optional(String) }
+-- For text, pass { browser.TextEncoder.new().encode(text) }.
+--: Blobs = { new = Function({ List(ArrayBufferView), Optional(BlobPropertyBag) }, { Blob }) }
 --: TextEncoder = { encode = Function({ String }, { TypedArray }) }
 --: TextEncoders = { new = Function({}, { TextEncoder }) }
--- result: after readAsDataURL and "load", the data: URL.
+-- result: The data: URL, once readAsDataURL() has finished and "load" was reported.
 --: FileReaderEvents = { load = Listen(Event), error = Listen(Event) }
 --: FileReader = { result = Optional(String), readAsDataURL = Function({ Blob }, {}), listen = FileReaderEvents }
 --: FileReaders = { new = Function({}, { FileReader }) }
 --: Urls = { createObjectURL = Function({ Blob }, { String }), revokeObjectURL = Function({ String }, {}) }
--- What is decoded, for a canvas or a texture. close: its memory is free at once.
+-- A decoded image for a canvas or a texture. close(): Frees its memory immediately.
 --: ImageBitmap = { width = Number, height = Number, close = Function({}, {}) }
---: extends(ImageBitmap, CanvasImage)
---: BitmapOptions = { premultiplyAlpha = Optional(String), colorSpaceConversion = Optional(String), resizeWidth = Optional(Number), resizeHeight = Optional(Number) }
+--: extends(ImageBitmap, CanvasImageSource)
+--: ImageBitmapOptions = { premultiplyAlpha = Optional(String), colorSpaceConversion = Optional(String), resizeWidth = Optional(Number), resizeHeight = Optional(Number) }
 
 --: function Promise(T) return { ["then"] = Function({ Function({ T }, {}), Optional(Function({ Error }, {})) }, {}) } end
 --: Error = { message = String }
 
--- Bytes, and views of them, which copy nothing: each has these bytes from byteOffset on, which has to be a multiple of its elements' size. All offsets and indices count from 0. For numbers of Lua: Float32Array.from({ 1, 2 }).
+-- Bytes. Typed arrays are views of them and don't copy them. A view starts at byteOffset, which has to be a multiple of the size of its
+-- elements. All offsets and indices count from 0. Float32Array.from({ 1, 2 }) makes an array from Lua numbers.
 --: ArrayBuffer = { byteLength = Number, slice = Function({ Number, Optional(Number) }, { ArrayBuffer }) }
 --: ArrayBuffers = { new = Function({ Number }, { ArrayBuffer }) }
--- What takes any of them, such as WebGL's bufferData, takes this.
+-- For functions that accept any typed array, such as bufferData of WebGL.
 --: ArrayBufferView = { buffer = ArrayBuffer, byteOffset = Number, byteLength = Number }
--- at: nil if there is none; less than 0 counts from the end. put: nothing happens if there is none. subarray(from, to) of the same bytes, without `to` itself.
+-- at(index): Returns nil if there is no such element. Negative indices count from the end.
+-- put(index, value): Does nothing if there is no such element.
+-- subarray(start_index, end_index): Returns a view of the same bytes. end_index is exclusive.
 --: TypedArray = { buffer = ArrayBuffer, byteOffset = Number, byteLength = Number, length = Number, at = Function({ Number }, { Optional(Number) }), put = Function({ Number, Number }, {}), set = Function({ TypedArray, Optional(Number) }, {}), subarray = Function({ Number, Optional(Number) }, { TypedArray }) }
 --: extends(TypedArray, ArrayBufferView)
--- new(buffer, byteOffset, length)
+-- new(buffer, byteOffset, length): length is the number of elements.
 --: TypedArrays = { new = Function({ ArrayBuffer, Optional(Number), Optional(Number) }, { TypedArray }), from = Function({ List(Number) }, { TypedArray }) }
 
--- WebGL 2 (https://registry.khronos.org/webgl/specs/latest/2.0/), as far as models are drawn with it. The words in capitals are its numbers.
--- bufferData(target, size, usage): of so many bytes, all 0. texImage2D(target, level, internalformat, format, type, source).
+-- WebGL 2 (https://registry.khronos.org/webgl/specs/latest/2.0/), as far as it is used for drawing models. The names in capitals are its
+-- constants.
+-- bufferData(target, size_bytes, usage): Fills the buffer with zeros. texImage2D(target, level, internalformat, format, type, source)
 --: WebGLBuffer = {}
 --: WebGLTexture = {}
 --: WebGLShader = {}
@@ -173,8 +188,9 @@
 --: WebGLUniformLocation = {}
 --: WebGLFramebuffer = {}
 --: WebGLRenderbuffer = {}
--- What getExtension gives. Each has only the fields of the extension that was asked for by name: EXT_clip_control (LOWER_LEFT_EXT, ZERO_TO_ONE_EXT, clipControlEXT(origin, depth))
--- and WEBGL_lose_context (loseContext, restoreContext). Their interfaces have no name in a page, so one can't be told from the other there.
+-- The result of getExtension(). It only has the fields of the requested extension: EXT_clip_control has LOWER_LEFT_EXT, ZERO_TO_ONE_EXT and
+-- clipControlEXT(origin, depth); WEBGL_lose_context has loseContext and restoreContext. It is one type here because a page can't
+-- distinguish them: their interfaces have no global names.
 --: WebGLExtension = { LOWER_LEFT_EXT = Number, ZERO_TO_ONE_EXT = Number, clipControlEXT = Function({ Number, Number }, {}), loseContext = Function({}, {}), restoreContext = Function({}, {}) }
 --: WebGL2RenderingContext = { ARRAY_BUFFER = Number, ELEMENT_ARRAY_BUFFER = Number, STATIC_DRAW = Number, BYTE = Number, UNSIGNED_BYTE = Number, SHORT = Number, UNSIGNED_SHORT = Number, UNSIGNED_INT = Number, FLOAT = Number,
 --:   TRIANGLES = Number, TRIANGLE_STRIP = Number, TRIANGLE_FAN = Number, DEPTH_TEST = Number, BLEND = Number, ONE = Number, ONE_MINUS_SRC_ALPHA = Number, LESS = Number, COLOR_BUFFER_BIT = Number, DEPTH_BUFFER_BIT = Number,
@@ -205,73 +221,74 @@
 --:   renderbufferStorageMultisample = Function({ Number, Number, Number, Number, Number }, {}), framebufferRenderbuffer = Function({ Number, Number, Number, Optional(WebGLRenderbuffer) }, {}),
 --:   checkFramebufferStatus = Function({ Number }, { Number }), blitFramebuffer = Function({ Number, Number, Number, Number, Number, Number, Number, Number, Number, Number }, {}), clearDepth = Function({ Number }, {}),
 --:   getExtension = Function({ String }, { Optional(WebGLExtension) }) }
---: WebGLOptions = { alpha = Optional(Boolean), antialias = Optional(Boolean), depth = Optional(Boolean), premultipliedAlpha = Optional(Boolean) }
---: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(Listening) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
--- getContext("webgl2", options): nil where there is none.
---: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLOptions) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
+--: WebGLContextAttributes = { alpha = Optional(Boolean), antialias = Optional(Boolean), depth = Optional(Boolean), premultipliedAlpha = Optional(Boolean) }
+--: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}) }
+-- getContext("webgl2", options): Returns nil if WebGL 2 isn't available.
+--: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLContextAttributes) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
 --: extends(HTMLCanvasElement, EventTarget)
 
--- What drawImage takes.
---: CanvasImage = {}
--- data: 4 bytes for each pixel, row by row: red, green, blue and alpha, not premultiplied.
+-- Everything that drawImage accepts.
+--: CanvasImageSource = {}
+-- data: 4 bytes for each pixel, row by row: red, green, blue and alpha. The colors aren't premultiplied.
 --: ImageData = { data = TypedArray }
 -- drawImage(image, x, y, width, height)
---: CanvasContext = { drawImage = Function({ CanvasImage, Number, Number, Optional(Number), Optional(Number) }, {}), scale = Function({ Number, Number }, {}), translate = Function({ Number, Number }, {}), setTransform = Function({ Number, Number, Number, Number, Number, Number }, {}),
+--: OffscreenCanvasRenderingContext2D = { drawImage = Function({ CanvasImageSource, Number, Number, Optional(Number), Optional(Number) }, {}), scale = Function({ Number, Number }, {}), translate = Function({ Number, Number }, {}), setTransform = Function({ Number, Number, Number, Number, Number, Number }, {}),
 --:   createImageData = Function({ Number, Number }, { ImageData }), getImageData = Function({ Number, Number, Number, Number }, { ImageData }), putImageData = Function({ ImageData, Number, Number }, {}) }
---: ContextOptions = { willReadFrequently = Optional(Boolean) }
---: OffscreenCanvas = { width = Number, height = Number, getContext = Function({ String, Optional(ContextOptions) }, { Optional(CanvasContext) }), convertToBlob = Function({}, { Promise(Blob) }) }
---: extends(OffscreenCanvas, CanvasImage)
+--: CanvasRenderingContext2DSettings = { willReadFrequently = Optional(Boolean) }
+--: OffscreenCanvas = { width = Number, height = Number, getContext = Function({ String, Optional(CanvasRenderingContext2DSettings) }, { Optional(OffscreenCanvasRenderingContext2D) }), convertToBlob = Function({}, { Promise(Blob) }) }
+--: extends(OffscreenCanvas, CanvasImageSource)
 --: OffscreenCanvases = { new = Function({ Number, Number }, { OffscreenCanvas }) }
 
--- Tells when an element begins and ends to be seen in the page. new(hear): hear(entries), of which the last one is how it is now.
--- rootMargin, scrollMargin: how far around what is seen still counts, as in CSS.
---: IntersectionEntry = { target = Element, isIntersecting = Boolean, boundingClientRect = DOMRect }
---: IntersectionOptions = { rootMargin = Optional(String), scrollMargin = Optional(String) }
+-- Reports when elements enter and leave the visible area. new(callback, options): callback(entries) receives the changes; the last entry
+-- is the current state.
+-- rootMargin, scrollMargin: By how much the visible area is extended, in the syntax of CSS margins.
+--: IntersectionObserverEntry = { target = Element, isIntersecting = Boolean, boundingClientRect = DOMRect }
+--: IntersectionObserverInit = { rootMargin = Optional(String), scrollMargin = Optional(String) }
 --: IntersectionObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
---: IntersectionObservers = { new = Function({ Function({ List(IntersectionEntry) }, {}), Optional(IntersectionOptions) }, { IntersectionObserver }) }
+--: IntersectionObservers = { new = Function({ Function({ List(IntersectionObserverEntry) }, {}), Optional(IntersectionObserverInit) }, { IntersectionObserver }) }
 
--- Months count from 0.
+-- getMonth(): Counts from 0.
 --: Date = { getTime = Function({}, { Number }), getFullYear = Function({}, { Number }), getMonth = Function({}, { Number }), getDate = Function({}, { Number }), getHours = Function({}, { Number }), getMinutes = Function({}, { Number }), getSeconds = Function({}, { Number }) }
--- One of now without arguments.
+-- Without arguments, new() returns the current time.
 --: Dates = { new = Function({ Rest(Number) }, { Date }) }
 --: Format = { format = Function({ Number }, { String }) }
---: NumberOptions = { style = Optional(String), unit = Optional(String), unitDisplay = Optional(String), maximumFractionDigits = Optional(Number) }
---: Numbers = { new = Function({ Optional(String), Optional(NumberOptions) }, { Format }) }
---: DateOptions = { dateStyle = Optional(String), timeStyle = Optional(String) }
---: DateFormats = { new = Function({ Optional(String), Optional(DateOptions) }, { Format }) }
+--: NumberFormatOptions = { style = Optional(String), unit = Optional(String), unitDisplay = Optional(String), maximumFractionDigits = Optional(Number) }
+--: Numbers = { new = Function({ Optional(String), Optional(NumberFormatOptions) }, { Format }) }
+--: DateTimeFormatOptions = { dateStyle = Optional(String), timeStyle = Optional(String) }
+--: DateFormats = { new = Function({ Optional(String), Optional(DateTimeFormatOptions) }, { Format }) }
 --: Intl = { NumberFormat = Numbers, DateTimeFormat = DateFormats }
 
--- get(name): nil if there is none.
+-- get(name): Returns nil if there is no such header.
 --: Headers = { get = Function({ String }, { Optional(String) }), set = Function({ String, String }, {}) }
 --: HeadersClass = { new = Function({}, { Headers }) }
---: FetchOptions = { method = Optional(String), body = Optional(TypedArray), headers = Optional(Headers), cache = Optional(String), mode = Optional(String), signal = Optional(AbortSignal) }
+--: RequestInit = { method = Optional(String), body = Optional(TypedArray), headers = Optional(Headers), cache = Optional(String), mode = Optional(String), signal = Optional(AbortSignal) }
 --: Response = { status = Number, headers = Headers, text = Function({}, { Promise(String) }), arrayBuffer = Function({}, { Promise(ArrayBuffer) }) }
 --: MessageEvent = { data = String }
 --: CloseEvent = { code = Number }
 --: SocketEvents = { open = Listen(Event), message = Listen(MessageEvent), close = Listen(CloseEvent) }
--- readyState: 1 if it's open.
+-- readyState: 1 if the connection is open.
 --: WebSocket = { readyState = Number, send = Function({ String }, {}), close = Function({}, {}), listen = SocketEvents }
 --: WebSockets = { new = Function({ String }, { WebSocket }) }
 --: Crypto = { getRandomValues = Function({ TypedArray }, {}) }
 
 --: ViewportEvents = { scroll = Listen(Event) }
--- What is seen of the page once a person has enlarged it, or a keyboard covers some of it.
+-- The visible part of the page. It is smaller than the window if the user has zoomed in or an on-screen keyboard covers a part of it.
 --: VisualViewport = { scale = Number, height = Number, offsetTop = Number, listen = ViewportEvents }
 --: Css = { supports = Function({ String, String }, { Boolean }) }
 
 --: Timer = {}
 --: Console = { warn = Function({ String }, {}) }
--- key: nil if all was removed.
+-- key: nil if the storage was cleared.
 --: StorageEvent = { key = Optional(String) }
---: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(AddEventListenerOptions) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
+--: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
 --:   AudioContext = AudioContexts,
---:   AbortController = AbortControllers, fetch = Function({ String, Optional(FetchOptions) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
+--:   AbortController = AbortControllers, fetch = Function({ String, Optional(RequestInit) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
---:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
+--:   createImageBitmap = Function({ Blob, Optional(ImageBitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   EyeDropper = Optional(EyeDroppers), matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }), FileReader = FileReaders,
+--:   EyeDropper = Optional(EyeDroppers), matchMedia = Function({ String }, { MediaQueryList }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }), FileReader = FileReaders,
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

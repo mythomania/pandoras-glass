@@ -189,8 +189,8 @@ return function(options)
 				local own = entries_of(id, message, false)
 				for i = #own, 1, -1 do all[#all + 1] = own[i] end
 			end
-			if not last or #found.value < MESSAGES_AT_ONCE then return results.deliver_later(tools, told, results.list_page_result(all, nil)) end
-			return results.deliver_later(tools, told, results.list_page_result(all, function(hear) return list(last.seq, hear) end))
+			if not last or #found.value < MESSAGES_AT_ONCE then return results.deliver_later(tools, told, results.success_with_list_page(all, nil)) end
+			return results.deliver_later(tools, told, results.success_with_list_page(all, function(hear) return list(last.seq, hear) end))
 		end
 
 		local function sums(tables)
@@ -303,13 +303,13 @@ return function(options)
 		--: returns(Running)
 		local found = read_sessions("1 order by time_updated desc, id desc limit " .. SESSIONS_AT_ONCE .. " offset ?", { from })
 		if found.discriminator ~= "done" then return results.deliver_later(tools, told, found) end
-		if #found.value < SESSIONS_AT_ONCE then return results.deliver_later(tools, told, results.list_page_result(found.value, nil)) end
-		return results.deliver_later(tools, told, results.list_page_result(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
+		if #found.value < SESSIONS_AT_ONCE then return results.deliver_later(tools, told, results.success_with_list_page(found.value, nil)) end
+		return results.deliver_later(tools, told, results.success_with_list_page(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
 	end
 
 	return { find_one = function(key, told)
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(there)
+		steps.set_current_operation(folders.get_entry_by_name(options.folder, options.name, function(there)
 			if there.discriminator ~= "done" then return told(there) end
 			local found = read_sessions("s.id = ?", { key })
 			if found.discriminator == "done" then told(results.success(found.value[1])) else told(found) end
@@ -319,7 +319,7 @@ return function(options)
 		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
 		local steps = results.create_operation_sequence()
 		-- Opening a file that isn't there would make it.
-		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
+		steps.set_current_operation(folders.get_entry_by_name(options.folder, options.name, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			steps.set_current_operation(list_sessions(0, told))
 		end))

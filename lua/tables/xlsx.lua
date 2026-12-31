@@ -1111,7 +1111,7 @@ function M.tables(options)
 					if not sheet then
 						local losses = {}
 						--: is(losses, List(results.DataLoss))
-						if count > 0 then losses[1] = { lost_item_description = count == 1 and "the result of the formula" or ("the results of all %d formulas"):format(count), content = nil, reason = "they may be outdated after an edit. An app that calculates formulas restores them" } end
+						if count > 0 then losses[1] = { lost_item_description = count == 1 and "the result of the formula" or ("the results of all %d formulas"):format(count), identifying_content = nil, reason = "they may be outdated after an edit. An app that calculates formulas restores them" } end
 						return told(results.success(losses))
 					end
 					steps.set_current_operation(book.archive.read(sheet.path, function(read)

@@ -15,7 +15,7 @@ local idle, other_end = pair()
 local its = pictures({ files = files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
 local function open(from, told) return its.open(from, told) end
 local function new_hand(own_files)
-	return converting_here({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, unix_time = function() return 0 end, open_to_convert = open, image_writing = nil, new_jpeg_quality = function() return nil end })
+	return converting_here({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, open_to_convert = open, image_writing = nil, new_jpeg_quality = function() return nil end })
 end
 local function new(start, own_files)
 	return converting.new({ part_files = own_files or files, random_text = function(count) return ("r"):rep(count) end, log_converting = fail, new_converter = start or function() return new_hand(own_files or files) end, converting_room = function() return 2, 2 ^ 24 end })

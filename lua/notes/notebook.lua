@@ -97,7 +97,7 @@ local M = {}
 --: NoteChanged = { discriminator = "changed", note = Note }
 --: NoteRemoved = { discriminator = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Note)) }, { Running })), name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Note)) }, { Running })), change = Function({ List(Edit), results.ResultCallback(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.ResultCallback(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.ResultCallback(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.ResultCallback(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))) }
+--: Notebook = { find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Note)) }, { Running })), name = String, find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Note)) }, { Running })), change = Function({ List(Edit), results.ResultCallback(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.ResultCallback(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.ResultCallback(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.ResultCallback(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.ResultCallback(AttachedFile) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))) }
 --: extends(Notebook, finding.SearchableSource(Note))
 
 M.names = { alias = "alias", folder = "folder" }
@@ -151,7 +151,7 @@ function M.list_all_tasks(notebook, told)
 	--: is(notebook, Notebook); is(told, results.ResultCallback(results.WithDataLosses(List(TaskThere))))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
-	steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({}, hear) end, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(function(hear) return notebook.find_items({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		local all, losses, at = {}, {}, 0
@@ -164,7 +164,7 @@ function M.list_all_tasks(notebook, told)
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			steps.set_current_operation(note.read(function(page)
 				if page.discriminator == "failed" then
-					losses[#losses + 1] = { lost_item_description = "the tasks of a note", content = note.title, reason = page.error_message }
+					losses[#losses + 1] = { lost_item_description = "the tasks of a note", identifying_content = note.title, reason = page.error_message }
 					return go_on()
 				end
 				if page.discriminator ~= "done" then return told(page) end

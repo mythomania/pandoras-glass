@@ -6,7 +6,7 @@ local call_observer = require("call_observer")
 --: Watcher = {  }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 
 function kinds.RecurrenceUnit(_)
 	--: is(_, Watcher)
@@ -38,9 +38,9 @@ end
 function texts.RecurrenceRule(value)
 	--: is(value, recurrence.RecurrenceRule)
 	--: returns(String)
-	return call_observer.format_record("RecurrenceRule", call_observer.format_field("unit", texts.RecurrenceUnit(value.unit)) .. call_observer.format_field("interval", call_observer.text_from_number(value.interval)) .. call_observer.format_field("occurrence_count", call_observer.create_optional_formatter(call_observer.text_from_number)(value.occurrence_count)) .. call_observer.format_field("last_clock", call_observer.create_optional_formatter(call_observer.text_from_number)(value.last_clock)) .. call_observer.format_field("months", call_observer.create_list_formatter(call_observer.text_from_number)(value.months)) .. call_observer.format_field("weeks_of_year", call_observer.create_list_formatter(call_observer.text_from_number)(value.weeks_of_year)) .. call_observer.format_field("days_of_year", call_observer.create_list_formatter(call_observer.text_from_number)(value.days_of_year)) .. call_observer.format_field("days_of_month", call_observer.create_list_formatter(call_observer.text_from_number)(value.days_of_month)) .. call_observer.format_field("weekdays", call_observer.create_list_formatter(texts.RecurrenceWeekday)(value.weekdays)) .. call_observer.format_field("hours", call_observer.create_list_formatter(call_observer.text_from_number)(value.hours)) .. call_observer.format_field("minutes", call_observer.create_list_formatter(call_observer.text_from_number)(value.minutes)) .. call_observer.format_field("seconds", call_observer.create_list_formatter(call_observer.text_from_number)(value.seconds)) .. call_observer.format_field("positions", call_observer.create_list_formatter(call_observer.text_from_number)(value.positions)) .. call_observer.format_field("week_starts_on", call_observer.text_from_number(value.week_starts_on)))
+	return call_observer.format_record("RecurrenceRule", call_observer.format_field("unit", texts.RecurrenceUnit(value.unit)) .. call_observer.format_field("interval", call_observer.text_from_number(value.interval)) .. call_observer.format_field("occurrence_count", call_observer.create_optional_formatter(call_observer.text_from_number)(value.occurrence_count)) .. call_observer.format_field("last_clock", call_observer.create_optional_formatter(call_observer.text_from_number)(value.last_clock)) .. call_observer.format_field("months", call_observer.create_list_formatter(call_observer.text_from_number)(value.months)) .. call_observer.format_field("weeks_of_year", call_observer.create_list_formatter(call_observer.text_from_number)(value.weeks_of_year)) .. call_observer.format_field("days_of_year", call_observer.create_list_formatter(call_observer.text_from_number)(value.days_of_year)) .. call_observer.format_field("days_of_month", call_observer.create_list_formatter(call_observer.text_from_number)(value.days_of_month)) .. call_observer.format_field("weekdays", call_observer.create_list_formatter(texts.RecurrenceWeekday)(value.weekdays)) .. call_observer.format_field("hours", call_observer.create_list_formatter(call_observer.text_from_number)(value.hours)) .. call_observer.format_field("minutes", call_observer.create_list_formatter(call_observer.text_from_number)(value.minutes)) .. call_observer.format_field("seconds", call_observer.create_list_formatter(call_observer.text_from_number)(value.seconds)) .. call_observer.format_field("set_positions", call_observer.create_list_formatter(call_observer.text_from_number)(value.set_positions)) .. call_observer.format_field("week_starts_on", call_observer.text_from_number(value.week_starts_on)))
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

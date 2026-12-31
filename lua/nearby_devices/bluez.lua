@@ -163,7 +163,7 @@ return function(tools, bus, radio)
 
 	local function look_around(follower)
 		--: is(follower, results.EventListener(nearby.NearbyDevice))
-		local steady, is_stopped, is_first, is_looking, known = results.create_deduplicating_listener(follower), false, true, false, {}
+		local steady, is_stopped, is_first, is_looking, known = results.create_order_enforcing_listener(follower), false, true, false, {}
 		--: is(known, Map(String, String))
 		local begin = function() end
 		local objects_now = nil --: is(objects_now, Optional(bus_objects.Objects))

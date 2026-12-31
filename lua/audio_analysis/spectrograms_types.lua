@@ -12,14 +12,14 @@ local own_types = {
 			{ name = "scale", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_analysis.spectrograms.Spectrograms"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "read_info", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "audio_analysis.spectrograms.SpectrogramInfo" }, is_optional = false },
 			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { file_types })

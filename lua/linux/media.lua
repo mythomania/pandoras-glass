@@ -25,7 +25,7 @@ return function(shared, architecture, folder, fonts, unix_time)
 	local opts = { files = shared.files, memory = shared.memory, root = shared.root, socket = shared.socket, start = shared.start, now_ms = shared.now_ms, libraries = libraries }
 	--: is(opts, films.VideoOpenerOptions)
 	local its = { files = shared.files, memory = shared.memory, root = shared.root, socket = shared.socket, start = shared.start, now_ms = shared.now_ms, libraries = libraries,
-		drawings = drawings({ fonts = fonts, schedule = shared.socket.schedule, now_ms = shared.now_ms }), containers = flattened_reading.new({ now_ms = shared.now_ms, schedule = shared.socket.schedule, unix_time = unix_time, memory = shared.memory }) }
+		drawings = drawings({ fonts = fonts, schedule = shared.socket.schedule, now_ms = shared.now_ms }), containers = flattened_reading.new({ now_ms = shared.now_ms, schedule = shared.socket.schedule, now_unix_seconds = unix_time, memory = shared.memory }) }
 	--: is(its, pictures.ImageReaderOptions)
 	local picture = pictures(its)
 	local write_pictures = writing.new({ files = shared.files, memory = shared.memory, root = shared.root, start = shared.start,

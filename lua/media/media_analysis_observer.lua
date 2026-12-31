@@ -26,7 +26,7 @@ local sounds_observer = require("media.sounds_observer")
 --: Visitor = { SoundFinder = Optional(Function({ media_analysis.SoundFinder }, {})), PictureFinder = Optional(Function({ media_analysis.PictureFinder }, {})), SceneFinder = Optional(Function({ media_analysis.SceneFinder }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local SoundFinder_originals = weak_map() --: is(SoundFinder_originals, Map(media_analysis.SoundFinder, media_analysis.SoundFinder))
 local PictureFinder_originals = weak_map() --: is(PictureFinder_originals, Map(media_analysis.PictureFinder, media_analysis.PictureFinder))
 local SceneFinder_originals = weak_map() --: is(SceneFinder_originals, Map(media_analysis.SceneFinder, media_analysis.SceneFinder))
@@ -470,6 +470,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

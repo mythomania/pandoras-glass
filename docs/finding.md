@@ -22,7 +22,7 @@ There is one format for saying things about files, mails, games, people and ever
 
 ## Finding a thing again
 
-Interfaces mark the field that identifies an item (`results.Key`) and offer `find_one(key, told)`, which returns the item or nil if it no longer exists. Web addresses (`lua/web/resource_server.lua`), shelves (`lua/resource_annotations/item_types.lua`) and the index all use it.
+Interfaces mark the field that identifies an item (`results.Key`) and offer a method whose parameter has the same mark, which returns the item or nil if it no longer exists. Web addresses (`lua/web/resource_server.lua`), shelves (`lua/resource_annotations/item_types.lua`) and the index all use it.
 
 Some keys are only as stable as the source: a todo.txt line or a booking without a number is identified by its text, and a note in a folder by its path. IRC messages have no key.
 

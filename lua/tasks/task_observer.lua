@@ -30,7 +30,7 @@ local days_observer = require("times.days_observer")
 --: Visitor = { Task = Optional(Function({ Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Task_originals = weak_map() --: is(Task_originals, Map(task.Task, task.Task))
 local TaskList_originals = weak_map() --: is(TaskList_originals, Map(task.TaskList, task.TaskList))
 local TaskAccount_originals = weak_map() --: is(TaskAccount_originals, Map(task.TaskAccount, task.TaskAccount))
@@ -409,7 +409,7 @@ function kinds.TaskList(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			list_tasks = call_observer.wrap_async_function(own_list_tasks, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Task(watcher))), watcher.began, function(result)
+			list_tasks = call_observer.wrap_async_function(own_list_tasks, call_observer.create_with_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Task(watcher))), watcher.began, function(result)
 				local call = { does = "task.TaskList.list_tasks", on = on(), result = result } --: is(call, TaskList_list_tasks)
 				return call
 			end),
@@ -427,7 +427,7 @@ function kinds.TaskList(watcher)
 				return call
 			end)(told)
 		end or nil,
-			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.TaskHappening(watcher), watcher.began, function(heard)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.wrap_subscription(own_subscribe_to_changes, kinds.TaskHappening(watcher), watcher.began, function(heard)
 				local call = { does = "task.TaskList.subscribe_to_changes", on = on(), heard = heard } --: is(call, TaskList_subscribe_to_changes)
 				return call
 			end) or nil,
@@ -584,7 +584,7 @@ function M.to_text(call)
 	elseif call.does == "task.Task.remove" then
 		return texts.Task(call.on) .. ": remove()" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	elseif call.does == "task.TaskList.list_tasks" then
-		return texts.TaskList(call.on) .. ": list_tasks()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Task)))(call.result)
+		return texts.TaskList(call.on) .. ": list_tasks()" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.create_list_formatter(texts.Task)))(call.result)
 	elseif call.does == "task.TaskList.find_one" then
 		return texts.TaskList(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Task))(call.result)
 	elseif call.does == "task.TaskList.add_task" then
@@ -600,6 +600,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

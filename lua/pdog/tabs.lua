@@ -250,7 +250,7 @@ function M.new(o)
 		--: returns()
 		local shown = own
 		for _, one in ipairs(all_of(own)) do if one.is_shown_tab() then shown = one end end
-		shown.drag_tab({ types = { TAB }, write = function(_, give) give(tostring(own.id)) end, on_offer_ended = function(is_taken)
+		shown.drag_tab({ types = { TAB }, provide_data = function(_, give) give(tostring(own.id)) end, on_offer_ended = function(is_taken)
 			-- Dropped where nothing takes a tab: it becomes a window, at the pointer if the desktop tells where that is.
 			if not is_taken and #all_of(own) > 1 then find_pointer(function(spot) if place_of(own) and #all_of(own) > 1 then move_out(own, spot) end end) end
 		end, allows_move = nil --[=[ it's no file ]=], types_to_store = nil --[=[ never on the clipboard ]=] })
@@ -293,9 +293,9 @@ function M.new(o)
 	end, takes = function(given) return given.types[TAB] and TAB or o.find_accepted_media_type(given) end, joins = function(given) return given.types[TAB] == true end, carries = function(own, offered)
 		local types = { TAB } --: is(types, List(String))
 		for _, one in ipairs(offered.types) do types[#types + 1] = one end
-		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, on_offer_ended = offered.on_offer_ended, allows_move = offered.allows_move, types_to_store = offered.types_to_store }
+		return { types = types, provide_data = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.provide_data(type_, give) end end, on_offer_ended = offered.on_offer_ended, allows_move = offered.allows_move, types_to_store = offered.types_to_store }
 	end, let_go = function(own, offered)
-		find_pointer(function(spot) offered.write(handed.OWN, function(text) if text then o.open_dragged_items_in_new_windows(text, own, spot) end end) end)
+		find_pointer(function(spot) offered.provide_data(handed.OWN, function(text) if text then o.open_dragged_items_in_new_windows(text, own, spot) end end) end)
 	end, take = function(given, onto, index)
 		if not given.types[TAB] then return o.open_dropped_files_as_tabs(given, onto) end
 		given.read(TAB, function(text)

@@ -1,8 +1,8 @@
 -- Generates the codecs of an interface (lua/web/codec.lua) from its annotations. The type checker checks the generated module like other
 -- code.
 --
--- A type is written as an object with an address if it has functions or if a find_one(key) of its interface returns it. The path
--- "…/list/KEY" then leads to it. Every other type is plain data and is copied.
+-- A type is written as an object with an address if it has functions or if a method of its interface finds it by key: a
+-- method whose parameter is marked results.Key and whose result is Optional. The path "…/LIST_METHOD/KEY" then leads to it. Every other type is plain data and is copied.
 --
 -- A page can't get a result from the computer immediately. So a function that returns its result instead of passing it to a callback can't
 -- be generated, except for a comparison, which works on addresses (see results.Key).
@@ -12,7 +12,7 @@ local M = {}
 local FORMAT_VERSION = "3"
 
 local PRIMITIVE_CODECS = { String = "codec.text", Number = "codec.number", Boolean = "codec.boolean" }
-local RESULTS_CODECS = { NoValue = "codec.no_value", Credentials = "codec.login", DataLoss = "codec.data_loss", Content = "codec.content", Password = "codec.password" }
+local RESULTS_CODECS = { NoValue = "codec.no_value", Credentials = "codec.credentials", DataLoss = "codec.data_loss", Content = "codec.content", Confidential = "codec.confidential" }
 local GENERIC_CODEC_FORMATS = { List = "codec.list(%s, endpoint)", Optional = "codec.optional(%s)", ["results.WithDataLosses"] = "codec.with_data_losses(%s, endpoint)" }
 
 -- Returns the source of the codec module. It has a function for each type of the interface, such as File(endpoint), which returns a
@@ -44,16 +44,26 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 		end
 		report_unsupported(node, "this type")
 	end
-	-- Sets item_method_name for a method that lists the items that find_one returns by key.
+	-- Returns the method that finds an item by its key, and the type of the item, or nil if the interface has none.
+	local function find_item_method(type_name)
+		local item_method, item_type = nil, nil
+		for _, method in pairs(interface.by_field[type_name]) do
+			if method.way == "called" and method.given and method.given.marks and method.given.marks.Key then
+				local callee_name, arguments = interface.call_of(method.gives)
+				if callee_name ~= "Optional" or codec_expression(method.given) ~= "codec.text" then report_unsupported(method.given, "results.Key for a parameter of a method that doesn't find an item by a text") end
+				if item_method then report_unsupported(method.given, "a second method that finds an item by key") end
+				item_method, item_type = method, arguments[1]
+			end
+		end
+		return item_method, item_type
+	end
+	-- Sets item_method_name for a method that lists the items that another method finds by key.
 	local function item_method_field_code(type_name, method, result_codec)
-		local methods_by_name = interface.by_field[type_name]
-		local find_one_method = methods_by_name.find_one
-		if not find_one_method or find_one_method == method or find_one_method.way ~= "called" or not find_one_method.given or codec_expression(find_one_method.given) ~= "codec.text" then return "" end
-		local callee_name, arguments = interface.call_of(find_one_method.gives)
-		if callee_name ~= "Optional" then return "" end
-		local item_codec = codec_expression(arguments[1])
+		local item_method, item_type = find_item_method(type_name)
+		if not item_method or item_method == method then return "" end
+		local item_codec = codec_expression(item_type)
 		local list_codec = GENERIC_CODEC_FORMATS.List:format(item_codec)
-		if method.way == "listed" and result_codec == item_codec or result_codec == list_codec or result_codec == GENERIC_CODEC_FORMATS["results.WithDataLosses"]:format(list_codec) then return ' item_method_name = "find_one",' end
+		if method.way == "listed" and result_codec == item_codec or result_codec == list_codec or result_codec == GENERIC_CODEC_FORMATS["results.WithDataLosses"]:format(list_codec) then return (' item_method_name = "%s",'):format(item_method.field) end
 		return ""
 	end
 	local function side_effects_from_marks(marks)
@@ -65,10 +75,9 @@ function M.write(wrapper_generator, parse, module_name, read_module, hash)
 	local function has_functions(type_name) return interface.is_thing(types[type_name]) end
 	local types_found_by_key = {}
 	for _, type_name in ipairs(interface.declared.order) do
-		local find_one_method = types[type_name].type == "Table" and has_functions(type_name) and interface.by_field[type_name].find_one
-		if find_one_method and find_one_method.way == "called" and find_one_method.given and codec_expression(find_one_method.given) == "codec.text" then
-			local callee_name, arguments = interface.call_of(find_one_method.gives)
-			local item_type = callee_name == "Optional" and interface.named(arguments[1])
+		if types[type_name].type == "Table" and has_functions(type_name) then
+			local _, item_type = find_item_method(type_name)
+			item_type = item_type and interface.named(item_type)
 			if item_type and item_type.type == "Name" and types[item_type.name] and types[item_type.name].type == "Table" then types_found_by_key[item_type.name] = true end
 		end
 	end

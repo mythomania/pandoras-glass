@@ -1,6 +1,5 @@
-// Shows a PDF file with the browser's own viewer, in a frame, for lua/browser_client/pdf.lua.
-//
-//   framed_pdf(address) -> a Framed; undefined if this browser has no viewer
+// Shows a PDF file in a frame, with the browser's PDF viewer, for lua/browser_client/pdf.lua. The export is undefined if the browser has no
+// viewer.
 /** @import { Surface } from "../browser_client/canvas_document.js" */
 /** @import { Framed } from "../browser_client/pdf.js" */
 
@@ -13,7 +12,8 @@ function framed(address) {
 	/** @type {Surface} */
 	const surface = {
 		is: () => ({ role: "document" }),
-		// In a tree of its own. Taken out and put in again, a frame begins anew, so it stays where it is.
+		// Uses a shadow root, which page updates don't change. A frame that is removed and inserted again loads again, so leave it in
+		// place.
 		put(node) {
 			const root = node.shadowRoot ?? node.attachShadow({ mode: "open" });
 			if (frame.parentNode !== root) root.replaceChildren(frame);
@@ -23,7 +23,7 @@ function framed(address) {
 	return {
 		/** @type {any} In a page, a document is a Surface. */
 		shown: surface,
-		// A new src would be a step in the browser's history. The browser asks whether the file is still the same, and only then loads it again.
+		// Setting src would add an entry to the browser's history. The server requires revalidation, so an unchanged file isn't sent again.
 		reload: () => frame.contentWindow?.location.replace(new URL(address(), document.baseURI)),
 	};
 }

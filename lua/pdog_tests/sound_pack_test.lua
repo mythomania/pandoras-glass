@@ -23,7 +23,7 @@ local function open(files, output_error_message)
 			if source.bytes ~= "sound" then return callback(nil, "not an audio file") end
 			callback({ sounds = { { rate = 1000, channels = 1, length = 1, is_measured = true } }, close = function() end, sound = function(_, _, _, count, callback_samples) callback_samples(floats(count)) end })
 		end } })
-	local reach = { create_sibling_address = function(_, name) return FOLDER .. "/" .. name end, create_call_address = function(_, _, given) return FOLDER .. "/" .. tostring(given) end,
+	local reach = { create_sibling_address = function(_, name) return FOLDER .. "/" .. name end, create_read_result_address = function(_, _, given) return FOLDER .. "/" .. tostring(given) end,
 		find_resource = function(address, callback)
 			local name = address:match("([^/]*)$")
 			local content = files[name]

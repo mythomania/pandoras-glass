@@ -22,13 +22,13 @@ local AGAIN_MS, REST_MS = 50, 1
 -- For how long it goes on with a content before it looks what else there is.
 local TAKING_MS = 20
 
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, contents = contents_of_stores.Contents, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, contents = contents_of_stores.Contents, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}) }
 
 function M.serve(options)
 	--: is(options, Options)
 	--: returns()
-	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random = options.random, clock = options.clock,
+	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random_bytes = options.random_bytes, clock = options.clock,
 		now_ms = options.now_ms, is_helped = true })
 	if not opened then error(why or "", 0) end
 	local kept, now_ms = opened, options.now_ms

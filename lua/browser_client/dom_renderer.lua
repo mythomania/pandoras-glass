@@ -120,7 +120,7 @@ function M.new(browser, native, o)
 	-- What had the focus before a field asked for it.
 	local before_field = nil --: is(before_field, Optional(Element))
 	local update, settle = function() end, function() end --: is(update, Function({}, {})); is(settle, Function({}, {}))
-	local seen = { capture = true, signal = signal } --: is(seen, browsers.Listening)
+	local seen = { capture = true, signal = signal } --: is(seen, browsers.AddEventListenerOptions)
 	local function soon()
 		if is_due then return end
 		is_due = true

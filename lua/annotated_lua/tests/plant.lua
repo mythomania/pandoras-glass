@@ -7,15 +7,15 @@ local programs = outside.programs()
 local wanted, seed = outside.arguments[1] or "60", outside.arguments[2] or "1"
 local TEST, MOST_BYTES, SECONDS = "tests/mistakes_test.lua", 6000000 * 1024, 120
 
-programs.run_or_fail(programs.annotated_lua_command({ TEST, "0" }))
+programs.run_or_fail(programs.create_annotated_lua_command({ TEST, "0" }))
 local jobs = {}
 -- A mistake can make it go on forever, with ever more memory: that is noticed, too.
-for number in programs.run_or_fail(programs.annotated_lua_command({ TEST, "choose", wanted, seed }), { output = "text" }):gmatch("%d+") do
-	jobs[#jobs + 1] = { command = programs.annotated_lua_command({ TEST, number }), options = { input = "", output = "text", stderr = "output", timeout_seconds = SECONDS, max_memory_bytes = MOST_BYTES } }
+for number in programs.run_or_fail(programs.create_annotated_lua_command({ TEST, "choose", wanted, seed }), { output = "text" }):gmatch("%d+") do
+	jobs[#jobs + 1] = { command = programs.create_annotated_lua_command({ TEST, number }), options = { input = "", output = "text", stderr = "output", timeout_seconds = SECONDS, max_memory_bytes = MOST_BYTES } }
 end
-if programs.limit_memory then programs.limit_memory(MOST_BYTES) end
+if programs.limit_address_space then programs.limit_address_space(MOST_BYTES) end
 local missed = {}
-programs.run_all(jobs, math.floor((programs.count_processors() + 3) / 4), function(_, _, text)
+programs.run_all(jobs, math.floor((programs.count_available_processors() + 3) / 4), function(_, _, text)
 	for line in text:gmatch("[^\n]+") do
 		if line:find("^%d* lua/annotated_lua/") then missed[#missed + 1] = line end
 	end

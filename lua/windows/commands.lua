@@ -24,8 +24,8 @@ local words = require("commands.argument_list")
 --: local Changes = running.FileChanges
 --: local Ending = running.ProcessResult
 --: local On = running.ProcessListener
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files, random = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
---: Seen = { size = Number, mtime = Number, mtime_ns = Number }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files, random_bytes = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
+--: Seen = { size = Number, mtime = Number, mtime_nsec = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
 local CHUNK, MOST_AT_ONCE = 65536, 1048576
@@ -70,7 +70,7 @@ return function(opts)
 				for _, entry in ipairs(files.list(at) or {}) do
 					if count <= MOST_FILES then look(path.join(at, entry.name)) end
 				end
-			else seen[at] = { size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns } end
+			else seen[at] = { size = status.size, mtime = status.mtime, mtime_nsec = status.mtime_nsec } end
 		end
 		for _, place in ipairs(wanted) do look(place.path) end
 		return { files = seen, is_whole = is_whole }
@@ -82,7 +82,7 @@ return function(opts)
 		for at, now in pairs(after.files) do
 			local was = before.files[at]
 			if not was then list[#list + 1] = { path = at, change_type = "new" }
-			elseif was.size ~= now.size or was.mtime ~= now.mtime or was.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, change_type = "changed" } end
+			elseif was.size ~= now.size or was.mtime ~= now.mtime or was.mtime_nsec ~= now.mtime_nsec then list[#list + 1] = { path = at, change_type = "changed" } end
 		end
 		for at in pairs(before.files) do
 			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
@@ -94,7 +94,7 @@ return function(opts)
 	local function shut(program, handed, has_network)
 		--: is(program, String); is(handed, List(Place)); is(has_network, Boolean)
 		--: returns(Optional(win.win_container), Optional(String), Optional(Refusal))
-		local container, code = c.win_shut("pdog." .. hash.hex_from_bytes(opts.random(16)), has_network and 1 or 0, opts.notes)
+		local container, code = c.win_shut("pdog." .. hash.hex_from_bytes(opts.random_bytes(16)), has_network and 1 or 0, opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code), refusal(code) end
 		-- What comes with it is usually beside it.
 		local wanted, rights = { path.dirname(program) }, { "read" } --: is(rights, List(String))

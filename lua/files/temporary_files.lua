@@ -1,6 +1,6 @@
 -- Temporary files for other programs that need content as a named file, such as file managers.
 --
---   passing({ files, unix_time, directory }) -> { put, tidy }; files: files.file_system's Files; directory: used by nothing else
+--   passing({ files, now_unix_seconds, directory }) -> { put, tidy }; files: files.file_system's Files; directory: used by nothing else
 --   put(name, bytes) -> the path of a file with these bytes and this name, as far as the name is possible; or nil and why
 --   tidy(): removes files older than a day. Programs don't report when they are done, and a clipboard can keep a path for a long time
 local on_disk = require("files.file_system")
@@ -9,7 +9,7 @@ local path = require("path")
 -- Each file has its own directory, because names can be equal. The directories are reused, so their number is limited.
 local PLACES, OLD = 64, 86400
 
---: Options = { files = on_disk.Files, unix_time = Function({}, { Number }), directory = String }
+--: Options = { files = on_disk.Files, now_unix_seconds = Function({}, { Number }), directory = String }
 
 local M = {}
 
@@ -40,7 +40,7 @@ function M.new(o)
 		local age = math.huge
 		for _, entry in ipairs(files.list(at(place)) or {}) do
 			local stat = files.stat(path.join(at(place), entry.name))
-			if stat then age = math.min(age, o.unix_time() - stat.mtime) end
+			if stat then age = math.min(age, o.now_unix_seconds() - stat.mtime) end
 		end
 		return age
 	end

@@ -8,7 +8,7 @@ local kinds = require("backdrop.effect_interface")
 
 local M = {}
 
---: local Put = Function({ browsers.Style, String, List(kinds.Effect), Number }, {})
+--: local Put = Function({ browsers.CSSStyleDeclaration, String, List(kinds.Effect), Number }, {})
 -- url: the value of the CSS property, once it's drawn. waits: who wants it then.
 --: Tile = { url = Optional(String), waits = List(Function({ String }, {})) }
 
@@ -58,7 +58,7 @@ function M.new(browser)
 	end
 
 	local function put(style, name, list, opacity)
-		--: is(style, browsers.Style); is(name, String); is(list, List(kinds.Effect)); is(opacity, Number)
+		--: is(style, browsers.CSSStyleDeclaration); is(name, String); is(list, List(kinds.Effect)); is(opacity, Number)
 		--: returns()
 		style.setProperty("--" .. name, effects.css(list))
 		local amount, property = math.floor(effects.noise(list) * (1 - opacity) * 1000 + 0.5) / 1000, "--" .. name .. "-noise"

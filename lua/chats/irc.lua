@@ -12,7 +12,7 @@ local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, connection = services.Connection, nick = String, channel = String }
 --: local Message = chats.Message
@@ -47,7 +47,7 @@ return function(options)
 		--: returns(Message)
 		local own = nil
 		--: is(own, Optional(Message))
-		local message = { key = nil, sender_name = sender, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = sender == nick, answers = nil, file = nil,
+		local message = { key = nil, sender_name = sender, text = text, said_at_unix_seconds = tools.now_unix_seconds(), is_mine = sender == nick, answers = nil, file = nil,
 			is_same_as = function(other) return other == own end }
 		--: is(message, Message)
 		own = message
@@ -167,7 +167,7 @@ return function(options)
 		end,
 		follow_messages = function(follower)
 			--: is(follower, results.EventListener(chats.Happening))
-			local own = { follower = results.create_deduplicating_listener(follower), has_missed = false, has_begun = false }
+			local own = { follower = results.create_order_enforcing_listener(follower), has_missed = false, has_begun = false }
 			--: is(own, Hearer)
 			tools.schedule(function()
 				if not followers[own] then return end

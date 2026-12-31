@@ -107,7 +107,7 @@ local function warnings(said, losses)
 	--: returns()
 	for line in (said .. "\n["):gmatch("%[WARNING%]%s*(.-)%s*%f[%[]") do
 		-- A page needs a title only for itself.
-		if not line:find("nonempty <title>", 1, true) and not line:find("^Deprecated") then losses[#losses + 1] = { lost_item_description = "something", content = line:gsub("%s*\n%s*", " "), reason = "pandoc warns of it" } end
+		if not line:find("nonempty <title>", 1, true) and not line:find("^Deprecated") then losses[#losses + 1] = { lost_item_description = "something", identifying_content = line:gsub("%s*\n%s*", " "), reason = "pandoc warns of it" } end
 	end
 end
 
@@ -163,7 +163,7 @@ function M.writer(options)
 			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(results.WithDataLosses(String)))
 			local losses = {}
 			--: is(losses, List(results.DataLoss))
-			local text = tree.write(new.blocks, new.title, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end)
+			local text = tree.write(new.blocks, new.title, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end)
 			running.ask(runner, steps, pandoc.call({ pandoc.sandbox(nil), pandoc.from("json"), pandoc.to(to), pandoc.standalone(), pandoc.wrap("none"), pandoc.raw("--output=-") }), { has_side_effects = false, input = text }, without_text(done), function(output, said)
 				warnings(said, losses)
 				local again = own and own.reads
@@ -206,7 +206,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		local function lose(why)
 			--: is(why, String)
 			--: returns()
-			losses[#losses + 1] = { lost_item_description = "a picture", content = address, reason = why }
+			losses[#losses + 1] = { lost_item_description = "a picture", identifying_content = address, reason = why }
 			picture.t = "Span"
 			picture.c = { discriminator = "list", items = { own[1] or "", own[2] or "" } }
 			go(i + 1)
@@ -224,7 +224,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 			--: returns()
 			local name = names[k] or ""
 			if path:find("^/") or folders.find_name_error(name) then return lose("it isn't in the folder that was handed over") end
-			steps.set_current_operation(folders.get_entry(at, name, function(found)
+			steps.set_current_operation(folders.get_entry_by_name(at, name, function(found)
 				if found.discriminator == "stopped" then return fail(found) end
 				if found.discriminator ~= "done" then return lose(results.error_message_from_result(found)) end
 				local entry = found.value
@@ -302,13 +302,13 @@ function M.converter(options)
 				--: is(folder, folders.Folder); is(place, places.PathCapability); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
 				local both, losses = {}, {}
 				--: is(both, List(made_pandoc.OfPandoc)); is(losses, List(results.DataLoss))
-				local entries, style = place:create_child("entries.bib"), place:create_child("style.csl")
+				local entries, style = place.create_child("entries.bib"), place.create_child("style.csl")
 				if citing and entries then
 					both[1], both[2] = pandoc.citeproc(), pandoc.bibliography(entries)
 					if citing.style and style then both[3] = pandoc.csl(style) end
 				end
 				-- A PDF is made of Typst, where a citation of something that isn't in a list of what is cited is an error: so it stays the text that it is.
-				local pdf_place = target_id == "pdf" and place:create_child("made.pdf") or nil
+				local pdf_place = target_id == "pdf" and place.create_child("made.pdf") or nil
 				local arguments = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to(target_id == "pdf" and "typst-citations" or to), pandoc.standalone(), pandoc.wrap("none"), pdf_place and pandoc.output(pdf_place) or pandoc.raw("--output=-"), pandoc.track_changes(source_id == "docx" and KEEPS_SUGGESTIONS[target_id] and "all" or "accept") }
 				--: is(arguments, List(made_pandoc.OfPandoc))
 				for _, one in ipairs(both) do arguments[#arguments + 1] = one end
@@ -324,7 +324,7 @@ function M.converter(options)
 					-- One that is in Typst itself: without a name Typst fails.
 					arguments[#arguments + 1] = pandoc.variable("mainfont:Libertinus Serif")
 				end
-				local look_place = look and place:create_child("look." .. look.format.file_extension)
+				local look_place = look and place.create_child("look." .. look.format.file_extension)
 				if look and look_place then
 					if look.format.name == M.TEMPLATE.name then arguments[#arguments + 1] = pandoc.template(look_place.path)
 					elseif look.format.file_extension == "css" then arguments[#arguments + 1] = pandoc.include_in_header(look_place.path)
@@ -369,9 +369,9 @@ function M.converter(options)
 							if pdf_place then
 								for _, block in ipairs(documents.texts(before.blocks)) do
 									for _, mark in ipairs(block.marks) do
-										if mark.discriminator == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { lost_item_description = "that something is cited", content = one.key, reason = "no list of what is cited was handed over, so it's only a text" } end
-										elseif mark.discriminator == "insertion" or mark.discriminator == "deletion" then losses[#losses + 1] = { lost_item_description = "that something is only suggested", content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "in the PDF it's as if it were accepted" }
-										elseif mark.discriminator == "comment" then losses[#losses + 1] = { lost_item_description = "a comment", content = mark.text, reason = "pandoc puts none into a PDF" }
+										if mark.discriminator == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { lost_item_description = "that something is cited", identifying_content = one.key, reason = "no list of what is cited was handed over, so it's only a text" } end
+										elseif mark.discriminator == "insertion" or mark.discriminator == "deletion" then losses[#losses + 1] = { lost_item_description = "that something is only suggested", identifying_content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "in the PDF it's as if it were accepted" }
+										elseif mark.discriminator == "comment" then losses[#losses + 1] = { lost_item_description = "a comment", identifying_content = mark.text, reason = "pandoc puts none into a PDF" }
 										else continue end
 									end
 								end
@@ -395,7 +395,7 @@ function M.converter(options)
 						convert(json.serialize(whole))
 					end)
 					end
-					local media = place:create_child("media")
+					local media = place.create_child("media")
 					if not HOLDS_PICTURES[source_id] or not media then return from_tree(text) end
 					-- Shut in, it doesn't hand the pictures in a document to Typst.
 					local taking_out = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to("json"), pandoc.track_changes("accept"), pandoc.extract_media(media) }

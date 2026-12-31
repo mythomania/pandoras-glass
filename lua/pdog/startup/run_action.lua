@@ -101,7 +101,7 @@ return function(o)
 			end
 		end
 		local carried
-		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", unix_time = require("linux.processes")(c).unix_time, random = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
+		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes")(c).unix_time, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
 		local socket = require("linux.sockets")(c, memory, log)
 		local await, answer, is_started, left = require("linux.request_socket").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
 		local function quoted(text)

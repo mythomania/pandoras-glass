@@ -53,13 +53,13 @@ local function trash(o)
 	end
 
 	return { move_path_to_trash = function(path, seen, told)
-		folder.get_unchanged_entry(o.at(paths.dirname(path)), name_of(path), seen, function(found)
+		folder.get_entry_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(found)
 			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			put_there(path, function(now, why)
 				local there = now
 				if not there or not seen then return told(there, why) end
 				-- Windows takes what has the path by then, so what it took is looked at, too.
-				folder.get_unchanged_entry(o.at(paths.dirname(there)), name_of(there), seen, function(after)
+				folder.get_entry_if_unchanged(o.at(paths.dirname(there)), name_of(there), seen, function(after)
 					if after.discriminator == "done" then return told(there, "") end
 					move(there, path, nil, function(trouble)
 						if not trouble then forget(there) end
@@ -88,7 +88,7 @@ local function trash(o)
 			told(there, trouble)
 		end)
 	end, delete = function(path, seen, told)
-		return folder.remove_unchanged_entry(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
+		return folder.remove_entry_with_contents_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
 			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)
 			told(nil)

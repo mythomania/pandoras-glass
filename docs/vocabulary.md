@@ -14,7 +14,7 @@ LLM.
 The user decided: there are never breaking changes, or else "our library isnt correct", and function names have to be "precise enough to never need changing".
 That holds for each function, type, field and module that other files can use. The assistant's conclusions from it:
 
-- If a function that is added later could rightly have the same name, the name is too vague. `find_one` gets the entry with a given name; one could also be found by its ID.
+- If a function that is added later could rightly have the same name, the name is too vague. `find_entry` could find an entry by its name or by its ID, so the function is called `find_entry_by_name`.
 - A name says everything that the caller can rely on. If the method makes a difference to the result, it's in the name or a parameter: `resize_lanczos`, not `resize_image`.
 - `new`, `fast`, `simple` and the like only mean something beside what was there before.
 - The name is one part of the promise. The others are what goes in, what comes out, what can go wrong and what the function is allowed to do.

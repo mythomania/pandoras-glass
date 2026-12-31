@@ -118,7 +118,7 @@ function M.new(options)
 			return cached_object and cached_object.values_hash == values_hash and cached_object.registered_object or nil
 		end,
 		create_item_path = function(path, key, item_number)
-			if key then return (path:gsub("%++$", "")) .. "/" .. percent_encoding.encode_key(key) end
+			if key then return (path:gsub("%++$", "")) .. "/" .. percent_encoding.encode_resource_address_part(key) end
 			return path .. ("/~%d"):format(item_number)
 		end,
 		send_request = function() error("only a page asks", 0) end,
@@ -296,7 +296,7 @@ local function call_method(self, address, method_name, argument, change_path, ca
 		end
 		local result_path = change_path
 		-- The address of a change's result doesn't contain the argument, which can be a whole file.
-		if remote_method.side_effects == "reads" then result_path = resource_addresses.create_call_address(registered_object.address, method_name, argument) end
+		if remote_method.side_effects == "reads" then result_path = resource_addresses.create_read_result_address(registered_object.address, method_name, argument) end
 		local known_result_path = result_path
 		if not known_result_path then return fail(results.failed("This device can only read.")) end
 		local is_started, error_message = pcall(function()
@@ -446,7 +446,7 @@ function ResourceServer:close()
 	end
 end
 
-function ResourceServer:subscribe(address, method_name, callback)
+function ResourceServer:subscribe_to_events(address, method_name, callback)
 	--: is(address, String)
 	--: is(method_name, String)
 	--: is(callback, Function({ codec.EncodedSubscriptionEvent }, {}))
@@ -458,15 +458,15 @@ function ResourceServer:subscribe(address, method_name, callback)
 		local remote_method = result.value.remote_methods[method_name]
 		local subscribe_to_events = remote_method and remote_method.subscribe_to_events
 		if not subscribe_to_events then return callback({ discriminator = "interrupted", error_message = "Live updates aren't supported for this." }) end
-		operation_sequence.set_current_operation(subscribe_to_events(resource_addresses.create_call_address(result.value.address, method_name, nil), callback))
+		operation_sequence.set_current_operation(subscribe_to_events(resource_addresses.create_read_result_address(result.value.address, method_name, nil), callback))
 	end)
 	return operation_sequence.operation
 end
 
-function ResourceServer:create_call_address(address, method_name, argument)
+function ResourceServer:create_read_result_address(address, method_name, argument)
 	--: is(address, String); is(method_name, String); is(argument, Optional(Json))
 	--: returns(String)
-	return resource_addresses.create_call_address(address, method_name, argument)
+	return resource_addresses.create_read_result_address(address, method_name, argument)
 end
 
 function ResourceServer:create_sibling_address(address, key)

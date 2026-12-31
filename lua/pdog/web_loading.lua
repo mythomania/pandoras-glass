@@ -1,7 +1,7 @@
 -- What the program loads from the web by itself, as its rules (pdog.web_access) have it, for its parts.
 --
 --   web_loading.new(options) -> Loading
---     network: linux.network's. settings(), allow(rule): the rules for everything, as pdog.web_access has them. files, saving, unix_time, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
+--     network: linux.network's. settings(), allow(rule): the rules for everything, as pdog.web_access has them. files, saving, now_unix_seconds, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
 --     path_of(at): the path of a thing on the disk, or nil. place_of: search.indexed_source's PlaceOf. read_picture: image.image's read
 --   Loading:
 --     access: an pdog.web_access. may_schema(address), allow_schema(host) -> why not, or nil; host nil: everything
@@ -23,7 +23,7 @@ local web_access = require("pdog.web_access")
 
 --: local Network = networks.Network
 --: local Fit = drawn_document.Fit
---: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, unix_time = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
+--: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
 --:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.GetStorageProperties, read_picture = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
 --: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Operation }), way = document_way.Web, drawn = drawn_document.Web }
 
@@ -36,7 +36,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Loading)
 	local access = web_access.new({ settings = o.settings, allow = o.allow, files = o.files, saving = o.saving, path = o.state .. "/web_access.json", log = o.log })
-	local pictures = remote_pictures.new({ to = o.network.create_tcp_connector, secure = o.network.secure, tools = o.network.dependencies, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, unix_time = o.unix_time, log = o.log })
+	local pictures = remote_pictures.new({ to = o.network.create_tcp_connector, secure = o.network.secure, tools = o.network.dependencies, files = o.files, saving = o.saving, folder = o.cache and o.cache .. "/web_pictures" or nil, now_unix_seconds = o.now_unix_seconds, log = o.log })
 	local function get(address, path, is_once, told)
 		--: is(address, String); is(path, Optional(String)); is(is_once, Boolean); is(told, remote_pictures.Heard)
 		--: returns(results.Operation)

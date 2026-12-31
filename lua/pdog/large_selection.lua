@@ -20,7 +20,7 @@ local M = {}
 --: local Many = way.Many
 -- The last ones offered on the clipboard and by dragging. id: a type of their own among the offered ones
 --: Last = { id = String, list = List(Thing), verb = String }
---: Tools = { unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Tools = { now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 
 -- Files without an ending count as a kind by their name; there can be very many of them.
 local KINDS = 100
@@ -122,10 +122,10 @@ function M.offer(list, verb, tools, needs_versions, offer)
 	local types, place = {}, verb == "carry" and "drag" or "clipboard" --: is(types, List(String))
 	for i, one in ipairs(base.types) do types[i] = one end
 	offers = offers + 1
-	local id = ("application/x-pdog-many-%.0f-%d"):format(tools.unix_time() * 1000, offers)
+	local id = ("application/x-pdog-many-%.0f-%d"):format(tools.now_unix_seconds() * 1000, offers)
 	types[#types + 1] = id
 	last[place] = { id = id, list = list, verb = verb }
-	return { allows_move = base.allows_move, types = types, types_to_store = base.types_to_store, write = function(mime, give)
+	return { allows_move = base.allows_move, types = types, types_to_store = base.types_to_store, provide_data = function(mime, give)
 		if mime ~= own and not needs_versions then
 			local now = plain
 			if not now then
@@ -134,11 +134,11 @@ function M.offer(list, verb, tools, needs_versions, offer)
 				now = offer(all)
 				plain = now
 			end
-			return now.write(mime, give)
+			return now.provide_data(mime, give)
 		end
 		local there = versions
-		if there then return there.write(mime, give) end
-		waiting[#waiting + 1] = function(now) now.write(mime, give) end
+		if there then return there.provide_data(mime, give) end
+		waiting[#waiting + 1] = function(now) now.provide_data(mime, give) end
 		if #waiting > 1 then return end
 		local all = {} --: is(all, List(Thing))
 		in_slices(many.count, tools, function(i)

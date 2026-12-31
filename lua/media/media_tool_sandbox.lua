@@ -210,7 +210,7 @@ function M.work(workshop, inputs, start, told)
 			end
 			go_on()
 		end, find = function(wanted, next_)
-			steps.set_current_operation(folders.get_entry(own, wanted, function(found)
+			steps.set_current_operation(folders.get_entry_by_name(own, wanted, function(found)
 				if found.discriminator ~= "done" then return tell(found) end
 				local entry = found.value
 				if entry.discriminator ~= "file" then return tell(results.failed("the program made something else than a file")) end
@@ -240,7 +240,7 @@ function M.work(workshop, inputs, start, told)
 		steps.set_current_operation(add(name, function(added)
 			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_canceled() then return make() end
 			if added.discriminator ~= "done" then return told(added) end
-			local own, place = added.value, workshop.place:create_restricted_child(name, "write")
+			local own, place = added.value, workshop.place.create_restricted_child(name, "write")
 			if place then return begin(own, place) end
 			folders.remove_with_contents(own, function() told(results.failed("this place can't be given to a program that writes")) end)
 		end))

@@ -26,7 +26,7 @@ local M = {}
 --: Booking = { key = results.Key(String), on = days.Day, amount = Amount, with = String, text = String, is_pending = Boolean, categories = List(String) }
 --: extends(Booking, Said)
 --: Balance = { amount = Amount, on = Optional(days.Day) }
---: Account = { name = results.Key(String), read_balances = results.ReadOnly(Function({ results.ResultCallback(List(Balance)) }, { Running })), list_bookings = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Booking)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Booking)) }, { Running })) }
+--: Account = { name = results.Key(String), read_balances = results.ReadOnly(Function({ results.ResultCallback(List(Balance)) }, { Running })), list_bookings = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Booking)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Booking)) }, { Running })) }
 --: Accounts = { list_accounts = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Account))) }, { Running })) }
 
 function M.properties_of(booking)
@@ -50,7 +50,7 @@ end
 function M.source(tools, account)
 	--: is(tools, results.EventLoop); is(account, Account)
 	--: returns(sources.IndexSource(Booking))
-	return sources.create_source_from_list({ event_loop = tools, list_all_items = account.list_bookings, get_key = function(booking) return booking.key end, find_one = account.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
+	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = account.list_bookings, get_key = function(booking) return booking.key end, find_item_by_key = account.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 -- For impls: what is the same for the same booking, wherever it's read from.
@@ -83,7 +83,7 @@ function M.account(tools, name, said, read_balances)
 		all = M.newest_first(now)
 		return all or now
 	end
-	return { name = name, read_balances = read_balances, list_bookings = function(told) return results.deliver_later(tools, told, results.list_page_result(bookings(), nil)) end, find_one = function(key, told)
+	return { name = name, read_balances = read_balances, list_bookings = function(told) return results.deliver_later(tools, told, results.success_with_list_page(bookings(), nil)) end, find_one = function(key, told)
 		bookings()
 		return results.deliver_later(tools, told, results.success(by_key[key]))
 	end }

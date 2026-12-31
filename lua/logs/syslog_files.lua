@@ -12,14 +12,16 @@ local property = require("search.property")
 local results = require("results")
 local times = require("services.times")
 
---: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
---: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String }, { Optional(String), Optional(String) })) }
+--: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String, Number }, { Optional(String), Optional(String) })) }
 -- One of the files. read(steps, from, to, fail, next): the bytes after `from` up to `to`. last_written_at_unix_seconds: when it was last written to; nil if unknown
 --: Source = { size = Number, last_written_at_unix_seconds = Optional(Number), read = Function({ results.OperationSequence, Number, Number, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}) }
 -- Where in it: `at` bytes after its beginning. head: how it begins, by which it's found again under another name
 --: Position = { head = String, at = Number }
 
+-- In bytes, of a compressed file once it is decompressed, as all of it is kept in memory.
+local MAX_FILE_SIZE = 2 ^ 28
 local PAGE, CHUNK, HEAD, AGAIN_MS = 200, 65536, 256, 1000
 local DAY = 86400
 -- How often a file that somebody writes to is asked for again.
@@ -122,7 +124,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ Source }, {}) }, {})) }, {}))
 		--: returns()
-		steps.set_current_operation(results.list_all(folder.list, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return fail(listed) end
 			local found = {} --: is(found, List({ age = Number, file = folders.FileEntry, is_gz = Boolean }))
@@ -147,7 +149,7 @@ return function(options)
 					all[#all + 1] = function(own_steps, failed, hear)
 						own_steps.set_current_operation(file.read(function(read)
 							if read.discriminator ~= "done" then return failed(read) end
-							local content, why = unzip(read.value)
+							local content, why = unzip(read.value, MAX_FILE_SIZE)
 							if not content then return failed(results.failed(own_name .. ": " .. (why or "it can't be read"))) end
 							local whole = content
 							hear({ size = #whole, last_written_at_unix_seconds = file.changed_at_unix_seconds, read = function(_, from, to, _, done) done(whole:sub(from + 1, to)) end })
@@ -237,7 +239,7 @@ return function(options)
 						after = math.min(after, source.last_written_at_unix_seconds or after)
 						local function older()
 							local open = all[i + 1]
-							if not open then return hear(results.list_page_result(entries, nil)) end
+							if not open then return hear(results.success_with_list_page(entries, nil)) end
 							open(steps, fail, function(following_source)
 								following_source.read(steps, 0, math.min(HEAD, following_source.size), fail, function(its_head) read_file(i + 1, following_source, its_head, following_source.size) end)
 							end)
@@ -270,12 +272,12 @@ return function(options)
 										local whole = { entry.text } --: is(whole, List(String))
 										for k = #lines, 1, -1 do whole[#whole + 1] = lines[k] end
 										entry.text, lines = table.concat(whole, "\n"), {}
-										if oldest and after < oldest - DAY then return hear(results.list_page_result(entries, nil)) end
+										if oldest and after < oldest - DAY then return hear(results.success_with_list_page(entries, nil)) end
 										if property.matches_conditions(logs.properties_of(entry), conditions) then entries[#entries + 1] = entry end
 										if #entries >= PAGE then
 											local next_position, before = { head = head, at = from + begins - 1 }, after
 											--: is(next_position, Position)
-											return hear(results.list_page_result(entries, function(more) return part(next_position, before, more) end))
+											return hear(results.success_with_list_page(entries, function(more) return part(next_position, before, more) end))
 										end
 									end
 									ends = begins - 2
@@ -297,13 +299,13 @@ return function(options)
 			end, hear)
 			return steps.operation
 		end
-		return part(nil, tools.unix_time(), told)
+		return part(nil, tools.now_unix_seconds(), told)
 	end
 
 	local function follow(follower)
 		--: is(follower, results.EventListener(logs.Entry))
 		--: returns(results.Operation)
-		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.create_deduplicating_listener(follower), results.create_operation_sequence(), false, false, false, false
+		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.create_order_enforcing_listener(follower), results.create_operation_sequence(), false, false, false, false
 		local position = nil --: is(position, Optional(Position))
 		local look = function() end
 		local function rest()
@@ -325,7 +327,7 @@ return function(options)
 			--: returns()
 			local current = nil --: is(current, Optional(logs.Entry))
 			for line in bytes:gmatch("([^\n]*)\n") do
-				local entry, before = entry_of(line, tools.unix_time()), current
+				local entry, before = entry_of(line, tools.now_unix_seconds()), current
 				if entry then
 					if before then steady.on_event(before) end
 					current = entry

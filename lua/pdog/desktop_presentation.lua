@@ -872,7 +872,7 @@ local function open_window(o, options, over, is_added)
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms }
 			--: is(key, controls.Key)
 			local name = bindings.of_key(key)
 			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = key.text, holding = holding, key = key.key, is_repeat = key.is_repeat } --: is(event, bindings.Event)
@@ -1063,7 +1063,7 @@ local function open_window(o, options, over, is_added)
 			return shown_now:event(e)
 		end, on_unhandled_event = function(e)
 			if e.discriminator ~= "key" then return end
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.presses(key)) do
 				if options.press(press, given.input:types(key), { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = e.text, is_unused = true }) then return end
 			end
@@ -1152,9 +1152,9 @@ local function open_window(o, options, over, is_added)
 		own.on_drop_or_paste(given, now and x and y and { monitor_connector_name = now.monitor_connector_name, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.DataTransferCallbacks)
 	local content = shown.new({ person = options.person or person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents })
-	local wanted = { title = options.title, person = person, ui_state = options.ui_state, bare = true, floats = true, size = view.size, initial_size = options.initial_size, session = { id = type(id) == "string" and id or nil, on_session_id_received = function(new)
+	local wanted = { title = options.title, person = person, ui_state = options.ui_state, bare = true, floats = true, size = view.size, initial_size = options.initial_size, session = { desktop_session_id = type(id) == "string" and id or nil, on_session_id_received = function(new)
 			options.remember("session", new)
-		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.serialize_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
+		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.json_from_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
 			local win = inside and inside.win
 			if win then
 				local shift, ctrl, alt, super = win:get_modifiers()
@@ -1219,7 +1219,7 @@ local function open_window(o, options, over, is_added)
 				all.move()
 			end
 			return win ~= nil
-		end, maximize = function() if inside then inside.win:maximize(nil) end end, drag = function(offered, on)
+		end, maximize = function() if inside then inside.win:set_maximized(nil) end end, drag = function(offered, on)
 			local near = on and beside and beside:find_attached_popup(on)
 			return inside ~= nil and inside.drag(offered, near and near.popup or nil)
 		end, presentation_actions = tools }, nil

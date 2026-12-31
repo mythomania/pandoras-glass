@@ -605,7 +605,7 @@ function M.tables(tools, folder, options)
 		local name = is_named(table_name) and table_name or table_name .. ".csv"
 		return function(heard)
 			--: is(heard, results.ResultCallback(files.File))
-			return folders.get_entry(folder, name, function(found)
+			return folders.get_entry_by_name(folder, name, function(found)
 				if found.discriminator ~= "done" then return heard(found) end
 				local entry = found.value
 				if entry.discriminator == "file" then return heard(results.success(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
@@ -620,7 +620,7 @@ function M.tables(tools, folder, options)
 	local add_file = folder.add_file
 	return { list = function(told)
 		--: is(told, results.ResultCallback(tables.Listing))
-		return results.list_all(folder.list, function(listed)
+		return results.list_all_ignoring_data_losses(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local names, all = {}, {}

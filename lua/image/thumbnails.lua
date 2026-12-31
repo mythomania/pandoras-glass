@@ -1,7 +1,7 @@
 -- image.previews by freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow: the
 -- format and the names are theirs. The app gives it a folder of its own as `root`, so nothing is shared with them; with $XDG_CACHE_HOME/thumbnails each would have what the others made.
 --
---   thumbnails.new({ files, memory, tools, unix_time, place_of, staying, root, own, name, most_bytes, log }) -> a Looks
+--   thumbnails.new({ files, memory, tools, now_unix_seconds, place_of, staying, root, own, name, most_bytes, log }) -> a Looks
 --     root: $XDG_CACHE_HOME/thumbnails; with any other folder it's only ours. own: a folder that only this program has, for the list of what it made. name: what this program is called there.
 --     place_of: search.indexed_source's PlaceOf. Nothing is left behind of what is encrypted, can be taken away, or of which nobody knows that. staying: which disks stay, as the person says (files.permanent_drives); nil: nobody said it of any
 --     most_bytes(): of what this program made, above which goes what nobody has looked at for the longest
@@ -22,7 +22,7 @@ local staying = require("files.permanent_drives")
 
 local M = {}
 
---: Options = { files = on_disk.Files, memory = memories.Memory, event_loop = results.EventLoop, unix_time = Function({}, { Number }), get_storage_properties = indexed.GetStorageProperties, staying = Optional(staying.PermanentDrives), root = String, private_folder_path = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, event_loop = results.EventLoop, now_unix_seconds = Function({}, { Number }), get_storage_properties = indexed.GetStorageProperties, staying = Optional(staying.PermanentDrives), root = String, private_folder_path = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
 -- seen_at: when it was last looked at (Unix seconds), as noted once a day. disk: what it goes with, once the person takes back that this disk stays, or "-".
 --: Own = { bytes = Number, seen_at = Number, disk = String }
 
@@ -79,7 +79,7 @@ function M.new(o)
 			if (kind == "tEXt" or kind == "zTXt") and count <= MOST_TEXT then
 				local name, text = bytes:sub(at + 8, at + 7 + count):match("^([^%z]+)%z(.*)$")
 				if name and text and kind == "zTXt" then
-					local parts, size, decoder = {}, 0, unpacker.decoder()
+					local parts, size, decoder = {}, 0, unpacker.create_decoder()
 					--: is(parts, List(String)); is(size, Number)
 					local ok = decoder:push(text:sub(2), function(part)
 						size = size + #part
@@ -184,7 +184,7 @@ function M.new(o)
 		while directory ~= "" and not files.find_file_type(directory) do directory = directory:match("^(.*)/") or "" end
 		local place = o.get_storage_properties(path, directory == "" and "/" or directory, o.staying)
 		if place.is_encrypted ~= false or place.is_removable ~= false or place.needs_password ~= false then return nil end
-		local disk = place.disk
+		local disk = place.disk_id
 		local stays = o.staying
 		return disk and stays and stays.is_permanent(disk) and disk or "-"
 	end
@@ -235,7 +235,7 @@ function M.new(o)
 			if not ok then files.remove(new) end
 		end
 		if not file or not ok then return o.log("can't save a thumbnail: " .. tostring(why)) end
-		note(folder .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time(), disk = disk })
+		note(folder .. "/" .. name, { bytes = #bytes, seen_at = o.now_unix_seconds(), disk = disk })
 		make_room(folder .. "/" .. name)
 	end
 
@@ -265,7 +265,7 @@ function M.new(o)
 			if says["Thumb::URI"] ~= address or says["Thumb::MTime"] ~= changed_at or (says["Thumb::Size"] or bytes_count) ~= bytes_count then return nil end
 			if says.Software == o.name then
 				local known = all()[where .. "/" .. name]
-				if not known or o.unix_time() - known.seen_at >= A_DAY then note(where .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time(), disk = known and known.disk or kept_from(path) or "-" }) end
+				if not known or o.now_unix_seconds() - known.seen_at >= A_DAY then note(where .. "/" .. name, { bytes = #bytes, seen_at = o.now_unix_seconds(), disk = known and known.disk or kept_from(path) or "-" }) end
 			end
 			local w, h, count, alpha = (says[OF_PICTURE] or ""):match("^(%d+) (%d+) (%d+) ([01])$")
 			local width, height, pictures_count = tonumber(w), tonumber(h), tonumber(count)

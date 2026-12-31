@@ -24,9 +24,9 @@
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
-local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
-local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
-local files, get, must = programs.files, programs.get_environment_variable, programs.run_or_fail
+local sources = modules.load_file(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
+local platforms = modules.load_file(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
+local files, get, must = programs.files, programs.find_environment_variable, programs.run_or_fail
 local here = programs.root .. "/data/built_from_source"
 
 -- The libraries that a program asks for
@@ -42,7 +42,7 @@ local function loader_in(folder)
 end
 -- What a link leads to, too
 local function put(from, to)
-	programs.write(to, programs.read(from))
+	programs.replace_file(to, programs.read_file(from))
 	assert(files.set_rights(to, 493)) -- 0755
 end
 -- Without the disassemblers for processors that bin/ has no LuaJIT for
@@ -50,13 +50,13 @@ local function put_modules(source, out)
 	programs.make_dirs(out .. "/lua/jit")
 	for name in ("bc bcsave dis_arm64 dis_x64 dis_x86 dump p v vmdef zone"):gmatch("%S+") do
 		local to = out .. "/lua/jit/" .. name .. ".lua"
-		programs.write(to, programs.read(source .. "/jit/" .. name .. ".lua"))
+		programs.replace_file(to, programs.read_file(source .. "/jit/" .. name .. ".lua"))
 		assert(files.set_rights(to, 420)) -- 0644
 	end
 end
 
 local function build(out, target, work)
-	local jobs = "-j" .. programs.count_processors()
+	local jobs = "-j" .. programs.count_available_processors()
 	local source = sources.fetch("luajit", work) .. "/src"
 	local function make(...) must({ "make", "-C", source, jobs, "amalg", ... }) end
 	local gnu = target:match("^linux%-gnu%-(.*)$")
@@ -115,9 +115,9 @@ local function build(out, target, work)
 	elseif target == "windows-x86_64" then
 		local cross = get("CROSS") or "x86_64-w64-mingw32-"
 		local manifest = '1 24 "' .. here .. '/windows/luajit.manifest"\n'
-		programs.write(work .. "/manifest.rc", manifest)
+		programs.replace_file(work .. "/manifest.rc", manifest)
 		must({ cross .. "windres", work .. "/manifest.rc", work .. "/manifest.o" })
-		programs.write(work .. "/pdog.rc", manifest .. '1 ICON "' .. here .. '/windows/pdog.ico"\n')
+		programs.replace_file(work .. "/pdog.rc", manifest .. '1 ICON "' .. here .. '/windows/pdog.ico"\n')
 		must({ cross .. "windres", work .. "/pdog.rc", work .. "/pdog.o" })
 		make("BUILDMODE=static", "HOST_CC=" .. (get("HOST_CC") or "cc"), "CROSS=" .. cross, "TARGET_SYS=Windows", "TARGET_LDFLAGS=-nodefaultlibs",
 			"TARGET_XLIBS=" .. work .. "/manifest.o -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -Wl,--end-group")
@@ -130,7 +130,7 @@ local function build(out, target, work)
 	put_modules(source, out)
 end
 
-programs.main("luajit.lua", function()
+programs.run_main_and_exit("luajit.lua", function()
 	if not arg[1] then programs.fail("bin/luajit lua/built_from_source/luajit.lua OUT-FOLDER [TARGET]") end
 	local out = platforms.folder(arg[1])
 	programs.with_temporary_folder(function(work) build(out, arg[2] or platforms.host(), work) end)

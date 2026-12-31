@@ -12,11 +12,11 @@ local HUGE = math.huge
 
 -- Strings, numbers and booleans are plain Lua values. The other values are tables with a discriminator, because an empty list and an empty
 -- object would be the same Lua table.
---: Null = { discriminator = "null" }
+--: JsonNull = { discriminator = "null" }
 --: JsonArray = { discriminator = "list", items = List(Json) }
--- field_order: The field names in the order of the text. Only parse_in_order sets it.
+-- field_order: The field names in the order of the text. Only parse_with_field_order sets it.
 --: JsonObject = { discriminator = "object", fields = Map(String, Json), field_order = Optional(List(String)) }
---: JsonTableValue = OneOf(Null, JsonArray, JsonObject)
+--: JsonTableValue = OneOf(JsonNull, JsonArray, JsonObject)
 --: Json = OneOf(String, Number, Boolean, JsonTableValue)
 
 -- Returns whether the text is valid UTF-8.
@@ -238,7 +238,7 @@ function M.parse_surrogateescape(text)
 	return parse_document(text, nil, ESCAPED_BYTES_OPTIONS)
 end
 -- Like parse, but also sets field_order of each object.
-function M.parse_in_order(text, max_depth)
+function M.parse_with_field_order(text, max_depth)
 	--: is(text, String); is(max_depth, Optional(Number))
 	--: returns(Optional(Json), Optional(String))
 	return parse_document(text, max_depth, ORDERED_OPTIONS)

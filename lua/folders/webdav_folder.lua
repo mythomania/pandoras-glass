@@ -22,7 +22,7 @@ local path_locations = require("folders.path_locations")
 local results = require("results")
 local services = require("net.service")
 
---: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(EventLoopWithRandom, results.EventLoop)
 -- path: The path on the server, not escaped, with "/" at both ends.
 --: WebdavFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
@@ -63,7 +63,7 @@ return function(options)
 	--: is(options, WebdavFolderOptions)
 	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
-	local locations = path_locations.new()
+	local locations = path_locations.create_path_locations()
 
 	local function href_from_path(path)
 		--: is(path, String)
@@ -105,7 +105,7 @@ return function(options)
 		--: is(callback, results.ResultCallback(T))
 		--: returns(Operation)
 		local operation_sequence = results.create_operation_sequence()
-		local temporary_path = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
+		local temporary_path = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random_bytes(8))
 		local function remove_temporary_file(error_result)
 			--: is(error_result, results.ErrorResult)
 			--: returns()
@@ -325,7 +325,7 @@ return function(options)
 			return rename(path, name, folder_item_from_path(path), new_path, new_name, callback, function() callback(results.success(M.create_subfolder_entry(new_path .. "/", new_name))) end)
 		end
 		return locations.register_subfolder((path:gsub("/$", "")), folders.subfolder_from_folder(name, M.folder(path, name), { entity_tag = "", is_same_as = path_locations.never_same, has_same_path = path_locations.never_same, remove_if_empty = function(callback)
-			local operation_sequence, temporary_name = results.create_operation_sequence(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
+			local operation_sequence, temporary_name = results.create_operation_sequence(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random_bytes(8))
 			local temporary_path = path:sub(1, -#name - 2) .. temporary_name .. "/"
 			local function check_empty(folder_path, on_error, continuation)
 				--: is(folder_path, String)
@@ -376,7 +376,7 @@ return function(options)
 		--: is(listed_name, Optional(String))
 		--: returns(folders.Folder)
 		return locations.register_folder((path:gsub("/$", "")), {
-			find_one = function(name, callback)
+			find_entry_by_name = function(name, callback)
 				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
 				local operation_sequence = results.create_operation_sequence()
 				find_item(operation_sequence, path .. name, callback, function(current_item)
@@ -393,7 +393,7 @@ return function(options)
 			end,
 			list = function(callback)
 				return list(path, listed_name, function(entries_result)
-					if entries_result.discriminator == "done" then callback(results.list_page_result(entries_result.value, nil)) else callback(entries_result) end
+					if entries_result.discriminator == "done" then callback(results.success_with_list_page(entries_result.value, nil)) else callback(entries_result) end
 				end)
 			end,
 			add_file = function(new_file, callback)

@@ -12,7 +12,7 @@ local call_observer = require("call_observer")
 --: Visitor = { SyntaxReader = Optional(Function({ syntax.SyntaxReader }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local SyntaxReader_originals = weak_map() --: is(SyntaxReader_originals, Map(syntax.SyntaxReader, syntax.SyntaxReader))
 
 local function keeps(watcher, place)
@@ -148,6 +148,6 @@ function M.to_text(call)
 	return texts.SyntaxReader(call.on) .. ": read(" .. call_observer.text_from_content(call.given) .. ")" .. call_observer.create_result_formatter(texts.Syntax)(call.result)
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

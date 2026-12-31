@@ -1,25 +1,9 @@
--- This computer's side of the line between a page and the things it was handed: who reads what, what was asked and what
--- was changed, for any number of devices and pages. The messages are those of docs/javascript.md, "Messages". It knows of
--- no sockets; web.server has those.
+-- Lets pages call functions of objects on the computer over a WebSocket. docs/javascript.md describes the messages ("Messages") and what
+-- the functions can be ("The line"); page/line.js is the other end. web.server provides the connections.
+-- lua/annotated_lua/javascript/handed.lua generates the function that makes SharedObjects of a program's own objects.
 --
---   line.new({ things, stamp, now_ms(), log(message), soon(), records }) -> line
---     things(device) -> by name, their functions by name: { kind, prepare }, see Crossing. A device is handed its own, which can do
---       only what this device may, as no message says who asks. Called once for each, until it's forgotten. stamp: which program the pages
---       have to be made for. soon(): turn has to be called in the next turn of the program. records: what remembers for the next start how far
---       each page has come, so that no change is done twice, a Records; or nil, then a page finds nothing of itself after that. is_going():
---       whether changes are under way of which it's certain that their end will be told, however long it takes; or nil, then none is
---   line:connect(device, wire) -> connection; device: a text, of somebody who has been let in. wire: { next() -> the next
---     whole message or nil, send(text), unsent() -> how many bytes haven't left yet, close(code) }; once closed, the line
---     calls none of them again.
---   connection:alive(): something came; connection:gone(): it has ended by itself
---   line:turn() -> after how many ms it has to be called again, or nil: deals with one message of each page, then tells
---     each what is different. Also to be called when something came, or left.
---   line:first(device, asked) -> for a page that this device gets, as JSON: what these readings give now, for page/live.js. asked: each
---     as JSON, '["songs","get",["s12"]]'. One that is waiting is left out.
---   line:forget(device): ends it, at once and for all of its pages. Nothing of it is done or told from then on.
---   line:pages(device) -> how many are connected; line.changes: a device is written when that is another number
---   line:stop(): says that the program ends
---   line.done(n) -> what a page is told of its change n if it was done
+-- An invalid message closes the connection of its page. An error in a called function doesn't: it is logged, and the page only learns that
+-- the call failed.
 local changes = require("object_store.change_tracking")
 local json = require("web.json")
 local json_validation = require("web.json_validation")
@@ -29,48 +13,71 @@ local M = {}
 local floor, max, min = math.floor, math.max, math.min
 
 local MAX_READINGS, MAX_UNACKNOWLEDGED_CHANGES, MAX_RUNNING_QUERIES, MAX_PAGES_PER_DEVICE = 4096, 64, 32, 16
--- With more bytes waiting to leave, nothing is added.
+-- No updates are sent while more than this is unsent. After that, only the newest value of each reading is sent.
 local MAX_UNSENT_BYTES = 65536
--- Whoever has sent nothing for so long says that it's still there; who is silent for much longer is gone (ms).
+-- KEEP_ALIVE_INTERVAL_MS: Send an empty message when nothing has been sent for this long.
+-- SILENCE_TIMEOUT_MS: Close the connection when nothing has been received for this long.
 local KEEP_ALIVE_INTERVAL_MS, SILENCE_TIMEOUT_MS = 15000, 45000
 
--- After so long without a word of how a change ended, its page goes on without that (ms).
+-- How long a change may run without calling back. After that, the page is told that the result is unknown, and its next change can start.
 local CHANGE_TIMEOUT_MS = 60000
 local CHANGE_TIMEOUT_MESSAGE = "The connection timed out. The change may or may not have been made."
 
 local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, GOING_AWAY_CODE = 4000, 4001, 4002, 4003, 1001
 
 --: local Json = json.Json
--- prepare reads the arguments, with web.json_validation, and gives what then does the call. So an error of prepare is the page's
--- fault, and one of the call is the thing's.
--- What a reading's gives is JSON, or nil while it's waiting. It's called again whenever something it read has changed.
+-- In each kind of method, prepare(arguments) checks the arguments with web.json_validation and returns a function that makes the call. An
+-- error in prepare means that the page sent invalid arguments.
+--
+-- Reads a value. The call returns it as JSON, or nil if it isn't available yet. It is repeated whenever something that it read has changed
+-- (object_store.change_tracking).
 --: ReadMethod = { discriminator = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
--- What a question's gets is told the answer, as a function that writes it as JSON.
+-- Receives a function that returns the answer as JSON.
 --: AnswerWriterCallback = Function({ Function({}, { String }) }, {})
 --: QueryMethod = { discriminator = "ask", prepare = Function({ List(Json) }, { Function({ AnswerWriterCallback }, {}) }) }
--- What a change's gets is told once how it ended, now or later: why it's refused, for the person to read, "" if nothing is known of that, or
--- nil. Until then no other change of that page is begun. What it reads and asks is answered meanwhile, as it's then, so that a page can go on
--- showing things; a question about a change that hasn't ended has to wait by itself.
+-- Receives the result of a change once, immediately or later: nil if it was made, or else a message for the user that says why not, "" if
+-- the reason isn't known.
 --: ChangeResultCallback = Function({ Optional(String) }, {})
+-- Changes something. The next change of the page starts after this one has called back. Readings and questions of the page are answered
+-- meanwhile, with the state at that time. So a question that depends on the result of a running change has to wait for it itself.
 --: ChangeMethod = { discriminator = "change", prepare = Function({ List(Json) }, { Function({ ChangeResultCallback }, {}) }) }
 --: SharedMethod = OneOf(ReadMethod, QueryMethod, ChangeMethod)
+-- By object name, the methods by name.
 --: SharedObjects = Map(String, Map(String, SharedMethod))
 
--- since: when it was begun
+-- change_started_at_ms: When CHANGE_TIMEOUT_MS starts. While has_running_changes() returns true, it is set to the current time.
 --: RunningChange = { page_state = PageState, change_started_at_ms = Number, finish_change = ChangeResultCallback }
--- last: how many of its changes were begun, of which only that one can be open: not ended yet. known: up to where it has heard how they ended.
--- answers: to each change after that, as it's sent. seen: larger for those that said hello later
--- noted: up to where the records have how they ended. What isn't there yet isn't told either: if the program were killed then, the page would
--- know of a change that the next program doesn't.
+-- What is known of the changes of a page, which numbers them from 1.
+-- last_started_change: Only this one can still be running.
+-- last_saved_change: The PageStateStore has the responses up to this one. Later ones aren't sent yet: if the program were killed, the page
+--   would know of a change that the next run of the program doesn't know.
+-- last_acknowledged_change: The page has received the responses up to this one.
+-- change_responses: By change number, the entries with the responses after last_acknowledged_change, as JSON.
+-- connection_order: Higher for pages that connected later.
 --: PageState = { last_saved_change = Number, last_started_change = Number, last_acknowledged_change = Number, connection_order = Number, is_change_running = Boolean, change_responses = Map(Number, String) }
--- begins: change n of that page is begun. If the program ends before put, pages has to say whether it was done. ended(why): why that
--- couldn't be written, then it isn't done. put: writes how that page is, but for a change that is open, and
--- calls ended once that is written, or can't be
+-- Saves the state of the pages, so that no change is made twice if the program is restarted.
+-- load_pages(device_id): Returns the states by page ID.
+-- record_change_start(device_id, page_id, change_number, callback): Called before a change is made. Calls back with an error message if it
+--   can't record that, before it returns; the change is then refused. If the program ends before the next save_page, load_pages has to find
+--   out whether the change was made.
+-- save_page(device_id, page_id, page_state, callback): Saves the state, except for a change that is still running. Calls back when that is
+--   done or has failed.
+-- delete_pages(device_id, page_id): Deletes all pages of the device if page_id is nil.
 --: PageStateStore = { load_pages = Function({ String }, { Map(String, PageState) }), record_change_start = Function({ String, String, Number, ChangeResultCallback }, {}),
 --:     save_page = Function({ String, String, PageState, Function({}, {}) }, {}), delete_pages = Function({ String, Optional(String) }, {}) }
+-- As in web.event_stream.
 --: WebSocketConnection = { read_message = Function({}, { Optional(String) }), send = Function({ String }, {}), get_unsent_byte_count = Function({}, { Number }), close = Function({ Number }, {}) }
--- told: what was sent last, as it was sent. run: gives the entry to send, or "" if there's nothing to say yet.
+-- last_sent_entry: As JSON.
+-- evaluate_reading(): Returns the entry with the current value as JSON, or "" if the value isn't available yet.
 --: ActiveReading = { reader = changes.ChangeReader, last_sent_entry = String, evaluate_reading = Function({}, { String }) }
+-- create_shared_objects(device_id): Returns the objects for a device. They may only allow what this device is allowed to do, because the
+--   functions aren't told which device calls them. The result is kept until remove_device().
+-- page_build_id: Identifies the version of the page's program. If a page has another one, its connection is closed with a code that makes
+--   it reload.
+-- schedule_processing(): Has to make the event loop call process_pending_work() soon.
+-- page_state_store: If nil, pages can't find out after a restart of the program which of their changes were made.
+-- has_running_changes(): Returns whether changes are running that are certain to call back, however long that takes. They don't time out
+--   then. If the function is nil, all changes can time out.
 --: SharedObjectServerOptions = { has_running_changes = Optional(Function({}, { Boolean })), create_shared_objects = Function({ String }, { SharedObjects }), page_build_id = String, now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Function({}, {}), page_state_store = Optional(PageStateStore) }
 
 local SharedObjectServer = {}
@@ -95,6 +102,7 @@ end
 
 local expect_text, expect_items = json_validation.expect_text, json_validation.expect_items
 
+-- Returns the entry that tells a page that a change was made, as JSON.
 local function serialize_done_entry(change_number)
 	--: is(change_number, Number)
 	--: returns(String)
@@ -114,7 +122,7 @@ function M.new(options)
 	return setmetatable({ has_running_changes = options.has_running_changes or function() return false end, create_shared_objects = options.create_shared_objects, shared_objects_by_device = shared_objects_by_device, page_build_id = options.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing, page_state_store = options.page_state_store, pages_by_device = pages_by_device, running_changes = running_changes, connections = connections, hello_count = 0, changes = changes.new() }, SharedObjectServer)
 end
 
--- The pages of a device, also from before the start.
+-- Returns the states of all pages of a device, including those from before the program was started.
 local function get_pages(self, device_id)
 	--: is(self, SharedObjectServer)
 	--: is(device_id, String)
@@ -146,6 +154,9 @@ local function get_shared_objects(self, device_id)
 	return shared_objects
 end
 
+-- Returns values that can be sent along with the HTML of a page, for the option `first` of page/line.js: a JSON list of
+-- [object, method, arguments, value]. Omits values that aren't available yet.
+-- requested_readings: Each as JSON, such as '["songs","get",["s12"]]'.
 function SharedObjectServer:read_initial_values(device_id, requested_readings)
 	--: is(device_id, String)
 	--: is(requested_readings, List(String))
@@ -162,6 +173,7 @@ function SharedObjectServer:read_initial_values(device_id, requested_readings)
 	return "[" .. table.concat(parts, ",") .. "]"
 end
 
+-- Adds the connection of a page. The caller has to have checked that the device is authorized.
 function SharedObjectServer:connect(device_id, websocket)
 	--: is(device_id, String)
 	--: is(websocket, WebSocketConnection)
@@ -170,7 +182,6 @@ function SharedObjectServer:connect(device_id, websocket)
 	--: is(readings, Map(Number, ActiveReading))
 	--: is(pending_entries, List(String))
 	--: is(queued_changes, List(List(Json)))
-	-- later: the changes that wait for the end of one before them.
 	local connection = setmetatable({ shared_object_server = self, device_id = device_id, shared_objects = get_shared_objects(self, device_id), websocket = websocket, is_closed = false, page_id = nil, page_state = nil, has_received_hello = false, readings = readings,
 		next_reading = 1, reading_count = 0, next_question = 1, question_count = 0, pending_entries = pending_entries, queued_changes = queued_changes, has_invalidated_readings = false, last_received_at_ms = now_ms, last_sent_at_ms = now_ms }, Connection)
 	--: is(connection.page_id, Optional(String))
@@ -218,6 +229,7 @@ local function list_connections(self, device_id)
 	return connections
 end
 
+-- Returns the number of connected pages of a device. Readers of `changes` are notified when it changes, under the ID of the device.
 function SharedObjectServer:count_connected_pages(device_id)
 	--: is(device_id, String)
 	--: returns(Number)
@@ -225,6 +237,8 @@ function SharedObjectServer:count_connected_pages(device_id)
 	return #list_connections(self, device_id)
 end
 
+-- Closes the connections of a device immediately and deletes what is stored about its pages. The rest of a message that is being handled is
+-- ignored.
 function SharedObjectServer:remove_device(device_id)
 	--: is(device_id, String)
 	--: returns()
@@ -253,7 +267,7 @@ local function handle_hello(self, entry)
 	self.page_id = page_id
 	local pages, page_state_store = get_pages(server, self.device_id), server.page_state_store
 	local page_state = pages[page_id]
-	-- One that knows of later changes than this program was told of them by a program that lost them.
+	-- The page knows of changes that aren't stored here, so this program has lost their results.
 	if not page_state and sent_change > 0 or page_state and acknowledged_change > page_state.last_started_change then
 		pages[page_id] = nil
 		if page_state_store then page_state_store.delete_pages(self.device_id, page_id) end
@@ -281,7 +295,7 @@ local function handle_hello(self, entry)
 		local new_page_state = { last_saved_change = 0, last_started_change = 0, last_acknowledged_change = 0, connection_order = server.hello_count, is_change_running = false, change_responses = change_responses }
 		--: is(new_page_state, PageState)
 		pages[page_id], self.page_state = new_page_state, new_page_state
-		-- As a page that has sent something is told that nothing is known of it if this isn't there.
+		-- Saved before the first change: a page that has sent changes and isn't found after a restart is told that their results are unknown.
 		if page_state_store then page_state_store.save_page(self.device_id, page_id, new_page_state, function() end) end
 		self.pending_entries[#self.pending_entries + 1] = '["hello",0]'
 		return
@@ -315,7 +329,7 @@ local function handle_read(self, entry)
 	local reading = { reader = change_reader, last_sent_entry = "", evaluate_reading = function()
 		local entry_json, error_message = changes.track_reads(change_reader, function()
 			local value_json = evaluate()
-			-- Here it isn't there yet either: the page goes on waiting.
+			-- The value isn't available here yet either, so the page continues to wait.
 			return value_json and '["value",' .. reading_number_json .. "," .. value_json .. "]" or ""
 		end)
 		if entry_json then return entry_json end
@@ -385,7 +399,7 @@ local function handle_change(self, entry)
 	if method.discriminator ~= "change" then error("not a change", 0) end
 	local start_change = method.prepare(expect_items(entry[5]))
 	if change_number <= page_state.last_started_change then
-		-- It came before, and the line broke before its answer was there.
+		-- The page sent the change again, because the connection broke before it received the response.
 		local change_response = page_state.change_responses[change_number]
 		if not change_response then error("a change whose answer is known", 0) end
 		self.pending_entries[#self.pending_entries + 1] = change_response
@@ -393,7 +407,7 @@ local function handle_change(self, entry)
 	end
 	if change_number ~= page_state.last_started_change + 1 then reject_message("a change out of order") end
 	if change_number - page_state.last_acknowledged_change > MAX_UNACKNOWLEDGED_CHANGES then reject_message("too many changes without an answer") end
-	-- Counted before it is done, so that nothing that happens meanwhile can do it a second time.
+	-- Set before the change is made, so that nothing that happens meanwhile can make it a second time.
 	page_state.last_started_change, page_state.is_change_running = change_number, true
 	local device_id, page_id, page_state_store, has_returned, start_error_message = self.device_id, self.page_id or "", server.page_state_store, false, nil
 	--: is(start_error_message, Optional(String))
@@ -401,7 +415,7 @@ local function handle_change(self, entry)
 		local change_response = page_state.change_responses[change_number]
 		if not change_response or change_number <= page_state.last_saved_change then return end
 		page_state.last_saved_change = change_number
-		-- Its device may have been ended by just this, or it can have connected again.
+		-- The change may have removed its own device, or the page may have connected again.
 		for _, connection in ipairs(list_connections(server, device_id)) do
 			if connection.page_state == page_state then connection.pending_entries[#connection.pending_entries + 1] = change_response end
 		end
@@ -436,7 +450,8 @@ local function handle_change(self, entry)
 		--: is(running_change, RunningChange)
 		server.running_changes[#server.running_changes + 1] = running_change
 	end
-	-- Also if it hasn't ended: then this waits behind it.
+	-- Also called if the change is still running: a store that makes its writes in order then saves the state after the change. Without a
+	-- response this sends nothing, and finish_change calls it again.
 	save_change_response()
 	has_returned = true
 end
@@ -457,7 +472,7 @@ local ENTRY_HANDLERS = { hello = { part_count = 5, handle_entry = handle_hello }
 	ask = { part_count = 5, handle_entry = handle_query }, change = { part_count = 5, handle_entry = handle_change }, known = { part_count = 2, handle_entry = handle_known } }
 --: is(ENTRY_HANDLERS, Map(String, EntryHandler))
 
--- f: raises an error if what the page sent is wrong, which ends its connection.
+-- Runs a function that handles data of the page. If it raises an error, the data is invalid, and the connection is closed.
 local function close_on_error(self, action)
 	--: is(self, Connection)
 	--: is(action, Function({}, {}))
@@ -476,13 +491,13 @@ local function is_change_running(self)
 	return self.page_state ~= nil and self.page_state.is_change_running
 end
 
--- The changes that waited, up to one that hasn't ended yet. -> whether there was any
+-- Makes the queued changes, up to the first one that doesn't finish immediately. Returns whether there were any.
 local function run_queued_changes(self)
 	--: is(self, Connection)
 	--: returns(Boolean)
 	local has_run_changes = false
 	close_on_error(self, function()
-		-- A change can end the connection of any page, also this one.
+		-- A change can close the connection of any page, including this one.
 		while not self.is_closed and not is_change_running(self) do
 			local entry = table.remove(self.queued_changes, 1)
 			if not entry then break end
@@ -516,7 +531,7 @@ local function handle_message(self, message)
 	end)
 end
 
--- One message with all that is different by now.
+-- Sends everything that has changed as one message. Changed values come before the responses to the changes that caused them.
 local function send_updates(self, now_ms)
 	--: is(self, Connection)
 	--: is(now_ms, Number)
@@ -551,6 +566,8 @@ local function send_updates(self, now_ms)
 	self.websocket.send("[" .. table.concat(entries, ",") .. "]")
 end
 
+-- Handles one message of each page and sends updates to all pages. Returns after how many milliseconds it has to be called again, or nil if
+-- there are no connections. Also has to be called when data was received or sent.
 function SharedObjectServer:process_pending_work()
 	--: returns(Optional(Number))
 	local now_ms, has_more_work, remaining_changes = self.now_ms(), false, {}
@@ -566,7 +583,7 @@ function SharedObjectServer:process_pending_work()
 	self.running_changes = remaining_changes
 	local connections = list_connections(self, nil)
 	for _, connection in ipairs(connections) do
-		-- One before it may have ended it.
+		-- An earlier connection in this loop may have closed this one.
 		if not connection.is_closed and connection.queued_changes[1] and run_queued_changes(connection) then has_more_work = true end
 		local message = not connection.is_closed and connection.websocket.read_message() or nil
 		if message and not connection.is_closed then

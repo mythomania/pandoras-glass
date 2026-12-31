@@ -22,7 +22,7 @@ local M = {}
 --: local Json = json.Json
 --: Found = { address = String, type_name = String, value = Json, sensitivity = carried.Sensitivity }
 --: Got = { value = Json, sensitivity = carried.Sensitivity }
---: ResourceClient = { find_resource = Function({ String, results.ResultCallback(Found) }, { results.Operation }), call = Function({ String, String, Optional(Json), results.ResultCallback(Got) }, { results.Operation }), follow = Function({ String, String, Function({ carried.EncodedSubscriptionEvent }, {}) }, { results.Operation }), create_call_address = Function({ String, String, Optional(Json) }, { String }), create_sibling_address = Function({ String, String }, { String }), types = described.TypeDescriptions }
+--: ResourceClient = { find_resource = Function({ String, results.ResultCallback(Found) }, { results.Operation }), call = Function({ String, String, Optional(Json), results.ResultCallback(Got) }, { results.Operation }), follow = Function({ String, String, Function({ carried.EncodedSubscriptionEvent }, {}) }, { results.Operation }), create_read_result_address = Function({ String, String, Optional(Json) }, { String }), create_sibling_address = Function({ String, String }, { String }), types = described.TypeDescriptions }
 
 local WRONG = "Invalid response."
 
@@ -30,7 +30,7 @@ function M.create_local_client(reached, types)
 	--: is(reached, reaching.ResourceServer)
 	--: is(types, described.TypeDescriptions)
 	--: returns(ResourceClient)
-	return { types = types, create_call_address = function(at, name, given) return reached:create_call_address(at, name, given) end,
+	return { types = types, create_read_result_address = function(at, name, given) return reached:create_read_result_address(at, name, given) end,
 		create_sibling_address = function(at, key) return reached:create_sibling_address(at, key) end,
 		find_resource = function(at, told)
 			return reached:reload_object(at, function(found)
@@ -55,7 +55,7 @@ function M.create_local_client(reached, types)
 				told(results.success(got))
 			end)
 		end,
-		follow = function(at, name, hear) return reached:subscribe(at, name, hear) end }
+		follow = function(at, name, hear) return reached:subscribe_to_events(at, name, hear) end }
 end
 
 return M

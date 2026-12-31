@@ -8,14 +8,14 @@ local own_types = {
 			{ name = "size_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["files.file.Range"] = { discriminator = "record",
 		fields = {
 			{ name = "from_byte", data_type = { discriminator = "number" } },
 			{ name = "count_bytes", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["files.file.Writing"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -23,7 +23,7 @@ local own_types = {
 			{ name = "finish", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = false },
 			{ name = "cancel", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["files.file.File"] = { discriminator = "record",
 		fields = {
 			{ name = "size_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
@@ -47,7 +47,7 @@ local own_types = {
 			{ name = "add_another_property", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
 			{ name = "remove_property", side_effects = "can repeat", can_destroy_data = true, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { property_types })

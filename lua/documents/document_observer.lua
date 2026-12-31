@@ -55,7 +55,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Document = Optional(Function({ Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Document_originals = weak_map() --: is(Document_originals, Map(document.Document, document.Document))
 local DocumentReader_originals = weak_map() --: is(DocumentReader_originals, Map(document.DocumentReader, document.DocumentReader))
 local Writer_originals = weak_map() --: is(Writer_originals, Map(document.Writer, document.Writer))
@@ -861,14 +861,14 @@ function kinds.Document(watcher)
 			blocks = value.blocks,
 			change = own_change and function(given, told)
 			local given_noted = call_observer.create_list_wrapper(kinds.Change(watcher)).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.create_list_wrapper(kinds.Change(watcher)).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_change(call_observer.create_list_wrapper(kinds.Change(watcher)).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
 				local call = { does = "document.Document.change", on = on(), given = given_noted, result = result } --: is(call, Document_change)
 				return call
 			end)(told)
 		end or nil,
 			suggest = own_suggest and function(given, told)
 			local given_noted = kinds.Suggestion(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_suggest(kinds.Suggestion(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_suggest(kinds.Suggestion(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
 				local call = { does = "document.Document.suggest", on = on(), given = given_noted, result = result } --: is(call, Document_suggest)
 				return call
 			end)(told)
@@ -943,7 +943,7 @@ function kinds.DocumentReader(watcher)
 			formats = value.formats,
 			read = function(given, told)
 			local given_noted = kinds.Original(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(kinds.Original(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_read(kinds.Original(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Document(watcher)), watcher.began, function(result)
 				local call = { does = "document.DocumentReader.read", on = on(), given = given_noted, result = result } --: is(call, DocumentReader_read)
 				return call
 			end)(told)
@@ -1003,7 +1003,7 @@ function kinds.Writer(watcher)
 			formats = value.formats,
 			write = function(given, told)
 			local given_noted = kinds.New(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_write(kinds.New(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Writer.write"))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_write(kinds.New(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "Writer.write"))), watcher.began, function(result)
 				local call = { does = "document.Writer.write", on = on(), given = given_noted, result = result } --: is(call, Writer_write)
 				return call
 			end)(told)
@@ -1081,20 +1081,20 @@ function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
 	if call.does == "document.Document.change" then
-		return texts.Document(call.on) .. ": change(" .. call_observer.create_list_formatter(texts.Change)(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Document))(call.result)
+		return texts.Document(call.on) .. ": change(" .. call_observer.create_list_formatter(texts.Change)(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
 	elseif call.does == "document.Document.suggest" then
-		return texts.Document(call.on) .. ": suggest(" .. texts.Suggestion(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Document))(call.result)
+		return texts.Document(call.on) .. ": suggest(" .. texts.Suggestion(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
 	elseif call.does == "document.Document.read_picture" then
 		return texts.Document(call.on) .. ": read_picture(" .. texts.Picture(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_content)(call.result)
 	elseif call.does == "document.Document.find_in_source" then
 		return texts.Document(call.on) .. ": find_in_source(" .. texts.Passage(call.given) .. ")" .. call_observer.create_result_formatter(texts.Span)(call.result)
 	elseif call.does == "document.DocumentReader.read" then
-		return texts.DocumentReader(call.on) .. ": read(" .. texts.Original(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Document))(call.result)
+		return texts.DocumentReader(call.on) .. ": read(" .. texts.Original(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Document))(call.result)
 	else
-		return texts.Writer(call.on) .. ": write(" .. texts.New(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.text_from_content))(call.result)
+		return texts.Writer(call.on) .. ": write(" .. texts.New(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -85,11 +85,11 @@ function M.in_store(raw, keeping, hold)
 		return keeping.key_at(at) or at
 	end
 	local own = { get_editable_properties = function(at)
-		local out = { list = function(told) return raw.get_editable_properties(known(at)).list(told) end, set = function(property, told) return raw.get_editable_properties(keeping.key(at)).set(property, told) end,
-			add_another = function(property, told) return raw.get_editable_properties(keeping.key(at)).add_another(property, told) end, remove = function(property, told) return raw.get_editable_properties(known(at)).remove(property, told) end } --: is(out, settable.EditableProperties)
+		local out = { list_properties = function(told) return raw.get_editable_properties(known(at)).list_properties(told) end, set_property = function(property, told) return raw.get_editable_properties(keeping.key(at)).set_property(property, told) end,
+			add_another_property = function(property, told) return raw.get_editable_properties(keeping.key(at)).add_another_property(property, told) end, remove_property = function(property, told) return raw.get_editable_properties(known(at)).remove_property(property, told) end } --: is(out, settable.EditableProperties)
 		return out
-	end, list_all = function(told)
-		raw.list_all(function(all)
+	end, list_items_with_properties = function(told)
+		raw.list_items_with_properties(function(all)
 			local moves, keys = {}, {} --: is(moves, List(settable_in_store.PropertyMove)); is(keys, List(String))
 			for _, one in ipairs(all) do
 				local key = keepings.is_key(one.key) and one.key or keeping.key(one.key)
@@ -114,8 +114,8 @@ function M.in_store(raw, keeping, hold)
 		local out = {} --: is(out, List(settable_in_store.PropertyMove))
 		for i, one in ipairs(moves) do out[i] = { source_key = known(one.source_key), destination_key = keeping.key(one.destination_key) } end
 		return raw.move_properties(out, says, told)
-	end, subscribe = function(hear)
-		local stop = raw.subscribe(function(keys)
+	end, subscribe_to_changed_items = function(hear)
+		local stop = raw.subscribe_to_changed_items(function(keys)
 			local out = {} --: is(out, List(String))
 			for i, key in ipairs(keys) do out[i] = keeping.at(key) end
 			hear(out)

@@ -28,7 +28,7 @@ local function check(kind)
 		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
 			kept = require("pdog_tests.noted").new(saved)
-			handing = assert(sys.web_server:host_site({ site_name = "songs", port = port, get_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
+			handing = assert(sys.web_server:host_site({ site_name = "songs", port = port, create_shared_objects = function() return made({ songs = program.songs }) end, page_build_id = of or stamp, page_state_store = kept.records, saved_devices = devices,
 				save_devices = function(list) devices = list end,
 				get_base_urls = function(at) return { "http://songs.localhost:" .. at } end, get_content = function(path)
 					if path == "/" then return { media_type = "text/html; charset=utf-8", body = PAGE } end
@@ -49,14 +49,14 @@ local function check(kind)
 			own = function() program.own("c", "by itself") end,
 			stop = stop, ["stop and lose"] = function() stop(true) end, start = start,
 			["other stamp"] = function() stop() start("another") end, ["same stamp"] = function() stop() start() end,
-			["end"] = function() for _, device in ipairs(handing.device_registry:list_devices()) do handing:disconnect_device(device.id) end end,
+			["end"] = function() for _, device in ipairs(handing.device_registry:list_devices()) do handing:remove_device(device.id) end end,
 		}
 		support.run(LONGEST, "sh", "-c", 'timeout -k 5 "$0" "$@" > /dev/null 2> "$5/errors" &', tostring(LONGEST), bun, support.root .. "/data/tests/shared.js",
 			kind, browser, directory.path)
 		local done, last = 0, sys.now_ms() + (LONGEST + 6) * 1000
 		local function has(name) return (pcall(directory.read, name)) end
 		while not has("out") and sys.now_ms() < last do
-			sys.wait(20)
+			sys.wait_for_events(20)
 			program.turn()
 			if has("ask") then
 				local number, what = directory.read("ask"):match("^(%d+) (.*)$")

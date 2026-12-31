@@ -7,7 +7,7 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, folder = folders.Folder, ending = String, remove_all = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 
@@ -46,14 +46,14 @@ local function in_folder(options)
 		--: returns(results.Operation)
 		local steps, new = results.create_operation_sequence(), changes.create_empty_change_set(true)
 		--: is(new, changes.ChangeSet(card.Card))
-		steps.set_current_operation(results.list_all(folder.list, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return told(listed) end
 			local all, there, left, at = {}, {}, {}, 0
 			--: is(all, Map(String, folders.FileEntry)); is(there, List(changes.StampedKey)); is(left, List(changes.StampedKey))
 			for _, one in ipairs(listed.value) do if one.discriminator == "file" then if is_card(one.name) then
 				all[one.name] = one
-				there[#there + 1] = { key = one.name, stamp = changes.stamp_from_file(one.file, tools.unix_time()) }
+				there[#there + 1] = { key = one.name, stamp = changes.stamp_from_file(one.file, tools.now_unix_seconds()) }
 			end else continue end end
 			local function go_on()
 				--: returns()
@@ -86,7 +86,7 @@ local function in_folder(options)
 	end, find_one = function(key, told)
 		if not is_card(key) then return results.deliver_later(tools, told, results.success(nil)) end
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(folder.find_one(key, function(found)
+		steps.set_current_operation(folder.find_entry_by_name(key, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local placed = found.value
 			if not placed or placed.discriminator ~= "file" then return told(results.success(nil)) end

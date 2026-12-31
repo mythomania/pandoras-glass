@@ -40,7 +40,7 @@ local function own_play(world, film, speaker, painter)
 end
 local function open(world, speaker, name, folder)
 	local opener = world.library_opener(world.directory().path, require("video.player")({ memory = memory, sound = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
-	local file = world.value(function(told) return folders.get_entry(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
+	local file = world.value(function(told) return folders.get_entry_by_name(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end
 

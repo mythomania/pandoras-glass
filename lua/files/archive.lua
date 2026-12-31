@@ -169,7 +169,7 @@ local function pour(steps, file, segments, total, take, fail, next_)
 		steps.set_current_operation(take(piece, function(taken)
 			if taken.discriminator ~= "done" then return fail(taken) end
 			done = done + #piece
-			steps.report_progress({ completed_count = done, total = total, unit = "bytes" })
+			steps.report_progress({ completed_count = done, total_count = total, unit = "bytes" })
 			after()
 		end))
 	end
@@ -215,7 +215,7 @@ local function look_inside(options, archive_file, listing)
 	--: is(archive_file, files.File)
 	--: is(listing, Listing)
 	--: returns(insides.FolderInside)
-	local tools, codec, places = options.tools, options.codec, places_of.new()
+	local tools, codec, places = options.tools, options.codec, places_of.create_path_locations()
 	local own = {}
 	local now = state_of(archive_file, listing)
 	for _, all in pairs(now.places) do for _, path in ipairs(all) do if all[1] and path ~= all[1] then places.record_hard_link(path, all[1]) end end end
@@ -709,9 +709,9 @@ local function look_inside(options, archive_file, listing)
 				local entries = {}
 				--: is(entries, List(folders.Entry))
 				for i, name in ipairs(now.names[path] or {}) do entries[i] = entry(name) end
-				told(results.list_page_result(entries, nil))
+				told(results.success_with_list_page(entries, nil))
 			end)
-		end, find_one = function(name, told)
+		end, find_entry_by_name = function(name, told)
 			return looking(told, function()
 				local is_there = not folders.find_name_error(name) and (now.found[full(name)] ~= nil or now.is_folder[full(name)] ~= nil)
 				told(results.success(is_there and entry(name) or nil))

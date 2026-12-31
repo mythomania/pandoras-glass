@@ -117,7 +117,7 @@ function M.find(options, told)
 	local function follow(follower)
 		--: is(follower, results.EventListener(computers.Happening))
 		--: returns(results.Operation)
-		local steady, is_first = results.create_deduplicating_listener(follower), true
+		local steady, is_first = results.create_order_enforcing_listener(follower), true
 		local sleeps = manager.hear.PrepareForSleep(object, function(signal) if signal then steady.on_event(signal.start and "goes to sleep" or "woke up") end end)
 		local turns_off = manager.hear.PrepareForShutdown(object, function(signal) if signal and signal.start then steady.on_event("turns off") end end)
 		local there = object.subscribe_to_availability(function(is_there)

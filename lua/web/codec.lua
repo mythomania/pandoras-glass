@@ -1,6 +1,6 @@
 -- Encodes the values of an interface as JSON and decodes them, so that a page can use the objects of the computer. Plain data is copied. An
 -- object with functions becomes a reference to an address where its methods can be called. So does an object without functions that the
--- interface's find_one(key) returns, such as a row of search.item_list.
+-- method with a parameter marked results.Key finds, such as a row of search.item_list.
 -- lua/web/codecs_from_annotations/write_codecs.lua generates the codecs of each interface, such as lua/folders/folder_codec.lua. The
 -- computer and the page, there compiled to JavaScript, use the same codecs with different endpoints. docs/interfaces.md, "From elsewhere",
 -- has the reasons for this design.
@@ -13,7 +13,7 @@ local M = {}
 --: local Json = json.Json
 -- As the method is marked in the interface: results.ReadOnly, results.Idempotent, or neither.
 --: SideEffects = OneOf("reads", "can repeat", "changes")
--- What the JSON contains, as results.Content and results.Password mark it.
+-- What the JSON contains, as results.Content and results.Confidential mark it.
 --: Sensitivity = OneOf("nothing private", "content", "a password")
 -- value: JSON.
 --: EncodedSuccess = { discriminator = "done", value = String, sensitivity = Sensitivity }
@@ -36,7 +36,7 @@ local M = {}
 -- object_json: The complete object, with its address and the names of its methods.
 --: RegisteredObject = { address = String, type_name = String, object_json = String, sensitivity = Sensitivity, remote_methods = Map(String, RemoteMethod) }
 -- types_hash: Of the result's type, or "" if the type can't change.
---: CallRequest = { address = String, name = String, side_effects = SideEffects, argument_json = Optional(String), types_hash = String }
+--: CallRequest = { address = String, method_name = String, side_effects = SideEffects, argument_json = Optional(String), types_hash = String }
 -- type_name: Only for an object that was requested by its address.
 --: DecodedSuccess = { discriminator = "done", value = Optional(Json), type_name = Optional(String) }
 --: DecodedResult = OneOf(DecodedSuccess, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
@@ -89,7 +89,7 @@ end
 M.text = { write = function(value) return json.serialize_surrogateescape_text(value) end, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.text, JsonCodec(String))
 M.number = { write = function(value) return json.serialize_number(value) end, read = json_validation.expect_number, key_from_value = no_key, types_hash = "" } --: is(M.number, JsonCodec(Number))
 M.boolean = { write = function(value) return value and "true" or "false" end, read = json_validation.expect_boolean, key_from_value = no_key, types_hash = "" } --: is(M.boolean, JsonCodec(Boolean))
-M.password = { write = serialize_password, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.password, JsonCodec(String))
+M.confidential = { write = serialize_password, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.confidential, JsonCodec(String))
 M.content = { write = serialize_content, read = json_validation.expect_text, key_from_value = no_key, types_hash = "", bytes_from_value = function(value)
 	serialize_content("")
 	return value
@@ -98,10 +98,10 @@ M.no_value = { write = function() return "{}" end, read = function(value)
 	json_validation.expect_fields(value)
 	return {}
 end, key_from_value = no_key, types_hash = "" } --: is(M.no_value, JsonCodec(results.NoValue))
-M.login = { write = function(value) return '{"user_name":' .. json.serialize_surrogateescape_text(value.user_name) .. ',"password":' .. serialize_password(value.password) .. "}" end, read = function(value)
+M.credentials = { write = function(value) return '{"user_name":' .. json.serialize_surrogateescape_text(value.user_name) .. ',"password":' .. serialize_password(value.password) .. "}" end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	return { user_name = json_validation.expect_text(f.user_name), password = json_validation.expect_text(f.password) }
-end, key_from_value = no_key, types_hash = "" } --: is(M.login, JsonCodec(results.Credentials))
+end, key_from_value = no_key, types_hash = "" } --: is(M.credentials, JsonCodec(results.Credentials))
 
 -- Returns the field of a JSON object, or "" if the value is nil. join_fields skips "".
 function M.serialize_field(name, value_json)
@@ -132,7 +132,7 @@ function M.optional(value_codec)
 end
 
 M.data_loss = { write = function(value)
-	local content, since_unix_seconds = value.content, value.since_unix_seconds
+	local content, since_unix_seconds = value.identifying_content, value.changes_missing_since_unix_seconds
 	return '{"what":' .. json.serialize_surrogateescape_text(value.lost_item_description) .. ',"why":' .. json.serialize_surrogateescape_text(value.reason) .. (content and ',"content":' .. serialize_content(content) or "") .. (since_unix_seconds and ',"since_unix_seconds":' .. json.serialize_number(since_unix_seconds) or "") .. "}"
 end, read = function(value)
 	local f = json_validation.expect_fields(value)
@@ -140,7 +140,7 @@ end, read = function(value)
 	if not json_validation.is_null_or_missing(f.content) then content = json_validation.expect_text(f.content) end
 	local since_unix_seconds = nil --: is(since_unix_seconds, Optional(Number))
 	if not json_validation.is_null_or_missing(f.since_unix_seconds) then since_unix_seconds = json_validation.expect_number(f.since_unix_seconds) end
-	return { lost_item_description = json_validation.expect_text(f.what), content = content, reason = json_validation.expect_text(f.why), since_unix_seconds = since_unix_seconds }
+	return { lost_item_description = json_validation.expect_text(f.what), identifying_content = content, reason = json_validation.expect_text(f.why), changes_missing_since_unix_seconds = since_unix_seconds }
 end, key_from_value = no_key, types_hash = "" } --: is(M.data_loss, JsonCodec(results.DataLoss))
 
 function M.list(item_codec, endpoint)
@@ -275,7 +275,7 @@ function M.call_remote_method(endpoint, address, name, side_effects, argument_js
 	--: is(value_codec, JsonCodec(T))
 	--: is(callback, results.ResultCallback(T))
 	--: returns(results.Operation)
-	return endpoint.send_request({ address = address, name = name, side_effects = side_effects, argument_json = argument_json, types_hash = value_codec.types_hash }, function(decoded_result)
+	return endpoint.send_request({ address = address, method_name = name, side_effects = side_effects, argument_json = argument_json, types_hash = value_codec.types_hash }, function(decoded_result)
 		if decoded_result.discriminator ~= "done" then return callback(decoded_result) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
 		pcall(function()

@@ -46,7 +46,7 @@ function M.all_that_was_done_with_one_file()
 	local world = neighbors.new(support)
 	local folder = folder_observer.Folder(world.folder(world.directory().path), world.watcher)
 	local function do_it(start) return world.value(start) end
-	local function find(name) return do_it(function(told) return require("folders.folder").get_entry(folder, name, told) end) end
+	local function find(name) return do_it(function(told) return require("folders.folder").get_entry_by_name(folder, name, told) end) end
 	local inner = do_it(function(told) return folder.add_folder("inner", told) end)
 	do_it(function(told) return folder.add_file({ name = "a", content = "1" }, told) end)
 	local other = do_it(function(told) return folder.add_file({ name = "b", content = "1" }, told) end)
@@ -64,7 +64,7 @@ function M.all_that_was_done_with_one_file()
 	for _, file in ipairs({ moved.file, calls[2].result.value.file }) do
 		local is_about, found = require("folders.file_call_filter").create_file_filter(file), {}
 		for _, call in ipairs(calls) do if is_about(call) then found[#found + 1] = call.does end end
-		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.Folder.find_one, file.File.read, folder.Folder.find_one, folder.FileEntry.move_to, file.File.replace")
+		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.Folder.find_entry_by_name, file.File.read, folder.Folder.find_entry_by_name, folder.FileEntry.move_to, file.File.replace")
 	end
 	world.close()
 end
@@ -74,10 +74,10 @@ function M.followers_and_parts()
 	local world, heard, follower = neighbors.new(support), {}, nil
 	local message
 	message = { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end }
-	local function rest(told) return results.deliver_later(world.tools, told, results.list_page_result({ message }, nil)) end
+	local function rest(told) return results.deliver_later(world.tools, told, results.success_with_list_page({ message }, nil)) end
 	local function no() error("not asked for") end
 	local chat = chat_observer.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { cancel = function() heard[#heard + 1] = "stop" end } end,
-		list_messages = function(told) return results.deliver_later(world.tools, told, results.list_page_result({ message, message }, rest)) end }, with_all(world))
+		list_messages = function(told) return results.deliver_later(world.tools, told, results.success_with_list_page({ message, message }, rest)) end }, with_all(world))
 	eq(chat.send_file, nil)
 	local running = chat.follow_messages({ on_started = function() heard[#heard + 1] = "started" end, on_event = function(own) heard[#heard + 1] = own.discriminator .. " " .. own.message.text end, on_interrupted = function(why) heard[#heard + 1] = why end })
 	follower.on_started({ can_have_missed_events = true })
@@ -86,7 +86,7 @@ function M.followers_and_parts()
 	running.cancel()
 	running.cancel()
 	eq(table.concat(heard, ", "), "started, said hi, gone, stop, stop")
-	local all = world.value(function(told) return results.list_all(chat.list_messages, told) end)
+	local all = world.value(function(told) return results.list_all_ignoring_data_losses(chat.list_messages, told) end)
 	eq(#all, 3)
 	eq(all[1].is_same_as(all[3]), true)
 	local shown = 'Message { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false }'

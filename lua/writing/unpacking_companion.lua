@@ -12,6 +12,8 @@ local path = require("path")
 local streams = require("net.streams")
 local telling = require("search.index_protocol")
 
+local MAX_GRAMMAR_SIZE = 2 ^ 28
+
 return function(sys)
 	--: is(sys, worker_processes.WorkerContext)
 	local files, unpacker, is_gone = sys.files, create_inflate(sys.memory), false
@@ -28,7 +30,7 @@ return function(sys)
 		if there and is_right(there, sum) then return "" end
 		local bytes, why = files.read_file(packed)
 		if not bytes then return why or "it can't be read" end
-		local plain, trouble = unpacker.decompress(bytes)
+		local plain, trouble = unpacker.decompress(bytes, MAX_GRAMMAR_SIZE)
 		if not plain then return trouble or "it can't be unpacked" end
 		if not is_right(plain, sum) then return "it has another checksum than it should" end
 		local ok, cannot = files.replace_file(to, plain)
@@ -49,7 +51,7 @@ return function(sys)
 	end
 
 	local read, link = telling.create_decoder(), nil --: is(link, Optional(streams.Link))
-	local own = streams.link(sys.parent, { on_data = function(data)
+	local own = streams.link(sys.parent_stream, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
 			local words = telling.decode_texts(message)
 			local answer = "nobody asks that"

@@ -49,7 +49,7 @@ return function(c, memory, log)
 		for _, one in ipairs(offer and offer.formats or {}) do
 			if offer and one.format == format then
 				local is_over = false
-				return offer.offered.write(one.mime, function(bytes)
+				return offer.offered.provide_data(one.mime, function(bytes)
 					if is_over then return end
 					is_over = true
 					give(bytes and one.to(bytes))
@@ -68,7 +68,7 @@ return function(c, memory, log)
 		for _, mime in ipairs(offered.types) do types[mime] = true end
 		return { types = types, read = function(mime, fn)
 			if not types[mime] then return later(function() fn(nil) end) end
-			offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
+			offered.provide_data(mime, function(bytes) later(function() fn(bytes) end) end)
 		end, accept_type = nothing, finish_reading = nothing }
 	end
 

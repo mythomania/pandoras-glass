@@ -55,7 +55,7 @@ local ANSWER_MS = 1000
 --: Embedded = { image = Optional(paints.Image), why = String }
 --: Options = {
 --:   palette = List(color_choosers.NamedColor),
---:   random = Function({ Number }, { String }),
+--:   random_bytes = Function({ Number }, { String }),
 --:   tools = Tools,
 --:   readers = Map(String, readers.BoardCodec),
 --:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
@@ -118,7 +118,7 @@ function M.new(o)
 		local file, why = nil, nil --: is(file, Optional(boards.File)); is(why, Optional(String))
 		return M.sliced(o.tools, function(pause) file, why = reader.read(content, pause) end, function() told(file and file.board, why) end)
 	end
-	local opener = { palette = o.palette, new_id = function() return ids(o.random) end, change = function(around, format, edits, told)
+	local opener = { palette = o.palette, new_id = function() return ids(o.random_bytes) end, change = function(around, format, edits, told)
 		local reader = o.readers[format]
 		if not reader then return told(nil, {}, nil) end
 		around.read_again(function(content)

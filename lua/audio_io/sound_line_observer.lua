@@ -12,7 +12,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Line = Optional(Function({ sound_line.Line }, {})), SoundLines = Optional(Function({ sound_line.SoundLines }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Line_originals = weak_map() --: is(Line_originals, Map(sound_line.Line, sound_line.Line))
 local SoundLines_originals = weak_map() --: is(SoundLines_originals, Map(sound_line.SoundLines, sound_line.SoundLines))
 
@@ -93,7 +93,7 @@ function kinds.Line(watcher)
 			samples_per_second = value.samples_per_second,
 			channels = value.channels,
 			has_exclusive_access = value.has_exclusive_access,
-			follow = call_observer.observe_subscription_selectively(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription_selectively(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
 				local call = { does = "sound_line.Line.follow", on = on(), heard = heard } --: is(call, Line_follow)
 				return call
 			end, function(value) return value.discriminator ~= "room" and value.discriminator ~= "samples" end),
@@ -220,6 +220,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

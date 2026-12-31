@@ -125,7 +125,7 @@ end
 
 -- Returns { globals, modules }: what exists in the sandbox, by name. The value is true, or for a library a table of its names. modules: the
 -- built-in modules that `require` returns. Each call returns a new table, so it can be passed to sandboxed files.
-function sandbox.names()
+function sandbox.list_provided_names()
 	local globals = { weak_map = true, create_step_function = true }
 	for name in GLOBALS:gmatch("%S+") do
 		globals[name] = true
@@ -143,7 +143,7 @@ end
 string.dump = nil
 debug.getmetatable("").__metatable = false
 
-local provided_globals = sandbox.names().globals
+local provided_globals = sandbox.list_provided_names().globals
 for name, fields in pairs(provided_globals) do
 	if fields == true then
 		provided_globals[name] = _G[name] or sandbox[name]
@@ -200,14 +200,14 @@ function sandbox.modules(directory, fallback_modules, read_source)
 	end
 
 	-- Returns the file as a function, whose arguments are the `...` of the file. Each call loads it anew.
-	function modules.load(path)
+	function modules.load_file(path)
 		return compile(read_source(path) or error("cannot read " .. path, 2), path)
 	end
 
 	-- Returns whether the module exists, and the value that its file returned.
-	function modules.find(name)
+	function modules.require_if_exists(name)
 		if fallback_modules then
-			local is_found, result = fallback_modules.find(name)
+			local is_found, result = fallback_modules.require_if_exists(name)
 			if is_found then
 				return true, result
 			end
@@ -235,7 +235,7 @@ function sandbox.modules(directory, fallback_modules, read_source)
 	function modules.require(name)
 		-- Any other spelling would lead out of the directory, or load a file a second time.
 		if type(name) == "string" and ("." .. name):gsub("%.[^%z./]+", "") == "" then
-			local is_found, result = modules.find(name)
+			local is_found, result = modules.require_if_exists(name)
 			if is_found then
 				return result
 			end

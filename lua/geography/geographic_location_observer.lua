@@ -12,7 +12,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Places = Optional(Function({ geographic_location.Places }, {})), Ways = Optional(Function({ geographic_location.Ways }, {})), Weather = Optional(Function({ geographic_location.Weather }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Places_originals = weak_map() --: is(Places_originals, Map(geographic_location.Places, geographic_location.Places))
 local Ways_originals = weak_map() --: is(Ways_originals, Map(geographic_location.Ways, geographic_location.Ways))
 local Weather_originals = weak_map() --: is(Weather_originals, Map(geographic_location.Weather, geographic_location.Weather))
@@ -312,6 +312,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -13,7 +13,7 @@ local readings = require("image.metadata.image_metadata")
 local sources = require("video.video_source")
 local writing = require("image.image_encoder")
 
---: ConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), image_writing = Optional(writing.Writing), new_jpeg_quality = Function({}, { Optional(Number) }) }
+--: ConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), image_writing = Optional(writing.Writing), new_jpeg_quality = Function({}, { Optional(Number) }) }
 --: extends(ConvertingTools, converting_files.FileConvertingTools)
 
 return function(system)
@@ -21,7 +21,7 @@ return function(system)
 	--: returns(converting.ImageConverter)
 	local memory, now_ms, wake = system.memory, system.now_ms, system.schedule
 	local chunk = png_chunk(memory)
-	local reading = readings.new({ memory = memory, open = system.open_to_convert, chunk = chunk, flattened = flattened_reading.new({ now_ms = now_ms, schedule = wake, unix_time = system.unix_time, memory = memory }) })
+	local reading = readings.new({ memory = memory, open = system.open_to_convert, chunk = chunk, flattened = flattened_reading.new({ now_ms = now_ms, schedule = wake, now_unix_seconds = system.now_unix_seconds, memory = memory }) })
 	local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = now_ms, schedule = wake, quality = system.new_jpeg_quality, write = system.image_writing })
 	return converting_files.new(system, cropping, chunk)
 end

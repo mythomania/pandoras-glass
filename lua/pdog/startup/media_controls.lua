@@ -1,9 +1,9 @@
 -- Announces what plays to the desktop's media keys and "now playing" display (pdog.mpris_service), where there is a session bus.
 --
---   media_controls({ stage, path_of, bus, wake, now_ms, unix_time })
+--   media_controls({ stage, path_of, bus, wake, now_ms, now_unix_seconds })
 --     stage: pdog.exclusive_playback's. path_of(at): pdog.disk's
 --     bus(): a new connection to the session bus, as linux.system's bus("session"); nil: this system has none
---     wake(f, time), now_ms(), unix_time(): linux.system's
+--     wake(f, time), now_ms(), now_unix_seconds(): linux.system's
 local mpris_service = require("pdog.mpris_service")
 local one_playing = require("pdog.exclusive_playback")
 local services = require("dbus.service")
@@ -14,7 +14,7 @@ local services = require("dbus.service")
 --:   bus = Optional(Function({}, { services.Bus })),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   now_ms = Function({}, { Number }),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --: }
 
 return function(o)
@@ -32,6 +32,6 @@ return function(o)
 		return url and "file://" .. url or nil
 	end, soon = function(f) o.wake(f, o.now_ms()) end, instance = function()
 		tries = tries + 1
-		return ("%.0f"):format(o.unix_time()) .. tries
+		return ("%.0f"):format(o.now_unix_seconds()) .. tries
 	end })
 end

@@ -342,7 +342,7 @@ local function give(self, event)
 		for _, one in ipairs(offered.types) do has = has or one == name end
 		if not has or not name then return refuse() end
 		local is_given = false
-		offered.write(name, function(bytes)
+		offered.provide_data(name, function(bytes)
 			if is_given then return end
 			is_given = true
 			if not bytes then return refuse() end

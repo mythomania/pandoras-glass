@@ -428,7 +428,7 @@ return function(tools, reach)
 		end)
 	end, follow = function(follower)
 		--: is(follower, results.EventListener(List(screens.Screen)))
-		local steady, is_stopped, connection = results.create_deduplicating_listener(follower), false, nil
+		local steady, is_stopped, connection = results.create_order_enforcing_listener(follower), false, nil
 		--: is(connection, Optional(Connection))
 		local again = function() end
 		again = function()

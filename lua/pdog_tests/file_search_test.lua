@@ -34,7 +34,7 @@ local function world(all)
 					local name, rest = one:sub(#from + 1):match("^([^/]+)(.*)$")
 					if rest == "" then by_name[name] = { discriminator = "file", name = name, file = file(one) } else
 						local inner = own.folder(from .. name)
-						by_name[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
+						by_name[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_entry_by_name = inner.find_entry_by_name }
 					end
 				end
 			end
@@ -43,9 +43,9 @@ local function world(all)
 		return { list = function(told)
 			local out = {}
 			for _, one in pairs(entries()) do out[#out + 1] = one end
-			told(results.list_page_result(out, nil, {}))
+			told(results.success_with_list_page(out, nil, {}))
 			return RUNNING
-		end, find_one = function(name, told) told(results.success(entries()[name])) return RUNNING end }
+		end, find_entry_by_name = function(name, told) told(results.success(entries()[name])) return RUNNING end }
 	end
 	return own
 end
@@ -91,7 +91,7 @@ function T.open_and_closed_texts()
 		disk[name] = ""
 		return { append = function(text) disk[name] = disk[name] .. text end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) disk[name] = nil end, list = function() local out = {} for name in pairs(disk) do out[#out + 1] = name end return out end }, function() end)
-	local written = writtens.new({ journal = journal, saved = nil, unix_time = now, now_ms = now, wake = function() end, changed = function() end, trouble = error })
+	local written = writtens.new({ journal = journal, saved = nil, now_unix_seconds = now, now_ms = now, wake = function() end, changed = function() end, trouble = error })
 	local open = {}
 	local texts = texts_at.new({ folder = own.folder, windows = function() return open end, written = written, at_of = function(path) return path end, now_ms = now })
 	local field = fields.new({ text = "one", multiline = true, now_ms = now }, nil)

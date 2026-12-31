@@ -15,7 +15,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Screens = Optional(Function({ screens.Screens }, {})), Trial = Optional(Function({ screens.Trial }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Screens_originals = weak_map() --: is(Screens_originals, Map(screens.Screens, screens.Screens))
 local Trial_originals = weak_map() --: is(Trial_originals, Map(screens.Trial, screens.Trial))
 
@@ -111,7 +111,7 @@ function kinds.Screens(watcher)
 				return call
 			end)(told)
 		end or nil,
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.create_list_wrapper(kinds.Screen(watcher)), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, call_observer.create_list_wrapper(kinds.Screen(watcher)), watcher.began, function(heard)
 				local call = { does = "screens.Screens.follow", on = on(), heard = heard } --: is(call, Screens_follow)
 				return call
 			end) or nil,
@@ -241,6 +241,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

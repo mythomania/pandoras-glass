@@ -26,12 +26,12 @@ local people_observer = require("people.people_observer")
 --: LibraryEntry_list_mods = { does = "game.LibraryEntry.list_mods", on = game.LibraryEntry, result = Optional(results.Result(List(game.Mod))) }
 --: Library_list_games = { does = "game.Library.list_games", on = game.Library, result = Optional(results.Result(call_observer.ObservedWithDataLosses(List(game.LibraryEntry)))) }
 --: Library_find_game = { does = "game.Library.find_game", on = game.Library, given = String, result = Optional(results.Result(Optional(game.LibraryEntry))) }
---: Call = OneOf(GameSession_wait_for_end, GameSession_quit, Game_launch, Game_list_running_sessions, GameMetadata_read_cover, Mod_turn_on, Mod_turn_off, Language_choose, LaunchOption_choose, LibraryEntry_install, LibraryEntry_uninstall, LibraryEntry_list_mods, Library_list_games, Library_find_game, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_one, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_one, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, people_observer.Person_read_picture, people_observer.Person_change, people_observer.Person_remove, people_observer.AddressBook_list_people, people_observer.AddressBook_find_one, people_observer.AddressBook_add_person, people_observer.AddressBook_subscribe_to_changes, people_observer.AddressBook_remove_with_all_people, people_observer.AddressBookAccount_list_address_books, people_observer.AddressBookAccount_add_address_book)
+--: Call = OneOf(GameSession_wait_for_end, GameSession_quit, Game_launch, Game_list_running_sessions, GameMetadata_read_cover, Mod_turn_on, Mod_turn_off, Language_choose, LaunchOption_choose, LibraryEntry_install, LibraryEntry_uninstall, LibraryEntry_list_mods, Library_list_games, Library_find_game, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, folder_observer.NewFileWriter_write, folder_observer.NewFileWriter_finish, folder_observer.NewFileWriter_cancel, folder_observer.FileEntry_remove, folder_observer.FileEntry_rename, folder_observer.FileEntry_move_to, folder_observer.FileEntry_break_hard_link, folder_observer.Folder_list, folder_observer.Folder_find_entry_by_name, folder_observer.Folder_add_file, folder_observer.Folder_add_file_in_chunks, folder_observer.Folder_add_hard_link, folder_observer.Folder_add_folder, folder_observer.Folder_add_link, folder_observer.Folder_subscribe_to_changes, folder_observer.Subfolder_remove_if_empty, folder_observer.Subfolder_rename, folder_observer.Subfolder_move_to, folder_observer.Subfolder_list, folder_observer.Subfolder_find_entry_by_name, folder_observer.Subfolder_add_file, folder_observer.Subfolder_add_file_in_chunks, folder_observer.Subfolder_add_hard_link, folder_observer.Subfolder_add_folder, folder_observer.Subfolder_add_link, folder_observer.Subfolder_subscribe_to_changes, folder_observer.Link_remove, folder_observer.OtherEntry_remove, folder_observer.SubfolderOnlyFields_remove_if_empty, folder_observer.SubfolderOnlyFields_rename, folder_observer.SubfolderOnlyFields_move_to, people_observer.Person_read_picture, people_observer.Person_change, people_observer.Person_remove, people_observer.AddressBook_list_people, people_observer.AddressBook_find_one, people_observer.AddressBook_add_person, people_observer.AddressBook_subscribe_to_changes, people_observer.AddressBook_remove_with_all_people, people_observer.AddressBookAccount_list_address_books, people_observer.AddressBookAccount_add_address_book)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { GameSession = Optional(Function({ game.GameSession }, {})), Game = Optional(Function({ game.Game }, {})), GameMetadata = Optional(Function({ game.GameMetadata }, {})), Mod = Optional(Function({ game.Mod }, {})), Language = Optional(Function({ game.Language }, {})), LaunchOption = Optional(Function({ game.LaunchOption }, {})), LibraryEntry = Optional(Function({ game.LibraryEntry }, {})), Library = Optional(Function({ game.Library }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), Person = Optional(Function({ people_observer.Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local GameSession_originals = weak_map() --: is(GameSession_originals, Map(game.GameSession, game.GameSession))
 local Game_originals = weak_map() --: is(Game_originals, Map(game.Game, game.Game))
 local GameMetadata_originals = weak_map() --: is(GameMetadata_originals, Map(game.GameMetadata, game.GameMetadata))
@@ -450,7 +450,7 @@ function kinds.Library(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			list_games = call_observer.wrap_async_function(own_list_games, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.LibraryEntry(watcher))), watcher.began, function(result)
+			list_games = call_observer.wrap_async_function(own_list_games, call_observer.create_with_data_losses_wrapper(call_observer.create_list_wrapper(kinds.LibraryEntry(watcher))), watcher.began, function(result)
 				local call = { does = "game.Library.list_games", on = on(), result = result } --: is(call, Library_list_games)
 				return call
 			end),
@@ -587,7 +587,7 @@ function M.visit(call, visitor)
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.list" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Folder.find_one" then
+	elseif call.does == "folder.Folder.find_entry_by_name" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_file" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -609,7 +609,7 @@ function M.visit(call, visitor)
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.list" then
 		folder_observer.visit(call, folder_visitor(visitor))
-	elseif call.does == "folder.Subfolder.find_one" then
+	elseif call.does == "folder.Subfolder.find_entry_by_name" then
 		folder_observer.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.add_file" then
 		folder_observer.visit(call, folder_visitor(visitor))
@@ -740,7 +740,7 @@ function M.to_text(call)
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.list" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Folder.find_one" then
+	elseif call.does == "folder.Folder.find_entry_by_name" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Folder.add_file" then
 		return folder_observer.to_text(call)
@@ -762,7 +762,7 @@ function M.to_text(call)
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.list" then
 		return folder_observer.to_text(call)
-	elseif call.does == "folder.Subfolder.find_one" then
+	elseif call.does == "folder.Subfolder.find_entry_by_name" then
 		return folder_observer.to_text(call)
 	elseif call.does == "folder.Subfolder.add_file" then
 		return folder_observer.to_text(call)
@@ -831,12 +831,12 @@ function M.to_text(call)
 	elseif call.does == "game.LibraryEntry.list_mods" then
 		return texts.LibraryEntry(call.on) .. ": list_mods()" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Mod))(call.result)
 	elseif call.does == "game.Library.list_games" then
-		return texts.Library(call.on) .. ": list_games()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.LibraryEntry)))(call.result)
+		return texts.Library(call.on) .. ": list_games()" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.create_list_formatter(texts.LibraryEntry)))(call.result)
 	else
 		return texts.Library(call.on) .. ": find_game(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.LibraryEntry))(call.result)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

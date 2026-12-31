@@ -157,7 +157,7 @@ return function(tools, reach, name)
 	local function follow(follower)
 		--: is(follower, results.EventListener(players.Playing))
 		--: returns(results.Operation)
-		local steady, steps, is_stopped, is_first = results.create_deduplicating_listener(follower), results.create_operation_sequence(), false, true
+		local steady, steps, is_stopped, is_first = results.create_order_enforcing_listener(follower), results.create_operation_sequence(), false, true
 		local looking = results.create_operation_sequence()
 		local again = function() end
 		local function fail(trouble)

@@ -13,7 +13,7 @@ local own_types = {
 			{ name = "height", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.Jpeg"] = { discriminator = "record",
 		fields = {
 			{ name = "exif_orientation", data_type = { discriminator = "number" } },
@@ -23,7 +23,7 @@ local own_types = {
 			{ name = "step_y", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.ImageFormatInfo"] = { discriminator = "record",
 		fields = {
 			{ name = "is_png", data_type = { discriminator = "yes or no" } },
@@ -32,7 +32,7 @@ local own_types = {
 			{ name = "jpeg", data_type = { discriminator = "optional", value_type = { discriminator = "type", name = "pdog.remote_image_edits.Jpeg" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.Wanted"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
@@ -48,7 +48,7 @@ local own_types = {
 			{ name = "shapes", data_type = { discriminator = "optional", value_type = { discriminator = "list", element_type = { discriminator = "type", name = "boards.board.Item" } } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.Made"] = { discriminator = "record",
 		fields = {
 			{ name = "id", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -57,7 +57,7 @@ local own_types = {
 			{ name = "message", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.ToAdd"] = { discriminator = "record",
 		fields = {
 			{ name = "id", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -65,21 +65,21 @@ local own_types = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.ToReplace"] = { discriminator = "record",
 		fields = {
 			{ name = "id", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.Before"] = { discriminator = "record",
 		fields = {
 			{ name = "id", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "is_in_trash", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.remote_image_edits.PictureEdits"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -89,7 +89,7 @@ local own_types = {
 			{ name = "save_as_new_file", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_image_edits.ToAdd" }, result_type = { discriminator = "nothing" }, is_optional = false },
 			{ name = "replace", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.remote_image_edits.ToReplace" }, result_type = { discriminator = "type", name = "pdog.remote_image_edits.Before" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { board_types, file_types, folder_types })

@@ -408,7 +408,7 @@ function M.list_rows(table_, conditions)
 				if read.discriminator ~= "done" then return told(read) end
 				local rows = read.value.rows
 				local last = rows[#rows]
-				told(results.list_page_result(rows, not read.value.is_last and last and list_from({ discriminator = "after", key = last.key }) or nil))
+				told(results.success_with_list_page(rows, not read.value.is_last and last and list_from({ discriminator = "after", key = last.key }) or nil))
 			end)
 		end
 	end

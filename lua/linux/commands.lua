@@ -27,7 +27,7 @@ local words = require("commands.argument_list")
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
---: Seen = { size = Number, mtime = Number, mtime_ns = Number }
+--: Seen = { size = Number, mtime = Number, mtime_nsec = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
 local CHUNK = 65536
@@ -89,7 +89,7 @@ return function(opts)
 				end
 			else
 				local stat = files.stat(at)
-				if stat then seen[at] = { size = stat.size, mtime = stat.mtime, mtime_ns = stat.mtime_ns } end
+				if stat then seen[at] = { size = stat.size, mtime = stat.mtime, mtime_nsec = stat.mtime_nsec } end
 			end
 		end
 		for _, place in ipairs(wanted) do look(place.path) end
@@ -104,7 +104,7 @@ return function(opts)
 		for at, now in pairs(after.files) do
 			local then_ = before.files[at]
 			if not then_ then list[#list + 1] = { path = at, change_type = "new" }
-			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, change_type = "changed" } end
+			elseif then_.size ~= now.size or then_.mtime ~= now.mtime or then_.mtime_nsec ~= now.mtime_nsec then list[#list + 1] = { path = at, change_type = "changed" } end
 		end
 		for at in pairs(before.files) do
 			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
@@ -124,11 +124,13 @@ return function(opts)
 	end
 
 	-- What bubblewrap is given so that the program sees only what it was handed.
-	local function shut(wall, program, call, how)
+	-- handed: the capabilities that were checked, first that of the working directory.
+	local function shut(wall, program, call, how, handed)
 		--: is(wall, Wall)
 		--: is(program, String)
 		--: is(call, Call)
 		--: is(how, How)
+		--: is(handed, List(Place))
 		--: returns(List(String))
 		local list = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev" }
 		local function add(...)
@@ -140,11 +142,9 @@ return function(opts)
 		if how.allows_network then add("--share-net") end
 		for _, at in ipairs(wall.reads) do add("--ro-bind-try", at, at) end
 		local bound = {} --: is(bound, Map(String, String))
-		local wanted = { how.process_working_directory } --: is(wanted, List(Place))
-		for _, place in ipairs(call.path_capabilities) do wanted[#wanted + 1] = place end
 		-- What may be written to comes last, as the later one counts.
 		for _, access in ipairs({ "read", "write" }) do
-			for _, place in ipairs(wanted) do
+			for _, place in ipairs(handed) do
 				if place.access == access and bound[place.root_path] ~= access then
 					add(access == "read" and "--ro-bind" or "--bind", place.root_path, place.root_path)
 					bound[place.root_path] = access
@@ -263,7 +263,7 @@ return function(opts)
 		end
 		local wall, limits, start, arguments = opts.shut_in, how.resource_limits, self.path, { self.name }
 		--: is(arguments, List(String))
-		if wall then start, arguments = wall.path, shut(wall, self.path, call, how)
+		if wall then start, arguments = wall.path, shut(wall, self.path, call, how, handed)
 		elseif limits then
 			start, arguments = SHELL, limited(limits)
 			arguments[#arguments + 1] = self.path

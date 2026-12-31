@@ -24,7 +24,7 @@ local PART = 16384
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, chunk = create_deflate(memory).compress_chunk, png_chunk(memory)
+	local pack, chunk = create_deflate(memory).deflate_chunk, png_chunk(memory)
 
 	local function four(value)
 		--: is(value, Number)

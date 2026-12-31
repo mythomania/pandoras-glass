@@ -24,7 +24,7 @@ local function said_all(all)
 	--: is(all, List(property.Property))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(all) do out[i] = property_kind.format_value(one) end
+	for i, one in ipairs(all) do out[i] = property_kind.display_text_from_property(one) end
 	return table.concat(out, ", ")
 end
 M.said_all = said_all
@@ -37,8 +37,8 @@ function M.value_param(kind, name, recent)
 	elseif kind.discriminator == "yes or no" and not kind.is_list then choices = { { value = "yes", label = "Yes" }, { value = "no", label = "No" } }
 	else
 		for _, one in ipairs(recent) do
-			local text = property_kind.text_from_property(one)
-			if one.name == name and not has[text] and property_kind.properties_from_input(kind, name, text) then choices[#choices + 1], has[text] = { value = text, label = property_kind.format_value(one) }, true end
+			local text = property_kind.stored_text_from_property(one)
+			if one.name == name and not has[text] and property_kind.properties_from_input(kind, name, text) then choices[#choices + 1], has[text] = { value = text, label = property_kind.display_text_from_property(one) }, true end
 		end
 	end
 	local label = property_kind.get_label(kind) .. (kind.discriminator == "date" and ", e.g. 2026-12-27" or "") .. (kind.is_list and ", with commas between them" or "")

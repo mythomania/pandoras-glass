@@ -1,4 +1,4 @@
-// What belongs to a thing, without keeping the thing. In a page this stands for lua/web/weak_map.lua.
+// A map that doesn't keep its keys alive. In a page, this replaces lua/web/weak_map.lua.
 /**
  * @template {object} K
  * @template V

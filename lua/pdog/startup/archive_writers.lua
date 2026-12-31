@@ -6,5 +6,5 @@ local packings = require("files.archive_writer")
 
 return function(sys)
 	--: is(sys, abilities.Computer)
-	return packings({ dependencies = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time, memory = sys.memory }, libarchive = sys.libarchive })
+	return packings({ dependencies = { now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }, libarchive = sys.libarchive })
 end

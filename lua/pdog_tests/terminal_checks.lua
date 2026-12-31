@@ -113,7 +113,7 @@ function CHECKS.keeps_what_scrolled_away(world, impl, eq)
 	local own = run(world, impl, [[seq 1 200; printf 'a line that is longer than the forty columns of it, at last\n'; seq 1 12; echo over; read x]])
 	screen_with(world, own, "over")
 	local history = own.history
-	local lines = world.value(function(told) return results.list_all(history.list_lines, told) end)
+	local lines = world.value(function(told) return results.list_all_ignoring_data_losses(history.list_lines, told) end)
 	local texts, at = {}, nil
 	for i, line in ipairs(lines) do texts[i] = using.text_from_row(line) end
 	-- The newest first, and a line is whole again.
@@ -121,11 +121,11 @@ function CHECKS.keeps_what_scrolled_away(world, impl, eq)
 	eq(texts[at], "a line that is longer than the forty columns of it, at last")
 	eq(texts[at + 1], "200")
 	eq(texts[at + 200], "1")
-	local found = world.value(function(told) return results.list_all(function(own_told) return using.find_in_history(own, "77", own_told) end, told) end)
+	local found = world.value(function(told) return results.list_all_ignoring_data_losses(function(own_told) return using.find_in_history(own, "77", own_told) end, told) end)
 	eq(#found, 2)
 	eq(using.text_from_row(found[1]), "177")
 	world.value(history.forget)
-	eq(#world.value(function(told) return results.list_all(history.list_lines, told) end), 0)
+	eq(#world.value(function(told) return results.list_all_ignoring_data_losses(history.list_lines, told) end), 0)
 end
 
 function CHECKS.changes_its_size(world, impl, eq)

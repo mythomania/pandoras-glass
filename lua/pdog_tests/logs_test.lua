@@ -51,12 +51,12 @@ end
 
 local NAMES = { "one", "two", "three" }
 local function make(world, own, count)
-	local entries, last = {}, math.floor(world.tools.unix_time()) - 5000
+	local entries, last = {}, math.floor(world.tools.now_unix_seconds()) - 5000
 	for i = 1, count do entries[i] = { at = last - (count - i) * 7, name = NAMES[i % 3 + 1], process = 100 + i, priority = i % 8, text = "Entry " .. i .. (i % 50 == 0 and " Has It \\E [all] 100%" or "") } end
 	own.write(entries)
 	return entries
 end
-local function find(world, own, conditions) return world.value(function(told) return results.list_all(function(part) return own.log.find_entries(conditions, part) end, told) end) end
+local function find(world, own, conditions) return world.value(function(told) return results.list_all_ignoring_data_losses(function(part) return own.log.find_entries(conditions, part) end, told) end) end
 local function of_program(name) return { discriminator = "text is", name = "program_name", text = name } end
 local function has(text) return { discriminator = "text has", name = property.names.text, text = text } end
 local function newest_first(entries, fits)
@@ -101,7 +101,7 @@ function CHECKS.following_a_log(world, own, eq)
 	local heard = {}
 	local running = own.log.follow({ on_started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, on_event = function(one) heard[#heard + 1] = one.text end, on_interrupted = function(why) heard[#heard + 1] = "interrupted " .. why end })
 	world.run(function() return heard[1] end)
-	local now = math.floor(world.tools.unix_time())
+	local now = math.floor(world.tools.now_unix_seconds())
 	local function entry(text) return { at = now, name = "one", process = 5, priority = 3, text = text } end
 	own.write({ entry("the first") })
 	world.run(function() return #heard >= 2 end)
@@ -167,7 +167,7 @@ tests.a_file_that_becomes_an_older_one = with(function(world)
 	local heard = {}
 	local running = own.log.follow({ on_started = function() heard[#heard + 1] = "started" end, on_event = function(one) heard[#heard + 1] = one.text end, on_interrupted = function(why) heard[#heard + 1] = why end })
 	world.run(function() return heard[1] end)
-	local now = math.floor(world.tools.unix_time())
+	local now = math.floor(world.tools.now_unix_seconds())
 	local function line(text) return plain({ at = now, name = "one", process = 5, text = text }) .. "\n" end
 	-- Written just before it's moved, without a moment between.
 	assert(support.run(60, "sh", "-c", 'printf "%s" "$2" >> "$1/made.log" && mv "$1/made.log" "$1/made.log.1" && printf "%s" "$3" > "$1/made.log"', "sh", own.own.path, line("last"), line("next")))

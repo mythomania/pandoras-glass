@@ -138,7 +138,7 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 		--: is(is_inside, Boolean)
 		--: is(done, Function({ Optional(String) }, {}))
 		--: returns()
-		steps.set_current_operation(results.list_all(at.list, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return fail(listed) end
 			local left = listed.value

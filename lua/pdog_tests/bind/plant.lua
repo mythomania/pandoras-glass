@@ -13,7 +13,7 @@ local SECONDS = 60
 local function copy_to(folder)
 	programs.make_dirs(folder .. "/data/c/kept")
 	for _, name in ipairs({ "bin", "native" }) do assert(files.make_link(root .. "/" .. name, folder .. "/" .. name)) end
-	programs.copy(root .. "/lua", folder .. "/lua")
+	programs.copy_all(root .. "/lua", folder .. "/lua")
 	for _, within in ipairs({ "/data/", "/data/c/" }) do
 		for _, name in ipairs(programs.list_names(root .. within)) do
 			if not files.find_file_type(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
@@ -41,7 +41,7 @@ local function plant(number, victims)
 		end
 		local by_whom, what = said:match("^(%S+) ([^\n]*)")
 		-- A test looks whether each mistake has its place, which this one no longer has. That says nothing about it.
-		programs.write(folder .. "/lua/pdog_tests/bind/mistakes.lua", "")
+		programs.replace_file(folder .. "/lua/pdog_tests/bind/mistakes.lua", "")
 		local by, why
 		local function try(name, words, set)
 			if by then return end
@@ -51,8 +51,8 @@ local function plant(number, victims)
 		local function bind(name, words) try(name, building.bind(words, folder)) end
 		if by_whom ~= "random" then
 			-- What is kept holds for one lua/bind only.
-			try("lua/bind/from_headers/write_bindings.lua", programs.luajit_command({ folder .. "/lua/bind/from_headers/write_bindings.lua" }))
-			try("lua/pdog_tests/bind_test.lua", programs.luajit_command({ folder .. "/lua/pdog_tests/run.lua", "bind" }), { KEEP = "no" })
+			try("lua/bind/from_headers/write_bindings.lua", programs.create_luajit_command({ folder .. "/lua/bind/from_headers/write_bindings.lua" }))
+			try("lua/pdog_tests/bind_test.lua", programs.create_luajit_command({ folder .. "/lua/pdog_tests/run.lua", "bind" }), { KEEP = "no" })
 			bind("cases", { "cases", victims .. "/reuse.so" })
 			bind("words", { "words" })
 			for _, seed in ipairs({ "1", "2", "3", "4" }) do
@@ -61,26 +61,26 @@ local function plant(number, victims)
 				bind("attack with gc", { "attack", victims .. "/reuse.so", seed, "200", "gc" })
 			end
 		end
-		for seed = 1, tonumber(programs.get_environment_variable("COUNT")) or 200 do
+		for seed = 1, tonumber(programs.find_environment_variable("COUNT")) or 200 do
 			if by then break end
 			local text = ("%d"):format(seed)
-			try("random libraries, seed " .. text, programs.luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", "random", text, text, folder }))
+			try("random libraries, seed " .. text, programs.create_luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", "random", text, text, folder }))
 		end
 		print(by and ("ok    %s: %s. Noticed by %s: %s"):format(number, what, by, why) or ("MISSED %s: %s"):format(number, what))
 		return by and 0 or 1
 	end)
 end
 
-programs.main("plant.lua", function()
+programs.run_main_and_exit("plant.lua", function()
 	if arg[1] == "one" then return plant(arg[2], arg[3]) end
 	return programs.with_temporary_folder(function(folder)
-		programs.run_or_fail(programs.luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", "victims", folder }))
+		programs.run_or_fail(programs.create_luajit_command({ root .. "/lua/pdog_tests/bind/one.lua", "victims", folder }))
 		local first, last = tonumber(arg[1]) or 1, tonumber(arg[2]) or tonumber(programs.run_or_fail(building.bind({ "mistakes" }), { output = "text" }))
 		local jobs = {}
 		for number = first, last do
-			jobs[#jobs + 1] = { command = programs.luajit_command({ root .. "/lua/pdog_tests/bind/plant.lua", "one", ("%d"):format(number), folder }), options = { output = "text", stderr = "output" } }
+			jobs[#jobs + 1] = { command = programs.create_luajit_command({ root .. "/lua/pdog_tests/bind/plant.lua", "one", ("%d"):format(number), folder }), options = { output = "text", stderr = "output" } }
 		end
-		local most = tonumber(programs.get_environment_variable("JOBS")) or math.floor((programs.count_processors() + 3) / 4)
+		local most = tonumber(programs.find_environment_variable("JOBS")) or math.floor((programs.count_available_processors() + 3) / 4)
 		return programs.run_all(jobs, most, function(_, _, text) io.stdout:write(text) end) and 0 or 1
 	end)
 end)

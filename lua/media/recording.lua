@@ -229,7 +229,7 @@ function M.record(tools, memory, wanted, impl, told)
 			end
 			next_picture = number + 1
 			look_for_whole_ones()
-			steps.report_progress({ completed_count = time(), total = nil, unit = "seconds" })
+			steps.report_progress({ completed_count = time(), total_count = nil, unit = "seconds" })
 		end
 	end
 	if sounding then
@@ -261,7 +261,7 @@ function M.record(tools, memory, wanted, impl, told)
 				from, next_sample = from + count, next_sample + count
 				look_for_whole_ones()
 			end
-			steps.report_progress({ completed_count = time(), total = nil, unit = "seconds" })
+			steps.report_progress({ completed_count = time(), total_count = nil, unit = "seconds" })
 		end
 	end
 	local running = source.follow(on, function(result)
@@ -280,7 +280,7 @@ function M.list_pieces(folder, told)
 	--: is(folder, folders.Folder)
 	--: is(told, results.ResultCallback(List(files.File)))
 	--: returns(results.Operation)
-	return results.list_all(folder.list, function(listed)
+	return results.list_all_ignoring_data_losses(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		local all, pieces = {}, {}

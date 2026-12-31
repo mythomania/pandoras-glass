@@ -241,7 +241,7 @@ return function(options)
 				local opened = { film = film, list_problems = function(hear)
 					local all = {} --: is(all, List(opening.Problem))
 					for i, line in ipairs(said) do all[i] = { at_seconds = nil, why = line } end
-					return results.deliver_later(tools, hear, results.list_page_result(all, nil))
+					return results.deliver_later(tools, hear, results.success_with_list_page(all, nil))
 				end, close = copy.remove } --: is(opened, opening.OpenedFilm)
 				told(results.success_with_data_losses(opened, losses))
 			end))

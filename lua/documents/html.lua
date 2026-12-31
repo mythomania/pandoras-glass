@@ -678,7 +678,7 @@ function M.writer(tools)
 		--: is(told, results.ResultCallback(results.WithDataLosses(String)))
 		local losses = {}
 		--: is(losses, List(results.DataLoss))
-		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end, 1)
+		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end, 1)
 		return results.deliver_later(tools, told, results.success_with_data_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
 	end }
 end

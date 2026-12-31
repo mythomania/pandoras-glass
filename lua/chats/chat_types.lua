@@ -8,7 +8,7 @@ local own_types = {
 			{ name = "text", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.SentFile"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -18,7 +18,7 @@ local own_types = {
 		functions = {
 			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.NewFile"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -27,7 +27,7 @@ local own_types = {
 			{ name = "text", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Reaction"] = { discriminator = "record",
 		fields = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -37,7 +37,7 @@ local own_types = {
 		functions = {
 			{ name = "take_back", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Message"] = { discriminator = "record",
 		fields = {
 			{ name = "key", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
@@ -54,28 +54,28 @@ local own_types = {
 			{ name = "remove", side_effects = "can repeat", can_destroy_data = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
 			{ name = "react", side_effects = "changes", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "type", name = "chats.chat.Reaction" }, is_optional = true },
 		},
-		key = "key", extended_type_names = {  } },
+		key_field_name = "key", extended_type_names = {  } },
 	["chats.chat.Said"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "said" } },
 			{ name = "message", data_type = { discriminator = "type", name = "chats.chat.Message" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Edited"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "edited" } },
 			{ name = "message", data_type = { discriminator = "type", name = "chats.chat.Message" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Removed"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "removed" } },
 			{ name = "message", data_type = { discriminator = "type", name = "chats.chat.Message" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Reacted"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "reacted" } },
@@ -83,7 +83,7 @@ local own_types = {
 			{ name = "reaction", data_type = { discriminator = "type", name = "chats.chat.Reaction" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.TakenBack"] = { discriminator = "record",
 		fields = {
 			{ name = "discriminator", data_type = { discriminator = "just", text = "reaction taken back" } },
@@ -91,7 +91,7 @@ local own_types = {
 			{ name = "reaction", data_type = { discriminator = "type", name = "chats.chat.Reaction" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Happening"] = { discriminator = "cases", discriminator_field = "discriminator", case_names = { "chats.chat.Said", "chats.chat.Edited", "chats.chat.Removed", "chats.chat.Reacted", "chats.chat.TakenBack" } },
 	["chats.chat.Person"] = { discriminator = "record",
 		fields = {
@@ -100,7 +100,7 @@ local own_types = {
 			{ name = "is_me", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Chat"] = { discriminator = "record",
 		fields = {
 			{ name = "can_have_lines", data_type = { discriminator = "yes or no" } },
@@ -113,7 +113,7 @@ local own_types = {
 			{ name = "list_messages", side_effects = "reads", can_destroy_data = false, response_type = "listed", parameter_type = nil, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "chats.chat.Message" } }, is_optional = true },
 			{ name = "find_one", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "chats.chat.Message" } }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["chats.chat.Several"] = { discriminator = "record",
 		fields = {
 			{ name = "sent", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "chats.chat.Message" } } },
@@ -122,7 +122,7 @@ local own_types = {
 			{ name = "why", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, {  })

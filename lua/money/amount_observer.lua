@@ -6,7 +6,7 @@ local call_observer = require("call_observer")
 --: Watcher = {  }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 
 function kinds.Amount(_)
 	--: is(_, Watcher)
@@ -19,6 +19,6 @@ function texts.Amount(value)
 	return call_observer.format_record("Amount", call_observer.format_field("currency", call_observer.quote_text(value.currency)) .. call_observer.format_field("units", call_observer.text_from_number(value.units)) .. call_observer.format_field("digits", call_observer.text_from_number(value.digits)))
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

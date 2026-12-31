@@ -298,7 +298,7 @@ return function(browser, parts)
 	end
 	-- Of each it has only the address: what the window was like is in `kept`.
 	-- is_passing: those that close to save memory, without the person. is_replaced: those whose changes are in the file that is shown instead now (save_as).
-	local closed = { list = recently_closed.new({ saved_state = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end, is_replaced = {} } --: is(closed, { is_replaced = Set(Own), list = recently_closed.ClosedWindowHistory, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.ReopenClosedAction) }) })
+	local closed = { list = recently_closed.new({ saved_state = field_of(before, "closed"), now_unix_seconds = unix_time }), is_passing = {}, last = function() return nil end, is_replaced = {} } --: is(closed, { is_replaced = Set(Own), list = recently_closed.ClosedWindowHistory, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.ReopenClosedAction) }) })
 	local not_saved = unsaved_texts.new({ storage = browser.localStorage, share = first.name, log = log })
 	-- The fields that somebody has typed in, by their names.
 	local typed_in = {} --: is(typed_in, Map(Own, Map(String, fields.Field)))
@@ -583,7 +583,7 @@ return function(browser, parts)
 		if not last then return nil end
 		return { name = last.name, run = function() reopen(last) end }
 	end
-	local searching = search.new({ closed = closed.list, reopen = reopen, unix_time = unix_time, windows = function()
+	local searching = search.new({ closed = closed.list, reopen = reopen, now_unix_seconds = unix_time, windows = function()
 		local out = {} --: is(out, List(Own))
 		for i, one in ipairs(windows) do out[i] = one.own end
 		return out

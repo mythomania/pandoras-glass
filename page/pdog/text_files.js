@@ -1,4 +1,5 @@
-// What a text file has in it besides its text. In a page this replaces lua/pdog/text_files.lua. Bytes are texts as in web/bytes.js: a byte that isn't UTF-8 is an unpaired surrogate.
+// Reads and writes text files. In a page, this replaces lua/pdog/text_files.lua, which describes the functions. Parameters and results
+// called `bytes` are strings as in page/web/bytes.js, in which a lone surrogate represents a byte that isn't valid UTF-8.
 import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
 import * as encodings_ from "../unicode/encodings.js";
 import { binary_of } from "../unicode/encoding_guess.js";
@@ -11,9 +12,12 @@ export const encodings = encodings_.encoding_list;
 export const label = encodings_.label;
 export const unwritten = encodings_.new;
 
-/** What the first bytes say by a byte order mark, but for UTF-8. */
+/** The byte order marks of other encodings than UTF-8. */
 const MARKS = [["utf-16le", 0xff, 0xfe], ["utf-16be", 0xfe, 0xff]];
-/** For what was cut off: only a byte below 0x30 is always a character of its own. @param {Uint8Array} bytes */
+/**
+ * Removes the end of truncated bytes, after the last byte below 0x30. Only those are never part of a longer character.
+ * @param {Uint8Array} bytes
+ */
 function whole_of(bytes) {
 	const at = bytes.findLastIndex((b) => b < 0x30);
 	return at < 0 ? bytes : bytes.subarray(0, at + 1);
@@ -51,10 +55,13 @@ export function encoded(content, written) {
 		if (!all) return [undefined, letter, content.slice(0, content.indexOf(letter ?? "")).split("\n").length];
 		bytes = text_from_bytes(new Uint8Array(all));
 	}
-	// What was typed next to bytes that mean nothing can mean something together with them.
+	// Invalid bytes and text that was typed next to them can form a valid character together. Then the text can't be written.
 	return [decoded(bytes, written.id)[0] === content ? bytes : undefined, undefined, undefined];
 }
-/** From a place where no character is cut off. @param {string} text */
+/**
+ * Returns a short part for comparing encodings. It starts before the first byte that isn't ASCII, so not inside a character.
+ * @param {string} text
+ */
 export function sample(text) {
 	const BEFORE = 24, SAMPLE = 72, bytes = bytes_from_text(text), shown = (/** @type {Uint8Array} */ some) => text_from_bytes(new Uint8Array(some));
 	if (bytes.subarray(0, 512).includes(0)) return shown(bytes.subarray(0, 2 * SAMPLE));
@@ -78,7 +85,7 @@ export function is_text(bytes) {
  * @param {number} most
  */
 export function whole_letters(begins, most) {
-	// At most three bytes of a character can be there without the last one.
+	// A truncated character has at most three bytes.
 	return bytes_from_text(begins).length < most ? begins : begins.replace(/[\udc80-\udcff]{1,3}$/, "");
 }
 
@@ -109,9 +116,9 @@ export function write(text, form) {
 	return form.mark + (form.ends === "\n" ? text : text.replaceAll("\n", form.ends));
 }
 
-// As in the Lua module: a long file comes in several parts, so that no answer has all of it. A text of the page is one string, whatever it came in.
+// The size of the parts in which a long file is read (bytes), so that no response has all of it. The text is a single string in a page.
 export const PART = 8 * 2 ** 20;
-/** Writing in parts isn't offered to a page (lua/pdog/shared_folder.lua). @param {string} _content */
+/** Always false, because lua/pdog/shared_folder.lua doesn't offer pages to write a file in parts. @param {string} _content */
 export const is_long = (_content) => false;
 
 /** @typedef {{ content: string, form: Form, written: Written, id: string, is_guess: boolean, sample: string }} Read */
@@ -122,7 +129,7 @@ export const is_long = (_content) => false;
 export function reader(to_read) {
 	/** @type {string[]} */
 	const parts = [];
-	// The bytes of a character that goes on in the next part.
+	// The bytes of a character that continues in the next part.
 	let rest = "";
 	/** @type {Read | undefined} */
 	let done;
@@ -132,7 +139,7 @@ export function reader(to_read) {
 		if (!id || is_guess) {
 			const [found, is_only_guess] = recognized(all, to_read.language, undefined);
 			if (!found) return "none";
-			// Nothing better is known by now than what the person has seen so far.
+			// A new guess is no better than the encoding in which the user has seen the text so far, so keep that.
 			if (!is_only_guess || !id) id = found;
 			is_guess = is_only_guess;
 		}
@@ -151,7 +158,7 @@ export function reader(to_read) {
 				rest = "";
 			}
 			if (is_last) return end(parts.join("") + bytes);
-			// Most files that aren't texts show it at once, and needn't be read to the end.
+			// Reject a file that isn't text after its first part, without reading the rest.
 			if (!parts.length && (!to_read.id || to_read.is_guess) && !recognized(bytes, to_read.language, 1)[0]) return "none";
 			rest = /[\udc80-\udcff]{1,3}$/.exec(bytes)?.[0] ?? "";
 			parts.push(bytes.slice(0, bytes.length - rest.length));
@@ -179,8 +186,8 @@ export function writer(content, form, written) {
 	};
 }
 
-// SHA-256 (FIPS 180-4). crypto.subtle only exists where the page came over HTTPS or from localhost, and it can't answer at once.
-/** The first 32 bits of the fractional part. @param {number} x */
+// SHA-256 (FIPS 180-4). crypto.subtle is asynchronous and only exists in secure contexts (HTTPS or localhost).
+/** Returns the first 32 bits of the fractional part, as a signed integer. @param {number} x */
 const fraction = (x) => ((x - Math.floor(x)) * 2 ** 32) | 0;
 const PRIMES = [2];
 for (let n = 3; PRIMES.length < 64; n += 2) if (PRIMES.every((prime) => n % prime)) PRIMES.push(n);
@@ -218,14 +225,17 @@ function sha256(text) {
 /** @type {{ text: string, digest: string } | undefined} */
 let last;
 
-/** @param {string} text */
+/**
+ * Returns the SHA-256 of a text. The Lua module uses another hash, but its is_digest_of also accepts this one.
+ * @param {string} text
+ */
 export function digest(text) {
-	// The same text is asked for again and again.
+	// Cached, because it is often called for the same text.
 	if (last?.text !== text) last = { text, digest: sha256(text) };
 	return last.digest;
 }
 
-/** Of a version of ui/field.js. */
+/** The same for a Version of page/ui/text_field.js, which is a string. */
 export const digest_of = digest;
 /** @param {string} said @param {string} content */
 export const is_of = (said, content) => said === content || said === digest(content);

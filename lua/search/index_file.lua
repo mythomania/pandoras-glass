@@ -106,7 +106,7 @@ function M.open(options)
 	--: is(queries_by_sql, Map(String, sqlite_database.Query))
 	local opened_file = nil
 	--: is(opened_file, Optional(File))
-	local index = property_index.new({ query_from_sql = function(sql)
+	local index = property_index.create_property_index({ query_from_sql = function(sql)
 		local cached_query = queries_by_sql[sql]
 		if cached_query then return cached_query end
 		local new_query = database:query(sql)

@@ -64,7 +64,7 @@ local function remembering(opts, w, h, title, named)
 			named.place = place
 			session.on_placement_changed(place)
 		end
-		like = { id = named.name, on_session_id_received = began, saved_placement = named.place, initial_position = not named.place and session.initial_position or nil, on_placement_changed = moved, on_placement_restored = session.on_placement_restored }
+		like = { desktop_session_id = named.name, on_session_id_received = began, saved_placement = named.place, initial_position = not named.place and session.initial_position or nil, on_placement_changed = moved, on_placement_restored = session.on_placement_restored }
 	end
 	local again = { title = title, width = w, height = h, min_width = opts.min_width, min_height = opts.min_height, compute_initial_size = nil, constrain_size = opts.constrain_size, session = like, should_report_touch_events = opts.should_report_touch_events,
 		is_undecorated_and_transparent = opts.is_undecorated_and_transparent, prefers_floating = opts.prefers_floating }
@@ -364,10 +364,10 @@ function Lasting:request_activation(token)
 	--: returns()
 	if not self.lost_at then self.inner:request_activation(token) end
 end
-function Lasting:maximize(whether)
+function Lasting:set_maximized(whether)
 	--: is(whether, Optional(Boolean))
 	--: returns()
-	self.inner:maximize(whether)
+	self.inner:set_maximized(whether)
 end
 function Lasting:show_window_menu(x, y)
 	--: is(x, Number); is(y, Number)
@@ -386,7 +386,7 @@ return function(system, opts, where)
 	--: is(opts, Options)
 	--: is(where, Optional(Where))
 	local session = opts.session
-	local named = { name = session and session.id, place = session and session.saved_placement }
+	local named = { name = session and session.desktop_session_id, place = session and session.saved_placement }
 	--: is(named, Named)
 	local first = remembering(opts, opts.width, opts.height, opts.title, named)
 	first.compute_initial_size = opts.compute_initial_size

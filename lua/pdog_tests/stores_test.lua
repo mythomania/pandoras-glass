@@ -71,7 +71,7 @@ function IMPLS.any_shop(world)
 end
 
 local function all_of(world, store, words)
-	return world.value(function(told) return require("results").list_all(function(told_part) return store.search(words, told_part) end, told) end)
+	return world.value(function(told) return require("results").list_all_ignoring_data_losses(function(told_part) return store.search(words, told_part) end, told) end)
 end
 
 function CHECKS.searching(world, own)

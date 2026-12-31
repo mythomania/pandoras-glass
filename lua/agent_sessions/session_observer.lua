@@ -61,7 +61,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Text = Optional(Function({ Text }, {})), Thought = Optional(Function({ Thought }, {})), Action = Optional(Function({ Action }, {})), Notice = Optional(Function({ Notice }, {})), Unknown = Optional(Function({ Unknown }, {})), WaitForAnswer = Optional(Function({ WaitForAnswer }, {})), Talk = Optional(Function({ session.Talk }, {})), Session = Optional(Function({ Session }, {})), WayToAllow = Optional(Function({ session.WayToAllow }, {})), Request = Optional(Function({ Request }, {})), Permissions = Optional(Function({ session.Permissions }, {})), SavedSessions = Optional(Function({ session.SavedSessions }, {})), Agent = Optional(Function({ session.Agent }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Text_originals = weak_map() --: is(Text_originals, Map(session.Text, session.Text))
 local Thought_originals = weak_map() --: is(Thought_originals, Map(session.Thought, session.Thought))
 local Action_originals = weak_map() --: is(Action_originals, Map(session.Action, session.Action))
@@ -1215,7 +1215,7 @@ function kinds.Session(watcher)
 				local call = { does = "session.Session.find_usage", on = on(), result = result } --: is(call, Session_find_usage)
 				return call
 			end) or nil,
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "session.Session.follow", on = on(), heard = heard } --: is(call, Session_follow)
 				return call
 			end) or nil,
@@ -1463,7 +1463,7 @@ function kinds.Permissions(watcher)
 		local kept = {} --: is(kept, List(session.Permissions))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			follow_requests = call_observer.observe_subscription(own_follow_requests, kinds.Asking(watcher), watcher.began, function(heard)
+			follow_requests = call_observer.wrap_subscription(own_follow_requests, kinds.Asking(watcher), watcher.began, function(heard)
 				local call = { does = "session.Permissions.follow_requests", on = on(), heard = heard } --: is(call, Permissions_follow_requests)
 				return call
 			end),
@@ -1863,6 +1863,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

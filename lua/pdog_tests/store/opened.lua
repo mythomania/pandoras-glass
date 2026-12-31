@@ -32,7 +32,7 @@ end
 -- What a store wrote to its log.
 M.logged = {}
 local function options(path)
-	return { library = support.sqlite, memory = memory, path = path, random = bytes, clock = clock, now_ms = now_ms, log = function(message) M.logged[#M.logged + 1] = message end }
+	return { library = support.sqlite, memory = memory, path = path, random_bytes = bytes, clock = clock, now_ms = now_ms, log = function(message) M.logged[#M.logged + 1] = message end }
 end
 local function open(path) return assert(stores.open(options(path))) end
 

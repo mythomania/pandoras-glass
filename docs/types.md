@@ -46,6 +46,8 @@ main.lua:3:22: error: parameter 'song' needs a type
   help: write --: is(song, Song)
 ```
 
+In this repository, a function that other files can get also declares all its parameters and results: "Our conventions" below.
+
 ## Annotations
 
 ```lua
@@ -512,7 +514,8 @@ folder can be deleted at any time.
 - **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the parts of those files that it
   used. A hash of all that is the name under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
   simultaneous runs share the entries.
-- **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle.
+- **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle. Functions without declared types aren't
+  such errors: they are kept with the result of their file, and compared with the list of exceptions in each run ("Our conventions").
 - **What is read:** a run always reads and hashes all sources, once. The types of a file are only read when a file that requires it is walked.
 - **Size:** about 60 MB for the whole repository. Entries that are written or used are in `new`. When that exceeds 256 MB it replaces `old`, so there are never
   more than two such generations. An entry begins with its own hash, and a damaged one counts as missing.
@@ -684,10 +687,11 @@ places are new, which of them only a general rule of the style answers, and whic
 ## Our conventions
 
 `conventions` in `lua/pdog/conventions.lua` has what this repository demands of its own declarations. These aren't rules of the type checker, which knows nothing of them, and they hold
-for no other code. `check_names.lua` applies them to all files together. Each convention is a record: what it is about (`type` or `member`), a condition that refuses a declaration,
-what to write instead, and the file with its exceptions. `lua/annotated_lua/conventions.lua` applies any such record, and `lua/annotated_lua/declared.lua` says what is known of a declaration.
+for no other code. Each convention is a record: what it is about (`type`, `member` or `function`), a condition that refuses a declaration,
+what to write instead, and the file with its exceptions. `lua/annotated_lua/conventions.lua` applies any such record. `check_names.lua` applies those about types and members to all files together, and
+`lua/annotated_lua/declared.lua` says what is known of a declaration. `check.lua` applies those about functions, as they need the inferred types.
 
-Two are in force: a type name is declared once, and a member name is declared once.
+Three are in force: a type name is declared once, a member name is declared once, and a function that other files get has declared types.
 
 - A type is the same as another where the code names it: `--: local Rect = shapes.Rect`.
 - A member is the same as that of another type where `extends` says that its type is one of those, directly or over others. The type checker compares the two in files that it checks.
@@ -699,7 +703,24 @@ shows in the diff. After renaming or merging types, this removes what no longer 
     git ls-files -z '*.lua' ':!bin/lua' | bin/pdog start=annotated_lua.run check_names.lua --shorten data/conventions/repeated_members.txt > shorter.txt
 
 `extends` can't express these: the text that tells the cases of a `OneOf` apart (`is = "key"`), a field that is optional in only one of the two types, a field with a narrower
-type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list, and so does a file that gets types for the first time, for the names that it already uses; a type or field that is made up then needs a name of its own. A field can't be named as a type either (`x = Point.x`). `lua/annotated_lua/tests/conventions_test.lua` plants mistakes of each kind.
+type, and one that is a `Method` in one type and a `Function` in the other. New code that needs one of them adds to the list, and so does a file that gets types for the first time, for the names that it already uses, and a rename that gives fields with the same meaning the same name; a type or field that is made up then needs a name of its own. A field can't be named as a type either (`x = Point.x`). `lua/annotated_lua/tests/conventions_test.lua` plants mistakes of each kind, and `undeclared_functions_test.lua` beside it has programs for each way in which other files get a function.
+
+**A function that other files get has declared types** for each parameter and for its results. Otherwise, a mistake in its body becomes what the others are checked against:
+
+    lua/a.lua:2:10: error: other files get 'P.take', but its results have no declared type: add --: returns(...)
+
+- Other files get what the type of the returned value leads to: the returned function, a function in the returned table or in a table in that, and the methods and fields of each class of which they get an
+  instance, also as a result, in a declared type or as the argument of a callback. `lua/annotated_lua/undeclared_functions.lua` follows these types, so it doesn't matter how the function got there.
+- A signature at the top of the function declares its types, and so does the type that its place has: `is(name, Finder)`, or a declared type of the table or field that it is put into. `returns()` says that it
+  returns nothing. A function that is written as an argument needs nothing.
+- `extends(Queue, Sized)` doesn't declare the methods of `Queue`: they are compared with those of `Sized`, but others see what was inferred.
+- What is in results that aren't declared isn't reported by itself, except for classes: once the results are declared, it is compared with their type.
+- It holds for files that are checked for types and that no program of ours made.
+
+`data/conventions/undeclared_functions.txt` lists the functions that broke this when it began, as `file: name name`, where `return` is a returned function without a name. An entry covers all that a function lacks, and
+all functions of that name in the file. After declaring types, this removes what no longer applies:
+
+    git ls-files -z '*.lua' ':!bin/lua' | bin/pdog start=annotated_lua.run check.lua --shorten data/conventions/undeclared_functions.txt --all > shorter.txt
 
 ## Implementation and tests
 
@@ -736,7 +757,7 @@ fails if a file that it was to check has no result.
 
 `lua/annotated_lua/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `lua/annotated_lua/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
 `bin/pdog start=annotated_lua.run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
-`lua/annotated_lua/all.lua` runs three of them each time: `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
+`lua/annotated_lua/all.lua` runs five of them each time: `conventions_test.lua`, `undeclared_functions_test.lua`, `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
 that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while
 the types are checked. `bin/pdog start=annotated_lua.run tests/plant.lua` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
 

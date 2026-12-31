@@ -17,7 +17,7 @@ local times = require("services.times")
 local M = {}
 
 --: MailboxOptions = { tools = results.EventLoop, connection = services.Connection, poll_ms = Number }
---: SenderTools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: SenderTools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(SenderTools, results.EventLoop)
 --: SenderOptions = { tools = SenderTools, connection = services.Connection, from = mails.Person }
 --: local Mail = mails.Mail
@@ -198,12 +198,12 @@ function M.mailbox(options)
 						ids[one.ID or ""] = true
 					end
 				end
-				if #found < PART then return told(results.list_page_result(all, nil)) end
+				if #found < PART then return told(results.success_with_list_page(all, nil)) end
 				if #all == 0 then
 					before, newest = ids, last
 					return look(at + PART - 1)
 				end
-				told(results.list_page_result(all, function(more) return list(query, at + PART - 1, ids, last, more) end))
+				told(results.success_with_list_page(all, function(more) return list(query, at + PART - 1, ids, last, more) end))
 			end)
 		end
 		look(from)
@@ -267,7 +267,7 @@ function M.mailbox(options)
 		return list(#query > 0 and table.concat(query, " ") or nil, 0, {}, nil, hear)
 	end, conditions, told) end, follow_new_mails = function(given)
 		--: is(given, results.EventListener(Mail))
-		local steps, is_over, follower = results.create_operation_sequence(), false, results.create_deduplicating_listener(given)
+		local steps, is_over, follower = results.create_operation_sequence(), false, results.create_order_enforcing_listener(given)
 		-- The newest mails that were told, and when the newest of them came; nil: not looked yet.
 		local known, newest = {}, nil
 		--: is(known, Set(String)); is(newest, Optional(Number))
@@ -348,7 +348,7 @@ function M.sender(options)
 		return mailpit.SendMessageParams(options.connection, { body = { From = { Email = from.address, Name = from.name }, To = to, Cc = cc, Bcc = hidden,
 			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = mail.html, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
 			-- It takes all or none, and doesn't tell which Message-ID it has given the mail.
-			local sent = { not_sent_to = {}, reference = nil, sent_at_unix_seconds = options.tools.unix_time() } --: is(sent, mails.SentMail)
+			local sent = { not_sent_to = {}, reference = nil, sent_at_unix_seconds = options.tools.now_unix_seconds() } --: is(sent, mails.SentMail)
 			told(results.success(sent))
 		end))
 	end }

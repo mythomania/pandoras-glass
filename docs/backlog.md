@@ -62,6 +62,7 @@ From December 30. Quotes are the user's, the rest is the assistant's.
 1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
 2. **Holes in the type checking,** as everything else relies on it.
    - A function that other files get has a declared type. What the checker infers from a body, such as `{ stop = Function({}, {}) }`, is "not a type". On December 30, 14 functions returned that where an `Operation` with `cancel` was meant, without an error.
+     The check is built (docs/types.md, "Our conventions"). 1,462 functions broke it on December 31: `data/conventions/undeclared_functions.txt`. They get their types folder by folder, which shortens the list.
      A function that is written where it's handed over is "fully contextually typed" and needs nothing. A separate one has its signature and says what it is, as in `is(title_comes_before, SongOrder)`; that its signature fits isn't enough.
    - Names in files without types are compared with the types they are used on (docs/types.md, "Files without types"). Not yet in the 13 tests that `unchecked_names` in `lua/pdog/conventions.lua` lists as not gone through, and in the checker's own files.
    - The methods of a resource are found by their names as text (`remote_methods.cancel` in `lua/web/resource_server.lua`), so an old one isn't noticed.

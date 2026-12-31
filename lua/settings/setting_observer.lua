@@ -22,7 +22,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Place = Optional(Function({ Place }, {})), Setting = Optional(Function({ setting.Setting }, {})), Settings = Optional(Function({ setting.Settings }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Place_originals = weak_map() --: is(Place_originals, Map(setting.Place, setting.Place))
 local Setting_originals = weak_map() --: is(Setting_originals, Map(setting.Setting, setting.Setting))
 local Settings_originals = weak_map() --: is(Settings_originals, Map(setting.Settings, setting.Settings))
@@ -369,7 +369,7 @@ function kinds.Setting(watcher)
 				local call = { does = "setting.Setting.reset", on = on(), result = result } --: is(call, Setting_reset)
 				return call
 			end),
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
 				local call = { does = "setting.Setting.follow", on = on(), heard = heard } --: is(call, Setting_follow)
 				return call
 			end) or nil,
@@ -503,6 +503,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

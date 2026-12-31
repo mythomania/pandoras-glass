@@ -12,14 +12,14 @@ local own_types = {
 			{ name = "from", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.rendered_texts.Beginning"] = { discriminator = "record",
 		fields = {
 			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.rendered_texts.Rendered"] = { discriminator = "record",
 		fields = {
 			{ name = "html", data_type = { discriminator = "text", sensitivity = "content" } },
@@ -27,7 +27,7 @@ local own_types = {
 			{ name = "next", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.rendered_texts.Block"] = { discriminator = "record",
 		fields = {
 			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -35,7 +35,7 @@ local own_types = {
 			{ name = "number", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.rendered_texts.Picture"] = { discriminator = "record",
 		fields = {
 			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -44,7 +44,7 @@ local own_types = {
 			{ name = "is_once", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.rendered_texts.RenderedTexts"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -54,7 +54,7 @@ local own_types = {
 			{ name = "load_picture", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.rendered_texts.Picture" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = false },
 			{ name = "allow_pictures", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { file_types })

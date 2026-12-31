@@ -58,7 +58,7 @@ return function(tools, bus)
 	local function follow(follower)
 		--: is(follower, results.EventListener(connections.SomethingChanged))
 		--: returns(results.Operation)
-		local steady, has_been, is_running, is_stopped = results.create_deduplicating_listener(follower), false, false, false
+		local steady, has_been, is_running, is_stopped = results.create_order_enforcing_listener(follower), false, false, false
 		local function tell() if is_running then steady.on_event({}) end end
 		local function runs(now)
 			--: is(now, Boolean)

@@ -7,7 +7,7 @@ local root = arg[0]:match("^(.*)lua/pdog_tests/page/[^/]*$") .. "."
 local sandbox = dofile(root .. "/lua/sandbox.lua")
 local library = sandbox.modules(root .. "/lua/")
 library.install()
-local obey, finish = library.load(root .. "/lua/pdog_tests/page/computer.lua")(library.load(arg[1])(), function(...) print(table.concat({ ... }, " ")) end)
+local obey, finish = library.load_file(root .. "/lua/pdog_tests/page/computer.lua")(library.load_file(arg[1])(), function(...) print(table.concat({ ... }, " ")) end)
 for command in io.lines() do
 	obey(command)
 	print(".")

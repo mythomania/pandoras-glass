@@ -25,7 +25,7 @@ function M.new(side, types)
 		else end
 	end
 	return { types = types, find_resource = function(at, told)
-		return side.send_request({ address = at, name = "", side_effects = "reads", argument_json = nil, types_hash = "" }, function(heard)
+		return side.send_request({ address = at, method_name = "", side_effects = "reads", argument_json = nil, types_hash = "" }, function(heard)
 			if heard.discriminator ~= "done" then return told(heard) end
 			local value = heard.value
 			if value == nil then return told(results.failed("Invalid response.")) end
@@ -33,7 +33,7 @@ function M.new(side, types)
 			told({ discriminator = "done", value = { address = type(own) == "string" and own or at, type_name = heard.type_name or "", value = value, sensitivity = "content" } })
 		end)
 	end, call = function(at, name, given, told)
-		return side.send_request({ address = at, name = name, side_effects = reads[name] and not changes[name] and "reads" or "changes", argument_json = given ~= nil and json.serialize_surrogateescape(given) or nil, types_hash = "" }, function(heard)
+		return side.send_request({ address = at, method_name = name, side_effects = reads[name] and not changes[name] and "reads" or "changes", argument_json = given ~= nil and json.serialize_surrogateescape(given) or nil, types_hash = "" }, function(heard)
 			if heard.discriminator ~= "done" then return told(heard) end
 			local value = heard.value
 			local nothing = { discriminator = "null" } --: is(nothing, Json)
@@ -51,7 +51,7 @@ function M.new(side, types)
 			if heard.discriminator == "interrupted" then return end
 			hear(heard.discriminator == "heard" and { discriminator = "heard", value = json.serialize_surrogateescape(heard.value), sensitivity = "content" } or heard)
 		end)
-	end, create_call_address = addresses.create_call_address, create_sibling_address = addresses.create_sibling_address }
+	end, create_read_result_address = addresses.create_read_result_address, create_sibling_address = addresses.create_sibling_address }
 end
 
 return M

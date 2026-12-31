@@ -16,7 +16,7 @@ local call_observer = require("call_observer")
 --: Visitor = { AtStart = Optional(Function({ service.AtStart }, {})), Service = Optional(Function({ service.Service }, {})), Services = Optional(Function({ service.Services }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local AtStart_originals = weak_map() --: is(AtStart_originals, Map(service.AtStart, service.AtStart))
 local Service_originals = weak_map() --: is(Service_originals, Map(service.Service, service.Service))
 local Services_originals = weak_map() --: is(Services_originals, Map(service.Services, service.Services))
@@ -162,7 +162,7 @@ function kinds.Service(watcher)
 				return call
 			end),
 			at_start = call_observer.create_optional_wrapper(kinds.AtStart(watcher)).wrap(value.at_start),
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.ServiceState(watcher), watcher.began, function(heard)
 				local call = { does = "service.Service.follow", on = on(), heard = heard } --: is(call, Service_follow)
 				return call
 			end) or nil,
@@ -293,6 +293,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

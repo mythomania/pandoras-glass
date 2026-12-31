@@ -89,7 +89,7 @@ return function(files)
 	local function place_of(path, directory, stays)
 		--: is(path, String); is(directory, String); is(stays, Optional(staying.PermanentDrives))
 		local mount, there = mount_of(path), mount_of(directory)
-		local place = { is_encrypted = nil, is_removable = nil, needs_password = false, disk = nil } --: is(place, indexed.StorageProperties)
+		local place = { is_encrypted = nil, is_removable = nil, needs_password = false, disk_id = nil } --: is(place, indexed.StorageProperties)
 		if not mount or not there then return place end
 		local own = device_of(mount)
 		if mount.path == there.path or own and own == device_of(there) then
@@ -104,7 +104,7 @@ return function(files)
 			if is_encrypted == nil then place.is_encrypted = nil elseif is_encrypted and not files.is_encrypted(directory) then place.is_encrypted = true end
 		end
 		local disk = own and disk_of(own)
-		place.disk = disk
+		place.disk_id = disk
 		if place.is_removable and (is_always_mounted(mount.path) or disk and stays and stays.is_permanent(disk)) then place.is_removable = false end
 		return place
 	end

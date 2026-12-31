@@ -30,8 +30,8 @@ if arg[1] == "orphan" then
 	process:send_request({ 1 }, "echo", 5000, function(answer) is_there = answer ~= nil end)
 	local one = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 	local idle = socket.socket(one)
-	while not is_there and not process:get_error_message() do idle:recv(1, 100) end
-	io.write(process:get_error_message() or pid, "\n")
+	while not is_there and not process:find_exit_error_message() do idle:recv(1, 100) end
+	io.write(process:find_exit_error_message() or pid, "\n")
 	io.flush()
 	c.kill(c.getpid(), c.SIGKILL)
 end

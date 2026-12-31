@@ -1,22 +1,26 @@
--- Decompression of zlib and gzip data, and CRC-32, without a C library. RFC 1950, 1951, 1952.
+-- Decompresses zlib and gzip data and calculates CRC-32 checksums, without a C library. RFC 1950, RFC 1951 and RFC 1952.
 --
---   inflate(memory) -> { decoder, crc32, decompress }. memory: bind.memory
---   decoder() -> d: d:push(data, emit) -> true, or nil and why: calls emit(chunk) for each decoded chunk;
---     d:finish() -> true, or nil and why when the data ended early. Gzip members may follow each other.
---   decompress(data) -> the whole of it decoded, or nil and why
---   crc32(crc, data) -> crc (0 to start) continued over data
+-- inflate(memory) -> { decoder, decompress, crc32 }. memory: bind.memory
+-- decoder(): Returns a decoder for data that arrives in chunks. It detects the format. Several gzip members can follow each other.
+--   push(data, emit): Decodes the next chunk and calls emit(chunk) with the results. Returns true, or nil and an error message.
+--   finish(): Has to be called after the last chunk. Returns true, or nil and an error message if the data is incomplete.
+-- decompress(data, max_size): Returns the decoded data, or nil and an error message. More than max_size decoded bytes are an error.
+-- crc32(crc, data): Returns the checksum of data. To calculate it in parts, pass the checksum of the previous part, otherwise 0.
 local bit = require("bit")
 local memories = require("bind.memory")
 
 --: local Bytes = memories.Bytes
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
 
--- How far back a match can reach, how much is decoded before it is emitted, and the longest match.
+-- The maximum distance of a match, how much is decoded before it is emitted, and the maximum length of a match.
 local WINDOW_SIZE, CHUNK_SIZE, MAX_MATCH_LENGTH = 32768, 65536, 258
--- The order in which a block gives the lengths of the codes for code lengths.
+-- How much input decompress decodes before it checks the size again. A byte of input can become 1,032 bytes.
+local INPUT_CHUNK_SIZE = 4096
+-- The order in which a block stores the lengths of the codes for code lengths.
 local CODE_LENGTH_ORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
 -- Flags in the header of a gzip member.
 local HAS_CRC, HAS_EXTRA, HAS_NAME, HAS_COMMENT = 2, 4, 8, 16
+-- The result of a step that has succeeded.
 local CONTINUE = ""
 
 return function(memory)
@@ -24,7 +28,7 @@ return function(memory)
 	local new_bytes, new_shorts, new_integers = memory.Bytes, memory.UInt16s, memory.Int32s
 	local inflate = {}
 
-	-- The base and the number of extra bits for each symbol of a length and of a distance.
+	-- The lowest value and the number of extra bits, by symbol for a length (from 257) and symbol for a distance.
 	local length_base, length_extra, distance_base, distance_extra = new_shorts(32), new_bytes(32), new_shorts(32), new_bytes(32)
 	do
 		local base = 3
@@ -63,8 +67,9 @@ return function(memory)
 		return bit.bnot(value) % 2 ^ 32
 	end
 
-	-- Fills codes, a table by the next `width` bits of the input: symbol * 16 + length of its code, or 0 for no symbol.
-	-- lengths: of the code of each symbol, count of them from `from`. Returns width, or nil if they are no code.
+	-- Fills code_table for symbol_count symbols, whose code lengths start at start_index in code_lengths. By the next `width` bits of the
+	-- input, the table has symbol * 16 + length of its code, or 0 if no code matches. Returns `width`, the length of the longest code, or nil
+	-- if the lengths don't form a valid code.
 	local function build_code_table(code_table, code_lengths, start_index, symbol_count)
 		--: is(code_table, memories.UInt16s); is(code_lengths, Bytes); is(start_index, Number); is(symbol_count, Number)
 		--: returns(Optional(Number))
@@ -93,7 +98,7 @@ return function(memory)
 				width = length
 			end
 		end
-		-- An incomplete one is allowed if it has a single symbol, or none.
+		-- An incomplete code is only valid if it has no symbols, or a single one with a length of 1.
 		if unused_code_count > 0 and (used_symbol_count > 1 or width > 1) then
 			return nil
 		end
@@ -126,22 +131,28 @@ return function(memory)
 		fixed_lengths:set(symbol, 5)
 	end
 
-	-- input, at: what was given, and the next byte of it. hold, bits: bits that were taken from it and not used yet, fewer
-	-- than 8 between steps, so that whole bytes start at `at`.
-	-- out, filled, sent: the last decoded bytes, how many they are, and how many of them were emitted. total: of all.
-	-- step: what comes next: "header", "block", "stored", "codes", "trailer". is_gzip, sum, sum_high: what is checked.
-	-- lengths: of codes. literals, distances: codes, with their widths. stored: bytes left of a stored block
+	-- Fields of a decoder:
+	--   input, input_position: The input that was received, and the position of its next byte.
+	--   bit_buffer, bit_count: Bits that were taken from the input but not used yet. Between steps they are fewer than 8, so whole bytes start
+	--     at input_position.
+	--   output, output_size: The last decoded bytes. emitted_size of them were passed to emit.
+	--   total_size: How many bytes of the current member were emitted, modulo 2^32.
+	--   step: What to decode next: "header", "block", "stored", "codes" or "trailer".
+	--   checksum, checksum_high: The CRC-32 of a gzip member, or the two sums of the Adler-32 of zlib data.
+	--   literal_codes, distance_codes: Tables of build_code_table, with their widths.
+	--   remaining_stored_bytes: Of the current stored block.
+	--   is_finished: Whether the input can end here.
 	local Decoder = {}
 	Decoder.__index = Decoder
 
-	function inflate.decoder()
+	function inflate.create_decoder()
 		return setmetatable({ input = "", input_position = 1, bit_buffer = 0, bit_count = 0, output = new_bytes(CHUNK_SIZE + WINDOW_SIZE + MAX_MATCH_LENGTH), output_size = 0,
 			emitted_size = 0, total_size = 0, step = "header", is_gzip = false, is_last_block = false, checksum = 0, checksum_high = 0, remaining_stored_bytes = 0,
 			code_lengths = new_bytes(320), literal_codes = new_shorts(32768), distance_codes = new_shorts(32768),
 			literal_code_width = 0, distance_code_width = 0, is_finished = false, error_message = "" }, Decoder)
 	end
 
-	-- The next count bits, at most 16, or nil if the input ends before.
+	-- Returns the next bits of the input, at most 16, or nil if the input ends before.
 	function Decoder:read_bits(count)
 		--: is(count, Number)
 		--: returns(Optional(Number))
@@ -160,7 +171,7 @@ return function(memory)
 		return band(bit_buffer, lshift(1, count) - 1)
 	end
 
-	-- Emits what is decoded, and keeps what a match can reach.
+	-- Emits the decoded bytes that weren't emitted yet, and keeps only as many as a match can refer to.
 	function Decoder:flush(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns()
@@ -177,7 +188,7 @@ return function(memory)
 				local low_sum, high_sum = self.checksum, self.checksum_high
 				local index = self.emitted_size
 				while index < self.output_size do
-					-- As many as can't exceed 2^53.
+					-- Reduced often enough that the sums stay below 2^53.
 					local end_index = math.min(index + 65536, self.output_size)
 					for output_index = index, end_index - 1 do
 						low_sum = low_sum + output:get(output_index)
@@ -197,8 +208,8 @@ return function(memory)
 		self.emitted_size = self.output_size
 	end
 
-	-- What each step does. NEXT: go on with the next; nil: more input is needed, and it starts again; or why it failed.
-
+	-- The functions for the steps. They return CONTINUE, an error message, or nil if more input is needed. With more input, "stored" and
+	-- "codes" continue where they stopped, and the other steps are repeated from their start.
 	function Decoder:read_header()
 		local start_position = self.input_position
 		local first_byte, second_byte = self:read_bits(8), self:read_bits(8)
@@ -223,7 +234,7 @@ return function(memory)
 		elseif flags >= 32 then
 			return "unknown header flags set"
 		end
-		-- The time, and two bytes about the program and the system. All whole bytes, so `bits` is 0.
+		-- Skips the modification time and two bytes about the compression and the operating system. bit_count is 0 here.
 		local position = self.input_position + 6
 		if band(flags, HAS_EXTRA) ~= 0 then
 			local low_byte, high_byte = self.input:byte(position, position + 1)
@@ -303,7 +314,7 @@ return function(memory)
 		end
 		local index, previous_length = 0, 0
 		while index < literal_count + distance_count do
-			-- The code can be shorter than what is left.
+			-- Near the end of the input there can be fewer than `width` bits, but still a complete code.
 			local bit_buffer, bit_count = self.bit_buffer, self.bit_count
 			while bit_count < width do
 				local byte = self.input:byte(self.input_position)
@@ -399,7 +410,7 @@ return function(memory)
 				self:flush(emit)
 				output_size = self.output_size
 			end
-			-- Where to start again, if the input ends inside of this symbol.
+			-- If the input ends within this symbol, decoding continues here.
 			local saved_position, saved_bit_buffer, saved_bit_count = input_position, bit_buffer, bit_count
 			while bit_count <= 24 and input_position <= input_size do
 				bit_buffer = bor(bit_buffer, lshift(input:byte(input_position) or 0, bit_count))
@@ -480,7 +491,7 @@ return function(memory)
 		return CONTINUE
 	end
 
-	-- Four bytes, the lowest first, or the highest.
+	-- Returns the next four bytes as a number, or nil if the input ends before.
 	function Decoder:read_uint32(is_big_endian)
 		--: is(is_big_endian, Boolean)
 		--: returns(Optional(Number))
@@ -562,21 +573,26 @@ return function(memory)
 		return true
 	end
 
-	function inflate.decompress(data)
-		--: is(data, String)
-		local decoder = inflate.decoder()
-		local parts = {}
+	function inflate.decompress(data, max_size)
+		--: is(data, String); is(max_size, Number)
+		--: returns(Optional(String), Optional(String))
+		local decoder = inflate.create_decoder()
+		local parts, size = {}, 0
 		--: is(parts, List(String))
-		local is_ok, error_message = decoder:push(data, function(chunk)
-			parts[#parts + 1] = chunk
-		end)
-		if is_ok then
-			is_ok, error_message = decoder:finish()
+		local function add(chunk)
+			--: is(chunk, String)
+			size = size + #chunk
+			if size <= max_size then parts[#parts + 1] = chunk end
 		end
-		if not is_ok then
-			return nil, error_message
+		for start_index = 1, #data, INPUT_CHUNK_SIZE do
+			local is_ok, error_message = decoder:push(data:sub(start_index, start_index + INPUT_CHUNK_SIZE - 1), add)
+			if not is_ok then return nil, error_message end
+			if size > max_size then return nil, "decompressed data is larger than " .. max_size .. " bytes" end
 		end
-		return table.concat(parts)
+		local is_complete, error_message = decoder:finish()
+		if not is_complete then return nil, error_message end
+		if size > max_size then return nil, "decompressed data is larger than " .. max_size .. " bytes" end
+		return table.concat(parts), nil
 	end
 
 	return inflate

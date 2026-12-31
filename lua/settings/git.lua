@@ -190,7 +190,7 @@ return function(options)
 						if name:find("^%a[%w.-]*%.[%w-]+$") then add(name) end
 					end
 					for _, one in ipairs(all) do add(one.name) end
-					told_(results.list_page_result(names, nil))
+					told_(results.success_with_list_page(names, nil))
 				end)
 			end)
 		end, told)

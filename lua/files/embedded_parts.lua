@@ -49,7 +49,7 @@ return function(options)
 				local function list(list_told)
 					--: is(list_told, results.ResultCallback(results.ListPage(files.File)))
 					--: returns(Running)
-					return results.deliver_later(tools, list_told, results.list_page_result(all, nil))
+					return results.deliver_later(tools, list_told, results.success_with_list_page(all, nil))
 				end
 				local collection = { find_items = function(conditions, find_told) return collections.filter(list, conditions, find_told) end, list_property_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
 				local loses = {}

@@ -16,10 +16,10 @@
 --
 -- The entries of a file:
 --   what it requires and uses, by its path and its source: { modules, uses }
---   its result, by the same and the units that it depends on: { identity, known_files as a list }. Its types
+--   its result, by the same and the units that it depends on: { identity, known_files as a list, undeclared_functions }. Its types
 --     { list, places, files, unit_keys, firsts, root } and its units, each with the hash of its stream and its edges,
 --     are beside it. They are only read when a file that requires it is walked, or when one that it requires has changed
---   a way to its result, by the same and the identities of all that it requires: { identity, known_files, where }.
+--   a way to its result, by the same and the identities of all that it requires: { identity, known_files, undeclared_functions, where }.
 --     When nothing has changed, this is all that is read
 -- The identity of a file stands for all that others can depend on: its units and all units that those lead to.
 return function(cache, resolve, results, renew)
@@ -190,7 +190,7 @@ return function(cache, resolve, results, renew)
 	function kept.find(key, requires, uses)
 		local way = way_of(key, requires)
 		local found = cache.get(way)
-		local at = found and found[3]
+		local at = found and found[4]
 		if not found then
 			at = place_of(key, requires, uses)
 			found = cache.get(at)
@@ -198,14 +198,14 @@ return function(cache, resolve, results, renew)
 		local types_at, units_at = cache.key("types", at), cache.key("units", at)
 		if not found or not cache.has(types_at) or not cache.has(units_at) then
 			return nil
-		elseif not found[3] then
-			cache.put(way, { found[1], found[2], at })
+		elseif not found[4] then
+			cache.put(way, { found[1], found[2], found[3], at })
 		end
 		local known_files = {}
 		for _, other in ipairs(found[2]) do
 			known_files[other] = true
 		end
-		return { is_checked = true, identity = found[1], known_files = known_files, types_at = types_at, units_at = units_at, at = at }
+		return { is_checked = true, identity = found[1], known_files = known_files, undeclared_functions = found[3], types_at = types_at, units_at = units_at, at = at }
 	end
 
 	function kept.types(result)
@@ -243,8 +243,9 @@ return function(cache, resolve, results, renew)
 			cache.put(cache.key("types", at), { cache.encode(packed.list), cache.encode(packed.places), packed.files,
 				packed.unit_keys, packed.firsts, packed.root })
 			cache.put(cache.key("units", at), cache.encode(list))
-			cache.put(at, { result.identity, known })
-			cache.put(way_of(keep.key, keep.requires), { result.identity, known, at })
+			local undeclared_functions = result.undeclared_functions or {}
+			cache.put(at, { result.identity, known, undeclared_functions })
+			cache.put(way_of(keep.key, keep.requires), { result.identity, known, undeclared_functions, at })
 			cache.put(keep.key, { keep.modules, keep.uses })
 			result.at = at
 		end

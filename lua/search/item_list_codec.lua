@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "e12d6dd9"
+local TYPES_HASH = "221860fc"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Row_by_registered_object = weak_maps.create() --: is(Row_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, item_list.Row))
@@ -61,13 +61,13 @@ function M.ListChanges(endpoint)
 		--: is(value, item_list.ListChanges)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("rows", codec.list(M.Row(endpoint), endpoint).write(value.rows, path .. "/rows")), codec.serialize_field("deleted_keys", codec.list(codec.text, endpoint).write(value.deleted_keys, path .. "/deleted_keys")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("deleted_keys", codec.list(codec.text, endpoint).write(value.deleted_keys, path .. "/deleted_keys")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(item_list.ListChanges)
 		local fields = json_validation.expect_fields(value)
-		return { rows = codec.list(M.Row(endpoint), endpoint).read(fields.rows), deleted_keys = codec.list(codec.text, endpoint).read(fields.deleted_keys) }
+		return { changed_rows = codec.list(M.Row(endpoint), endpoint).read(fields.changed_rows), deleted_keys = codec.list(codec.text, endpoint).read(fields.deleted_keys) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))
@@ -87,13 +87,13 @@ function M.Listing(endpoint)
 		if address then return codec.serialize_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_function = value.list
-		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
+		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_row_by_key", call = function(_, result_path, callback)
 			return codec.serve_call(list_function, codec.list_page(M.Row(endpoint), endpoint), result_path, callback)
 		end }
-		local find_one_function = value.find_one
-		remote_methods["find_one"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+		local find_row_by_key_function = value.find_row_by_key
+		remote_methods["find_row_by_key"] = { side_effects = "reads", call = function(json_value, result_path, callback)
 			local argument = codec.text.read(json_value)
-			return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Row(endpoint)), result_path, callback)
+			return codec.serve_call(function(on_result) return find_row_by_key_function(argument, on_result) end, codec.optional(M.Row(endpoint)), result_path, callback)
 		end }
 		local subscribe_to_changes_function = value.subscribe_to_changes
 		if subscribe_to_changes_function then
@@ -115,7 +115,7 @@ function M.Listing(endpoint)
 		local method_names = codec.read_method_names(fields.can)
 		local remote_object = {
 			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list_page(M.Row(endpoint), endpoint), callback) end,
-			find_one = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_one", "reads", codec.text.write(argument, ""), codec.optional(M.Row(endpoint)), callback) end,
+			find_row_by_key = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_row_by_key", "reads", codec.text.write(argument, ""), codec.optional(M.Row(endpoint)), callback) end,
 			subscribe_to_changes = method_names["subscribe_to_changes"] and endpoint.subscribe_to_events and function(listener) return codec.subscribe_to_remote_events(endpoint, address, "subscribe_to_changes", M.ListChanges(endpoint), listener) end or nil,
 		} --: is(remote_object, item_list.Listing)
 		Listing_addresses.set(remote_object, address)

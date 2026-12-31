@@ -42,7 +42,7 @@ local M = {}
 --: LibraryEntry = { key = results.Key(String), metadata = GameMetadata, installed_game = Optional(Game), install = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), uninstall = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), saves_folder = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Mod)) }, { Operation }))), language = Optional(Language), launch_options = List(LaunchOption) }
 -- list_games(callback): Lists the games in no particular order. The data losses are games and folders that couldn't be read.
 -- find_game(key, callback): Calls back with the current entry, or nil if the library has no game with this key.
---: Library = { name = String, list_games = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(LibraryEntry))) }, { Operation })), find_game = results.ReadOnly(Function({ String, results.ResultCallback(Optional(LibraryEntry)) }, { Operation })) }
+--: Library = { name = String, list_games = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(LibraryEntry))) }, { Operation })), find_game = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(LibraryEntry)) }, { Operation })) }
 
 -- Returns metadata in which only the title is known.
 function M.create_metadata(title)
@@ -70,7 +70,7 @@ local function create_page_lister(library)
 	--: returns(Function({ results.ResultCallback(results.ListPage(LibraryEntry)) }, { results.Operation }))
 	return function(callback)
 		--: is(callback, results.ResultCallback(results.ListPage(LibraryEntry)))
-		return library.list_games(function(result) if result.discriminator == "done" then callback(results.list_page_result(result.value.value, nil, result.value.data_losses)) else callback(result) end end)
+		return library.list_games(function(result) if result.discriminator == "done" then callback(results.success_with_list_page(result.value.value, nil, result.value.data_losses)) else callback(result) end end)
 	end
 end
 local function properties_from_entry(entry)
@@ -90,7 +90,7 @@ end
 function M.create_index_source(event_loop, library)
 	--: is(event_loop, results.EventLoop); is(library, Library)
 	--: returns(index_source.IndexSource(LibraryEntry))
-	return index_source.create_source_from_list({ event_loop = event_loop, list_all_items = create_page_lister(library), get_key = function(entry) return entry.key end, find_one = library.find_game, properties_from_item = properties_from_entry, subscribe_to_item_changes = nil, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS })
+	return index_source.create_index_source_from_list({ event_loop = event_loop, list_all_items = create_page_lister(library), get_key = function(entry) return entry.key end, find_item_by_key = library.find_game, properties_from_item = properties_from_entry, subscribe_to_item_changes = nil, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 return M

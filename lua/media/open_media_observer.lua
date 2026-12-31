@@ -35,7 +35,7 @@ local playing_observer = require("media.playing_observer")
 --: Visitor = { OpenedPicture = Optional(Function({ OpenedPicture }, {})), PictureOpener = Optional(Function({ open_media.PictureOpener }, {})), OpenedFilm = Optional(Function({ OpenedFilm }, {})), FilmOpener = Optional(Function({ open_media.FilmOpener }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})), Player = Optional(Function({ playing.Player }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local OpenedPicture_originals = weak_map() --: is(OpenedPicture_originals, Map(open_media.OpenedPicture, open_media.OpenedPicture))
 local PictureOpener_originals = weak_map() --: is(PictureOpener_originals, Map(open_media.PictureOpener, open_media.PictureOpener))
 local OpenedFilm_originals = weak_map() --: is(OpenedFilm_originals, Map(open_media.OpenedFilm, open_media.OpenedFilm))
@@ -253,7 +253,7 @@ function kinds.PictureOpener(watcher)
 		local wrapped = {
 			open = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.OpenedPicture(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedPicture(watcher)), watcher.began, function(result)
 				local call = { does = "open_media.PictureOpener.open", on = on(), given = given_noted, result = result } --: is(call, PictureOpener_open)
 				return call
 			end)(told)
@@ -367,7 +367,7 @@ function kinds.FilmOpener(watcher)
 		local wrapped = {
 			open = function(given, told)
 			local given_noted = kind_file_File(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.OpenedFilm(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_open(kind_file_File(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.OpenedFilm(watcher)), watcher.began, function(result)
 				local call = { does = "open_media.FilmOpener.open", on = on(), given = given_noted, result = result } --: is(call, FilmOpener_open)
 				return call
 			end)(told)
@@ -578,7 +578,7 @@ function M.to_text(call)
 	elseif call.does == "open_media.OpenedPicture.close" then
 		return texts.OpenedPicture(call.on) .. ": close" .. "()"
 	elseif call.does == "open_media.PictureOpener.open" then
-		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.OpenedPicture))(call.result)
+		return texts.PictureOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedPicture))(call.result)
 	elseif call.does == "open_media.OpenedFilm.list_problems" then
 		return texts.OpenedFilm(call.on) .. ": list_problems(part " .. call.part .. ")" .. call_observer.create_result_formatter(call_observer.create_list_page_formatter(texts.Problem))(call.result)
 	elseif call.does == "open_media.OpenedFilm.start_player" then
@@ -586,10 +586,10 @@ function M.to_text(call)
 	elseif call.does == "open_media.OpenedFilm.close" then
 		return texts.OpenedFilm(call.on) .. ": close" .. "()"
 	else
-		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.OpenedFilm))(call.result)
+		return texts.FilmOpener(call.on) .. ": open(" .. file_observer.texts.File(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.OpenedFilm))(call.result)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

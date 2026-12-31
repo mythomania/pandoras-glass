@@ -20,7 +20,7 @@ local function open_shared_text_file(folder, name)
 		--: is(on_error, Function({ results.ErrorResult }, {}))
 		--: is(continuation, Function({ Optional(folders.FileEntry), String }, {}))
 		--: returns()
-		operation_sequence.set_current_operation(folder.find_one(name, function(entry_result)
+		operation_sequence.set_current_operation(folder.find_entry_by_name(name, function(entry_result)
 			if entry_result.discriminator ~= "done" then return on_error(entry_result) end
 			local entry = entry_result.value
 			if not entry then return continuation(nil, "") end

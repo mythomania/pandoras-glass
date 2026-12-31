@@ -22,7 +22,7 @@ local NEXT_MS, ASK_MS, GIVE_UP_MS = 250, 2000, 30000
 local ANSWER = 65536
 local DNS_PORT = 53
 
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }) }
 --: extends(connections.Connection, streams.Stream)
 --: Allowed = Optional(Function({ String }, { Boolean }))
 
@@ -90,7 +90,7 @@ return function(opts)
 			if not fd then return end
 			local one = connection(fd)
 			open_ones[#open_ones + 1] = one
-			local first, second = opts.random(2):byte(1, 2)
+			local first, second = opts.random_bytes(2):byte(1, 2)
 			local id = (first or 0) * 256 + (second or 0)
 			local question = dns.create_query(id, host, is_six)
 			local got = ""

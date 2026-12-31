@@ -155,7 +155,7 @@ function M.files(folder)
 			--: is(inside, folders.Folder); is(rest, String)
 			--: returns()
 			local name, more = rest:match("^([^/]*)/?(.*)$")
-			steps.set_current_operation(inside.find_one(name or "", function(found)
+			steps.set_current_operation(inside.find_entry_by_name(name or "", function(found)
 				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
 				if not entry then return told(gone("the file")) end

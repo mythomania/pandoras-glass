@@ -443,7 +443,7 @@ function View:offered()
 	local ready = selected(self)
 	if ready then return selections.create_text_source(ready) end
 	local first, last = from, to
-	return { types = selections.create_text_source("").types, types_to_store = nil, on_offer_ended = nil, write = function(_, give)
+	return { types = selections.create_text_source("").types, types_to_store = nil, on_offer_ended = nil, provide_data = function(_, give)
 		local out = {} --: is(out, List(String))
 		local function next_page(page)
 			--: is(page, Number)

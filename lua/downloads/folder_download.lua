@@ -192,7 +192,7 @@ function M.open(options, told)
 					end)
 					next_()
 				end
-				results.list_all(options.folder.list, function(listed)
+				results.list_all_ignoring_data_losses(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.discriminator ~= "done" then return finish(listed, "") end
 					local taken, name, count = {}, record.name, 1
@@ -414,7 +414,7 @@ function M.open(options, told)
 		end } --: is(made, downloads.Downloads)
 		told(results.success(made))
 	end
-	steps.set_current_operation(results.list_all(options.kept.list, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(options.kept.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		local left = listed.value
@@ -427,7 +427,7 @@ function M.open(options, told)
 			if one.discriminator ~= "folder" then return go() end
 			last_number = math.max(last_number, tonumber(one.name) or 0)
 			local sub = one
-			steps.set_current_operation(results.list_all(sub.list, function(inner)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(sub.list, function(inner)
 				--: is(inner, results.Result(List(folders.Entry)))
 				if inner.discriminator ~= "done" then return told(inner) end
 				local pieces, record_file = {}, nil

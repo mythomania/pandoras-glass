@@ -22,7 +22,7 @@ local object_store = require("object_store.store")
 --:   destination_key = String,
 --: }
 -- get_editable_properties(key): Returns the EditableProperties of the item with this key.
--- list_all(callback): Calls back with all items that have properties here.
+-- list_items_with_properties(callback): Calls back with all items that have properties here.
 -- get_properties(key): Returns the current properties of the item.
 -- replace_all_properties(items, change_label, apply_related_change, callback): Gives each item exactly these properties, as one change in
 --   the store. apply_related_change() is called within that change and can make other changes that belong to it.
@@ -34,18 +34,18 @@ local object_store = require("object_store.store")
 -- list_recent_properties(): Returns the last MAX_RECENT_PROPERTIES recorded properties without duplicates, newest first.
 --: EditablePropertyStore = {
 --:   get_editable_properties = Function({ String }, { editable_properties.EditableProperties }),
---:   list_all = Function({ Function({ List(ItemProperties) }, {}) }, {}),
+--:   list_items_with_properties = Function({ Function({ List(ItemProperties) }, {}) }, {}),
 --:   get_properties = Function({ String }, { List(property.Property) }),
 --:   replace_all_properties = Function({ List(ItemProperties), String, Optional(Function({}, {})), results.ResultCallback(NoValue) }, { Operation }),
 --:   move_properties = Function({ List(PropertyMove), String, results.ResultCallback(NoValue) }, { Operation }),
---:   subscribe = Function({ Function({ List(String) }, {}) }, { Function({}, {}) }),
+--:   subscribe_to_changed_items = Function({ Function({ List(String) }, {}) }, { Function({}, {}) }),
 --:   record_recent_property = Function({ property.Property }, {}),
 --:   list_recent_properties = Function({}, { List(property.Property) }),
 --: }
 
 local OBJECT_TYPE, RECENT_OBJECT_NAME = "settable properties", "recently set properties"
 local MAX_RECENT_PROPERTIES = 40
--- The interval at which list_all checks whether the store's search is complete.
+-- The interval at which list_items_with_properties checks whether the store's search is complete.
 local RETRY_MS = 8
 
 local function parse_properties(text)
@@ -110,19 +110,19 @@ return function(options)
 			--: returns(List(property.Property))
 			return get_properties(key)
 		end
-		local editable = { list = function(callback) return results.deliver_later(event_loop, callback, results.success(list_current_properties())) end, set = function(this_property, callback)
+		local editable = { list_properties = function(callback) return results.deliver_later(event_loop, callback, results.success(list_current_properties())) end, set_property = function(this_property, callback)
 			local properties = {} --: is(properties, List(property.Property))
 			for _, current_property in ipairs(list_current_properties()) do if current_property.name ~= this_property.name then properties[#properties + 1] = current_property end end
 			properties[#properties + 1] = this_property
 			return save_properties(key, properties, "Set a property", callback)
-		end, add_another = function(this_property, callback)
+		end, add_another_property = function(this_property, callback)
 			local properties = list_current_properties()
-			for _, current_property in ipairs(properties) do if editable_properties.is_same(current_property, this_property) then return results.deliver_later(event_loop, callback, results.success_without_value) end end
+			for _, current_property in ipairs(properties) do if editable_properties.is_same_property(current_property, this_property) then return results.deliver_later(event_loop, callback, results.success_without_value) end end
 			properties[#properties + 1] = this_property
 			return save_properties(key, properties, "Set a property", callback)
-		end, remove = function(this_property, callback)
+		end, remove_property = function(this_property, callback)
 			local properties, is_present = {}, false --: is(properties, List(property.Property))
-			for _, current_property in ipairs(list_current_properties()) do if editable_properties.is_same(current_property, this_property) then is_present = true else properties[#properties + 1] = current_property end end
+			for _, current_property in ipairs(list_current_properties()) do if editable_properties.is_same_property(current_property, this_property) then is_present = true else properties[#properties + 1] = current_property end end
 			if not is_present then return results.deliver_later(event_loop, callback, results.success_without_value) end
 			return save_properties(key, properties, "Remove a property", callback)
 		end } --: is(editable, editable_properties.EditableProperties)
@@ -135,7 +135,7 @@ return function(options)
 		return parse_properties(recent_object.text("properties"))
 	end
 
-	local property_store = { get_editable_properties = get_editable_properties, list_all = function(callback)
+	local property_store = { get_editable_properties = get_editable_properties, list_items_with_properties = function(callback)
 		local result = store.find_objects({ object_type = OBJECT_TYPE })
 		local function collect_items()
 			if not result.is_complete() then return event_loop.schedule(collect_items, event_loop.now_ms() + RETRY_MS) end
@@ -163,19 +163,19 @@ return function(options)
 				local properties = get_properties(move.destination_key)
 				for _, moved_property in ipairs(get_properties(move.source_key)) do
 					local is_present = false
-					for _, present_property in ipairs(properties) do is_present = is_present or editable_properties.is_same(moved_property, present_property) end
+					for _, present_property in ipairs(properties) do is_present = is_present or editable_properties.is_same_property(moved_property, present_property) end
 					if not is_present then properties[#properties + 1] = moved_property end
 				end
 				store_properties(move.destination_key, properties)
 				store_properties(move.source_key, {})
 			end
 		end, callback)
-	end, subscribe = function(callback)
+	end, subscribe_to_changed_items = function(callback)
 		listeners[callback] = true
 		return function() listeners[callback] = nil end
 	end, record_recent_property = function(this_property)
 		local recent_properties = { this_property } --: is(recent_properties, List(property.Property))
-		for _, recent_property in ipairs(list_recent_properties()) do if #recent_properties < MAX_RECENT_PROPERTIES and not editable_properties.is_same(recent_property, this_property) then recent_properties[#recent_properties + 1] = recent_property end end
+		for _, recent_property in ipairs(list_recent_properties()) do if #recent_properties < MAX_RECENT_PROPERTIES and not editable_properties.is_same_property(recent_property, this_property) then recent_properties[#recent_properties + 1] = recent_property end end
 		store.change({ "Note a property that was set" }, function() recent_object.set("properties", json_lines.write(RECENT_OBJECT_NAME, recent_properties)) end, nil)
 	end, list_recent_properties = list_recent_properties } --: is(property_store, EditablePropertyStore)
 	return property_store

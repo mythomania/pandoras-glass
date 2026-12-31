@@ -17,7 +17,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Download = Optional(Function({ download.Download }, {})), Downloads = Optional(Function({ download.Downloads }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Download_originals = weak_map() --: is(Download_originals, Map(download.Download, download.Download))
 local Downloads_originals = weak_map() --: is(Downloads_originals, Map(download.Downloads, download.Downloads))
 
@@ -85,7 +85,7 @@ function kinds.Download(watcher)
 				local call = { does = "download.Download.read_state", on = on(), result = result } --: is(call, Download_read_state)
 				return call
 			end),
-			follow = call_observer.observe_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription(own_follow, kinds.State(watcher), watcher.began, function(heard)
 				local call = { does = "download.Download.follow", on = on(), heard = heard } --: is(call, Download_follow)
 				return call
 			end),
@@ -250,6 +250,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

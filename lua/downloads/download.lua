@@ -47,7 +47,7 @@ function M.following(tools, read_state, poll_ms, follower)
 	--: is(poll_ms, Number)
 	--: is(follower, results.EventListener(State))
 	--: returns(Running)
-	local steps, own, last, is_first = results.create_operation_sequence(), results.create_deduplicating_listener(follower), nil, true
+	local steps, own, last, is_first = results.create_operation_sequence(), results.create_order_enforcing_listener(follower), nil, true
 	--: is(last, Optional(State))
 	local function look()
 		--: returns()
@@ -76,7 +76,7 @@ function M.remove_file(folder, path, told)
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	local above, below = path:match("^([^/]+)/(.*)$")
-	steps.set_current_operation(results.list_all(folder.list, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		for _, one in ipairs(listed.value) do

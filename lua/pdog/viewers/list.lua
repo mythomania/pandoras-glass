@@ -46,7 +46,7 @@ return function(o, of)
 		local keys, places, kept = {}, {}, {} --: is(keys, List(String)); is(places, Map(String, Number)); is(kept, Map(String, Kept))
 		local token, is_told, is_listed = 0, false, false --: is(token, Number)
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
-		local list_at = reach.create_call_address(at, "list", nil) .. "/"
+		local list_at = reach.create_read_result_address(at, "list", nil) .. "/"
 
 		-- The key, if it's a row; and whether it's another one than before.
 		local function take(row)

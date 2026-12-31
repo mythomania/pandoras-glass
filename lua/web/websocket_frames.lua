@@ -17,7 +17,7 @@ local FrameReader = {}
 FrameReader.__index = FrameReader
 
 -- max_message_bytes: Longer messages are an error.
-function M.new(memory, max_message_bytes)
+function M.create_frame_reader(memory, max_message_bytes)
 	--: is(memory, memories.Memory)
 	--: is(max_message_bytes, Number)
 	--: returns(FrameReader)

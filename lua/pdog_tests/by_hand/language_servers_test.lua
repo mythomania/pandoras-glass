@@ -24,7 +24,7 @@ end
 local function app(world, programs)
 	local own = { said = {}, opened = {}, settings = { enabled = true, clangd = true, typescript = true, nixd = true, pdog_lua = true, max_server_memory_mebibytes = 4096 } }
 	local shut_in, hear = world.shut_in_commands(), nil
-	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, schedule = world.tools.schedule, home_folder_path = world.home, cpu_architecture = support.architecture, get_max_watched_folders = function() return 8192 end,
+	local sys = { files = support.files, now_ms = world.tools.now_ms, now_unix_seconds = world.tools.now_unix_seconds, schedule = world.tools.schedule, home_folder_path = world.home, cpu_architecture = support.architecture, get_max_watched_folders = function() return 8192 end,
 		create_command_runner = function() return shut_in end, installed_programs = { get_program_state = function(path) return support.files.find_file_type(path) and "runs" or "missing" end, list_search_path_folders = function() return { own.programs } end } }
 	local folder = world.directory()
 	own.programs = folder.path

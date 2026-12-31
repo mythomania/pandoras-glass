@@ -76,7 +76,7 @@ function M.new(o)
 	end
 	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.volume, list = sys.files.list, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
-	end, random = sys.random, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.schedule, unix_time = sys.unix_time, log = o.log })
+	end, random_bytes = sys.random_bytes, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.schedule, now_unix_seconds = sys.now_unix_seconds, log = o.log })
 	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_from_address, function(at) return disk.entry_address_from_path(o.reach, at) end) }) } --: is(made, Kept)
 	return made
 end

@@ -85,7 +85,7 @@ local function without(told)
 		end
 		local list_more = nil --: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })))
 		if more then list_more = function(told_more) return more(without(told_more)) end end
-		told(results.list_page_result(out, list_more, listed.value.data_losses))
+		told(results.success_with_list_page(out, list_more, listed.value.data_losses))
 	end
 	--: is(hear, results.ResultCallback(results.ListPage(folders.Entry)))
 	return hear
@@ -93,7 +93,7 @@ end
 local function visible(folder)
 	--: is(folder, folders.Folder)
 	--: returns(folders.Folder)
-	return { list = function(told) return folder.list(without(told)) end, find_one = folder.find_one }
+	return { list = function(told) return folder.list(without(told)) end, find_entry_by_name = folder.find_entry_by_name }
 end
 seen = visible
 
@@ -115,19 +115,19 @@ local function only_these(tools, folder, wanted)
 				if below.all or below.is_meant and one.discriminator ~= "folder" then out[#out + 1] = one
 				elseif one.discriminator == "folder" then
 					-- A folder that is meant by itself isn't listed.
-					local empty = { list = function(hear) return results.deliver_later(tools, hear, results.list_page_result({}, nil, {})) end, find_one = one.find_one } --: is(empty, folders.Folder)
+					local empty = { list = function(hear) return results.deliver_later(tools, hear, results.success_with_list_page({}, nil, {})) end, find_entry_by_name = one.find_entry_by_name } --: is(empty, folders.Folder)
 					local inside = next(below.below) and only_these(tools, one, below) or empty
 					out[#out + 1] = folders.subfolder_from_folder(one.name, inside, { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, has_same_path = one.has_same_path })
 				else continue end
 			end
 			local list_more = nil --: is(list_more, Optional(Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { results.Operation })))
 			if more then list_more = function(told_more) return more(some(told_more)) end end
-			told(results.list_page_result(out, list_more, listed.value.data_losses))
+			told(results.success_with_list_page(out, list_more, listed.value.data_losses))
 		end
 		--: is(hear, results.ResultCallback(results.ListPage(folders.Entry)))
 		return hear
 	end
-	return { list = function(told) return folder.list(some(told)) end, find_one = folder.find_one }
+	return { list = function(told) return folder.list(some(told)) end, find_entry_by_name = folder.find_entry_by_name }
 end
 
 -- What of the folder at `root` these paths name; nil: nothing.
@@ -274,7 +274,7 @@ function M.new(o)
 					continue
 				end
 			end
-			sources[#sources + 1] = { name = name, findable = place and asked and folder_indexed.create_searchable_source({ event_loop = o.tools, index = place.index, path_prefix = place.below, unindexed_source = walk, read_text = read_text, read_properties = read_properties }) or walk }
+			sources[#sources + 1] = { name = name, searchable_source = place and asked and folder_indexed.create_searchable_source({ event_loop = o.tools, index = place.index, path_prefix = place.below, unindexed_source = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
 		local steps, count, taken = results.create_operation_sequence(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
@@ -317,8 +317,8 @@ function M.new(o)
 				if not walk or not by_words then return next_() end
 				-- An index that is whole knows the names, so the work is for those that fit, not for all that the folder has. What changed since and isn't in it yet is found by its text's search.
 				local place = walk.place
-				if place and o.names and not walk.known and place.index.state().has_completed_pass then
-					return steps.set_current_operation(place.index.find_names(place.below, plain, MOST_KEYS, function(listed)
+				if place and o.names and not walk.known and place.index.get_index_state().has_completed_pass then
+					return steps.set_current_operation(place.index.find_paths_by_name_words(place.below, plain, MOST_KEYS, function(listed)
 						if listed.discriminator == "stopped" then return end
 						if listed.discriminator ~= "done" then return next_walk() end
 						local paths, ranks = {}, {} --: is(paths, List(String)); is(ranks, Map(String, Number))

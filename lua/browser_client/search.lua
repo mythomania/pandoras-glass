@@ -23,7 +23,7 @@ local M = {}
 
 --: local Own = thing_windows.ResourceWindow
 --: Found = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), unix_time = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.ClosedWindowHistory, reopen = Function({ recently_closed.Entry }, {}), now_unix_seconds = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.ItemThumbnail) }), go = Function({ String, Optional(Own) }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Theme }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
 --: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.SearchableList), Optional(Function({ String }, {})) }, {}), set_there = Function({ searches.Search }, {}) }
 
 function M.new(o)
@@ -141,7 +141,7 @@ function M.new(o)
 				for i, one in ipairs(o.closed.list_entries()) do
 					if finders.matches(one.name, typed) then
 						local note = o.known(one.address).note
-						out[#out + 1] = { item = { key = "closed " .. i, label = one.name, secondary_text = (note ~= "" and note .. " · " or "") .. "Closed " .. recently_closed.format_elapsed_time(one, o.unix_time()), get_thumbnail = function() return o.small_of(one.address) end, run = function() o.reopen(one) end } }
+						out[#out + 1] = { item = { key = "closed " .. i, label = one.name, secondary_text = (note ~= "" and note .. " · " or "") .. "Closed " .. recently_closed.format_elapsed_time(one, o.now_unix_seconds()), get_thumbnail = function() return o.small_of(one.address) end, run = function() o.reopen(one) end } }
 					end
 				end
 				add(out)

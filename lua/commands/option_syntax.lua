@@ -108,7 +108,7 @@ local function is_placeholder(word)
 	--: returns(Boolean)
 	return word:find("^[<{%[%(]") ~= nil or word:find("^%u[%u%d_%-=:/%.,|%[%]<>%+]*%.*$") ~= nil or word:find("%.%.%.$") ~= nil or word == "|"
 end
-M.is_marked = is_placeholder
+M.is_placeholder = is_placeholder
 
 function M.parse_values(text, fonts, is_optional)
 	--: is(text, String)

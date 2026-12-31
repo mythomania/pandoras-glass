@@ -8,7 +8,7 @@ local actions = require("actions.action")
 
 local M = {}
 
---: BoundAction = { id = String, preset_arguments = actions.ActionArguments }
+--: BoundAction = { action_id = String, preset_arguments = actions.ActionArguments }
 
 -- Returns the action, and whether the text has any arguments. Returns nil if the syntax is invalid. All values are strings.
 function M.parse(text)
@@ -25,7 +25,7 @@ function M.parse(text)
 		if type(value) ~= "string" or type(next_position) ~= "number" then return nil end
 		arguments[name], has_arguments, position = value, true, next_position
 	end
-	local bound_action = { id = id, preset_arguments = arguments } --: is(bound_action, BoundAction)
+	local bound_action = { action_id = id, preset_arguments = arguments } --: is(bound_action, BoundAction)
 	return bound_action, has_arguments
 end
 

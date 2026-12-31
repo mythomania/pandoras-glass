@@ -16,7 +16,7 @@ local days_observer = require("times.days_observer")
 --: Visitor = { Account = Optional(Function({ accounts.Account }, {})), Accounts = Optional(Function({ accounts.Accounts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Account_originals = weak_map() --: is(Account_originals, Map(accounts.Account, accounts.Account))
 local Accounts_originals = weak_map() --: is(Accounts_originals, Map(accounts.Accounts, accounts.Accounts))
 
@@ -143,7 +143,7 @@ function kinds.Accounts(watcher)
 		local kept = {} --: is(kept, List(accounts.Accounts))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			list_accounts = call_observer.wrap_async_function(own_list_accounts, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Account(watcher))), watcher.began, function(result)
+			list_accounts = call_observer.wrap_async_function(own_list_accounts, call_observer.create_with_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Account(watcher))), watcher.began, function(result)
 				local call = { does = "accounts.Accounts.list_accounts", on = on(), result = result } --: is(call, Accounts_list_accounts)
 				return call
 			end),
@@ -207,10 +207,10 @@ function M.to_text(call)
 	elseif call.does == "accounts.Account.find_one" then
 		return texts.Account(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Booking))(call.result)
 	else
-		return texts.Accounts(call.on) .. ": list_accounts()" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Account)))(call.result)
+		return texts.Accounts(call.on) .. ": list_accounts()" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.create_list_formatter(texts.Account)))(call.result)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

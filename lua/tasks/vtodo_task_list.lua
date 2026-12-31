@@ -17,7 +17,7 @@ local zones = require("times.time_zones")
 
 local M = {}
 
---: TaskListDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: TaskListDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(TaskListDependencies, results.EventLoop)
 --: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number }
 --: local Component = schema.Fields
@@ -49,7 +49,7 @@ function M.task_list(options)
 	local function stamp(own)
 		--: is(own, Component)
 		--: returns()
-		local now = fields.date_time_text_from_clock(math.floor(tools.unix_time()), false) .. "Z"
+		local now = fields.date_time_text_from_clock(math.floor(tools.now_unix_seconds()), false) .. "Z"
 		fields.set_property(own, "DTSTAMP", fields.property(now, nil))
 		fields.set_property(own, "LAST-MODIFIED", fields.property(now, nil))
 		fields.set_property(own, "SEQUENCE", fields.property((tonumber(fields.text(own, "SEQUENCE")) or -1) + 1, nil))
@@ -105,7 +105,7 @@ function M.task_list(options)
 		--: is(is_done, Boolean)
 		--: returns()
 		fields.set_property(own, "STATUS", fields.property(is_done and "COMPLETED" or "NEEDS-ACTION", nil))
-		fields.set_property(own, "COMPLETED", is_done and fields.property(fields.date_time_text_from_clock(math.floor(tools.unix_time()), false) .. "Z", nil) or nil)
+		fields.set_property(own, "COMPLETED", is_done and fields.property(fields.date_time_text_from_clock(math.floor(tools.now_unix_seconds()), false) .. "Z", nil) or nil)
 		fields.set_property(own, "PERCENT-COMPLETE", is_done and fields.property(100, nil) or nil)
 	end
 	-- On to when it comes back; false if it doesn't any more.
@@ -117,7 +117,7 @@ function M.task_list(options)
 		local base = start or due
 		local first = base and found.moments(base)[1]
 		if not rule_property or not first then return false end
-		local rule = rules.parse(fields.rule_parts_from_property(rule_property), function(text)
+		local rule = rules.rule_from_parts(fields.rule_parts_from_property(rule_property), function(text)
 			local clock, _, is_utc = fields.clock_of(text)
 			return clock and is_utc and not first.is_day and zones.clock_from_unix_seconds(first.zone or here, clock) or clock
 		end)
@@ -227,7 +227,7 @@ function M.task_list(options)
 		--: is(told, results.ResultCallback(Task))
 		--: returns(Running)
 		if not cards_add then return no(told, "it's read-only") end
-		local own, whole, uid, comes_back = {}, {}, hash.hex_from_bytes(tools.random(16)), task.comes_back_after
+		local own, whole, uid, comes_back = {}, {}, hash.hex_from_bytes(tools.random_bytes(16)), task.comes_back_after
 		--: is(own, Component); is(whole, Component)
 		fields.set_property(whole, "VERSION", fields.property("2.0", nil))
 		fields.set_property(whole, "PRODID", fields.property("-//pdog//tasks//EN", nil))
@@ -241,7 +241,7 @@ function M.task_list(options)
 			local due = fields.find_property(own, "DUE")
 			if not due then return no(told, "it repeats, so it needs a time") end
 			if comes_back.every < 1 or comes_back.every % 1 ~= 0 then return no(told, "it can't repeat after " .. comes_back.every) end
-			fields.set_property(own, "RRULE", fields.property_from_rule_parts(rules.serialize(repeats.create_rule(comes_back.unit, comes_back.every), function() return "" end)))
+			fields.set_property(own, "RRULE", fields.property_from_rule_parts(rules.parts_from_rule(repeats.create_rule(comes_back.unit, comes_back.every), function() return "" end)))
 			-- What repeats needs it (RFC 5545, section 3.8.2.4).
 			fields.set_property(own, "DTSTART", due)
 			fields.set_property(own, "DUE", due)

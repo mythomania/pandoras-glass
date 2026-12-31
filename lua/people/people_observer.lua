@@ -27,7 +27,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Person = Optional(Function({ Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Person_originals = weak_map() --: is(Person_originals, Map(people.Person, people.Person))
 local AddressBook_originals = weak_map() --: is(AddressBook_originals, Map(people.AddressBook, people.AddressBook))
 local AddressBookAccount_originals = weak_map() --: is(AddressBookAccount_originals, Map(people.AddressBookAccount, people.AddressBookAccount))
@@ -395,7 +395,7 @@ function kinds.AddressBook(watcher)
 				return call
 			end)(told)
 		end or nil,
-			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.wrap_subscription(own_subscribe_to_changes, kinds.PersonHappening(watcher), watcher.began, function(heard)
 				local call = { does = "people.AddressBook.subscribe_to_changes", on = on(), heard = heard } --: is(call, AddressBook_subscribe_to_changes)
 				return call
 			end) or nil,
@@ -557,6 +557,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

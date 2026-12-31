@@ -116,7 +116,7 @@ return function(tools, bus)
 		local function follow(follower)
 			--: is(follower, results.EventListener(players.Playing))
 			--: returns(results.Operation)
-			local steady, is_first = results.create_deduplicating_listener(follower), true
+			local steady, is_first = results.create_order_enforcing_listener(follower), true
 			local own = player_made.follow(object, OPTIONS, function(all, problem)
 				if not all then return steady.on_interrupted(problem and problem.text or "it no longer exists") end
 				steady.on_started({ can_have_missed_events = not is_first })

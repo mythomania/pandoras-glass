@@ -21,7 +21,7 @@ end
 function IMPLS.in_our_store(world)
 	local path = world.directory().path .. "/things"
 	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
-		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
+		random_bytes = world.tools.random_bytes, now_unix_seconds = world.tools.now_unix_seconds, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
 		world.finally(keeper.close)
@@ -54,7 +54,7 @@ function IMPLS.of_a_disk(world)
 end
 
 local function add(world, own, content, properties) return world.value(function(told) return own.collection.add_file({ content = content, properties = properties }, told) end) end
-local function find(world, collection, conditions) return world.value(function(told) return results.list_all(function(listed) return collection.find_items(conditions, listed) end, told) end) end
+local function find(world, collection, conditions) return world.value(function(told) return results.list_all_ignoring_data_losses(function(listed) return collection.find_items(conditions, listed) end, told) end) end
 -- The contents of what is found, in the order of the alphabet.
 local function contents(world, collection, query)
 	local all = {}

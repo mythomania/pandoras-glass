@@ -101,7 +101,7 @@ function M.plan(from, to, told)
 	local function lose(title, what, why, content)
 		--: is(title, String); is(what, String); is(why, String); is(content, Optional(String))
 		--: returns()
-		losses[#losses + 1] = { title = title, loss = { lost_item_description = what, content = content, reason = why } }
+		losses[#losses + 1] = { title = title, loss = { lost_item_description = what, identifying_content = content, reason = why } }
 	end
 	local function pass(result)
 		--: is(result, results.ErrorResult)
@@ -133,7 +133,7 @@ function M.plan(from, to, told)
 			if not now then continue end
 			for _, loss in ipairs(comparing.find_data_losses(own.new.blocks, now.document.blocks)) do
 				losses[#losses + 1] = { title = title, loss = loss }
-				known[loss.content or ""] = true
+				known[loss.identifying_content or ""] = true
 			end
 			local there = {}
 			--: is(there, Map(String, Number))
@@ -160,7 +160,7 @@ function M.plan(from, to, told)
 			end
 		end
 		-- Of these it isn't said in which note, and most of them were seen already.
-		for _, loss in ipairs(foreseen.losses) do if not loss.content or not known[loss.content] then losses[#losses + 1] = { title = "", loss = loss } end end
+		for _, loss in ipairs(foreseen.losses) do if not loss.identifying_content or not known[loss.identifying_content] then losses[#losses + 1] = { title = "", loss = loss } end end
 		local plan = { count_notes = #notes, count_files = #files, losses = losses, move = function(told_)
 			--: is(told_, results.ResultCallback(notebooks.Changed))
 			local own, added = results.create_operation_sequence_with_progress(), {}
@@ -187,7 +187,7 @@ function M.plan(from, to, told)
 				local file, add = files[#added + 1], to.add_file
 				if own.is_canceled() then return told_({ discriminator = "stopped" }) end
 				if not file or not add then return write() end
-				own.report_progress({ completed_count = #added, total = #files, unit = "files" })
+				own.report_progress({ completed_count = #added, total_count = #files, unit = "files" })
 				own.set_current_operation(file.read(function(content)
 					if content.discriminator ~= "done" then return told_(content) end
 					own.set_current_operation(add({ name = file.name, content = content.value }, function(result)
@@ -373,7 +373,7 @@ function M.plan(from, to, told)
 		go_on()
 	end
 
-	steps.set_current_operation(results.list_all(function(hear) return from.find_items({}, hear) end, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(function(hear) return from.find_items({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		local at = 0
@@ -383,7 +383,7 @@ function M.plan(from, to, told)
 			local note = listed.value[at]
 			if not note then return fit_all(1) end
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
-			steps.report_progress({ completed_count = at - 1, total = #listed.value, unit = "pages" })
+			steps.report_progress({ completed_count = at - 1, total_count = #listed.value, unit = "pages" })
 			steps.set_current_operation(note.read(function(page)
 				if page.discriminator == "done" then take(page.value, go_on)
 				-- It was removed meanwhile.

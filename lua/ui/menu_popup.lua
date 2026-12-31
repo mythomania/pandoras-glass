@@ -93,7 +93,7 @@ function Popped:event(e)
 	if e.discriminator == "popup_done" and e.popup == popup then
 		self.gone = true
 	elseif e.discriminator == "key" then
-		local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
+		local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms }
 		--: is(key, controls.Key)
 		input:key(key)
 	elseif e.discriminator == "resize" and e.popup == popup then
@@ -107,7 +107,7 @@ function Popped:event(e)
 			-- A press outside only closes the menu.
 			self.gone = self.gone or e.is_pressed
 		elseif e.button == 1 and e.is_pressed then
-			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time }
+			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms }
 			--: is(how, inputs.How)
 			input:down(e.x / popup.scale, e.y / popup.scale, "left", how)
 		elseif e.button == 1 then

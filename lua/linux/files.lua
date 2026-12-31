@@ -160,7 +160,7 @@ return function(c, memory)
 		local st = c.new.stat(1)
 		local ok, reason = c.stat(named(p), st)
 		if not ok then return nil, message("cannot read file information of", p, reason) end
-		return { size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
+		return { size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_nsec = st:get_st_mtim_tv_nsec(0) }
 	end
 
 	-- p itself, until it's closed, whatever has its name by then: held.path leads to this very thing. In a directory that is held, held.path .. "/NAME" is what has that name
@@ -179,8 +179,8 @@ return function(c, memory)
 			local mode, says_born = st:get_stx_mode(0), st:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
 			local kind = mode - mode % 4096
 			return { file_type = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, is_sticky = math.floor(mode / 512) % 2 == 1 or nil, number = st:get_stx_ino(0),
-				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), hard_link_count = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_ns = st:get_stx_mtime_tv_nsec(0),
-				ctime = st:get_stx_ctime_tv_sec(0), ctime_ns = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
+				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), hard_link_count = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_nsec = st:get_stx_mtime_tv_nsec(0),
+				ctime = st:get_stx_ctime_tv_sec(0), ctime_nsec = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
 		end, close = function() c.close(own) end }
 	end
 

@@ -20,7 +20,7 @@
 --       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (pdog.palette_sources); nil: nothing
 --     history: the record of what was done and can be undone (pdog.history), which the windows tell of their steps; nil: there is none
---     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
+--     journal: the state from the last run. now_unix_seconds, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
 --     follow_keys(): asks the desktop for the keys from anywhere once more. offered_without_window(ids) -> those of these actions that can be done now without a window, and "find", with their labels
 --     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
@@ -57,6 +57,7 @@ local files_here = require("pdog.local_file_operations")
 local packings = require("files.archive_writer")
 local elements = require("ui.elements")
 local finders = require("pdog.command_palette")
+local disk_folder = require("folders.disk_folder")
 local folders = require("folders.folder")
 local following = require("pdog.folder_watcher")
 local dropping = require("pdog.drop_actions")
@@ -248,12 +249,12 @@ local M = {}
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   make_folders = Function({ String }, { Optional(String) }),
---:   copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
+--:   entry_transfers = disk_folder.EntryTransfers,
 --:   folder = Function({ String }, { folders.Folder }),
 --:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }),
 --:   journal = journals.Journal,
 --:   history = Optional(histories.Record),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   log = Function({ String }, {}),
@@ -451,12 +452,12 @@ function M.new(o)
 	end)
 
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
-	local done_in = require("pdog.address_references").wrap_edited_texts(written.new({ journal = o.journal, saved = type(saved) == "table" and saved.discriminator == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
+	local done_in = require("pdog.address_references").wrap_edited_texts(written.new({ journal = o.journal, saved = type(saved) == "table" and saved.discriminator == "object" and saved.fields.written or nil, now_unix_seconds = o.now_unix_seconds, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.show_message("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end }), kept, function(path) return disk.entry_address_from_path(reach, path) end, disk.path_from_address)
 	-- Its entries have a key where their address was.
-	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, unix_time = o.unix_time })
+	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, now_unix_seconds = o.now_unix_seconds })
 	closed.update_moved_addresses(function(at)
 		local key = not require("pdog.persistent_references").is_key(at) and kept.key(at)
 		if key and key ~= at then return key, nil end
@@ -593,7 +594,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	local open_place = o.open_place
-	local here = files_here({ between = open_place and require("pdog.remote_file_transfer")({ reach = reach, folder = o.folder, place = open_place }) or nil, copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
+	local here = files_here({ between = open_place and require("pdog.remote_file_transfer")({ reach = reach, folder = o.folder, place = open_place }) or nil, entry_transfers = o.entry_transfers, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
@@ -620,7 +621,7 @@ function M.new(o)
 		end
 		go_on(1)
 	end
-	local tools = { now_ms = o.now_ms, wake = o.wake, unix_time = o.unix_time } --: is(tools, manys.Tools)
+	local tools = { now_ms = o.now_ms, wake = o.wake, now_unix_seconds = o.now_unix_seconds } --: is(tools, manys.Tools)
 	local many = { of = manys.find_large_selection, whole = function(list, told) return manys.collect_all_items(list, tools, told) end } --: is(many, way.Manys)
 	local move_all = o.move_all
 	-- Shows a window's thing again where it is by now (travel's again), going through the folder it was opened from where that is by now. after(at) -> the new address of what has moved, or nil.
@@ -1078,7 +1079,7 @@ function M.new(o)
 				end
 			end
 		end
-		fields.place = placed.serialize_placement(place)
+		fields.place = placed.json_from_placement(place)
 		return object(fields)
 	end
 	local function reopen(entry)
@@ -1544,7 +1545,7 @@ function M.new(o)
 	end, changed = function()
 		for _, own in ipairs(all) do own.ask_changed() end
 		tell_asks()
-	end, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake })
+	end, now_unix_seconds = o.now_unix_seconds, now_ms = o.now_ms, wake = o.wake })
 	local function window_of(ask)
 		--: is(ask, asking.Ask)
 		--: returns(Optional(Own))
@@ -1565,7 +1566,7 @@ function M.new(o)
 	local function waiting_rows(typed)
 		--: is(typed, String)
 		--: returns(List(palettes.Item))
-		local out, now = {}, o.unix_time() --: is(out, List(palettes.Item))
+		local out, now = {}, o.now_unix_seconds() --: is(out, List(palettes.Item))
 		for _, ask in ipairs(asked_now.list()) do
 			local says, question = asked_now.says(ask), ask.how.question
 			if finders.matches(ask.name, typed) or finders.matches(says, typed) or question and finders.matches(question, typed) then
@@ -1939,7 +1940,7 @@ function M.new(o)
 					local path = disk.path_from_address(at)
 					local place = path and short(path:match("^(.+)/[^/]+/*$") or "/") .. " · " or ""
 					local is_there = not kept.is_missing(one.address) and (not path or o.kind(path) ~= nil)
-					out[#out + 1] = { item = { key = "closed " .. i, label = one.name, secondary_text = place .. (is_there and "Closed " or "No longer exists · Closed ") .. recently_closed.format_elapsed_time(one, o.unix_time()), get_thumbnail = function() return is_there and small_in_finder(at) or nil end, run = function() reopen(one) end }, fit = nil }
+					out[#out + 1] = { item = { key = "closed " .. i, label = one.name, secondary_text = place .. (is_there and "Closed " or "No longer exists · Closed ") .. recently_closed.format_elapsed_time(one, o.now_unix_seconds()), get_thumbnail = function() return is_there and small_in_finder(at) or nil end, run = function() reopen(one) end }, fit = nil }
 				end end
 				add(out)
 				ended()

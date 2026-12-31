@@ -15,7 +15,7 @@ end
 local reject = M.reject
 
 -- An argument that is nil is sent as null, so it counts too.
-function M.expect_count(arguments, expected_count)
+function M.expect_argument_count(arguments, expected_count)
 	--: is(arguments, List(Json))
 	--: is(expected_count, Number)
 	if #arguments ~= expected_count then error("not as many arguments as it takes", 0) end

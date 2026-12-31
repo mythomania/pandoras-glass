@@ -5,6 +5,8 @@ local inflate = require("inflate")
 local memories = require("bind.memory")
 local names = require("unicode.names")
 
+local MAX_LIST_SIZE = 2 ^ 24
+
 --: Options = { read_file = Function({ String }, { Optional(String) }), memory = memories.Memory, root = String }
 
 return function(o)
@@ -14,7 +16,7 @@ return function(o)
 		local now = known
 		if not now then
 			local packed = o.read_file(o.root .. "/data/unicode/names.txt.gz")
-			now = names.new(packed and inflate(o.memory).decompress(packed) or "")
+			now = names.new(packed and inflate(o.memory).decompress(packed, MAX_LIST_SIZE) or "")
 			known = now
 		end
 		return now

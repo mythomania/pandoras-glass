@@ -25,7 +25,7 @@ local function close_to(got, wanted, most, what) assert(got and math.abs(got - w
 local function empties(world, own)
 	local last = support.now_ms() + 10000
 	repeat
-		local left = world.value(function(told) return results.list_all(world.folder(own.path).list, told) end)
+		local left = world.value(function(told) return results.list_all_ignoring_data_losses(world.folder(own.path).list, told) end)
 		if #left == 0 then return end
 	until support.now_ms() > last
 	error("something was left there", 2)
@@ -33,7 +33,7 @@ end
 
 local function file_of(world, path)
 	local folder, name = path:match("^(.*)/([^/]+)$")
-	return world.value(function(told) return require("folders.folder").get_entry(world.folder(folder), name, told) end).file
+	return world.value(function(told) return require("folders.folder").get_entry_by_name(world.folder(folder), name, told) end).file
 end
 local function open(world, opener, path) return world.value(function(told) return opener.open(file_of(world, path), told) end) end
 local function paint(world, picture, at)

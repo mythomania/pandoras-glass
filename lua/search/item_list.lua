@@ -16,15 +16,15 @@ local results = require("results")
 --: }
 -- rows: Rows that are new or whose properties have changed.
 --: ListChanges = {
---:   rows = List(Row),
+--:   changed_rows = List(Row),
 --:   deleted_keys = List(String),
 --: }
--- find_one(key, callback): Calls back with nil if there is no such row now.
+-- find_row_by_key(key, callback): Calls back with nil if there is no such row now.
 -- subscribe_to_changes(listener): Reports changes that happened together as one event. After "started" with can_have_missed_events, list again.
 --   nil if the source doesn't report changes. A source may measure values only while it has a listener.
 --: Listing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Operation })),
---:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Operation })),
+--:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Operation })),
 --:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(ListChanges) }, { Operation }))),
 --: }
 

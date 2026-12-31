@@ -1,7 +1,7 @@
 -- Opens stores (object_store.store) so that no window ever stands still for them: with a process that does what takes long (object_store.store_worker_tasks),
 -- and with what is left done in small pieces while the program waits for something.
 --
---   keepers({ start, memory, library, wake, files, random, unix_time, now_ms, log }) -> open
+--   keepers({ start, memory, library, wake, files, random, now_unix_seconds, now_ms, log }) -> open
 --     start: of worker_process.lua; library: c.sqlite; files: files.file_system's Files
 --   open(path) -> a keeper of object_store.store, or nil and why. Makes the file, not its directory. Its large contents are in <path>-contents
 --     (object_store.blob_files). Without the process it works, too:
@@ -21,7 +21,7 @@ local WORK_MS = 4
 local TELL_MS = 20
 
 --: Options = { start = worker_processes.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
---:     random = Function({ Number }, { String }), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--:     random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)
 	--: is(opts, Options)
@@ -116,10 +116,10 @@ return function(opts)
 		end
 		local function later() if not is_closed then opts.schedule(work, opts.now_ms()) end end
 		-- The file has to be a store before somebody helps with it.
-		local first, trouble = things.open({ library = opts.library, memory = opts.memory, path = path, random = opts.random, clock = opts.unix_time,
+		local first, trouble = things.open({ library = opts.library, memory = opts.memory, path = path, random_bytes = opts.random_bytes, clock = opts.now_unix_seconds,
 			now_ms = opts.now_ms, log = opts.log })
 		if not first then return nil, trouble end
-		local own = contents.open({ files = opts.files, memory = opts.memory, directory = path .. "-contents", random = opts.random, clock = opts.unix_time })
+		local own = contents.open({ files = opts.files, memory = opts.memory, directory = path .. "-contents", random_bytes = opts.random_bytes, clock = opts.now_unix_seconds })
 		local helper, problem = start(path, function()
 			local open = keeper
 			if open and not is_closed then
@@ -128,7 +128,7 @@ return function(opts)
 			end
 		end)
 		if not helper then opts.log(problem or "") end
-		local made, why = things.open({ library = opts.library, memory = opts.memory, path = path, random = opts.random, clock = opts.unix_time,
+		local made, why = things.open({ library = opts.library, memory = opts.memory, path = path, random_bytes = opts.random_bytes, clock = opts.now_unix_seconds,
 			now_ms = opts.now_ms, log = opts.log, contents = own, later = later, helper = helper })
 		first.close()
 		if not made then return nil, why end

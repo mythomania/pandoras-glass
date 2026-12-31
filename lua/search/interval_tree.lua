@@ -70,7 +70,7 @@ local function visit_containing(node, number, callback)
 	visit_containing(node.right_child, number, callback)
 end
 
-function M.new(create_value)
+function M.create_interval_tree(create_value)
 	--: is(create_value, Function({}, { T }))
 	--: returns(IntervalTree(T))
 	local root, random_state = nil, 1

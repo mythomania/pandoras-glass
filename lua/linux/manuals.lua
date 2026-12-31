@@ -1,6 +1,6 @@
 -- Finds the manual pages of a program among those installed, and reads what they say. Running nothing, it's safe for any program.
 --
---   manuals(opts) -> { names, read }; opts: { files, decompress, directories }: files: linux.files; decompress(bytes) -> them
+--   manuals(opts) -> { names, read }; opts: { files, decompress, directories }: files: linux.files; decompress(bytes, max_size) -> them
 --     unpacked, or nil and why (inflate); directories: such as /usr/share/man, each with man1, man8 and so on in it
 --   names() -> the names of all pages about commands, sorted
 --   read(name) -> what is known of that program and all commands below it (commands.command_description), none if there's no page, and what
@@ -11,10 +11,11 @@ local sources = require("commands.description_reader")
 
 -- Sections of the manual that are about commands: for everybody, games, and for who looks after the system.
 local SECTIONS = { "man1", "man6", "man8" }
+local MAX_PAGE_SIZE = 2 ^ 26
 
 --: local Entry = path.DirectoryEntry
 --: Files = { list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
---: Options = { files = Files, decompress = Function({ String }, { Optional(String), Optional(String) }), directories = List(String) }
+--: Options = { files = Files, decompress = Function({ String, Number }, { Optional(String), Optional(String) }), directories = List(String) }
 
 return function(opts)
 	--: is(opts, Options)
@@ -43,7 +44,7 @@ return function(opts)
 		--: returns(Optional(String), Optional(String))
 		local bytes, why = opts.files.read_file(where)
 		if not bytes then return nil, why end
-		if bytes:sub(1, 2) == "\31\139" then return opts.decompress(bytes) end
+		if bytes:sub(1, 2) == "\31\139" then return opts.decompress(bytes, MAX_PAGE_SIZE) end
 		-- bzip2, xz and zstd
 		if bytes:find("^BZh") or bytes:find("^\2537zXZ") or bytes:find("^\40\181\47\253") then return nil, where .. " is packed in a way that can't be read here" end
 		return bytes

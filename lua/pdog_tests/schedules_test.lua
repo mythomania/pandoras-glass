@@ -92,7 +92,7 @@ end)
 
 -- What cronie, and Debian's cron, which doesn't say when something ends, write by syslog.
 tests.what_a_log_of_cron_says = in_a_world(function(world, eq)
-	local now = math.floor(world.tools.unix_time() / 60) * 60 - 3600
+	local now = math.floor(world.tools.now_unix_seconds() / 60) * 60 - 3600
 	local zone = assert(require("schedules.local_times")(UTC))
 	local report = "trap 'logger -t cron-ended \"$$ $?\"' EXIT; "
 	local function look(text, lines)
@@ -214,8 +214,8 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 	-- The same where nobody may write.
 	local folder = world.folder(own.path)
 	local only_read = options("tab", true, false)
-	only_read.folder = { find_one = function(name, told)
-		return folder.find_one(name, function(result)
+	only_read.folder = { find_entry_by_name = function(name, told)
+		return folder.find_entry_by_name(name, function(result)
 			if result.discriminator == "done" and result.value and result.value.discriminator == "file" then result.value.file.replace = nil end
 			told(result)
 		end)

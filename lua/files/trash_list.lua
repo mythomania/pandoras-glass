@@ -66,21 +66,21 @@ function M.new(o)
 		--: is(done, Function({ List(Row) }, {}))
 		--: returns()
 		list(function(all)
-			local now, rows, changes = {}, {}, { rows = {}, gone = {} } --: is(now, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
+			local now, rows, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(now, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
 			for i, noted in ipairs(all) do
 				local own = row_of(noted)
 				local key, before = own.row.key, known[own.row.key]
 				-- The same row as before, so that what compares rows finds it unchanged.
-				if before and before.mark == own.mark then own = before else changes.rows[#changes.rows + 1] = own.row end
+				if before and before.mark == own.mark then own = before else changes.changed_rows[#changes.changed_rows + 1] = own.row end
 				now[key], rows[i] = own, own.row
 			end
 			for key in pairs(known) do if not now[key] then changes.gone[#changes.gone + 1] = key end end
 			local was_listed = is_listed
 			known, is_listed = now, true
-			if was_listed and (#changes.rows > 0 or #changes.gone > 0) then
-				for from = 1, math.max(#changes.rows, 1), PART do
-					local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
-					for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
+			if was_listed and (#changes.changed_rows > 0 or #changes.gone > 0) then
+				for from = 1, math.max(#changes.changed_rows, 1), PART do
+					local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+					for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 					for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 				end
 			end
@@ -138,7 +138,7 @@ function M.new(o)
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
 				if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
-				return results.list_page_result(items, more, {})
+				return results.success_with_list_page(items, more, {})
 			end
 			results.deliver_later(tools, told, part(1))
 		end)
@@ -147,7 +147,7 @@ function M.new(o)
 			is_over = true
 			told({ discriminator = "stopped" })
 		end }
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		local is_over = false
 		look(function()
 			if is_over then return end

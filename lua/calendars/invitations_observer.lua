@@ -28,7 +28,7 @@ local mail_observer = require("mail.mail_observer")
 --: Visitor = { Invited = Optional(Function({ Invited }, {})), EventCancellation = Optional(Function({ EventCancellation }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_observer.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Invited_originals = weak_map() --: is(Invited_originals, Map(invitations.Invited, invitations.Invited))
 local EventCancellation_originals = weak_map() --: is(EventCancellation_originals, Map(invitations.EventCancellation, invitations.EventCancellation))
 local Answered_originals = weak_map() --: is(Answered_originals, Map(invitations.Answered, invitations.Answered))
@@ -338,7 +338,7 @@ function kinds.Invitations(watcher)
 		local wrapped = {
 			read = function(given, told)
 			local given_noted = kind_mail_MailContent(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(kind_mail_MailContent(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Invitation(watcher))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_read(kind_mail_MailContent(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Invitation(watcher))), watcher.began, function(result)
 				local call = { does = "invitations.Invitations.read", on = on(), given = given_noted, result = result } --: is(call, Invitations_read)
 				return call
 			end)(told)
@@ -613,12 +613,12 @@ function M.to_text(call)
 	elseif call.does == "invitations.Answered.accept" then
 		return texts.Answered(call.on) .. ": accept()" .. call_observer.create_result_formatter(calendar_observer.texts.Event)(call.result)
 	elseif call.does == "invitations.Invitations.read" then
-		return texts.Invitations(call.on) .. ": read(" .. mail_observer.texts.MailContent(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Invitation)))(call.result)
+		return texts.Invitations(call.on) .. ": read(" .. mail_observer.texts.MailContent(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.create_list_formatter(texts.Invitation)))(call.result)
 	else
 		return texts.Invitations(call.on) .. ": invite(" .. calendar_observer.texts.Event(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(mail_observer.texts.FailedRecipient))(call.result)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

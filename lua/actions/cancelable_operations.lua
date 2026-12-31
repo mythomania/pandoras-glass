@@ -5,7 +5,7 @@ local M = {}
 -- mark_finished(): Must be called when the operation has ended, whether or not it succeeded.
 --: CancelableOperation = { is_operation_canceled = Function({}, { Boolean }), set_cancel_callback = Function({ Function({}, {}) }, {}), mark_finished = Function({}, {}) }
 -- cancel_latest(): Returns whether there was an operation to cancel.
---: CancelableOperations = { start = Function({}, { CancelableOperation }), cancel_latest = Function({}, { Boolean }), has_operations = Function({}, { Boolean }) }
+--: CancelableOperations = { start_operation = Function({}, { CancelableOperation }), cancel_latest = Function({}, { Boolean }), has_operations = Function({}, { Boolean }) }
 --: OperationState = { was_canceled = Boolean, on_cancel = Optional(Function({}, {})) }
 
 function M.create_operations()
@@ -22,7 +22,7 @@ function M.create_operations()
 		end
 	end
 	return {
-		start = function()
+		start_operation = function()
 			local operation = { was_canceled = false, on_cancel = nil } --: is(operation, OperationState)
 			operations[#operations + 1] = operation
 			return { is_operation_canceled = function() return operation.was_canceled end, set_cancel_callback = function(callback) operation.on_cancel = callback end, mark_finished = function() remove_operation(operation) end }

@@ -243,7 +243,7 @@ function M.open(options)
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.matches_conditions(known, wanted) then all[#all + 1] = one end
 			end
-			told(results.list_page_result(all, nil))
+			told(results.success_with_list_page(all, nil))
 		end)
 	end, list_due = function(told)
 		return list(" (is:due OR is:new) -is:suspended -is:buried", function(listed)

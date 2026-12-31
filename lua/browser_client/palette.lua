@@ -15,7 +15,7 @@ local showing = require("browser_client.dom_renderer")
 
 local M = {}
 
---: local Put = Function({ browsers.Style, String, List(kinds.Effect), Number }, {})
+--: local Put = Function({ browsers.CSSStyleDeclaration, String, List(kinds.Effect), Number }, {})
 function M.open(browser, bridge, put_backdrop, bound, log, options)
 	--: is(browser, browsers.Window); is(bridge, parts.Bridge); is(put_backdrop, Put); is(bound, bindings.Bound); is(log, Function({ String }, {})); is(options, presentations.PaletteOptions)
 	--: returns(Optional(presentations.PaletteWindow), Optional(String))

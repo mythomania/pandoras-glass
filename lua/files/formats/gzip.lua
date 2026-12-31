@@ -1,6 +1,6 @@
 -- gzip files (RFC 1952): a Format of lua/files/container_formats.lua. There is one content in it, and nothing about what that is: a tar.gz is a tar in this.
 --
---   gzip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }
+--   gzip(tools) -> the Format. tools: { now_ms, wake, now_unix_seconds(), memory: bind.memory }
 --
 -- How much comes out isn't known, as the size at the end is only of the last part, and only up to 4 GB. The name and the time in it are properties of the content:
 -- "name", "comment", and changed_at_unix_seconds. They stay when the content is replaced, with the new time.
@@ -15,7 +15,7 @@ local results = require("results")
 local one_content = require("files.single_file_compression")
 local unpacked = require("files.decompressed_random_access")
 
---: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
 --: extends(GzipFormatDependencies, unpacked.Tools)
 --: extends(GzipFormatDependencies, results.EventLoop)
 --: extends(GzipFormatDependencies, gzip_packer.Tools)
@@ -65,7 +65,7 @@ return function(tools)
 			local name, comment = head.name, head.comment
 			if name then properties[#properties + 1] = { discriminator = "text", name = "name", text = name } end
 			if comment then properties[#properties + 1] = { discriminator = "text", name = "comment", text = comment } end
-			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.compress_chunk, inflate.crc32, name, comment) end })
+			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.deflate_chunk, inflate.crc32, name, comment) end })
 		end))
 	end
 

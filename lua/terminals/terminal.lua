@@ -61,7 +61,7 @@ local results = require("results")
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Stretch = { text = results.Content(String), column = Number, cells_per_character = Number, is_one_character = Boolean, look = Look }
 --: KeyName = OneOf("enter", "tab", "escape", "backspace", "delete", "insert", "left", "right", "up", "down", "page_up", "page_down", "home", "end", "menu", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12")
---: Character = { discriminator = "character", text = results.Password(String) }
+--: Character = { discriminator = "character", text = results.Confidential(String) }
 --: Named = { discriminator = "named", name = KeyName }
 --: Key = OneOf(Character, Named)
 --: Press = { key = Key, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean, has_super = Boolean }
@@ -93,11 +93,11 @@ local results = require("results")
 --: WantsToCopy = { discriminator = "wants to copy", text = results.Content(String) }
 --: Focus = { is_in_front = Boolean }
 --: Happening = OneOf(Seen, Rang, Notified, CommandEnded, WantsToCopy)
---: Typed = { text = results.Password(String) }
+--: Typed = { text = results.Confidential(String) }
 --: Paste = { text = results.Content(String), may_run_lines = Boolean }
 --: History = { list_lines = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Line)) }, { Running })), forget = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: Terminal = { name = String, is_same_as = Function({ Terminal }, { Boolean }), follow = results.ReadOnly(Function({ results.EventListener(Happening) }, { Running })), read_screen = results.ReadOnly(Function({ results.ResultCallback(Screen) }, { Running })), type_text = Function({ Typed, results.ResultCallback(Nothing) }, { Running }), press = Function({ Press, results.ResultCallback(Nothing) }, { Running }), paste = Function({ Paste, results.ResultCallback(Nothing) }, { Running }), tell_focus = Optional(results.Idempotent(Function({ Focus, results.ResultCallback(Nothing) }, { Running }))), point = Optional(Function({ Point, results.ResultCallback(Nothing) }, { Running })), resize = Optional(results.Idempotent(Function({ Size, results.ResultCallback(Nothing) }, { Running }))), rename = Optional(results.Idempotent(Function({ String, results.ResultCallback(Nothing) }, { Running }))), ask_to_end = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), kill_process = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), history = Optional(History) }
---: Variable = { name = String, value = results.Password(String) }
+--: Variable = { name = String, value = results.Confidential(String) }
 --: UnclearCode = { exit_code = Number, why = String }
 --: NewTerminal = { name = String, program_and_arguments = List(String), directory = String, environment = List(Variable), size = Size, unclear_codes = List(UnclearCode) }
 --: Terminals = { list = results.ReadOnly(Function({ results.ResultCallback(List(Terminal)) }, { Running })), start = Function({ NewTerminal, results.ResultCallback(Terminal) }, { Running }), follow_list = results.ReadOnly(Function({ results.EventListener(List(Terminal)) }, { Running })) }

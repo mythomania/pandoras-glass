@@ -25,8 +25,8 @@
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
-local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
-local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
+local sources = modules.load_file(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
+local platforms = modules.load_file(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
 local hash = modules.require("web.hash")
 local fail, files, must, root = programs.fail, programs.files, programs.run_or_fail, programs.root
 local RECORD = root .. "/data/built_from_source/vendored.txt"
@@ -111,7 +111,7 @@ local function pin_of(unit)
 	end
 	-- Only what git has, so that nothing that happens to lie in the folder counts.
 	if #unit.files > 0 then
-		for _, path in ipairs(listed({}, unit.files)) do lines[#lines + 1] = "file " .. programs.sha256(root .. "/" .. path) .. " " .. path .. "\n" end
+		for _, path in ipairs(listed({}, unit.files)) do lines[#lines + 1] = "file " .. programs.sha256_hex_from_file(root .. "/" .. path) .. " " .. path .. "\n" end
 	end
 	return hash.hex_from_bytes(hash.sha256(table.concat(lines)))
 end
@@ -119,7 +119,7 @@ end
 -- The record's lines, each a list of its fields; no comments
 local function record()
 	local lines = {}
-	for line in (files.find_file_type(RECORD) and programs.read(RECORD) or ""):gmatch("[^\n]+") do
+	for line in (files.find_file_type(RECORD) and programs.read_file(RECORD) or ""):gmatch("[^\n]+") do
 		local fields = {}
 		add(fields, line)
 		if line:sub(1, 1) ~= "#" then lines[#lines + 1] = fields end
@@ -154,7 +154,7 @@ local function record_unit(unit, by)
 		if not is_there then fail(unit.name .. " for " .. unit.target .. " has no " .. output) end
 	end
 	local lines = { { "unit", unit.target, unit.name, pin_of(unit), by } }
-	for _, path in ipairs(found) do lines[#lines + 1] = { "file", unit.target, unit.name, programs.sha256(root .. "/" .. path), path } end
+	for _, path in ipairs(found) do lines[#lines + 1] = { "file", unit.target, unit.name, programs.sha256_hex_from_file(root .. "/" .. path), path } end
 	for _, line in ipairs(record()) do
 		if line[2] ~= unit.target or line[3] ~= unit.name then lines[#lines + 1] = line end
 	end
@@ -169,7 +169,7 @@ local function record_unit(unit, by)
 		return false
 	end)
 	for index, line in ipairs(lines) do lines[index] = table.concat(line, " ") .. "\n" end
-	programs.write(RECORD, "# What of bin/ and native/ was built from which pin, by what: lua/built_from_source/vendored.lua writes and explains it.\n" .. table.concat(lines))
+	programs.replace_file(RECORD, "# What of bin/ and native/ was built from which pin, by what: lua/built_from_source/vendored.lua writes and explains it.\n" .. table.concat(lines))
 end
 
 local commands = {}
@@ -201,7 +201,7 @@ function commands.verify()
 			if files.find_file_type(root .. "/" .. path) ~= "file" then
 				io.stderr:write("FAIL ", about, " is recorded but isn't there\n")
 				result = 1
-			elseif programs.sha256(root .. "/" .. path) ~= line[4] then
+			elseif programs.sha256_hex_from_file(root .. "/" .. path) ~= line[4] then
 				io.stderr:write("FAIL ", about, " isn't the file that was recorded: somebody changed it without lua/built_from_source/vendored.lua\n")
 				result = 1
 			end
@@ -233,8 +233,8 @@ function commands.inside(target, name)
 	add(packages, must({ "apk", "info", "-v" }, { output = "text" }))
 	table.sort(packages)
 	print("Built with:\n" .. table.concat(packages, "\n"))
-	if name == "luajit" then must(programs.luajit_command({ root .. "/lua/built_from_source/luajit.lua", "/out/bin", target }))
-	else must(programs.luajit_command({ root .. "/lua/built_from_source/native.lua", "/out/native/" .. target, target, name })) end
+	if name == "luajit" then must(programs.create_luajit_command({ root .. "/lua/built_from_source/luajit.lua", "/out/bin", target }))
+	else must(programs.create_luajit_command({ root .. "/lua/built_from_source/native.lua", "/out/native/" .. target, target, name })) end
 	-- For whoever takes it from here, who isn't root: like chmod a+rX.
 	local function open(path)
 		local rights, is_folder = assert(files.status(path)).rights % 4096, files.find_file_type(path) == "dir"
@@ -260,7 +260,7 @@ function commands.place(from, by)
 						-- What carries a file between jobs drops whether it can be run: as git has it, and if git doesn't have it yet, like the others.
 						local mode = must({ "git", "ls-files", "-s", "--", path:sub(2) }, { working_directory = root, output = "text" }):match("^%d%d%d(%d%d%d)")
 							or (path:find("%.gz$") or path:find("%.txt$") or path:find("%.lua$")) and "644" or "755"
-						programs.write(root .. path, programs.read(from .. "/" .. folder .. path))
+						programs.replace_file(root .. path, programs.read_file(from .. "/" .. folder .. path))
 						assert(files.set_rights(root .. path, tonumber(mode, 8)))
 					end
 				end
@@ -274,11 +274,11 @@ end
 function commands.record(target, name, by) record_unit(describe(target, name), by) end
 
 local USAGE = { pin = "TARGET UNIT", build = "TARGET UNIT OUT", inside = "TARGET UNIT", place = "FOLDER BY", record = "TARGET UNIT BY" }
-programs.main("vendored.lua", function()
+programs.run_main_and_exit("vendored.lua", function()
 	local name = arg[1] or ""
 	if not commands[name] then
 		-- What stands at the top of this file
-		for line in programs.read(root .. "/lua/built_from_source/vendored.lua"):gmatch("([^\n]*)\n") do
+		for line in programs.read_file(root .. "/lua/built_from_source/vendored.lua"):gmatch("([^\n]*)\n") do
 			if line:sub(1, 2) ~= "--" then break end
 			io.stderr:write(line:sub(4), "\n")
 		end

@@ -36,7 +36,7 @@ local function tagged(all)
 end
 
 function M.apply_font_styles(style, font, code_font)
-	--: is(style, browsers.Style); is(font, Optional(choices.Choice)); is(code_font, Optional(choices.Choice))
+	--: is(style, browsers.CSSStyleDeclaration); is(font, Optional(choices.Choice)); is(code_font, Optional(choices.Choice))
 	--: returns()
 	local size, code_size = font and font.size or 1, code_font and code_font.size or 1
 	-- Without a value, what is set outside of the element applies.

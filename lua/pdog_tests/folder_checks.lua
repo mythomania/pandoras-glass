@@ -16,7 +16,7 @@ local function named(entries)
 	end
 	return found
 end
-local function list(world, folder) return named(world.value(function(told) return results.list_all(folder.list, told) end)) end
+local function list(world, folder) return named(world.value(function(told) return results.list_all_ignoring_data_losses(folder.list, told) end)) end
 local function names(world, folder)
 	local all = {}
 	for name, one in pairs(list(world, folder)) do all[#all + 1] = one.discriminator .. " " .. name end
@@ -41,7 +41,7 @@ function CHECKS.what_was_added_is_there(world, own, eq)
 	eq(found.file.size_bytes, #content)
 	eq(read(world, found), content)
 	local changed_at = found.file.changed_at_unix_seconds
-	local ago = world.tools.unix_time() - changed_at
+	local ago = world.tools.now_unix_seconds() - changed_at
 	assert(ago > -5 and ago < 60, "changed " .. ago .. " s ago")
 	eq(read(world, add(world, folder, "empty", "")), "")
 	eq(names(world, folder), "file " .. name .. ", file empty")
@@ -94,7 +94,7 @@ end
 -- Whoever changes a file and then its place knows both, and nobody else's change is lost.
 function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
 	local function add(name) return world.value(function(told) return own.folder.add_file({ name = name, content = "one" }, told) end) end
-	local function find(name) return world.value(function(told) return folders.get_entry(own.folder, name, told) end) end
+	local function find(name) return world.value(function(told) return folders.get_entry_by_name(own.folder, name, told) end) end
 	local function replace(file, content) return world.value(function(told) return file.replace(content, told) end) end
 	local placed = add("a")
 	replace(replace(placed.file, "second"), "and third")
@@ -109,7 +109,7 @@ function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
 		replace(placed.file, "the last")
 	end
 	world.value(placed.remove)
-	eq(#world.value(function(told) return results.list_all(own.folder.list, told) end), 0)
+	eq(#world.value(function(told) return results.list_all_ignoring_data_losses(own.folder.list, told) end), 0)
 	-- One's own first, and then somebody else's.
 	placed = add("d")
 	replace(placed.file, "second")
@@ -207,7 +207,7 @@ function CHECKS.names_that_lead_elsewhere(world, own, eq)
 end
 
 function CHECKS.much(world, own, eq)
-	local content = world.tools.random(65536):rep(48) .. "the end"
+	local content = world.tools.random_bytes(65536):rep(48) .. "the end"
 	local file = add(world, own.folder, "much", content)
 	eq(file.file.size_bytes, #content)
 	eq(read(world, file) == content, true)
@@ -245,7 +245,7 @@ local function part(world, one, from, count)
 end
 
 function CHECKS.a_part_of_a_file(world, own, eq)
-	local content = world.tools.random(1000):rep(200)
+	local content = world.tools.random_bytes(1000):rep(200)
 	local file = add(world, own.folder, "a", content)
 	for _, one in ipairs({ { 0, 1 }, { 0, 200000 }, { 70001, 100000 }, { 199999, 1 }, { 199990, 100 }, { 200000, 5 }, { 300000, 5 }, { 5, 0 } }) do
 		local got = part(world, file, one[1], one[2])
@@ -269,7 +269,7 @@ function CHECKS.writing_in_pieces(world, own, eq)
 		local file = list(world, own.folder)[name].file
 		return begin(world, function(told) return file.replace_in_pieces({ size_bytes = size }, told) end)
 	end
-	local piece = world.tools.random(65536):rep(48)
+	local piece = world.tools.random_bytes(65536):rep(48)
 	local writing = new("a", 6 * #piece + 7)
 	for _ = 1, 6 do write(world, writing, piece) end
 	write(world, writing, "the end")
@@ -426,7 +426,7 @@ end
 function CHECKS.copying(world, own, eq)
 	local folder = own.folder
 	local source = world.folder(world.directory().path)
-	local content = world.tools.random(65536):rep(280) .. "the end"
+	local content = world.tools.random_bytes(65536):rep(280) .. "the end"
 	local large = add(world, source, "large", content)
 	large = world.value(function(told) return large.file.set_is_program(true, told) end)
 	local progress = nil
@@ -441,7 +441,7 @@ function CHECKS.copying(world, own, eq)
 	eq(copied.value.value.file.is_program, copied.value.value.file.set_is_program and true or nil)
 	eq(#copied.value.data_losses, copied.value.value.file.set_is_program and 0 or 1)
 	eq(read(world, copied.value.value) == content, true)
-	if folder.add_file_in_chunks then eq(progress.completed_count, #content) eq(progress.total, #content) end
+	if folder.add_file_in_chunks then eq(progress.completed_count, #content) eq(progress.total_count, #content) end
 	eq(copy("copy").discriminator, "failed")
 	local inner = world.value(function(told) return source.add_folder("inner", told) end)
 	local deep = world.value(function(told) return inner.add_folder("deep", told) end)
@@ -463,7 +463,7 @@ function CHECKS.copying(world, own, eq)
 	-- Not more than was allowed.
 	eq(world.ask(function(told) return folders.copy_folder(source, { folder = folder, name = "limited" }, 2000000, told) end).discriminator, "failed")
 	world.value(function(told) return folders.remove_with_contents(list(world, folder).limited, told) end)
-	local moved = world.value(function(told) return folders.move_by_copying(list(world, folder).copy, { folder = whole.value, name = "moved" }, told) end)
+	local moved = world.value(function(told) return folders.move_file_by_copying(list(world, folder).copy, { folder = whole.value, name = "moved" }, told) end)
 	eq(moved.value.file.size_bytes, #content)
 	eq(names(world, folder), "folder whole")
 	world.value(function(told) return folders.remove_with_contents(whole.value, told) end)

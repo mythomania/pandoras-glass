@@ -34,8 +34,8 @@ function M.new(support)
 		file:close()
 		return bytes
 	end
-	local tools = { now_ms = processes.now_ms, unix_time = processes.unix_time, schedule = sockets.schedule, decoder = support.zlib.decoder, random = random }
-	local dial = require("linux.tcp_client")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
+	local tools = { now_ms = processes.now_ms, now_unix_seconds = processes.unix_time, schedule = sockets.schedule, decoder = support.zlib.create_decoder, random_bytes = random }
+	local dial = require("linux.tcp_client")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random_bytes = random })
 	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	-- What a log has of all that is wrapped with this watcher: call_observer.CallLogEntry, but no content.
@@ -102,7 +102,7 @@ function M.new(support)
 	local function commands(wall) return require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" }, shut_in = wall }) end
 	world.commands = commands(nil)
 	local watching = require("linux.watcher")({ c = c, memory = memory, socket = sockets })
-	local disk = require("folders.disk_folder")({ start = support.companions(sockets), schedule = sockets.schedule, now_ms = processes.now_ms, watch = watching.file })
+	local disk = require("folders.disk_folder")({ start_worker_process = support.companions(sockets), schedule = sockets.schedule, now_ms = processes.now_ms, watch_folder = watching.file })
 	world.folder = disk.get_folder
 	closing[#closing + 1] = function()
 		disk.close()

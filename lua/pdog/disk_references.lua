@@ -5,7 +5,7 @@
 --     status(path), volume(path), list(path): files.file_system's, which block. read() -> what write(text) was given last, or nil. random(n): n random bytes
 --     follow(folder, name, hear) -> stop(): hear() whenever what has that name in the folder at that path may be another thing; nil: nothing is seen while it happens
 --     is_in_trash(path): names there are given again and nothing is saved there, so only the token says that it's the same; nil: there's no trash
---     now_ms, wake, unix_time, log
+--     now_ms, wake, now_unix_seconds, log
 --   Kept:
 --     key_for(path) -> the key of what is at this path, which is kept from now on. key_at(path) -> the same, or nil if nothing keeps it
 --     path_of(key) -> where it is, as far as is known, or nil: it isn't known here, or something else has its path by now. name_of(key) -> what it was called last, or nil
@@ -45,12 +45,12 @@ local M = {}
 --:   list = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
 --:   read = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
---:   random = Function({ Number }, { String }),
+--:   random_bytes = Function({ Number }, { String }),
 --:   follow = Optional(Function({ String, String, following.Hear }, { Function({}, {}) })),
 --:   is_in_trash = Optional(Function({ String }, { Boolean })),
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --: }
 --: Kept = {
@@ -91,7 +91,7 @@ local TURN = 64
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Kept)
-	local by_id, by_path, by_token, sorted = {}, {}, {}, sorted_texts.new()
+	local by_id, by_path, by_token, sorted = {}, {}, {}, sorted_texts.create_sorted_texts()
 	--: is(by_id, Map(String, Record)); is(by_path, Map(String, Record)); is(by_token, Map(String, Map(String, Record)))
 	-- in_folder: how many of the followed ones each folder has. followed: how many folders that is.
 	local volumes, hearers, stops, followed, in_folder = {}, {}, {}, 0, {} --: is(in_folder, Map(String, Number))
@@ -128,7 +128,7 @@ function M.new(o)
 	end
 	local function today()
 		--: returns(Number)
-		return math.floor(o.unix_time() / 86400)
+		return math.floor(o.now_unix_seconds() / 86400)
 	end
 
 	local function token_of(path, status)
@@ -384,8 +384,8 @@ function M.new(o)
 	end
 	-- A table that can't be read gets another maker, so that no key from before means another thing now.
 	if #maker < REF then
-		by_id, by_path, by_token, sorted, astray, earlier = {}, {}, {}, sorted_texts.new(), 0, {}
-		maker = hex(o.random(16))
+		by_id, by_path, by_token, sorted, astray, earlier = {}, {}, {}, sorted_texts.create_sorted_texts(), 0, {}
+		maker = hex(o.random_bytes(16))
 	end
 	-- Each is looked at once, a few at a time, which also finds what was moved while the program didn't run.
 	do
@@ -453,7 +453,7 @@ function M.new(o)
 			return M.PREFIX .. moved.id
 		end
 		local id = nil --: is(id, Optional(String))
-		while not id or by_id[id] do id = maker:sub(1, REF) .. "." .. hex(o.random(8)) end
+		while not id or by_id[id] do id = maker:sub(1, REF) .. "." .. hex(o.random_bytes(8)) end
 		local one = add(id, path, token, "there", today(), {})
 		watch(one)
 		changed()

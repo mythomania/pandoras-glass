@@ -152,7 +152,7 @@ function M.find_by(o, others)
 			--: returns()
 			if not place or (place.packed or place.size) > MOST_NAMES then return told(nothing) end
 			part(place.at, place.packed or place.size, function(bytes)
-				local whole = place.packed and inflater.decompress(bytes) or bytes
+				local whole = place.packed and inflater.decompress(bytes, place.size) or bytes
 				if not whole or #whole ~= place.size then return told(nothing) end
 				local all = M.names(whole)
 				local families, style = font_names.names(setmetatable({ all = all }, Named), nil)

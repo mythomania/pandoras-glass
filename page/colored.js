@@ -1,18 +1,23 @@
-// Syntax highlighting: ranges of a text are colored by the CSS Custom Highlight API, so its element stays as it is. That doesn't reach into fields: a browser shows the text of a field in one color, so the same text lies over it in a `pre` that nothing can press and nobody is told of, which is colored
-// instead. The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
+// Syntax highlighting with the CSS Custom Highlight API, which colors ranges of text without changing the elements. It doesn't work inside
+// text areas. So a `pre` with the same text covers the text area and is colored instead, and the text of the text area is transparent. The
+// `pre` is hidden from the pointer and from screen readers, and the text area keeps its caret, selection and undo. In browsers without the
+// API, the text isn't colored.
 import * as code_colors from "./ui/code_colors.js";
 import { foreign_elements } from "./browser_client/dom_update.js";
 /** @import { Colors } from "./pdog/text_colors.js" */
 /** @import { Operation, Result } from "./results.js" */
 
-/** ask: tells what stands where in that text. @typedef {{ ask: (text: string, told: (result: Result<Colors>) => void) => Operation }} Colored */
+/**
+ * ask: Requests the syntax highlighting of a text.
+ * @typedef {{ ask: (text: string, told: (result: Result<Colors>) => void) => Operation }} Colored
+ */
 
-/** Longer texts stay plain (UTF-16 units), as each request brings all of it. */
+/** Longer texts (UTF-16 code units) aren't colored, because each request sends the whole text. */
 const LONGEST = 2 ** 18;
-/** How long nobody types before the colors are asked for (ms). */
+/** Delay between an edit and the request for its colors (ms). */
 const RESTS_MS = 200;
 
-/** Has the colors, too, so a shadow tree with colored text in it needs it as well. */
+/** Also contains the ::highlight rules, so a shadow tree with colored text has to adopt it. */
 export const SHEET = new CSSStyleSheet();
 SHEET.replaceSync(`
 .colored_text {
@@ -38,10 +43,10 @@ textarea[data-colored] { caret-color: var(--ink); }
 }
 `);
 document.adoptedStyleSheets.push(SHEET);
-/** What makes lines break at the same places. */
+/** The properties that decide where lines break. */
 const SAME = /** @type {const} */ (["font", "letterSpacing", "wordSpacing", "lineHeight", "tabSize", "padding", "borderWidth", "direction", "unicodeBidi", "textAlign", "wordBreak", "whiteSpace"]);
 
-/** By the color, for all texts of the page. @type {Map<number, Highlight>} */
+/** By color, for all texts of the page. @type {Map<number, Highlight>} */
 const highlights = new Map();
 /** @param {number} color 0xAARRGGBB */
 function highlight_of(color) {
@@ -54,7 +59,11 @@ function highlight_of(color) {
 	return made;
 }
 
-/** Who has nothing for "function.call" takes "function". @param {Map<string, number>} colors @param {string} name */
+/**
+ * Returns the color for a name such as "function.call", which falls back to "function".
+ * @param {Map<string, number>} colors
+ * @param {string} name
+ */
 function color_of(colors, name) {
 	for (let one = name; one; one = one.slice(0, Math.max(0, one.lastIndexOf(".")))) {
 		const color = colors.get(one);
@@ -64,7 +73,8 @@ function color_of(colors, name) {
 }
 
 /**
- * Puts an element behind a field in the page, if it isn't there yet. Others that lie over the field can be between them: to move it would take the ranges of its text away.
+ * Inserts an element after a field, if it isn't there yet. Other overlays of the field may be between them. An element that is already
+ * there isn't moved, because that would reset the ranges in its text.
  * @param {HTMLTextAreaElement} node
  * @param {HTMLElement} over
  */
@@ -75,7 +85,7 @@ export function put_behind(node, over) {
 }
 
 /**
- * What lies over a field isn't of the page's own elements, which browser_client/dom_update.lua leaves alone then.
+ * Marks an element as one that doesn't come from the page's description, so that lua/browser_client/dom_update.lua ignores it.
  * @param {HTMLElement} over
  */
 export function keep_as_guest(over) {
@@ -83,7 +93,8 @@ export function keep_as_guest(over) {
 }
 
 /**
- * Lays an element with the same text exactly over a field, without the scroll bar. It's the field's next sibling, or one after it.
+ * Gives an element the size, position and text properties of a field, so that the same text is in the same place. Excludes the scroll bar.
+ * The element must be a sibling of the field.
  * @param {HTMLTextAreaElement} node
  * @param {HTMLElement} over
  */
@@ -95,7 +106,7 @@ export function lay_over(node, over) {
 }
 
 /**
- * Where bytes of UTF-8 are in the text, for places that only go forward.
+ * Returns a function that converts a UTF-8 byte offset to a UTF-16 position. The offsets of successive calls must not decrease.
  * @param {string} text
  */
 export function places_in(text) {
@@ -110,7 +121,7 @@ export function places_in(text) {
 	};
 }
 
-/** The colors of one text. */
+/** Requests and draws the colors of one text. */
 class Coloring {
 	#colored;
 	#text = document.createTextNode("");
@@ -135,7 +146,7 @@ class Coloring {
 	}
 
 	/**
-	 * It's shown there now, in that color.
+	 * Sets the text node to color, and the color of its ordinary text. Requests the colors if the node is a new one.
 	 * @param {Text} text
 	 * @param {string} ink
 	 */
@@ -151,7 +162,7 @@ class Coloring {
 		this.#draw();
 	}
 
-	/** Until it's known better, the colors stay where they are. */
+	/** Must be called after an edit. Requests the colors again after a delay. Until they arrive, the ranges keep their colors. */
 	changed() {
 		this.#colors = undefined;
 		clearTimeout(this.#timer);
@@ -213,7 +224,7 @@ class ColoredField {
 		this.#over.className = "colored_text";
 		this.#over.ariaHidden = "true";
 		this.#over.inert = true;
-		// Otherwise a line break at the end would have no line of its own, as it has one in a field.
+		// A `pre` doesn't show an empty line after a line break at the end, but a field does. The zero-width space adds it.
 		this.#over.append(this.#text, "\u200b");
 		keep_as_guest(this.#over);
 		node.addEventListener("scroll", this.#scrolled, { passive: true });
@@ -234,7 +245,7 @@ class ColoredField {
 			const most = Math.min(value.length, before.length);
 			while (from < most && value[from] === before[from]) from++;
 			while (same < most - from && value[value.length - 1 - same] === before[before.length - 1 - same]) same++;
-			// The ranges move along.
+			// Only replace the part that differs, so that the browser moves the colored ranges along.
 			this.#text.replaceData(from, before.length - from - same, value.slice(from, value.length - same));
 			this.#coloring.changed();
 		}
@@ -268,7 +279,7 @@ class ColoredField {
 	}
 }
 
-/** One that isn't in a field. */
+/** A colored text outside of a text area. */
 class ColoredText {
 	#node;
 	#coloring;
@@ -285,7 +296,7 @@ class ColoredText {
 	}
 
 	update() {
-		// Another text has another node (browser_client/dom_update.lua).
+		// lua/browser_client/dom_update.lua sets textContent, so another text has another node.
 		const text = this.#node.firstChild;
 		if (text instanceof Text) this.#coloring.show(text, getComputedStyle(this.#node).color);
 	}
@@ -295,12 +306,12 @@ class ColoredText {
 	}
 }
 
-/** Those of one page. */
+/** All colored texts of a page. */
 export class ColoredTexts {
 	/** @type {Map<HTMLElement, ColoredField | ColoredText>} */
 	#all = new Map();
 
-	/** @param {{ node: HTMLElement, coloring: Colored }[]} texts all that are there now, of fields and others */
+	/** @param {{ node: HTMLElement, coloring: Colored }[]} texts All current ones, in fields or not. The others are closed. */
 	update(texts) {
 		if (!("highlights" in CSS)) return;
 		const wanted = new Map(texts.flatMap(({ node, coloring }) => (node instanceof HTMLTextAreaElement ? node.value : node.textContent).length <= LONGEST ? [[node, coloring]] : []));

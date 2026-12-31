@@ -21,7 +21,7 @@ local win = require("c.win")
 -- When it's given up (ms), and what is kept of what a program writes to its standard error (bytes).
 local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
 --: local Tools = networks.NetworkClientDependencies
 --: extends(streams_of.Stream, web.Connection)
 --: extends(Tools, routes.HttpServiceDependencies)
@@ -32,7 +32,7 @@ return function(opts)
 	local c, turns = opts.c, opts.turns
 	local stream, why_of = streams_of(c, opts.memory, turns), texts(c, opts.memory).why
 	local start = starting(c, opts.memory, turns).program
-	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, schedule = turns.wake, decoder = opts.decoder, random = opts.random }
+	local tools = { now_ms = opts.now_ms, now_unix_seconds = opts.now_unix_seconds, schedule = turns.wake, decoder = opts.decoder, random_bytes = opts.random_bytes }
 	--: is(tools, Tools)
 
 	local function open(host, port, done)

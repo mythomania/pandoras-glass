@@ -59,7 +59,7 @@ function SAVES.sound_exactly(world, saver)
 		for name, value in pairs(changed) do how[name] = value end
 		local own = world.directory()
 		local result = world.ask(function(told) return saver.save(wanted_file(world, how, world.folder(own.path)), told) end)
-		eq(#world.value(function(told) return results.list_all(world.folder(own.path).list, told) end), 0)
+		eq(#world.value(function(told) return results.list_all_ignoring_data_losses(world.folder(own.path).list, told) end), 0)
 		return result.discriminator
 	end
 	eq(trouble({ quality = { discriminator = "bits per second", pictures = 1, each_sound = 1 } }), "failed")
@@ -76,8 +76,8 @@ function SAVES.is_stopped(world, saver)
 		return running
 	end).discriminator, "stopped")
 	eq(last.unit, "seconds")
-	eq(last.total, 3000)
-	eq(#world.value(function(told) return results.list_all(world.folder(own.path).list, told) end), 0)
+	eq(last.total_count, 3000)
+	eq(#world.value(function(told) return results.list_all_ignoring_data_losses(world.folder(own.path).list, told) end), 0)
 end
 
 function CUTS.sound(world, cutter)

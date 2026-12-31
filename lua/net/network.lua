@@ -9,7 +9,7 @@ local streams = require("net.streams")
 local tls = require("net.tls")
 local visiting = require("net.fetch_url")
 
---: NetworkClientDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }), random = Function({ Number }, { String }) }
+--: NetworkClientDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }), random_bytes = Function({ Number }, { String }) }
 --: extends(NetworkClientDependencies, visiting.UrlFetcherDependencies)
 --: Network = {
 --:   create_tcp_connector = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { streams.Connector }),

@@ -81,7 +81,7 @@ return function(o)
 		--: is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(folders.Entry), Optional(String) }, {})); is(told_last, Optional(Function({ folders.Folder, String, String }, {})))
 		--: returns()
 		local first, rest = name:match("^([^/]+)/(.+)$")
-		folder.find_one(first or name, function(found)
+		folder.find_entry_by_name(first or name, function(found)
 			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			local one = found.value
 			if one and one.discriminator == "folder" and rest then return walk(one, rest, told, told_last) end
@@ -219,7 +219,7 @@ return function(o)
 		--: is(own, Job)
 		--: returns()
 		local now = run
-		if now and now.process:get_error_message() then
+		if now and now.process:find_exit_error_message() then
 			finish()
 			now = nil
 		end
@@ -274,7 +274,7 @@ return function(o)
 		local function led(folder, name, told)
 			--: is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(String) }, {}))
 			--: returns()
-			folder.find_one(name, function(found)
+			folder.find_entry_by_name(name, function(found)
 				local one = found.discriminator == "done" and found.value or nil
 				if not one or one.discriminator ~= "file" then return told(nil) end
 				one.file.read_part({ from_byte = 0, count_bytes = SMALL }, function(result) told(result.discriminator == "done" and result.value:match("^[^\r\n%z]+") or nil) end)

@@ -27,12 +27,12 @@ local results = require("results")
 --: }
 --: extends(Row, listing.Row)
 --: Changes = {
---:   rows = List(Row),
+--:   changed_rows = List(Row),
 --:   gone = List(String),
 --: }
 --: Listing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
+--:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
 --:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
 --: }
 

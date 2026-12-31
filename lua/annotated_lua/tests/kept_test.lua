@@ -204,7 +204,8 @@ local function check_tree(tree, how)
 		end
 		given.arguments = arguments
 		function given.read(path)
-			return tree[path] or error("cannot read " .. path, 0)
+			-- All functions without declared types are errors here, so what is kept of them shows in what is printed.
+			return tree[path] or path == "data/conventions/undeclared_functions.txt" and "" or error("cannot read " .. path, 0)
 		end
 		function given.clock()
 			return 0
@@ -491,10 +492,10 @@ local function new_series(name, random)
 			return
 		end
 		local circles = above(tree, circles_of(tree))
-		-- A file with an error is never kept. The messages name them.
+		-- A file with an error is never kept. The messages name them. One that only has functions without declared types is kept, with those.
 		local with_errors = {}
-		for path in alone:gmatch("%f[^%z\n]([%w_/.]+%.lua):%d+:%d+: error") do
-			with_errors[path] = true
+		for path, message in alone:gmatch("%f[^%z\n]([%w_/.]+%.lua):%d+:%d+: error: ([^\n]*)") do
+			with_errors[path] = with_errors[path] or not message:find("^other files get ") or nil
 		end
 		for _, lane in ipairs(LANES) do
 			local state = lanes[lane]

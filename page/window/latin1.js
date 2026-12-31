@@ -1,4 +1,4 @@
-// In a page this replaces lua/window/latin1.lua. The browser gives and takes text as text, so there is nothing to convert.
+// Replaces lua/window/latin1.lua in a page. Texts are JavaScript strings there, not bytes, so nothing has to be converted.
 
 /** @param {string} text */
 export const to_utf8 = (text) => text;

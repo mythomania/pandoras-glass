@@ -271,7 +271,7 @@ local function described(name, component)
 			local start, from, to = clock_of(M.text(one, "DTSTART")), offset_of(M.text(one, "TZOFFSETFROM")), offset_of(M.text(one, "TZOFFSETTO"))
 			if start and from and to then
 				local rule = M.find_property(one, "RRULE")
-				local own = rule and rules.parse(M.rule_parts_from_property(rule), function(text)
+				local own = rule and rules.rule_from_parts(M.rule_parts_from_property(rule), function(text)
 					local clock, _, is_utc = clock_of(text)
 					return clock and is_utc and clock + from or clock
 				end)

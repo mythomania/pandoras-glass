@@ -99,7 +99,7 @@ function M.new(o)
 			return o.came(key)
 		end
 		running = running + 1
-		on.list(function(listed)
+		on.list_properties(function(listed)
 			running = running - 1
 			known[key], is_asked[key] = listed.discriminator == "done" and listed.value or {}, nil
 			o.came(key)
@@ -169,12 +169,12 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 		local mark = inner.mark(key)
 		-- Another mark for other properties, so that it's filed again.
 		local all, said = read.known(key), {} --: is(said, List(String))
-		for i, one in ipairs(all or {}) do said[i] = one.name .. "=" .. property_kind.text_from_property(one) end
+		for i, one in ipairs(all or {}) do said[i] = one.name .. "=" .. property_kind.stored_text_from_property(one) end
 		return mark and all and mark .. "\0" .. table.concat(said, "\0") or mark
 	end, name = inner.name, is_folder = inner.is_folder, value = function(key, part)
 		if not name_of(part) then return inner.value(key, part) end
 		local all, said = of(key, part), {} --: is(said, List(String))
-		for i, one in ipairs(all or {}) do said[i] = property_kind.format_value(one) end
+		for i, one in ipairs(all or {}) do said[i] = property_kind.display_text_from_property(one) end
 		return all and table.concat(said, ", ") or nil
 	end, sorts = function(key, part)
 		local name = name_of(part)

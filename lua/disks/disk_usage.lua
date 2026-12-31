@@ -311,21 +311,21 @@ function M.listing(begin)
 	local own = { list = function(told)
 		local steps = results.create_operation_sequence_with_progress()
 		local stop = begin(function(state)
-			steps.report_progress({ completed_count = state.files, total = state.is_finished and state.files or nil, unit = "files" })
+			steps.report_progress({ completed_count = state.files, total_count = state.is_finished and state.files or nil, unit = "files" })
 			if not state.is_finished then return end
 			local why = state.error_message
 			if why then return told(results.failed(why)) end
 			local rows = {} --: is(rows, List(listing.Row))
 			for i, use in ipairs(state.entries) do rows[i] = row_of(use) end
 			last = state.entries
-			told(results.list_page_result(rows, nil, nil))
+			told(results.success_with_list_page(rows, nil, nil))
 		end)
 		steps.set_current_operation({ cancel = function()
 			stop()
 			told({ discriminator = "stopped" })
 		end })
 		return steps.operation
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		local found = nil --: is(found, Optional(listing.Row))
 		for _, use in ipairs(last) do if use.key == key then found = row_of(use) end end
 		told(results.success(found))
@@ -342,11 +342,11 @@ function M.listing(begin)
 			end
 			for key in pairs(known) do if not now[key] then gone[#gone + 1] = key end end
 			known = now
-			if #rows > 0 or #gone > 0 then follower.on_event({ rows = rows, deleted_keys = gone }) end
+			if #rows > 0 or #gone > 0 then follower.on_event({ changed_rows = rows, deleted_keys = gone }) end
 			if state.is_finished and not state.error_message then last = state.entries end
 			local why = state.error_message
 			if why then follower.on_interrupted(why) end
-			steps.report_progress({ completed_count = state.files, total = state.is_finished and state.files or nil, unit = "files" })
+			steps.report_progress({ completed_count = state.files, total_count = state.is_finished and state.files or nil, unit = "files" })
 		end)
 		steps.set_current_operation({ cancel = stop })
 		return steps.operation

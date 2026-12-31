@@ -38,7 +38,7 @@ local function copy_entries(operation_sequence, source, destination, on_error, c
 	--: is(on_error, ErrorCallback)
 	--: is(continuation, Function({}, {}))
 	--: returns()
-	operation_sequence.set_current_operation(results.list_all(source.list, function(list_result)
+	operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(source.list, function(list_result)
 		--: is(list_result, results.Result(List(folders.Entry)))
 		if list_result.discriminator ~= "done" then return on_error(list_result) end
 		local entry_index = 0
@@ -110,7 +110,7 @@ function M.restore(event_loop, entry, backup, backups_folder, backup_name, callb
 			callback(results.failed("the saves are incomplete, the previous ones are in the backup “" .. backup_name .. "”: " .. results.error_message_from_result(error_result)))
 		end
 		--: is(report_partial_restore, ErrorCallback)
-		operation_sequence.set_current_operation(results.list_all(saves_folder.list, function(list_result)
+		operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(saves_folder.list, function(list_result)
 			--: is(list_result, results.Result(List(folders.Entry)))
 			if list_result.discriminator ~= "done" then return callback(list_result) end
 			local entry_index = 0

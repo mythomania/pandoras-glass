@@ -8,7 +8,7 @@ local eq = support.eq
 local function run(source, files, ...)
 	files = files or {}
 	files["main.lua"] = source
-	return support.sandbox(files).load("main.lua")(...)
+	return support.sandbox(files).load_file("main.lua")(...)
 end
 
 local function fails(why, f, ...)

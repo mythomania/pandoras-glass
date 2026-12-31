@@ -77,7 +77,7 @@ local M = {}
 --: Choice = { text = results.Content(String), description = results.Content(String) }
 --: Question = { text = results.Content(String), choices = List(Choice), can_choose_several = Boolean }
 -- A Password, as an agent can ask for one: no log ever has it.
---: Chosen = { text = results.Password(String) }
+--: Chosen = { text = results.Confidential(String) }
 --: WaitForPermission = { discriminator = "permission", does = Doing }
 --: WaitForAnswer = { discriminator = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.ResultCallback(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
@@ -101,7 +101,7 @@ local M = {}
 --: Settled = { discriminator = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Permissions = { follow_requests = results.ReadOnly(Function({ results.EventListener(Asking) }, { Running })) }
---: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Session)) }, { Running })) }
+--: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Session)) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Session)) }, { Running })) }
 --: Started = { session = Session, permissions = Permissions }
 --: Agent = { start_session = Function({ results.ResultCallback(Started) }, { Running }), list_running = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Started)) }, { Running })), go_on = Optional(Function({ Session, results.ResultCallback(Started) }, { Running })), go_on_from = Optional(Function({ Entry, results.ResultCallback(Started) }, { Running })) }
 
@@ -181,7 +181,7 @@ end
 function M.source(tools, saved)
 	--: is(tools, results.EventLoop); is(saved, SavedSessions)
 	--: returns(sources.IndexSource(Session))
-	return sources.create_source_from_list({ event_loop = tools, list_all_items = saved.list_sessions, get_key = function(session) return session.key end, find_one = saved.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
+	return sources.create_index_source_from_list({ event_loop = tools, list_all_items = saved.list_sessions, get_key = function(session) return session.key end, find_item_by_key = saved.find_one, properties_from_item = M.properties_of, subscribe_to_item_changes = nil, check_interval_ms = sources.DEFAULT_CHECK_INTERVAL_MS })
 end
 
 return M

@@ -26,7 +26,7 @@ return function(o)
 	local function open_store()
 		--: returns(Optional(stores.StoreManager), Optional(String))
 		if not sys.files.make_private(stores_at) then return nil, "can't create " .. stores_at end
-		return sys.open_store(require("files.former_app_name").path_in(sys.files, stores_at))
+		return sys.open_object_store(require("files.former_app_name").path_in(sys.files, stores_at))
 
 	end
 	local keeper, why_no_store = open_store()
@@ -34,8 +34,8 @@ return function(o)
 	local own_rules = clipboard_rules.settings_from_config(declared_settings.NONE.clipboard_history)
 	local clipboards = sys.system_clipboards
 	local history = require("clipboard.history").new({ disk = keeper and require("clipboard.persistent_history_store")({ store_manager = keeper, now_ms = sys.now_ms, schedule = sys.schedule }) or nil, memory = require("clipboard.memory_history_store")(),
-		settings = function() return own_rules end, special = copying.special, unix_time = sys.unix_time, hour = function()
-			local _, hour = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.unix_time()))
+		settings = function() return own_rules end, special = copying.special, now_unix_seconds = sys.now_unix_seconds, hour = function()
+			local _, hour = days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.now_unix_seconds()))
 			return hour
 		end, now_ms = sys.now_ms, schedule = sys.schedule, log = log })
 	-- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.

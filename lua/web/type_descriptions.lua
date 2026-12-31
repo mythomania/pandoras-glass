@@ -5,15 +5,15 @@ local codec = require("web.codec")
 
 local M = {}
 
--- sensitivity: Whether the text is marked results.Content or results.Password.
+-- sensitivity: Whether the text is marked results.Content or results.Confidential.
 --: TextType = { discriminator = "text", sensitivity = codec.Sensitivity }
 -- Always this text.
---: LiteralType = { discriminator = "just", text = String }
+--: TextLiteralType = { discriminator = "just", text = String }
 --: NumberType = { discriminator = "number" }
 --: BooleanType = { discriminator = "yes or no" }
 --: NoValueType = { discriminator = "nothing" }
 --: DataLossType = { discriminator = "loss" }
---: LoginType = { discriminator = "login" }
+--: CredentialsType = { discriminator = "login" }
 --: OptionalType = { discriminator = "optional", value_type = TypeExpression }
 --: ListType = { discriminator = "list", element_type = TypeExpression }
 -- A page of a longer list.
@@ -21,7 +21,7 @@ local M = {}
 --: WithDataLossesType = { discriminator = "with losses", value_type = TypeExpression }
 -- name: A key of TypeDescriptions.
 --: TypeReference = { discriminator = "type", name = String }
---: TypeExpression = OneOf(TextType, LiteralType, NumberType, BooleanType, NoValueType, DataLossType, LoginType, OptionalType, ListType, ListPageType, WithDataLossesType, TypeReference)
+--: TypeExpression = OneOf(TextType, TextLiteralType, NumberType, BooleanType, NoValueType, DataLossType, CredentialsType, OptionalType, ListType, ListPageType, WithDataLossesType, TypeReference)
 --: RecordField = { name = String, data_type = TypeExpression }
 -- "called": Returns one result. "listed": Returns pages of a list. "followed": Reports events.
 --: ResponseType = OneOf("called", "listed", "followed")
@@ -32,7 +32,7 @@ local M = {}
 -- key: The field marked results.Key.
 -- extended_type_names: The types that this type extends.
 -- A record with functions is an object with an address.
---: RecordType = { discriminator = "record", fields = List(RecordField), functions = List(FunctionDescription), key = Optional(String), extended_type_names = List(String) }
+--: RecordType = { discriminator = "record", fields = List(RecordField), functions = List(FunctionDescription), key_field_name = Optional(String), extended_type_names = List(String) }
 --: ChoiceType = { discriminator = "choice", allowed_values = List(String) }
 -- One of several record types, which the text in discriminator_field distinguishes.
 --: UnionType = { discriminator = "cases", discriminator_field = String, case_names = List(String) }

@@ -114,7 +114,7 @@ function M.new(o)
 		local going = running({ on_started = function() end, on_event = function(changed)
 			if pass.state ~= "running" then return end
 			for _, key in ipairs(changed.deleted_keys) do pass.uses[key_of(key)] = nil end
-			for _, row in ipairs(changed.rows) do
+			for _, row in ipairs(changed.changed_rows) do
 				local use = space_use.use_of(row)
 				use.key = key_of(use.key)
 				pass.uses[use.key] = use
@@ -131,7 +131,7 @@ function M.new(o)
 			follow(function(progress)
 				if pass.state ~= "running" then return end
 				pass.files = progress.completed_count
-				if progress.total then pass.state = "done" end
+				if progress.total_count then pass.state = "done" end
 				tell()
 			end)
 		end

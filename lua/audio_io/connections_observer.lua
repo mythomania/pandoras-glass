@@ -13,7 +13,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Port = Optional(Function({ connections.Port }, {})), Connections = Optional(Function({ connections.Connections }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Port_originals = weak_map() --: is(Port_originals, Map(connections.Port, connections.Port))
 local Connections_originals = weak_map() --: is(Connections_originals, Map(connections.Connections, connections.Connections))
 
@@ -129,7 +129,7 @@ function kinds.Connections(watcher)
 				local call = { does = "connections.Connections.list_ports", on = on(), result = result } --: is(call, Connections_list_ports)
 				return call
 			end),
-			follow = call_observer.observe_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription(own_follow, kinds.SomethingChanged(watcher), watcher.began, function(heard)
 				local call = { does = "connections.Connections.follow", on = on(), heard = heard } --: is(call, Connections_follow)
 				return call
 			end),
@@ -204,6 +204,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -1,37 +1,18 @@
--- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.shared_object_server) over a WebSocket. A
--- program is handed it like a window. Nothing listens until something is handed out, and then only on this machine,
--- unless other places are named. TLS is up to a proxy in front, such as `tailscale serve`.
+-- Serves a UI to browsers on other devices: the page and its files over HTTP, and its data over HTTP and WebSockets. Only devices that were
+-- connected with an invitation link get anything (web.device_registry). docs/web.md describes the design.
 --
---   server.new(opts) -> server; opts: { listen (linux.listeners'), wake (linux.sockets'), memory, now_ms(), unix_time(), random(count), log(message) }
---     now_ms(): never goes back; all that ends after a while is measured by it. unix_time() -> seconds since 1970, only
---       for people to read; random(count) -> as many bytes that nobody can guess
---   server:hand_out(what) -> handing, or nil and why; what:
---     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
---     port: 0 for any that is free. places: where it listens, as linux.listeners has it; nil: only on this machine. It goes on if some of them don't work (handing.troubles)
---     origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net" or "https://example.org/files/". Requests
---       for any other are refused, except for IP addresses where others than this machine can connect. The first is used for links. What stands in front has to hand on
---       the Host that the browser sent; the path before ours, "/files", it can hand on or leave out.
---     content(path, device, first) -> { type, body, keep, headers, status }, or nil: the page, "/", and its files. Only devices that were let in get any. For
---       a browser all of it lies in a path of the device's own (web.device_registry), so addresses in it have to be relative: "ui.js", "line".
---       keep: a browser may keep it for ever, as for web.page_files'; nothing of the person's is to be kept. first(asked): web.shared_object_server's line:first
---       for this device, for the page to bring along.
---       headers: instead of ours of the same name, for what a frame in the page shows (pages.sandboxed_iframe); such a page can only be in a frame if they say so.
---       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
---       A body can't contain scripts that a browser would run: only files are allowed as such.
---     reached(device) -> what the device begins at, for web.resource_server; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
---       The content of a file is also at "content/{at}?type=video/mp4", or "content/{at}?save=NAME" for a download, for elements and links that load it themselves. It's read as it's sent, and a part
---       of it can be asked for (Range). Only types that a browser runs nothing of are allowed there; anything else is a download
---     only_reads(device): whether the functions that change something are missing for it; nil: none are
---     things(device), stamp, records, is_going(): web.shared_object_server's. devices, keep(list): what web.device_registry has as `saved` and `keep`
---   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
---   server.is_here(link) -> whether it leads every device to itself, so that only what is on this computer gets here by it, or through a tunnel such as that of SSH
---   server.address(text) -> { origin, prefix }, or nil: the same, which may have a path; prefix: "" or as "/files"
---   handing:invite(gives, at) -> a link that lets one device in, once and for five minutes. gives: as for web.device_registry. at: the address that it begins with; nil: the first of origins
---   handing.troubles: why it doesn't listen at some of the places
---   handing:left(link) -> for how many ms it still lets somebody in, or nil
---   handing.devices: web.device_registry, to list them; handing:pages(id) -> how many pages it has open
---   handing:finish(id): ends a device, all of its pages at once
---   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
+-- Listens only on this computer unless the site has other addresses. TLS is left to a reverse proxy, such as `tailscale serve`. The proxy
+-- has to pass on the Host header of the browser. It can pass on the path of the base URL or remove it.
+--
+-- The paths of a site, after the path of the base URL:
+--   /, /enter.js, /enter: The page that exchanges the token of an invitation link for the secret path and the cookie of a device.
+--   /DEVICE_PATH/…: What a connected device can request. Because of this path, URLs in the page have to be relative.
+--     line: The WebSocket of web.shared_object_server.
+--     told: The WebSocket of web.event_stream.
+--     to/ADDRESS/METHOD, calls/KEY: Calls methods of objects (web.resource_server) and returns their results (web.call_registry).
+--     content/ADDRESS?type=MEDIA_TYPE, content/ADDRESS?save=FILE_NAME: The content of a file, for elements and links that load it
+--       themselves. Supports Range requests. With `save`, and for types that can contain scripts, the browser downloads it.
+--     Everything else: SiteOptions.get_content.
 local deflate = require("deflate")
 local call_registry = require("web.call_registry")
 local device_registry = require("web.device_registry")
@@ -55,37 +36,67 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- A message (bytes): the ids of 100,000 things are 1.3 MB.
+-- The IDs of 100,000 objects take 1.3 MB.
 local MAX_MESSAGE_BYTES = 4 * 1024 * 1024
--- Read or written at once (bytes).
+-- Maximum size of one read or write.
 local MAX_TRANSFER_BYTES = 65536
--- With so many connections, further ones are closed at once.
+-- Further connections are closed immediately.
 local MAX_CONNECTIONS = 128
--- What a page can send at once, such as a file; larger ones go in pieces (bytes).
+-- Maximum body of a call, such as a file. A page sends larger files in chunks.
 local MAX_CALL_BODY_BYTES = 32 * 1024 * 1024
--- How long a request may take to come, an answer without any progress, and the other side to close (ms).
+-- REQUEST_TIMEOUT_MS: How long a request may take to arrive. Starts again with each part of a large body.
+-- WRITE_TIMEOUT_MS: Close the connection when no data could be sent for this long.
+-- CLOSE_TIMEOUT_MS: How long to wait for the other end to close the connection after the response.
 local REQUEST_TIMEOUT_MS, WRITE_TIMEOUT_MS, CLOSE_TIMEOUT_MS = 10000, 30000, 2000
--- Of a content that is sent as it's read: read at once (bytes), and how long the other side may take nothing of it, as a player that is paused does (ms).
+-- For content that is read while it is sent.
+-- CONTENT_CHUNK_BYTES: How much to read at once.
+-- CONTENT_WRITE_TIMEOUT_MS: Replaces WRITE_TIMEOUT_MS. It is long because a paused media player stops receiving.
 local CONTENT_CHUNK_BYTES, CONTENT_WRITE_TIMEOUT_MS = 2 ^ 18, 10 * 60 * 1000
--- How long something may take that was asked for, such as a folder of a far machine (ms).
+-- How long a call may take to return its result, such as the entries of a folder on a remote computer.
 local RESPONSE_TIMEOUT_MS = 10 * 60 * 1000
 -- RFC 6455, section 1.3
 local WEBSOCKET_HANDSHAKE_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
--- As long as browsers allow (seconds).
+-- The maximum that browsers allow.
 local COOKIE_MAX_AGE_SECONDS = 400 * 24 * 3600
--- What is shorter fits into a packet as it is (bytes).
+-- Shorter bodies fit into one packet without compression.
 local MIN_COMPRESSED_BYTES = 1000
--- A browser keeps it, and asks each time whether it's still the same.
+-- The browser stores the response, but checks at each use whether it is still current.
 local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 
 --: local HttpHeader = http.HttpHeader
+-- A connection of linux.connections, which describes the functions.
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}), drop = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
+-- is_cacheable: The browser may use the content for a year without checking it, so its URL has to change with it, as in web.page_files.
+--   Must not be set for user data.
+-- header_overrides: By header name, values that replace those of SECURITY_HEADERS. Content that the page shows in a frame needs another
+--   Content-Security-Policy, because the default one doesn't allow that.
+-- status: 200 if nil. With 204, the browser stays on the current page.
 --: HttpContent = { media_type = String, body = String, is_cacheable = Optional(Boolean), header_overrides = Optional(Map(String, String)), status = Optional(Number) }
+-- SharedObjectServer:read_initial_values() for one device.
 --: InitialValuesReader = Function({ List(String) }, { String })
---: WebServerOptions = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+-- listen(port, on_connection, listen_address): The function that linux.listeners returns.
+-- schedule(callback, time_ms): Calls back at this time of now_ms(). Replaces the earlier time of the callback; nil removes it.
+-- now_ms(): A clock that never goes back. All timeouts use it.
+-- now_unix_seconds(): The current time in seconds since 1970. Only used to show when a device was connected.
+-- random(count): Returns cryptographically secure random bytes.
+--: WebServerOptions = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
+-- origin: Such as "https://example.org". url_path_prefix: "" or a path such as "/files".
 --: BaseUrl = { origin = String, url_path_prefix = String }
---: SiteOptions = { site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), get_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
+-- site_name: Part of the name of the cookie, because programs on the same host receive each other's cookies. Consists of lowercase letters,
+--   digits and "-", and starts with a letter.
+-- port: 0 for any free port.
+-- listen_addresses: As for linux.listeners. If nil, only this computer can connect.
+-- get_base_urls(port): Returns the URLs under which the site is reached, such as "https://machine.example.ts.net" or
+--   "https://example.org/files/". The first one is used for links. Requests for other hosts are refused, except for IP addresses if the
+--   site listens on a network.
+-- get_content(path, device_id, read_initial_values): Returns the page for "/" and its files for other paths, or nil for a 404. Scripts in
+--   the HTML don't run, only script files do.
+-- get_root_writers(device_id): Returns the first objects of the paths for web.resource_server, or nil if the device has no access.
+-- is_device_read_only(device_id): Whether methods that change something are missing for the device. If the function is nil, none are.
+-- create_shared_objects, page_build_id, page_state_store, has_running_changes: As in web.shared_object_server.
+-- saved_devices, save_devices: initial_devices and on_devices_changed of web.device_registry.
+--: SiteOptions = { site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
 
 local SECURITY_HEADERS = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -94,12 +105,12 @@ local SECURITY_HEADERS = {
 }
 --: is(SECURITY_HEADERS, List(HttpHeader))
 
--- For what only the page's own program reads, and nobody opens. It's paid for with each of them.
+-- For responses that only scripts of the page read. The other headers have no effect there and would add to the size of every response.
 local DATA_SECURITY_HEADERS = { { "X-Content-Type-Options", "nosniff" }, { "Cross-Origin-Resource-Policy", "same-origin" } }
 --: is(DATA_SECURITY_HEADERS, List(HttpHeader))
 
--- What a device gets that isn't let in. The word of a link stands after "#", which a browser sends to nobody, so it takes a script.
--- prefix: what comes before all of our paths.
+-- Returns the page for devices that aren't connected. The token of an invitation link is in the fragment of the URL, which browsers don't
+-- send, so a script has to submit it. path_prefix: Of the base URL.
 local function create_entry_page(path_prefix)
 	--: is(path_prefix, String)
 	--: returns(String)
@@ -113,7 +124,7 @@ local function create_entry_page(path_prefix)
 </html>
 ]]
 end
--- The path of the device is kept for this origin, port included; a cookie would tell it to other ports.
+-- Stores the path of the device in localStorage, which is separate for each port. A cookie would reveal the path to other ports.
 local ENTRY_SCRIPT = [[
 const says = document.getElementById("says"), word = location.hash.slice(1), here = location.pathname;
 const base = new URL(".", document.currentScript.src).pathname, name = base === "/" ? "path" : `path of ${base}`;
@@ -135,23 +146,30 @@ else if (kept && here === base) location.replace(kept);
 else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
--- to: the byte after the last one; nil: as many as there are.
+-- end_offset: The offset after the last byte, or nil if the size is unknown.
 --: ContentTransfer = { read_byte_range = Function({ Number, Number, results.ResultCallback(String) }, { results.Operation }), next_offset = Number, end_offset = Optional(Number), is_chunk_requested = Boolean }
 --: IncompleteRequest = { request = http.HttpRequest, parts = List(String), missing_byte_count = Number }
 
+-- Returns whether the host of the link is always the device that opens it, such as localhost. Such a link only leads here from this
+-- computer, or through a tunnel such as that of SSH.
 local function is_local_link(link)
 	--: is(link, String)
 	--: returns(Boolean)
 	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
 	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
 end
-M.is_local_link = is_local_link
+M.is_loopback_link = is_local_link
 
 local HostedSite = {}
 HostedSite.__index = HostedSite
 
--- One connection. As a request comes; "asked", while what it asked for is on its way; "giving", while a content is read and sent; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
--- the other side closes.
+-- One connection of a browser. Values of connection_state:
+--   "request": The request is being received.
+--   "asked": Waits for the result of a call, or for content to be opened.
+--   "giving": Content is being read and sent.
+--   "line": The connection is a WebSocket.
+--   "ending": The rest of the data is being sent. After that, the other end is expected to close the connection.
+--   "over": The connection is closed.
 local HttpConnection = {}
 HttpConnection.__index = HttpConnection
 
@@ -163,7 +181,7 @@ local function get_watch_mode(self)
 	return wants_write and (wants_read and "both" or "write") or wants_read and "read" or nil
 end
 
--- is_cut: what was sent and hasn't arrived isn't to arrive any more.
+-- discards_unsent: Also discard data that was already written to the connection but hasn't been delivered.
 local function close_connection(self, discards_unsent)
 	--: is(self, HttpConnection)
 	--: is(discards_unsent, Optional(Boolean))
@@ -199,7 +217,7 @@ local function update_watch(self)
 	self.connection:watch(mode and function() self:on_ready() end or nil, mode)
 end
 
--- Sends what there's room for.
+-- Writes as much of the unsent data as the connection accepts.
 local function write_pending(self)
 	--: is(self, HttpConnection)
 	--: returns()
@@ -237,7 +255,8 @@ local function close_after_write(self)
 	self.hosted_site:schedule_processing()
 end
 
--- Ends a WebSocket. What hasn't left yet doesn't leave any more; if a frame has left in part, not even the reason can.
+-- Closes a WebSocket with a close code and discards unsent data. If a part of a chunk was already sent, no close frame can follow it, and
+-- the connection is closed without a code.
 local function close_websocket(self, close_code)
 	--: is(self, HttpConnection)
 	--: is(close_code, Number)
@@ -250,7 +269,10 @@ local function close_websocket(self, close_code)
 	close_after_write(self)
 end
 
--- own: instead of ours of the same name. keep: whether a browser may for a year, without asking whether it's still the same; or how it may. Only the browser, not what stands between.
+-- cache_policy: true if the browser may use the response for a year without checking it, a value for Cache-Control, or nil to not store it.
+--   Only the browser may store it, not a proxy.
+-- header_overrides: Values that replace those of security_headers, by header name.
+-- security_headers: SECURITY_HEADERS if nil.
 local function send_response(self, status, extra_headers, body, without_body, cache_policy, header_overrides, security_headers)
 	--: is(self, HttpConnection)
 	--: is(status, Number)
@@ -280,7 +302,8 @@ local function send_plain_text(self, status, text)
 	send_response(self, status, headers, text)
 end
 
--- The next message for the line; whatever else a browser says is dealt with here.
+-- Returns the next text message, or nil if none is complete. Answers pings and handles the end of the WebSocket. If it returns nil while
+-- the WebSocket is open, it also resumes receiving.
 local function read_next_message(self)
 	--: is(self, HttpConnection)
 	--: returns(Optional(String))
@@ -300,7 +323,7 @@ local function read_next_message(self)
 			close_websocket(self, 4000)
 			return nil
 		end
-		-- Of many pings, only the last wants an answer (RFC 6455, section 5.5.3).
+			-- Only the most recent ping needs an answer (RFC 6455, section 5.5.3).
 		if message and message.discriminator == "ping" then
 			pong_payload = message.data
 		elseif message and message.discriminator == "close" then
@@ -324,7 +347,7 @@ local function read_next_message(self)
 	return nil
 end
 
--- connect(device, wire): who listens from then on, or nil
+-- connect_listener(device_id, websocket): Returns the object that receives the events of the connection, or nil to refuse it.
 local function open_websocket(self, request, device_id, connect_listener)
 	--: is(connect_listener, Function({ String, event_stream.WebSocketConnection }, { Optional(event_stream.ConnectionListener) }))
 	--: is(self, HttpConnection)
@@ -342,9 +365,9 @@ local function open_websocket(self, request, device_id, connect_listener)
 	--: is(upgrade_headers, List(HttpHeader))
 	queue_bytes(self, http.serialize_response(101, upgrade_headers, ""))
 	if self.connection_state ~= "line" then return end
-	-- A page can't see why a request was refused, only why a connection ended.
+	-- A page can't read the status of a refused WebSocket request, only a close code. So the connection is accepted first.
 	if not device_id then
-		-- The answer has to leave as a whole, else the reason can't follow it.
+		-- The close frame can only be sent after the complete response.
 		if #self.unsent_chunks > 0 then return close_connection(self) end
 		return close_websocket(self, 4001)
 	end
@@ -363,7 +386,7 @@ local function open_websocket(self, request, device_id, connect_listener)
 	hosted_site:schedule_processing()
 end
 
--- The address by which a request came, by its Host; nil: it isn't one of ours.
+-- Returns the base URL that matches the Host header of a request, or nil if the host isn't one of this site.
 local function find_base_url(self, request)
 	--: is(self, HostedSite)
 	--: is(request, http.HttpRequest)
@@ -372,14 +395,15 @@ local function find_base_url(self, request)
 	for _, base_url in ipairs(self.base_urls) do
 		if base_url.origin:match("//(.*)$") == host then return base_url end
 	end
-	-- No other site can have a number as its name, so these are safe from DNS rebinding.
+	-- IP addresses are safe from DNS rebinding, because no other site can have one as its host name.
 	local ip_address = host:match("^%[([%x:.]+)%]") or host:match("^(%d+%.%d+%.%d+%.%d+)")
 	local port = host:match("[%]%d]:(%d+)$") or "80"
 	if self.is_reachable_from_network and ip_address and dns.address(ip_address) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, url_path_prefix = "" } end
 	return nil
 end
 
--- Reads the next piece of a content once the one before has left. Called at most once in a turn of the program, so that a large file doesn't keep everything else waiting.
+-- Reads the next chunk of the content if the previous one has been sent. Has to be called at most once per turn of the event loop, so
+-- that a large file doesn't delay everything else.
 local function send_next_chunk(self)
 	--: is(self, HttpConnection)
 	--: returns()
@@ -393,7 +417,7 @@ local function send_next_chunk(self)
 		if self.content_transfer ~= content_transfer then return end
 		self.stop_waiting = nil
 		content_transfer.is_chunk_requested = false
-		-- The browser sees that it's incomplete, as the size was said before, or the end of the last part is missing.
+		-- The browser notices that the content is incomplete: it is shorter than Content-Length, or the last chunk is missing.
 		if result.discriminator ~= "done" or end_offset and #result.value < byte_count then
 			self.log("a file couldn't be sent to its end: " .. (result.discriminator ~= "done" and result.discriminator ~= "stopped" and result.error_message or "it's shorter than expected"))
 			return close_connection(self, true)
@@ -411,20 +435,21 @@ local function send_next_chunk(self)
 	end
 end
 
--- Browsers show it with a viewer of their own, whose scripts reach nothing of ours. No viewer begins in a sandbox.
+-- Browsers show PDF files with a built-in viewer, which doesn't start in a sandbox. Scripts in the file have no access to the page.
 local PDF_MEDIA_TYPE = "application/pdf"
 
--- An <img> runs none of its scripts and loads nothing from outside. Opened by its address, it's a page: in a sandbox of its own, without scripts, and only with what is in the file.
+-- In an <img>, an SVG file can't run scripts or load other files. If its URL is opened directly, it is a document of its own. The policy
+-- then puts it into a sandbox, without scripts and other files.
 local SVG_MEDIA_TYPE, SVG_CONTENT_SECURITY_POLICY = "image/svg+xml", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox"
 
--- Whether a browser may be told that it's of this type. Of others, such as HTML, it could run scripts, which would have all that the page has.
+-- Returns whether content may be sent with this media type. Other types, such as HTML, could run scripts with all rights of the page.
 local function is_displayable(media_type)
 	--: is(media_type, String)
 	--: returns(Boolean)
 	return media_type == PDF_MEDIA_TYPE or media_type == SVG_MEDIA_TYPE or media_type:find("^video/[%w.+-]+$") ~= nil or media_type:find("^audio/[%w.+-]+$") ~= nil or media_type:find("^image/[%w.+-]+$") ~= nil and not media_type:find("svg", 1, true) and not media_type:find("xml", 1, true)
 end
 
--- A content, or the part of it that was asked for.
+-- Sends the content, or the byte range that the request asks for. The head of this file describes the parameters of the query.
 local function send_content(self, request, content_reader)
 	--: is(self, HttpConnection); is(request, http.HttpRequest); is(content_reader, resource_server.ContentReader)
 	--: returns()
@@ -465,7 +490,7 @@ local function send_content(self, request, content_reader)
 	if is_empty and self.connection_state ~= "over" then close_after_write(self) end
 end
 
--- The path without what comes before all of ours, which a proxy may have left there.
+-- Returns the path without that of the base URL, which a proxy may have removed or passed on.
 local function path_without_prefix(self, request)
 	--: is(self, HostedSite)
 	--: is(request, http.HttpRequest)
@@ -477,7 +502,7 @@ local function path_without_prefix(self, request)
 	return path:sub(1, #path_prefix + 1) == path_prefix .. "/" and path:sub(#path_prefix + 1) or path
 end
 
--- What was asked for at "to/…", when it's there.
+-- is_cacheable: Let the browser store the response, and answer with a 304 if it already has the current one.
 local function send_resource_response(self, request, response, is_cacheable)
 	--: is(self, HttpConnection)
 	--: is(request, http.HttpRequest)
@@ -495,10 +520,10 @@ local function send_resource_response(self, request, response, is_cacheable)
 		return send_response(self, response.status, headers, body, nil, nil, nil, DATA_SECURITY_HEADERS)
 	end
 	local cache_policy = response.is_response_immutable or REVALIDATED_CACHE_CONTROL
-	-- Of what is in it, however it's packed.
+	-- A weak tag, because it is the same with and without compression.
 	local entity_tag = 'W/"' .. hash.hex_from_bytes(self.hosted_site.calculate_sha256(body)):sub(1, 32) .. '"'
 	headers[#headers + 1] = { "ETag", entity_tag }
-	-- What a 304 leaves out stays as it was (RFC 9111, section 3.2).
+	-- The browser keeps the stored values of headers that a 304 omits (RFC 9111, section 3.2).
 	if request.headers["if-none-match"] == entity_tag then return send_response(self, 304, headers, "", nil, cache_policy, nil, {}) end
 	headers[#headers + 1] = { "Vary", "Accept-Encoding" }
 	if #body >= MIN_COMPRESSED_BYTES and response.response_content_type == "application/json" and http.accepts_encoding(request, "gzip") then
@@ -516,7 +541,7 @@ local function get_call_registry(self, device_id)
 	if not device_calls then
 		local root_writers = get_root_writers and get_root_writers(device_id)
 		if not root_writers then return nil end
-		device_calls = call_registry.new({ now_ms = self.now_ms, random = self.random, program_started_at_ms = self.started_at_ms, schedule_processing = function() self:schedule_processing() end,
+		device_calls = call_registry.new({ now_ms = self.now_ms, random_bytes = self.random, program_started_at_ms = self.started_at_ms, schedule_processing = function() self:schedule_processing() end,
 			resource_server = resource_server.new({ root_writers = root_writers, log = self.log, create_change_key = not (is_device_read_only and is_device_read_only(device_id)) and function() return hash.hex_from_bytes(self.random(16)) end or nil }) })
 		self.registries_by_device[device_id] = device_calls
 	end
@@ -524,7 +549,7 @@ local function get_call_registry(self, device_id)
 	return device_calls
 end
 
--- What is asked for at "to/{at}/{function}" and "calls/{key}". path: without the device's own
+-- Handles requests to "to/…" and "calls/…". path: Without the path of the device.
 local function handle_resource_request(self, request, device_id, path)
 	--: is(self, HttpConnection)
 	--: is(request, http.HttpRequest)
@@ -547,8 +572,8 @@ local function handle_resource_request(self, request, device_id, path)
 	if call_key and #call_key == 32 and path_suffix == "/stop" and is_change then
 		device_calls:cancel_call(call_key)
 		return send_response(self, 204, {}, "", nil, nil, nil, DATA_SECURITY_HEADERS)
-	elseif call_key and #call_key == 32 and path_suffix == "" and not is_change then stop_waiting = device_calls:find_response(call_key, is_patient, function(response)
-			-- A change's result isn't what is at this address for good.
+	elseif call_key and #call_key == 32 and path_suffix == "" and not is_change then stop_waiting = device_calls:find_response_or_block_call(call_key, is_patient, function(response)
+			-- Not cacheable: the call can still be running, and its result is forgotten after a while.
 			self.stop_waiting = nil
 			if self.connection_state == "asked" then send_resource_response(self, request, response, false) end
 		end)
@@ -557,16 +582,17 @@ local function handle_resource_request(self, request, device_id, path)
 		local change_key, argument, parse_error_message = headers["idempotency-key"], nil, nil
 		--: is(argument, Optional(json.Json))
 		if change_key and not (change_key:find("^%x+$") and #change_key == 32) then return send_plain_text(self, 400, "Invalid key.") end
-		-- A text that is all of what a function takes comes as it is.
+		-- An argument that is only text or bytes is sent as the body itself, not as JSON.
 		if headers["content-type"] == "application/octet-stream" then argument = request.body
 		elseif request.body ~= "" then argument, parse_error_message = json.parse_surrogateescape(request.body) end
 		if parse_error_message then return send_plain_text(self, 400, "Invalid JSON.") end
-		stop_waiting = device_calls:handle_change(change_key or hash.hex_from_bytes(self.hosted_site.random(16)), percent_encoding.decode(encoded_address), method_name, argument, is_patient, on_response)
-	else stop_waiting = device_calls:handle_read(percent_encoding.decode(encoded_address), method_name, request.query, is_patient, on_response) end
+		stop_waiting = device_calls:handle_post(change_key or hash.hex_from_bytes(self.hosted_site.random(16)), percent_encoding.decode(encoded_address), method_name, argument, is_patient, on_response)
+	else stop_waiting = device_calls:handle_get(percent_encoding.decode(encoded_address), method_name, request.query, is_patient, on_response) end
 	if self.connection_state == "asked" then self.stop_waiting = stop_waiting end
 end
 
--- What is at "content/{at}". It's found again for each request, by the same way as all that the device asks for.
+-- Handles requests to "content/…". The address is resolved for each request, with the same access rights as in all other requests of the
+-- device.
 local function handle_content_request(self, request, device_id, path)
 	--: is(self, HttpConnection); is(request, http.HttpRequest); is(device_id, String); is(path, String)
 	--: returns()
@@ -582,12 +608,12 @@ local function handle_content_request(self, request, device_id, path)
 	if self.connection_state == "asked" then self.stop_waiting = operation.cancel end
 end
 
--- The device that a request comes from, or nil; its own path; and the rest of the address, which is all of it if it has none.
--- What devices were given before the program's name changed. They keep it as long as any other.
+-- The name of the cookie before the program was renamed. Devices that were connected then still send it.
 local PREVIOUS_COOKIE_NAME = "key-everything"
 
+-- Returns the ID of the device that sent the request, or nil; the device path in the URL, or ""; and the path after it. Without a device
+-- path, the last result is the whole path.
 local function identify_device(self, request)
-
 	--: is(self, HttpConnection)
 	--: is(request, http.HttpRequest)
 	--: returns(Optional(String), String, String)
@@ -597,7 +623,7 @@ local function identify_device(self, request)
 	local device_path, path = full_path:match("^/(%x+)(/.*)$")
 	if not device_path or not path or #device_path ~= 32 then device_path, path = "", full_path end
 	for _, cookie_name in ipairs({ hosted_site.cookie_name, PREVIOUS_COOKIE_NAME }) do for _, secret_key in ipairs(http.list_cookie_values(request, cookie_name)) do
-		-- As a stranger can send any number of them.
+		-- Anyone can send any number of cookies, so only those of the right length are hashed and compared.
 		if not device_id and #secret_key == 64 then device_id = hosted_site.device_registry:find_device_id(device_path, secret_key) end
 	end end
 	return device_id, device_path, path
@@ -608,7 +634,7 @@ local function handle_request(self, request)
 	--: is(request, http.HttpRequest)
 	--: returns()
 	local hosted_site, headers = self.hosted_site, request.headers
-	-- Any web page can give a name of its own this machine's address, and would then count as this page (DNS rebinding).
+	-- With DNS rebinding, any web page can point its own host name to this computer and would then count as the same origin.
 	local base_url = find_base_url(hosted_site, request)
 	if not base_url then return send_plain_text(self, 421, "Unknown host name.") end
 	local is_same_origin = false
@@ -630,7 +656,7 @@ local function handle_request(self, request)
 		if not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
 		if request.method ~= "POST" then return send_plain_text(self, 405, "Only POST is allowed.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
-		-- The cookie stays with this address, and a browser sends one that is Secure only over HTTPS. So whoever got it like that never sends it where others can read it.
+		-- The cookie is only sent to this host and path, and only over HTTPS if it is Secure. So a private connection stays private.
 		local new_device_path, secret_key = hosted_site.device_registry:register_device(request.body, headers["user-agent"] or "", is_secure or is_local_link(headers.origin or ""))
 		if not new_device_path or not secret_key then return send_plain_text(self, 403, "This link has expired or was already used.") end
 		new_device_path = base_url.url_path_prefix .. "/" .. new_device_path .. "/"
@@ -656,7 +682,7 @@ local function handle_request(self, request)
 			content_headers[2] = { "Vary", "Accept-Encoding" }
 			if http.accepts_encoding(request, "gzip") then
 				content_headers[3] = { "Content-Encoding", "gzip" }
-				-- What is kept is the same for all.
+				-- Immutable content is the same for all devices, so it is compressed only once.
 				local compressed_body = hosted_site.compressed_bodies[body] or hosted_site.gzip(body)
 				if is_immutable then hosted_site.compressed_bodies[body] = compressed_body end
 				body = compressed_body
@@ -666,21 +692,20 @@ local function handle_request(self, request)
 	end
 	if full_path == "/enter.js" then return send_page_content(200, "text/javascript; charset=utf-8", ENTRY_SCRIPT) end
 	if full_path == "/" then return send_page_content(200, "text/html; charset=utf-8", entry_html) end
-	-- The same for a path that a device has and for one that nobody has.
+	-- The response is the same whether the device path is unknown or the cookie is wrong, so it doesn't reveal which paths exist.
 	if not device_id then
-		-- What it has kept from before it was ended goes.
+		-- Clears what the browser stored before the device was removed.
 		if device_path ~= "" then return send_response(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, entry_html, without_body) end
 		return send_page_content(403, "text/html; charset=utf-8", entry_html)
 	end
 	local known_device_id = device_id
 	local content = hosted_site.get_content(path, known_device_id, function(requested_readings) return hosted_site.shared_object_server:read_initial_values(known_device_id, requested_readings) end)
-	-- What gave it may have ended the device.
+	-- get_content may have disconnected the device.
 	if self.connection_state == "over" then return end
 	if not content then return send_plain_text(self, 404, "Not found.") end
 	send_page_content(content.status or 200, content.media_type, content.body, content.is_cacheable, content.header_overrides)
 end
 
--- A request that is whole.
 local function process_request(self, request)
 	--: is(self, HttpConnection)
 	--: is(request, http.HttpRequest)
@@ -698,19 +723,19 @@ end
 function HttpConnection:on_ready()
 	local previous_unsent_byte_count = self.unsent_byte_count
 	write_pending(self)
-	-- The line may have held back until there is room.
+	-- The listener may be waiting for unsent data to become less.
 	if self.connection_state == "line" and self.unsent_byte_count < previous_unsent_byte_count then self.hosted_site:schedule_processing() end
 	send_next_chunk(self)
 	if self.connection_state == "over" or self.is_reading_paused then return end
 	local bytes = self.connection:read(MAX_TRANSFER_BYTES)
-	-- Closed, or lost on the way, as happens with each phone. Its page tries again.
+	-- The connection was closed or lost, which is normal for phones. The page connects again.
 	if not bytes then return close_connection(self) end
 	if bytes == "" then return end
-	-- One request for each connection, so what comes after it isn't one.
+	-- Each connection has only one request, so data after it is ignored.
 	if self.connection_state == "asked" or self.connection_state == "giving" then return end
 	if self.connection_state == "line" then
 		self.frame_reader:add_bytes(bytes)
-		-- Nothing more is read until the line has taken what is here.
+		-- Receive no more until the listener has read all complete messages.
 		self.is_reading_paused = true
 		update_watch(self)
 		local websocket_listener = self.websocket_listener
@@ -731,7 +756,7 @@ function HttpConnection:on_ready()
 		local request, missing_byte_count, error_message = nil, nil, nil
 		--: is(missing_byte_count, Optional(Number))
 		local is_success, caught_error_message = pcall(function()
-			-- Nobody else can make us keep that much.
+			-- Only connected devices may send larger bodies, because they are kept in memory.
 			request, missing_byte_count = http.parse_request(self.received_text, function(partial_request)
 				local device_id, _, path = identify_device(self, partial_request)
 				return device_id and partial_request.method == "POST" and path:find("^/to/") and MAX_CALL_BODY_BYTES or 0
@@ -749,7 +774,8 @@ function HttpConnection:on_ready()
 	end
 end
 
--- In a turn that is going on, it says when the next one is; that must not forget this one.
+-- Requests a call of process_pending_work. If that is running, it schedules the next call at its end, so the request is also remembered in
+-- is_processing_scheduled.
 function HostedSite:schedule_processing()
 	self.is_processing_scheduled = true
 	self.schedule(self.on_timer, self.now_ms())
@@ -762,7 +788,7 @@ local function accept_connection(self, connection)
 	if #self.http_connections >= MAX_CONNECTIONS then return connection:close() end
 	local now_ms, unsent_chunks = self.now_ms(), {}
 	--: is(unsent_chunks, List(String))
-	local http_connection = setmetatable({ hosted_site = self, connection = connection, connection_state = "request", received_text = "", frame_reader = websocket_frames.new(self.memory, MAX_MESSAGE_BYTES), websocket_listener = nil, stop_waiting = nil, incomplete_request = nil, content_transfer = nil, is_content_response = false,
+	local http_connection = setmetatable({ hosted_site = self, connection = connection, connection_state = "request", received_text = "", frame_reader = websocket_frames.create_frame_reader(self.memory, MAX_MESSAGE_BYTES), websocket_listener = nil, stop_waiting = nil, incomplete_request = nil, content_transfer = nil, is_content_response = false,
 		device_id = nil, unsent_chunks = unsent_chunks, written_offset = 0, unsent_byte_count = 0, last_progress_at_ms = now_ms, is_websocket = false, is_reading_paused = false, deadline_ms = now_ms + REQUEST_TIMEOUT_MS, watch_mode = nil,
 		now_ms = self.now_ms, log = self.log }, HttpConnection)
 	--: is(http_connection.websocket_listener, Optional(event_stream.ConnectionListener))
@@ -820,6 +846,7 @@ local function process_pending_work(self)
 	self.schedule(self.on_timer, self.is_processing_scheduled and now_ms or next_time_ms)
 end
 
+-- Returns the origin as browsers write it, in lower case and without the default port, or nil if the text isn't an HTTP or HTTPS origin.
 local function parse_origin(text)
 	--: is(text, String)
 	--: returns(Optional(String))
@@ -829,13 +856,14 @@ local function parse_origin(text)
 end
 M.parse_origin = parse_origin
 
+-- Like parse_origin, but the URL can have a path.
 local function parse_base_url(text)
 	--: is(text, String)
 	--: returns(Optional(BaseUrl))
 	local origin_text, path = text:match("^(%a+://[^/]+)(.*)$")
 	local origin = origin_text and parse_origin(origin_text)
 	local path_prefix = (path or ""):gsub("/+$", "")
-	-- What needs no writing otherwise in an address, a cookie and HTML.
+	-- Only characters that need no escaping in a URL, a cookie and HTML.
 	if not origin or path_prefix ~= "" and not path_prefix:find("^/[%w._~/-]+$") then return nil end
 	return { origin = origin, url_path_prefix = path_prefix }
 end
@@ -850,6 +878,8 @@ function M.new(options)
 	return setmetatable({ options = options }, WebServer)
 end
 
+-- Starts to serve a site. If only some of the addresses fail, serves the others, and error_messages of the result has the errors. Returns
+-- nil and an error message if none works. Raises an error if site_name or a base URL is invalid.
 function WebServer:host_site(site)
 	--: is(site, SiteOptions)
 	--: returns(Optional(HostedSite), Optional(String))
@@ -864,7 +894,7 @@ function WebServer:host_site(site)
 		local listener, error_message = options.listen(port, function(connection) on_connection(connection) end, listen_address)
 		if listener then
 			listeners[#listeners + 1] = listener
-			-- All have the same one, so that it's the same address.
+			-- All listeners use the port of the first one, so that the URL is the same for all.
 			if listener.port > 0 then port = listener.port end
 			if listen_address ~= "localhost" and listen_address:sub(1, 1) ~= "/" then is_reachable_from_network = true end
 		else error_messages[#error_messages + 1] = error_message or "Can't listen on " .. listen_address end
@@ -876,7 +906,7 @@ function WebServer:host_site(site)
 	for index, base_url_text in ipairs(site.get_base_urls(port)) do
 		base_urls[index] = parse_base_url(base_url_text) or error("not an address: " .. base_url_text, 0)
 	end
-	local devices_of_site = device_registry.new({ random = options.random, now_ms = options.now_ms, unix_time = options.unix_time, initial_devices = site.saved_devices, on_devices_changed = site.save_devices })
+	local devices_of_site = device_registry.new({ random_bytes = options.random_bytes, now_ms = options.now_ms, now_unix_seconds = options.now_unix_seconds, initial_devices = site.saved_devices, on_devices_changed = site.save_devices })
 	local compressed_bodies = {}
 	--: is(compressed_bodies, Map(String, String))
 	local registries_by_device = {}
@@ -893,11 +923,11 @@ function WebServer:host_site(site)
 	--: is(process_work, Function({}, {}))
 	--: is(schedule_processing, Function({}, {}))
 	local function on_timer() process_work() end
-	local object_server = shared_object_server.new({ create_shared_objects = site.get_shared_objects, page_build_id = site.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end, page_state_store = site.page_state_store, has_running_changes = site.has_running_changes })
+	local object_server = shared_object_server.new({ create_shared_objects = site.create_shared_objects, page_build_id = site.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end, page_state_store = site.page_state_store, has_running_changes = site.has_running_changes })
 	local find_call_registry = function() return nil end
 	--: is(find_call_registry, Function({ String }, { Optional(call_registry.CallRegistry) }))
 	local site_event_stream = event_stream.new({ find_call_registry = function(device_id) return find_call_registry(device_id) end, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end })
-	local hosted_site = setmetatable({ event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
+	local hosted_site = setmetatable({ event_stream = site_event_stream, listeners = listeners, error_messages = error_messages, base_urls = base_urls, is_reachable_from_network = is_reachable_from_network, http_connections = http_connections, device_registry = devices_of_site, shared_object_server = object_server, get_content = site.get_content, gzip = deflate(options.memory).gzip, calculate_sha256 = calculate_sha256, get_root_writers = site.get_root_writers, is_device_read_only = site.is_device_read_only, registries_by_device = registries_by_device, random = options.random_bytes, started_at_ms = options.now_ms(), compressed_bodies = compressed_bodies,
 		cookie_name = "key-" .. site.site_name, port = port, is_stopped = false, is_processing_scheduled = false, on_timer = on_timer, schedule = options.schedule, memory = options.memory, now_ms = options.now_ms,
 		log = options.log }, HostedSite)
 	process_work, schedule_processing = function() process_pending_work(hosted_site) end, function() hosted_site:schedule_processing() end
@@ -906,6 +936,9 @@ function WebServer:host_site(site)
 	return hosted_site
 end
 
+-- Returns a link that connects one device. It works once and for five minutes.
+-- access_to_grant: As for DeviceRegistry:create_invitation_token().
+-- base_url_text: The start of the link. If it is nil or invalid, the first base URL is used.
 function HostedSite:create_invitation_link(access_to_grant, base_url_text)
 	--: is(access_to_grant, Optional(String))
 	--: is(base_url_text, Optional(String))
@@ -915,10 +948,11 @@ function HostedSite:create_invitation_link(access_to_grant, base_url_text)
 	return (base_url and base_url.origin .. base_url.url_path_prefix or "") .. "/#" .. self.device_registry:create_invitation_token(access_to_grant)
 end
 
-function HostedSite:get_remaining_link_ms(link)
+-- Returns how long an invitation link remains valid, or nil if it was used or has expired.
+function HostedSite:find_remaining_link_ms(link)
 	--: is(link, String)
 	--: returns(Optional(Number))
-	return self.device_registry:get_remaining_token_ms(link:match("#(%x+)$") or "")
+	return self.device_registry:find_remaining_token_ms(link:match("#(%x+)$") or "")
 end
 
 function HostedSite:count_connected_pages(device_id)
@@ -926,7 +960,8 @@ function HostedSite:count_connected_pages(device_id)
 	return self.shared_object_server:count_connected_pages(device_id)
 end
 
-function HostedSite:disconnect_device(device_id)
+-- Revokes the access of a device and closes all of its connections.
+function HostedSite:remove_device(device_id)
 	--: is(device_id, String)
 	--: returns()
 	self.device_registry:remove_device(device_id)
@@ -935,12 +970,13 @@ function HostedSite:disconnect_device(device_id)
 	local device_calls = self.registries_by_device[device_id]
 	self.registries_by_device[device_id] = nil
 	if device_calls then device_calls:close() end
-	-- Also a page or a file that is on its way.
+	-- Also cancel responses that are still being sent.
 	for _, http_connection in ipairs(copy_http_connections(self)) do
 		if http_connection.device_id == device_id and not http_connection.is_websocket then close_connection(http_connection, true) end
 	end
 end
 
+-- Closes all connections and stops listening. Devices stay connected for the next start, but unused invitation links become invalid.
 function HostedSite:stop()
 	if self.is_stopped then return end
 	self.is_stopped = true

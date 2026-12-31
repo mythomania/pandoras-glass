@@ -70,7 +70,7 @@ end
 --     has() -> { globals, modules }: the names that this LuaJIT has
 local function extended()
 	outside.computer, outside.guarded = computer, guarded
-	outside.modules, outside.names, outside.runner = sandbox.modules, sandbox.names, arg[-1]
+	outside.modules, outside.names, outside.runner = sandbox.modules, sandbox.list_provided_names, arg[-1]
 	outside.clock, outside.unix_time, outside.collectgarbage = os.clock, os.time, collectgarbage
 	outside.random = function(seed)
 		math.randomseed(seed)

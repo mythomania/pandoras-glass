@@ -80,6 +80,33 @@ expect("a listed member, of one type only", { POINT, { "lua/b.lua", "--: Space =
 expect("a listed member beside one of the same type that isn't", { POINT, { "lua/b.lua", "--: Space = { x = Number, y = Number }\nreturn {}" } }, { members = "lua/a.lua Point: x y\nlua/b.lua Space: x\n" },
 	{ "lua/b.lua:y / lua/a.lua:y" })
 
+-- What check.lua holds to the convention about functions. name, sources, the text of the list, and what is reported
+local new_checker = require("annotated_lua.checker")
+local FUNCTION_LIST = "data/conventions/undeclared_functions.txt"
+local function expect_functions(name, sources, list, wanted, wanted_list)
+	tests = tests + 1
+	local paths = {}
+	for path in pairs(sources) do paths[#paths + 1] = path end
+	table.sort(paths)
+	local function read(path) return path == FUNCTION_LIST and list or sources[path] end
+	local check = new_checker(data, outside.names, paths, read)
+	for _, path in ipairs(paths) do check(path) end
+	local errors, lists = conventions.check(repository.conventions, { ["function"] = check.undeclared_functions() }, read)
+	local found = {}
+	for index, one in ipairs(errors) do found[index] = one.file .. ":" .. read(one.file):sub(one.from, one.to) .. (one.file == FUNCTION_LIST and "" or " " .. (one.message:match("add %-%-: .*") or "?")) end
+	local got, expected = table.concat(found, "\n"), table.concat(wanted, "\n")
+	if got ~= expected or wanted_list and lists[FUNCTION_LIST] ~= wanted_list then
+		failures = failures + 1
+		outside.print("FAIL " .. name .. "\n  expected: " .. expected .. "\n  got: " .. got .. "\n  list: " .. lists[FUNCTION_LIST])
+	end
+end
+local TAKE = { ["lua/a.lua"] = "local P = {}\nfunction P.take(count)\n\t--: is(count, Number)\n\treturn count\nend\nfunction P.drop()\n\t--: returns()\nend\nreturn P" }
+expect_functions("a new function without declared results", TAKE, "", { "lua/a.lua:P.take add --: returns(...)" })
+expect_functions("a listed function", TAKE, "# why\nlua/a.lua: P.take\n", {}, "# why\nlua/a.lua: P.take\n")
+expect_functions("a listed function in another file", TAKE, "lua/b.lua: P.take\n", { "lua/a.lua:P.take add --: returns(...)", FUNCTION_LIST .. ":P.take" })
+expect_functions("a listed function that is declared by now", TAKE, "lua/a.lua: P.take P.drop\n", { FUNCTION_LIST .. ":P.drop" }, "lua/a.lua: P.take\n")
+expect_functions("a listed function without a name", { ["lua/a.lua"] = "return function() return 1 end" }, "lua/a.lua: return\n", {})
+
 -- One of another sort, which only looks at the name.
 expect("names that say too little", { { "lua/a.lua", "--: Size = { x = Number, w = Number }\nreturn {}" } }, {}, { "lua/a.lua:w" },
 	{ { id = "short", each = "member", refuse = function(member) return member.name == "w" end, instead = "width" } })

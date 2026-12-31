@@ -156,7 +156,7 @@ return function(options)
 				set_next(own_id)
 				return running
 			end end
-			told(results.list_page_result(items, more))
+			told(results.success_with_list_page(items, more))
 		end
 		--: is(take, Take)
 		return take, function(own_id) id = own_id end
@@ -207,7 +207,7 @@ return function(options)
 			follow = function(follower)
 				local got, has_begun, is_over, last_screen = wire.create_received_state(), false, false, nil
 				--: is(last_screen, Optional(terminal.Screen))
-				local steady = results.create_deduplicating_listener(follower)
+				local steady = results.create_order_enforcing_listener(follower)
 				return (ask({ put = put_number("follow"), changes = false, is_sent = false, follows = true, take = function(from_there, trouble)
 					if is_over then return end
 					if trouble then
@@ -351,7 +351,7 @@ return function(options)
 			end }))
 		end,
 		follow_list = function(follower)
-			local entry = { follower = results.create_deduplicating_listener(follower), has_begun = false } --: is(entry, Listener)
+			local entry = { follower = results.create_order_enforcing_listener(follower), has_begun = false } --: is(entry, Listener)
 			listening[#listening + 1] = entry
 			local now = list
 			if now then

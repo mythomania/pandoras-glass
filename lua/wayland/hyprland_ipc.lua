@@ -530,7 +530,7 @@ function M.new(o)
 		--: returns()
 		find(tag, function(found)
 			if not found then return done() end
-			wanted = placed.with_size(wanted, found.w, found.h)
+			wanted = placed.with_size_if_missing(wanted, found.w, found.h)
 			local by, workspace, on, active = found.address, wanted.workspace, nil, nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(now.screens) do
@@ -729,7 +729,7 @@ function M.new(o)
 		end)
 	end
 
-	local all_stands = { subscribe_to_window_changes = o.subscribe_to_window_changes, set_hidden = set_hidden, read_pointer_position = point, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, animates_gap_changes = true, read_desktop_snapshot = function(told)
+	local all_stands = { subscribe_to_window_changes = o.subscribe_to_window_changes, set_windows_hidden = set_hidden, read_pointer_position = point, has_press_relative_pointer_positions = false, has_popups_above_pinned_windows = false, animates_gap_changes = true, read_desktop_snapshot = function(told)
 		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))

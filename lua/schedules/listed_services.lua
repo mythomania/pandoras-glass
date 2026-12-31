@@ -122,7 +122,7 @@ return function(options)
 							found[#found + 1] = row
 						end
 					end
-				else losses[#losses + 1] = { lost_item_description = one.scope .. " services", content = nil, reason = results.error_message_from_result(listed), since_unix_seconds = nil } end
+				else losses[#losses + 1] = { lost_item_description = one.scope .. " services", identifying_content = nil, reason = results.error_message_from_result(listed), changes_missing_since_unix_seconds = nil } end
 				left = left - 1
 				if left == 0 then finish() end
 			end)
@@ -148,14 +148,14 @@ return function(options)
 						follower.on_started({ can_have_missed_events = true })
 					end
 				end, on_interrupted = function() end, on_event = function(seens)
-					local changes = { rows = {}, gone = {} } --: is(changes, rows.Changes)
+					local changes = { changed_rows = {}, gone = {} } --: is(changes, rows.Changes)
 					for _, seen in ipairs(seens.seen) do
 						local row = row_of(one.scope, seen)
 						local before = known[row.key]
 						if not before or before.from == i then
 							local now = { from = i, row = row } --: is(now, Known)
 							known[row.key] = now
-							changes.rows[#changes.rows + 1] = row
+							changes.changed_rows[#changes.changed_rows + 1] = row
 						end
 					end
 					for _, name in ipairs(seens.gone) do
@@ -166,7 +166,7 @@ return function(options)
 							changes.gone[#changes.gone + 1] = key
 						end
 					end
-					if #changes.rows > 0 or #changes.gone > 0 then tell(changes) end
+					if #changes.changed_rows > 0 or #changes.gone > 0 then tell(changes) end
 				end }).cancel
 			end
 		end
@@ -188,7 +188,7 @@ return function(options)
 				for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { results.Operation })))
 				if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
-				return results.list_page_result(items, more, from == 1 and losses or {})
+				return results.success_with_list_page(items, more, from == 1 and losses or {})
 			end
 			told(part(1))
 		end)
@@ -198,7 +198,7 @@ return function(options)
 			running.cancel()
 			told({ discriminator = "stopped" })
 		end }
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		--: is(key, String)
 		--: is(told, results.ResultCallback(Optional(rows.Row)))
 		local function answer()

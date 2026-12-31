@@ -78,14 +78,14 @@ return function(options)
 			line = line .. bytes
 			for one in line:gmatch("([^\n]*)\n") do
 				local done, total = one:match("^(%d+) of (%w+)")
-				if done then steps.report_progress({ completed_count = tonumber(done) or 0, total = tonumber(total or ""), unit = "bytes" }) end
+				if done then steps.report_progress({ completed_count = tonumber(done) or 0, total_count = tonumber(total or ""), unit = "bytes" }) end
 			end
 			line = line:match("[^\n]*$") or ""
 		end, function(result)
 			local function clean(outcome)
 				--: is(outcome, results.Result(folders.FileEntry))
 				--: returns()
-				steps.set_current_operation(results.list_all(options.folder.list, function(listed)
+				steps.set_current_operation(results.list_all_ignoring_data_losses(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.discriminator ~= "done" then return told(outcome) end
 					for _, one in ipairs(listed.value) do 						if one.discriminator == "file" and one.name == name then
@@ -97,7 +97,7 @@ return function(options)
 				end))
 			end
 			if result.discriminator ~= "done" then return clean(result) end
-			steps.set_current_operation(folders.get_entry(options.folder, name, function(found)
+			steps.set_current_operation(folders.get_entry_by_name(options.folder, name, function(found)
 				if found.discriminator ~= "done" then return told(found) end
 				local file = found.value
 				if file.discriminator ~= "file" then return told(results.failed("yt-dlp wrote no file")) end
@@ -173,6 +173,6 @@ return function(options)
 	return { read_about = function(told)
 		return read(function(result) if result.discriminator == "done" then told(results.success(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
-		return read(function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
+		return read(function(result) if result.discriminator == "done" then told(results.success_with_list_page(result.value.entries, nil)) else told(result) end end)
 	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

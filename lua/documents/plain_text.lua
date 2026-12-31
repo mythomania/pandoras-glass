@@ -93,8 +93,8 @@ function M.writer(tools)
 		--: is(losses, List(results.DataLoss)); is(texts, List(String))
 		for _, one in ipairs(documents.texts(new.blocks)) do
 			texts[#texts + 1] = one.text
-			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { lost_item_description = "the " .. mark.discriminator, content = one.text:sub(mark.from_byte + 1, mark.to_byte), reason = "a text alone has no marks" } end
-			if one.discriminator == "heading" then losses[#losses + 1] = { lost_item_description = "that something is a heading", content = one.text, reason = "a text alone has none" } else continue end
+			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { lost_item_description = "the " .. mark.discriminator, identifying_content = one.text:sub(mark.from_byte + 1, mark.to_byte), reason = "a text alone has no marks" } end
+			if one.discriminator == "heading" then losses[#losses + 1] = { lost_item_description = "that something is a heading", identifying_content = one.text, reason = "a text alone has none" } else continue end
 		end
 		return results.deliver_later(tools, told, results.success_with_data_losses(table.concat(texts, "\n\n") .. "\n", losses))
 	end }

@@ -316,7 +316,7 @@ return function(o, of)
 			if #keys == 0 then return end
 			followed = sign
 			local given = { discriminator = "object", fields = { keys = { discriminator = "list", items = keys } } } --: is(given, Json)
-			following_levels = reach.follow(reach.create_call_address(graph_at, "levels", given), "follow", function(event)
+			following_levels = reach.follow(reach.create_read_result_address(graph_at, "levels", given), "follow", function(event)
 				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
 				local heard = json.parse_surrogateescape(event.value)
 				local all = type(heard) == "table" and heard.discriminator == "object" and heard.fields.levels or nil

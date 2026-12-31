@@ -33,6 +33,6 @@ return function(o)
 		return start
 	end, version_of = function(path)
 		local status = sys.files.status(path)
-		return status and ("%d %d %d.%09d %d.%09d"):format(status.number, status.size, status.mtime, status.mtime_ns, status.ctime, status.ctime_ns) or nil
+		return status and ("%d %d %d.%09d %d.%09d"):format(status.number, status.size, status.mtime, status.mtime_nsec, status.ctime, status.ctime_nsec) or nil
 	end })
 end

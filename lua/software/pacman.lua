@@ -60,7 +60,7 @@ return function(o)
 			local one = text and sections(text)
 			local name = one and first(one, "NAME")
 			if not one or not name then
-				losses[#losses + 1] = { lost_item_description = folder, content = nil, reason = "it has no readable desc file", since_unix_seconds = nil }
+				losses[#losses + 1] = { lost_item_description = folder, identifying_content = nil, reason = "it has no readable desc file", changes_missing_since_unix_seconds = nil }
 				continue
 			end
 			local reason = first(one, "REASON")

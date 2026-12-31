@@ -11,7 +11,7 @@ local own_types = {
 			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.board_views.ToChange"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
@@ -19,21 +19,21 @@ local own_types = {
 			{ name = "edits", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "boards.board.Edit" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.board_views.Changed"] = { discriminator = "record",
 		fields = {
 			{ name = "content", data_type = { discriminator = "text", sensitivity = "content" } },
 			{ name = "unfit", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "boards.board.Edit" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.board_views.BoardViews"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "change", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.board_views.ToChange" }, result_type = { discriminator = "type", name = "pdog.board_views.Changed" }, is_optional = false },
 			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.board_views.What" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { board_types, file_types })

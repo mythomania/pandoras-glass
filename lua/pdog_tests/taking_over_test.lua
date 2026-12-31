@@ -49,7 +49,7 @@ local function run_in(folder, typed, stored, windows, records)
 	local on_disk = written_in(folder)
 	local journal = journals.new(on_disk, error)
 	local state = journal:load()
-	local written = writtens.new({ journal = journal, saved = state and values.expect_fields(state).written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
+	local written = writtens.new({ journal = journal, saved = state and values.expect_fields(state).written, now_unix_seconds = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
 	for key, text in pairs(typed) do
 		written.adopt(key, "text", { content = pieces.from_text(text), anchor = 0, caret = 0, affinity = "before", undo_stack = {}, redo_stack = {} })
 		written.closed(key, json_of('{"done":[],"undone":[],"view":{"caret":0}}'), true, true)
@@ -71,7 +71,7 @@ end
 local function seen_in(folder)
 	local journal = journals.new(written_in(folder), error)
 	local state = values.expect_fields(assert(journal:load()))
-	local written = writtens.new({ journal = journal, saved = state.written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
+	local written = writtens.new({ journal = journal, saved = state.written, now_unix_seconds = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
 	local out = { typed = {}, count = #written.unsaved(), windows = {}, stores = {}, paths = {} }
 	for _, item in ipairs(values.expect_items(values.expect_fields(json_of(disk.read_file(folder .. "/kept.json"))).records)) do out.paths["kept/" .. values.expect_fields(item).id] = values.expect_fields(item).path end
 	for _, key in ipairs(written.unsaved()) do
@@ -101,7 +101,7 @@ local function contents(folder)
 	return out
 end
 local function computer(files)
-	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, replace_database_file = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
+	return { files = files, random_bytes = support.files.random, now_unix_seconds = function() return 86400 * 20000 end, replace_database_file = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
 end
 
 -- A folder, the stand-in that was filled from it, and what each of the two had since.

@@ -15,7 +15,7 @@ local LOOK = { text = "#202124", faint = "#5f6368", background_color = "#ffffff"
 local function shown(world, name, reading, most_bytes)
 	local place = world.directory()
 	local own = { write = place.write, folder = world.folder(place.path), colored = nil }
-	own.find = function(wanted) return world.value(function(told) return folders.get_entry(own.folder, wanted, told) end) end
+	own.find = function(wanted) return world.value(function(told) return folders.get_entry_by_name(own.folder, wanted, told) end) end
 	own.open = function()
 		local all = support.fonts("C")
 		own.viewing = viewings.new({ fonts = fonts.new(all, { system = nil, generic = {}, last = assert(all.face(support.BUNDLED)) }), math_families = {}, get_document_style = function() return LOOK end, is_dark = function() return false end, follow = function() end,

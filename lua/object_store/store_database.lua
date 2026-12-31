@@ -33,7 +33,7 @@ local M = {}
 
 --: local Statement = packed.Statement
 --: local Address = packed.Address
---: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
+--: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none
 --: Making = { says = String, program = String, version = String, doing = String }
@@ -274,7 +274,7 @@ function M.open(options)
 				db:run("pragma user_version = " .. VERSION)
 				-- The name of this place is one that nobody else can have. The person is no name, so 0 stays free for that.
 				local name = db:query(SQL.add_name or "")
-				name:read_first_row({ hash.hex_from_bytes(options.random(16)) })
+				name:read_first_row({ hash.hex_from_bytes(options.random_bytes(16)) })
 				db:query("insert into store (place, last, settled) values (?, 0, 0)"):run({ name:number(1) or 0 })
 				version = VERSION
 			end)
@@ -324,7 +324,7 @@ function M.open(options)
 	-- `sorted` and `links` until then, and items: which addresses in sets they have; written: the fields that were written to. seen: the last change that `changes` was told of. orders: by kind
 	local own = nil
 	--: is(own, Optional(Kept))
-	local values = by_value.new({ query_from_sql = function(sql)
+	local values = by_value.create_property_index({ query_from_sql = function(sql)
 		local kept = own or error("not open yet", 0)
 		local known = kept.queries[sql]
 		if known then return known end
@@ -337,7 +337,7 @@ function M.open(options)
 		if is_new then return kept:add_name(name) end
 		return kept:name(name)
 	end, list_name_ids = function() return own and own:all_names() or {} end, now_ms = options.now_ms })
-	local self = setmetatable({ values = values, database = db, random = options.random, clock = options.clock, memory = options.memory, queries = queries,
+	local self = setmetatable({ values = values, database = db, random = options.random_bytes, clock = options.clock, memory = options.memory, queries = queries,
 		changes = changes.new(), records = records, changed_at = changed_at, items = items, written = written, remembered = 0, waiting = waiting, waits = 0, before = before, ids = ids, numbers = numbers,
 		names = names, texts = texts, orders = orders, current = nil, seen = 0, place = 0, unmade = unmade, wished = wished, folded = nil,
 		is_helped = options.is_helped == true, most_log = MOST_LOG_PAGES, makers = makers, made = 0, orders_read = nil, library = options.library, path = options.path,

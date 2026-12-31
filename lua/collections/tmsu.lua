@@ -82,7 +82,7 @@ return function(options)
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
 		--: returns()
-		steps.set_current_operation(results.list_all(at.list, function(listed)
+		steps.set_current_operation(results.list_all_ignoring_data_losses(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.discriminator ~= "done" then return fail(listed) end
 			local below = {} --: is(below, List(folders.Subfolder))
@@ -407,7 +407,7 @@ return function(options)
 					end
 					if not is_known then found[#found + 1] = file end
 				end
-				tell(results.list_page_result(found, nil))
+				tell(results.success_with_list_page(found, nil))
 			end)
 		end, told)
 	end, list_property_names = function(told)

@@ -68,7 +68,7 @@ function TESTS.layouts(library)
 		end
 		words[#words + 1], words[#words + 2], words[#words + 3] = "-E", "-P", file
 		local text = programs.run_or_fail(words, { output = "text" })
-		programs.write(folder .. "/plain.c", (text:gsub("long long", "long"):gsub("__attribute__%(%(const%)%)", "")))
+		programs.replace_file(folder .. "/plain.c", (text:gsub("long long", "long"):gsub("__attribute__%(%(const%)%)", "")))
 		local _, said = run({ building.compiler, "-std=gnu11", "-w", "-fno-builtin", "-fpreprocessed", "-fsyntax-only", "-fmax-errors=0", folder .. "/plain.c" })
 		local wrong = {}
 		for line in said:gmatch("[^\n]*error: [^\n]*") do
@@ -86,7 +86,7 @@ function TESTS.any(library, first, last)
 			local ok, text = run(building.bind({ "any", library, ("%d"):format(seed), "3000", log }), { working_directory = folder })
 			-- Known: with some numbers that are allowed one by one, a step or a mass gets too large for a float.
 			if not ok and not text:find("ASSERTION: b[23]IsValidVec[23]%( [vw]A? %),") and not text:find("ASSERTION: det >= 0.0f,", 1, true) then
-				programs.fail(("seed %d, the last call was\n%s\n%s"):format(seed, last_line(programs.read(log)), text))
+				programs.fail(("seed %d, the last call was\n%s\n%s"):format(seed, last_line(programs.read_file(log)), text))
 			end
 		end
 	end)
@@ -121,7 +121,7 @@ function TESTS.random(first, last, other)
 	return is_good
 end
 
-programs.main("one.lua", function()
+programs.run_main_and_exit("one.lua", function()
 	local test = TESTS[arg[1]] or programs.fail("which test?")
 	local arguments = {}
 	-- Seeds are numbers here and texts in the words of a program.

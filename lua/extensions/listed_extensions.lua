@@ -80,7 +80,7 @@ return function(tools, programs)
 					was[one.extension_id] = nil
 				end
 				for id in pairs(was) do gone[#gone + 1] = key_of(program, id) end
-				if #changed + #gone > 0 then for _, one in ipairs({ unpack(followers) }) do one.on_event({ rows = changed, deleted_keys = gone }) end end
+				if #changed + #gone > 0 then for _, one in ipairs({ unpack(followers) }) do one.on_event({ changed_rows = changed, deleted_keys = gone }) end end
 			end
 			told(listed)
 		end)
@@ -99,9 +99,9 @@ return function(tools, programs)
 				local state = states[program.program_id]
 				for _, one in ipairs(state and state.extensions or {}) do all[#all + 1] = row_of(program, one) end
 			end
-			told(results.list_page_result(all, nil, losses))
+			told(results.success_with_list_page(all, nil, losses))
 		end
-		if left == 0 then return results.deliver_later(tools, told, results.list_page_result({}, nil, losses)) end
+		if left == 0 then return results.deliver_later(tools, told, results.success_with_list_page({}, nil, losses)) end
 		local function over()
 			--: returns()
 			left = left - 1
@@ -139,7 +139,7 @@ return function(tools, programs)
 		return nil
 	end
 
-	local listing = { list = function(told) return list(told, true) end, find_one = function(key, told)
+	local listing = { list = function(told) return list(told, true) end, find_row_by_key = function(key, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(list(function(listed)
 			if listed.discriminator ~= "done" then return told(listed) end

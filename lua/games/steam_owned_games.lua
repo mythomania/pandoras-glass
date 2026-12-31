@@ -10,7 +10,7 @@ local steam_web = require("services.steam_web")
 -- connection: To the service in services.steam_web. api_key: The user's key from https://steamcommunity.com/dev/apikey.
 return function(connection, api_key, steam_id)
 	--: is(connection, services.Connection)
-	--: is(api_key, results.Password(String))
+	--: is(api_key, results.Confidential(String))
 	--: is(steam_id, String)
 	return function(callback)
 		--: is(callback, results.ResultCallback(List(steam.OwnedGame)))

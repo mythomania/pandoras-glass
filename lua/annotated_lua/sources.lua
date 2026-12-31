@@ -57,8 +57,8 @@ return function(files, sha256, began, earlier)
 	local function signature_of(path)
 		local status = files.status(path)
 		if not status then return "-", false end
-		local text = ("%s %.0f %.0f %.0f %.0f %.0f %.0f"):format(status.file_type, status.size or 0, status.mtime or 0, status.mtime_ns or 0, status.ctime or 0,
-			status.ctime_ns or 0, status.number or 0)
+		local text = ("%s %.0f %.0f %.0f %.0f %.0f %.0f"):format(status.file_type, status.size or 0, status.mtime or 0, status.mtime_nsec or 0, status.ctime or 0,
+			status.ctime_nsec or 0, status.number or 0)
 		return text, status.file_type ~= "link" and (status.mtime or 0) < began and (status.ctime or 0) < began
 	end
 	function tree.signature(path) return (signature_of(path)) end

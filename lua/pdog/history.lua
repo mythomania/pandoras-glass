@@ -1,13 +1,13 @@
 -- The record of what was done in the program's windows and can be undone: every window tells it where its steps are, and it gives them as one list
 -- (pdog.history_rows). It keeps no steps itself: a window's own lists and a text's own edits stay the only place where a step is. docs/history.md
 --
---   history.new({ tools, unix_time }) -> Record. unix_time(): seconds since 1970
+--   history.new({ tools, now_unix_seconds }) -> Record. now_unix_seconds(): seconds since 1970
 --   Record:
 --     add(source) -> Handle: a window with steps. changed(): its steps, or what it shows, may be others now. close(): the window is gone, and its rows with it
 --     edited(edit, how, at): the text of the thing at this address was edited, as text.edit's `heard` says it; the time of a new or extended edit is kept for as
 --       long as the edit is
 --     known(edit) -> id, time: what tells this edit from every other one, and when it was made; nil: before the program started
---     listing() -> the history_rows Listing. unix_time(): as it was given. at, title: the address of that list, and what its window is called
+--     listing() -> the history_rows Listing. now_unix_seconds(): as it was given. at, title: the address of that list, and what its window is called
 --   Source:
 --     name(), at(): what its window shows, and that thing's address
 --     steps(): all its steps, in the order in which Redo would do them again from the beginning: those that are done first, then those that are undone
@@ -54,13 +54,13 @@ local M = {}
 --:   edited = Function({ edits.Edit, String, String }, {}),
 --:   known = Function({ edits.Edit }, { Number, Optional(Number) }),
 --:   listing = Function({}, { Listing }),
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --:   at = String,
 --:   title = String,
 --: }
 --: Options = {
 --:   tools = results.EventLoop,
---:   unix_time = Function({}, { Number }),
+--:   now_unix_seconds = Function({}, { Number }),
 --: }
 --: KnownEdit = {
 --:   id = Number,
@@ -156,10 +156,10 @@ function M.new(o)
 	local function tell(changes)
 		--: is(changes, Changes)
 		--: returns()
-		if #changes.rows == 0 and #changes.gone == 0 then return end
-		for from = 1, math.max(#changes.rows, 1), PART do
-			local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
-			for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
+		if #changes.changed_rows == 0 and #changes.gone == 0 then return end
+		for from = 1, math.max(#changes.changed_rows, 1), PART do
+			local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+			for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 			for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 		end
 	end
@@ -172,7 +172,7 @@ function M.new(o)
 		for _, one in ipairs(rows_of(entry)) do
 			local before = entry.rows[one.row.key]
 			-- The row that was told stays the one that is found, so that its functions are the ones that were handed out.
-			if before and before.sign == one.sign then one = before else changes.rows[#changes.rows + 1] = one.row end
+			if before and before.sign == one.sign then one = before else changes.changed_rows[#changes.changed_rows + 1] = one.row end
 			new[one.row.key] = one
 		end
 		for key in pairs(entry.rows) do if not new[key] then changes.gone[#changes.gone + 1] = key end end
@@ -180,7 +180,7 @@ function M.new(o)
 	end
 
 	local function read_stale()
-		local changes = { rows = {}, gone = {} } --: is(changes, Changes)
+		local changes = { changed_rows = {}, gone = {} } --: is(changes, Changes)
 		for _, entry in ipairs(entries) do if is_all_stale or stale[entry] then read(entry, changes) end end
 		stale, is_all_stale = {}, false
 		tell(changes)
@@ -217,15 +217,15 @@ function M.new(o)
 			for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
 			local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
 			if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
-			return results.list_page_result(items, more, {})
+			return results.success_with_list_page(items, more, {})
 		end
 		return results.deliver_later(tools, told, part(1))
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		--: is(key, String)
 		--: is(told, results.ResultCallback(Optional(Row)))
 		local entry = entry_of(key)
 		if entry then
-			local changes = { rows = {}, gone = {} } --: is(changes, Changes)
+			local changes = { changed_rows = {}, gone = {} } --: is(changes, Changes)
 			read(entry, changes)
 			stale[entry] = nil
 			tell(changes)
@@ -262,14 +262,14 @@ function M.new(o)
 				end
 			end
 			stale[entry] = nil
-			local changes = { rows = {}, gone = {} } --: is(changes, Changes)
+			local changes = { changed_rows = {}, gone = {} } --: is(changes, Changes)
 			for key in pairs(entry.rows) do changes.gone[#changes.gone + 1] = key end
 			entry.rows = {}
 			if #followers > 0 then tell(changes) end
 		end }
 	end, edited = function(edit, how, at)
 		--: is(edit, edits.Edit); is(how, String); is(at, String)
-		if how == "new" or how == "more" then know(edit).time = o.unix_time() end
+		if how == "new" or how == "more" then know(edit).time = o.now_unix_seconds() end
 		if #followers == 0 then return end
 		-- Every window of a text shows the same edits.
 		for _, entry in ipairs(entries) do if entry.source.at() == at then stale[entry] = true end end
@@ -278,7 +278,7 @@ function M.new(o)
 		--: is(edit, edits.Edit)
 		local one = know(edit)
 		return one.id, one.time
-	end, listing = function() return listing end, unix_time = o.unix_time, at = M.AT, title = M.TITLE } --: is(own, Record)
+	end, listing = function() return listing end, now_unix_seconds = o.now_unix_seconds, at = M.AT, title = M.TITLE } --: is(own, Record)
 	return own
 end
 

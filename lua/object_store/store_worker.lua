@@ -15,14 +15,14 @@ return function(opts)
 	local sys = opts.sys
 	local heard, read, is_gone = {}, messages.reader(), false
 	--: is(heard, List(String))
-	local link = streams.link(sys.parent, { on_data = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, on_ended = function() is_gone = true end })
+	local link = streams.link(sys.parent_stream, { on_data = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, on_ended = function() is_gone = true end })
 	local function random()
 		--: returns(String)
 		error("nothing is made here", 0)
 	end
 	local ok, why = pcall(function()
-		helping.serve({ library = opts.library, memory = sys.memory, path = opts.path, now_ms = sys.now_ms, clock = sys.unix_time, random = random,
-		contents = contents.open({ files = sys.files, memory = sys.memory, directory = opts.path .. "-contents", random = random, clock = sys.unix_time }),
+		helping.serve({ library = opts.library, memory = sys.memory, path = opts.path, now_ms = sys.now_ms, clock = sys.now_unix_seconds, random_bytes = random,
+		contents = contents.open({ files = sys.files, memory = sys.memory, directory = opts.path .. "-contents", random_bytes = random, clock = sys.now_unix_seconds }),
 		wait = function(ms)
 			if not is_gone and #heard == 0 then sys.wait(ms) end
 			if is_gone then return nil end

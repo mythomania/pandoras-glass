@@ -100,7 +100,7 @@ function M.new(o)
 	local function read(path, told)
 		--: is(path, String); is(told, Function({ Optional(files.File), String, Optional(String) }, {}))
 		--: returns()
-		folders.get_entry(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
+		folders.get_entry_by_name(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
 			if found.discriminator ~= "done" then return told(nil, "", results.error_message_from_result(found)) end
 			local entry = found.value
 			if entry.discriminator ~= "file" then return told(nil, "", "It isn't a file anymore.") end

@@ -279,12 +279,12 @@ function M.reader(tools)
 	--: returns(readers.BoardCodec)
 	local function random_number()
 		--: returns(Number)
-		local a, b, c, d = tools.random(4):byte(1, 4)
+		local a, b, c, d = tools.random_bytes(4):byte(1, 4)
 		return ((a or 0) % 128) * 16777216 + (b or 0) * 65536 + (c or 0) * 256 + (d or 0)
 	end
 	local function now_ms()
 		--: returns(Number)
-		return math.floor(tools.unix_time() * 1000)
+		return math.floor(tools.now_unix_seconds() * 1000)
 	end
 
 	local function element(id, kind, fields)
@@ -405,7 +405,7 @@ function M.reader(tools)
 					if text_y ~= at.y then set.y = text_y end
 					wanted[#wanted + 1] = { number = text.number, set = set, gone = {} }
 				else
-					local text_id = hash.hex_from_bytes(tools.random(10))
+					local text_id = hash.hex_from_bytes(tools.random_bytes(10))
 					set = { x = x - width / 2, y = y - height / 2, width = width, height = height, text = words, originalText = words, fontSize = size, textAlign = look.align or "center", verticalAlign = "middle", containerId = id, angle = item.rectangle.turned_radians,
 						frameId = fields.frameId, groupIds = fields.groupIds }
 					if look.color then set.strokeColor = look.color end

@@ -122,7 +122,7 @@ function M.new(o)
 		end
 		local program, root = started.program, started.create_read_capability(found.root)
 		local inside = folder ~= found.root and folder:sub(#found.root + (found.root == "/" and 1 or 2)) or ""
-		local directory = inside ~= "" and root:create_child(inside) or root
+		local directory = inside ~= "" and root.create_child(inside) or root
 		if not directory then
 			heard.on_ended("Git can't be run in this folder.")
 			return function() end

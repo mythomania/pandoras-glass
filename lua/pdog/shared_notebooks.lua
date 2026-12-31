@@ -67,7 +67,7 @@ local function folder_below(outer, names)
 			--: returns()
 			local name = names[i]
 			if not name then return use(at) end
-			steps.set_current_operation(at.find_one(name, function(found)
+			steps.set_current_operation(at.find_entry_by_name(name, function(found)
 				if found.discriminator ~= "done" then return fail(found) end
 				local there = found.value
 				if not there or there.discriminator ~= "folder" then return fail(results.failed("“" .. name .. "” isn't there anymore.")) end
@@ -80,9 +80,9 @@ local function folder_below(outer, names)
 		local steps = results.create_operation_sequence()
 		reached(steps, told, function(folder) steps.set_current_operation(folder.list(told)) end)
 		return steps.operation
-	end, find_one = function(name, told)
+	end, find_entry_by_name = function(name, told)
 		local steps = results.create_operation_sequence()
-		reached(steps, told, function(folder) steps.set_current_operation(folder.find_one(name, told)) end)
+		reached(steps, told, function(folder) steps.set_current_operation(folder.find_entry_by_name(name, told)) end)
 		return steps.operation
 	end }
 end

@@ -1129,9 +1129,10 @@ T["inflate reads what is stored, and checks it"] = function()
 	end
 	local stored = "\120\1\1" .. string.char(5000 % 256, 5000 / 256, 255 - 5000 % 256, 255 - math.floor(5000 / 256))
 		.. png:sub(1, 5000) .. be16(high) .. be16(low)
-	eq(inflate.decompress(stored), png:sub(1, 5000))
-	eq(select(2, inflate.decompress(stored:sub(1, -2))), "compressed data is truncated")
-	eq(select(2, inflate.decompress(stored:sub(1, -2) .. "x")), "inflate: incorrect data check")
+	eq(inflate.decompress(stored, 5000), png:sub(1, 5000))
+	eq(select(2, inflate.decompress(stored:sub(1, -2), 5000)), "compressed data is truncated")
+	eq(select(2, inflate.decompress(stored:sub(1, -2) .. "x", 5000)), "inflate: incorrect data check")
+	eq(select(2, inflate.decompress(stored, 4999)), "decompressed data is larger than 4999 bytes")
 	-- The check value of the CRC-32 that zlib uses, https://reveng.sourceforge.io/crc-catalogue/17plus.htm
 	eq(inflate.crc32(0, "123456789"), 0xCBF43926)
 	eq(inflate.crc32(inflate.crc32(0, "1234"), "56789"), 0xCBF43926)

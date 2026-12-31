@@ -122,7 +122,7 @@ end
 function M.inflater(memory)
 	--: is(memory, memories.Memory)
 	--: returns(Inflate)
-	local new = create_inflate(memory).decoder
+	local new = create_inflate(memory).create_decoder
 	local function inflate(data, most)
 		--: is(data, String); is(most, Number)
 		local decoder, out, size = new(), {}, 0 --: is(out, List(String))

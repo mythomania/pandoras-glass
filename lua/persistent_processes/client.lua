@@ -105,7 +105,7 @@ return function(tools, reach)
 		--: returns(KeptProgram)
 		local id = text_of(about.program_id) or ""
 		return { kept_id = id, program_kind = text_of(about.kind) or "", program_note = text_of(about.note) or "", runs_in_directory = text_of(about.directory) or "", most_kept_bytes = number_of(about.most_kept_bytes) or 0, follow_happenings = function(after, follower)
-			local heard, was_up_to_now, running, own = after, false, nil, results.create_deduplicating_listener(follower)
+			local heard, was_up_to_now, running, own = after, false, nil, results.create_order_enforcing_listener(follower)
 			--: is(running, Optional(results.Operation))
 			local function finish(happening)
 				--: is(happening, kept_programs.ProgramHappening)
@@ -161,7 +161,7 @@ return function(tools, reach)
 	end
 
 	local programs = { follow_programs = function(follower)
-		local own = results.create_deduplicating_listener(follower)
+		local own = results.create_order_enforcing_listener(follower)
 		return ask({ put_request = function() return { does = "follow list" }, "" end, has_many_answers = true, request_broke = own.on_interrupted, take_answer = function(answer)
 			if answer.is ~= "list" then return own.on_interrupted(text_of(answer.why) or "") end
 			local all = {}

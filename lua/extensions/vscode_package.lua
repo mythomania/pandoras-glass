@@ -31,7 +31,7 @@ local BEGINS = { ["\127ELF"] = true, ["\207\250\237\254"] = true, ["\206\250\237
 function M.find_inside(folder, told)
 	--: is(folder, folders.Folder); is(told, results.ResultCallback(folders.Folder))
 	--: returns(results.Operation)
-	return folder.find_one("extension", function(found)
+	return folder.find_entry_by_name("extension", function(found)
 		if found.discriminator ~= "done" then return told(found) end
 		local entry = found.value
 		if not entry or entry.discriminator ~= "folder" then return told(results.failed("it has no folder “extension”")) end
@@ -79,7 +79,7 @@ function M.read(folder, told)
 			--: returns()
 			local place = table.remove(waiting)
 			if not place then return look_into(1) end
-			steps.set_current_operation(results.list_all(place.unread_folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(place.unread_folder.list, function(listed)
 				if listed.discriminator ~= "done" then return told(listed) end
 				for _, entry in ipairs(listed.value) do
 					if package.file_count >= MOST_FILES then
@@ -103,7 +103,7 @@ function M.read(folder, told)
 		look()
 	end
 
-	steps.set_current_operation(results.list_all(folder.list, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 		if listed.discriminator ~= "done" then return told(listed) end
 		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.FileEntry)); is(translations, Optional(folders.FileEntry)); is(readme, Optional(folders.FileEntry))
 		for _, entry in ipairs(listed.value) do

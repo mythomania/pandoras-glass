@@ -6,7 +6,7 @@ local call_observer = require("call_observer")
 --: Watcher = {  }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 
 function kinds.Day(_)
 	--: is(_, Watcher)
@@ -19,6 +19,6 @@ function texts.Day(value)
 	return call_observer.format_record("Day", call_observer.format_field("year", call_observer.text_from_number(value.year)) .. call_observer.format_field("month", call_observer.text_from_number(value.month)) .. call_observer.format_field("day", call_observer.text_from_number(value.day)))
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

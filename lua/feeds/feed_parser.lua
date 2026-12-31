@@ -238,6 +238,6 @@ return function(options)
 	return { read_about = function(told)
 		return ask(function(result) if result.discriminator == "done" then told(results.success(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
-		return ask(function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
+		return ask(function(result) if result.discriminator == "done" then told(results.success_with_list_page(result.value.entries, nil)) else told(result) end end)
 	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

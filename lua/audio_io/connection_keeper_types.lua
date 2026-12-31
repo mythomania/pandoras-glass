@@ -14,14 +14,14 @@ local own_types = {
 			{ name = "last_stream_description", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_io.connection_keeper.SavedConnection"] = { discriminator = "record",
 		fields = {
 			{ name = "source", data_type = { discriminator = "type", name = "audio_io.connection_keeper.Identity" } },
 			{ name = "destination", data_type = { discriminator = "type", name = "audio_io.connection_keeper.Identity" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_io.connection_keeper.MatchedConnection"] = { discriminator = "record",
 		fields = {
 			{ name = "source", data_type = { discriminator = "type", name = "audio_io.connection_keeper.Identity" } },
@@ -30,24 +30,24 @@ local own_types = {
 			{ name = "to_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_io.connection_keeper.Looked"] = { discriminator = "record",
 		fields = {
 			{ name = "remembered", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "audio_io.connection_keeper.MatchedConnection" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_io.connection_keeper.Remembering"] = { discriminator = "record",
 		fields = {
 			{ name = "kept", data_type = { discriminator = "type", name = "audio_io.connection_keeper.SavedConnection" } },
 			{ name = "is_new", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_io.connection_keeper.Changed"] = { discriminator = "record",
 		fields = {},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["audio_io.connection_keeper.ConnectionStore"] = { discriminator = "record",
 		fields = {
 			{ name = "graph", data_type = { discriminator = "type", name = "audio_io.sound_graph.SoundGraph" } },
@@ -59,7 +59,7 @@ local own_types = {
 			{ name = "add_connection", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.connection_keeper.SavedConnection" }, result_type = { discriminator = "nothing" }, is_optional = false },
 			{ name = "forget", side_effects = "can repeat", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "audio_io.connection_keeper.SavedConnection" }, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { sound_graph_types })

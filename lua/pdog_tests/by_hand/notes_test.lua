@@ -19,13 +19,13 @@ local NOW = 1798286400
 local function paragraph(text, marks) return { discriminator = "paragraph", text = text, marks = marks or {} } end
 local function heading(level, text) return { discriminator = "heading", level = level, text = text, marks = {} } end
 local function clock() return require("notes.day_names").clock(function() return NOW end, function() return 3600 end) end
-local function real_clock(world) return require("notes.day_names").clock(world.tools.unix_time, function() return 3600 end) end
+local function real_clock(world) return require("notes.day_names").clock(world.tools.now_unix_seconds, function() return 3600 end) end
 
 local function add(world, notebook, title, blocks, properties)
 	return world.value(function(told) return notebooks.add_note(notebook, { discriminator = "new note", title = title, blocks = blocks, properties = properties or {} }, told) end).notes[1]
 end
 local function change(world, notebook, edits) return world.value(function(told) return notebook.change(edits, told) end) end
-local function all_notes(world, notebook, wanted) return world.value(function(told) return results.list_all(function(hear) return notebook.find_items(wanted or {}, hear) end, told) end) end
+local function all_notes(world, notebook, wanted) return world.value(function(told) return results.list_all_ignoring_data_losses(function(hear) return notebook.find_items(wanted or {}, hear) end, told) end) end
 local function titles(world, notebook, wanted)
 	local all = {}
 	for i, one in ipairs(all_notes(world, notebook, wanted)) do all[i] = one.title end
@@ -80,7 +80,7 @@ local function put(own, name, content)
 	support.run(5, "mkdir", "-p", (own.path .. "/" .. name):match("^(.*)/"))
 	own.write(name, content)
 end
-local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random = world.tools.random, unix_time = function() return NOW end }) end
+local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random_bytes = world.tools.random_bytes, now_unix_seconds = function() return NOW end }) end
 local function in_files(world, open, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
@@ -133,7 +133,7 @@ function IMPLS.our_store(world)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
 	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
-		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
+		random_bytes = world.tools.random_bytes, now_unix_seconds = world.tools.now_unix_seconds, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
 		world.finally(keeper.close)
@@ -817,7 +817,7 @@ function CHECKS.moving(world, own, eq)
 	local lost = {}
 	for _, one in ipairs(plan.losses) do
 		assert(one.loss.reason ~= "", "why")
-		lost[#lost + 1] = one.title .. ": " .. one.loss.lost_item_description .. " " .. (one.loss.content or "")
+		lost[#lost + 1] = one.title .. ": " .. one.loss.lost_item_description .. " " .. (one.loss.identifying_content or "")
 	end
 	table.sort(lost)
 	eq(table.concat(lost, "\n"), own.moving_loses or "", "what is lost")

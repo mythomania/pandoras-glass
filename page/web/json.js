@@ -1,19 +1,19 @@
-// JSON as lua/web/json.lua has it, by the browser's own reader and writer. In a page this stands for that module.
-/** @typedef {{ discriminator: "null" }} Null */
+// Replaces lua/web/json.lua in a page, with the browser's JSON parser and serializer. Unlike the Lua module, it accepts duplicate field
+// names, of which the last one counts, and lone surrogates in every text.
+/** @typedef {{ discriminator: "null" }} JsonNull */
 /** @typedef {{ discriminator: "list", items: Json[] }} JsonArray */
 /** @typedef {{ discriminator: "object", fields: Map<string, Json>, field_order?: string[] }} JsonObject */
-// Written out: in a JSDoc type, TypeScript reads `Null` and `Object` alone as its own.
-/** @typedef {{ discriminator: "null" } | { discriminator: "list", items: Json[] } | { discriminator: "object", fields: Map<string, Json>, field_order?: string[] }} JsonTableValue */
+/** @typedef {JsonNull | JsonArray | JsonObject} JsonTableValue */
 /** @typedef {string | number | boolean | JsonTableValue} Json */
 
-/** How deep a value may be, as in the Lua module. */
+/** How many levels of lists and objects `parse` accepts by default, as in the Lua module. */
 const MAX_DEPTH = 32;
 
 /**
- * What JSON.parse gave, or an answer's json(). Nothing if it is deeper than `max_depth`.
+ * Converts a value from JSON.parse or Response.json(). Returns undefined if it is nested deeper than `max_depth`.
  * @param {unknown} value
  * @param {number} [max_depth]
- * @param {() => void} [on_nested_value] called between values
+ * @param {() => void} [on_nested_value] Called before each value.
  * @returns {Json | undefined}
  */
 function convert_js_value(value, max_depth = MAX_DEPTH, on_nested_value = undefined) {
@@ -42,7 +42,7 @@ function convert_js_value(value, max_depth = MAX_DEPTH, on_nested_value = undefi
 }
 
 /**
- * What JSON.parse gave, or an answer's json(), however deep it is.
+ * Converts a value from JSON.parse or Response.json(), without a limit for its depth.
  * @param {unknown} value
  * @returns {Json}
  */
@@ -51,9 +51,10 @@ export function json_value_from_js_value(value) {
 }
 
 /**
+ * Parses a JSON text. Returns undefined and an error message on failure.
  * @param {string} text
- * @param {number} [max_depth] how deep it may be instead of MAX_DEPTH
- * @param {() => void} [on_nested_value] called between values
+ * @param {number} [max_depth] Replaces MAX_DEPTH.
+ * @param {() => void} [on_nested_value] Called before each value.
  * @returns {[Json | undefined, string | undefined]}
  */
 export function parse(text, max_depth, on_nested_value) {
@@ -64,11 +65,11 @@ export function parse(text, max_depth, on_nested_value) {
 		return [undefined, String(error)];
 	}
 }
-/** A text with halves of pairs, which stand for the bytes of a name that isn't UTF-8, is read like any other. @param {string} text */
+/** Same as parse, which already accepts lone surrogates. @param {string} text */
 export const parse_surrogateescape = (text) => parse(text, undefined, undefined);
 
 /**
- * Also halves of pairs.
+ * Returns the text as a JSON string. Lone surrogates, which represent bytes that aren't valid UTF-8, are written as \u escapes.
  * @param {string} text
  */
 export function serialize_surrogateescape_text(text) {

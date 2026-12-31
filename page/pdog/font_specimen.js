@@ -1,13 +1,13 @@
-// The specimen of a font file in a page, for lua/browser_client/opening_fonts.lua: the browser draws all of it with the file itself.
-//
-//   font_specimen(options) -> a Specimen
+// Shows a specimen of a font file in a page, for lua/browser_client/opening_fonts.lua, which describes the functions. The browser draws all
+// text with the font file itself.
 /** @import { Surface } from "../browser_client/canvas_document.js" */
 /** @import { Specimen, ToShow } from "../browser_client/opening_fonts.js" */
 
 const SIZES = [14, 18, 24, 36, 48, 72];
-// Characters in one part of the grid, which gets its content when it comes near to what is seen. At most as many as the computer names at once.
+// Characters in each part of the grid. A part gets its content when it is about to be scrolled into view, and requests the names of its
+// characters together, so this must not exceed MOST in lua/pdog/font_views.lua.
 const PART = 256;
-// CSS pixels.
+// CSS pixels. NEAR: how far outside of the visible area parts get their content.
 const CELL = 52, NEAR = 800;
 
 const sheet = new CSSStyleSheet();
@@ -36,7 +36,7 @@ function made(name, text, className) {
 	if (className !== undefined) node.className = className;
 	return node;
 }
-/** What CSS calls settings by tag. @param {Map<string, number>} all */
+/** Formats axes or features for font-variation-settings and font-feature-settings. @param {Map<string, number>} all */
 const settings = (all) => [...all].map(([tag, value]) => `${JSON.stringify(tag)} ${value}`).join(", ") || "normal";
 
 /** @param {ToShow} options @returns {Specimen} */
@@ -100,7 +100,7 @@ export default function font_specimen(options) {
 			const root = node.shadowRoot ?? node.attachShadow({ mode: "open" });
 			root.adoptedStyleSheets = [sheet];
 			if (body.parentNode !== root) root.replaceChildren(body);
-			// The margin only counts for the root itself, and this element scrolls.
+			// rootMargin only applies to the root of the observer, so that has to be the element that scrolls.
 			near?.disconnect();
 			near = new IntersectionObserver(seen, { root: node, rootMargin: `${NEAR}px` });
 			for (const part of waits.keys()) near.observe(part);
@@ -125,7 +125,7 @@ export default function font_specimen(options) {
 				top.append(row);
 			}
 			SIZES.forEach((size, i) => top.append(made("div", `${size} px`, "size"), /** @type {HTMLElement} */ (samples[i])));
-			// The code points in their order, as the sections count them.
+			// `next` returns the next code points in the order of `ranges`. The sections count them in the same order.
 			const { ranges } = face;
 			let range = 0, code = ranges[0] ?? 0;
 			const next = (/** @type {number} */ wanted) => {

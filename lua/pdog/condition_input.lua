@@ -83,7 +83,7 @@ local function values_of(o, name)
 	else
 		local has = {} --: is(has, Set(String))
 		for _, one in ipairs(o.recent()) do
-			local text = property_kind.text_from_property(one)
+			local text = property_kind.stored_text_from_property(one)
 			if one.name == name and not has[text] then out[#out + 1], has[text] = { value = text, note = nil }, true end
 		end
 	end

@@ -68,7 +68,7 @@ end
 function S.new(options)
 	--: is(options, Options)
 	local tools, connection, bucket, key_property = options.event_loop, options.connection, options.bucket, options.key_property
-	local M, places, waiting = {}, places_of.new(), {}
+	local M, places, waiting = {}, places_of.create_path_locations(), {}
 	--: is(waiting, Map(String, List(Function({}, {}))))
 	M.path_locations = places
 

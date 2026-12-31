@@ -927,7 +927,7 @@ lua/tables/csv.lua: Options Field Line Reading Texts Held Said Seen Work
 lua/tables/number_format.lua: Part Section
 lua/tables/sqlite.lua: Answer Lane Options Shape Doing Own Found
 lua/tables/sqlite_apart.lua: Files Options Process Lane
-lua/tables/table.lua: Nothing Bytes Moment Null Nested Formula Value ValueType Column Unsaved Row Order Shape Table Moved Called Named Listing Tables Group
+lua/tables/table.lua: Nothing Bytes Moment Nested Formula Value ValueType Column Unsaved Row Order Shape Table Moved Called Named Listing Tables Group
 lua/tables/sequential_table.lua: Blocks Options Found Merging Waiting
 lua/tables/xlsx.lua: Options Sheet Shared Cell Line Mark Held Work
 lua/tasks/vtodo_task_list.lua: Options Read
@@ -1073,7 +1073,6 @@ lua/wayland/toplevel_tag_pinning.lua: On
 lua/wayland/text_input.lua: Connection Sent
 lua/wayland/touch.lua: Event Waiting
 lua/wayland/window.lua: System Queue Held Pending Size Here Target
-lua/web/json.lua: Null
 lua/web/shared_object_server.lua: WebSocketConnection
 lua/web/server.lua: Connection Listener
 lua/web/event_stream.lua: WebSocketConnection

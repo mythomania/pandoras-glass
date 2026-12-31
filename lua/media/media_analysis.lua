@@ -55,7 +55,7 @@ function M.read_all(source, seconds_at_once, take, told)
 			if result.discriminator ~= "done" then return told(result) end
 			take(result.value, at)
 			at = at + count
-			steps.report_progress({ completed_count = at / rate, total = seconds, unit = "seconds" })
+			steps.report_progress({ completed_count = at / rate, total_count = seconds, unit = "seconds" })
 			if at >= total then return told(results.success_without_value) end
 			go_on()
 		end))

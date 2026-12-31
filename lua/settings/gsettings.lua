@@ -176,7 +176,7 @@ return function(options)
 		local function follow(follower)
 			--: is(follower, results.EventListener(settings.State))
 			--: returns(results.Operation)
-			local steady, is_first, is_stopped = results.create_deduplicating_listener(follower), true, false
+			local steady, is_first, is_stopped = results.create_order_enforcing_listener(follower), true, false
 			local looking, stop = { cancel = function() end }, function() end
 			--: is(looking, results.Operation)
 			local function look_again()
@@ -230,7 +230,7 @@ return function(options)
 					local function next_one()
 						--: returns()
 						local name = table.remove(names)
-						if not name then return told_(results.list_page_result(all, nil)) end
+						if not name then return told_(results.success_with_list_page(all, nil)) end
 						ask(of_gsettings, steps, about("range", name), false, told_, function(range)
 							ask(of_gsettings, steps, about("describe", name), false, told_, function(described)
 								-- What GLib prints for no text.

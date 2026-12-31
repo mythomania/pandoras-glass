@@ -16,7 +16,7 @@ local own_types = {
 			{ name = "shows_preview", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["image.tiles.Tile"] = { discriminator = "record",
 		fields = {
 			{ name = "mipmap_level", data_type = { discriminator = "number" } },
@@ -25,14 +25,14 @@ local own_types = {
 			{ name = "number", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["image.tiles.TileRequest"] = { discriminator = "record",
 		fields = {
 			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 			{ name = "tile", data_type = { discriminator = "type", name = "image.tiles.Tile" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["image.tiles.Tiles"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -40,7 +40,7 @@ local own_types = {
 			{ name = "read_small", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 			{ name = "read_tile", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "image.tiles.TileRequest" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, { file_types })

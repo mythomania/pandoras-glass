@@ -18,12 +18,12 @@ local M = {}
 --   been deleted, and nothing is known about other items. Applies to all pages together.
 -- unknown_key_prefixes: Items whose keys start with one of these couldn't be examined, so their state is unknown.
 -- losses: What couldn't be read or parsed, including the items of unknown_key_prefixes. list_more: Requests the next page.
---: function ChangeSet(T) return { token = String, is_complete = Boolean, unchanged_keys = List(String), changed_items = List(ChangedItem(T)), deleted_keys = List(String), unknown_key_prefixes = List(String), losses = List(results.DataLoss), list_more = Optional(Function({ results.ResultCallback(ChangeSet(T)) }, { results.Operation })) } end
+--: function ChangeSet(T) return { token = String, is_complete = Boolean, unchanged_keys = List(String), changed_items = List(ChangedItem(T)), deleted_keys = List(String), unknown_key_prefixes = List(String), data_losses = List(results.DataLoss), list_more = Optional(Function({ results.ResultCallback(ChangeSet(T)) }, { results.Operation })) } end
 
 function M.create_empty_change_set(is_complete)
 	--: is(is_complete, Boolean)
 	--: returns(ChangeSet(T))
-	return { token = "", is_complete = is_complete, unchanged_keys = {}, changed_items = {}, deleted_keys = {}, unknown_key_prefixes = {}, losses = {}, list_more = nil }
+	return { token = "", is_complete = is_complete, unchanged_keys = {}, changed_items = {}, deleted_keys = {}, unknown_key_prefixes = {}, data_losses = {}, list_more = nil }
 end
 
 -- stamps: By key.
@@ -107,7 +107,7 @@ function M.map_items(change_set, map_item)
 		if item ~= nil then mapped_item = map_item(item) end
 		mapped_items[i] = { key = changed_item.key, stamp = changed_item.stamp, item = mapped_item }
 	end
-	local mapped_change_set = { token = change_set.token, is_complete = change_set.is_complete, unchanged_keys = change_set.unchanged_keys, changed_items = mapped_items, deleted_keys = change_set.deleted_keys, unknown_key_prefixes = change_set.unknown_key_prefixes, losses = change_set.losses, list_more = nil } --: is(mapped_change_set, ChangeSet(U))
+	local mapped_change_set = { token = change_set.token, is_complete = change_set.is_complete, unchanged_keys = change_set.unchanged_keys, changed_items = mapped_items, deleted_keys = change_set.deleted_keys, unknown_key_prefixes = change_set.unknown_key_prefixes, data_losses = change_set.data_losses, list_more = nil } --: is(mapped_change_set, ChangeSet(U))
 	if list_more then mapped_change_set.list_more = function(callback) return list_more(function(next_result) if next_result.discriminator == "done" then callback(results.success(M.map_items(next_result.value, map_item))) else callback(next_result) end end) end end
 	return mapped_change_set
 end

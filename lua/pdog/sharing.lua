@@ -71,7 +71,7 @@ end
 function M.is_private(link)
 	--: is(link, String)
 	--: returns(Boolean)
-	return link:sub(1, 6) == "https:" or servers.is_local_link(link)
+	return link:sub(1, 6) == "https:" or servers.is_loopback_link(link)
 end
 
 local function read_devices(text)
@@ -80,7 +80,7 @@ local function read_devices(text)
 	local all = {} --: is(all, List(devices.Device))
 	for i, one in ipairs(values.expect_items(json.parse_surrogateescape(text))) do
 		local f = values.expect_fields(one)
-		all[i] = { id = values.expect_text(f.id), connected_at_unix_seconds = values.expect_number(f.since), user_agent = values.expect_text(f.says), credentials_hash = values.expect_text(f.hash), granted_access = values.expect_text(f.gives), is_connection_private = f.is_private == true }
+		all[i] = { id = values.expect_text(f.id), registered_at_unix_seconds = values.expect_number(f.since), user_agent = values.expect_text(f.says), credentials_hash = values.expect_text(f.hash), granted_access = values.expect_text(f.gives), is_connection_private = f.is_private == true }
 	end
 	return all
 end
@@ -89,7 +89,7 @@ local function devices_text(all)
 	--: returns(String)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do
-		local fields = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, hash = one.credentials_hash, gives = one.granted_access or "", is_private = one.is_connection_private == true } --: is(fields, Map(String, Json))
+		local fields = { id = one.id, since = one.registered_at_unix_seconds, says = one.user_agent, hash = one.credentials_hash, gives = one.granted_access or "", is_private = one.is_connection_private == true } --: is(fields, Map(String, Json))
 		items[i] = { discriminator = "object", fields = fields }
 	end
 	return json.serialize_surrogateescape({ discriminator = "list", items = items })

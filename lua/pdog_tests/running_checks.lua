@@ -31,7 +31,7 @@ function CHECKS.what_runs(world, own, eq)
 	local use = world.value(one.measure)
 	assert(use.memory_bytes > 0, use.memory_bytes)
 	until_it_runs(world, own, one)
-	if one.started_at_unix_seconds then assert(math.abs(one.started_at_unix_seconds - world.tools.unix_time()) < 600, one.started_at_unix_seconds) end
+	if one.started_at_unix_seconds then assert(math.abs(one.started_at_unix_seconds - world.tools.now_unix_seconds()) < 600, one.started_at_unix_seconds) end
 end
 
 function CHECKS.pausing(world, own, eq)

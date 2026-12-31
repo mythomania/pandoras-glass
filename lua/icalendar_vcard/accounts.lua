@@ -82,7 +82,7 @@ function M.calendars(options)
 			told(results.success(all))
 		end)
 	end, add_calendar = function(name, told)
-		return add(place, options.tools.random, "VEVENT", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random_bytes, "VEVENT", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 
@@ -106,7 +106,7 @@ function M.tasks(options)
 			told(results.success(all))
 		end)
 	end, add_task_list = function(name, told)
-		return add(place, options.tools.random, "VTODO", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random_bytes, "VTODO", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 
@@ -129,7 +129,7 @@ function M.address_books(options)
 			told(results.success(all))
 		end)
 	end, add_address_book = function(name, told)
-		return add(place, options.tools.random, "", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random_bytes, "", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 

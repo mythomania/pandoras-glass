@@ -36,7 +36,7 @@ local function losses_of(value)
 	pcall(function()
 		for i, one in ipairs(values.expect_items(value)) do
 			local f = values.expect_fields(one)
-			out[i] = { lost_item_description = values.expect_text(f.what), content = nil, reason = values.expect_text(f.why), since_unix_seconds = nil }
+			out[i] = { lost_item_description = values.expect_text(f.what), identifying_content = nil, reason = values.expect_text(f.why), changes_missing_since_unix_seconds = nil }
 		end
 	end)
 	return out

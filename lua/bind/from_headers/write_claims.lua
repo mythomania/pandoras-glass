@@ -23,8 +23,8 @@ local SOURCES = {
 -- `notes` as the last argument also prints what a reader saw and didn't understand.
 
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local readers = modules.load(ROOT .. "/lua/bind/from_headers/claim_extractors.lua")(modules.require("bind.comments"),
-	modules.load(ROOT .. "/lua/bind/from_headers/c_assertions.lua")())
+local readers = modules.load_file(ROOT .. "/lua/bind/from_headers/claim_extractors.lua")(modules.require("bind.comments"),
+	modules.load_file(ROOT .. "/lua/bind/from_headers/c_assertions.lua")())
 local open_library = modules.require("bind.library")
 local libraries = modules.require("bind.libraries")(ROOT .. "/")
 

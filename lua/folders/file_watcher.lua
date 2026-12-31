@@ -21,7 +21,7 @@ return function(event_loop, get_folder, folder_path, get_file_type, max_watched_
 		--: is(callback, Function({ Optional(List(commands.ProcessFileChange)) }, {}))
 		local is_stopped = false
 		local entry_filter = ignore_rules.create_annotated_folder({ event_loop = event_loop, get_folder = get_folder, root_folder_path = folder_path, private_file_rules = {} })
-		local source = folder_search.source({ event_loop = event_loop, folder = entry_filter.folder, read_text = nil, read_properties = nil, get_entry_skip_reasons = entry_filter.get_entry_skip_reasons, max_subscribed_folders = max_watched_folders })
+		local source = folder_search.create_index_source({ event_loop = event_loop, folder = entry_filter.folder, read_text = nil, read_properties = nil, get_entry_skip_reasons = entry_filter.get_entry_skip_reasons, max_watched_folders = max_watched_folders })
 		local known_file_paths, pending_paths, is_notification_scheduled = {}, {}, false --: is(known_file_paths, Set(String)); is(pending_paths, Set(String))
 		local function notify_listener()
 			is_notification_scheduled = false

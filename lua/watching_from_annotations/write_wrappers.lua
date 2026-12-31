@@ -6,8 +6,8 @@
 local ROOT = arg[0]:match("^(.*)/lua/watching_from_annotations/[^/]*$") or "."
 local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local module = modules.load(ROOT .. "/lua/watching_from_annotations/generate_wrapper.lua")()
-local syntax = modules.load(ROOT .. "/lua/annotated_lua/syntax.lua")()
+local module = modules.load_file(ROOT .. "/lua/watching_from_annotations/generate_wrapper.lua")()
+local syntax = modules.load_file(ROOT .. "/lua/annotated_lua/syntax.lua")()
 
 local names = { unpack(arg) }
 if #names == 0 then

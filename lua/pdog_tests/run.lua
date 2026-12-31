@@ -77,7 +77,7 @@ if not is_apart then
 	end
 	-- Again, as the same process, where no test can reach what the person has.
 	local starting = programs()
-	starting.replace_process(starting.luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(starting.luajit_command({ root .. "/lua/pdog_tests/run.lua", unpack(arg) })) }), { environment_changes = { TESTS_KEPT = place } })
+	starting.replace_process(starting.create_luajit_command({ root .. "/lua/pdog_tests/apart.lua", unpack(starting.create_luajit_command({ root .. "/lua/pdog_tests/run.lua", unpack(arg) })) }), { environment_changes = { TESTS_KEPT = place } })
 end
 
 -- The tests ---------------------------------------------------------------------------------------------------------------
@@ -89,8 +89,8 @@ local function noted_read(path)
 	return read(path)
 end
 local library = sandbox.modules(root .. "/lua/", nil, noted_read)
-local support = library.load(root .. "/lua/pdog_tests/support.lua")({
-	load = function(own) return library.load(root .. "/lua/pdog_tests/" .. own) end,
+local support = library.load_file(root .. "/lua/pdog_tests/support.lua")({
+	load = function(own) return library.load_file(root .. "/lua/pdog_tests/" .. own) end,
 	root = root, ffi = ffi, jit_off = jit.off, jit_flush = jit.flush, clock = os.clock, collectgarbage = collectgarbage,
 	library = library.require, compile = loadstring, architecture = architecture, read = noted_read, note = note,
 	note_all = function() note(ALL) end,
@@ -137,7 +137,7 @@ end
 function support.setting(variable, usual) return tonumber(os.getenv(variable)) or usual end
 support.traceback = debug.traceback
 
-local tests, names = library.load(root .. "/lua/pdog_tests/" .. name .. "_test.lua")(support), {}
+local tests, names = library.load_file(root .. "/lua/pdog_tests/" .. name .. "_test.lua")(support), {}
 for test in pairs(tests) do
 	local is_wanted = #arg == 1
 	for index = 2, #arg do is_wanted = is_wanted or test:find(arg[index], 1, true) ~= nil end

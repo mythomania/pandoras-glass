@@ -53,7 +53,7 @@ function CHECKS.divided(world, own)
 	eq(shape(disk), "One:swap:20 ::10 TWO::32")
 
 	-- What stays is the same to the byte.
-	local before = world.tools.random(MB):rep(32)
+	local before = world.tools.random_bytes(MB):rep(32)
 	own.write(31 * MB, before)
 	local late = plan(world, disk, {})
 	eq(#late.irreversible_losses, 3)

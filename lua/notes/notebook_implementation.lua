@@ -682,7 +682,7 @@ return function(options)
 			local current = nil
 			--: is(current, Optional(Index))
 			--: is(items, List(Item)); is(by_key, Map(String, Item)); is(losses, List(results.DataLoss))
-			local function lose(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end
+			local function lose(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end
 			--: is(lose, html.DataLossCallback)
 			local function item_of(head)
 				--: is(head, Head)
@@ -935,7 +935,7 @@ return function(options)
 					--: is(all, List(documents.Change))
 					steps.set_current_operation(do_change(all, function(result)
 						if result.discriminator ~= "done" then return next_(results.error_message_from_result(result)) end
-						for _, loss in ipairs(result.value.data_losses) do lose(loss.lost_item_description, loss.reason, loss.content) end
+						for _, loss in ipairs(result.value.data_losses) do lose(loss.lost_item_description, loss.reason, loss.identifying_content) end
 						local bad = put(item, { key = item.key, content = result.value.value.content }, nil)
 						if bad then return next_(bad) end
 						local now = documents.texts(item.read.document.blocks)[number]
@@ -1130,7 +1130,7 @@ return function(options)
 				known[#known + 1] = text_of(head)
 				if property.matches_conditions(known, wanted) then all[#all + 1] = note end
 			end
-			told(results.list_page_result(all, nil))
+			told(results.success_with_list_page(all, nil))
 		end)
 		return steps.operation
 	end, find_one = function(key, told)
@@ -1172,7 +1172,7 @@ return function(options)
 			--: returns(Running)
 			local is_over, is_looking, is_again, known, following = false, false, false, nil, nil
 			--: is(known, Optional(Map(String, Head))); is(following, Optional(Running))
-			local steady = results.create_deduplicating_listener(follower)
+			local steady = results.create_order_enforcing_listener(follower)
 			-- What was heard of since it was looked at last; is_any: it can be more than that.
 			local heard, is_any = {}, true
 			--: is(heard, Map(String, Boolean)); is(is_any, Boolean)
@@ -1282,10 +1282,10 @@ return function(options)
 			end))
 		end)
 		return steps.operation
-	end, find_by_keys = function(wanted, told)
+	end, find_items_by_keys = function(wanted, told)
 		local steps = results.create_operation_sequence()
 		load(steps, told, function(index)
-			local found = { items_by_key = {}, losses = {} } --: is(found, sources.FetchedItems(Note))
+			local found = { items_by_key = {}, error_messages_by_key = {} } --: is(found, sources.FetchedItems(Note))
 			for _, key in ipairs(wanted) do
 				local head = index.by_key[key]
 				if head then found.items_by_key[key] = whole(head) end

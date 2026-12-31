@@ -188,7 +188,7 @@ end
 local PropertyIndex = {}
 PropertyIndex.__index = PropertyIndex
 
-function M.new(options)
+function M.create_property_index(options)
 	--: is(options, PropertyIndexOptions)
 	--: returns(PropertyIndex)
 	return setmetatable({ query_from_sql = options.query_from_sql, get_name_id = options.get_name_id, list_name_ids = options.list_name_ids, now_ms = options.now_ms }, PropertyIndex)

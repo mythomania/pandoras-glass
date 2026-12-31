@@ -293,7 +293,7 @@ function M.new(o)
 							end
 						end
 						return false
-					end, function(part) tell({ completed_count = math.floor((READING + (1 - READING) * part) * 1000), total = 1000, unit = "rows" }) end, finish)
+					end, function(part) tell({ completed_count = math.floor((READING + (1 - READING) * part) * 1000), total_count = 1000, unit = "rows" }) end, finish)
 				end
 				for k, row in ipairs(rows) do
 					if fits(row.values) then
@@ -310,7 +310,7 @@ function M.new(o)
 				tools.schedule(function()
 					ends_ms = tools.now_ms() + SLICE_MS
 					local all = blocks.guess()
-					tell({ completed_count = math.floor(math.min(1, i * size / math.max(1, all)) * (#order > 0 and READING or 1) * 1000), total = 1000, unit = "rows" })
+					tell({ completed_count = math.floor(math.min(1, i * size / math.max(1, all)) * (#order > 0 and READING or 1) * 1000), total_count = 1000, unit = "rows" })
 					go(i + 1)
 				end, tools.now_ms())
 			end

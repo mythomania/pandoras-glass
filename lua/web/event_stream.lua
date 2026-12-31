@@ -97,7 +97,7 @@ local function start_subscription(self, subscription_id, address, name)
 	-- subscribe() can report events before it returns the operation.
 	local placeholder_operation = { cancel = function() end } --: is(placeholder_operation, results.Operation)
 	self.subscriptions_by_id[subscription_id] = placeholder_operation
-	local operation = self.call_registry:subscribe(address, name, function(event)
+	local operation = self.call_registry:subscribe_to_events(address, name, function(event)
 		--: is(event, codec.EncodedSubscriptionEvent)
 		if self.is_closed or not self.subscriptions_by_id[subscription_id] then return end
 		if event.discriminator == "started" then send_message(self, '{"discriminator":"started"' .. id_json .. ',"can_have_missed_events":' .. (event.can_have_missed_events and "true" or "false") .. "}")
@@ -119,12 +119,12 @@ local function wait_for_call(self, call_key)
 		send_message(self, '{"discriminator":"ready"' .. call_json .. "}")
 	end, on_call_progress = function(progress)
 		--: is(progress, results.Progress)
-		local now_ms, total = self.event_stream.now_ms(), progress.total
+		local now_ms, total = self.event_stream.now_ms(), progress.total_count
 		if now_ms - last_progress_at_ms < PROGRESS_INTERVAL_MS and progress.completed_count ~= total then return end
 		last_progress_at_ms = now_ms
 		send_message(self, '{"discriminator":"progress"' .. call_json .. ',"done":' .. json.serialize_number(progress.completed_count) .. (total and ',"total":' .. json.serialize_number(total) or "") .. ',"unit":' .. json.serialize_text(progress.unit) .. "}")
 	end } --: is(listener, call_registry.CompletionListener)
-	local stop_waiting = self.call_registry:wait_for_completion(call_key, listener)
+	local stop_waiting = self.call_registry:subscribe_to_completion(call_key, listener)
 	if not is_finished then self.cancel_waiting_by_call_key[call_key] = stop_waiting end
 end
 

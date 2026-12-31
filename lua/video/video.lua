@@ -169,7 +169,7 @@ local function heard(self, worker, question, answer, why)
 	local process = worker.process
 	if not answer or not process then
 		-- The next question gets a new one.
-		if process and process:get_error_message() then worker.process = nil end
+		if process and process:find_exit_error_message() then worker.process = nil end
 		return finish(self, worker, question, nil, why)
 	end
 	local numbers = answer.numbers

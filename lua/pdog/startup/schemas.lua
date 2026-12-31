@@ -11,6 +11,8 @@ local savings = require("files.save_queue")
 local schema_settings = require("data.schema_settings")
 local web_rule = require("pdog.web_rules")
 
+local MAX_LIST_SIZE = 2 ^ 24
+
 --: Schemas = {
 --:   data = data_ways.Schemas,
 --:   settings = Function({}, { schema_settings.Settings }),
@@ -52,7 +54,7 @@ return function(o)
 	local function listed_schemas()
 		if not schema_list then
 			local packed = sys.files.read_file(root .. "/data/schemas/schemastore.txt.gz")
-			schema_list = packed and require("inflate")(sys.memory).decompress(packed)
+			schema_list = packed and require("inflate")(sys.memory).decompress(packed, MAX_LIST_SIZE)
 		end
 		return schema_list
 	end
@@ -83,7 +85,7 @@ return function(o)
 		end
 		return known
 	end
-	local loading = sys.network and web_loading.new({ network = sys.network, settings = web_rules, allow = allow, files = sys.files, saving = saving, unix_time = sys.unix_time, log = log, state = state, cache = sys.find_app_folder_path("cache"),
+	local loading = sys.network and web_loading.new({ network = sys.network, settings = web_rules, allow = allow, files = sys.files, saving = saving, now_unix_seconds = sys.now_unix_seconds, log = log, state = state, cache = sys.find_app_folder_path("cache"),
 		path_of = on_disk.path_of, place_of = sys.get_storage_properties, read_picture = sys.read_image })
 	local known_schemas = schema_files.new({ settings = schemas_now, is_downloaded_automatically = loading and loading.may_schema or function() return false end, home_folder_path = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, read_cached_schema = read_kept_schema, write_cached_schema = function(address, text)
 		local ok, why = sys.files.make_private(schemas_kept)

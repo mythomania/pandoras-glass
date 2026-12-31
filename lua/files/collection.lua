@@ -39,7 +39,7 @@ function M.list_names(list, told)
 	--: returns(Running)
 	local steps, names, seen = results.create_operation_sequence(), {}, {}
 	--: is(names, List(String)); is(seen, Set(String))
-	steps.set_current_operation(results.list_all(list, function(listed)
+	steps.set_current_operation(results.list_all_ignoring_data_losses(list, function(listed)
 		--: is(listed, results.Result(List(files.File)))
 		if listed.discriminator ~= "done" then return told(listed) end
 		local at = 0

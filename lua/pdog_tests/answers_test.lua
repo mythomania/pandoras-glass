@@ -102,7 +102,7 @@ function T.an_ending_program_takes_only_one_action()
 		there[from], there[to] = nil, there[from]
 		return true
 	end }
-	local own = asked.new({ files = disk, directory = "/d", unix_time = function() return 1 end, random = function() return "12345678" end })
+	local own = asked.new({ files = disk, directory = "/d", now_unix_seconds = function() return 1 end, random_bytes = function() return "12345678" end })
 	own.put_action("shelf", "", nil, "a")
 	own.put_action("quit", "{}", "token", "b")
 	own.put({ "/x" }, nil)

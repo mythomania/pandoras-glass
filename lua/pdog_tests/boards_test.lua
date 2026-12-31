@@ -4,7 +4,7 @@ local neighbors = require("pdog_tests.neighbors")
 local json = require("web.json")
 
 local function reader_of(world, module)
-	return module.reader({ now_ms = world.tools.now_ms, wake = world.tools.schedule, random = world.tools.random, unix_time = function() return 1798243200 end })
+	return module.reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random_bytes = world.tools.random_bytes, now_unix_seconds = function() return 1798243200 end })
 end
 local IMPLS = {}
 function IMPLS.canvas(world) return reader_of(world, require("boards.canvas")) end

@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "91413def"
+local TYPES_HASH = "3c3dd887"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Row_by_registered_object = weak_maps.create() --: is(Row_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, drive_rows.Row))
@@ -34,7 +34,7 @@ function M.Row(endpoint)
 		local unlock_place_function = value.unlock_place
 		if unlock_place_function then
 			remote_methods["unlock_place"] = { side_effects = "changes", call = function(json_value, result_path, callback)
-				local argument = codec.password.read(json_value)
+				local argument = codec.confidential.read(json_value)
 				return codec.serve_call(function(on_result) return unlock_place_function(argument, on_result) end, codec.no_value, result_path, callback)
 			end }
 		end
@@ -75,7 +75,7 @@ function M.Row(endpoint)
 			name = codec.text.read(fields.name),
 			properties = codec.list(property_codec.Property(endpoint), endpoint).read(fields.properties),
 			open_place = method_names["open_place"] and function(callback) return codec.call_remote_method(endpoint, address, "open_place", "changes", nil, codec.text, callback) end or nil,
-			unlock_place = method_names["unlock_place"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "unlock_place", "changes", codec.password.write(argument, ""), codec.no_value, callback) end or nil,
+			unlock_place = method_names["unlock_place"] and function(argument, callback) return codec.call_remote_method(endpoint, address, "unlock_place", "changes", codec.confidential.write(argument, ""), codec.no_value, callback) end or nil,
 			mount_drive = method_names["mount_drive"] and function(callback) return codec.call_remote_method(endpoint, address, "mount_drive", "can repeat", nil, codec.no_value, callback) end or nil,
 			unmount_drive = method_names["unmount_drive"] and function(callback) return codec.call_remote_method(endpoint, address, "unmount_drive", "can repeat", nil, codec.no_value, callback) end or nil,
 			eject_drive = method_names["eject_drive"] and function(callback) return codec.call_remote_method(endpoint, address, "eject_drive", "can repeat", nil, codec.no_value, callback) end or nil,
@@ -98,13 +98,13 @@ function M.Changes(endpoint)
 		--: is(value, drive_rows.Changes)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("rows", codec.list(M.Row(endpoint), endpoint).write(value.rows, path .. "/rows")), codec.serialize_field("gone", codec.list(codec.text, endpoint).write(value.gone, path .. "/gone")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("changed_rows", codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows")), codec.serialize_field("gone", codec.list(codec.text, endpoint).write(value.gone, path .. "/gone")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(drive_rows.Changes)
 		local fields = json_validation.expect_fields(value)
-		return { rows = codec.list(M.Row(endpoint), endpoint).read(fields.rows), gone = codec.list(codec.text, endpoint).read(fields.gone) }
+		return { changed_rows = codec.list(M.Row(endpoint), endpoint).read(fields.changed_rows), gone = codec.list(codec.text, endpoint).read(fields.gone) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))
@@ -124,13 +124,13 @@ function M.Listing(endpoint)
 		if address then return codec.serialize_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_function = value.list
-		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
+		remote_methods["list"] = { side_effects = "reads", item_method_name = "find_row_by_key", call = function(_, result_path, callback)
 			return codec.serve_call(list_function, codec.list_page(M.Row(endpoint), endpoint), result_path, callback)
 		end }
-		local find_one_function = value.find_one
-		remote_methods["find_one"] = { side_effects = "reads", call = function(json_value, result_path, callback)
+		local find_row_by_key_function = value.find_row_by_key
+		remote_methods["find_row_by_key"] = { side_effects = "reads", call = function(json_value, result_path, callback)
 			local argument = codec.text.read(json_value)
-			return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Row(endpoint)), result_path, callback)
+			return codec.serve_call(function(on_result) return find_row_by_key_function(argument, on_result) end, codec.optional(M.Row(endpoint)), result_path, callback)
 		end }
 		local subscribe_to_changes_function = value.subscribe_to_changes
 		if subscribe_to_changes_function then
@@ -152,7 +152,7 @@ function M.Listing(endpoint)
 		local method_names = codec.read_method_names(fields.can)
 		local remote_object = {
 			list = function(callback) return codec.call_remote_method(endpoint, address, "list", "reads", nil, codec.list_page(M.Row(endpoint), endpoint), callback) end,
-			find_one = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_one", "reads", codec.text.write(argument, ""), codec.optional(M.Row(endpoint)), callback) end,
+			find_row_by_key = function(argument, callback) return codec.call_remote_method(endpoint, address, "find_row_by_key", "reads", codec.text.write(argument, ""), codec.optional(M.Row(endpoint)), callback) end,
 			subscribe_to_changes = method_names["subscribe_to_changes"] and endpoint.subscribe_to_events and function(listener) return codec.subscribe_to_remote_events(endpoint, address, "subscribe_to_changes", M.Changes(endpoint), listener) end or nil,
 		} --: is(remote_object, drive_rows.Listing)
 		Listing_addresses.set(remote_object, address)

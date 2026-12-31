@@ -25,7 +25,7 @@ local property_observer = require("search.property_observer")
 --: Visitor = { Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Writing_originals = weak_map() --: is(Writing_originals, Map(file.Writing, file.Writing))
 local File_originals = weak_map() --: is(File_originals, Map(file.File, file.File))
 
@@ -340,6 +340,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

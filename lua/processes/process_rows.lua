@@ -245,15 +245,15 @@ return function(options)
 	local function tell(changes)
 		--: is(changes, rows.Changes)
 		--: returns()
-		if #changes.rows == 0 and #changes.gone == 0 then return end
+		if #changes.changed_rows == 0 and #changes.gone == 0 then return end
 		local at = 1
 		local go_on = function() end
 		go_on = function()
-			local part = { rows = {}, gone = at == 1 and changes.gone or {} } --: is(part, rows.Changes)
-			for i = at, math.min(at + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
+			local part = { changed_rows = {}, gone = at == 1 and changes.gone or {} } --: is(part, rows.Changes)
+			for i = at, math.min(at + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 			at = at + PART
 			for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
-			if at <= #changes.rows then tools.schedule(go_on, tools.now_ms()) end
+			if at <= #changes.changed_rows then tools.schedule(go_on, tools.now_ms()) end
 		end
 		go_on()
 	end
@@ -261,7 +261,7 @@ return function(options)
 		if known[own.pid] ~= own or #followers == 0 then return end
 		local is_there, is_other = look(own.pid, tools.now_ms())
 		-- One that has ended is told by the next pass, which knows what it had started, too.
-		if is_there and is_other and known[own.pid] == own then tell({ rows = { row_of(own) }, gone = {} }) end
+		if is_there and is_other and known[own.pid] == own then tell({ changed_rows = { row_of(own) }, gone = {} }) end
 	end
 
 	local again = function() end
@@ -273,7 +273,7 @@ return function(options)
 		passes = passes + 1
 		if not began_at then began_at = tonumber((read_file("/proc/stat") or ""):match("\nbtime (%d+)") or "") end
 		local numbers, at = options.numbers(), 1
-		local changes = { rows = {}, gone = {} } --: is(changes, rows.Changes)
+		local changes = { changed_rows = {}, gone = {} } --: is(changes, rows.Changes)
 		local others = {} --: is(others, List(Known))
 		local go_on = function() end
 		go_on = function()
@@ -309,7 +309,7 @@ return function(options)
 						end
 					end
 					-- After all are known, as a row names its parent by its key.
-					for _, own in ipairs(others) do changes.rows[#changes.rows + 1] = row_of(own) end
+					for _, own in ipairs(others) do changes.changed_rows[#changes.changed_rows + 1] = row_of(own) end
 					is_looking, last_ms = false, now_ms
 					local heard = waiting
 					waiting = {}
@@ -360,7 +360,7 @@ return function(options)
 				for i = from, math.min(from + PART - 1, #all) do items[#items + 1] = all[i] end
 				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { results.Operation })))
 				if from + PART <= #all then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
-				return results.list_page_result(items, more, {})
+				return results.success_with_list_page(items, more, {})
 			end
 			told(part(1))
 		end)
@@ -369,7 +369,7 @@ return function(options)
 			is_over = true
 			told({ discriminator = "stopped" })
 		end }
-	end, find_one = function(key, told)
+	end, find_row_by_key = function(key, told)
 		--: is(key, String)
 		--: is(told, results.ResultCallback(Optional(rows.Row)))
 		local is_over = false

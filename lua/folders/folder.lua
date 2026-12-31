@@ -30,16 +30,16 @@ local M = {}
 -- known_hard_link_count: The number of hard links of the file, in any folder; nil if unknown. If there are several, file.replace is nil,
 --   because it could only replace one of them.
 -- remove: Removes this entry, which deletes the file if it was the only hard link.
--- rename, move_to: Atomic. Fail if the name exists. move_to fails for other storages; use move_by_copying for them.
+-- rename, move_to: Atomic. Fail if the name exists. move_to fails for other storages; use move_file_by_copying for them.
 -- break_hard_link: Gives this entry its own copy of the file.
 --: FileEntry = { discriminator = "file", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), file = files.File, has_same_path = Function({ FileEntry }, { Boolean }), known_hard_link_count = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(NoValue) }, { Operation })))), rename = Optional(Function({ String, results.ResultCallback(FileEntry) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(FileEntry) }, { Operation })), break_hard_link = Optional(results.Idempotent(Function({ results.ResultCallback(FileEntry) }, { Operation }))) }
 -- list: Calls back with the direct entries, unordered, each name once.
--- find_one(name, callback): Calls back with the current entry, or with nil if there is none.
+-- find_entry_by_name(name, callback): Calls back with the current entry, or with nil if there is none.
 -- add_file, add_file_in_chunks, add_hard_link, add_folder, add_link: Fail if the name exists. add_file_in_chunks is for large content.
 -- subscribe_to_changes: Reports the names of direct entries that were added, changed or removed. Can report a change several times, and also the
 --   temporary names of a NewFileWriter.
---: Folder = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
--- For moving many entries at once (move_all in folders.disk_folder).
+--: Folder = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_entry_by_name = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
+-- For moving many entries at once (move_entries in folders.disk_folder).
 -- version_tag: From CompactListing; "" accepts any entry with this name, and "file" any file.
 -- destination_name: "" keeps the name, and appends a number if it exists.
 --: EntryMoveRequest = { name = String, version_tag = String, destination_name = String }
@@ -48,7 +48,7 @@ local M = {}
 -- is_same_as(other): Returns whether both are the same folder, even if it was renamed.
 -- remove_if_empty: Fails if the folder isn't empty.
 -- rename, move_to: As in FileEntry; the content moves too.
---: Subfolder = { discriminator = "folder", is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), has_same_path = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })), list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
+--: Subfolder = { discriminator = "folder", is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), has_same_path = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Operation })), list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Operation })), find_entry_by_name = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Entry)) }, { Operation })), add_file = Optional(Function({ NewFile, results.ResultCallback(FileEntry) }, { Operation })), add_file_in_chunks = Optional(Function({ NewFileMetadata, results.ResultCallback(NewFileWriter) }, { Operation })), add_hard_link = Optional(Function({ NewHardLink, results.ResultCallback(FileEntry) }, { Operation })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Operation })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Operation })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(String) }, { Operation }))) }
 --: extends(Subfolder, Folder)
 -- link_target: As stored. Links are never followed.
 --: Link = { discriminator = "link", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), link_target = String, remove = Optional(results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation }))) }
@@ -71,7 +71,7 @@ function M.subfolder_from_folder(name, folder, subfolder_only_fields)
 	--: is(subfolder_only_fields, SubfolderOnlyFields)
 	--: returns(Subfolder)
 	return { discriminator = "folder", is_hidden = subfolder_only_fields.is_hidden, changed_at_unix_seconds = subfolder_only_fields.changed_at_unix_seconds, entity_tag = subfolder_only_fields.entity_tag, name = name, is_same_as = subfolder_only_fields.is_same_as, has_same_path = subfolder_only_fields.has_same_path, remove_if_empty = subfolder_only_fields.remove_if_empty, rename = subfolder_only_fields.rename, move_to = subfolder_only_fields.move_to,
-		list = folder.list, find_one = folder.find_one, add_file = folder.add_file, add_file_in_chunks = folder.add_file_in_chunks, add_hard_link = folder.add_hard_link, add_folder = folder.add_folder, add_link = folder.add_link,
+		list = folder.list, find_entry_by_name = folder.find_entry_by_name, add_file = folder.add_file, add_file_in_chunks = folder.add_file_in_chunks, add_hard_link = folder.add_hard_link, add_folder = folder.add_folder, add_link = folder.add_link,
 		subscribe_to_changes = folder.subscribe_to_changes }
 end
 
@@ -94,13 +94,13 @@ end
 
 local ADDING_UNSUPPORTED_MESSAGE = "nothing can be added there"
 
--- get_entry(folder, name, callback): Calls find_one, but fails if there is no such entry.
-function M.get_entry(folder, name, callback)
+-- get_entry_by_name(folder, name, callback): Calls find_entry_by_name, but fails if there is no such entry.
+function M.get_entry_by_name(folder, name, callback)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(callback, results.ResultCallback(Entry))
 	--: returns(Operation)
-	return folder.find_one(name, function(result)
+	return folder.find_entry_by_name(name, function(result)
 		if result.discriminator ~= "done" then return callback(result) end
 		local entry = result.value
 		callback(entry and results.success(entry) or results.failed(name .. " doesn't exist"))
@@ -189,7 +189,7 @@ function M.copy_file(file, destination, callback)
 		if result.discriminator ~= "done" then return callback(result) end
 		copy_metadata(operation_sequence, file, result.value.file, function(data_losses)
 			-- Read again, so that it includes the metadata.
-			operation_sequence.set_current_operation(M.get_entry(folder, name, function(entry_result)
+			operation_sequence.set_current_operation(M.get_entry_by_name(folder, name, function(entry_result)
 				--: is(entry_result, results.Result(Entry))
 				if entry_result.discriminator ~= "done" then return callback(entry_result) end
 				local copy = entry_result.value
@@ -214,9 +214,9 @@ function M.copy_file(file, destination, callback)
 	return operation_sequence.operation
 end
 
--- move_by_copying(file_entry, destination, callback): Copies the file, then removes the original. Reports progress. If the removal fails,
+-- move_file_by_copying(file_entry, destination, callback): Copies the file, then removes the original. Reports progress. If the removal fails,
 --   both files exist, and the result is "failed" or "unclear".
-function M.move_by_copying(file_entry, destination, callback)
+function M.move_file_by_copying(file_entry, destination, callback)
 	--: is(file_entry, FileEntry)
 	--: is(destination, EntryDestination)
 	--: is(callback, results.ResultCallback(results.WithDataLosses(FileEntry)))
@@ -281,7 +281,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 		--: is(relative_path, String)
 		--: is(continuation, Function({}, {}))
 		--: returns()
-		operation_sequence.set_current_operation(results.list_all(source.list, function(result)
+		operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(source.list, function(result)
 			--: is(result, results.Result(List(Entry)))
 			if result.discriminator ~= "done" then return callback(result) end
 			local remaining_entries = result.value
@@ -307,7 +307,7 @@ function M.copy_folder(source_folder, destination, max_bytes, callback)
 						copied_bytes = copied_bytes + (copy_result.value.value.file.size_bytes or 0)
 						if (entry.known_hard_link_count or 1) > 1 then add_data_loss(relative_path .. name .. ": its hard links", "each was copied as a separate file") end
 						for _, data_loss in ipairs(copy_result.value.data_losses) do add_data_loss(relative_path .. name .. ": " .. data_loss.lost_item_description, data_loss.reason) end
-						operation_sequence.report_progress({ completed_count = copied_file_count, total = nil, unit = "files" })
+						operation_sequence.report_progress({ completed_count = copied_file_count, total_count = nil, unit = "files" })
 						copy_next_entry()
 					end))
 				elseif entry.discriminator == "link" then
@@ -348,7 +348,7 @@ function M.remove_with_contents(subfolder, callback)
 	--: is(callback, results.ResultCallback(NoValue))
 	--: returns(Operation)
 	local operation_sequence = results.create_operation_sequence()
-	operation_sequence.set_current_operation(results.list_all(subfolder.list, function(entries_result)
+	operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(subfolder.list, function(entries_result)
 		--: is(entries_result, results.Result(List(Entry)))
 		if entries_result.discriminator ~= "done" then return callback(entries_result) end
 		local remaining_entries = entries_result.value
@@ -374,30 +374,30 @@ function M.remove_with_contents(subfolder, callback)
 	return operation_sequence.operation
 end
 
--- get_unchanged_entry(folder, name, expected_entity_tag, callback): Calls get_entry, but fails if the entity tag differs.
+-- get_entry_if_unchanged(folder, name, expected_entity_tag, callback): Calls get_entry_by_name, but fails if the entity tag differs.
 -- expected_entity_tag: nil accepts any entry.
-function M.get_unchanged_entry(folder, name, expected_entity_tag, callback)
+function M.get_entry_if_unchanged(folder, name, expected_entity_tag, callback)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(expected_entity_tag, Optional(String))
 	--: is(callback, results.ResultCallback(Entry))
 	--: returns(Operation)
-	return M.get_entry(folder, name, function(result)
+	return M.get_entry_by_name(folder, name, function(result)
 		if result.discriminator == "done" and expected_entity_tag and result.value.entity_tag ~= expected_entity_tag then return callback(results.failed(name .. " has changed since it was loaded")) end
 		callback(result)
 	end)
 end
 
--- remove_unchanged_entry(folder, name, expected_entity_tag, callback): Like get_unchanged_entry, but removes the entry, and
+-- remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback): Like get_entry_if_unchanged, but removes the entry, and
 --   folders recursively.
-function M.remove_unchanged_entry(folder, name, expected_entity_tag, callback)
+function M.remove_entry_with_contents_if_unchanged(folder, name, expected_entity_tag, callback)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(expected_entity_tag, Optional(String))
 	--: is(callback, results.ResultCallback(NoValue))
 	--: returns(Operation)
 	local operation_sequence = results.create_operation_sequence()
-	operation_sequence.set_current_operation(M.get_unchanged_entry(folder, name, expected_entity_tag, function(result)
+	operation_sequence.set_current_operation(M.get_entry_if_unchanged(folder, name, expected_entity_tag, function(result)
 		if result.discriminator ~= "done" then return callback(result) end
 		local entry, remove = result.value, nil
 		--: is(remove, Optional(Function({ results.ResultCallback(NoValue) }, { Operation })))

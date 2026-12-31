@@ -11,7 +11,7 @@ local latin1 = require("window.latin1")
 --   and both are false.
 -- allows_move: For dragged files: other programs may move them if the user asks for it. nil: they may only copy them.
 -- types_to_store: The types from which a clipboard history can restore the others; nil: all types.
---: DataSource = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), allows_move = Optional(Boolean), types_to_store = Optional(List(String)) }
+--: DataSource = { types = List(String), provide_data = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), allows_move = Optional(Boolean), types_to_store = Optional(List(String)) }
 --: PressedModifiers = { ctrl = Boolean, shift = Boolean, alt = Boolean }
 -- Data offered by any program. All callbacks run during the window's poll.
 -- read(type, callback): Calls callback(bytes), or callback(nil) if it failed.
@@ -37,7 +37,7 @@ local TEXT_TYPES = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "T
 local function create_text_source(text)
 	--: is(text, String)
 	--: returns(DataSource)
-	return { types = TEXT_TYPES, write = function(media_type, callback) callback(media_type == "STRING" and latin1.from_utf8(text) or text) end }
+	return { types = TEXT_TYPES, provide_data = function(media_type, callback) callback(media_type == "STRING" and latin1.from_utf8(text) or text) end }
 end
 
 -- Returns the best text type in a set of types, or nil.
@@ -73,7 +73,7 @@ function M.create_local_offer(data_source, schedule)
 	for _, media_type in ipairs(data_source.types) do types[media_type] = true end
 	return { types = types, read = function(media_type, callback)
 		if not types[media_type] then return schedule(function() callback(nil) end) end
-		data_source.write(media_type, function(bytes) schedule(function() callback(bytes) end) end)
+		data_source.provide_data(media_type, function(bytes) schedule(function() callback(bytes) end) end)
 	end, accept_type = do_nothing, finish_reading = do_nothing }
 end
 

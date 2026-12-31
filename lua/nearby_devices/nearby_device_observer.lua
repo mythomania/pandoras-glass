@@ -19,7 +19,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Compare = Optional(Function({ nearby_device.Compare }, {})), TypeThere = Optional(Function({ nearby_device.TypeThere }, {})), TypeHere = Optional(Function({ nearby_device.TypeHere }, {})), NearbyDevice = Optional(Function({ nearby_device.NearbyDevice }, {})), Radio = Optional(Function({ nearby_device.Radio }, {})), NearbyDevices = Optional(Function({ nearby_device.NearbyDevices }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Compare_originals = weak_map() --: is(Compare_originals, Map(nearby_device.Compare, nearby_device.Compare))
 local TypeThere_originals = weak_map() --: is(TypeThere_originals, Map(nearby_device.TypeThere, nearby_device.TypeThere))
 local TypeHere_originals = weak_map() --: is(TypeHere_originals, Map(nearby_device.TypeHere, nearby_device.TypeHere))
@@ -331,7 +331,7 @@ function kinds.NearbyDevices(watcher)
 				local call = { does = "nearby_device.NearbyDevices.list", on = on(), result = result } --: is(call, NearbyDevices_list)
 				return call
 			end),
-			look_around = call_observer.observe_subscription(own_look_around, kinds.NearbyDevice(watcher), watcher.began, function(heard)
+			look_around = call_observer.wrap_subscription(own_look_around, kinds.NearbyDevice(watcher), watcher.began, function(heard)
 				local call = { does = "nearby_device.NearbyDevices.look_around", on = on(), heard = heard } --: is(call, NearbyDevices_look_around)
 				return call
 			end),
@@ -462,6 +462,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

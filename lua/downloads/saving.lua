@@ -73,7 +73,7 @@ return function(tools, visitor, address, place, told)
 		if status ~= "" or is_over then return end
 		count = count + #bytes
 		waiting[#waiting + 1] = bytes
-		for _, hear in ipairs(hearing) do hear({ completed_count = count, total = total, unit = "bytes" }) end
+		for _, hear in ipairs(hearing) do hear({ completed_count = count, total_count = total, unit = "bytes" }) end
 		go_on()
 	end, on_ended = function(trouble)
 		if trouble then return fail(trouble) end

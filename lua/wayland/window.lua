@@ -260,7 +260,7 @@ local function setup(conn, system, opts, where)
 	above.look = function() self:look_around() end
 	local sessions = opts.session and conn:global("xdg_session_manager_v1")
 	if sessions then
-		local remembered = { manager = conn:bind(sessions, 1), id = nil, of_window = nil, name = opts.session and opts.session.id, is_restored = false } --: is(remembered, Remembered)
+		local remembered = { manager = conn:bind(sessions, 1), id = nil, of_window = nil, name = opts.session and opts.session.desktop_session_id, is_restored = false } --: is(remembered, Remembered)
 		self:remembers(remembered)
 	end
 	conn:adopt(wm_base, function(opcode, m)
@@ -614,7 +614,7 @@ function Window:be_toplevel(where)
 			self.needs_client_side_resize_edges = true
 			if place and not self.remembered then
 				self.to_place = true
-				own.prepare(placed.for_desktop(place, hyprland.NAME))
+				own.prepare(placed.adapt_to_desktop(place, hyprland.NAME))
 			end
 		end
 	end
@@ -833,7 +833,7 @@ function Window:list_visible_popups()
 		local w, h, list = surface.shown_w, surface.shown_h, surface.last
 		if w and h and list then
 			local x, y = popup:offset()
-			all[#all + 1] = { grab = popup.grab, list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, w = w - around.left - around.right, h = h - around.top - around.bottom } }
+			all[#all + 1] = { grab = popup.grab, display_list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, w = w - around.left - around.right, h = h - around.top - around.bottom } }
 		end
 	end
 	return all
@@ -1138,12 +1138,13 @@ function Window:show_window_menu(x, y)
 	grab(self, 4, u32(floor(x / self.scale)) .. u32(floor(y / self.scale))) -- show_window_menu
 end
 
-function Window:maximize(whether)
+function Window:set_maximized(whether)
 	--: is(whether, Optional(Boolean))
+	--: returns()
 	local toplevel, own = self.toplevel, self.placer
 	if whether == nil then
 		-- Hyprland says "maximized" to every window, but has no position for one that really is.
-		if self.own and own then return own.place(function(now) self:maximize(now ~= nil) end) end
+		if self.own and own then return own.place(function(now) self:set_maximized(now ~= nil) end) end
 		whether = not self.is_maximized
 	end
 	if toplevel then self.conn:send(toplevel, whether and 9 or 10) end -- set_maximized or unset_maximized
@@ -1251,7 +1252,7 @@ function Window:pointer_moved(m, o, time)
 		push(self.queue, { discriminator = "move_answered", is_moving = false, popup = nil })
 	end
 	local x, y = self:pointer_position(on)
-	push(self.queue, { discriminator = "pointer_move", x = x, y = y, time = time, popup = on.popup, origin = self.origin })
+	push(self.queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time, popup = on.popup, origin = self.origin })
 	if not on.popup and self.holds == 0 then self:look_through(self.pointer_x, self.pointer_y) end
 	local carrying = self.carrying
 	if carrying then carrying.step() end
@@ -1305,7 +1306,7 @@ function Window:pointer_event(seat, opcode, m)
 		if button and on then
 			local x, y = self:pointer_position(on)
 			local shift, ctrl, alt, super = self:get_modifiers()
-			push(self.queue, { discriminator = "pointer_button", button = button, is_pressed = down, x = x, y = y, time = read_u32(m, 4),
+			push(self.queue, { discriminator = "pointer_button", button = button, is_pressed = down, x = x, y = y, time_ms = read_u32(m, 4),
 				shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = on.popup })
 		end
 	elseif opcode == 4 then -- axis
@@ -1345,7 +1346,7 @@ function Window:scrolled()
 	local scale = on.surface.scale
 	push(self.queue, { discriminator = "scroll", x = x, y = y, dx = s.x * scale, dy = s.y * scale, popup = on.popup,
 		steps_x = s.steps_x, steps_y = s.steps_y, source = s.source, stop_x = s.stop_x,
-		stop_y = s.stop_y, time = s.time })
+		stop_y = s.stop_y, time_ms = s.time })
 end
 
 function Window:set_cursor(shape) self.cursor:set(shape) end
@@ -1456,7 +1457,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 		if not pressed then
 			local name = self.down[code]
 			self.down[code] = nil
-			if name then push(self.queue, { discriminator = "key_up", key = name, time = time, kernel_number = kernel_number }) end
+			if name then push(self.queue, { discriminator = "key_up", key = name, time_ms = time, kernel_number = kernel_number }) end
 			return
 		end
 		local now = self.mods
@@ -1469,7 +1470,7 @@ function Window:route_key(code, time, pressed, is_repeat)
 		elseif not is_repeat then
 			local name = MODIFIERS[kb:keysym(code)] or ""
 			self.down[code] = name
-			push(self.queue, { discriminator = "modifier", key = name, time = time, kernel_number = kernel_number })
+			push(self.queue, { discriminator = "modifier", key = name, time_ms = time, kernel_number = kernel_number })
 		end
 	end
 	local im = self.im
@@ -1486,7 +1487,7 @@ end
 function Window:push_key(e, time, is_repeat, kernel_number)
 	--: is(e, keyboards.Event); is(kernel_number, Optional(Number))
 	--: returns()
-	push(self.queue, { discriminator = "key", key = e.key, text = e.text, time = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
+	push(self.queue, { discriminator = "key", key = e.key, text = e.text, time_ms = time, shift = e.shift, ctrl = e.ctrl, alt = e.alt,
 		is_super_pressed = e.super, ["repeat"] = is_repeat or nil, kernel_number = kernel_number })
 end
 
@@ -1604,7 +1605,7 @@ function Window:start_drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	if along and icon then along:show(icon.list, {}) end
+	if along and icon then along:show(icon.display_list, {}) end
 	return true
 end
 

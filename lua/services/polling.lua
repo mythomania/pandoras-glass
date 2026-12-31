@@ -15,7 +15,7 @@ function M.follow(tools, look, listen, key, follower)
 	--: is(key, Function({ T }, { String }))
 	--: is(follower, results.EventListener(T))
 	--: returns(results.Operation)
-	local steady, is_first, is_stopped, is_looking, wants_more, last = results.create_deduplicating_listener(follower), true, false, false, false, nil
+	local steady, is_first, is_stopped, is_looking, wants_more, last = results.create_order_enforcing_listener(follower), true, false, false, false, nil
 	--: is(last, Optional(String))
 	local own = { running = nil }
 	--: is(own, { running = Optional(results.Operation) })

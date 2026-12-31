@@ -33,8 +33,8 @@ local function random(count)
 	return bytes
 end
 local function open(path, rows_library, files_used)
-	return stores.open({ contents = contents.open({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random = random, clock = os.time }),
-		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random = random, clock = os.time, now_ms = now,
+	return stores.open({ contents = contents.open({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random_bytes = random, clock = os.time }),
+		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random_bytes = random, clock = os.time, now_ms = now,
 		log = function(message) io.stderr:write(message, "\n") end })
 end
 

@@ -19,14 +19,14 @@ local M = {}
 --: function Result(T) return OneOf(Success(T), Failed, Unavailable, UnknownOutcome, Canceled) end
 --: function ResultCallback(T) return Function({ Result(T) }, {}) end
 -- total: nil if unknown.
---: Progress = { completed_count = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "rows", "seconds") }
+--: Progress = { completed_count = Number, total_count = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "rows", "seconds") }
 -- cancel(): Requests an end. The ResultCallback is still called, usually with "stopped", but any result is possible.
 -- subscribe_to_progress(callback): Reports progress from then on. nil if no progress is known.
 --: Operation = { cancel = Function({}, {}), subscribe_to_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
 -- Something that a successful operation couldn't keep or read.
 -- content: User-written text that identifies it. It must not be repeated in lost_item_description or reason, so that logs can omit it.
--- since_unix_seconds: Only changes since then can be missing.
---: DataLoss = { lost_item_description = String, content = Optional(Content(String)), reason = String, since_unix_seconds = Optional(Number) }
+-- changes_missing_since_unix_seconds: Only changes since then can be missing.
+--: DataLoss = { lost_item_description = String, identifying_content = Optional(Content(String)), reason = String, changes_missing_since_unix_seconds = Optional(Number) }
 --: function WithDataLosses(T) return { value = T, data_losses = List(DataLoss) } end
 -- The functions from Content to Unobserved mark types in annotations. The type checker treats each as its argument.
 -- lua/watching_from_annotations and lua/web/codecs_from_annotations read them.
@@ -34,7 +34,7 @@ local M = {}
 -- Written or made by a user. Watchers only get it on request. Names aren't content.
 --: function Content(T) return T end
 -- Never given to watchers and never cached.
---: function Password(T) return T end
+--: function Confidential(T) return T end
 -- Changes nothing observable. Implies Idempotent, excludes Destructive. Functions without a mark count as neither read-only nor idempotent.
 --: function ReadOnly(F) return F end
 -- ReadOnly, and the result depends only on the arguments and the object, so it can be cached forever.
@@ -48,7 +48,7 @@ local M = {}
 -- Not reported to watchers, because it's too frequent or too private.
 --: function Unobserved(T) return T end
 -- The answer to "needs login".
---: Credentials = { user_name = String, password = Password(String) }
+--: Credentials = { user_name = String, password = Confidential(String) }
 -- One part of a long list, in the order of the list.
 -- data_losses: Items that exist or may exist but can't be read.
 -- list_more: Fetches the next part. nil in the last one.
@@ -75,7 +75,7 @@ function M.success(value)
 	--: returns(Success(T))
 	return { discriminator = "done", value = value }
 end
-function M.list_page_result(items, list_more, data_losses)
+function M.success_with_list_page(items, list_more, data_losses)
 	--: is(data_losses, Optional(List(DataLoss)))
 	--: is(items, List(T)); is(list_more, Optional(Function({ ResultCallback(ListPage(T)) }, { Operation })))
 	--: returns(Success(ListPage(T)))
@@ -159,7 +159,7 @@ function M.list_all_with_data_losses(list, callback)
 	return operation_sequence.operation
 end
 -- Like list_all_with_data_losses, but ignores the data losses.
-function M.list_all(list, callback)
+function M.list_all_ignoring_data_losses(list, callback)
 	--: is(list, Function({ ResultCallback(ListPage(T)) }, { Operation })); is(callback, ResultCallback(List(T)))
 	--: returns(Operation)
 	return M.list_all_with_data_losses(list, function(result) if result.discriminator == "done" then callback({ discriminator = "done", value = result.value.value }) else callback(result) end end)
@@ -167,7 +167,7 @@ end
 
 -- Returns a listener that passes events on to the given one, but drops repeated on_started calls, repeated on_interrupted calls with the
 -- same message, and events that come while interrupted.
-function M.create_deduplicating_listener(listener)
+function M.create_order_enforcing_listener(listener)
 	--: is(listener, EventListener(T))
 	--: returns(EventListener(T))
 	local is_receiving, last_error_message = false, nil

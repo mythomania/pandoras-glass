@@ -72,7 +72,7 @@ function M.read(text)
 				local begin = text:sub(1, from - 1):match("()[ \t]*<[Dd][Tt]>%s*$") or from
 				all[#all + 1] = { reference = address, properties = properties, from_byte = begin, to_byte = after - 1 }
 				at = after
-			else losses[#losses + 1] = { lost_item_description = "a bookmark", content = title and plain(title), reason = address and "its title doesn't end" or "it has no address" } end
+			else losses[#losses + 1] = { lost_item_description = "a bookmark", identifying_content = title and plain(title), reason = address and "its title doesn't end" or "it has no address" } end
 		end
 	end
 	return all, losses

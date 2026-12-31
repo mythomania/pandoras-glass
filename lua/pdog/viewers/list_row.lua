@@ -125,7 +125,7 @@ return function(of)
 			parent_key, parent_thing = named, nil
 			if not named or named == "" then return end
 			-- Without a hash, as the list's rows are (pdog.viewers.list): the row as it is when it's opened.
-			local parent_at = list_at .. "/list/" .. percent.encode_key(named)
+			local parent_at = list_at .. "/list/" .. percent.encode_resource_address_part(named)
 			reach.find_resource(parent_at, function(found)
 				if is_closed or parent_key ~= named or found.discriminator ~= "done" then return end
 				local one = thing.read(around.types, of.shows, found.value.value)

@@ -36,7 +36,7 @@ local recurrence_observer = require("times.recurrence_observer")
 --: Visitor = { Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Series_originals = weak_map() --: is(Series_originals, Map(calendar.Series, calendar.Series))
 local Event_originals = weak_map() --: is(Event_originals, Map(calendar.Event, calendar.Event))
 local Calendar_originals = weak_map() --: is(Calendar_originals, Map(calendar.Calendar, calendar.Calendar))
@@ -536,7 +536,7 @@ function kinds.Calendar(watcher)
 			name = value.name,
 			list_events = function(given, told)
 			local given_noted = kinds.Period(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Event(watcher))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_list_wrapper(kinds.Event(watcher))), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.list_events", on = on(), given = given_noted, result = result } --: is(call, Calendar_list_events)
 				return call
 			end)(told)
@@ -555,7 +555,7 @@ function kinds.Calendar(watcher)
 				return call
 			end)(told)
 		end or nil,
-			subscribe_to_changes = own_subscribe_to_changes and call_observer.observe_subscription(own_subscribe_to_changes, kinds.EventHappening(watcher), watcher.began, function(heard)
+			subscribe_to_changes = own_subscribe_to_changes and call_observer.wrap_subscription(own_subscribe_to_changes, kinds.EventHappening(watcher), watcher.began, function(heard)
 				local call = { does = "calendar.Calendar.subscribe_to_changes", on = on(), heard = heard } --: is(call, Calendar_subscribe_to_changes)
 				return call
 			end) or nil,
@@ -748,7 +748,7 @@ function M.to_text(call)
 	elseif call.does == "calendar.Event.answer" then
 		return texts.Event(call.on) .. ": answer(" .. texts.Answer(call.given) .. ")" .. call_observer.create_result_formatter(texts.Event)(call.result)
 	elseif call.does == "calendar.Calendar.list_events" then
-		return texts.Calendar(call.on) .. ": list_events(" .. texts.Period(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.create_list_formatter(texts.Event)))(call.result)
+		return texts.Calendar(call.on) .. ": list_events(" .. texts.Period(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.create_list_formatter(texts.Event)))(call.result)
 	elseif call.does == "calendar.Calendar.find_one" then
 		return texts.Calendar(call.on) .. ": find_one(" .. call_observer.quote_text(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_optional_formatter(texts.Event))(call.result)
 	elseif call.does == "calendar.Calendar.add_event" then
@@ -764,6 +764,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

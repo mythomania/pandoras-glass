@@ -1,6 +1,6 @@
 -- Notes that are files in a folder and those in it, as a Keeping (notes.notebook_backend). A key is the path from there. It's all that knows of folders.
 --
---   in_folder.keeping({ tools, unix_time, folder, is_note, is_hidden, trash, files_in }) -> a Keeping
+--   in_folder.keeping({ tools, now_unix_seconds, folder, is_note, is_hidden, trash, files_in }) -> a Keeping
 --     is_note(path), is_hidden(path): what isn't told and not looked into. Links of the file system aren't followed
 --     trash: the path of the folder that removed notes are moved to. nil: they are deleted. files_in: where add_file puts files
 --   in_folder.read(tools, folder, paths, told): what is in those files, by path; those that aren't there are left out
@@ -16,7 +16,7 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Operation
---: Options = { tools = results.EventLoop, unix_time = Function({}, { Number }), folder = folders.Folder, is_note = Function({ String }, { Boolean }), is_hidden = Function({ String }, { Boolean }), trash = Optional(String), files_in = String }
+--: Options = { tools = results.EventLoop, now_unix_seconds = Function({}, { Number }), folder = folders.Folder, is_note = Function({ String }, { Boolean }), is_hidden = Function({ String }, { Boolean }), trash = Optional(String), files_in = String }
 
 -- folder: nil for the outermost
 --: Followed = { folder = Optional(folders.Subfolder), running = Running }
@@ -39,7 +39,7 @@ end
 local function entry_in(steps, folder, name, fail, next_)
 	--: is(steps, results.OperationSequence); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(folders.Entry) }, {}))
 	--: returns()
-	steps.set_current_operation(folder.find_one(name, function(found) if found.discriminator == "done" then next_(found.value) else fail(found) end end))
+	steps.set_current_operation(folder.find_entry_by_name(name, function(found) if found.discriminator == "done" then next_(found.value) else fail(found) end end))
 end
 
 -- The folder with this path. next_(nil): there is none, and it wasn't to be made.
@@ -137,7 +137,7 @@ function M.create_notebook_backend(options)
 			if not path then return next_(all, files) end
 			if steps.is_canceled() then return fail({ discriminator = "stopped" }) end
 			local folder = all[path]
-			steps.set_current_operation(results.list_all(folder and folder.list or outer.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(folder and folder.list or outer.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then
 					if path ~= "" and listed.discriminator == "failed" then
@@ -165,7 +165,7 @@ function M.create_notebook_backend(options)
 		--: returns()
 		folder_at(steps, outer, paths.folder(path), true, fail, function(folder)
 			if not folder then return fail(results.failed("there is no such folder")) end
-			steps.set_current_operation(results.list_all(folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return fail(listed) end
 				local taken = {}
@@ -258,13 +258,13 @@ function M.create_notebook_backend(options)
 		--: is(path, String); is(told, results.ResultCallback(Optional(keepings.Listed)))
 		local steps = results.create_operation_sequence()
 		if options.is_hidden(path) then return results.deliver_later(options.tools, told, results.success(nil)) end
-		file_at(steps, outer, path, told, function(placed) told(results.success(placed and listed_as(path, placed, options.unix_time()))) end)
+		file_at(steps, outer, path, told, function(placed) told(results.success(placed and listed_as(path, placed, options.now_unix_seconds()))) end)
 		return steps.operation
 	end, list = function(told)
 		--: is(told, results.ResultCallback(List(keepings.Listed)))
 		local steps = results.create_operation_sequence()
 		look(steps, told, function(_, files)
-			local all, now = {}, options.unix_time()
+			local all, now = {}, options.now_unix_seconds()
 			--: is(all, List(keepings.Listed))
 			for path, placed in pairs(files) do all[#all + 1] = listed_as(path, placed, now) end
 			told(results.success(all))
@@ -329,7 +329,7 @@ function M.create_notebook_backend(options)
 								follow_all()
 							end
 							if not inner or followed[own] then return hear(nil, false) end
-							steps.set_current_operation(inner.find_one(name, function(found) if found.discriminator == "done" then hear(found.value, true) else hear(nil, false) end end))
+							steps.set_current_operation(inner.find_entry_by_name(name, function(found) if found.discriminator == "done" then hear(found.value, true) else hear(nil, false) end end))
 						end, on_interrupted = function(why)
 							-- Another that can't be followed any more is one that is gone.
 							if path == "" then told(results.failed(why)) else follow_all() end

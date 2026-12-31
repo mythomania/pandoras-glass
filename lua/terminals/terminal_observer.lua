@@ -44,7 +44,7 @@ local call_observer = require("call_observer")
 --: Visitor = { History = Optional(Function({ terminal.History }, {})), Terminal = Optional(Function({ terminal.Terminal }, {})), Terminals = Optional(Function({ terminal.Terminals }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local History_originals = weak_map() --: is(History_originals, Map(terminal.History, terminal.History))
 local Terminal_originals = weak_map() --: is(Terminal_originals, Map(terminal.Terminal, terminal.Terminal))
 local Terminals_originals = weak_map() --: is(Terminals_originals, Map(terminal.Terminals, terminal.Terminals))
@@ -720,7 +720,7 @@ function kinds.Terminal(watcher)
 		local wrapped = {
 			name = value.name,
 			is_same_as = call_observer.wrap_comparison(value.is_same_as, kinds.Terminal(watcher)),
-			follow = call_observer.observe_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
+			follow = call_observer.wrap_subscription(own_follow, kinds.Happening(watcher), watcher.began, function(heard)
 				local call = { does = "terminal.Terminal.follow", on = on(), heard = heard } --: is(call, Terminal_follow)
 				return call
 			end),
@@ -884,7 +884,7 @@ function kinds.Terminals(watcher)
 				return call
 			end)(told)
 		end,
-			follow_list = call_observer.observe_subscription(own_follow_list, call_observer.create_list_wrapper(kinds.Terminal(watcher)), watcher.began, function(heard)
+			follow_list = call_observer.wrap_subscription(own_follow_list, call_observer.create_list_wrapper(kinds.Terminal(watcher)), watcher.began, function(heard)
 				local call = { does = "terminal.Terminals.follow_list", on = on(), heard = heard } --: is(call, Terminals_follow_list)
 				return call
 			end),
@@ -1013,6 +1013,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

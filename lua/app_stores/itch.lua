@@ -36,7 +36,7 @@ return function(options)
 				end }
 			end
 			local has_more = #all > 0 and #all >= (answer.per_page or math.huge)
-			told(results.list_page_result(all, has_more and function(told_more) return list(words, page + 1, told_more) end or nil))
+			told(results.success_with_list_page(all, has_more and function(told_more) return list(words, page + 1, told_more) end or nil))
 		end)
 	end
 	return { name = "itch.io", search = function(words, told) return list(words, 1, told) end }

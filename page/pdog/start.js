@@ -1,4 +1,4 @@
-// Starts the program in a browser (lua/browser_client/program.lua) with `window`, and with what is written in JavaScript here.
+// Starts the program in a browser: passes `window` and the parts that are written in JavaScript to lua/browser_client/program.lua.
 import start from "../browser_client/program.js";
 import { native } from "../native.js";
 import { bytes_from_text, text_from_bytes } from "../web/bytes.js";
@@ -10,7 +10,7 @@ import framed_pdf from "./framed_pdf.js";
 
 const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @type {number} */ h) => ({ address: URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), w, h });
 
-/** For browser_client/presentation.lua. */
+/** The Bridge of lua/browser_client/javascript_modules.lua, for lua/browser_client/presentation.lua. */
 const bridge = {
 	native, picture_of,
 	addressed: (/** @type {unknown} */ pictures) => pictures,
@@ -23,15 +23,20 @@ const bridge = {
 		const lines = node.value.split("\n"), from = lines.slice(0, line - 1).reduce((sum, one) => sum + one.length + 1, 0);
 		node.focus();
 		node.setSelectionRange(from, from + (lines[line - 1]?.length ?? 0));
-		// Browsers don't agree on whether selecting scrolls. Without long lines this is the place.
+		// Browsers differ in whether setting a selection scrolls, so scroll there. If long lines are wrapped, the position is only
+		// approximate.
 		node.scrollTop = (line - 0.5) / lines.length * node.scrollHeight - node.clientHeight / 2;
 	},
 };
 
-/** @type {any} Where what is here has other fields than what Lua has under that name: pictures have an address instead of pixels, and a text field has its text as a string. */
+/**
+ * The Parts of lua/browser_client/javascript_modules.lua. Images have an address instead of pixels, and a text field has its text as a
+ * string, so the types differ from those in Lua.
+ * @type {any}
+ */
 const parts = {
 	bytes: { bytes_of: bytes_from_text, text_of: text_from_bytes }, is_old_wanted: is_cached_only_requested, bridge, picture_of,
-	// Texts are as large as the fonts of the settings make them; the browser has the rest.
+	// Only the font size of the settings is applied here.
 	person_of: (/** @type {() => import("./theme.js").Theme} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
 	colorer: (/** @type {import("../browser_client/program.js").Color} */ color) => ({ open: (/** @type {string} */ language, /** @type {unknown} */ _, /** @type {string | undefined} */ around) => ({ ask: (/** @type {string} */ text, /** @type {any} */ told) => color({ language, host_language: around, text }, told) }) }),
 	help_with: (/** @type {import("../ui/text_field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
@@ -39,7 +44,7 @@ const parts = {
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),
 	image_of(/** @type {string} */ address, /** @type {(image: { address: string, w: number, h: number } | undefined) => void} */ told) {
-		// The page's rules don't let it show a data: URL.
+		// The Content-Security-Policy of the page (lua/web/server.lua) allows blob: but not data: URLs for images.
 		const [, type, content] = /^data:(image\/[^,;]+)[^,]*;base64,(.*)$/s.exec(address) ?? [];
 		if (type === undefined || content === undefined) return told(undefined);
 		/** @type {string} */

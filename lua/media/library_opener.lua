@@ -246,7 +246,7 @@ return function(options)
 					local opened = { film = film, start_player = start_player, list_problems = function(hear)
 						local all = {} --: is(all, List(opening.Problem))
 						for i, one in ipairs(own.problems) do all[i] = { at_seconds = one.position_seconds, why = one.error_message } end
-						return results.deliver_later(tools, hear, results.list_page_result(all, nil))
+						return results.deliver_later(tools, hear, results.success_with_list_page(all, nil))
 					end, close = function()
 						if is_closed then return end
 						is_closed = true

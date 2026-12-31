@@ -99,7 +99,7 @@ function M.start(o)
 		local writer = o.new_archives.writer("zip")
 		if not parent or not name or not writer then return results.deliver_later(tools, told, results.failed("no archive can be written")) end
 		local steps = results.create_operation_sequence()
-		steps.set_current_operation(folders.get_entry(o.folder_on_disk(parent == "" and "/" or parent), name, function(found)
+		steps.set_current_operation(folders.get_entry_by_name(o.folder_on_disk(parent == "" and "/" or parent), name, function(found)
 			if found.discriminator ~= "done" then
 				writer.close()
 				return told(found)
@@ -157,7 +157,7 @@ function M.start(o)
 		local function go_on(from, i)
 			--: is(from, folders.Folder); is(i, Number)
 			--: returns()
-			steps.set_current_operation(folders.get_entry(from, names[i] or "", function(met)
+			steps.set_current_operation(folders.get_entry_by_name(from, names[i] or "", function(met)
 				if met.discriminator ~= "done" then return told(met) end
 				local entry = met.value
 				if entry.discriminator == "folder" and names[i + 1] then return go_on(entry, i + 1) end

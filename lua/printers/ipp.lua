@@ -212,7 +212,7 @@ return function(tools, connection)
 					--: is(reasons, List(String))
 					for i, one in ipairs(texts(job["job-state-reasons"])) do reasons[i] = readable(one) end
 					local pages, all_pages = schema.number(job["job-impressions-completed"]), schema.number(job["job-impressions"])
-					if pages and pages > 0 and not is_over then own_steps.report_progress({ completed_count = pages, total = all_pages and all_pages > 0 and all_pages or nil, unit = "pages" }) end
+					if pages and pages > 0 and not is_over then own_steps.report_progress({ completed_count = pages, total_count = all_pages and all_pages > 0 and all_pages or nil, unit = "pages" }) end
 					local why = #reasons > 0 and table.concat(reasons, ", ") or "the printer has given it up"
 					if state == "completed" then
 						tell(results.success_without_value)

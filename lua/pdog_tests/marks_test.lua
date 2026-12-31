@@ -130,20 +130,20 @@ function tests.across_everything()
 	local function listing(...)
 		local parts = { ... }
 		local function part(i) return function(told)
-			return results.deliver_later(tools, told, results.list_page_result(parts[i], parts[i + 1] and part(i + 1) or nil))
+			return results.deliver_later(tools, told, results.success_with_list_page(parts[i], parts[i + 1] and part(i + 1) or nil))
 		end end
 		return part(1)
 	end
 	local function named(text) return { property.create_title_property(text) } end
 	local slow, is_stopped = nil, false
 	local sources = {
-		{ name = "songs", findable = finding.create_searchable_from_list(listing({ "red song" }, { "blue" }, { "another red" }), named) },
-		{ name = "away", findable = { find_items = function(_, told) return results.deliver_later(tools, told, results.failed("no network")) end } },
-		{ name = "slow", findable = { find_items = function(_, told)
+		{ name = "songs", searchable_source = finding.create_searchable_from_list(listing({ "red song" }, { "blue" }, { "another red" }), named) },
+		{ name = "away", searchable_source = { find_items = function(_, told) return results.deliver_later(tools, told, results.failed("no network")) end } },
+		{ name = "slow", searchable_source = { find_items = function(_, told)
 			slow = told
 			return { cancel = function() is_stopped = true end }
 		end } },
-		{ name = "games", findable = finding.map_results(finding.create_searchable_from_list(function(told) return results.deliver_later(tools, told, results.list_page_result({ { title = "Red game" } }, nil, { { lost_item_description = "x.desktop", reason = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
+		{ name = "games", searchable_source = finding.map_results(finding.create_searchable_from_list(function(told) return results.deliver_later(tools, told, results.success_with_list_page({ { title = "Red game" } }, nil, { { lost_item_description = "x.desktop", reason = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
 	}
 	local all = finding.combine_sources(tools, sources)
 	local heard, lost = {}, {}
@@ -164,7 +164,7 @@ function tests.across_everything()
 	assert(more, "one of them isn't done")
 	local last = nil
 	more(function(result) last = result end)
-	tools.schedule(function() slow(results.list_page_result({ "red and slow" }, nil)) end, tools.now_ms() + 20)
+	tools.schedule(function() slow(results.success_with_list_page({ "red and slow" }, nil)) end, tools.now_ms() + 20)
 	world.run(function() return last end)
 	eq(hear(last.value), nil)
 	eq(heard[5], "slow: red and slow")
@@ -173,7 +173,7 @@ function tests.across_everything()
 	running.cancel()
 	eq(is_stopped, true)
 	-- A search across everything is a place like any other.
-	local outer = finding.combine_sources(tools, { { name = "all", findable = finding.combine_sources(tools, { sources[1] }) } })
+	local outer = finding.combine_sources(tools, { { name = "all", searchable_source = finding.combine_sources(tools, { sources[1] }) } })
 	eq(world.value(function(told) return outer.find_items(wanted, told) end).items[1].item.item, "red song")
 	world.close()
 end

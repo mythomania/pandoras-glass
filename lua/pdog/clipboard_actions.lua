@@ -141,7 +141,7 @@ function M.new(o)
 		copying[#copying + 1] = { from = from, running = running, told = told }
 		local follow = running.subscribe_to_progress
 		if follow then follow(function(progress)
-			local total = progress.total
+			local total = progress.total_count
 			if progress.unit == "files" then files, of = progress.completed_count, total and " of " .. total or "" elseif total and total > 0 then percent = math.floor(math.min(progress.completed_count / total, 1) * 100) end
 		end) end
 		local function show()

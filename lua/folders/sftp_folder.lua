@@ -21,7 +21,7 @@ local results = require("results")
 local services = require("net.service")
 local sftp = require("services.sftp")
 
---: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: EventLoopWithRandom = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(EventLoopWithRandom, results.EventLoop)
 -- path: The path on the server; "." is the login folder.
 --: SftpFolderOptions = { event_loop = EventLoopWithRandom, connection = services.Connection, path = String }
@@ -65,7 +65,7 @@ return function(options)
 	--: is(options, SftpFolderOptions)
 	local event_loop, connection = options.event_loop, options.connection
 	local M = {}
-	local locations = path_locations.new()
+	local locations = path_locations.create_path_locations()
 	-- The name that a folder had when it was listed. Folders that were opened by path have none.
 	local listed_names_by_folder = weak_map() --: is(listed_names_by_folder, Map(folders.Folder, String))
 
@@ -120,7 +120,7 @@ return function(options)
 	local function create_temporary_path(path, name)
 		--: is(path, String); is(name, String)
 		--: returns(String)
-		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random(8))
+		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex_from_bytes(event_loop.random_bytes(8))
 	end
 	-- Renames an item back that turned out to be a different one.
 	local function restore_name(operation_sequence, temporary_path, path, name, on_error)
@@ -299,7 +299,7 @@ return function(options)
 				local error_message = files.problem_of_size(attributes.size or 0)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				operation_sequence.set_current_operation(sftp.get(connection, { path = path }, results_from_responses.expect(false, callback, function(content) callback(results.success(content)) end),
-					{ progress = function(received_bytes, total_bytes) operation_sequence.report_progress({ completed_count = received_bytes, total = total_bytes, unit = "bytes" }) end }))
+					{ progress = function(received_bytes, total_bytes) operation_sequence.report_progress({ completed_count = received_bytes, total_count = total_bytes, unit = "bytes" }) end }))
 				return operation_sequence.operation
 			end,
 			read_part = function(range, callback)
@@ -413,7 +413,7 @@ return function(options)
 			end)
 		end
 		return locations.register_folder(path, {
-			find_one = function(name, callback)
+			find_entry_by_name = function(name, callback)
 				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
 				local entry_path = path .. "/" .. name
 				return run_if_folder_exists(callback, function(operation_sequence) operation_sequence.set_current_operation(sftp.lstat(connection, { path = entry_path }, function(attributes, outcome)
@@ -442,7 +442,7 @@ return function(options)
 					end
 					local function finish_one()
 						remaining_count = remaining_count - 1
-						if remaining_count == 0 then finish(results.list_page_result(entries, nil)) end
+						if remaining_count == 0 then finish(results.success_with_list_page(entries, nil)) end
 					end
 					for _, listed_item in ipairs(listed_items) do
 						local name, attributes = listed_item.filename, listed_item.attrs or {}

@@ -66,7 +66,7 @@ function M.find_one(folder, name, deepest, told)
 		--: returns()
 		local at = table.remove(left)
 		if not at then return told(results.success(nil)) end
-		steps.set_current_operation(at.folder.find_one(name, function(found)
+		steps.set_current_operation(at.folder.find_entry_by_name(name, function(found)
 			if found.discriminator ~= "done" then return told(found) end
 			local one = found.value
 			if one and one.discriminator == "file" then
@@ -74,7 +74,7 @@ function M.find_one(folder, name, deepest, told)
 				return told(results.success(own))
 			end
 			if at.depth == deepest then return next_one() end
-			steps.set_current_operation(results.list_all(at.folder.list, function(listed)
+			steps.set_current_operation(results.list_all_ignoring_data_losses(at.folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.discriminator ~= "done" then return told(listed) end
 				for _, inner in ipairs(listed.value) do if inner.discriminator == "folder" then left[#left + 1] = { folder = inner, depth = at.depth + 1 } else continue end end
@@ -107,7 +107,7 @@ function M.load_pages(all, count, lost, make, told)
 			if one == nil or i >= first + count then
 				local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(N)) }, { results.Operation })))
 				if one ~= nil then more = function(hear) return from(i, hear) end end
-				return tell(results.list_page_result(made, more, losses))
+				return tell(results.success_with_list_page(made, more, losses))
 			end
 			steps.set_current_operation(make(one, function(result)
 				if result.discriminator == "done" then

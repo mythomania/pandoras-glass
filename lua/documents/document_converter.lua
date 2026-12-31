@@ -81,7 +81,7 @@ function M.from_reader_and_writer(tools, reader, writer)
 				for _, one in ipairs(written.value.data_losses) do losses[#losses + 1] = one end
 				if before.read_picture then
 					for _, block in ipairs(documents.texts(before.blocks)) do
-						for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", content = mark.address, reason = "only its address is in the new document" } else continue end end
+						for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", identifying_content = mark.address, reason = "only its address is in the new document" } else continue end end
 					end
 				end
 				local format = documents.format(reader.formats, order.target.format.name)

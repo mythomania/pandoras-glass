@@ -1,9 +1,10 @@
-// Bytes as a text of the page, and back. What is UTF-8 is that text; each byte that isn't is half of a pair, U+DC00 and the byte, as in lua/web/json.lua's serialize_surrogateescape_text.
+// Converts between bytes and strings. A page represents bytes that aren't valid UTF-8 as lone surrogates, U+DC00 plus the byte, as
+// serialize_surrogateescape_text in lua/web/json.lua does.
 
 const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }), encoder = new TextEncoder();
 
 /**
- * How many bytes from `at` on are one character of UTF-8, or 0 (RFC 3629, section 4).
+ * Returns the length in bytes of the UTF-8 character at an offset, or 0 if there is no valid one (RFC 3629, section 4).
  * @param {Uint8Array} bytes
  * @param {number} at
  */
@@ -37,7 +38,7 @@ export function text_from_bytes(bytes) {
 }
 
 /**
- * For a Blob, such as that of a picture.
+ * Inverse of text_from_bytes. Other lone surrogates become U+FFFD.
  * @param {string} text
  */
 export function bytes_from_text(text) {

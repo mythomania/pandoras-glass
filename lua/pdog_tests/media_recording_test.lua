@@ -145,7 +145,7 @@ function CHECKS.what_breaks_in_the_middle(world, recorder)
 	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder), told) end).discriminator, "failed")
 	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.success_without_value), world.folder(world.directory().path)), told) end).discriminator, "failed")
 	-- With one missing, only those before it belong together.
-	for _, one in ipairs(world.value(function(told) return results.list_all(folder.list, told) end)) do if one.name:find("^000002") then world.value(one.remove) end end
+	for _, one in ipairs(world.value(function(told) return results.list_all_ignoring_data_losses(folder.list, told) end)) do if one.name:find("^000002") then world.value(one.remove) end end
 	eq(#world.value(function(told) return recording.list_pieces(folder, told) end), 1)
 end
 

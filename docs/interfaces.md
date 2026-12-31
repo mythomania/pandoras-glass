@@ -35,7 +35,7 @@ A stop that comes too late to know the outcome results in `unclear`. Never repor
 - **A function that some implementations lack is `Optional`,** on the individual object: `file_entry.rename` is nil in S3, which can't rename. The type checker requires a nil check, and a UI can use the same check to hide a button. Functions that only exist together form one table, such as `repository.branches`. Don't reduce an interface to what the weakest implementation supports.
 - **Differing values are listed as choices,** such as a printer's paper sizes. An unlisted choice fails without doing anything.
 - **Differing behavior is a field,** such as `repository.is_seen_by_others`.
-- **Emulations have names of their own.** `folder.move_by_copying` can stop halfway, so it isn't offered as `move_to`.
+- **Emulations have names of their own.** `folder.move_file_by_copying` can stop halfway, so it isn't offered as `move_to`.
 - Code that needs an optional function takes that function as a parameter instead of the whole object.
 
 ### Annotations with a meaning
@@ -45,8 +45,8 @@ These types from `lua/results.lua` don't change anything for the type checker, b
 | Annotation | Meaning |
 |---|---|
 | `Content(String)` | something that a user wrote or made. Logs omit it by default |
-| `Password(String)` | never logged and never cached |
-| `Key(String)` | identifies an item among its siblings. Pair it with `find_one(key, told)` |
+| `Confidential(String)` | never logged and never cached |
+| `Key(String)` | on a field: identifies an item among its siblings. On the parameter of a method that returns `Optional(ITEM)`: the method finds the item by this key. An interface has at most one such method |
 | `ReadOnly(F)` | changes nothing observable |
 | `ImmutableResult(F)` | ReadOnly, and the answer never changes |
 | `Idempotent(F)` | repeating it has the same effect as doing it once, also after a failure |
@@ -190,8 +190,9 @@ Interface functions can't take callbacks other than `ResultCallback` and `EventL
 
 The address of an object is the path that leads to it: `home/list/Pictures/list/sea.jpg/file`, percent-encoded as one URL segment.
 
-- List items are addressed by their `Key` and found with `find_one`. Items without a key can only be reached while the computer still has the answer that contained them.
+- List items are addressed by their `Key` and found with the method whose parameter is marked `Key`. Items without a key can only be reached while the computer still has the answer that contained them.
 - The computer caches recent objects and can drop them at any time, because it can follow the path again. So addresses remain valid after a restart, and pages never have to release objects.
+- The names of the methods in a path are part of the address, and boards contain such addresses. So a method that leads to an object keeps its name forever.
 - `at` ends in a short hash of the object's values. If the path now leads to an object with other values, the call fails. Lists are always current.
 - Objects returned by a change have addresses under `calls/{key}/…`, as repeating the change isn't possible. They are kept until the page has been gone for an hour, and are lost on a restart. Unfinished `Writing`s are then abandoned.
 

@@ -28,7 +28,7 @@ function M.with_files(work, files, steps, told, start)
 			-- Another program may have one of that name.
 			if added.discriminator == "failed" and tries < 100 then return begin() end
 			if added.discriminator ~= "done" then return told(added) end
-			local own, place = added.value, work.place:create_child(name)
+			local own, place = added.value, work.place.create_child(name)
 			local function finish(result)
 				--: is(result, results.Result(T))
 				--: returns()
@@ -62,7 +62,7 @@ end
 function M.read(folder, name, steps, fail, next_)
 	--: is(folder, folders.Folder); is(name, String); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
 	--: returns()
-	steps.set_current_operation(folders.get_entry(folder, name, function(found)
+	steps.set_current_operation(folders.get_entry_by_name(folder, name, function(found)
 		if found.discriminator ~= "done" then return fail(found) end
 		local entry = found.value
 		if entry.discriminator ~= "file" then return fail(results.failed(name .. " isn't a file")) end

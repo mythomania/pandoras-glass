@@ -73,7 +73,7 @@ function M.new(browser, picture_at, open, wanted)
 
 	-- draw(pen): in the picture's own pixels.
 	local function compose(seen, draw)
-		--: is(seen, Part); is(draw, Function({ browsers.CanvasContext }, {}))
+		--: is(seen, Part); is(draw, Function({ browsers.OffscreenCanvasRenderingContext2D }, {}))
 		--: returns()
 		if is_over then return end
 		local by = scale_of(seen)

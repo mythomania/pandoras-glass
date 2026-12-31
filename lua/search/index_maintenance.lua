@@ -17,7 +17,7 @@ local M = {}
 -- The functions of the IndexedSource (search.indexed_source) that does the indexing.
 -- get_source_revision(): Returns a text that changes when the client's part of the source has to know about something, see
 --   on_source_revision_changed.
---: IndexMaintainer = { get_state_with_data_losses = Function({}, { indexed_source.IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}),
+--: IndexMaintainer = { get_index_state_with_data_losses = Function({}, { indexed_source.IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}),
 --:     close = Function({}, {}), get_source_revision = Function({}, { String }) }
 -- create_index_maintainer(index_file, arguments, on_state_changed): Returns nil and an error message if it can't be indexed. arguments: The
 --   index_maintainer_arguments of the client.
@@ -56,11 +56,11 @@ function M.create_server(options)
 				texts[#texts + 1] = "not maintained"
 				return
 			end
-			local state = maintained_index.maintainer.get_state_with_data_losses()
+			local state = maintained_index.maintainer.get_index_state_with_data_losses()
 			local error_message = state.error_message
-			for _, text in ipairs({ "maintained", yes_or_no_from_boolean(state.has_completed_pass), yes_or_no_from_boolean(state.is_up_to_date), yes_or_no_from_boolean(state.is_notified_immediately), yes_or_no_from_boolean(state.is_working), yes_or_no_from_boolean(error_message ~= nil), error_message or "", tostring(maintained_index.finished_refresh_count), maintained_index.refresh_error_message, maintained_index.maintainer.get_source_revision(), tostring(#state.losses) }) do texts[#texts + 1] = text end
-			for _, loss in ipairs(state.losses) do
-				local since_unix_seconds = loss.since_unix_seconds
+			for _, text in ipairs({ "maintained", yes_or_no_from_boolean(state.has_completed_pass), yes_or_no_from_boolean(state.is_up_to_date), yes_or_no_from_boolean(state.is_notified_immediately), yes_or_no_from_boolean(state.is_working), yes_or_no_from_boolean(error_message ~= nil), error_message or "", tostring(maintained_index.finished_refresh_count), maintained_index.refresh_error_message, maintained_index.maintainer.get_source_revision(), tostring(#state.data_losses) }) do texts[#texts + 1] = text end
+			for _, loss in ipairs(state.data_losses) do
+				local since_unix_seconds = loss.changes_missing_since_unix_seconds
 				texts[#texts + 1], texts[#texts + 2], texts[#texts + 3] = loss.lost_item_description, loss.reason, since_unix_seconds and ("%.0f"):format(since_unix_seconds) or ""
 			end
 		end
@@ -134,7 +134,7 @@ function M.create_server(options)
 			else error("unknown request", 0) end
 			return response
 		end, is_working = function()
-			for _, maintained_index in pairs(indexes_by_path) do if maintained_index.maintainer.get_state_with_data_losses().is_working then return true end end
+			for _, maintained_index in pairs(indexes_by_path) do if maintained_index.maintainer.get_index_state_with_data_losses().is_working then return true end end
 			return false
 		end, stop_maintenance = stop, close = function()
 			local paths = {} --: is(paths, List(String))
@@ -149,7 +149,7 @@ function M.create_client(options)
 	--: is(options, IndexMaintenanceClientOptions)
 	--: returns(indexed_source.RemoteIndexer)
 	local event_loop, index_file = options.event_loop, options.index_file
-	local state = { has_completed_pass = false, is_up_to_date = false, is_notified_immediately = false, is_working = true, error_message = nil, losses = {} } --: is(state, indexed_source.IndexStateWithDataLosses)
+	local state = { has_completed_pass = false, is_up_to_date = false, is_notified_immediately = false, is_working = true, error_message = nil, data_losses = {} } --: is(state, indexed_source.IndexStateWithDataLosses)
 	local is_started, is_closed, is_paused, keys_before_start, source_revision, finished_refresh_count, refresh_error_message = false, false, nil, {}, nil, 0, ""
 	--: is(is_started, Boolean); is(is_closed, Boolean); is(is_paused, Optional(Boolean)); is(keys_before_start, List(String)); is(source_revision, Optional(String)); is(finished_refresh_count, Number); is(refresh_error_message, String)
 	local pending_refreshes = {} --: is(pending_refreshes, List(PendingRefresh))
@@ -194,14 +194,14 @@ function M.create_client(options)
 		--: returns(Boolean)
 		local reader = index_protocol.create_reader(texts, start_index)
 		if reader.read_next_text() ~= "maintained" then return false end
-		local new_state = { has_completed_pass = reader.read_next_text() == "yes", is_up_to_date = reader.read_next_text() == "yes", is_notified_immediately = reader.read_next_text() == "yes", is_working = reader.read_next_text() == "yes", error_message = nil, losses = {} } --: is(new_state, indexed_source.IndexStateWithDataLosses)
+		local new_state = { has_completed_pass = reader.read_next_text() == "yes", is_up_to_date = reader.read_next_text() == "yes", is_notified_immediately = reader.read_next_text() == "yes", is_working = reader.read_next_text() == "yes", error_message = nil, data_losses = {} } --: is(new_state, indexed_source.IndexStateWithDataLosses)
 		local has_error, error_message = reader.read_next_text() == "yes", reader.read_next_text()
 		if has_error then new_state.error_message = error_message end
 		finished_refresh_count, refresh_error_message = reader.read_next_number(), reader.read_next_text()
 		local new_source_revision = reader.read_next_text()
 		for i = 1, reader.read_next_number() do
 			local lost_item_description, reason, since_unix_seconds = reader.read_next_text(), reader.read_next_text(), tonumber(reader.read_next_text())
-			new_state.losses[i] = { lost_item_description = lost_item_description, reason = reason, since_unix_seconds = since_unix_seconds }
+			new_state.data_losses[i] = { lost_item_description = lost_item_description, reason = reason, changes_missing_since_unix_seconds = since_unix_seconds }
 		end
 		if new_state.error_message and new_state.error_message ~= state.error_message then options.log("the index isn't complete for now: " .. (new_state.error_message or "")) end
 		state = new_state
@@ -216,7 +216,7 @@ function M.create_client(options)
 		--: is(error_message, String); is(retry_after_ms, Number)
 		--: returns()
 		if error_message ~= state.error_message then options.log("the index isn't complete for now: " .. error_message) end
-		state = { has_completed_pass = state.has_completed_pass, is_up_to_date = false, is_notified_immediately = false, is_working = false, error_message = error_message, losses = state.losses }
+		state = { has_completed_pass = state.has_completed_pass, is_up_to_date = false, is_notified_immediately = false, is_working = false, error_message = error_message, data_losses = state.data_losses }
 		event_loop.schedule(start_maintenance, event_loop.now_ms() + retry_after_ms)
 		options.on_state_changed()
 	end
@@ -247,7 +247,7 @@ function M.create_client(options)
 	end)
 	event_loop.schedule(start_maintenance, event_loop.now_ms())
 
-	return { get_indexer_state = function() return state end, request_pending_keys = function(max_count, callback)
+	return { get_index_state_with_data_losses = function() return state end, request_pending_keys = function(max_count, callback)
 		--: is(max_count, Number); is(callback, results.ResultCallback(List(String)))
 		if not is_started then return results.deliver_later(event_loop, callback, results.success({})) end
 		return index_file.request_maintenance("list pending keys", { ("%d"):format(max_count) }, callback)

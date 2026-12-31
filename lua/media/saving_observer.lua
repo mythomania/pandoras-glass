@@ -32,7 +32,7 @@ local videos_observer = require("media.videos_observer")
 --: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local PictureSaver_originals = weak_map() --: is(PictureSaver_originals, Map(saving.PictureSaver, saving.PictureSaver))
 local NewFile_originals = weak_map() --: is(NewFile_originals, Map(saving.NewFile, saving.NewFile))
 local FilmSaver_originals = weak_map() --: is(FilmSaver_originals, Map(saving.FilmSaver, saving.FilmSaver))
@@ -260,7 +260,7 @@ function kinds.PictureSaver(watcher)
 			formats = value.formats,
 			save = function(given, told)
 			local given_noted = kinds.PictureToSave(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_save(kinds.PictureToSave(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PictureSaver.save"))), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_save(kinds.PictureToSave(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(call_observer.create_content_wrapper(keeps(watcher, "PictureSaver.save"))), watcher.began, function(result)
 				local call = { does = "saving.PictureSaver.save", on = on(), given = given_noted, result = result } --: is(call, PictureSaver_save)
 				return call
 			end)(told)
@@ -424,7 +424,7 @@ function kinds.FilmSaver(watcher)
 			formats = value.formats,
 			save = function(given, told)
 			local given_noted = kinds.FilmToSave(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_save(kinds.FilmToSave(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_save(kinds.FilmToSave(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
 				local call = { does = "saving.FilmSaver.save", on = on(), given = given_noted, result = result } --: is(call, FilmSaver_save)
 				return call
 			end)(told)
@@ -564,14 +564,14 @@ function kinds.FilmCutter(watcher)
 			formats = value.formats,
 			cut = function(given, told)
 			local given_noted = kinds.FileToCut(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_cut(kinds.FileToCut(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kinds.Cut(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_cut(kinds.FileToCut(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kinds.Cut(watcher)), watcher.began, function(result)
 				local call = { does = "saving.FilmCutter.cut", on = on(), given = given_noted, result = result } --: is(call, FilmCutter_cut)
 				return call
 			end)(told)
 		end,
 			join = function(given, told)
 			local given_noted = kinds.FilesToJoin(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_join(kinds.FilesToJoin(watcher).unwrap(given), own_told) end, call_observer.create_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_join(kinds.FilesToJoin(watcher).unwrap(given), own_told) end, call_observer.create_with_data_losses_wrapper(kind_file_File(watcher)), watcher.began, function(result)
 				local call = { does = "saving.FilmCutter.join", on = on(), given = given_noted, result = result } --: is(call, FilmCutter_join)
 				return call
 			end)(told)
@@ -724,18 +724,18 @@ function M.to_text(call)
 	elseif call.does == "videos.GivenTexts.read" then
 		return videos_observer.to_text(call)
 	elseif call.does == "saving.PictureSaver.save" then
-		return texts.PictureSaver(call.on) .. ": save(" .. texts.PictureToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(call_observer.text_from_content))(call.result)
+		return texts.PictureSaver(call.on) .. ": save(" .. texts.PictureToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
 	elseif call.does == "saving.NewFile.begin_writing" then
 		return texts.NewFile(call.on) .. ": begin_writing(" .. file_observer.texts.ExpectedContentSize(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
 	elseif call.does == "saving.FilmSaver.save" then
-		return texts.FilmSaver(call.on) .. ": save(" .. texts.FilmToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(file_observer.texts.File))(call.result)
+		return texts.FilmSaver(call.on) .. ": save(" .. texts.FilmToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
 	elseif call.does == "saving.FilmCutter.cut" then
-		return texts.FilmCutter(call.on) .. ": cut(" .. texts.FileToCut(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(texts.Cut))(call.result)
+		return texts.FilmCutter(call.on) .. ": cut(" .. texts.FileToCut(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(texts.Cut))(call.result)
 	else
-		return texts.FilmCutter(call.on) .. ": join(" .. texts.FilesToJoin(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_data_losses_formatter(file_observer.texts.File))(call.result)
+		return texts.FilmCutter(call.on) .. ": join(" .. texts.FilesToJoin(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

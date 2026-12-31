@@ -9,7 +9,7 @@ local own_types = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Place"] = { discriminator = "record",
 		fields = {
 			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -17,7 +17,7 @@ local own_types = {
 			{ name = "at_byte", data_type = { discriminator = "number" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Change"] = { discriminator = "record",
 		fields = {
 			{ name = "from_byte", data_type = { discriminator = "number" } },
@@ -25,14 +25,14 @@ local own_types = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Run"] = { discriminator = "record",
 		fields = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 			{ name = "how", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Part"] = { discriminator = "record",
 		fields = {
 			{ name = "kind", data_type = { discriminator = "text", sensitivity = "nothing private" } },
@@ -41,7 +41,7 @@ local own_types = {
 			{ name = "runs", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.text_helping.Run" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Choice"] = { discriminator = "record",
 		fields = {
 			{ name = "label", data_type = { discriminator = "text", sensitivity = "content" } },
@@ -49,7 +49,7 @@ local own_types = {
 			{ name = "changes", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.text_helping.Change" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Problem"] = { discriminator = "record",
 		fields = {
 			{ name = "from_byte", data_type = { discriminator = "number" } },
@@ -58,25 +58,25 @@ local own_types = {
 			{ name = "message", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Problems"] = { discriminator = "record",
 		fields = {
 			{ name = "problems", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.text_helping.Problem" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Choices"] = { discriminator = "record",
 		fields = {
 			{ name = "choices", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.text_helping.Choice" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.Explanation"] = { discriminator = "record",
 		fields = {
 			{ name = "about", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.text_helping.Part" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_helping.TextHelping"] = { discriminator = "record",
 		fields = {},
 		functions = {
@@ -85,7 +85,7 @@ local own_types = {
 			{ name = "complete", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.text_helping.Place" }, result_type = { discriminator = "type", name = "pdog.text_helping.Choices" }, is_optional = false },
 			{ name = "explain", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.text_helping.Place" }, result_type = { discriminator = "type", name = "pdog.text_helping.Explanation" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, {  })

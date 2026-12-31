@@ -14,7 +14,7 @@ local win = require("c.win")
 
 local LOOK_MS = 10
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, root = String, random = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, root = String, random_bytes = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)
 	--: is(opts, Options)
@@ -34,7 +34,7 @@ return function(opts)
 	local function start(work)
 		--: is(work, processes.SandboxedProcessOptions)
 		let_read()
-		local container, code = c.win_shut_tight("pdog.reads." .. hash.hex_from_bytes(opts.random(16)), opts.notes)
+		local container, code = c.win_shut_tight("pdog.reads." .. hash.hex_from_bytes(opts.random_bytes(16)), opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code) end
 		-- LuaJIT opens files by the names of Windows.
 		local root = opts.root:sub(2)

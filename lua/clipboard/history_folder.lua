@@ -66,10 +66,10 @@ function M.folder(history, tools)
 			history.find_copies("", function(all)
 				local out = {} --: is(out, List(folders.Entry))
 				for i, one in ipairs(all) do out[i] = entry_of(one) end
-				tell(results.list_page_result(out))
+				tell(results.success_with_list_page(out))
 			end)
 		end, told)
-	end, find_one = function(name, told)
+	end, find_entry_by_name = function(name, told)
 		return answer(function(tell) history.find_copy_by_name(name, function(copy) tell(results.success(copy and entry_of(copy) or nil)) end) end, told)
 	end, subscribe_to_changes = function(follower)
 		local is_over = false

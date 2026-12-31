@@ -20,7 +20,7 @@ local function world(text)
 				own.text = new
 				done(true, "")
 			end })
-		return indexed_folders.new({ keeps_apart = false, tools = { now_ms = function() return 0 end, unix_time = function() return 0 end, schedule = function() end }, settings = own.settings, folder_at = function() return { list = function() return RUNNING end, find_one = function() return RUNNING end } end, is_folder = function() return true end, open_index = function(path)
+		return indexed_folders.new({ keeps_apart = false, tools = { now_ms = function() return 0 end, now_unix_seconds = function() return 0 end, schedule = function() end }, settings = own.settings, folder_at = function() return { list = function() return RUNNING end, find_entry_by_name = function() return RUNNING end } end, is_folder = function() return true end, open_index = function(path)
 			own.opened[#own.opened + 1] = path
 			return SILENT
 		end, place_of = function(path) return own.places[path] or HERE end, prepare = function() return nil end, directory = "/cache/indexes", list_files = function() return own.files end,
@@ -103,15 +103,15 @@ function T.hidden_and_ignored_files_are_left_out_at_any_depth()
 				by[name] = { discriminator = "file", name = name, file = { size_bytes = #content, read = function(told) told(results.success(content)) return RUNNING end } }
 			elseif name then
 				local inner = folder_at(from .. name)
-				by[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
+				by[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_entry_by_name = inner.find_entry_by_name }
 			end
 		end
 		return { list = function(told)
 			local out = {}
 			for _, one in pairs(by) do out[#out + 1] = one end
-			told(results.list_page_result(out, nil, {}))
+			told(results.success_with_list_page(out, nil, {}))
 			return RUNNING
-		end, find_one = function(name, told) told(results.success(by[name])) return RUNNING end }
+		end, find_entry_by_name = function(name, told) told(results.success(by[name])) return RUNNING end }
 	end
 	local names = {}
 	local function go(folder, above)

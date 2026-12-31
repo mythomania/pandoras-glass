@@ -11,7 +11,7 @@ local call_observer = require("call_observer")
 --: Visitor = { ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local ChangePlan_originals = weak_map() --: is(ChangePlan_originals, Map(change_plan.ChangePlan, change_plan.ChangePlan))
 local RestorableState_originals = weak_map() --: is(RestorableState_originals, Map(change_plan.RestorableState, change_plan.RestorableState))
 
@@ -178,6 +178,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

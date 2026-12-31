@@ -103,7 +103,7 @@ return function(options)
 	local function read_game_folder(operation_sequence, folder_entry, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence); is(folder_entry, folders.Entry); is(on_error, Function({ results.ErrorResult }, {})); is(continuation, Function({ Optional(games.LibraryEntry) }, {}))
 		--: returns()
-		local game_path_capability = folder_entry.discriminator == "folder" and options.games_folder_capability:create_child(folder_entry.name)
+		local game_path_capability = folder_entry.discriminator == "folder" and options.games_folder_capability.create_child(folder_entry.name)
 		if folder_entry.discriminator ~= "folder" or not game_path_capability then return continuation(nil) end
 		operation_sequence.set_current_operation(query_run_game(game_path_capability, nil, function(result)
 			if result.discriminator ~= "done" then return on_error(result) end
@@ -115,13 +115,13 @@ return function(options)
 				--: is(folder, folders.Folder)
 				--: is(is_www_folder, Boolean)
 				--: returns()
-				operation_sequence.set_current_operation(folder.find_one("js", function(js_result)
+				operation_sequence.set_current_operation(folder.find_entry_by_name("js", function(js_result)
 					if js_result.discriminator == "done" and js_result.value and js_result.value.discriminator == "folder" then
 						entry.list_mods = mods.create_rpg_maker_mod_lister(js_result.value)
 						return continuation(entry)
 					end
 					if is_www_folder then return continuation(entry) end
-					operation_sequence.set_current_operation(folder.find_one("www", function(www_result)
+					operation_sequence.set_current_operation(folder.find_entry_by_name("www", function(www_result)
 						if www_result.discriminator == "done" and www_result.value and www_result.value.discriminator == "folder" then return find_mods(www_result.value, true) end
 						continuation(entry)
 					end))
@@ -132,7 +132,7 @@ return function(options)
 	end
 	return { name = "run-game", find_game = function(key, callback)
 		local operation_sequence = results.create_operation_sequence()
-		operation_sequence.set_current_operation(options.games_folder.find_one(key, function(find_result)
+		operation_sequence.set_current_operation(options.games_folder.find_entry_by_name(key, function(find_result)
 			if find_result.discriminator ~= "done" then return callback(find_result) end
 			local folder_entry = find_result.value
 			if not folder_entry then return callback(results.success(nil)) end
@@ -143,7 +143,7 @@ return function(options)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(List(games.LibraryEntry))))
 		local operation_sequence, entries, data_losses = results.create_operation_sequence(), {}, {}
 		--: is(entries, List(games.LibraryEntry)); is(data_losses, List(results.DataLoss))
-		operation_sequence.set_current_operation(results.list_all(options.games_folder.list, function(list_result)
+		operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(options.games_folder.list, function(list_result)
 			--: is(list_result, results.Result(List(folders.Entry)))
 			if list_result.discriminator ~= "done" then return callback(list_result) end
 			local entry_index = 0

@@ -15,7 +15,7 @@ local property_observer = require("search.property_observer")
 --: Visitor = { Log = Optional(Function({ log.Log }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Log_originals = weak_map() --: is(Log_originals, Map(log.Log, log.Log))
 
 local function keeps(watcher, place)
@@ -110,7 +110,7 @@ function kinds.Log(watcher)
 				return call
 			end, 1)(told)
 		end,
-			follow = own_follow and call_observer.observe_subscription(own_follow, kinds.Entry(watcher), watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, kinds.Entry(watcher), watcher.began, function(heard)
 				local call = { does = "log.Log.follow", on = on(), heard = heard } --: is(call, Log_follow)
 				return call
 			end) or nil,
@@ -166,6 +166,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

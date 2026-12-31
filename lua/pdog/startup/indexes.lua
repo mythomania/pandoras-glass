@@ -22,7 +22,7 @@ return function(o)
 	local function open_indexes()
 		local text_files, open_text = require("pdog.text_files"), require("pdog.open_text")
 		local limit, room = sys.get_max_watched_folders(), sys.find_free_disk_bytes
-		return indexed_folders.new({ keeps_apart = true, tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time }, settings = settings,
+		return indexed_folders.new({ keeps_apart = true, tools = { now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds }, settings = settings,
 			folder_at = function(path)
 				local disk = slow_disk or sys.create_disk_folders(true)
 				slow_disk = disk
@@ -50,7 +50,7 @@ return function(o)
 	local indexes = open_indexes()
 
 	-- The names in searched folders that have no index, kept in memory.
-	local names = known_names.new({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, unix_time = sys.unix_time },
+	local names = known_names.new({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds },
 		listing = sys.set_frequent_garbage_collection, titled = function(path)
 			for _, one in ipairs(notebook_folders()) do if one.path == path then return require("pdog.note_files").titled(one) end end
 			return nil

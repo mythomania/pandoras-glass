@@ -161,7 +161,7 @@ function M.reader(o)
 				--: is(answer, Optional(message.Message)); is(trouble, Optional(String))
 				if is_closed then return end
 				is_busy = false
-				local ended = running.process:get_error_message()
+				local ended = running.process:find_exit_error_message()
 				if ended then
 					-- What it showed until then stays, and the next question gets another process.
 					if page then bad[page] = ended end

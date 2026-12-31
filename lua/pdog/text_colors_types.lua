@@ -9,21 +9,21 @@ local own_types = {
 			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_colors.Colors"] = { discriminator = "record",
 		fields = {
 			{ name = "names", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 			{ name = "token_ranges", data_type = { discriminator = "list", element_type = { discriminator = "number" } } },
 		},
 		functions = {},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 	["pdog.text_colors.TextColors"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "read", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.text_colors.TextAnalysisRequest" }, result_type = { discriminator = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
 			{ name = "outline", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.text_colors.TextAnalysisRequest" }, result_type = { discriminator = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
 		},
-		key = nil, extended_type_names = {  } },
+		key_field_name = nil, extended_type_names = {  } },
 } --: is(own_types, type_descriptions.TypeDescriptions)
 
 return type_descriptions.merge(own_types, {  })

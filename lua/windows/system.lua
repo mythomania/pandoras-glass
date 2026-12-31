@@ -159,7 +159,7 @@ return function(opts)
 	local locale = files.about(c.WIN_LANGUAGE) or "C"
 	local all_fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system })
 
-	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
+	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, now_unix_seconds = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random_bytes = random, decoder = unpacker.create_decoder, tls = opts.tls, log = log })
 	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, event_loops.WaitableEventLoop)
 	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
 	local why_of = texts(c, memory).why
@@ -173,10 +173,10 @@ return function(opts)
 			if not is_clear and math.abs(code or 0) ~= IN_USE then log("the container " .. one.name .. " is still there: " .. why_of(code)) end
 		end
 	end
-	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, schedule = turns.wake, unix_time = unix_time, memory = memory }) })
+	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random_bytes = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
+	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
+	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = start, schedule = turns.wake, now_ms = now_ms, log = log })
 
@@ -222,7 +222,7 @@ return function(opts)
 		--: is(from, String); is(directory, String); is(_, Optional(staying.PermanentDrives))
 		local real, own = disk.realpath(from), disk.realpath(directory)
 		local one, other = real and disk.status(real), own and disk.status(own)
-		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk = nil } --: is(place, indexed.StorageProperties)
+		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk_id = nil } --: is(place, indexed.StorageProperties)
 		if not one or not other or one.device ~= other.device then return place end
 		place.is_removable, place.needs_password = false, false
 		local is_encrypted = disk.is_encrypted(from)
@@ -239,7 +239,7 @@ return function(opts)
 		collect_garbage_for_ms = garbage.collect_garbage_for_ms,
 		set_frequent_garbage_collection = garbage.set_frequent_garbage_collection,
 		now_ms = now_ms,
-		unix_time = unix_time,
+		now_unix_seconds = unix_time,
 		memory = memory,
 		fonts = all_fonts,
 		glyphs = images_of_glyphs,
@@ -248,12 +248,12 @@ return function(opts)
 		find_window_role_error = problem_with_window,
 		get_desktop_window_service = standing_of,
 		replace_file = disk.replace_file,
-		open_store = open_store,
+		open_object_store = open_store,
 		open_index = index.open,
 		get_storage_properties = place_of,
 		sound_output_device = output,
 		open_video = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
-		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
+		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, get_folder = at, schedule = turns.wake, now_ms = now_ms, log = log })
@@ -267,7 +267,7 @@ return function(opts)
 		open_image_source = picture.open,
 		read_image = picture.read,
 		play_video = players({ memory = memory, sound = output, schedule = turns.wake, now_ms = now_ms }),
-		wait = turns.wait,
+		wait_for_events = turns.wait,
 		start_image_converter = nil,
 		get_available_capacity = nil,
 		start_page_builder = function(to)
@@ -281,7 +281,7 @@ return function(opts)
 		schedule = turns.wake,
 		-- Nothing can listen there so far.
 		list_local_ip_addresses = function() return {} end,
-		web_server = servers.new({ listen = listen, schedule = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
+		web_server = servers.new({ listen = listen, schedule = turns.wake, memory = memory, now_ms = now_ms, now_unix_seconds = unix_time, random_bytes = random, log = log }),
 		network = network,
 		files = disk,
 		create_app_folder = own_directory,
@@ -309,7 +309,7 @@ return function(opts)
 			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
+			return thumbnails.new({ files = disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, now_unix_seconds = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
 				name = opts.app_id, most_bytes = o.get_max_size_bytes, log = log })
 		end,
 		-- TODO: GetSystemPowerStatus, GetDiskFreeSpaceExW
@@ -318,9 +318,9 @@ return function(opts)
 		get_max_watched_folders = function() return nil end,
 		create_disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			return folders({ is_low_priority = is_low, start = start, schedule = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+			return folders({ is_low_priority = is_low, start_worker_process = start, schedule = turns.wake, now_ms = now_ms, watch_folder = watching({ c = c, memory = memory, turns = turns }) })
 		end,
-		random = random,
+		random_bytes = random,
 		find_file_association = function(endings)
 			--: is(endings, String)
 			local program = opts.root .. "/bin/pdog.exe"
@@ -334,7 +334,7 @@ return function(opts)
 		-- TODO: function() return require("windows.notification_icon")(c, memory, turns, now_ms) end, once native/windows-x86_64/win.dll is built from the source with tray.c. With one that lacks win_tray_next the program ends at its first wait.
 		create_desktop_tray = nil,
 		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
-		launch_token = function() return "windows" end,
+		find_launch_token = function() return "windows" end,
 		acquire_single_instance = function(name, asked)
 			--: is(name, String); is(asked, Function({}, {}))
 			local is_first, code = c.win_only_one(name)

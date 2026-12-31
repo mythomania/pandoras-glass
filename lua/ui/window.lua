@@ -127,7 +127,7 @@ local function along_of(list, x, y, w, h)
 	local by = 1 / max(1, w / ALONG, h / ALONG)
 	local small = display.new()
 	small:group(list, { clip_rect = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
-	return { w = ceil(w * by), h = ceil(h * by), list = small }
+	return { w = ceil(w * by), h = ceil(h * by), display_list = small }
 end
 
 -- The editor's own tables for what an input method says.
@@ -232,7 +232,7 @@ local function open_one(system, o, where, heard, uses, native)
 			local first = o.initial_size
 			if first then return first.w, first.h end
 			return first_w, first_h
-		end or nil, session = session and { initial_position = session.initial_position, id = session.id, saved_placement = session.saved_placement, on_session_id_received = function(id)
+		end or nil, session = session and { initial_position = session.initial_position, desktop_session_id = session.desktop_session_id, saved_placement = session.saved_placement, on_session_id_received = function(id)
 			local now = held and held.o.session or session
 			now.on_session_id_received(id)
 		end, on_placement_changed = function(place)
@@ -445,14 +445,14 @@ local function open_one(system, o, where, heard, uses, native)
 				title_pressed = nil
 				if name == "right" then return win:show_window_menu(e.x, e.y) end
 				if name ~= "left" then return end
-				if before and (e.time - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:maximize(not win.is_maximized) end
-				title_pressed = { x = x, y = y, time = e.time }
+				if before and (e.time_ms - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:set_maximized(not win.is_maximized) end
+				title_pressed = { x = x, y = y, time = e.time_ms }
 				win:begin_move()
 				return
 			end
 		end
 		if e.is_pressed then
-			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time })
+			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time_ms })
 			if name == "right" and not is_open then
 				open_menu(e.x, e.y)
 				if with then with.on_unhandled_event(e) end
@@ -520,7 +520,7 @@ local function open_one(system, o, where, heard, uses, native)
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.discriminator == "key" then
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms }
 			--: is(key, controls.Key)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)

@@ -2,7 +2,7 @@
 -- They say where each argument goes and what the answers are; this makes the request and reads the answer.
 --
 --   routes.connect(tools, reach, service_description, list, options) -> a Connection (net.service)
---     tools: net.http's, with unix_time. service_description: a Service. list: a Route for each of its operations, by name
+--     tools: net.http's, with now_unix_seconds. service_description: a Service. list: a Route for each of its operations, by name
 --     options: { base, sign, headers, silent_ms, failure }: base: what every path begins with, "" for nothing. headers: sent with every request, such as
 --       { "User-Agent", ... }. sign(request, keys) -> the request to send instead, or nil and why there is none: it adds what proves who
 --       is asking, and is the only one who knows it. keys: which kinds of proof the operation takes, each a list of names that are all needed
@@ -37,7 +37,7 @@ local M = {}
 --: Routes = Map(String, Route)
 --: Sign = Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) })
 --: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Function({ http.Head, String }, { Optional(services.CallOutcome) })), silent_ms = Optional(Number) }
---: HttpServiceDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: HttpServiceDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(HttpServiceDependencies, http.HttpClientDependencies)
 
 -- What is kept of an answer that nobody hears in parts (bytes).
@@ -539,7 +539,7 @@ function M.connect(tools, reach, service_description, list, options)
 					return finish({ discriminator = "answer", value = value, notes = notes, more = following and arguments_of(following, route, arguments) or nil })
 				end
 				if status == 429 or status == 503 or status == 408 or status == 425 then
-					return finish({ discriminator = "not now", error_message = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.unix_time()) })
+					return finish({ discriminator = "not now", error_message = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.now_unix_seconds()) })
 				end
 				if options.failure then
 					local own = options.failure(got, table.concat(parts))

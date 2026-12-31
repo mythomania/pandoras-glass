@@ -14,7 +14,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Contrast = Optional(Function({ screen_light.Contrast }, {})), ScreenLight = Optional(Function({ screen_light.ScreenLight }, {})), ScreenLights = Optional(Function({ screen_light.ScreenLights }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Contrast_originals = weak_map() --: is(Contrast_originals, Map(screen_light.Contrast, screen_light.Contrast))
 local ScreenLight_originals = weak_map() --: is(ScreenLight_originals, Map(screen_light.ScreenLight, screen_light.ScreenLight))
 local ScreenLights_originals = weak_map() --: is(ScreenLights_originals, Map(screen_light.ScreenLights, screen_light.ScreenLights))
@@ -97,7 +97,7 @@ function kinds.ScreenLight(watcher)
 			end)(told)
 		end,
 			contrast = call_observer.create_optional_wrapper(kinds.Contrast(watcher)).wrap(value.contrast),
-			follow = own_follow and call_observer.observe_subscription(own_follow, call_observer.number_wrapper, watcher.began, function(heard)
+			follow = own_follow and call_observer.wrap_subscription(own_follow, call_observer.number_wrapper, watcher.began, function(heard)
 				local call = { does = "screen_light.ScreenLight.follow", on = on(), heard = heard } --: is(call, ScreenLight_follow)
 				return call
 			end) or nil,
@@ -220,6 +220,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

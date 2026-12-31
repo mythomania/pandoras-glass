@@ -270,7 +270,7 @@ return function(options)
 					local flake = options.flakes[at]
 					if not flake then
 						table.sort(all, function(a, b) return a.name < b.name end)
-						return told_(results.list_page_result(all, nil))
+						return told_(results.success_with_list_page(all, nil))
 					end
 					local search = made.search
 					local call = { search.json(), search.text(flake) } --: is(call, List(made.OfNixSearch))

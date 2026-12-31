@@ -18,7 +18,7 @@ for name in ([[WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY XAUTHORITY PULSE_SERVER PU
 	DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS IBUS_ADDRESS IBUS_ADDRESS_FILE SWAYSOCK I3SOCK HYPRLAND_INSTANCE_SIGNATURE SESSION_MANAGER
 	CHROME_CONFIG_HOME CHROME_USER_DATA_DIR MOZ_ENABLE_WAYLAND]]):gmatch("%S+") do GONE[name] = false end
 
-programs.main("apart.lua", function()
+programs.run_main_and_exit("apart.lua", function()
 	local command = { unpack(arg) }
 	if #command == 0 then programs.fail("bin/luajit lua/pdog_tests/apart.lua COMMAND [ARGUMENT ...]") end
 	if command[1] == INSIDE then
@@ -35,7 +35,7 @@ programs.main("apart.lua", function()
 		return
 	end
 
-	local get = programs.get_environment_variable
+	local get = programs.find_environment_variable
 	local before = get("TESTS_APART")
 	if before and programs.files.find_file_type(before) == "dir" and get("HOME") == before .. "/home" then programs.replace_process(command) end
 
@@ -49,7 +49,7 @@ programs.main("apart.lua", function()
 	-- Whoever still has the other end of this open isn't done yet. The command keeps the process id, so what is sent to that reaches it.
 	assert(ffi.C.mkfifo(folder .. "/open", 384) == 0, "cannot make a pipe") -- 0600
 	local own = programs.root .. "/lua/pdog_tests/apart.lua"
-	programs.start_detached(programs.luajit_command({ own, AFTER, folder }), { input = "", output = "nothing", stderr = "nothing", working_directory = "/" })
+	programs.start_without_waiting(programs.create_luajit_command({ own, AFTER, folder }), { input = "", output = "nothing", stderr = "nothing", working_directory = "/" })
 	local open = assert(io.open(folder .. "/open", "wb"))
 
 	-- A network of its own, in which there is only this machine (network_namespaces(7)): a browser fetches things by itself, such as the extensions that a
@@ -62,7 +62,7 @@ programs.main("apart.lua", function()
 	end
 	if programs.run(inside({ "ip", "link", "set", "lo", "up" }), { stderr = "nothing" }) == 0 then
 		set.TESTS_OWN_NETWORK = "1"
-		command = inside(programs.luajit_command({ own, INSIDE, unpack(command) }))
+		command = inside(programs.create_luajit_command({ own, INSIDE, unpack(command) }))
 	end
 	programs.replace_process(command, { environment_changes = set })
 	open:close()

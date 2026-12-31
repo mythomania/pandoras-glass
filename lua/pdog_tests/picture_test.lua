@@ -481,7 +481,7 @@ function T.many_at_once()
 	wait_until(function()
 		local running = 0
 		for _, process in ipairs(started) do
-			if not process:get_error_message() then running = running + 1 end
+			if not process:find_exit_error_message() then running = running + 1 end
 		end
 		most = math.max(most, running)
 		return count == 13
@@ -522,12 +522,12 @@ end
 -- A content's file has no name that says what it is, and lies in a directory that only this user can look into.
 function T.a_picture_of_a_store_is_opened_by_its_path()
 	local directory, now = support.directory(), 0
-	local keeper = assert(require("object_store.store").open({ library = support.sqlite, memory = memory, path = directory.path .. "/things", random = function(n) return ("r"):rep(n) end,
+	local keeper = assert(require("object_store.store").open({ library = support.sqlite, memory = memory, path = directory.path .. "/things", random_bytes = function(n) return ("r"):rep(n) end,
 		clock = function() return 1 end, log = fail, now_ms = function()
 			now = now + 1
 			return now
 		end, contents = require("object_store.blob_files").open({ files = support.files, memory = memory, directory = directory.path .. "/things-contents",
-			random = function(n) return ("r"):rep(n) end, clock = function() return 1 end }) }))
+			random_bytes = function(n) return ("r"):rep(n) end, clock = function() return 1 end }) }))
 	local content
 	keeper.take_in(path_of("four.jpg"), function(one, why) content = assert(one, why) end)
 	while keeper.work(5) do end

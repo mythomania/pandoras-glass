@@ -178,7 +178,7 @@ return function(options)
 	end)
 	local function follow(follower)
 		--: is(follower, results.EventListener(sound_devices.SomethingChanged))
-		local steady, is_stopped, has_been = results.create_deduplicating_listener(follower), false, false
+		local steady, is_stopped, has_been = results.create_order_enforcing_listener(follower), false, false
 		local hearer = alsa.hearer(function() if not is_stopped then steady.on_event({}) end end)
 		local begin = function() end
 		local function lost(why)

@@ -81,21 +81,21 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 local function to_value(status)
 	--: is(status, Status)
 	--: returns(apart_values.Fields)
-	return { discriminator = "fields", fields = { kind = status.file_type, rights = status.rights, number = status.number, device = status.device, places = status.hard_link_count, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns, born = status.born, is_hidden = status.is_hidden } }
+	return { discriminator = "fields", fields = { kind = status.file_type, rights = status.rights, number = status.number, device = status.device, places = status.hard_link_count, size = status.size, mtime = status.mtime, mtime_nsec = status.mtime_nsec, ctime = status.ctime, ctime_nsec = status.ctime_nsec, born = status.born, is_hidden = status.is_hidden } }
 end
 local function to_status(value)
 	--: is(value, Optional(Value))
 	--: returns(Optional(Status))
 	if type(value) ~= "table" or value.discriminator ~= "fields" then return nil end
 	local own = value.fields
-	return { file_type = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), hard_link_count = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns),
-		ctime = number(own.ctime), ctime_ns = number(own.ctime_ns), born = text(own.born), is_hidden = own.is_hidden == true or nil }
+	return { file_type = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), hard_link_count = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_nsec = number(own.mtime_nsec),
+		ctime = number(own.ctime), ctime_nsec = number(own.ctime_nsec), born = text(own.born), is_hidden = own.is_hidden == true or nil }
 end
 -- A Status as a text of about 100 bytes, for long lists. leads_to: of a link.
 local function to_text(status, leads_to)
 	--: is(status, Status); is(leads_to, String)
 	--: returns(String)
-	return ("%s\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%s\0%s\0%s"):format(status.file_type, status.size, status.mtime, status.mtime_ns, status.rights, status.number, status.device, status.hard_link_count, status.ctime, status.ctime_ns,
+	return ("%s\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%.0f\0%s\0%s\0%s"):format(status.file_type, status.size, status.mtime, status.mtime_nsec, status.rights, status.number, status.device, status.hard_link_count, status.ctime, status.ctime_nsec,
 		status.is_hidden and "h" or "", status.born, leads_to)
 end
 local function from_text(all)
@@ -111,7 +111,7 @@ local function from_text(all)
 		--: returns(Number)
 		return tonumber(parts[i] or "") or error("a number was expected", 0)
 	end
-	local status = { file_type = KINDS[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_ns = at(4), rights = at(5), number = at(6), device = at(7), hard_link_count = at(8), ctime = at(9), ctime_ns = at(10),
+	local status = { file_type = KINDS[parts[1] or ""] or "other", size = at(2), mtime = at(3), mtime_nsec = at(4), rights = at(5), number = at(6), device = at(7), hard_link_count = at(8), ctime = at(9), ctime_nsec = at(10),
 		is_hidden = parts[11] == "h" or nil, born = parts[12] or "" } --: is(status, Status)
 	return status, all:sub(from)
 end
@@ -126,7 +126,7 @@ end
 local function version_of(status)
 	--: is(status, Status)
 	--: returns(String)
-	return ("%.0f %.0f.%09.0f"):format(status.number, status.ctime, status.ctime_ns)
+	return ("%.0f %.0f.%09.0f"):format(status.number, status.ctime, status.ctime_nsec)
 end
 local function status_of(value)
 	--: is(value, Optional(Value))
@@ -144,7 +144,7 @@ end
 local function is_still(now, before)
 	--: is(now, Optional(Status)); is(before, Status)
 	--: returns(Boolean)
-	return now ~= nil and is_same(now, before) and (now.file_type ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
+	return now ~= nil and is_same(now, before) and (now.file_type ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_nsec == before.mtime_nsec)
 end
 
 -- Sets the execute bit for user, group and others, each only if it has the read bit.
@@ -805,7 +805,7 @@ local function work(disk, memory, random, now_ms)
 			if not ok then return end_with(unsaved or "") end
 			copy_what_is_known(held.path, target, now, lose)
 			if disk.set_changed then
-				local kept_time, untimed = disk.set_changed(target, now.mtime, now.mtime_ns)
+				local kept_time, untimed = disk.set_changed(target, now.mtime, now.mtime_nsec)
 				if not kept_time then lose(untimed) end
 			end
 			own.files = own.files + 1
@@ -856,7 +856,7 @@ local function work(disk, memory, random, now_ms)
 			-- Last, since nothing can be added to a folder that is read-only.
 			copy_what_is_known(source, target, status, function(cause) lose(called, cause) end)
 			if disk.set_changed then
-				local kept_time, untimed = disk.set_changed(target, status.mtime, status.mtime_ns)
+				local kept_time, untimed = disk.set_changed(target, status.mtime, status.mtime_nsec)
 				if not kept_time then lose(called, untimed) end
 			end
 			if own.takes then own.all[#own.all + 1] = { folder = paths.dirname(source), name = name_of(source), status = status, called = called, count = #(all or {}) } end

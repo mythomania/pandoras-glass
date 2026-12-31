@@ -103,7 +103,7 @@ function M.earlier(tools, known, saved, key, entry_id)
 			--: is(why, String)
 			--: returns(results.Success(results.ListPage(sessions.Entry)))
 			local none, loss = {}, { lost_item_description = "what was said before the session was gone on with", reason = why } --: is(none, List(sessions.Entry)); is(loss, results.DataLoss)
-			return results.list_page_result(none, nil, { loss })
+			return results.success_with_list_page(none, nil, { loss })
 		end
 		if not saved then return results.deliver_later(tools, told, missing("nobody reads the saved sessions of this program")) end
 		local steps = results.create_operation_sequence()
@@ -244,7 +244,7 @@ function M.new(tools, programs, kind, directory, attach)
 			for _, one in ipairs(found.value) do
 				if one.discriminator == "done" then all[#all + 1] = one.value.started_session else losses[#losses + 1] = { lost_item_description = "a session that was running", reason = results.error_message_from_result(one) } end
 			end
-			told(results.list_page_result(all, nil, losses))
+			told(results.success_with_list_page(all, nil, losses))
 		end)
 	end, end_or_find = function(key, told)
 		return attach_all(function(found)
