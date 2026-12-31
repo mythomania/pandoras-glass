@@ -25,7 +25,7 @@ local tensors = require("model_weights.tensor")
 
 local M = {}
 
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 -- quantization: of a GGUF its file type ("Q4_K_M"), otherwise the type of most parameters. present_bytes: of a truncated file, how much is there; expected_bytes: how much there should be.
 --: Facts = {
 --:   format = String,
@@ -94,7 +94,7 @@ local function list_facts(facts, type_label)
 	local function add_number(name, n)
 		--: is(name, String); is(n, Optional(Number))
 		--: returns()
-		if n then out[#out + 1] = entries.source(name, json.serialize_number(n)) end
+		if n then out[#out + 1] = entries.create_json_entry(name, json.serialize_number(n)) end
 	end
 	entries.add_text(out, "Format", facts.format)
 	local present = facts.present_bytes
@@ -116,8 +116,8 @@ local function finish(facts, type_label, metadata, all)
 	--: is(facts, Facts); is(type_label, String); is(metadata, List(Entry)); is(all, List(tensors.Tensor))
 	--: returns(Read)
 	local out = list_facts(facts, type_label)
-	if #metadata > 0 then out[#out + 1] = entries.group("Metadata", metadata) end
-	out[#out + 1] = entries.source("Tensors", tensors.write_rows(all))
+	if #metadata > 0 then out[#out + 1] = entries.create_group_entry("Metadata", metadata) end
+	out[#out + 1] = entries.create_json_entry("Tensors", tensors.write_rows(all))
 	local read = { facts = facts, entries = out, open = #metadata > 0 and { "/0/Metadata" } or {} } --: is(read, Read)
 	return read
 end
@@ -131,7 +131,7 @@ local function read_gguf(header, size)
 		--: returns(Optional(String))
 		local one = header.by_key[key]
 		local text = one and one.text
-		return text and text ~= "" and bytes.text(text) or nil
+		return text and text ~= "" and bytes.utf8_from_utf8_or_latin1(text) or nil
 	end
 	local function number_of(key)
 		--: is(key, String)
@@ -148,7 +148,7 @@ local function read_gguf(header, size)
 	facts.network_alpha = number_of("adapter.lora.alpha")
 	fill(facts, header.tensors, size, header.ends_at)
 	local metadata = {} --: is(metadata, List(Entry))
-	for i, one in ipairs(header.pairs) do metadata[i] = entries.source(bytes.text(one.key), one.value.json) end
+	for i, one in ipairs(header.pairs) do metadata[i] = entries.create_json_entry(bytes.utf8_from_utf8_or_latin1(one.key), one.value.json) end
 	return finish(facts, "Quantization", metadata, header.tensors)
 end
 
@@ -159,7 +159,7 @@ local function read_safetensors(header, size)
 	local facts, by_key, metadata = begin("safetensors"), {}, {} --: is(by_key, Map(String, String)); is(metadata, List(Entry))
 	for i, one in ipairs(header.metadata) do
 		by_key[one.key] = one.value
-		metadata[i] = entries.value(one.key, one.value)
+		metadata[i] = entries.create_entry_from_text(one.key, one.value)
 	end
 	local function text_of(key)
 		--: is(key, String)
@@ -240,7 +240,7 @@ function M.read_json_view(file, name, told)
 		if found.discriminator ~= "done" then return told(found) end
 		local own = found.value
 		local shown = nil --: is(shown, Optional(Shown))
-		if own then shown = { json = entries.write(own.entries), open = own.open } end
+		if own then shown = { json = entries.serialize_entries(own.entries), open = own.open } end
 		told(results.success(shown))
 	end, false)
 end
@@ -248,7 +248,7 @@ end
 function M.write_json(read_)
 	--: is(read_, Read)
 	--: returns(String)
-	return entries.write(read_.entries)
+	return entries.serialize_entries(read_.entries)
 end
 
 local function list_properties(facts)

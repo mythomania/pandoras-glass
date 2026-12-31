@@ -7,7 +7,7 @@ local xml = require("net.xml")
 
 local M = {}
 
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 --: local Element = xml.Element
 
 -- The first element of a stack is the uppermost layer. What the file leaves out has the specification's default.
@@ -27,11 +27,11 @@ local function list_layers(stack, count)
 		local rest = krita.describe("", own.visibility ~= "hidden", tonumber(own.opacity or "") or 1, own["composite-op"] or "svg:src-over"):sub(#" · " + 1)
 		if name == "" then name = "(unnamed)" end
 		if element.name == "layer" then
-			out[#out + 1] = entries.text(name, kind .. " · " .. rest)
+			out[#out + 1] = entries.create_text_entry(name, kind .. " · " .. rest)
 		else
 			local inside = list_layers(element, count)
-			table.insert(inside, 1, entries.text(kind, rest))
-			out[#out + 1] = entries.group(name, inside)
+			table.insert(inside, 1, entries.create_text_entry(kind, rest))
+			out[#out + 1] = entries.create_group_entry(name, inside)
 		end
 	end
 	return out
@@ -56,11 +56,11 @@ function M.read_facts(texts)
 	local across, down = tonumber(own.xres or "") or 72, tonumber(own.yres or "") or 72
 	if across >= 1 and down >= 1 then entries.add_text(about, "Resolution", (across == down and tostring(across) or across .. " × " .. down) .. " ppi") end
 	entries.add_text(about, "OpenRaster version", own.version)
-	if #about > 0 then facts.sections[1] = entries.group("Image", about) end
+	if #about > 0 then facts.sections[1] = entries.create_group_entry("Image", about) end
 	local count = { left = krita.MOST_LAYERS, more = 0 } --: is(count, krita.Count)
 	local top = xml.child(image, "stack", nil)
 	local layers = top and list_layers(top, count) or {}
-	if #layers > 0 then facts.sections[#facts.sections + 1] = entries.group("Layers", layers) end
+	if #layers > 0 then facts.sections[#facts.sections + 1] = entries.create_group_entry("Layers", layers) end
 	if count.more > 0 then facts.problems[#facts.problems + 1] = count.more .. " more layers aren't listed" end
 	return facts
 end

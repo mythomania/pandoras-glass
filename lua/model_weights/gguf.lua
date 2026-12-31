@@ -280,7 +280,7 @@ local function parse(s, size, is_brief, want)
 		--: returns(Value)
 		if kind == "string" then
 			local own = read_text()
-			local new = { type = kind, json = json.serialize_text(bytes.text(own)), text = own } --: is(new, Value)
+			local new = { type = kind, json = json.serialize_text(bytes.utf8_from_utf8_or_latin1(own)), text = own } --: is(new, Value)
 			return new
 		end
 		if kind ~= "array" then
@@ -310,7 +310,7 @@ local function parse(s, size, is_brief, want)
 		for i = 1, length do
 			if item == "string" then
 				local own = read_text()
-				texts[i], parts[i] = own, json.serialize_text(bytes.text(own))
+				texts[i], parts[i] = own, json.serialize_text(bytes.utf8_from_utf8_or_latin1(own))
 			elseif item == "array" then
 				parts[i] = read_value(item, depth + 1).json
 			else
@@ -349,7 +349,7 @@ local function parse(s, size, is_brief, want)
 		local _, lo = read_halves()
 		local kind = KINDS[id]
 		kinds[i], offsets[i] = kind, _ * 2 ^ 32 + lo
-		all[i] = { name = bytes.text(name), type = kind and kind.name or ("type %.0f"):format(id), shape = shape, parameters = parameters, size_bytes = kind and math.ceil(parameters / kind.block) * kind.bytes or nil }
+		all[i] = { name = bytes.utf8_from_utf8_or_latin1(name), type = kind and kind.name or ("type %.0f"):format(id), shape = shape, parameters = parameters, size_bytes = kind and math.ceil(parameters / kind.block) * kind.bytes or nil }
 	end
 	local aligned = by_key["general.alignment"]
 	local alignment = aligned and aligned.number or 32

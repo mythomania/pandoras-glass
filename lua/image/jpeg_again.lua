@@ -29,8 +29,8 @@ local function tables_of(jpeg)
 	--: returns(Map(Number, List(Number)))
 	local out, s = {}, jpeg.bytes --: is(out, Map(Number, List(Number)))
 	for _, segment in ipairs(jpeg.segments) do
-		local position = segment.from
-		while segment.marker == DQT and position <= segment.to do
+		local position = segment.data_position
+		while segment.marker == DQT and position <= segment.end_position do
 			local head = s:byte(position) or 0
 			local width, list = head >= 16 and 2 or 1, {} --: is(list, List(Number))
 			for i = 0, 63 do
@@ -49,8 +49,8 @@ local function is_in_rgb(jpeg)
 	--: returns(Boolean)
 	local s, components, adobe = jpeg.bytes, jpeg.components, nil --: is(adobe, Optional(Number))
 	for _, segment in ipairs(jpeg.segments) do
-		if segment.marker == APP0 and s:sub(segment.from, segment.from + 4) == "JFIF\0" then return false end
-		if segment.marker == APP14 and s:sub(segment.from, segment.from + 4) == "Adobe" then adobe = s:byte(segment.from + 11) end
+		if segment.marker == APP0 and s:sub(segment.data_position, segment.data_position + 4) == "JFIF\0" then return false end
+		if segment.marker == APP14 and s:sub(segment.data_position, segment.data_position + 4) == "Adobe" then adobe = s:byte(segment.data_position + 11) end
 	end
 	if adobe then return adobe == 0 end
 	local r, g, b = components[1], components[2], components[3]

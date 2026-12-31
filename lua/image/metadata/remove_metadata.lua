@@ -6,134 +6,134 @@
 --   told(nil, false, why): it isn't possible, or there is nothing to remove
 --     The new file is read again before that. If there is any metadata in it, or it isn't an image of the same size, that's an error
 local bytes_ = require("image.metadata.bytes")
-local crop_files = require("image.crop_file")
+local crop_file = require("image.crop_file")
 local icc = require("image.metadata.icc")
 local in_png = require("image.metadata.in_png")
 local pictures = require("image.image")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
-local readings = require("image.metadata.image_metadata")
-local sources = require("video.video_source")
-local stealth = require("image.metadata.stealth_pnginfo")
-local tiffs = require("image.metadata.tiff")
-local words = require("image.metadata.tag_labels")
+local image_metadata = require("image.metadata.image_metadata")
+local video_source = require("video.video_source")
+local stealth_pnginfo = require("image.metadata.stealth_pnginfo")
+local tiff_structure = require("image.metadata.tiff")
+local tag_labels = require("image.metadata.tag_labels")
 
---: Told = Function({ Optional(String), Boolean, String }, {})
---: RemoveMetadata = Function({ String, Optional(pictures.ImageRectangle), Optional(crop_files.RenderOverlay), Told }, {})
---: Options = { metadata_reader = readings.MetadataReader, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), cropping = crop_files.Cropping }
+--: MetadataRemovedCallback = Function({ Optional(String), Boolean, String }, {})
+--: RemoveMetadata = Function({ String, Optional(pictures.ImageRectangle), Optional(crop_file.RenderOverlay), MetadataRemovedCallback }, {})
+--: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = crop_file.Cropping }
 
 -- What people care about most comes first.
-local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))
+local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(String))
 -- These say nothing to most people, and what is in them mostly has a name of its own already.
-local OTHER = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(OTHER, Set(String))
-local NONE, FAILED = "This image has no metadata.", "Can't remove the metadata: "
+local UNNAMED_CONTENTS = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(UNNAMED_CONTENTS, Set(String))
+local NO_METADATA_ERROR, FAILURE_PREFIX = "This image has no metadata.", "Can't remove the metadata: "
 
-local function said_of(read)
-	--: is(read, readings.Read)
+local function removal_message_from_metadata(metadata)
+	--: is(metadata, image_metadata.ImageMetadata)
 	--: returns(String)
-	local out, is_there, is_said = {}, {}, {} --: is(out, List(String)); is(is_there, Set(String)); is(is_said, Set(String))
-	for _, content in ipairs(read.contents) do is_there[content] = true end
-	for _, one in ipairs(FIRST) do if is_there[one] then out[#out + 1], is_said[one] = one, true end end
+	local listed_contents, is_present, is_listed = {}, {}, {} --: is(listed_contents, List(String)); is(is_present, Set(String)); is(is_listed, Set(String))
+	for _, content in ipairs(metadata.content_labels) do is_present[content] = true end
+	for _, content in ipairs(FIRST_CONTENTS) do if is_present[content] then listed_contents[#listed_contents + 1], is_listed[content] = content, true end end
 	local has_other = false
-	for _, content in ipairs(read.contents) do
-		if OTHER[content] then has_other = true elseif not is_said[content] then out[#out + 1] = content end
+	for _, content in ipairs(metadata.content_labels) do
+		if UNNAMED_CONTENTS[content] then has_other = true elseif not is_listed[content] then listed_contents[#listed_contents + 1] = content end
 	end
-	if has_other then out[#out + 1] = #out > 0 and "other metadata" or "metadata" end
-	if #read.found.problems > 0 then out[#out + 1] = "metadata that can't be read" end
-	return words.lines("Removed: ", out)
+	if has_other then listed_contents[#listed_contents + 1] = #listed_contents > 0 and "other metadata" or "metadata" end
+	if #metadata.found_metadata.problems > 0 then listed_contents[#listed_contents + 1] = "metadata that can't be read" end
+	return tag_labels.join_in_lines("Removed: ", listed_contents)
 end
 
 -- How the image is turned, where a file says this in EXIF.
-local function orientation_of(read)
-	--: is(read, readings.Read)
+local function get_orientation(metadata)
+	--: is(metadata, image_metadata.ImageMetadata)
 	--: returns(Number)
-	for _, block in ipairs(read.found.blocks) do
-		if block.kind == "exif" then
-			local worked, way = pcall(function()
-				local tiff = tiffs.open(block.bytes, false)
-				local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION)
-				return tag and tiffs.numbers(tiff, tag)[1] or 1
+	for _, block in ipairs(metadata.found_metadata.blocks) do
+		if block.block_type == "exif" then
+			local worked, orientation = pcall(function()
+				local tiff = tiff_structure.parse_tiff(block.bytes, false)
+				local tag = tiff_structure.find_tag(tiff, "Image", tiff_structure.ORIENTATION_TAG)
+				return tag and tiff_structure.read_numbers(tiff, tag)[1] or 1
 			end)
-			if not worked then way = nil end
-			return way and way >= 1 and way <= 8 and way or 1
+			if not worked then orientation = nil end
+			return orientation and orientation >= 1 and orientation <= 8 and orientation or 1
 		end
 	end
 	return 1
 end
 
 return function(o)
-	--: is(o, Options)
+	--: is(o, RemoveMetadataOptions)
 	-- The pixels again, without what is hidden in them.
-	local function clean(bytes, read, hidden, part, callback)
-		--: is(bytes, String); is(read, readings.Read); is(hidden, stealth.Hidden); is(part, Optional(pictures.ImageRectangle)); is(callback, Told)
+	local function clear_pixels(bytes, metadata, pixel_metadata, crop_rectangle, callback)
+		--: is(bytes, String); is(metadata, image_metadata.ImageMetadata); is(pixel_metadata, stealth_pnginfo.PixelMetadata); is(crop_rectangle, Optional(pictures.ImageRectangle)); is(callback, MetadataRemovedCallback)
 		--: returns()
-		if read.found.is_animated then return callback(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
+		if metadata.found_metadata.is_animated then return callback(nil, false, FAILURE_PREFIX .. "it's also in the pixels of an animated image.") end
 		o.open({ bytes = bytes }, function(picture, error_message)
-			if not picture then return callback(nil, false, FAILED .. (error_message or "")) end
-			local wanted = { crop_rectangle = part, should_keep_stored_colors = true } --: is(wanted, pictures.ImageReadOptions)
-			picture:read(wanted, function(image, trouble)
-				local way = picture.exif_orientation or 1
+			if not picture then return callback(nil, false, FAILURE_PREFIX .. (error_message or "")) end
+			local read_options = { crop_rectangle = crop_rectangle, should_keep_stored_colors = true } --: is(read_options, pictures.ImageReadOptions)
+			picture:read(read_options, function(image, read_error)
+				local orientation = picture.exif_orientation or 1
 				picture:close()
-				if not image then return callback(nil, false, FAILED .. (trouble or "")) end
+				if not image then return callback(nil, false, FAILURE_PREFIX .. (read_error or "")) end
 				-- Where a part of the image begins in what is hidden isn't looked for, so all of it is cleared.
-				if part then stealth.clear(image.px, image.w, image.h, 1, { text = "", is_alpha = hidden.is_alpha, bits = image.w * image.h * 3 })
-				else stealth.clear(image.px, image.w, image.h, way, hidden) end
+				if crop_rectangle then stealth_pnginfo.clear_pixel_metadata(image.px, image.w, image.h, 1, { text = "", is_in_alpha = pixel_metadata.is_in_alpha, bit_count = image.w * image.h * 3 })
+				else stealth_pnginfo.clear_pixel_metadata(image.px, image.w, image.h, orientation, pixel_metadata) end
 				local chunks = {} --: is(chunks, List(png_file.Chunk))
-				if read.found.format == "PNG" then
+				if metadata.found_metadata.format_name == "PNG" then
 					-- The new file has red, green and blue, for which a profile of gray doesn't count.
-					local kind = bytes:byte(26) or 0
-					for _, chunk in ipairs(in_png.list_color_and_density_chunks(bytes)) do if chunk.chunk_type ~= "iCCP" or kind ~= 0 and kind ~= 4 then chunks[#chunks + 1] = chunk end end
+					local color_type = bytes:byte(26) or 0
+					for _, chunk in ipairs(in_png.list_color_and_density_chunks(bytes)) do if chunk.chunk_type ~= "iCCP" or color_type ~= 0 and color_type ~= 4 then chunks[#chunks + 1] = chunk end end
 				else
-					for _, block in ipairs(read.found.blocks) do if block.kind == "icc" and #chunks == 0 then chunks[1] = icc.chunk(block.bytes) end end
+					for _, block in ipairs(metadata.found_metadata.blocks) do if block.block_type == "icc" and #chunks == 0 then chunks[1] = icc.create_png_profile_chunk(block.bytes) end end
 				end
 				local has_color = false
 				for _, chunk in ipairs(chunks) do has_color = has_color or chunk.chunk_type ~= "pHYs" end
-				callback(o.png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), true, "")
+				callback(o.write_png(image, nil, nil, { chunks = chunks, is_straight = true, has_color = has_color }), true, "")
 			end)
 		end)
 	end
-	local function without(bytes, part, over, callback)
-		--: is(bytes, String); is(part, Optional(pictures.ImageRectangle)); is(over, Optional(crop_files.RenderOverlay)); is(callback, Told)
-		o.metadata_reader.read(bytes, function(read)
-			local container, hidden = read.container, read.hidden
-			if not container then return callback(nil, false, FAILED .. "this file format isn't supported.") end
-			if #read.contents == 0 and #read.found.problems == 0 then return callback(nil, false, NONE) end
+	local function remove_metadata(bytes, crop_rectangle, render_overlay, callback)
+		--: is(bytes, String); is(crop_rectangle, Optional(pictures.ImageRectangle)); is(render_overlay, Optional(crop_file.RenderOverlay)); is(callback, MetadataRemovedCallback)
+		o.metadata_reader.read_metadata(bytes, function(metadata)
+			local container, pixel_metadata = metadata.container, metadata.pixel_metadata
+			if not container then return callback(nil, false, FAILURE_PREFIX .. "this file format isn't supported.") end
+			if #metadata.content_labels == 0 and #metadata.found_metadata.problems == 0 then return callback(nil, false, NO_METADATA_ERROR) end
 			-- w, h: how large it is to be; nil: as before.
-			local function verify(new, is_png, w, h)
-				--: is(new, String); is(is_png, Boolean); is(w, Number); is(h, Number)
+			local function verify(new_bytes, is_png, w, h)
+				--: is(new_bytes, String); is(is_png, Boolean); is(w, Number); is(h, Number)
 				--: returns()
-				o.metadata_reader.read(new, function(again)
-					if #again.contents > 0 or again.hidden or #again.found.problems > 0 then return callback(nil, false, FAILED .. "some would remain (" .. (again.contents[1] or "it can't be read") .. ").") end
-					o.open({ bytes = new }, function(picture, error_message)
+				o.metadata_reader.read_metadata(new_bytes, function(remaining_metadata)
+					if #remaining_metadata.content_labels > 0 or remaining_metadata.pixel_metadata or #remaining_metadata.found_metadata.problems > 0 then return callback(nil, false, FAILURE_PREFIX .. "some would remain (" .. (remaining_metadata.content_labels[1] or "it can't be read") .. ").") end
+					o.open({ bytes = new_bytes }, function(picture, error_message)
 						local is_same = picture ~= nil and picture.width == w and picture.height == h
 						if picture then picture:close() end
-						if not is_same then return callback(nil, false, FAILED .. (error_message or "the pixels would change") .. ".") end
-						callback(new, is_png, said_of(read))
+						if not is_same then return callback(nil, false, FAILURE_PREFIX .. (error_message or "the pixels would change") .. ".") end
+						callback(new_bytes, is_png, removal_message_from_metadata(metadata))
 					end)
 				end)
 			end
 			o.open({ bytes = bytes }, function(picture, error_message)
-				if not picture then return callback(nil, false, FAILED .. (error_message or "the image can't be read") .. ".") end
-				local w, h = part and part.width or picture.width, part and part.height or picture.height
-				if hidden then
+				if not picture then return callback(nil, false, FAILURE_PREFIX .. (error_message or "the image can't be read") .. ".") end
+				local w, h = crop_rectangle and crop_rectangle.width or picture.width, crop_rectangle and crop_rectangle.height or picture.height
+				if pixel_metadata then
 					picture:close()
-					if over then return callback(nil, false, FAILED .. "it's also in the pixels. Save the drawing first.") end
-					return clean(bytes, read, hidden, part, function(new, is_png, trouble)
-						if new then verify(new, is_png, w, h) else callback(nil, false, trouble) end
+					if render_overlay then return callback(nil, false, FAILURE_PREFIX .. "it's also in the pixels. Save the drawing first.") end
+					return clear_pixels(bytes, metadata, pixel_metadata, crop_rectangle, function(new_bytes, is_png, clear_error)
+						if new_bytes then verify(new_bytes, is_png, w, h) else callback(nil, false, clear_error) end
 					end)
 				end
-				if part or over then
-					return o.cropping.crop({ picture = picture, bytes = bytes, crop_rectangle = part or { x = 0, y = 0, width = w, height = h }, should_remove_hidden_data = true, render_overlay = over }, function(new, trouble)
+				if crop_rectangle or render_overlay then
+					return o.image_cropper.crop({ picture = picture, bytes = bytes, crop_rectangle = crop_rectangle or { x = 0, y = 0, width = w, height = h }, should_remove_hidden_data = true, render_overlay = render_overlay }, function(new_file, crop_error)
 						picture:close()
-						if new then verify(new.bytes, new.format == "png", w, h) else callback(nil, false, FAILED .. (trouble or "") .. ".") end
+						if new_file then verify(new_file.bytes, new_file.format == "png", w, h) else callback(nil, false, FAILURE_PREFIX .. (crop_error or "") .. ".") end
 					end)
 				end
 				picture:close()
-				local worked, new = pcall(function() return container.without(bytes, orientation_of(read)) end)
-				if worked then verify(new, false, w, h) else callback(nil, false, FAILED .. new .. ".") end
+				local worked, new_bytes = pcall(function() return container.remove_metadata(bytes, get_orientation(metadata)) end)
+				if worked then verify(new_bytes, false, w, h) else callback(nil, false, FAILURE_PREFIX .. new_bytes .. ".") end
 			end)
 		end)
 	end
-	--: is(without, RemoveMetadata)
-	return without
+	--: is(remove_metadata, RemoveMetadata)
+	return remove_metadata
 end

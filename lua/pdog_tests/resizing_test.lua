@@ -97,7 +97,7 @@ local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
 local chunk = png_chunk(memory)
-local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
+local reading = readings.create_metadata_reader({ memory = memory, open = its.open, create_png_chunk = chunk, flattened_image_reader = flattened_reading.new({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
 local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return 97 end, write = nil })
 local function wait(ask)
 	local value, why, is_done

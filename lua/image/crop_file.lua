@@ -167,9 +167,9 @@ function M.new(o)
 		local jpeg, bytes = job.parsed_jpeg, job.crop_request.bytes
 		if jpeg then return #jpeg.components == 4 end
 		local worked, kind = pcall(function()
-			local tiff = tiffs.open(bytes, true)
+			local tiff = tiffs.parse_tiff(bytes, true)
 			local tag = tiffs.find_tag(tiff, "Image", PHOTOMETRIC)
-			return tag and tiffs.numbers(tiff, tag)[1] or 0
+			return tag and tiffs.read_numbers(tiff, tag)[1] or 0
 		end)
 		if not worked then kind = nil end
 		return kind == SEPARATED
@@ -183,10 +183,10 @@ function M.new(o)
 		if picture.frame_count > 1 then lost[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(job) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
 		if picture.bits_per_channel > 16 then lost[#lost + 1] = "Color depth is reduced to 16 bits per channel." end
-		if wanted.bytes:sub(1, 8) == in_png.BEGINS then return in_png.list_color_and_density_chunks(wanted.bytes), lost, picture.is_grayscale end
+		if wanted.bytes:sub(1, 8) == in_png.SIGNATURE then return in_png.list_color_and_density_chunks(wanted.bytes), lost, picture.is_grayscale end
 		local profile, numbers = picture.icc_profile_bytes, picture.cicp_color_codes
-		local space = profile and icc.space(profile) or ""
-		if profile and (space == "RGB" or space == "GRAY") then chunks[1] = icc.chunk(profile)
+		local space = profile and icc.get_color_space(profile) or ""
+		if profile and (space == "RGB" or space == "GRAY") then chunks[1] = icc.create_png_profile_chunk(profile)
 
 		elseif numbers then
 			-- 11.3.2.6: also that it isn't YCbCr, and uses the full range.
@@ -205,7 +205,7 @@ function M.new(o)
 	end
 
 	local function as_png(job, read, callback)
-		--: is(job, CropJob); is(read, Optional(readings.Read)); is(callback, Told)
+		--: is(job, CropJob); is(read, Optional(readings.ImageMetadata)); is(callback, Told)
 		--: returns()
 		local wanted = job.crop_request
 		local picture, part = wanted.picture, wanted.crop_rectangle
@@ -226,7 +226,7 @@ function M.new(o)
 		for _, chunk in ipairs(chunks) do has_color = has_color or chunk.chunk_type ~= "pHYs" end
 		if read then
 			local parts, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
-			for _, chunk in ipairs(cropping.chunks(parts)) do chunks[#chunks + 1] = chunk end
+			for _, chunk in ipairs(cropping.png_chunks_from_parts(parts)) do chunks[#chunks + 1] = chunk end
 			if said then lost[#lost + 1] = said end
 		end
 		local function write(has_alpha)
@@ -296,7 +296,7 @@ function M.new(o)
 
 	-- number: all of it is encoded with this quality; nil: as the file is, and blocks are copied where they can be.
 	local function as_jpeg(job, read, callback, number)
-		--: is(job, CropJob); is(read, Optional(readings.Read)); is(callback, Told); is(number, Optional(Number))
+		--: is(job, CropJob); is(read, Optional(readings.ImageMetadata)); is(callback, Told); is(number, Optional(Number))
 		--: returns()
 		local wanted = job.crop_request
 		local picture, jpeg, over, way = wanted.picture, job.parsed_jpeg, wanted.render_overlay, job.resized_part and 1 or wanted.picture.exif_orientation
@@ -306,7 +306,7 @@ function M.new(o)
 		local w, h = header and header.width or way > 4 and seen_height or seen_width, header and header.height or way > 4 and seen_width or seen_height
 		local area, count = turned.as_stored(way, w, h, wanted.crop_rectangle), header and #header.components or picture.is_grayscale and 1 or 3
 		local profile, lost, head = picture.icc_profile_bytes, {}, "" --: is(lost, List(String))
-		local space = profile and icc.space(profile) or ""
+		local space = profile and icc.get_color_space(profile) or ""
 		-- What is drawn can have any color, and only one or three components can.
 		local has_new_colors = over ~= nil and count == 1
 		-- Only a file that isn't a JPEG can have transparent pixels.
@@ -319,9 +319,9 @@ function M.new(o)
 		end
 		if read then
 			local parts, said = cropping.filter_for_cropped_image(read, area.width, area.height, way)
-			head = cropping.segments(parts)
+			head = cropping.jpeg_segments_from_parts(parts)
 			if said then lost[#lost + 1] = said end
-		elseif way ~= 1 then head = cropping.segments({ cropping.create_orientation_part(way) }) end
+		elseif way ~= 1 then head = cropping.jpeg_segments_from_parts({ cropping.create_orientation_part(way) }) end
 		local paint = painter(over and profile and space ~= "GRAY" and colors.colors(profile, o.memory) or nil)
 
 		-- Encodes the blocks for which is_wanted(x, y, drawn) says so, by rows: x, y: which blocks, counted from the beginning of the area. drawn: whether something is drawn there. each(x, y): they are in `out` from to() on now
@@ -486,7 +486,7 @@ function M.new(o)
 
 	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
 	local function as_other(job, read, callback, number)
-		--: is(job, CropJob); is(read, Optional(readings.Read)); is(callback, Told); is(number, Optional(Number))
+		--: is(job, CropJob); is(read, Optional(readings.ImageMetadata)); is(callback, Told); is(number, Optional(Number))
 		--: returns()
 		local wanted = job.crop_request
 		local picture, part, over, write, format = wanted.picture, wanted.crop_rectangle, wanted.render_overlay, o.write, job.encoded_format
@@ -502,7 +502,7 @@ function M.new(o)
 		if profile and not other.keeps then
 			lost[#lost + 1] = "Colors can look different: " .. other.name .. " can't store the color profile."
 			profile = nil
-		elseif profile and icc.space(profile) == "GRAY" then
+		elseif profile and icc.get_color_space(profile) == "GRAY" then
 			-- The pixels are written with three colors.
 			lost[#lost + 1] = "The grayscale color profile is removed."
 			profile = nil
@@ -512,7 +512,7 @@ function M.new(o)
 			local parts, said = cropping.filter_for_cropped_image(read, part.width, part.height, nil)
 			local left = false
 			for _, one in ipairs(parts) do
-				if one.kind == "exif" and other.keeps then exif = one.bytes elseif one.kind == "xmp" and other.keeps then xmp = one.bytes else left = true end
+				if one.block_type == "exif" and other.keeps then exif = one.bytes elseif one.block_type == "xmp" and other.keeps then xmp = one.bytes else left = true end
 			end
 			if said then lost[#lost + 1] = said end
 			if left then lost[#lost + 1] = other.keeps and "Comments and IPTC data are removed: " .. other.name .. " can't store them." or "Metadata is removed: " .. other.name .. " can't store it." end
@@ -641,7 +641,7 @@ function M.new(o)
 		if not new then return callback(nil, problem) end
 		local job = new
 		local function go(read)
-			--: is(read, Optional(readings.Read))
+			--: is(read, Optional(readings.ImageMetadata))
 			--: returns()
 			local quality, other = wanted.quality, OTHERS[job.encoded_format]
 			local most, step = quality and quality.most_bytes, quality and quality.quality_preset or ""
@@ -654,7 +654,7 @@ function M.new(o)
 			if job.encoded_format == "png" then return as_png(job, read, told) end
 			if most then at_most(function(number, told_) as_jpeg(job, read, told_, number) end, 1, 100, "JPEG", most, told) else as_jpeg(job, read, told, number or STEPS[step]) end
 		end
-		if wanted.should_remove_hidden_data then go(nil) else o.metadata_reader.read(wanted.bytes, go) end
+		if wanted.should_remove_hidden_data then go(nil) else o.metadata_reader.read_metadata(wanted.bytes, go) end
 	end
 	local function formats()
 		--: returns(List(String))

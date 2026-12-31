@@ -30,7 +30,7 @@ local M = {}
 local byte = string.byte
 
 --: local Json = json.Json
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 -- version: 0 or 1. thumbnail: where the image file lies in the file, if it names one that is there.
 --: Range = { at = Number, size = Number }
 --: Facts = { version = Number, name = Optional(String), authors = List(String), model_version = Optional(String), thumbnail = Optional(Range) }
@@ -306,7 +306,7 @@ local function read_json(text, bin, is_brief)
 		entries.add_text(permissions, "Sexual usage", allowed(f.sexualUssageName, nil))
 		entries.add_text(permissions, "Commercial usage", allowed(f.commercialUssageName, nil))
 	end
-	if #permissions > 0 then out[#out + 1] = entries.group("Permissions", permissions) end
+	if #permissions > 0 then out[#out + 1] = entries.create_group_entry("Permissions", permissions) end
 
 	-- What an avatar has beyond a model. None of it moves here.
 	local avatar, names = {}, {} --: is(avatar, List(Entry)); is(names, List(String))
@@ -319,7 +319,7 @@ local function read_json(text, bin, is_brief)
 		for _, kind in ipairs({ "preset", "custom" }) do
 			each(text, find(text, said, kind) or 0, function(name)
 				expressions = expressions + 1
-				if name and #names < 1000 then names[#names + 1] = bytes.text(name) end
+				if name and #names < 1000 then names[#names + 1] = bytes.utf8_from_utf8_or_latin1(name) end
 				return false
 			end)
 		end
@@ -369,9 +369,9 @@ local function read_json(text, bin, is_brief)
 	if #names > 0 then
 		local listed = {} --: is(listed, List(String))
 		for i, name in ipairs(names) do listed[i] = json.serialize_text(name) end
-		out[#out + 1] = entries.source("Expression names", "[" .. table.concat(listed, ", ") .. "]")
+		out[#out + 1] = entries.create_json_entry("Expression names", "[" .. table.concat(listed, ", ") .. "]")
 	end
-	if meta_text then out[#out + 1] = entries.source("meta", meta_text) end
+	if meta_text then out[#out + 1] = entries.create_json_entry("meta", meta_text) end
 	return { facts = facts, entries = out, open = { "/0/Permissions" } }
 end
 
@@ -452,7 +452,7 @@ function M.read_metadata_json(file, _, told)
 		if found.discriminator ~= "done" then return told(found) end
 		local own = found.value
 		local shown = nil --: is(shown, Optional(Shown))
-		if own then shown = { json = entries.write(own.entries), open = own.open } end
+		if own then shown = { json = entries.serialize_entries(own.entries), open = own.open } end
 		told(results.success(shown))
 	end, false)
 end

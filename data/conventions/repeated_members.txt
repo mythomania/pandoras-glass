@@ -219,7 +219,7 @@ lua/bind/expressions.lua Cursor: items at wide platform trouble
 lua/bind/expressions.lua Type: kind size unsigned name to count record params variadic
 lua/bind/expressions.lua Param: name type count from to
 lua/bind/expressions.lua Field: name type bits offset at
-lua/bind/expressions.lua Record: tag is_complete fields size align pack is_packed at constants trouble
+lua/bind/expressions.lua Record: tag is_complete fields size align pack at constants trouble
 lua/bind/expressions.lua Types: read size align constant
 lua/bind/fields.lua Index: count length
 lua/bind/fields.lua Level: key path
@@ -462,6 +462,7 @@ lua/commands/mdoc.lua MacroStyle: font
 lua/commands/output_reader.lua OutputReader: push finish
 lua/commands/output_reader.lua OutputLine: text percent
 lua/commands/output_reader.lua AdditionalOutput: command form words from
+lua/commands/output_reader.lua MachineReadableOutput: format_name
 lua/commands/command_description_builder.lua Token: text font
 lua/commands/command_description_builder.lua Synopsis: form options
 lua/commands/roff.lua InputFrame: lines arguments
@@ -746,7 +747,7 @@ lua/documents/searchable_text.lua Options: tools reader sheets most_bytes
 lua/documents/searchable_text.lua Texts: read_text
 lua/documents/searchable_text.lua Read: format content
 lua/documents/short_markdown.lua Run: text text_style
-lua/documents/short_markdown.lua Part: depth sign runs
+lua/documents/short_markdown.lua Part: block_type depth sign runs
 lua/documents/source_mapped_document.lua Piece: from_byte to_byte part source_start_byte source_end_byte is_exact run
 lua/documents/source_mapped_document.lua MarkPlace: part source_start_byte inner_from inner_to source_end_byte
 lua/documents/source_mapped_document.lua TextPlace: part before
@@ -992,7 +993,7 @@ lua/pdog/image_editing.lua Content: id bytes digest from wanted trashed other
 lua/pdog/image_editing.lua Made: count all order
 lua/pdog/image_editing.lua ToPut: file content trashes
 lua/pdog/image_editing.lua Rendered: bytes is_png format said from
-lua/pdog/image_editing.lua Options: tools open cropping without made originals pixels
+lua/pdog/image_editing.lua Options: tools open cropping made originals pixels
 lua/pdog/transcoded_text_file.lua Options: around language saved
 lua/pdog/transcoded_text_file.lua Encoded: use earlier read replace bytes is_known begins packed ended is_plain on top actions out
 lua/pdog/encoded_file.lua Options: tools look encoding begins
@@ -1998,7 +1999,7 @@ lua/games/minesweeper.lua ClosedField: discriminator
 lua/games/minesweeper.lua FlaggedField: discriminator
 lua/games/minesweeper.lua OpenField: discriminator
 lua/games/minesweeper.lua RevealedMine: discriminator
-lua/games/mods.lua ParsedMod: name description is_on
+lua/games/mods.lua ParsedMod: name description is_on start_position end_position
 lua/games/run_game_folder.lua RunGameFolderOptions: event_loop launcher environment find_folder
 lua/games/game_launcher.lua GameLauncherOptions: event_loop environment
 lua/games/game_launcher.lua LaunchRequest: working_directory
@@ -3301,41 +3302,37 @@ lua/image/previews.lua PreviewCache: find forget
 lua/image/previews.lua Look: picture text image_info
 lua/image/making_tiles.lua Tools: event_loop open_picture
 lua/image/making_tiles.lua Open: file picture content users asked is_gone waiting
-lua/image/metadata/bytes.lua Patch: at bytes
-lua/image/metadata/containers.lua Container: label is read without
-lua/image/metadata/cropping.lua Part: kind name bytes
-lua/image/metadata/entries.lua Entry: name source entries
+lua/image/metadata/bytes.lua BytePatch: start_position
+lua/image/metadata/containers.lua MetadataContainer: read_metadata remove_metadata
+lua/image/metadata/cropping.lua MetadataPart: block_type name bytes
+lua/image/metadata/entries.lua MetadataEntry: name
 lua/image/metadata/entries.lua JsonDocumentView: json open
-lua/image/metadata/exif_tags.lua About: label format is
-lua/image/metadata/metadata_blocks.lua Block: kind name bytes size
-lua/image/metadata/metadata_blocks.lua Problem: what why
-lua/image/metadata/metadata_blocks.lua Found: format width height bits is_animated blocks problems
-lua/image/metadata/ai_generator_metadata.lua Program: label read
-lua/image/metadata/ai_generator_metadata.lua Node: class inputs
-lua/image/metadata/in_gif.lua Part: kind at data to
-lua/image/metadata/in_heif.lua Box: kind at from to
-lua/image/metadata/in_heif.lua Extent: at size
-lua/image/metadata/in_heif.lua Item: id kind mime extents
-lua/image/metadata/in_jpeg.lua Segment: marker at from to
-lua/image/metadata/in_png.lua Placed: chunk_type at size
-lua/image/metadata/in_png.lua -: read without
-lua/image/metadata/in_webp.lua Chunk: kind at size
+lua/image/metadata/exif_tags.lua TagDescription: encoding
+lua/image/metadata/metadata_blocks.lua MetadataBlock: block_type name bytes byte_count
+lua/image/metadata/metadata_blocks.lua MetadataProblem: error_message
+lua/image/metadata/metadata_blocks.lua FoundMetadata: format_name width height is_animated blocks problems
+lua/image/metadata/ai_generator_metadata.lua GeneratorProgram: label read
+lua/image/metadata/in_gif.lua GifPart: start_position data_position end_position
+lua/image/metadata/in_heif.lua HeifBox: start_position end_position
+lua/image/metadata/in_heif.lua ItemExtent: start_position byte_count
+lua/image/metadata/in_heif.lua MetadataItem: item_id item_type content_type extents
+lua/image/metadata/in_jpeg.lua JpegSegment: marker data_position end_position
+lua/image/metadata/in_png.lua PngChunkPosition: chunk_type start_position byte_count
+lua/image/metadata/in_png.lua -: read_metadata remove_metadata
+lua/image/metadata/in_webp.lua WebpChunk: chunk_type start_position byte_count
 lua/image/metadata/interpreting.lua Named: name text
-lua/image/metadata/interpreting.lua All: found hidden size fields taken contents sections properties
-lua/image/metadata/interpreting.lua Meaning: sections contents properties
-lua/image/metadata/interpreting.lua Reader: name read
-lua/image/metadata/image_metadata.lua Read: container found hidden sections contents
-lua/image/metadata/image_metadata.lua Options: memory open
-lua/image/metadata/image_metadata.lua MetadataReader: properties read
-lua/image/metadata/remove_metadata.lua Options: metadata_reader open png cropping
-lua/image/metadata/stealth_pnginfo.lua Hidden: text is_alpha bits
-lua/image/metadata/stealth_pnginfo.lua Way: is_alpha is_packed
-lua/image/metadata/tiff.lua Tag: number kind count size at
-lua/image/metadata/tiff.lua List_: name at tags from
-lua/image/metadata/tiff.lua Tiff: bytes lists problems
-lua/image/metadata/tiff.lua Range: from to
-lua/image/metadata/xmp.lua Property: prefix name entry text
-lua/image/metadata/xmp.lua Xmp: properties
+lua/image/metadata/interpreting.lua MetadataInterpretation: found_metadata pixel_metadata content_labels sections properties
+lua/image/metadata/interpreting.lua InterpretedMetadata: sections content_labels properties
+lua/image/metadata/image_metadata.lua ImageMetadata: container found_metadata pixel_metadata sections content_labels
+lua/image/metadata/image_metadata.lua ImageMetadataReaderOptions: memory open
+lua/image/metadata/image_metadata.lua MetadataReader: read_metadata
+lua/image/metadata/remove_metadata.lua RemoveMetadataOptions: metadata_reader open write_png
+lua/image/metadata/stealth_pnginfo.lua PixelMetadata: text
+lua/image/metadata/tiff.lua TiffTag: byte_count
+lua/image/metadata/tiff.lua TiffDirectory: name tags
+lua/image/metadata/tiff.lua Tiff: bytes directories
+lua/image/metadata/tiff.lua ByteRange: start_position end_position
+lua/image/metadata/xmp.lua XmpProperty: name text
 lua/image/image.lua ImageReaderOptions: files memory root socket start now_ms libraries containers
 lua/image/image.lua ExtractedImageInfo: note width height
 lua/image/image.lua VectorImageRenderer: limits prepare
@@ -3375,7 +3372,7 @@ lua/image/image_encoder.lua Options: files memory root start library
 lua/image/image_encoder.lua What: format width height quality effort exif
 lua/image/image_encoder.lua Job: add finish drop
 lua/image/image_encoder.lua Writing: has missing begin
-lua/image/encoded_image_cache.lua Options: event_loop
+lua/image/encoded_image_cache.lua Options: event_loop write_png
 lua/image/encoded_image_cache.lua EncodedImageCache: write
 lua/image/encoded_image_cache.lua Kept: file bytes
 lua/geography/map.lua Road: nodes tags
@@ -3789,7 +3786,7 @@ lua/svg/scene.lua Stroke: paint width cap join limit dashes offset is_fixed
 lua/svg/scene.lua Shape: discriminator path box ink fill stroke
 lua/svg/scene.lua Image: discriminator address x y w h box ink
 lua/svg/scene.lua Clip: is_box transform nodes clip
-lua/svg/scene.lua Mask: is_box is_content_box is_alpha x y w h nodes clip mask
+lua/svg/scene.lua Mask: is_box is_content_box x y w h nodes clip mask
 lua/svg/scene.lua Primitive: name attributes style parts
 lua/svg/scene.lua Filter: is_box is_content_box x y w h steps
 lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask filters frame box ink
@@ -4733,7 +4730,7 @@ lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing
 lua/web/event_stream.lua WebSocketConnection: send close
 lua/web/weak_map.lua WeakTable: get set
 lua/web/hash.lua Sha256Digest: finish
-lua/model_weights/gguf.lua Value: type json text number count texts numbers
+lua/model_weights/gguf.lua Value: item_type type json text number count texts numbers
 lua/model_weights/gguf.lua Pair: key value
 lua/model_weights/gguf.lua Header: version is_big_endian pairs by_key tensors ends_at
 lua/model_weights/gguf.lua Kind: name block bytes
@@ -4926,3 +4923,4 @@ lua/pdog_tests/web_test.lua Tab: came got code connection
 lua/pdog_tests/web_test.lua Desk: songs line clock log noted
 lua/pdog_tests/web_test.lua House: noted devices songs handing clock come log
 lua/agent_sessions/persistent_sessions.lua AgentBasics: random_bytes
+lua/tray/tray.lua TrayItem: item_id

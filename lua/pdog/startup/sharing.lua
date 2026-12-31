@@ -109,7 +109,7 @@ return function(o)
 			--: is(shared, shared_folder.Shared)
 			local originals = shared.originals
 			return originals and editing_pictures.new({ tools = tools, open = open_picture, cropping = cropping, pixels = pixels_of, made = made, originals = originals,
-				without = require("image.metadata.remove_metadata")({ metadata_reader = metadata, open = open_picture, png = png_file(sys.memory), cropping = cropping }) })
+				without = require("image.metadata.remove_metadata")({ metadata_reader = metadata, open = open_picture, write_png = png_file(sys.memory), image_cropper = cropping }) })
 		end
 		local function models_of(shared, is_alone)
 			--: is(shared, shared_folder.Shared); is(is_alone, Boolean)

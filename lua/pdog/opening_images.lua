@@ -42,9 +42,9 @@ local way = require("pdog.viewer")
 local function is_still_png(bytes)
 	--: is(bytes, String)
 	--: returns(Boolean)
-	if bytes:sub(1, 8) ~= in_png.BEGINS then return false end
+	if bytes:sub(1, 8) ~= in_png.SIGNATURE then return false end
 	local worked, is_animated = pcall(function()
-		for _, one in ipairs((in_png.chunks(bytes, 9, function() end))) do if one.chunk_type == "acTL" then return true end end
+		for _, one in ipairs((in_png.list_chunks(bytes, 9, function() end))) do if one.chunk_type == "acTL" then return true end end
 		return false
 	end)
 	return not (worked and is_animated)
@@ -62,7 +62,7 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local without = removing({ metadata_reader = o.reading, open = o.open, png = o.png, cropping = o.cropping })
+	local without = removing({ metadata_reader = o.reading, open = o.open, write_png = o.png, image_cropper = o.cropping })
 	local function over_of(shapes, by)
 		--: is(shapes, List(boards.Item)); is(by, Number)
 		--: returns(Optional(crop_files.RenderOverlay))

@@ -24,7 +24,7 @@ local TOGETHER = 2 ^ 18
 --: Sink = Function({ Number, Number, Number, Number }, {})
 --: Replay = Function({ Sink, Function({}, {}) }, {})
 --: Add = Function({ Number, Optional(memories.Int16s), Number }, {})
---: From = { bytes = String, segments = List(in_jpeg.Segment) }
+--: From = { bytes = String, segments = List(in_jpeg.JpegSegment) }
 --: Writing = { file = Function({ What, Replay, Function({}, {}) }, { String }), blocks = Function({ Sink, Number }, { Add }), recorder = Function({}, { Sink, Replay }), kept = Function({ From, Boolean, Boolean }, { String, String }), segment = Function({ Number, String }, { String }) }
 -- lengths, codes: by symbol.
 --: Codes = { counts = String, symbols = String, lengths = memories.Int32s, codes = memories.Int32s }
@@ -230,11 +230,11 @@ return function(memory)
 		--: returns(String, String)
 		local s, density, colors = jpeg.bytes, "", ""
 		for _, one in ipairs(jpeg.segments) do
-			local marker, from, size = one.marker, one.from, one.to - one.from + 1
+			local marker, from, size = one.marker, one.data_position, one.end_position - one.data_position + 1
 			-- The last two bytes are the size of a thumbnail.
 			if marker == APP0 and density == "" and s:sub(from, from + 4) == "JFIF\0" and size >= 14 then density = segment(APP0, s:sub(from, from + 11) .. "\0\0")
 			elseif marker == APP14 and has_adobe and s:sub(from, from + 4) == "Adobe" and size >= 12 then colors = colors .. segment(APP14, s:sub(from, from + 11))
-			elseif marker == APP2 and has_profile and s:sub(from, from + 11) == "ICC_PROFILE\0" then colors = colors .. segment(APP2, s:sub(from, one.to)) end
+			elseif marker == APP2 and has_profile and s:sub(from, from + 11) == "ICC_PROFILE\0" then colors = colors .. segment(APP2, s:sub(from, one.end_position)) end
 		end
 		return density, colors
 	end

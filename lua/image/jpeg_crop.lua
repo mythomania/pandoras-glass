@@ -28,7 +28,7 @@ local DAMAGED = "the image is damaged"
 -- groups: blocks that belong together, counted from the first one of the area, by rows. values: their numbers; size: how many each has, by component, and then as in the file
 --: Changed = { groups = List(Number), values = memories.Int16s, size = Number }
 --: extends(Jpeg, writing.From)
---: Jpeg = { bytes = String, width = Number, height = Number, step_x = Number, step_y = Number, bits = Number, is_progressive = Boolean, components = List(Component), segments = List(in_jpeg.Segment) }
+--: Jpeg = { bytes = String, width = Number, height = Number, step_x = Number, step_y = Number, bits = Number, is_progressive = Boolean, components = List(Component), segments = List(in_jpeg.JpegSegment) }
 -- What is kept of a component: blocks from x, y on, as many as w by h. from: its first value.
 --: Plane = { x = Number, y = Number, w = Number, h = Number, from = Number }
 
@@ -49,18 +49,18 @@ local function read_frame(s, is_any)
 	--: returns(Optional(Jpeg))
 	local worked, jpeg = pcall(function()
 		if s:sub(1, 2) ~= "\255\216" then return nil end
-		local all, frame, scans, tables = in_jpeg.segments(s), nil, 0, {}
-		--: is(frame, Optional(in_jpeg.Segment)); is(tables, Map(Number, String))
+		local all, frame, scans, tables = in_jpeg.list_segments(s), nil, 0, {}
+		--: is(frame, Optional(in_jpeg.JpegSegment)); is(tables, Map(Number, String))
 		for _, segment in ipairs(all) do
 			local marker = segment.marker
 			if marker == SOF0 or marker == SOF1 or marker == SOF2 or is_any and (marker == SOF9 or marker == SOF10) then
 				if frame then return nil end
 				frame = segment
-			elseif in_jpeg.is_frame(marker) or not is_any and (marker == 0xCC or marker == 0xDC) then return nil
+			elseif in_jpeg.is_frame_marker(marker) or not is_any and (marker == 0xCC or marker == 0xDC) then return nil
 			elseif marker == SOS then scans = scans + 1
 			elseif marker == DQT then
-				local position = segment.from
-				while position <= segment.to do
+				local position = segment.data_position
+				while position <= segment.end_position do
 					local head = byte(s, position)
 					local stop = position + (head >= 16 and 128 or 64)
 					local values, before = s:sub(position, stop), tables[head % 16]
@@ -71,7 +71,7 @@ local function read_frame(s, is_any)
 			end
 		end
 		if not frame or scans == 0 or scans > MOST_SCANS then return nil end
-		local at, components, step_x, step_y, together = frame.from, {}, 1, 1, 0 --: is(components, List(Component))
+		local at, components, step_x, step_y, together = frame.data_position, {}, 1, 1, 0 --: is(components, List(Component))
 		local bits, height, width, count = byte(s, at), pair(s, at + 1), pair(s, at + 3), byte(s, at + 5)
 		if height < 1 or width < 1 or count < 1 or count > 4 or bits ~= 8 and bits ~= 12 then return nil end
 		for i = 0, count - 1 do
@@ -222,19 +222,19 @@ return function(memory)
 		-- run: how many blocks are still without values of this scan (G.1.2.2).
 		local last, run = memory.Int32s(4), 0
 		local function scan(segment)
-			--: is(segment, in_jpeg.Segment)
+			--: is(segment, in_jpeg.JpegSegment)
 			--: returns()
-			local count = byte(s, segment.from)
-			local from = segment.from + 1 + count * 2
+			local count = byte(s, segment.data_position)
+			local from = segment.data_position + 1 + count * 2
 			local first, final, high, low = byte(s, from), byte(s, from + 1), floor(byte(s, from + 2) / 16), byte(s, from + 2) % 16
 			if count < 1 or count > 4 or first > final or final > 63 or low > 13 then error(DAMAGED, 0) end
 			if not jpeg.is_progressive then first, final, high, low = 0, 63, 0, 0 elseif first > 0 and count > 1 or first == 0 and final > 0 then error(DAMAGED, 0) end
-			offset, stop, held, bits, made_up, run = from + 2, segment.to, 0, 0, 0, 0
+			offset, stop, held, bits, made_up, run = from + 2, segment.end_position, 0, 0, 0, 0
 			last:fill(0, 4, 0)
 			local which, dcs, acs = {}, {}, {} --: is(which, List(Number)); is(dcs, List(memories.UInt16s)); is(acs, List(memories.UInt16s))
 			local none = nil --: is(none, Optional(memories.UInt16s))
 			for k = 1, count do
-				local id, tables, found = byte(s, segment.from + k * 2 - 1), byte(s, segment.from + k * 2), 0
+				local id, tables, found = byte(s, segment.data_position + k * 2 - 1), byte(s, segment.data_position + k * 2), 0
 				for i, component in ipairs(components) do if component.id == id and found == 0 then found = i end end
 				if found == 0 then error(DAMAGED, 0) end
 				-- One that is missing only matters if it's needed. All of an empty one is an error.
@@ -379,11 +379,11 @@ return function(memory)
 		end
 		local quantizers = {} --: is(quantizers, List(String))
 		for _, segment in ipairs(jpeg.segments) do
-			local from = segment.from
-			if segment.marker == DQT then quantizers[#quantizers + 1] = written.segment(DQT, s:sub(from, segment.to))
+			local from = segment.data_position
+			if segment.marker == DQT then quantizers[#quantizers + 1] = written.segment(DQT, s:sub(from, segment.end_position))
 			elseif segment.marker == DRI then interval = pair(s, from)
 			elseif segment.marker == DHT then
-				while from <= segment.to do
+				while from <= segment.end_position do
 					local kind, lookup, next_at = byte(s, from), nil, 0
 					lookup, next_at = lookup_of(s, from + 1)
 					if kind >= 16 then ac[kind % 16] = lookup else dc[kind] = lookup end

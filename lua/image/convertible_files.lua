@@ -38,7 +38,7 @@ function M.new(o, cropping, png_chunk)
 	--: is(o, FileConvertingTools); is(cropping, crop_files.Cropping); is(png_chunk, Function({ String, String }, { String }))
 	--: returns(converting.ImageConverter)
 	local disk = o.image_files
-	local all_containers = containers(bytes_.inflater(o.memory), png_chunk)
+	local all_containers = containers(bytes_.create_inflate_function(o.memory), png_chunk)
 
 	-- What the system said, without the path before it, which is said beside it: then many with the same reason can be told together.
 	local function because(what, error_message)
@@ -65,21 +65,21 @@ function M.new(o, cropping, png_chunk)
 	local function dimensions_of(first)
 		--: is(first, String)
 		--: returns(Optional(Number), Optional(Number))
-		local found = founds.new("")
+		local found = founds.create_found_metadata("")
 		for _, one in ipairs(all_containers) do
-			if one.is(first:sub(1, 64)) then
-				pcall(function() one.read(first, found) end)
+			if one.has_signature(first:sub(1, 64)) then
+				pcall(function() one.read_metadata(first, found) end)
 				break
 			end
 		end
 		local width, height = found.width, found.height
 		if not (width and height and width > 0 and height > 0) then return nil, nil end
 		for _, block in ipairs(found.blocks) do
-			if block.kind == "exif" then
+			if block.block_type == "exif" then
 				local worked, way = pcall(function()
-					local tiff = tiffs.open(block.bytes, false)
-					local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION)
-					return tag and tiffs.numbers(tiff, tag)[1] or 1
+					local tiff = tiffs.parse_tiff(block.bytes, false)
+					local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION_TAG)
+					return tag and tiffs.read_numbers(tiff, tag)[1] or 1
 				end)
 				if worked and way > 4 and way <= 8 then return height, width end
 				break

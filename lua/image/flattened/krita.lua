@@ -9,7 +9,7 @@ local xml = require("net.xml")
 
 local M = {}
 
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 --: local Element = xml.Element
 --: Facts = { width = Optional(Number), height = Optional(Number), sections = List(Entry), properties = List(property.Property), problems = List(String) }
 
@@ -44,7 +44,7 @@ function M.format_time(text)
 	--: returns(String)
 	local year, month, day, clock = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)[T ](%d%d:%d%d:%d%d)")
 	if not year or not month or not day or not clock then return text end
-	return exif_tags.date(year .. ":" .. month .. ":" .. day .. " " .. clock)
+	return exif_tags.format_exif_date(year .. ":" .. month .. ":" .. day .. " " .. clock)
 end
 
 local function format_duration(seconds)
@@ -90,10 +90,10 @@ local function list_layers(element, count)
 			local inside = list_layers(one, count)
 			if name == "" then name = "(unnamed)" end
 			if #inside == 0 then
-				out[#out + 1] = entries.text(name, line)
+				out[#out + 1] = entries.create_text_entry(name, line)
 			else
-				table.insert(inside, 1, entries.text(KINDS[kind] or kind, line:match(" · (.*)$") or ""))
-				out[#out + 1] = entries.group(name, inside)
+				table.insert(inside, 1, entries.create_text_entry(KINDS[kind] or kind, line:match(" · (.*)$") or ""))
+				out[#out + 1] = entries.create_group_entry(name, inside)
 			end
 		end
 	end
@@ -182,9 +182,9 @@ function M.read_facts(texts)
 		add_property("keywords", said.keyword)
 		add_property("author", name)
 	end
-	if #about > 0 then facts.sections[#facts.sections + 1] = entries.group("Document", about) end
-	if #about_image > 0 then facts.sections[#facts.sections + 1] = entries.group("Image", about_image) end
-	if #layers > 0 then facts.sections[#facts.sections + 1] = entries.group("Layers", layers) end
+	if #about > 0 then facts.sections[#facts.sections + 1] = entries.create_group_entry("Document", about) end
+	if #about_image > 0 then facts.sections[#facts.sections + 1] = entries.create_group_entry("Image", about_image) end
+	if #layers > 0 then facts.sections[#facts.sections + 1] = entries.create_group_entry("Layers", layers) end
 	return facts
 end
 

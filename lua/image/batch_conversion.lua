@@ -35,7 +35,7 @@ local M = {}
 --: ManyConvertingOptions = { new_converter = Function({}, { Optional(ImageConverter), Optional(String) }), converting_room = Function({}, { Number, Number }), part_files = on_disk.Files, random_text = Function({ Number }, { String }), log_converting = Function({ String }, {}) }
 --: ManyConverting = { look_for_images = Function({ PickedForConverting, LookingResults }, { Function({}, {}) }), convert_images = Function({ List(ImageToConvert), picture_formats.ImageFormatOptions, Function({ ConvertOutcome }, {}), Function({}, {}) }, { Function({}, {}) }) }
 --: ConvertJob = { job_image = ImageToConvert, job_tries = Number }
---: BusyConverter = { busy_converter = ImageConverter, current_job = Optional(ConvertJob), held_pixels = Number, part_name = String }
+--: BusyConverter = { busy_converter = ImageConverter, current_job = Optional(ConvertJob), held_pixels = Number, partial_file_name = String }
 
 function M.new(o)
 	--: is(o, ManyConvertingOptions)
@@ -108,10 +108,10 @@ function M.new(o)
 			parts = parts + 1
 			local found = job.job_image
 			-- Such as ".sea.jpg.part-…", as other files that aren't complete are called. Cut, as a name can have at most 255 bytes.
-			one.current_job, one.part_name = job, "." .. found.copy_name:sub(1, 200) .. ".part-" .. mark .. ("-%d"):format(parts)
+			one.current_job, one.partial_file_name = job, "." .. found.copy_name:sub(1, 200) .. ".part-" .. mark .. ("-%d"):format(parts)
 			one.held_pixels = found.image_pixels or most_pixels
 			pixels = pixels + one.held_pixels
-			one.busy_converter.convert_image(found, how, one.part_name, function(converted_copy)
+			one.busy_converter.convert_image(found, how, one.partial_file_name, function(converted_copy)
 				one.current_job, pixels, one.held_pixels = nil, pixels - one.held_pixels, 0
 				local why = converted_copy.failed_why
 				if why then
@@ -125,14 +125,14 @@ function M.new(o)
 			--: returns(Optional(BusyConverter), Optional(String))
 			local hand, error_message = o.new_converter()
 			if not hand then return nil, error_message end
-			local one = { busy_converter = hand, current_job = nil, held_pixels = 0, part_name = "" } --: is(one, BusyConverter)
+			local one = { busy_converter = hand, current_job = nil, held_pixels = 0, partial_file_name = "" } --: is(one, BusyConverter)
 			hand.converter_lost = function(trouble)
 				local job = one.current_job
 				leave(one)
 				hand.close_converter()
 				if job then
 					-- It can have been in the middle of writing. Nobody else has a file of this name.
-					o.part_files.remove(job.job_image.copy_folder .. "/" .. one.part_name)
+					o.part_files.remove(job.job_image.copy_folder .. "/" .. one.partial_file_name)
 					job.job_tries = job.job_tries + 1
 					if not is_stopped then
 						-- Once more, as another program can have ended it, for example to have memory.

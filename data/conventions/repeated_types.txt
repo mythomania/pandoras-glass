@@ -164,7 +164,7 @@ lua/draw/area.lua: Shape
 lua/draw/distortion.lua: Level Box
 lua/draw/blend.lua: Whole
 lua/draw/bounding_box_index.lua: Box Level
-lua/draw/shape_coverage.lua: Box Extent Source
+lua/draw/shape_coverage.lua: Box Source
 lua/draw/filter.lua: Color Noise Filter Edge Picture Pass Plan
 lua/draw/glyph_hit_test.lua: Letter
 lua/draw/list.lua: Layout Rect Stroke Text Halo Picture Paint Shape Group At Filtered Contents As
@@ -693,7 +693,7 @@ lua/notes/day_names.lua: Clock Names Token
 lua/notes/front_matter.lua: Rules Entry LinkThere
 lua/notes/note_folder.lua: Options Followed
 lua/notes/joplin.lua: Options
-lua/notes/notebook_backend.lua: Listed Write Keeping Doing Read Head Index Leading Meaning Placed NewText Notation
+lua/notes/notebook_backend.lua: Listed Write Keeping Doing Read Head Index Leading Placed NewText Notation
 lua/notes/notebook_implementation.lua: Options Told Seen Item
 lua/notes/logseq.lua: Settings Options Line Graph
 lua/notes/markdown.lua: Form Box
@@ -773,26 +773,7 @@ lua/image/jpeg_writing.lua: Component What Add From Writing Codes
 lua/image/libraries.lua: Build Options
 lua/image/previews.lua: Found Look Small Read
 lua/image/making_tiles.lua: Tools Open
-lua/image/metadata/bytes.lua: Patch
-lua/image/metadata/containers.lua: Container
-lua/image/metadata/cropping.lua: Part
-lua/image/metadata/entries.lua: Entry
-lua/image/metadata/exif_tags.lua: Format About
-lua/image/metadata/metadata_blocks.lua: Block Problem Found
-lua/image/metadata/ai_generator_metadata.lua: Fields Program Node
-lua/image/metadata/in_gif.lua: Part
-lua/image/metadata/in_heif.lua: Box Extent Item
-lua/image/metadata/in_jpeg.lua: Segment
-lua/image/metadata/metadata_segments.lua: Need End
-lua/image/metadata/in_png.lua: Placed
-lua/image/metadata/in_webp.lua: Chunk
-lua/image/metadata/interpreting.lua: Named All Meaning Reader
-lua/image/metadata/iptc.lua: Fields
-lua/image/metadata/image_metadata.lua: Read Options
-lua/image/metadata/remove_metadata.lua: Told Options
-lua/image/metadata/stealth_pnginfo.lua: Way
-lua/image/metadata/tiff.lua: Tag Range
-lua/image/metadata/xmp.lua: Property
+lua/image/metadata/interpreting.lua: Named
 lua/image/image.lua: ImageRectangle Image Job
 lua/image/mipmap_tiles.lua: Box ImageRectangle
 lua/image/thumbnails.lua: Options Own
@@ -1105,7 +1086,6 @@ lua/writing/shebang.lua: Word Line Options Found Change
 lua/writing/shipped_languages.lua: Said
 lua/writing/tree_colors.lua: Options Run Asked
 lua/writing/tree_colors_work.lua: System Asked
-lua/writing/unclosed_strings.lua: Patch
 lua/writing/unpacking.lua: Options Places Question
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
 lua/pdog_tests/asking_test.lua: Late

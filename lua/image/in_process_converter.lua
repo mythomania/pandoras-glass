@@ -21,7 +21,7 @@ return function(system)
 	--: returns(converting.ImageConverter)
 	local memory, now_ms, wake = system.memory, system.now_ms, system.schedule
 	local chunk = png_chunk(memory)
-	local reading = readings.new({ memory = memory, open = system.open_to_convert, chunk = chunk, flattened = flattened_reading.new({ now_ms = now_ms, schedule = wake, now_unix_seconds = system.now_unix_seconds, memory = memory }) })
+	local reading = readings.create_metadata_reader({ memory = memory, open = system.open_to_convert, create_png_chunk = chunk, flattened_image_reader = flattened_reading.new({ now_ms = now_ms, schedule = wake, now_unix_seconds = system.now_unix_seconds, memory = memory }) })
 	local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = now_ms, schedule = wake, quality = system.new_jpeg_quality, write = system.image_writing })
 	return converting_files.new(system, cropping, chunk)
 end

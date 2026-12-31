@@ -135,10 +135,10 @@ return function(o)
 		--: returns(pictures.Request)
 		return sys.open_image_source(from, told, nil)
 	end
-	local metadata = require("image.metadata.image_metadata").new({ memory = sys.memory, open = open_picture, chunk = require("draw.png_chunk")(sys.memory),
-		flattened = require("image.flattened_reading").new({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }) })
+	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = sys.memory, open = open_picture, create_png_chunk = require("draw.png_chunk")(sys.memory),
+		flattened_image_reader = require("image.flattened_reading").new({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }) })
 	local executables = executable_facts.new({ file_exists = function(path) return sys.files.status(path) ~= nil end })
-	local properties = require("pdog.file_properties").chain({ pictures = metadata.properties, executables = executables, memory = sys.memory })
+	local properties = require("pdog.file_properties").chain({ pictures = metadata.property_reader, executables = executables, memory = sys.memory })
 	-- What the columns of folders say of what is inside files, of folders on the disk: from the folder's index where it has read the file, else read a few files at a time and saved
 	-- beside the indexes, which only this user can read, as it has names of files.
 	local read_names = require("pdog.list_sorting").read_names(require("pdog.list_sorting").FOLDER)
@@ -397,6 +397,6 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 5, model_way) end
-	local out = { list = ways, stage = stage, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank } --: is(out, Ways)
+	local out = { list = ways, stage = stage, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read_metadata = metadata.read_metadata, property_reader = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank } --: is(out, Ways)
 	return out
 end
