@@ -16,7 +16,7 @@ local editor = require("text.editor")
 local controls = require("ui.control")
 local fields = require("ui.text_field")
 local meanings = require("ui.meaning")
-local segment = require("unicode.segment")
+local segment = require("unicode.segmentation")
 local tree = require("ui.element_tree")
 local typing = require("ui.text_field_renderer")
 local pieces = require("text.piece_tree")
@@ -230,11 +230,11 @@ local function word_at(shown, at, first, last)
 	--: is(last, Number)
 	--: returns(Number, Number)
 	first, last = max(first, at - AROUND), min(last, at + AROUND)
-	local points = utf8.decode(pieces.get_text_range(shown.content, byte_of(shown, first), byte_of(shown, last)))
-	local breaks = segment.word_breaks(points)
+	local points = utf8.decode_lossy(pieces.get_text_range(shown.content, byte_of(shown, first), byte_of(shown, last)))
+	local breaks = segment.find_word_boundaries(points)
 	local from, to, began = first, last, true
 	for i, point in ipairs(points) do
-		if began and segment.wordlike(point) then
+		if began and segment.is_letter_or_number(point) then
 			if first + i - 1 > at then
 				to = first + i - 1
 				break
@@ -556,7 +556,7 @@ local TEXT = {
 	end,
 	GetCharacterAtOffset = function(_, s, args)
 		local at = number_at(args, 1)
-		return numbers("i", { s.on.password and 0x2022 or at >= 0 and utf8.decode(piece(s, at, at + 1))[1] or 0 })
+		return numbers("i", { s.on.password and 0x2022 or at >= 0 and utf8.decode_lossy(piece(s, at, at + 1))[1] or 0 })
 	end,
 	SetCaretOffset = function(_, s, args) return flag(select(s, number_at(args, 1), number_at(args, 1))) end,
 	GetNSelections = function(_, s) return numbers("i", { s.on.anchor ~= s.on.caret and 1 or 0 }) end,

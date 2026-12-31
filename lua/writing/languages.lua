@@ -60,7 +60,7 @@ local function by_name(list, name)
 	-- The longest ending that somebody knows: "d.ts" before "ts".
 	local before, after = name:match("^([^.]*)%.(.*)$")
 	while before and after do
-		local ending = texts.fold(after)
+		local ending = texts.lowercase_ascii(after)
 		for _, one in ipairs(list) do if has(one.endings, ending) then return one, before end end
 		local more, rest = after:match("^([^.]*)%.(.*)$")
 		before, after = more and before .. "." .. more, rest
@@ -89,7 +89,7 @@ end
 function M.find_by_name(list, name)
 	--: is(list, List(Language)); is(name, String)
 	--: returns(Optional(Language))
-	name = texts.fold(name)
+	name = texts.lowercase_ascii(name)
 	for _, one in ipairs(list) do if one.name == name then return one end end
 	for _, one in ipairs(list) do if has(one.also, name) then return one end end
 	return nil

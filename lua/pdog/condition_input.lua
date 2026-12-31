@@ -114,22 +114,22 @@ function M.new(o)
 		if not at then return out end
 		local name, from, to = at.typed, at.from - 1, at.to - 1
 		if name and caret >= at.value_from - 1 then
-			local typed = texts.fold(at.value)
+			local typed = texts.lowercase_ascii(at.value)
 			for _, one in ipairs(values_of(o, name)) do
-				local folded, quoted = texts.fold(one.value), typed_names.quoted(one.value)
+				local folded, quoted = texts.lowercase_ascii(one.value), typed_names.quoted(one.value)
 				-- What is there already isn't offered.
-				if #out < MOST_VALUES and quoted and folded ~= typed and texts.starts(folded, typed) then
+				if #out < MOST_VALUES and quoted and folded ~= typed and texts.starts_with(folded, typed) then
 					out[#out + 1] = { label = name .. ":" .. quoted, note = one.note, from_byte = from, to_byte = to, text = name .. ":" .. quoted, is_value = true }
 				end
 			end
 			return out
 		end
 		local word = name or text:sub(at.from, at.to - 1)
-		if texts.size(word) < LEAST or not typed_names.is_typed(word) then return out end
-		local typed = texts.fold(word)
+		if texts.utf8_byte_count(word) < LEAST or not typed_names.is_typed(word) then return out end
+		local typed = texts.lowercase_ascii(word)
 		for _, one in ipairs(names_of(o)) do
-			local folded = texts.fold(one.value)
-			if #out < MOST_NAMES and texts.starts(folded, typed) and not (name and folded == typed) then
+			local folded = texts.lowercase_ascii(one.value)
+			if #out < MOST_NAMES and texts.starts_with(folded, typed) and not (name and folded == typed) then
 				out[#out + 1] = { label = one.value .. ":", note = one.note, from_byte = from, to_byte = name and at.value_from - 1 or to, text = one.value .. ":", is_value = false }
 			end
 		end

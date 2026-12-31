@@ -362,7 +362,7 @@ local function colored(bit, tints)
 		while k <= bit.last and para.start + (para.offs[k] or 0) < one.from do k = k + 1 end
 		local first = k
 		while k <= bit.last and para.start + (para.offs[k] or 0) < one.to do k = k + 1 end
-		if k > first then out[#out + 1] = { first_code_point_index = first - bit.first, last_code_point_index = k - 1 - bit.first, color = one.color } end
+		if k > first then out[#out + 1] = { first_code_point_offset = first - bit.first, last_code_point_offset = k - 1 - bit.first, color = one.color } end
 	end
 	return out
 end

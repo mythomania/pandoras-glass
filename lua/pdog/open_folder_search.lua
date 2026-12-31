@@ -175,7 +175,7 @@ end
 local function rank_of(name, names, folded)
 	--: is(name, String); is(names, List(String)); is(folded, List(String))
 	--: returns(Optional(Number))
-	local own, first = unicode_texts.fold(name), folded[1]
+	local own, first = unicode_texts.lowercase_ascii(name), folded[1]
 	if not first then return nil end
 	local whole = table.concat(folded, " ")
 	-- A file that is called as the text is that one, whatever kind of file it is: "notes" is "notes.txt".
@@ -184,7 +184,7 @@ local function rank_of(name, names, folded)
 	local is_in_name = false
 	for _, word in ipairs(folded) do is_in_name = is_in_name or own:find(word:match("[^/]*$") or word, 1, true) ~= nil end
 	if not is_in_name then return nil end
-	return has_all(unicode_texts.fold(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
+	return has_all(unicode_texts.lowercase_ascii(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
 end
 
 function M.new(o)
@@ -278,7 +278,7 @@ function M.new(o)
 		end
 		local steps, count, taken = results.create_operation_sequence(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
-		for i, word in ipairs(plain) do folded[i] = unicode_texts.fold(word) end
+		for i, word in ipairs(plain) do folded[i] = unicode_texts.lowercase_ascii(word) end
 		local function found_of(root, entry, names, rank)
 			--: is(root, Root); is(entry, folders.Entry); is(names, List(String)); is(rank, Number)
 			--: returns(Optional(Found))

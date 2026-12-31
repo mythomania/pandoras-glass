@@ -299,7 +299,7 @@ local function guest_at(hub, path)
 	--: returns(Optional(elements.NestedUiContext), String, String)
 	local found, at = nil, "" --: is(found, Optional(elements.NestedUiContext))
 	for of, guest in pairs(hub.guests) do
-		if (not found or #of > #at) and texts.starts(path, of .. "/") then found, at = guest, of end
+		if (not found or #of > #at) and texts.starts_with(path, of .. "/") then found, at = guest, of end
 	end
 	return found, at, path:sub(#at + 1)
 end
@@ -310,7 +310,7 @@ local function may_ask(hub, path)
 	--: is(path, String)
 	--: returns(Boolean)
 	local guest, at = guest_at(hub, path)
-	return not guest or not guest.is_quiet or hub.focus ~= nil and texts.starts(hub.focus, at .. "/")
+	return not guest or not guest.is_quiet or hub.focus ~= nil and texts.starts_with(hub.focus, at .. "/")
 end
 
 -- The node is now above the others, or no longer is.
@@ -1306,7 +1306,7 @@ local function names_in(names, at)
 	--: is(at, String)
 	--: returns(states.Names)
 	local out = {} --: is(out, states.Names)
-	for name in pairs(names) do if texts.starts(name, at .. "/") then out[name:sub(#at + 1)] = true end end
+	for name in pairs(names) do if texts.starts_with(name, at .. "/") then out[name:sub(#at + 1)] = true end end
 	return out
 end
 
@@ -1358,7 +1358,7 @@ local function tell_focus(hub)
 	if name and node and node.seen and is and is.active then name = name .. "/" .. step(is.active) end
 	hub.state:go(name, hub.by_key)
 	for at, guest in pairs(hub.guests) do
-		guest.state:go(name and texts.starts(name, at .. "/") and name:sub(#at + 1) or nil, hub.by_key)
+		guest.state:go(name and texts.starts_with(name, at .. "/") and name:sub(#at + 1) or nil, hub.by_key)
 	end
 end
 

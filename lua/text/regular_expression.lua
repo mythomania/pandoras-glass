@@ -148,7 +148,7 @@ local function parse(source, ignores_case)
 		--: is(point, Number)
 		--: returns(Number)
 		if not ignores_case then return point end
-		return (point_at(M.prepare_search_text(utf8.char(point), true), 1)) or point
+		return (point_at(M.prepare_search_text(utf8.encode_code_point(point), true), 1)) or point
 	end
 	-- After a backslash: a class, or a code point.
 	local function escaped()
@@ -360,7 +360,7 @@ local function text_of(node)
 	--: returns(Optional(String))
 	if node.discriminator == "set" then
 		local one = node.ranges[1]
-		return one and #node.ranges == 1 and not node.is_not and one.from == one.to and utf8.char(one.from) or nil
+		return one and #node.ranges == 1 and not node.is_not and one.from == one.to and utf8.encode_code_point(one.from) or nil
 	elseif node.discriminator == "group" then return text_of(node.of) end
 	return nil
 end

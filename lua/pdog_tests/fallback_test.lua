@@ -3,15 +3,15 @@
 -- system font scanner, against faces described in the tests (no system
 -- fonts needed).
 local font_names = require("text.font_names")
-local script = require("unicode.script")
-local segment = require("unicode.segment")
+local script = require("unicode.scripts")
+local segment = require("unicode.segmentation")
 local support = ...
 local system_fonts = require("text.system_fonts")
 local utf8 = require("unicode.utf8")
 
 local test_font = support.test_font
 
-local function cps_of(s) return (utf8.decode(s)) end
+local function cps_of(s) return (utf8.decode_lossy(s)) end
 
 -- A system face record as text.system_fonts gives it, covering every
 -- code point in `chars`. Records name distinct test font files so each
@@ -30,11 +30,11 @@ local function itemize(list, text, lang)
 	local cps = cps_of(text)
 	local n = #cps
 	local scripts = {}
-	for _, r in ipairs(script.split_into_runs(cps, 1, n)) do
-		for k = r.first, r.last do scripts[k] = r.script end
+	for _, r in ipairs(script.split_into_script_runs(cps, 1, n)) do
+		for k = r.first_code_point_index, r.last_code_point_index do scripts[k] = r.script_tag end
 	end
 	local faces = {}
-	for _, one in ipairs(list:itemize(cps, scripts, segment.grapheme_breaks(cps), lang)) do
+	for _, one in ipairs(list:itemize(cps, scripts, segment.find_grapheme_cluster_boundaries(cps), lang)) do
 		for k = one.first_code_point_index, one.last_code_point_index do faces[k] = one.face end
 	end
 	return faces

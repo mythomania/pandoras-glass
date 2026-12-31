@@ -739,7 +739,7 @@ lua/documents/pandoc.lua Known: reads writes looks has_contents has_numbered_hea
 lua/documents/pandoc.lua Beside: folder path before
 lua/documents/pandoc_tree.lua Read: blocks title author_names
 lua/documents/pandoc_tree.lua Text: text marks
-lua/documents/pandoc_tree.lua Attributes: id classes values
+lua/documents/pandoc_tree.lua Attributes: id values
 lua/documents/pdf.lua Options: tools program place
 lua/documents/searchable_text.lua Sheet: format open
 lua/documents/searchable_text.lua Options: tools reader sheets most_bytes
@@ -1513,7 +1513,6 @@ lua/pdog/viewer.lua Tool: press id activate finish
 lua/pdog/viewer.lua Many: folder_at status is_folder count at name thing
 lua/pdog/viewer.lua Manys: of whole
 lua/pdog/viewer.lua Things: steps has held at choose came renamed over hover
-lua/pdog/viewer.lua SidePreview: several
 lua/pdog/viewer.lua Several: count tiles look pictures documents summed read
 lua/pdog/viewer.lua OwnStep: of text
 lua/pdog/viewer.lua History: can step text steps
@@ -1778,7 +1777,6 @@ lua/video/video.lua Question: word numbers most_ms before_ms answered request
 lua/video/video.lua Worker: word track process questions is_busy problems is_told
 lua/video/video.lua Peaks: pairs clipped count per rate is_complete
 lua/video/video.lua Unpainted: drawn from
-lua/video/libraries.lua Libraries: broken
 lua/video/libraries.lua Options: files root architecture folder
 lua/video/libraries.lua Visitor: fetch address content_type content
 lua/video/libraries.lua Fetching: visitor saving tools folder architecture address
@@ -4057,7 +4055,7 @@ lua/text/fonts.lua Language: lang script region tag
 lua/text/fonts.lua Declared: lang script region strength
 lua/text/fonts.lua Cluster: needs color script
 lua/text/fonts.lua Ranked: weak
-lua/text/fonts.lua Stretch: first_code_point_index last_code_point_index face
+lua/text/fonts.lua Stretch: face
 lua/text/fonts.lua FontSelectionReason: n rules
 lua/text/fonts.lua Family: name is_fixed
 lua/text/fonts.lua Fonts: face family_face list system_face families files_of name family preferred_face
@@ -4095,12 +4093,12 @@ lua/text/layout.lua Shift: x y
 lua/text/layout.lua Glyph: gid cp adv shift
 lua/text/layout.lua Shaped: glyphs unsafe width
 lua/text/layout.lua Item: first last face level rtl script shaped is_tab
-lua/text/layout.lua GlyphRun: face glyphs rtl x first_code_point_index last_code_point_index base
+lua/text/layout.lua GlyphRun: face glyphs rtl x base
 lua/text/layout.lua Grapheme: index start finish left right rtl
 lua/text/layout.lua Graphemes: list leading
-lua/text/layout.lua DrawableLine: ascent ink cps first_code_point_index fonts language
+lua/text/layout.lua DrawableLine: ascent ink cps fonts language
 lua/text/layout.lua Line: last width descent height index start finish top baseline x
-lua/text/layout.lua ColoredRange: first_code_point_index last_code_point_index color
+lua/text/layout.lua ColoredRange: color
 lua/text/layout.lua Origin: para head tail
 lua/text/layout.lua Piece: last item shaped
 lua/text/layout.lua Segment: first last is_word
@@ -4548,19 +4546,8 @@ lua/ui/window.lua Heir: shown until_ms
 lua/ui/window.lua Shown: behind o rest wake is_over native stands inside ui win copied show handle waits closed close set_title next_ms
 lua/ui/window.lua WindowContentHandle: come replace switch_to_window move_and_resize size forget request_activation put set_title read_clipboard
 lua/ui/window.lua -: x y time
-lua/unicode/bidi.lua Para: level levels classes
-lua/unicode/bidi.lua Embedding: level
-lua/unicode/bidi.lua Run: first level before after at types
-lua/unicode/bidi.lua Open: close at depth outer
-lua/unicode/encoding_guess.lua Known: encodings kinds
-lua/unicode/encoding_guess.lua Double: id code is_usual
 lua/unicode/encoding_lists.lua Encoding: id label
-lua/unicode/encoding_lists.lua Language: encodings small large
-lua/unicode/encodings.lua EncodingInfo: id codes broken
-lua/unicode/encodings.lua Encoder: push
-lua/unicode/encodings.lua Pairs: of back several
-lua/unicode/names.lua Block: name
-lua/unicode/names.lua Names: blocks
+lua/unicode/character_names.lua CharacterNames: blocks
 lua/event_loop.lua WaitableEventLoop: schedule wait
 lua/call_observer.lua RetainedContent: discriminator text
 lua/call_observer.lua OmittedContent: discriminator size_bytes

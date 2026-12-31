@@ -115,7 +115,7 @@ function M.new(o)
 	local function why_not(to, letter, line)
 		--: is(to, encodings.EncodingInfo); is(letter, Optional(String)); is(line, Optional(Number))
 		--: returns(String)
-		local name = text_files.label(to.id)
+		local name = text_files.label(to.encoding_id)
 		if not letter or letter == "" or not line then return "Can't save text typed next to bytes that are invalid in " .. name .. ". Remove those bytes, or save as UTF-8." end
 		return ("“%s” in line %d can't be encoded in %s. Save as UTF-8 to keep it."):format(letter, line, name)
 	end
@@ -139,7 +139,7 @@ function M.new(o)
 		if not form then return end
 		written, sample = form, next_sample
 		if not is_now_utf8 then return end
-		id, chosen, is_guess, is_asked = form.id, form.id, false, false
+		id, chosen, is_guess, is_asked = form.encoding_id, form.encoding_id, false, false
 		noted:record_change("encoding")
 	end
 
@@ -162,8 +162,8 @@ function M.new(o)
 		--: is(one, String)
 		--: returns(String)
 		local text, own = text_files.decoded(sample, one)
-		if own.broken > 0 then return text_files.label(one) .. " · doesn't fit" end
-		local short = texts.first_characters((text:gsub("[%c ]+", " "):gsub("^ ", "")), EXCERPT)
+		if own.invalid_code_unit_count > 0 then return text_files.label(one) .. " · doesn't fit" end
+		local short = texts.first_code_points((text:gsub("[%c ]+", " "):gsub("^ ", "")), EXCERPT)
 		return text_files.label(one) .. (short == "" and "" or " · " .. short)
 	end
 	local source = { count = function() return #text_files.encodings end, key_at = function(i)
@@ -204,16 +204,16 @@ function M.new(o)
 		end, earlier = earlier, is_known = function() return chosen ~= nil or is_guess end, begins = function(bytes)
 			local now, is_only_guess = text_files.recognized(bytes, o.language, way.BEGINS)
 			return now ~= nil, now == "utf-8" and not is_only_guess
-		end, read_in = read_in, packed = packed, ended = ended, is_plain = function() return id == "utf-8" and written.broken == 0 and not next_written end, reads_otherwise = function() if changed then changed() end end,
+		end, read_in = read_in, packed = packed, ended = ended, is_plain = function() return id == "utf-8" and written.invalid_code_unit_count == 0 and not next_written end, reads_otherwise = function() if changed then changed() end end,
 		bytes = function(content)
 			local bytes = packed(content)
-			if not bytes then around.show_message("Saved as UTF-8: " .. text_files.label(written.id) .. " can't encode all of its characters.") end
+			if not bytes then around.show_message("Saved as UTF-8: " .. text_files.label(written.encoding_id) .. " can't encode all of its characters.") end
 			return bytes or content
 		end, on = function(changed_, is_unsaved_) changed, is_unsaved = changed_, is_unsaved_ end, top = function(rule)
 			noted:read("encoding")
 			local out = {} --: is(out, List(things.PageElement))
-			if not is_guess and not is_asked and written.broken == 0 then return out end
-			local count = written.broken
+			if not is_guess and not is_asked and written.invalid_code_unit_count == 0 then return out end
+			local count = written.invalid_code_unit_count
 			if is_guess then out[1] = { discriminator = "text", key = "encoding_said", style_rule = rule, text = "Encoding guessed. If characters look wrong, choose another." } end
 			if count > 0 then
 				out[#out + 1] = { discriminator = "text", key = "encoding_broken", style_rule = rule, text = (count == 1 and "1 byte isn't" or count .. " bytes aren't") .. " valid in " .. text_files.label(id) .. ". Saving keeps " .. (count == 1 and "it" or "them") .. " as in the file." }
@@ -222,7 +222,7 @@ function M.new(o)
 			return out
 		end, is_other = function()
 			noted:read("encoding")
-			return id ~= "utf-8" or written.broken > 0
+			return id ~= "utf-8" or written.invalid_code_unit_count > 0
 		end, to_utf8 = function() next_written = text_files.unwritten("utf-8") end, actions = function(add)
 			add("change_encoding", function()
 				is_asked = true

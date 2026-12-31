@@ -1,18 +1,18 @@
 -- Opens font files for pdog.viewers.font in a window.
 --
---   opening_fonts({ reader, path_of, names, memory }) -> an Opener. reader: font.font_reader's. names(): unicode.names'
+--   opening_fonts({ reader, path_of, names, memory }) -> an Opener. reader: font.font_reader's. names(): unicode.character_names'
 local faces = require("font.font_face")
 local characters = require("font.view")
 
 local font_way = require("pdog.viewers.font")
 local letters = require("font.font_thumbnail")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local readings = require("font.font_reader")
 local selections = require("window.data_exchange")
 local way = require("pdog.viewer")
 
 --: extends(characters.View, font_way.FontPreview)
---: Options = { reader = readings.FontReader, path_of = Function({ String }, { Optional(String) }), names = Function({}, { names.Names }) }
+--: Options = { reader = readings.FontReader, path_of = Function({ String }, { Optional(String) }), names = Function({}, { names.CharacterNames }) }
 
 return function(o)
 	--: is(o, Options)

@@ -39,13 +39,13 @@
 -- For any document:
 --   document.texts(blocks) -> all blocks with a text, in their order, with those in lists, tables and notes
 --   document.plain(blocks) -> the text alone, a line for each
---   document.find(blocks, wanted, ignores_case) -> all Passages with that text. ignores_case: also accents and wide letters, as in unicode/folding.lua
+--   document.find(blocks, wanted, ignores_case) -> all Passages with that text. ignores_case: also accents and wide letters, as in unicode/search_folding.lua
 --   document.accepted(block) -> its text as if all that is suggested were accepted
 --   document.any_reader(tools, readers) -> a Reader for all that these read: the first that knows a format reads it
 -- For impls:
 --   document.problem_of_span(block, from_byte, to_byte) -> why that's no part of its text, or nil
 --   document.format(formats, name) -> the one with this name, or nil
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local results = require("results")
 
 local M = {}
@@ -187,7 +187,7 @@ function M.find_text(blocks, wanted, ignores_case)
 	--: returns(List(Passage))
 	local found = {}
 	--: is(found, List(Passage))
-	if ignores_case then wanted = fold(wanted) end
+	if ignores_case then wanted = search_folding.fold_for_search(wanted) end
 	if wanted == "" then return found end
 	for _, block in ipairs(M.texts(blocks)) do
 		local text = block.text
@@ -197,12 +197,12 @@ function M.find_text(blocks, wanted, ignores_case)
 				found[#found + 1] = { block = block, from_byte = from - 1, to_byte = to }
 				from, to = text:find(wanted, to + 1, true)
 			end
-		elseif fold(text):find(wanted, 1, true) then
+		elseif search_folding.fold_for_search(text):find(wanted, 1, true) then
 			-- Folding changes lengths, so each letter is folded by itself to know where it came from. One that is folded to nothing belongs to the one before.
 			local starts, folded, from_letter, length = letters(text), {}, {}, 0
 			--: is(folded, List(String)); is(from_letter, Map(Number, Number))
 			for i = 1, #starts - 1 do
-				local one = fold(text:sub(starts[i] or 1, (starts[i + 1] or 1) - 1))
+				local one = search_folding.fold_for_search(text:sub(starts[i] or 1, (starts[i + 1] or 1) - 1))
 				folded[i] = one
 				for k = 1, #one do from_letter[length + k] = i end
 				length = length + #one

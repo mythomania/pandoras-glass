@@ -1,8 +1,8 @@
 -- The characters of a font by the blocks of Unicode. A character's place counts from 1, in the order of the code points.
 --
---   characters.sections(ranges, blocks) -> those blocks that the font has something of: name, first: the place of its first character, count. ranges: as in font.font_reader's Face; blocks: of unicode.names
+--   characters.sections(ranges, blocks) -> those blocks that the font has something of: name, first: the place of its first character, count. ranges: as in font.font_reader's Face; blocks: of unicode.character_names
 --   characters.at(ranges, place) -> its code point
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 
 local M = {}
 
@@ -11,7 +11,7 @@ local M = {}
 local UNKNOWN = "Other"
 
 function M.sections(ranges, blocks)
-	--: is(ranges, List(Number)); is(blocks, List(names.Block))
+	--: is(ranges, List(Number)); is(blocks, List(names.UnicodeBlock))
 	--: returns(List(Section))
 	local out, place, block = {}, 1, 1 --: is(out, List(Section)); is(place, Number)
 	local function add(name, count)
@@ -37,7 +37,7 @@ function M.sections(ranges, blocks)
 				add(UNKNOWN, last - from + 1)
 			else
 				last = math.min(to, now.last_code_point)
-				add(now.name, last - from + 1)
+				add(now.block_name, last - from + 1)
 			end
 			from = last + 1
 		end

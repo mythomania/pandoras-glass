@@ -29,7 +29,7 @@
 --   none or the tag says that it's unknown ("und").
 -- lang.script(tag) -> ISO 15924 tag of the script tag's text is written in,
 --   or nil.
--- lang.covers(script, s) -> whether text of script s (as unicode.script
+-- lang.covers(script, s) -> whether text of script s (as unicode.scripts
 --   names it) is written in script: the same, or a part of
 --   a writing system ISO 15924 defines as a union (Jpan: Han, Hiragana,
 --   Katakana; Kore: Hangul, Han; Hanb: Han, Bopomofo) or as a variant of

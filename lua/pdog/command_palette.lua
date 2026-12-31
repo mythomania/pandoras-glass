@@ -47,8 +47,8 @@ local function begins(text, words)
 	--: is(text, String)
 	--: is(words, String)
 	--: returns(Boolean)
-	text = " " .. texts.fold(text)
-	for word in texts.fold(words):gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
+	text = " " .. texts.lowercase_ascii(text)
+	for word in texts.lowercase_ascii(words):gmatch("%S+") do if not text:find(" " .. word, 1, true) then return false end end
 	return true
 end
 M.matches_word_prefixes = begins
@@ -56,8 +56,8 @@ local function matches(text, words)
 	--: is(text, String)
 	--: is(words, String)
 	--: returns(Boolean)
-	text = texts.fold(text)
-	for word in texts.fold(words):gmatch("%S+") do if not text:find(word, 1, true) then return false end end
+	text = texts.lowercase_ascii(text)
+	for word in texts.lowercase_ascii(words):gmatch("%S+") do if not text:find(word, 1, true) then return false end end
 	return true
 end
 M.matches = matches
@@ -215,7 +215,7 @@ function M.open(o)
 		end
 		local asked, rest, is_named = sources.addressed(o.sources, words)
 		local folded, ready, stops = {}, {}, {} --: is(folded, List(String)); is(ready, List({ source = sources.Source, asked = sources.Asked, place = Number })); is(stops, List(results.Operation))
-		for word in texts.fold(rest):gmatch("%S+") do folded[#folded + 1] = word end
+		for word in texts.lowercase_ascii(rest):gmatch("%S+") do folded[#folded + 1] = word end
 		local place_of = {} --: is(place_of, Map(String, Number))
 		for place, source in ipairs(o.sources) do place_of[source.id] = place end
 		for _, source in ipairs(asked) do

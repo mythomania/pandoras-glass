@@ -50,7 +50,7 @@ local function brief(text)
 	--: is(text, String)
 	--: returns(String)
 	local line = text:match("^%s*([^\r\n]*)") or ""
-	local short = texts.first_characters(line, LONGEST)
+	local short = texts.first_code_points(line, LONGEST)
 	return short == line and line or short .. "…"
 end
 

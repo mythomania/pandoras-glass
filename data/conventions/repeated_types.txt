@@ -712,7 +712,7 @@ lua/pages/from_document.lua: Options Open
 lua/pages/html_tokens.lua: Within Kind
 lua/pages/html_tree.lua: Language Format
 lua/pages/webdriver_page.lua: Options Fail
-lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Para Line Laid Prepared Rect Placed Reach Late Part Stretch
+lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Line Laid Prepared Rect Placed Reach Late Part Stretch
 lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open
 lua/pages/media.lua: Setting Answer
 lua/pages/unsupported_features.lua: Item Wanted Options
@@ -982,11 +982,6 @@ lua/ui/element_tree.lua: Options Seen Framed Drawn Numbered Leaf Later
 lua/ui/test_window.lua: Clock Options How
 lua/ui/text_field_renderer.lua: Action
 lua/ui/window.lua: Wanted System Menu Box Heard Uses Size Waiting Native Shown
-lua/unicode/bidi.lua: Para Run Open
-lua/unicode/encoding_guess.lua: Known
-lua/unicode/encoding_lists.lua: Language
-lua/unicode/encodings.lua: Decoder
-lua/unicode/names.lua: Block Names
 lua/wayland/background_blur.lua: Options
 lua/wayland/buffers.lua: Connection Buffer
 lua/wayland/cursor.lua: Connection Options

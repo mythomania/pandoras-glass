@@ -65,7 +65,7 @@ function M.create_write_result(key)
 	return { key = key, content = nil }
 end
 
--- Small letters of Latin, Greek and Cyrillic, as apps compare names without regard to them. Accents count, unlike in unicode.folding.
+-- Small letters of Latin, Greek and Cyrillic, as apps compare names without regard to them. Accents count, unlike in unicode.search_folding.
 local function lowered(letter)
 	--: is(letter, String)
 	--: returns(String)

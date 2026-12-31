@@ -145,7 +145,7 @@ local function name_for_people(name)
 				unit = 0x10000 + (unit - 0xD800) * 1024 + (bytes:byte(at) or 0) * 256 + (bytes:byte(at + 1) or 0) - 0xDC00
 				at = at + 2
 			end
-			out[#out + 1] = utf8.char(unit)
+			out[#out + 1] = utf8.encode_code_point(unit)
 		end
 		return table.concat(out)
 	end))

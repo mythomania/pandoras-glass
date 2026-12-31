@@ -283,7 +283,7 @@ local function work(sys)
 				-- More than there are letters, as line ends are added, and some letters take two.
 				local room = memory.UInt16s(count * 2 + 64)
 				local got = c.FPDFText_GetBoundedText(text, box:get_left(0), box:get_top(0), box:get_right(0), box:get_bottom(0), room)
-				one = encodings.decoded(room:subarray(0, math.max(0, math.min(got, room:size()))):bytes():text(0, math.max(0, math.min(got, room:size())) * 2), "utf-16le"):gsub("%z+$", "")
+				one = encodings.decode_reversibly(room:subarray(0, math.max(0, math.min(got, room:size()))):bytes():text(0, math.max(0, math.min(got, room:size())) * 2), "utf-16le"):gsub("%z+$", "")
 			end
 			if text then c.FPDFText_ClosePage(text) end
 			if page then c.FPDF_ClosePage(page) end
@@ -324,7 +324,7 @@ local function work(sys)
 			while entry and #titles < MOST_ENTRIES do
 				local size = c.FPDFBookmark_GetTitle(entry, room)
 				-- UTF-16LE with a zero at its end.
-				local title = size > 2 and size <= MOST_TITLE and encodings.decoded(room:text(0, size - 2), "utf-16le") or ""
+				local title = size > 2 and size <= MOST_TITLE and encodings.decode_reversibly(room:text(0, size - 2), "utf-16le") or ""
 				out[#out + 1], out[#out + 2], out[#out + 3], titles[#titles + 1] = depth, target(c.FPDFBookmark_GetDest(own.document, entry)), #title, title
 				if depth < MOST_DEPTH then add(c.FPDFBookmark_GetFirstChild(own.document, entry), depth + 1) end
 				entry = c.FPDFBookmark_GetNextSibling(own.document, entry)

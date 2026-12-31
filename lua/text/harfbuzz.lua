@@ -14,7 +14,7 @@ local font_file = require("text.font_file")
 local font_names = require("text.font_names")
 local memories = require("bind.memory")
 local one_glyph = require("text.one_glyph")
-local scripts_of = require("unicode.script")
+local scripts_of = require("unicode.scripts")
 local utf8 = require("unicode.utf8")
 
 local abs = math.abs
@@ -451,12 +451,12 @@ return function(hb, memory)
 		-- Without a script, HarfBuzz takes that of a letter.
 		if not characters or script and not WHOLE_LETTERS[script] then return false end
 		local simple = face.is_simple
-		for _, cp in ipairs((utf8.decode(text))) do
+		for _, cp in ipairs((utf8.decode_lossy(text))) do
 			local is_simple = simple[cp]
 			if is_simple == nil then
 				-- Joiners and selectors, which few fonts have.
 				local is_control = cp == 0x200c or cp == 0x200d or cp >= 0xfe00 and cp <= 0xfe0f or cp >= 0xe0000 and cp <= 0xe0fff
-				local script_of = scripts_of.get_script(cp)
+				local script_of = scripts_of.get_script_tag(cp)
 				is_simple = script_of ~= nil and WHOLE_LETTERS[script_of] == true and hb.hb_unicode_combining_class(characters, cp) == 0
 					and (is_control or font:glyph(cp) ~= nil)
 				simple[cp] = is_simple

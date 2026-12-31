@@ -78,7 +78,7 @@ local layout = require("text.layout")
 local long = require("text.virtualized_layout")
 local pattern = require("text.regular_expression")
 local pieces = require("text.piece_tree")
-local segment = require("unicode.segment")
+local segment = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -145,8 +145,8 @@ Masked.__index = Masked
 function Masked:take(text)
 	--: is(text, String)
 	--: returns()
-	local cps, starts = utf8.decode(text)
-	local breaks = segment.grapheme_breaks(cps)
+	local cps, starts = utf8.decode_lossy(text)
+	local breaks = segment.find_grapheme_cluster_boundaries(cps)
 	local bounds, bullets = { 0 }, { [0] = 0 }
 	--: is(bullets, Map(Number, Number))
 	for i, start in ipairs(starts) do
@@ -340,7 +340,7 @@ local function color_lines(lines, first, last, marks, by, colors)
 			if color and one.to_byte - by > line.start then
 				local par, base = line.par, line.start - line.rstart
 				local a, b = par:cp_index(max(one.from_byte - by, line.start) - base), par:cp_index(min(one.to_byte - by, line.finish) - 1 - base)
-				list[#list + 1] = { first_code_point_index = a - line.first_code_point_index, last_code_point_index = b - line.first_code_point_index, color = color }
+				list[#list + 1] = { first_code_point_offset = a - line.line_start_index, last_code_point_offset = b - line.line_start_index, color = color }
 			end
 			-- One that goes on in the next line is wanted there again.
 			if one.to_byte - by > line.finish then break end

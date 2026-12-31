@@ -28,10 +28,10 @@
 -- A paragraph of more than LONG bytes is laid out in chunks, which are cut where a line may break; so a line can end early at a cut, and bidi
 -- reordering ends there. Where the cuts are depends on where the paragraph was first shown.
 local layout = require("text.layout")
-local linebreak = require("unicode.linebreak")
+local linebreak = require("unicode.line_breaking")
 local bidi = require("unicode.bidi")
 local pieces = require("text.piece_tree")
-local segment = require("unicode.segment")
+local segment = require("unicode.segmentation")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -250,11 +250,11 @@ local function cut_before(self, at)
 	local text, from = pieces.get_text_range(self.content, at - CUT, at), at - CUT
 	local skipped = #(text:match("^[\128-\191]*") or "")
 	if skipped <= 3 then text, from = text:sub(skipped + 1), from + skipped end
-	local points, starts = utf8.decode(text)
-	local breaks, graphemes = linebreak.breaks(points), segment.grapheme_breaks(points)
+	local points, starts = utf8.decode_lossy(text)
+	local breaks, graphemes = linebreak.find_line_breaks(points), segment.find_grapheme_cluster_boundaries(points)
 	-- The last code point may be cut in half.
 	for k = #points - 2, 1, -1 do
-		if breaks[k] == linebreak.ALLOWED then return from + (starts[k + 1] or 0) end
+		if breaks[k] == linebreak.BREAK_OPPORTUNITY then return from + (starts[k + 1] or 0) end
 	end
 	for k = #points - 2, 1, -1 do
 		if graphemes[k] then return from + (starts[k + 1] or 0) end
@@ -352,7 +352,7 @@ local function make(self, from, to, reused)
 	--: is(begun, Optional(layout.Begun))
 	if start < from then
 		local beginning = pieces.get_text_range(self.content, start, min(from, start + BEGINNING))
-		begun = { rtl = bidi.paragraph((utf8.decode(beginning)), style.direction).level % 2 == 1, indent = style.hangs and layout.indent_of(beginning, style) or 0 }
+		begun = { rtl = bidi.resolve_paragraph((utf8.decode_lossy(beginning)), style.direction).paragraph_level % 2 == 1, indent = style.hangs and layout.indent_of(beginning, style) or 0 }
 	end
 	local par = layout.paragraph(pieces.get_text_range(self.content, from, to), style, reused, begun, emphasis_in(self, from, to))
 	par.above, par.skipped = above, skipped

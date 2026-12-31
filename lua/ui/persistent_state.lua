@@ -206,7 +206,7 @@ local function forget_in(map, name)
 	local gone = {}
 	--: is(gone, List(String))
 	for other in pairs(map) do
-		if other == name or texts.starts(other, name .. "/") then gone[#gone + 1] = other end
+		if other == name or texts.starts_with(other, name .. "/") then gone[#gone + 1] = other end
 	end
 	for _, other in ipairs(gone) do map[other] = nil end
 end

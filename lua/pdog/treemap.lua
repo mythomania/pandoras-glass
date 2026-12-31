@@ -150,14 +150,14 @@ function M.new(o)
 	local function is_below(key, above)
 		--: is(key, String); is(above, String)
 		--: returns(Boolean)
-		return key ~= above and (above == "" or texts.starts(key, above .. "/"))
+		return key ~= above and (above == "" or texts.starts_with(key, above .. "/"))
 	end
 	-- What is written in a rectangle this wide: the name and the size, or the name alone where both have no room. How wide a text is is a guess from o.letter.
 	local function fitted(name, size, wide)
 		--: is(name, String); is(size, String); is(wide, Number)
 		--: returns(String)
 		local both = size ~= "" and name .. " · " .. size or name
-		return texts.size(both) * o.letter <= wide - 2 * EDGE and both or name
+		return texts.utf8_byte_count(both) * o.letter <= wide - 2 * EDGE and both or name
 	end
 	local function lay(key, x, y, w, h)
 		--: is(key, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
@@ -239,7 +239,7 @@ function M.new(o)
 		while root ~= "" and not areas.area(root) do root = areas.parent(root) or "" end
 		local w, h = room()
 		local sign = root .. "\0" .. w .. " " .. h .. "\0" .. areas.version()
-		if made == sign or made and is_still and texts.starts(made, root .. "\0" .. w .. " " .. h .. "\0") then return w, h end
+		if made == sign or made and is_still and texts.starts_with(made, root .. "\0" .. w .. " " .. h .. "\0") then return w, h end
 		made, shown = sign, {}
 		local area = areas.area(root)
 		if area then

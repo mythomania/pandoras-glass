@@ -108,7 +108,7 @@ function M.need(is_png, has_alpha, others, size)
 	local function typed(words)
 		--: is(words, String)
 		--: returns(List(invoking.ParameterChoice))
-		local out, rest = {}, texts.fold(words) --: is(out, List(invoking.ParameterChoice))
+		local out, rest = {}, texts.lowercase_ascii(words) --: is(out, List(invoking.ParameterChoice))
 		local whole, part, unit = rest:match("(%d+)[.,]?(%d*)%s*([kmg]?b)")
 		local most, by = 0, 1
 		for digit in (whole or ""):gmatch("%d") do most = most * 10 + (DIGITS[digit] or 0) end
@@ -131,7 +131,7 @@ function M.need(is_png, has_alpha, others, size)
 		for _, step in ipairs(STEPS) do
 			for word in rest:gmatch("%S+") do
 				local is_meant = false
-				for own in step.words:gmatch("%S+") do is_meant = is_meant or texts.size(word) >= 3 and texts.starts(own, word) end
+				for own in step.words:gmatch("%S+") do is_meant = is_meant or texts.utf8_byte_count(word) >= 3 and texts.starts_with(own, word) end
 				if is_meant then
 					steps[#steps + 1] = step
 					break
@@ -144,7 +144,7 @@ function M.need(is_png, has_alpha, others, size)
 		for _, format in ipairs(formats) do
 			for word in format.words:gmatch("%S+") do
 				for one in rest:gmatch("%S+") do
-					if texts.size(one) >= 2 and texts.starts(word, one) then named[format.id], any = true, true end
+					if texts.utf8_byte_count(one) >= 2 and texts.starts_with(word, one) then named[format.id], any = true, true end
 				end
 			end
 		end
@@ -181,7 +181,7 @@ end
 function M.by_name(name, others)
 	--: is(name, String); is(others, List(String))
 	--: returns(Optional(ImageFormatOptions))
-	local ending = texts.fold(name:match("%.([^.]+)$") or "")
+	local ending = texts.lowercase_ascii(name:match("%.([^.]+)$") or "")
 	for _, one in ipairs(FORMATS) do
 		local can = one.id == "png" or one.id == "jpeg"
 		for _, other in ipairs(others) do can = can or other == one.id end

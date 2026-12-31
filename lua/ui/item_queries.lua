@@ -15,7 +15,7 @@
 --   asked.between(a, b, f): f(the keys from a to b, in either order)
 --   asked.all(f): f(all keys, or a set of them, as in ui.choice)
 --   asked.next(text, from, later, f): f(the key of the next item whose name starts with text, beginning at `from` and wrapping around),
---     or nil. text: case-folded, see texts.fold. later: `from` itself is tried last.
+--     or nil. text: case-folded, see texts.lowercase_ascii. later: `from` itself is tried last.
 --   asked.among(keys, f): f(the keys that exist, in the order of the items)
 --   asked.turn(f): calls f() once all previous queries have been answered; immediately if none are waiting. Everything that uses the active item or the selection has to do so
 --     in f. Otherwise the second of two quick keys would use the state before the first.
@@ -82,7 +82,7 @@ local function answers_of(source)
 			for i = 1, count do
 				local index = (at + i - 1) % count + 1
 				local key = source.key_at(index)
-				if key and texts.starts(texts.fold(source.name(key)), text) then return key, index end
+				if key and texts.starts_with(texts.lowercase_ascii(source.name(key)), text) then return key, index end
 			end
 			return nil, 0
 		end,

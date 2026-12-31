@@ -58,7 +58,7 @@ end
 local function has_all(ranges, text)
 	--: is(ranges, List(Number)); is(text, String)
 	--: returns(Boolean)
-	for _, code in ipairs((utf8.decode(text))) do
+	for _, code in ipairs((utf8.decode_lossy(text))) do
 		if code ~= 32 and not M.has_code_point(ranges, code) then return false end
 	end
 	return true
@@ -87,7 +87,7 @@ local function own(ranges, count)
 		for code = ranges[i] or 0, ranges[i + 1] or -1 do
 			-- Not controls, spaces, joiners, marks of direction or selectors, nor the circle that stands for a letter with a mark.
 			if code > 0x20 and not (code >= 0x7f and code <= 0xa0) and code ~= 0xad and not (code >= 0x2000 and code <= 0x200f) and not (code >= 0x2028 and code <= 0x202f) and not (code >= 0x205f and code <= 0x206f)
-				and not (code >= 0xd800 and code < 0xe000) and not (code >= 0xfe00 and code <= 0xfe0f) and code ~= 0xfeff and code ~= 0x25cc and code < 0xe0000 or code >= 0xf0000 and code <= 0x10ffff then out[#out + 1] = utf8.char(code) end
+				and not (code >= 0xd800 and code < 0xe000) and not (code >= 0xfe00 and code <= 0xfe0f) and code ~= 0xfeff and code ~= 0x25cc and code < 0xe0000 or code >= 0xf0000 and code <= 0x10ffff then out[#out + 1] = utf8.encode_code_point(code) end
 			if #out == count then return table.concat(out) end
 		end
 	end
@@ -106,7 +106,7 @@ function M.letters(ranges, languages)
 	--: returns(String)
 	local one = best(ranges, languages)
 	if one then return one.letters end
-	if has_all(ranges, EMOJI) then return utf8.char(0x1f600) end
+	if has_all(ranges, EMOJI) then return utf8.encode_code_point(0x1f600) end
 	for _, other in ipairs(OTHERS) do if has_all(ranges, other.letters) then return other.letters end end
 	return own(ranges, 2)
 end

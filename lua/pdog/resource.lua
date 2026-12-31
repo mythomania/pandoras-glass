@@ -156,7 +156,7 @@ end
 function M.is_hidden_name(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	return texts.starts(name, ".")
+	return texts.starts_with(name, ".")
 end
 
 -- Whether file managers hide it by default: its name begins with a dot, or the system marks it as hidden.

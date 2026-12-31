@@ -81,7 +81,7 @@ local function unescaped(text)
 			local digits = sub(text, stop + 2, stop + 1 + hex)
 			local code = #digits == hex and not find(digits, "%X") and tonumber(digits, 16)
 			if not code or code > 0x10FFFF or code >= 0xD800 and code < 0xE000 then return nil end
-			out[#out + 1], from = utf8.char(code), stop + 2 + hex
+			out[#out + 1], from = utf8.encode_code_point(code), stop + 2 + hex
 		else
 			-- At the end of a line, it takes all space away up to what comes next.
 			local after = text:match("^[ \t]*\r?\n%s*()", stop + 1)

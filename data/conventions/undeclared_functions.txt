@@ -490,12 +490,6 @@ lua/ui/window_border.lua: return
 lua/ui/window_fade.lua: M.new
 lua/ui/window_styles.lua: M.new
 lua/ui/zoomable_plane.lua: Plane.out Plane.get_scale Plane.zoom_again Plane.be_original Plane.ask Plane.yield Plane.keep Plane.cancel_area_selection Plane.cancel_drag Plane.is_selecting_area
-lua/unicode/bidi.lua: M.paragraph M.get_level_runs M.line_levels M.get_visual_runs M.visual_order
-lua/unicode/encoding_guess.lua: return
-lua/unicode/folding.lua: return
-lua/unicode/linebreak.lua: M.class
-lua/unicode/script.lua: M.get_script M.split_into_runs
-lua/unicode/utf8.lua: M.char M.decode
 lua/video/player.lua: Player.play Player.pause Player.close return Player.takes_planes Player.on_display_changed Player.turn
 lua/video/samples.lua: Samples.want
 lua/video/sandboxed_video_decoder.lua: return

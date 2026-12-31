@@ -1,12 +1,12 @@
 -- Has the FontViews (pdog.font_views) for the font files of this computer: what a page needs besides the file, which its browser reads itself.
 --
---   serving_fonts.new({ tools, reader, path_of, names, line }) -> a FontViews. reader: font.font_reader's. path_of(file): where one of the files that the device got is, or nil. names(): unicode.names'. line: of serving_fonts.line(), for all devices: how many files are read at the same time
+--   serving_fonts.new({ tools, reader, path_of, names, line }) -> a FontViews. reader: font.font_reader's. path_of(file): where one of the files that the device got is, or nil. names(): unicode.character_names'. line: of serving_fonts.line(), for all devices: how many files are read at the same time
 local characters = require("font.characters")
 local faces = require("font.font_face")
 local files = require("files.file")
 local harfbuzz = require("text.harfbuzz")
 local letters = require("font.font_thumbnail")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local readings = require("font.font_reader")
 local results = require("results")
 local views = require("pdog.font_views")
@@ -15,7 +15,7 @@ local M = {}
 
 -- running: how many files are read now. waits: what begins when one of them is done.
 --: Line = { running = Number, waits = List(Function({}, {})) }
---: Options = { line = Line, tools = results.EventLoop, reader = readings.FontReader, path_of = Function({ files.File }, { Optional(String) }), names = Function({}, { names.Names }) }
+--: Options = { line = Line, tools = results.EventLoop, reader = readings.FontReader, path_of = Function({ files.File }, { Optional(String) }), names = Function({}, { names.CharacterNames }) }
 
 local FAR = "This font can't be read here."
 
@@ -135,7 +135,7 @@ function M.new(o)
 	end, names = function(wanted, told)
 		if #wanted.codes > views.MOST then return results.deliver_later(tools, told, results.failed("That's too many characters at once.")) end
 		local out, known = {}, o.names() --: is(out, List(String))
-		for i, code in ipairs(wanted.codes) do out[i] = known.find_name(code) or "" end
+		for i, code in ipairs(wanted.codes) do out[i] = known.find_character_name(code) or "" end
 		local all = { names = out } --: is(all, views.Named)
 		return results.deliver_later(tools, told, results.success(all))
 	end, letters = function(file, told)

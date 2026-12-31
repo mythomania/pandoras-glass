@@ -42,7 +42,7 @@ end
 local function without(text, start)
 	--: is(text, String); is(start, String)
 	--: returns(String)
-	return texts.starts(text, start) and text:sub(#start + 1) or text
+	return texts.starts_with(text, start) and text:sub(#start + 1) or text
 end
 
 local function is_value(one, id)

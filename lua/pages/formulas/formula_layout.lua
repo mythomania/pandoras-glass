@@ -116,7 +116,7 @@ local function operator_of(element)
 		if after and not before then form = "prefix" elseif before and not after then form = "postfix" end
 	end
 	local own = operators.properties(text, form, is_said)
-	local cps = utf8.decode(text)
+	local cps = utf8.decode_lossy(text)
 	local cp = #cps == 1 and cps[1] or nil
 	local function is(name, usual)
 		--: is(name, String); is(usual, Boolean)
@@ -511,7 +511,7 @@ local function lay_text(work, element, style)
 	if text == "" then return box end
 	local said = mathml.style(element)
 	local weight, is_italic = said["font-weight"] and (WEIGHTS[said["font-weight"]] or tonumber(said["font-weight"])) or 400, said["font-style"] == "italic"
-	local variant, cps = mathml.value(element, "mathvariant"), utf8.decode(text)
+	local variant, cps = mathml.value(element, "mathvariant"), utf8.decode_lossy(text)
 	if not variant and element.name == "mi" and #cps == 1 then variant = "italic" end
 	local out, is_missing, kind = {}, false, variant
 	--: is(out, List(String))
@@ -519,13 +519,13 @@ local function lay_text(work, element, style)
 		local to = variant and letters.styled(cp, variant) or cp
 		local _, is_letter = letters.plain(to)
 		if is_letter and not work.face.font:glyph(to) then is_missing, kind = true, is_letter end
-		out[i] = utf8.char(to)
+		out[i] = utf8.encode_code_point(to)
 	end
 	local function without_style()
 		--: returns()
 		for i, cp in ipairs(cps) do
 			local plain = letters.plain(cp)
-			out[i] = utf8.char(plain)
+			out[i] = utf8.encode_code_point(plain)
 		end
 	end
 	-- Bold and italic letters are in fonts of their own, if this one doesn't have them.

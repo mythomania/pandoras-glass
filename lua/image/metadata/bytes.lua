@@ -50,7 +50,7 @@ function M.utf8_from_utf8_or_latin1(s)
 	if json.is_utf8(s) then return s end
 	return (s:gsub("[\128-\255]", function(byte)
 		--: is(byte, String)
-		return utf8.char(byte:byte() or 0)
+		return utf8.encode_code_point(byte:byte() or 0)
 	end))
 end
 
@@ -70,7 +70,7 @@ function M.utf8_from_utf16(s, is_little_endian)
 				position = position + 2
 			end
 		end
-		parts[#parts + 1] = utf8.char(unit >= 0xD800 and unit < 0xE000 and 0xFFFD or unit)
+		parts[#parts + 1] = utf8.encode_code_point(unit >= 0xD800 and unit < 0xE000 and 0xFFFD or unit)
 	end
 	return table.concat(parts)
 end

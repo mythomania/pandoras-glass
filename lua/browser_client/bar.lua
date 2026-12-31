@@ -196,7 +196,7 @@ local function panel_of(own, is_open, close, rule)
 		if #labeled > 0 then children[#children + 1] = { discriminator = "group", key = "groups", style_rule = rule("bar_groups"), children = labeled } end
 		for _, one in ipairs(others) do children[#children + 1] = one end
 		if clear and own.is_kept() then
-			children[#children + 1] = { discriminator = "button", key = "clear", style_rule = rule("bar_press"), text = "Remove " .. texts.fold(own.label), press = function()
+			children[#children + 1] = { discriminator = "button", key = "clear", style_rule = rule("bar_press"), text = "Remove " .. texts.lowercase_ascii(own.label), press = function()
 				clear()
 				close()
 			end }

@@ -112,7 +112,7 @@ function M.of_hex(digits)
 	--: is(digits, String)
 	--: returns(Number)
 	local out = 255
-	for digit in digits:gmatch("%x") do out = out * 16 + (VALUES[texts.fold(digit)] or 0) end
+	for digit in digits:gmatch("%x") do out = out * 16 + (VALUES[texts.lowercase_ascii(digit)] or 0) end
 	return out
 end
 

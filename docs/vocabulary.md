@@ -253,6 +253,7 @@ Search and indexes:
 | `matches_conditions` | whether properties match a list of conditions |
 | `property_type` | the type of a property, not its "kind" |
 | `case_fold_…` | convert texts for a comparison that ignores case, as in Unicode |
+| `fold_for_search` | converts a text to a form in which texts are equal that a search treats as the same: also without accents, and with Hiragana for Katakana |
 | `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
 
 Commands and processes:

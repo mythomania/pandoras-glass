@@ -107,7 +107,7 @@ local function colors_of(self, changed, look)
 end
 
 local function add(self, pieces, text, place, cells, look, direction)
-	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, String)
+	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, bidi.BaseDirection)
 	--: returns(Boolean)
 	local plain = self.style(look.is_bold and 700 or 400)
 	local style = { fonts = plain.fonts, size = plain.size, direction = direction, language = plain.language }
@@ -164,7 +164,7 @@ local function lay(self, row)
 			end
 			for _, one in ipairs(own) do
 				all[#all + 1] = one
-				codes[#codes + 1] = utf8.decode(one.text)[1] or 32
+				codes[#codes + 1] = utf8.decode_lossy(one.text)[1] or 32
 			end
 			till = column + #own * stretch.cells_per_character
 		else add_all(self, laid.pieces, own, stretch.text, column, #own * stretch.cells_per_character) end
@@ -173,10 +173,10 @@ local function lay(self, row)
 	if not turns then return laid end
 	local places, columns, place = {}, {}, 1
 	--: is(places, List(Number)); is(columns, List(Number))
-	for _, run in ipairs(bidi.get_visual_runs(bidi.paragraph(codes, "ltr"), 1, #codes)) do
-		local is_back = run.level % 2 == 1
-		local from, to, by = run.first, run.last, 1
-		if is_back then from, to, by = run.last, run.first, -1 end
+	for _, run in ipairs(bidi.list_visual_runs_of_line(bidi.resolve_paragraph(codes, "ltr"), 1, #codes)) do
+		local is_back = run.embedding_level % 2 == 1
+		local from, to, by = run.first_code_point_index, run.last_code_point_index, 1
+		if is_back then from, to, by = run.last_code_point_index, run.first_code_point_index, -1 end
 		local group, text, begin, cells = {}, "", place, 0
 		--: is(group, List(Character))
 		local function finish()

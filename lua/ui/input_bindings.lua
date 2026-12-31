@@ -78,7 +78,7 @@ function M.of_text(e)
 	--: is(e, controls.Key)
 	--: returns(Optional(String))
 	local text = e.text
-	if not text or text == "" or text == e.key or texts.first_characters(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
+	if not text or text == "" or text == e.key or texts.first_code_points(text, 1) ~= text or text:find("^[%a%c ]$") then return nil end
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.super and "super+" or "") .. text
 end
 
@@ -109,7 +109,7 @@ local function is_for_text(key)
 	--: returns(Boolean, Boolean)
 	if key:find("ctrl+", 1, true) or key:find("alt+", 1, true) or key:find("super+", 1, true) then return false, false end
 	local last = key:match("^shift%+(.+)$") or key
-	local types = last == "space" or texts.first_characters(last, 1) == last
+	local types = last == "space" or texts.first_code_points(last, 1) == last
 	return types, types or EDITS[last] == true
 end
 
@@ -256,9 +256,9 @@ function M.get_key_label(key)
 	local parts = {} --: is(parts, List(String))
 	-- The key itself can be +.
 	local before, last = key:match("^(.*%+)(.+)$")
-	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
+	for part in (before or ""):gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.uppercase_ascii(part) end
 	last = last or key
-	parts[#parts + 1] = NAMES[last] or texts.capital(last)
+	parts[#parts + 1] = NAMES[last] or texts.uppercase_ascii(last)
 	return table.concat(parts, "+")
 end
 

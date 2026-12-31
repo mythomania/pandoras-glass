@@ -12,13 +12,13 @@ function M.format_from_file_name(name)
 	--: is(name, String)
 	--: returns(Optional(String))
 	local ending = name:match("%.([^.]+)$")
-	return ending and ENDINGS[texts.fold(ending)] or nil
+	return ending and ENDINGS[texts.lowercase_ascii(ending)] or nil
 end
 function M.is_pdf(name)
 	--: is(name, String)
 	--: returns(Boolean)
 	local ending = name:match("%.([^.]+)$")
-	return ending ~= nil and texts.fold(ending) == "pdf"
+	return ending ~= nil and texts.lowercase_ascii(ending) == "pdf"
 end
 
 return M

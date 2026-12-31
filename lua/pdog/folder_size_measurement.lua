@@ -70,7 +70,7 @@ local NO_KEYS = {} --: is(NO_KEYS, List(String))
 local function is_below(key, root)
 	--: is(key, String); is(root, String)
 	--: returns(Boolean)
-	return root == "" or key == root or texts.starts(key, root .. "/")
+	return root == "" or key == root or texts.starts_with(key, root .. "/")
 end
 
 local function parent_of(key)
@@ -95,7 +95,7 @@ function M.new(o)
 		--: returns(Optional(Pass))
 		local best = nil --: is(best, Optional(Pass))
 		for _, pass in ipairs(passes) do
-			if is_below(key, pass.root) and pass.uses[key] and (not best or texts.size(pass.root) >= texts.size(best.root)) then best = pass end
+			if is_below(key, pass.root) and pass.uses[key] and (not best or texts.utf8_byte_count(pass.root) >= texts.utf8_byte_count(best.root)) then best = pass end
 		end
 		return best
 	end

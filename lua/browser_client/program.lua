@@ -378,7 +378,7 @@ return function(browser, parts)
 	local function is_removed(at)
 		--: is(at, String)
 		--: returns(Boolean)
-		return texts.starts(at, REMOVED .. "/")
+		return texts.starts_with(at, REMOVED .. "/")
 	end
 	-- The folders that it's in, the outermost first.
 	local function above(at)
@@ -607,7 +607,7 @@ return function(browser, parts)
 		for name, one in pairs(value.fields) do
 			if name == "can" and type(one) == "table" and one.discriminator == "list" then
 				local items = {} --: is(items, List(Json))
-				for _, each in ipairs(one.items) do if type(each) == "string" and texts.starts(each, "read") then items[#items + 1] = each end end
+				for _, each in ipairs(one.items) do if type(each) == "string" and texts.starts_with(each, "read") then items[#items + 1] = each end end
 				out[name] = { discriminator = "list", items = items }
 			else out[name] = only_read(one) end
 		end

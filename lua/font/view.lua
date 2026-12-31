@@ -1,7 +1,7 @@
 -- Shows a font: a text in it at several sizes, then its characters by the blocks of Unicode. Pressing one copies it.
 --
 --   view.new({ font, face, names, timers, person, colors, controls, copy, said, set_axis }) -> View, for a `document` of ui.window_renderer
---     font, face: of font.font_reader. names: of unicode.names. colors() -> ink, pale, line, over: of letters, of small ones, of the edge of a hint and behind a character under the pointer; fill: of the hint
+--     font, face: of font.font_reader. names: of unicode.character_names. colors() -> ink, pale, line, over: of letters, of small ones, of the edge of a hint and behind a character under the pointer; fill: of the hint
 --     controls(): of ui.marking_menu, for the sliders of its axes. set_axis(tag, value): one was moved; whoever has this calls set()
 --     copy(text): to the clipboard. said(text): tells the user
 --   View: element, bar, searched: as ui.window_renderer has them. set_text(text). set(axes, features): as font.font_reader's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
@@ -16,7 +16,7 @@ local display = require("draw.display_list")
 local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
 local markings = require("ui.marking_menu")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local readings = require("font.font_reader")
 local searching = require("ui.search")
 local timers = require("ui.timer")
@@ -31,7 +31,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: Options = {
 --:   font = readings.Font,
 --:   face = faces.Face,
---:   names = names.Names,
+--:   names = names.CharacterNames,
 --:   timers = timers.Timers,
 --:   person = elements.Person,
 --:   colors = Function({}, { Colors }),
@@ -270,9 +270,9 @@ local function text(self, key, words, size, color)
 end
 
 local function said(known, code)
-	--: is(known, names.Names); is(code, Number)
+	--: is(known, names.CharacterNames); is(code, Number)
 	--: returns(String)
-	local name = known.find_name(code)
+	local name = known.find_character_name(code)
 	return ("U+%04X"):format(code) .. (name and " " .. name or "")
 end
 
@@ -302,7 +302,7 @@ local function cell(self, place)
 			if new then self.changes:record_change("over " .. new) end
 		end
 		local is = { role = "button", name = words, press = function()
-			self.options.copy(utf8.char(code))
+			self.options.copy(utf8.encode_code_point(code))
 			self.options.show_message("Copied " .. ("U+%04X"):format(code) .. ".")
 		end, entered = function() set_over(place) end, on_pointer_leave = function() if self.over == place then set_over(nil) end end } --: is(is, controls.ControlProperties)
 		return { discriminator = "group", key = "cell", is_merged_with_inner_control = true, arrange = ON, is = is, children = children }

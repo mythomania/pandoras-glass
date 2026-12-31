@@ -1,536 +1,488 @@
--- The Unicode Bidirectional Algorithm (UAX #9, for the version in
--- bidi_data): paragraph level (P2, P3), explicit levels and directions
--- (X1-X10), weak types (W1-W7), paired brackets (N0), neutral types
--- (N1, N2), implicit levels (I1, I2), and per line the reset of trailing
--- whitespace (L1) and reordering (L2). Mirroring (L4) is left to the
--- shaper, which mirrors in right-to-left runs.
---
--- bidi.paragraph(cps, base) -> para
---   cps are the code points of one paragraph (a B character, such as
---   U+2029, may only come last: the caller splits paragraphs). base is
---   "ltr", "rtl" or nil for the first strong character's direction (P2,
---   P3). para.level is the paragraph level (0 or 1). Characters that rule X9 removes
---   (Bidi_Class BN and the embedding and override controls LRE, RLE, LRO,
---   RLO, PDF) take the level of the character before them, or the
---   paragraph level at the start, so every code point has a level and a
---   removed character sits with its neighbor in visual order.
--- bidi.resolve(classes, base, cps) -> para
---   The same from Bidi_Class numbers (bidi.classes) instead of code points;
---   cps, optional, enables bracket pairs (N0).
--- bidi.stretches(para, count) -> { { first, last, level }, ... }
---   The count code points of the paragraph as maximal runs of one level before L1, in logical order.
--- bidi.line_levels(para, first, last) -> levels
---   levels[i] for i in first..last (indices into cps): the levels of the
---   line holding cps[first..last] after rule L1.
--- bidi.runs(para, first, last) -> { { first, last, level }, ... }
---   That line as maximal runs of one level after L1, in visual order left
---   to right (L2). Each run's code points are in logical order inside it;
---   an odd level is a right-to-left run.
--- bidi.visual_order(para, first, last) -> { i, ... }
---   The indices first..last in visual order left to right.
--- bidi.class(cp) -> Bidi_Class number; bidi.classes maps names to numbers.
+-- The Unicode Bidirectional Algorithm (UAX #9), up to the order of the characters in a line (L2). The names in capital letters are the
+-- rules and Bidi_Class values of UAX #9. Mirroring (L4) is left to the shaper, which does it in right-to-left runs.
 local data = require("unicode.bidi_data")
-local brackets = require("unicode.brackets_data")
+local brackets = require("unicode.bidi_brackets_data")
+local utf8 = require("unicode.utf8")
 
--- levels: before L1. uniform: every level is that of the paragraph, and the lists are empty.
---: Para = { level = Number, levels = List(Number), classes = List(Number), uniform = Boolean }
+-- The base direction of a paragraph.
+--: BaseDirection = OneOf("ltr", "rtl")
+-- paragraph_level: 0 is left-to-right, 1 right-to-left (P2, P3).
+-- resolved_levels: The level of each code point before L1. Characters that X9 removes have the level of the character before them, or the
+--   paragraph level at the start, so that they stay beside their neighbor in visual order.
+-- bidi_classes: The number of the Bidi_Class of each code point.
+-- has_only_paragraph_level: Whether every code point has the paragraph level. Then both lists are empty.
+--: BidiParagraph = { paragraph_level = Number, resolved_levels = List(Number), bidi_classes = List(Number), has_only_paragraph_level = Boolean }
+-- Consecutive code points of one level, in logical order. If the level is odd, they are drawn from right to left.
+--: LevelRun = { first_code_point_index = Number, last_code_point_index = Number, embedding_level = Number }
+--: extends(LevelRun, utf8.CodePointRange)
 
--- An entry of the stack of X1-X8. after_pdi, after_pdf: the entry that a PDI
--- or a PDF goes back to, or nil where it has nothing to end.
---: Embedding = { level = Number, override = Optional(Number), after_pdi = Optional(Embedding), after_pdf = Optional(Embedding) }
+-- An entry of the directional status stack (X1-X8). status_after_pdi, status_after_pdf: The entry that a PDI or a PDF returns to, or nil if
+-- it has nothing to close.
+--: DirectionalStatus = { status_level = Number, override_class = Optional(Number), status_after_pdi = Optional(DirectionalStatus), status_after_pdf = Optional(DirectionalStatus) }
 
--- A level run (BD7) of the characters that X9 keeps: their indices and their
--- types after X1-X8, and the levels of the runs around it. If it ends with an
--- isolate initiator, pdi is the index of the matching PDI, if there is one.
---: Run = { first = Number, level = Number, before = Number, after = Number, at = List(Number), types = List(Number), ends_in_initiator = Boolean, pdi = Optional(Number) }
+-- A level run (BD7) of the characters that X9 doesn't remove.
+-- level_before, level_after: The levels of the adjacent runs.
+-- kept_indices, kept_classes: The index of each character, and its class after X1-X8.
+-- matching_pdi_index: If the run ends in an isolate initiator, the index of the matching PDI, or nil if there is none.
+--: UnresolvedLevelRun = { first_index = Number, run_level = Number, level_before = Number, level_after = Number, kept_indices = List(Number), kept_classes = List(Number), ends_in_initiator = Boolean, matching_pdi_index = Optional(Number) }
 
--- An open bracket: the closing one it needs, its position in the sequence and
--- its depth from 1.
---: Open = { close = Number, at = Number, depth = Number, outer = Optional(Open) }
+-- closing_bracket: The canonical form of the bracket that closes this one. sequence_index: Its index in the isolating run sequence.
+--: OpenBracket = { closing_bracket = Number, sequence_index = Number, stack_depth = Number, enclosing_bracket = Optional(OpenBracket) }
 
 local M = {}
 
 local floor = math.floor
 local starts, values = data.starts, data.values
-local nranges = #starts
+local range_count = #starts
 
-local C = {}
-for i, name in ipairs(data.classes) do C[name] = i end
-M.classes = C
+local CLASS = {}
+for index, name in ipairs(data.classes) do CLASS[name] = index end
+-- Bidi_Class numbers by the short names of the classes, as get_bidi_class returns them.
+M.bidi_class_numbers = CLASS
 
-local L, R, AL, EN, AN, ON = assert(C.L), assert(C.R), assert(C.AL), assert(C.EN), assert(C.AN), assert(C.ON)
-local ES, ET, CS, NSM, BN, B, S = C.ES, C.ET, C.CS, C.NSM, C.BN, C.B, C.S
-local LRE, LRO, RLE, RLO, PDF, LRI, RLI, FSI, PDI = C.LRE, C.LRO, C.RLE, C.RLO, C.PDF, C.LRI, C.RLI, C.FSI, C.PDI
+local L, R, AL, EN, AN, ON = assert(CLASS.L), assert(CLASS.R), assert(CLASS.AL), assert(CLASS.EN), assert(CLASS.AN), assert(CLASS.ON)
+local ES, ET, CS, NSM, BN, B, S = CLASS.ES, CLASS.ET, CLASS.CS, CLASS.NSM, CLASS.BN, CLASS.B, CLASS.S
+local LRE, LRO, RLE, RLO, PDF, LRI, RLI, FSI, PDI = CLASS.LRE, CLASS.LRO, CLASS.RLE, CLASS.RLO, CLASS.PDF, CLASS.LRI, CLASS.RLI, CLASS.FSI, CLASS.PDI
 
--- BD2: the deepest explicit embedding level.
+-- max_depth of BD2.
 local MAX_DEPTH = 125
--- BD16: the size of the bracket stack.
-local MAX_BRACKETS = 63
+-- The size of the bracket stack in BD16.
+local MAX_OPEN_BRACKETS = 63
 
-local function set(...)
-	local s = {}
-	for _, name in ipairs({ ... }) do s[assert(C[name], name)] = true end
-	return s
+local function class_set_from_names(...)
+	local class_set = {}
+	for _, name in ipairs({ ... }) do class_set[assert(CLASS[name], name)] = true end
+	return class_set
 end
 
-local REMOVED = set("BN", "LRE", "LRO", "RLE", "RLO", "PDF")
-local ISOLATE = set("LRI", "RLI", "FSI")
--- NI of the N rules.
-local NEUTRAL = set("B", "S", "WS", "ON", "LRI", "RLI", "FSI", "PDI")
--- L1: characters reset to the paragraph level when they end a line or
--- come before a segment or paragraph separator.
-local TRAILING = set("WS", "LRI", "RLI", "FSI", "PDI", "BN", "LRE", "LRO", "RLE", "RLO", "PDF")
--- Classes that can make a level other than the paragraph level when the
--- paragraph level is 0.
-local NOT_LTR = set("R", "AL", "AN", "LRE", "LRO", "RLE", "RLO", "LRI", "RLI", "FSI")
+local REMOVED_BY_X9 = class_set_from_names("BN", "LRE", "LRO", "RLE", "RLO", "PDF")
+local ISOLATE_INITIATORS = class_set_from_names("LRI", "RLI", "FSI")
+-- NI in N1 and N2.
+local NEUTRAL = class_set_from_names("B", "S", "WS", "ON", "LRI", "RLI", "FSI", "PDI")
+-- Characters that L1 resets to the paragraph level at the end of a line, or before a segment or paragraph separator.
+local RESET_AT_LINE_END = class_set_from_names("WS", "LRI", "RLI", "FSI", "PDI", "BN", "LRE", "LRO", "RLE", "RLO", "PDF")
+-- Without these classes, all characters of a left-to-right paragraph have level 0.
+local NEEDS_RESOLUTION = class_set_from_names("R", "AL", "AN", "LRE", "LRO", "RLE", "RLO", "LRI", "RLI", "FSI")
 
-local function lookup(cp)
-	local lo, hi = 1, nranges
-	while lo < hi do
-		local mid = floor((lo + hi + 1) / 2)
-		local start = starts[mid]
-		if start and start <= cp then lo = mid else hi = mid - 1 end
+local function find_bidi_class(code_point)
+	local low, high = 1, range_count
+	while low < high do
+		local middle = floor((low + high + 1) / 2)
+		local start = starts[middle]
+		if start and start <= code_point then low = middle else high = middle - 1 end
 	end
-	return values[lo] or L
+	return values[low] or L
 end
 
--- Memo of looked-up classes; filled up front for Latin-1.
-local cache = {}
-for cp = 0, 255 do cache[cp] = lookup(cp) end
+local class_cache = {}
+for code_point = 0, 255 do class_cache[code_point] = find_bidi_class(code_point) end
 
-function M.class(cp)
-	--: is(cp, Number)
+-- Returns the number of the Bidi_Class of a code point, see bidi_class_numbers.
+function M.get_bidi_class(code_point)
+	--: is(code_point, Number)
 	--: returns(Number)
-	local c = cache[cp]
-	if not c then
-		c = lookup(cp)
-		cache[cp] = c
+	local class = class_cache[code_point]
+	if not class then
+		class = find_bidi_class(code_point)
+		class_cache[code_point] = class
 	end
-	return c
+	return class
 end
 
--- For each isolate initiator in cls its matching PDI (BD9).
-local function match_isolates(cls)
-	local match, open = {}, {}
-	for i, c in ipairs(cls) do
-		if ISOLATE[c] then
-			open[#open + 1] = i
-		elseif c == PDI then
-			local initiator = table.remove(open)
-			if initiator then match[initiator] = i end
+-- Returns the index of the matching PDI by the index of each isolate initiator (BD9).
+local function match_isolates(classes)
+	local matching_pdi_indices, open_initiators = {}, {}
+	for index, class in ipairs(classes) do
+		if ISOLATE_INITIATORS[class] then
+			open_initiators[#open_initiators + 1] = index
+		elseif class == PDI then
+			local initiator = table.remove(open_initiators)
+			if initiator then matching_pdi_indices[initiator] = index end
 		end
 	end
-	return match
+	return matching_pdi_indices
 end
 
--- P2, P3: the level given by the first strong character outside isolates in
--- cls from index `from` to before `stop` (nil: to the end), or nil when there
--- is none.
-local function first_strong(cls, match, from, stop)
-	local i = from
-	local c = cls[i]
-	while c and i ~= stop do
-		if c == L then
+-- Returns the level that the first strong character outside of isolates decides (P2, P3), or nil if there is none.
+-- end_index: The search ends before this index. If nil, at the end of the paragraph.
+local function find_first_strong_level(classes, matching_pdi_indices, start_index, end_index)
+	local index = start_index
+	local class = classes[index]
+	while class and index ~= end_index do
+		if class == L then
 			return 0
-		elseif c == R or c == AL then
+		elseif class == R or class == AL then
 			return 1
-		elseif ISOLATE[c] then
-			local pdi = match[i]
-			if not pdi then return nil end
-			i = pdi
+		elseif ISOLATE_INITIATORS[class] then
+			local pdi_index = matching_pdi_indices[index]
+			if not pdi_index then return nil end
+			index = pdi_index
 		end
-		i = i + 1
-		c = cls[i]
+		index = index + 1
+		class = classes[index]
 	end
 	return nil
 end
 
--- The next deeper level in a direction.
-local function deeper(level, is_rtl)
+local function next_embedding_level(level, is_rtl)
 	return (level % 2 == 1) == is_rtl and level + 2 or level + 1
 end
 
--- X1-X10: the explicit levels into levels[], and the level runs.
-local function level_runs(cls, match, para_level, levels)
-	local top = { level = para_level, override = nil, after_pdi = nil, after_pdf = nil }
-	--: is(top, Embedding)
-	local overflow_isolate, overflow_embedding = 0, 0
+-- Applies X1-X10: writes the explicit levels to `levels`, and returns the level runs.
+local function resolve_explicit_levels(classes, matching_pdi_indices, paragraph_level, levels)
+	local current_status = { status_level = paragraph_level, override_class = nil, status_after_pdi = nil, status_after_pdf = nil }
+	--: is(current_status, DirectionalStatus)
+	local overflow_isolate_count, overflow_embedding_count = 0, 0
 	local runs, run = {}, nil
-	--: is(run, Optional(Run))
-	for i, c in ipairs(cls) do
-		-- The entry that decides the level and type of this character.
-		local own = top
-		if c == RLE or c == LRE or c == RLO or c == LRO then
-			local level = deeper(top.level, c == RLE or c == RLO)
-			if level <= MAX_DEPTH and overflow_isolate == 0 and overflow_embedding == 0 then
-				top = { level = level, override = c == RLO and R or c == LRO and L or nil, after_pdi = top.after_pdi,
-					after_pdf = top }
-			elseif overflow_isolate == 0 then
-				overflow_embedding = overflow_embedding + 1
+	--: is(run, Optional(UnresolvedLevelRun))
+	for index, class in ipairs(classes) do
+		-- The entry that decides the level and class of this character.
+		local character_status = current_status
+		if class == RLE or class == LRE or class == RLO or class == LRO then
+			local level = next_embedding_level(current_status.status_level, class == RLE or class == RLO)
+			if level <= MAX_DEPTH and overflow_isolate_count == 0 and overflow_embedding_count == 0 then
+				current_status = { status_level = level, override_class = class == RLO and R or class == LRO and L or nil, status_after_pdi = current_status.status_after_pdi,
+					status_after_pdf = current_status }
+			elseif overflow_isolate_count == 0 then
+				overflow_embedding_count = overflow_embedding_count + 1
 			end
-		elseif ISOLATE[c] then
-			local is_rtl = c == RLI or c == FSI and first_strong(cls, match, i + 1, match[i]) == 1
-			local level = deeper(top.level, is_rtl)
-			if level <= MAX_DEPTH and overflow_isolate == 0 and overflow_embedding == 0 then
-				top = { level = level, override = nil, after_pdi = top, after_pdf = nil }
+		elseif ISOLATE_INITIATORS[class] then
+			local is_rtl = class == RLI or class == FSI and find_first_strong_level(classes, matching_pdi_indices, index + 1, matching_pdi_indices[index]) == 1
+			local level = next_embedding_level(current_status.status_level, is_rtl)
+			if level <= MAX_DEPTH and overflow_isolate_count == 0 and overflow_embedding_count == 0 then
+				current_status = { status_level = level, override_class = nil, status_after_pdi = current_status, status_after_pdf = nil }
 			else
-				overflow_isolate = overflow_isolate + 1
+				overflow_isolate_count = overflow_isolate_count + 1
 			end
-		elseif c == PDI then
-			if overflow_isolate > 0 then
-				overflow_isolate = overflow_isolate - 1
-			elseif top.after_pdi then
-				overflow_embedding = 0
-				top = top.after_pdi
+		elseif class == PDI then
+			if overflow_isolate_count > 0 then
+				overflow_isolate_count = overflow_isolate_count - 1
+			elseif current_status.status_after_pdi then
+				overflow_embedding_count = 0
+				current_status = current_status.status_after_pdi
 			end
-			own = top
-		elseif c == PDF then
-			if overflow_isolate > 0 then
+			character_status = current_status
+		elseif class == PDF then
+			if overflow_isolate_count > 0 then
 				-- X7: nothing.
-			elseif overflow_embedding > 0 then
-				overflow_embedding = overflow_embedding - 1
-			elseif top.after_pdf then
-				top = top.after_pdf
+			elseif overflow_embedding_count > 0 then
+				overflow_embedding_count = overflow_embedding_count - 1
+			elseif current_status.status_after_pdf then
+				current_status = current_status.status_after_pdf
 			end
 		end
-		local level = c == B and para_level or own.level
-		levels[i] = level
-		if not REMOVED[c] then
-			if not run or run.level ~= level then
-				local before = run and run.level or para_level
-				if run then run.after = level end
-				local new = { first = i, level = level, before = before, after = para_level, at = {}, types = {},
-					ends_in_initiator = false, pdi = nil }
-				--: is(new, Run)
-				local place = #runs + 1
-				runs[place] = new
-				run = runs[place]
+		local level = class == B and paragraph_level or character_status.status_level
+		levels[index] = level
+		if not REMOVED_BY_X9[class] then
+			if not run or run.run_level ~= level then
+				local level_before = run and run.run_level or paragraph_level
+				if run then run.level_after = level end
+				local new_run = { first_index = index, run_level = level, level_before = level_before, level_after = paragraph_level, kept_indices = {}, kept_classes = {},
+					ends_in_initiator = false, matching_pdi_index = nil }
+				--: is(new_run, UnresolvedLevelRun)
+				local run_index = #runs + 1
+				runs[run_index] = new_run
+				run = runs[run_index]
 			end
-			run.at[#run.at + 1] = i
-			run.types[#run.types + 1] = c ~= B and own.override or c
-			run.ends_in_initiator = ISOLATE[c] == true
-			run.pdi = match[i]
+			run.kept_indices[#run.kept_indices + 1] = index
+			run.kept_classes[#run.kept_classes + 1] = class ~= B and character_status.override_class or class
+			run.ends_in_initiator = ISOLATE_INITIATORS[class] == true
+			run.matching_pdi_index = matching_pdi_indices[index]
 		end
 	end
 	return runs
 end
 
--- The direction a resolved type counts as in N0-N2: L, R (for R, EN, AN)
--- or nil.
-local function strong(c)
-	if c == L then return L end
-	if c == R or c == EN or c == AN then return R end
+-- Returns the direction as which N0-N2 treat a class: L or R (also for EN and AN), or nil if it has none.
+local function strong_direction(class)
+	if class == L then return L end
+	if class == R or class == EN or class == AN then return R end
 	return nil
 end
 
--- Sets ty[k] = x for the bracket at k and the characters after it whose
--- type before W1 was NSM (N0).
-local function set_bracket(ty, before_w1, k, x)
+-- Sets the class of a bracket, and of the characters after it that were NSM before W1 (N0).
+local function set_bracket_class(resolved_classes, kept_classes, sequence_index, class)
 	repeat
-		ty[k] = x
-		k = k + 1
-	until before_w1[k] ~= NSM
+		resolved_classes[sequence_index] = class
+		sequence_index = sequence_index + 1
+	until kept_classes[sequence_index] ~= NSM
 end
 
--- The bracket pairs (BD16) in order of their opening brackets.
-local function bracket_pairs(ty, at, cps)
-	local found = {}
-	local top = nil
-	--: is(top, Optional(Open))
-	for k, i in ipairs(at) do
-		local cp = ty[k] == ON and cps[i]
-		local close = cp and brackets.opening[cp]
-		local closed = cp and brackets.closing[cp]
-		if close then
-			local depth = top and top.depth + 1 or 1
-			if depth > MAX_BRACKETS then break end
-			top = { close = close, at = k, depth = depth, outer = top }
-		elseif closed then
-			local open = top
-			while open and open.close ~= closed do open = open.outer end
-			if open then
-				found[#found + 1] = { open = open.at, close = k }
-				top = open.outer
+-- Returns the bracket pairs (BD16) in the order of their opening brackets.
+local function find_bracket_pairs(resolved_classes, kept_indices, code_points)
+	local found_pairs = {}
+	local innermost_bracket = nil
+	--: is(innermost_bracket, Optional(OpenBracket))
+	for sequence_index, index in ipairs(kept_indices) do
+		local code_point = resolved_classes[sequence_index] == ON and code_points[index]
+		local needed_closing_bracket = code_point and brackets.opening[code_point]
+		local closing_bracket = code_point and brackets.closing[code_point]
+		if needed_closing_bracket then
+			local stack_depth = innermost_bracket and innermost_bracket.stack_depth + 1 or 1
+			if stack_depth > MAX_OPEN_BRACKETS then break end
+			innermost_bracket = { closing_bracket = needed_closing_bracket, sequence_index = sequence_index, stack_depth = stack_depth, enclosing_bracket = innermost_bracket }
+		elseif closing_bracket then
+			local bracket = innermost_bracket
+			while bracket and bracket.closing_bracket ~= closing_bracket do bracket = bracket.enclosing_bracket end
+			if bracket then
+				found_pairs[#found_pairs + 1] = { opening_index = bracket.sequence_index, closing_index = sequence_index }
+				innermost_bracket = bracket.enclosing_bracket
 			end
 		end
 	end
-	table.sort(found, function(a, b) return a.open < b.open end)
-	return found
+	table.sort(found_pairs, function(pair, other_pair) return pair.opening_index < other_pair.opening_index end)
+	return found_pairs
 end
 
--- N0 over a sequence with types ty[], embedding direction e.
-local function brackets_n0(ty, before_w1, at, cps, e, sos)
-	local opp = e == L and R or L
-	for _, pair in ipairs(bracket_pairs(ty, at, cps)) do
-		local found_e, found_opp = false, false
-		for k = pair.open + 1, pair.close - 1 do
-			local d = strong(ty[k])
-			if d == e then
-				found_e = true
+-- Applies N0 to an isolating run sequence.
+local function resolve_brackets(resolved_classes, kept_classes, kept_indices, code_points, embedding_direction, sos)
+	local opposite_direction = embedding_direction == L and R or L
+	for _, pair in ipairs(find_bracket_pairs(resolved_classes, kept_indices, code_points)) do
+		local contains_embedding_direction, contains_opposite_direction = false, false
+		for sequence_index = pair.opening_index + 1, pair.closing_index - 1 do
+			local direction = strong_direction(resolved_classes[sequence_index])
+			if direction == embedding_direction then
+				contains_embedding_direction = true
 				break
-			elseif d then
-				found_opp = true
+			elseif direction then
+				contains_opposite_direction = true
 			end
 		end
-		local x = nil
-		if found_e then
-			x = e
-		elseif found_opp then
-			local before = sos
-			for k = pair.open - 1, 1, -1 do
-				local d = strong(ty[k])
-				if d then
-					before = d
+		local class = nil
+		if contains_embedding_direction then
+			class = embedding_direction
+		elseif contains_opposite_direction then
+			local preceding_direction = sos
+			for sequence_index = pair.opening_index - 1, 1, -1 do
+				local direction = strong_direction(resolved_classes[sequence_index])
+				if direction then
+					preceding_direction = direction
 					break
 				end
 			end
-			x = before == opp and opp or e
+			class = preceding_direction == opposite_direction and opposite_direction or embedding_direction
 		end
-		if x then
-			set_bracket(ty, before_w1, pair.open, x)
-			set_bracket(ty, before_w1, pair.close, x)
+		if class then
+			set_bracket_class(resolved_classes, kept_classes, pair.opening_index, class)
+			set_bracket_class(resolved_classes, kept_classes, pair.closing_index, class)
 		end
 	end
 end
 
-local function fill(ty, from, to, x)
-	for k = from, to do ty[k] = x end
+local function set_classes(resolved_classes, start_index, end_index, class)
+	for sequence_index = start_index, end_index do resolved_classes[sequence_index] = class end
 end
 
--- W1-W7, N0-N2 and I1-I2 over one isolating run sequence: the characters at
--- the indices at[] of the paragraph with the types types[] after X1-X8, at
--- embedding level lvl. Sets their levels.
-local function resolve_sequence(levels, lvl, at, types, sos, eos, cps)
-	local ty = {}
-	local e = lvl % 2 == 0 and L or R
+-- Applies W1-W7, N0-N2 and I1-I2 to an isolating run sequence, and writes the levels of its characters to `levels`.
+local function resolve_sequence(levels, embedding_level, kept_indices, kept_classes, sos, eos, code_points)
+	local resolved_classes = {}
+	local embedding_direction = embedding_level % 2 == 0 and L or R
 	-- W1-W3
-	local previous, last = sos, sos
-	for k, c in ipairs(types) do
-		if c == NSM then c = (ISOLATE[previous] or previous == PDI) and ON or previous end
-		previous = c
-		if c == L or c == R or c == AL then
-			last = c
-			if c == AL then c = R end
-		elseif c == EN and last == AL then
-			c = AN
+	local previous_class, last_strong_class = sos, sos
+	for sequence_index, class in ipairs(kept_classes) do
+		if class == NSM then class = (ISOLATE_INITIATORS[previous_class] or previous_class == PDI) and ON or previous_class end
+		previous_class = class
+		if class == L or class == R or class == AL then
+			last_strong_class = class
+			if class == AL then class = R end
+		elseif class == EN and last_strong_class == AL then
+			class = AN
 		end
-		ty[k] = c
+		resolved_classes[sequence_index] = class
 	end
-	-- W4, and W5 for what comes after EN
-	for k, c in ipairs(ty) do
-		local before, after = ty[k - 1], ty[k + 1]
-		if c == ES and before == EN and after == EN then
-			ty[k] = EN
-		elseif c == CS and (before == EN or before == AN) and after == before then
-			ty[k] = before
+	-- W4, and W5 for ET after EN
+	for sequence_index, class in ipairs(resolved_classes) do
+		local class_before, class_after = resolved_classes[sequence_index - 1], resolved_classes[sequence_index + 1]
+		if class == ES and class_before == EN and class_after == EN then
+			resolved_classes[sequence_index] = EN
+		elseif class == CS and (class_before == EN or class_before == AN) and class_after == class_before then
+			resolved_classes[sequence_index] = class_before
 		end
 	end
-	for k, c in ipairs(ty) do
-		if c == ET and ty[k - 1] == EN then ty[k] = EN end
+	for sequence_index, class in ipairs(resolved_classes) do
+		if class == ET and resolved_classes[sequence_index - 1] == EN then resolved_classes[sequence_index] = EN end
 	end
-	-- W5 for what comes before EN
-	for k = #ty - 1, 1, -1 do
-		if ty[k] == ET and ty[k + 1] == EN then ty[k] = EN end
+	-- W5 for ET before EN
+	for sequence_index = #resolved_classes - 1, 1, -1 do
+		if resolved_classes[sequence_index] == ET and resolved_classes[sequence_index + 1] == EN then resolved_classes[sequence_index] = EN end
 	end
 	-- W6, W7
-	last = sos
-	for k, c in ipairs(ty) do
-		if c == ES or c == ET or c == CS then
-			ty[k] = ON
-		elseif c == L or c == R then
-			last = c
-		elseif c == EN and last == L then
-			ty[k] = L
+	last_strong_class = sos
+	for sequence_index, class in ipairs(resolved_classes) do
+		if class == ES or class == ET or class == CS then
+			resolved_classes[sequence_index] = ON
+		elseif class == L or class == R then
+			last_strong_class = class
+		elseif class == EN and last_strong_class == L then
+			resolved_classes[sequence_index] = L
 		end
 	end
-	brackets_n0(ty, types, at, cps, e, sos)
-	-- N1, N2: neutral is the first of the neutral characters before k.
-	local before, neutral = sos, nil
-	for k, c in ipairs(ty) do
-		if NEUTRAL[c] then
-			neutral = neutral or k
+	resolve_brackets(resolved_classes, kept_classes, kept_indices, code_points, embedding_direction, sos)
+	-- N1, N2
+	local preceding_direction, first_neutral_index = sos, nil
+	for sequence_index, class in ipairs(resolved_classes) do
+		if NEUTRAL[class] then
+			first_neutral_index = first_neutral_index or sequence_index
 		else
-			local d = c == L and L or R
-			if neutral then fill(ty, neutral, k - 1, before == d and d or e) end
-			before, neutral = d, nil
+			local direction = class == L and L or R
+			if first_neutral_index then set_classes(resolved_classes, first_neutral_index, sequence_index - 1, preceding_direction == direction and direction or embedding_direction) end
+			preceding_direction, first_neutral_index = direction, nil
 		end
 	end
-	if neutral then fill(ty, neutral, #ty, before == eos and eos or e) end
+	if first_neutral_index then set_classes(resolved_classes, first_neutral_index, #resolved_classes, preceding_direction == eos and eos or embedding_direction) end
 	-- I1, I2
-	for k, i in ipairs(at) do
-		local c = ty[k]
-		if lvl % 2 == 0 then
-			if c == R then
-				levels[i] = lvl + 1
-			elseif c == AN or c == EN then
-				levels[i] = lvl + 2
+	for sequence_index, index in ipairs(kept_indices) do
+		local class = resolved_classes[sequence_index]
+		if embedding_level % 2 == 0 then
+			if class == R then
+				levels[index] = embedding_level + 1
+			elseif class == AN or class == EN then
+				levels[index] = embedding_level + 2
 			end
-		elseif c == L or c == EN or c == AN then
-			levels[i] = lvl + 1
+		elseif class == L or class == EN or class == AN then
+			levels[index] = embedding_level + 1
 		end
 	end
 end
 
--- X10: resolves the isolating run sequences.
-local function sequences(runs, levels, para_level, cps)
-	--: is(runs, List(Run))
+-- Forms the isolating run sequences (X10) and resolves each.
+local function resolve_sequences(runs, levels, paragraph_level, code_points)
+	--: is(runs, List(UnresolvedLevelRun))
 	--: returns()
-	local run_at, is_continuation = {}, {}
-	for _, run in ipairs(runs) do run_at[run.first] = run end
+	local run_by_first_index, is_continuation = {}, {}
+	for _, run in ipairs(runs) do run_by_first_index[run.first_index] = run end
 	for _, run in ipairs(runs) do
 		if not is_continuation[run] then
-			local at, types, last = run.at, run.types, run
-			-- BD13: the run that begins with the matching PDI.
-			local following = run.pdi and run_at[run.pdi]
+			local kept_indices, kept_classes, last_run = run.kept_indices, run.kept_classes, run
+			-- BD13: continue with the run that begins with the matching PDI.
+			local following = run.matching_pdi_index and run_by_first_index[run.matching_pdi_index]
 			while following do
-				for _, i in ipairs(following.at) do at[#at + 1] = i end
-				for _, c in ipairs(following.types) do types[#types + 1] = c end
+				for _, index in ipairs(following.kept_indices) do kept_indices[#kept_indices + 1] = index end
+				for _, class in ipairs(following.kept_classes) do kept_classes[#kept_classes + 1] = class end
 				is_continuation[following] = true
-				last = following
-				following = following.pdi and run_at[following.pdi]
+				last_run = following
+				following = following.matching_pdi_index and run_by_first_index[following.matching_pdi_index]
 			end
-			local after = last.ends_in_initiator and para_level or last.after
-			local sos = math.max(run.level, run.before) % 2 == 0 and L or R
-			local eos = math.max(run.level, after) % 2 == 0 and L or R
-			resolve_sequence(levels, run.level, at, types, sos, eos, cps)
+			local level_after = last_run.ends_in_initiator and paragraph_level or last_run.level_after
+			local sos = math.max(run.run_level, run.level_before) % 2 == 0 and L or R
+			local eos = math.max(run.run_level, level_after) % 2 == 0 and L or R
+			resolve_sequence(levels, run.run_level, kept_indices, kept_classes, sos, eos, code_points)
 		end
 	end
 end
 
--- Without right-to-left, Arabic number and explicit classes every character of a left-to-right paragraph resolves to L at
--- level 0.
-local LEFT_TO_RIGHT = { level = 0, levels = {}, classes = {}, uniform = true }
---: is(LEFT_TO_RIGHT, Para)
+local LEFT_TO_RIGHT_PARAGRAPH = { paragraph_level = 0, resolved_levels = {}, bidi_classes = {}, has_only_paragraph_level = true }
+--: is(LEFT_TO_RIGHT_PARAGRAPH, BidiParagraph)
 
-function M.resolve(cls, base, cps)
-	--: is(cls, List(Number))
-	--: is(base, Optional(String))
-	--: is(cps, Optional(List(Number)))
-	--: returns(Para)
-	local is_ltr = base ~= "rtl"
-	for _, c in ipairs(cls) do
-		if NOT_LTR[c] then is_ltr = false end
-		if not is_ltr then break end
+-- Resolves the levels of one paragraph (P2-I2). Separate the paragraphs before: a character of class B, such as U+2029, must be the last.
+-- base_direction: If nil, the first strong character decides (P2, P3).
+function M.resolve_paragraph(code_points, base_direction)
+	--: is(code_points, List(Number)); is(base_direction, Optional(BaseDirection))
+	--: returns(BidiParagraph)
+	local is_left_to_right = base_direction ~= "rtl"
+	for _, code_point in ipairs(code_points) do
+		if NEEDS_RESOLUTION[M.get_bidi_class(code_point)] then is_left_to_right = false end
+		if not is_left_to_right then break end
 	end
-	if is_ltr then return LEFT_TO_RIGHT end
-	local match = match_isolates(cls)
-	local para_level = base == "rtl" and 1 or base ~= "ltr" and first_strong(cls, match, 1, nil) or 0
-	local levels = {}
-	sequences(level_runs(cls, match, para_level, levels), levels, para_level, cps or {})
-	for i, c in ipairs(cls) do
-		if REMOVED[c] then levels[i] = levels[i - 1] or para_level end
+	if is_left_to_right then return LEFT_TO_RIGHT_PARAGRAPH end
+	local classes, levels = {}, {}
+	for index, code_point in ipairs(code_points) do classes[index] = M.get_bidi_class(code_point) end
+	local matching_pdi_indices = match_isolates(classes)
+	local paragraph_level = base_direction == "rtl" and 1 or base_direction ~= "ltr" and find_first_strong_level(classes, matching_pdi_indices, 1, nil) or 0
+	resolve_sequences(resolve_explicit_levels(classes, matching_pdi_indices, paragraph_level, levels), levels, paragraph_level, code_points)
+	for index, class in ipairs(classes) do
+		if REMOVED_BY_X9[class] then levels[index] = levels[index - 1] or paragraph_level end
 	end
-	local para = { level = para_level, levels = levels, classes = cls, uniform = false }
-	--: is(para, Para)
-	return para
+	local paragraph = { paragraph_level = paragraph_level, resolved_levels = levels, bidi_classes = classes, has_only_paragraph_level = false }
+	--: is(paragraph, BidiParagraph)
+	return paragraph
 end
 
-function M.paragraph(cps, base)
-	--: is(cps, List(Number))
-	--: returns(Para)
-	local is_ltr = base ~= "rtl"
-	for _, cp in ipairs(cps) do
-		if NOT_LTR[M.class(cp)] then is_ltr = false end
-		if not is_ltr then break end
+-- Returns the maximal runs of one level before L1, in logical order. code_point_count: The length of the paragraph.
+function M.list_level_runs(paragraph, code_point_count)
+	--: is(paragraph, BidiParagraph); is(code_point_count, Number)
+	--: returns(List(LevelRun))
+	if paragraph.has_only_paragraph_level then
+		return code_point_count > 0 and { { first_code_point_index = 1, last_code_point_index = code_point_count, embedding_level = paragraph.paragraph_level } } or {}
 	end
-	if is_ltr then return LEFT_TO_RIGHT end
-	local cls = {}
-	for i, cp in ipairs(cps) do cls[i] = M.class(cp) end
-	return M.resolve(cls, base, cps)
-end
-
-function M.get_level_runs(para, count)
-	--: is(para, Para)
-	if para.uniform then return count > 0 and { { first = 1, last = count, level = para.level } } or {} end
-	local out, current = {}, nil
-	for i, level in ipairs(para.levels) do
-		if current and current.level == level then
-			current.last = i
+	local runs, current_run = {}, nil
+	--: is(runs, List(LevelRun)); is(current_run, Optional(LevelRun))
+	for index, level in ipairs(paragraph.resolved_levels) do
+		if current_run and current_run.embedding_level == level then
+			current_run.last_code_point_index = index
 		else
-			local place = #out + 1
-			out[place] = { first = i, last = i, level = level }
-			current = out[place]
+			local run_index = #runs + 1
+			runs[run_index] = { first_code_point_index = index, last_code_point_index = index, embedding_level = level }
+			current_run = runs[run_index]
 		end
 	end
-	return out
+	return runs
 end
 
-local function reverse(list, from, to)
-	while from < to do
-		list[from], list[to] = list[to], list[from]
-		from, to = from + 1, to - 1
+local function reverse(runs, start_index, end_index)
+	--: is(runs, List(LevelRun)); is(start_index, Number); is(end_index, Number)
+	--: returns()
+	while start_index < end_index do
+		runs[start_index], runs[end_index] = runs[end_index], runs[start_index]
+		start_index, end_index = start_index + 1, end_index - 1
 	end
 end
 
--- The runs of one level after L1, in logical order.
-local function logical_runs(para, first, last)
-	--: is(para, Para)
-	if para.uniform and first <= last then return { { first = first, last = last, level = para.level } } end
+-- Returns the maximal runs of one level after L1, in logical order.
+local function list_logical_runs_of_line(paragraph, first_index, last_index)
+	--: is(paragraph, BidiParagraph); is(first_index, Number); is(last_index, Number)
+	--: returns(List(LevelRun))
+	if paragraph.has_only_paragraph_level and first_index <= last_index then
+		return { { first_code_point_index = first_index, last_code_point_index = last_index, embedding_level = paragraph.paragraph_level } }
+	end
 	local runs, run = {}, nil
-	local reset = true
-	for i = last, first, -1 do
-		local c, level = para.classes[i], para.levels[i]
-		if not c or not level then error("bidi: no code point " .. i) end
-		if c == S or c == B then
-			reset = true
-		elseif not TRAILING[c] then
-			reset = false
+	--: is(runs, List(LevelRun)); is(run, Optional(LevelRun))
+	local is_reset = true
+	for index = last_index, first_index, -1 do
+		local class, level = paragraph.bidi_classes[index], paragraph.resolved_levels[index]
+		if not class or not level then error("bidi: no code point " .. index) end
+		if class == S or class == B then
+			is_reset = true
+		elseif not RESET_AT_LINE_END[class] then
+			is_reset = false
 		end
-		if reset then level = para.level end
-		if run and run.level == level then
-			run.first = i
+		if is_reset then level = paragraph.paragraph_level end
+		if run and run.embedding_level == level then
+			run.first_code_point_index = index
 		else
-			local place = #runs + 1
-			runs[place] = { first = i, last = i, level = level }
-			run = runs[place]
+			local run_index = #runs + 1
+			runs[run_index] = { first_code_point_index = index, last_code_point_index = index, embedding_level = level }
+			run = runs[run_index]
 		end
 	end
 	reverse(runs, 1, #runs)
 	return runs
 end
 
-function M.line_levels(para, first, last)
-	local out = {}
-	for _, run in ipairs(logical_runs(para, first, last)) do
-		for i = run.first, run.last do out[i] = run.level end
-	end
-	return out
-end
-
-function M.get_visual_runs(para, first, last)
-	local runs = logical_runs(para, first, last)
-	local highest, lowest_odd = 0, math.huge
+-- Returns the runs of one level of a line, from left to right (L1, L2). first_index, last_index: The first and last code point of the line.
+function M.list_visual_runs_of_line(paragraph, first_index, last_index)
+	--: is(paragraph, BidiParagraph); is(first_index, Number); is(last_index, Number)
+	--: returns(List(LevelRun))
+	local runs = list_logical_runs_of_line(paragraph, first_index, last_index)
+	local highest_level, lowest_odd_level = 0, math.huge
 	for _, run in ipairs(runs) do
-		highest = math.max(highest, run.level)
-		if run.level % 2 == 1 then lowest_odd = math.min(lowest_odd, run.level) end
+		highest_level = math.max(highest_level, run.embedding_level)
+		if run.embedding_level % 2 == 1 then lowest_odd_level = math.min(lowest_odd_level, run.embedding_level) end
 	end
-	-- L2: from the highest level down to the lowest odd level, reverse
-	-- every maximal sequence of runs at that level or higher.
-	for level = highest, lowest_odd, -1 do
-		local from = nil
-		for k, run in ipairs(runs) do
-			if run.level >= level then
-				from = from or k
-			elseif from then
-				reverse(runs, from, k - 1)
-				from = nil
+	-- L2: from the highest level down to the lowest odd level, reverse every maximal sequence of runs of that level or higher.
+	for level = highest_level, lowest_odd_level, -1 do
+		local start_index = nil
+		for run_index, run in ipairs(runs) do
+			if run.embedding_level >= level then
+				start_index = start_index or run_index
+			elseif start_index then
+				reverse(runs, start_index, run_index - 1)
+				start_index = nil
 			end
 		end
-		if from then reverse(runs, from, #runs) end
+		if start_index then reverse(runs, start_index, #runs) end
 	end
 	return runs
-end
-
-function M.visual_order(para, first, last)
-	local out = {}
-	for _, run in ipairs(M.get_visual_runs(para, first, last)) do
-		if run.level % 2 == 1 then
-			for i = run.last, run.first, -1 do out[#out + 1] = i end
-		else
-			for i = run.first, run.last do out[#out + 1] = i end
-		end
-	end
-	return out
 end
 
 return M

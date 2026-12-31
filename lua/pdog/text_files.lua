@@ -1,6 +1,6 @@
 -- Reads and writes text files. Web pages use page/pdog/text_files.js instead, because strings there don't consist of bytes.
 --
---   text_files.recognized(bytes, language, most) -> the id of the encoding (unicode.encodings), and whether it's a guess; or nil if it isn't a text. bytes: the first `most` bytes, or the whole file if nil. language: as in encodings.guessed
+--   text_files.recognized(bytes, language, most) -> the id of the encoding (unicode.encodings), and whether it's a guess; or nil if it isn't a text. bytes: the first `most` bytes, or the whole file if nil. language: as in encodings.guess_encoding
 --   text_files.encodings: all encodings. text_files.label(id) -> its name
 --   text_files.decoded(bytes, id) -> the content in UTF-8, with its byte order mark and line endings, and a Written, which is needed for encoding it again
 --   text_files.encoded(content, written) -> bytes; or nil, the character that can't be encoded, and its line. Only nil if the result couldn't be decoded to the same content
@@ -39,8 +39,8 @@ local byte, min = string.byte, math.min
 --: Wrong = { letter = String, line = Number }
 
 M.encodings = encodings.encoding_list
-M.label = encodings.label
-M.unwritten = encodings.new
+M.label = encodings.get_encoding_label
+M.unwritten = encodings.create_encoding_info
 
 local MARK = "\239\187\191"
 
@@ -84,11 +84,11 @@ function M.recognized(bytes, language, most)
 	local marked = encodings.detect_byte_order_mark(bytes)
 	local begins = is_whole and bytes or marked and marked ~= "utf-8" and bytes:sub(1, #bytes - #bytes % 2) or bytes:gsub("[\192-\255][\128-\191]*$", "")
 	if is_text(begins) then return "utf-8", false end
-	if marked then return is_text((encodings.decoded(begins, marked))) and marked or nil, false end
+	if marked then return is_text((encodings.decode_reversibly(begins, marked))) and marked or nil, false end
 	local has_zeros = begins:find("%z") ~= nil
 	if not has_zeros and begins:find("[\1-\8\14-\26\28-\31]") then return nil, false end
 	-- Below 0x30 there is always a character of its own, so none is cut off there.
-	local id = encodings.guessed(is_whole and bytes or has_zeros and begins or bytes:match("^(.*[%z\1-\47])[\48-\255]*$") or bytes, language)
+	local id = encodings.guess_encoding(is_whole and bytes or has_zeros and begins or bytes:match("^(.*[%z\1-\47])[\48-\255]*$") or bytes, language)
 	if has_zeros and id ~= "utf-16le" and id ~= "utf-16be" then return nil, false end
 	return id, id ~= "utf-8"
 end
@@ -96,21 +96,21 @@ end
 function M.decoded(bytes, id)
 	--: is(bytes, String); is(id, String)
 	--: returns(String, Written)
-	if id == "utf-8" and (is_text(bytes) or json.is_utf8(bytes)) then return bytes, encodings.new(id) end
-	return encodings.decoded(bytes, id)
+	if id == "utf-8" and (is_text(bytes) or json.is_utf8(bytes)) then return bytes, encodings.create_encoding_info(id) end
+	return encodings.decode_reversibly(bytes, id)
 end
 
 function M.encoded(content, written)
 	--: is(content, String); is(written, Written)
 	--: returns(Optional(String), Optional(String), Optional(Number))
-	if written.id == "utf-8" and written.broken == 0 then return content, nil, nil end
-	local bytes, letter = encodings.encoded(content, written)
+	if written.encoding_id == "utf-8" and written.invalid_code_unit_count == 0 then return content, nil, nil end
+	local bytes, letter = encodings.encode_text(content, written)
 	if not bytes then
 		local _, before = content:sub(1, (content:find(letter or "", 1, true) or 1) - 1):gsub("\n", "")
 		return nil, letter, before + 1
 	end
 	-- What was typed next to bytes that mean nothing can mean something together with them.
-	return (encodings.is_exact(content, written.id) or encodings.decoded(bytes, written.id) == content) and bytes or nil, nil, nil
+	return (encodings.is_certainly_reversible(content, written.encoding_id) or encodings.decode_reversibly(bytes, written.encoding_id) == content) and bytes or nil, nil, nil
 end
 
 -- From a place where no character is cut off.
@@ -187,7 +187,7 @@ end
 function M.reader(o)
 	--: is(o, ToRead)
 	--: returns(Reader)
-	local id, is_guess, decoder, next_id = o.id, o.is_guess, nil, "" --: is(decoder, Optional(encodings.Decoder))
+	local id, is_guess, decoder, next_id = o.id, o.is_guess, nil, "" --: is(decoder, Optional(encodings.EncodedTextDecoder))
 	local rest, held, mark, ends, content, sample = "", "", nil, nil, pieces.from_text(""), nil
 	--: is(mark, Optional(String)); is(ends, Optional(String)); is(sample, Optional(String))
 	-- text: decoded, and whole characters.
@@ -224,7 +224,7 @@ function M.reader(o)
 		local now, is_only_guess = M.recognized(bytes, o.language, not is_last and #bytes or nil)
 		if not now then return false end
 		id, is_guess = now, is_only_guess
-		if now ~= "utf-8" or is_only_guess then decoder = encodings.decoder(now) end
+		if now ~= "utf-8" or is_only_guess then decoder = encodings.create_decoder(now) end
 		return true
 	end
 	local is_first = true
@@ -237,7 +237,7 @@ function M.reader(o)
 			if (not id or is_guess) and not begin(bytes, is_last) then return "none" end
 			-- Nothing better is known by now than what the person has seen so far.
 			if is_guess and o.id then id = o.id end
-			if id and (is_guess or id ~= "utf-8") then decoder = encodings.decoder(id) end
+			if id and (is_guess or id ~= "utf-8") then decoder = encodings.create_decoder(id) end
 		end
 		if not sample or not sample:find("[\128-\255]") then sample = M.sample(bytes) end
 		local own = decoder
@@ -247,7 +247,7 @@ function M.reader(o)
 		if is_text(bytes) then return take(bytes, is_last) and "more" or "none" end
 		if o.id then
 			-- Somebody has said that it's UTF-8, so what isn't stays as it is.
-			own = encodings.decoder("utf-8")
+			own = encodings.create_decoder("utf-8")
 			decoder = own
 			return take(own.decode_chunk(bytes, is_last), is_last) and "more" or "none"
 		end
@@ -258,7 +258,7 @@ function M.reader(o)
 	end
 	return { add = add, next_id = function() return next_id end, finish = function()
 		local own = decoder
-		return { content = content, form = { mark = mark or "", ends = ends or "\n" }, written = own and own.encoding_info or encodings.new("utf-8"), id = id or "utf-8", is_guess = is_guess, sample = sample or "" }
+		return { content = content, form = { mark = mark or "", ends = ends or "\n" }, written = own and own.encoding_info or encodings.create_encoding_info("utf-8"), id = id or "utf-8", is_guess = is_guess, sample = sample or "" }
 	end }
 end
 
@@ -279,7 +279,7 @@ function M.writer(content, form, written)
 		end
 		local text = pieces.get_text_range(content, at, to)
 		local before = lines
-		if written.id ~= "utf-8" then lines = lines + count(text, "\n") end
+		if written.encoding_id ~= "utf-8" then lines = lines + count(text, "\n") end
 		at = to
 		local bytes, letter, line = M.encoded(M.write(text, { mark = is_first and form.mark or "", ends = form.ends }), written)
 		is_first = false

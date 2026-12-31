@@ -61,7 +61,7 @@ local STILL = "Large model: shown as an image."
 local function is_model(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	local folded = texts.fold(name)
+	local folded = texts.lowercase_ascii(name)
 	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil or folded:find("%.vrm$") ~= nil
 end
 

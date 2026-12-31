@@ -99,7 +99,7 @@ end
 function T.code_points()
 	local utf8 = require("unicode.utf8")
 	local text = ("a é\n日本語 👩‍👧x"):rep(9000)
-	local _, starts = utf8.decode(text)
+	local _, starts = utf8.decode_lossy(text)
 	local from, to = assert(starts[5001]), assert(starts[5003])
 	local all = pieces.replaced(pieces.from_text(text), from, to, "")
 	all = pieces.replaced(all, from, from, text:sub(from + 1, to))

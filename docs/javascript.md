@@ -58,7 +58,7 @@ If that isn't enough, the compiler emits code that is correct for every value, o
 ### Text
 
 Lua strings are bytes, JavaScript strings are UTF-16, so lengths and positions differ, and no type shows it. Code that runs in the page therefore can't use positions or lengths: `#text`, `:sub`, `:byte`, `:lower`, `<` and the position returned by `:find` are refused.
-Use `unicode/text_operations` instead (`starts`, `fold`, `repeats`, `first`, `size`). `table.sort` on texts uses `compare`, which sorts by code point like Lua.
+Use `unicode/text_operations` instead (`starts_with`, `lowercase_ascii`, `is_repetition_of`, `first_code_points`, `utf8_byte_count`). `table.sort` on texts uses `compare`, which sorts by code point like Lua.
 
 ### Differences that aren't detected
 

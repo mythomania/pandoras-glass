@@ -28,7 +28,7 @@ function Ahead:add(text, time)
 	--: is(text, String)
 	--: is(time, Number)
 	--: returns(String, Boolean)
-	local before, letters = self:going(time) and self.typed or "", texts.fold(text)
+	local before, letters = self:going(time) and self.typed or "", texts.lowercase_ascii(text)
 	local typed = before .. letters
 	self.typed, self.at = typed, time
 	if before == "" then return typed, true end

@@ -1081,7 +1081,7 @@ function M.new(o)
 		local found, at = searchable(o.page()), o.ui_state:state().focused_path
 		local one = found[1]
 		for _, el in ipairs(found) do
-			for path, name in pairs(named) do if name == el.document and at and texts.starts(at, path .. "/") then one = el end end
+			for path, name in pairs(named) do if name == el.document and at and texts.starts_with(at, path .. "/") then one = el end end
 			if el.searched == search.searched then one = el break end
 		end
 		if not one or mode ~= "find" and not one.searched.editing then return false end

@@ -28,7 +28,7 @@ local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local looks = require("terminals.looks")
 local memories = require("bind.memory")
-local folding = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
 local rows = require("terminals.cell_rows")
@@ -452,7 +452,7 @@ end
 local function hits_in(self, first, last)
 	--: is(self, Part); is(first, Number); is(last, Number)
 	--: returns(List(Hit))
-	local wanted, found, index = folding(self.finding or ""), {}, first
+	local wanted, found, index = search_folding.fold_for_search(self.finding or ""), {}, first
 	--: is(found, List(Hit))
 	if wanted == "" then return found end
 	while index <= last do
@@ -465,7 +465,7 @@ local function hits_in(self, first, last)
 			local function add(text, from, to)
 				--: is(text, String); is(from, Number); is(to, Number)
 				--: returns()
-				local folded = folding(text)
+				local folded = search_folding.fold_for_search(text)
 				if folded == "" then return end
 				parts[#parts + 1], begins[#begins + 1], cells[#cells + 1] = folded, size + 1, { row = own, from = from, last_row = own, to = to }
 				size = size + #folded

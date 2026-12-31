@@ -19,7 +19,8 @@ local harfbuzz = require("text.harfbuzz")
 local lang = require("text.language")
 local presentation = require("unicode.presentation_data")
 local memory = require("bind.memory")
-local script = require("unicode.script")
+local script = require("unicode.scripts")
+local utf8 = require("unicode.utf8")
 
 local huge = math.huge
 
@@ -158,6 +159,7 @@ end
 --: Ranked = { strong = Ranks, weak = Ranks }
 
 --: Stretch = { first_code_point_index = Number, last_code_point_index = Number, face = Face }
+--: extends(Stretch, utf8.CodePointRange)
 
 local FontList = {}
 FontList.__index = FontList
@@ -475,7 +477,7 @@ function FontList:reason(cp, face, language)
 		end
 	end
 	if self.last and face.file == self.last.file then return { font_source = "program", n = 0, rules = {} } end
-	local rules, kind, wanted = {}, presentation_of(cp), script.get_script(cp) --: is(rules, List(String))
+	local rules, kind, wanted = {}, presentation_of(cp), script.get_script_tag(cp) --: is(rules, List(String))
 	local cluster = { needs = { cp }, color = kind % 2 == EMOJI_PRESENTATION or nil, script = wanted } --: is(cluster, Cluster)
 	local rec = best_system(self, cluster, { cp }, {}, 2, languages(self, language), function(rule) rules[#rules + 1] = rule end)
 	if not rec or rec.file ~= face.file or rec.index ~= face.index then rules = {} end

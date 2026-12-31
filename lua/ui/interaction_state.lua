@@ -22,7 +22,7 @@ local function lies_in(name, outer)
 	--: is(name, String)
 	--: is(outer, String)
 	--: returns(Boolean)
-	return name == outer or texts.starts(name, outer .. "/")
+	return name == outer or texts.starts_with(name, outer .. "/")
 end
 
 function M.new()

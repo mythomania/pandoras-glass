@@ -44,7 +44,7 @@ return function(o)
 		local face, reason = found.face, found.fonts:reason(found.code_point, found.face, found.language)
 		local file = o.shown(face.file) .. (face.index > 0 and "#" .. face.index + 1 or "")
 		local name = o.name_of(face)
-		local about = ("%s  U+%04X\n%s\n%s"):format(utf8.char(found.code_point), found.code_point, why(reason), file)
+		local about = ("%s  U+%04X\n%s\n%s"):format(utf8.encode_code_point(found.code_point), found.code_point, why(reason), file)
 		o.confirm({ question = name, description = about, yes = "Copy", no = "Close", run = function() inside.copy_text("clipboard", name .. "\n" .. about) end })
 	end }
 end

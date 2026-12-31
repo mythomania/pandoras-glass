@@ -356,7 +356,7 @@ local function find_color(colors, code_point_index)
 		local middle = floor((first + last) / 2)
 		local colored_range = colors[middle]
 		if not colored_range then return nil end
-		if code_point_index < colored_range.first_code_point_index then last = middle - 1 elseif code_point_index > colored_range.last_code_point_index then first = middle + 1 else return colored_range.color end
+		if code_point_index < colored_range.first_code_point_offset then last = middle - 1 elseif code_point_index > colored_range.last_code_point_offset then first = middle + 1 else return colored_range.color end
 	end
 	return nil
 end

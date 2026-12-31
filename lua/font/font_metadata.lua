@@ -6,7 +6,7 @@ local entries = require("image.metadata.entries")
 local faces = require("font.font_face")
 local features_of = require("font.opentype_features")
 local json = require("web.json")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local readings = require("font.font_reader")
 
 local M = {}
@@ -14,7 +14,7 @@ local M = {}
 --: local Json = json.Json
 --: local Entry = entries.MetadataEntry
 --: ReadFontMetadata = Function({ String, Function({ Optional(List(Entry)), Optional(String) }, {}) }, {})
---: Options = { reader = readings.FontReader, path_from_address = Function({ String }, { Optional(String) }), names = Function({}, { names.Names }) }
+--: Options = { reader = readings.FontReader, path_from_address = Function({ String }, { Optional(String) }), names = Function({}, { names.CharacterNames }) }
 
 -- Objects with the same fields, which are shown as a table.
 local function rows(name, all)
@@ -31,7 +31,7 @@ local function number(name, value)
 end
 
 function M.sections(face, all_names, known)
-	--: is(face, faces.Face); is(all_names, List(String)); is(known, names.Names)
+	--: is(face, faces.Face); is(all_names, List(String)); is(known, names.CharacterNames)
 	--: returns(List(Entry))
 	local called, measures, axes, styles, features, blocks = {}, { number("Glyphs", face.glyphs), number("Characters", face.characters), number("Units per em", face.units), number("Ascender", face.ascender), number("Descender", face.descender) }, {}, {}, {}, {}
 	--: is(called, List(Entry)); is(measures, List(Entry)); is(axes, List(List(Entry))); is(styles, List(List(Entry))); is(features, List(List(Entry))); is(blocks, List(List(Entry)))

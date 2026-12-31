@@ -19,7 +19,7 @@ local pictures = require("image.image_reader")
 local png_encoders = require("draw.png_encoder")
 local sources = require("video.video_source")
 local tiles_of = require("image.tiles")
-local names = require("unicode.names")
+local names = require("unicode.character_names")
 local note_files = require("pdog.note_files")
 local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
@@ -43,7 +43,7 @@ local written_of = require("image.encoded_image_cache")
 
 --: Options = {
 --:   sys = abilities.Computer,
---:   character_names = Function({}, { names.Names }),
+--:   character_names = Function({}, { names.CharacterNames }),
 --:   log = Function({ String }, {}),
 --:   state = String,
 --:   source = String,

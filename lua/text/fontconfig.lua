@@ -26,7 +26,7 @@ local function referred(ref)
 		code = tonumber(ref:sub(2))
 	end
 	if not code then return ENTITIES[ref] end
-	return code > 0 and code <= 0x10FFFF and utf8.char(code) or nil
+	return code > 0 and code <= 0x10FFFF and utf8.encode_code_point(code) or nil
 end
 
 local function decode(s)

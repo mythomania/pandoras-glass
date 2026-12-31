@@ -38,7 +38,7 @@ local PIXELS_PER_POINT = 4 / 3
 local function is_pdf(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	return texts.fold(name):find("%.pdf$") ~= nil
+	return texts.lowercase_ascii(name):find("%.pdf$") ~= nil
 end
 
 function M.new(opener)
