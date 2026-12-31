@@ -110,7 +110,7 @@ return function(options)
 		--: is(store_manager, Optional(object_store.StoreManager))
 		local function process_pending_work()
 			local open = store_manager
-			local delay_ms = open and not is_closed and open.work(WORK_SLICE_MS)
+			local delay_ms = open and not is_closed and open.process_pending_work(WORK_SLICE_MS)
 			if delay_ms then options.schedule(process_pending_work, options.now_ms() + delay_ms) end
 		end
 		local function schedule_processing() if not is_closed then options.schedule(process_pending_work, options.now_ms()) end end
@@ -122,7 +122,7 @@ return function(options)
 		local store_worker, worker_error = start_worker(path, function()
 			local open = store_manager
 			if open and not is_closed then
-				open.notice()
+				open.detect_external_changes()
 				schedule_processing()
 			end
 		end)

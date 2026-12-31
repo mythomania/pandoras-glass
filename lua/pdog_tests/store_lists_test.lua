@@ -15,7 +15,7 @@ function T.a_list_stays_right_while_things_change()
 		local songs = {}
 		store.change({ "begin" }, function()
 			for i = 1, 200 do
-				songs[i] = store.named("song/" .. i)
+				songs[i] = store.get_named_object("song/" .. i)
 				songs[i].set("kind", "song") songs[i].set("title", ("Song %03d"):format(i)) songs[i].set("seconds", 1000 - i)
 			end
 		end)
@@ -67,7 +67,7 @@ function T.a_list_grows_only_at_its_end()
 				local index, is_there = list.index_of(songs[60].id)
 				eq(index, nil) eq(is_there, false) eq(list.index_of("nothing"), nil)
 			end
-			keeper.work(0)
+			keeper.process_pending_work(0)
 		end
 		eq(list.index_of(songs[60].id), 60) eq(list.index_of("nothing"), 1)
 		assert(growing > 5)
@@ -82,7 +82,7 @@ function T.what_changes_its_kind_while_a_list_of_all_is_made_is_in_it_once()
 			store.change({ "kinds" }, function() for i = 2, 60, 2 do songs[i].set("kind", "other") end end)
 			local list, moved = store.find_objects({}), 0
 			while not list.is_complete() do
-				keeper.work(0)
+				keeper.process_pending_work(0)
 				local song = songs[list.count() + ahead]
 				if song and not list.is_complete() then
 					moved = moved + 1
@@ -100,7 +100,7 @@ end
 function T.a_list_that_a_long_change_asks_stays_as_it_is_for_others()
 	with_songs(function(store, keeper)
 		local list = store.find_objects({ object_type = "song" })
-		while not list.is_complete() do keeper.work(0) end
+		while not list.is_complete() do keeper.process_pending_work(0) end
 		local before = titles(store, list)
 		standing_still(function()
 			local first = store.find_object(list.key_at(1))
@@ -110,11 +110,11 @@ function T.a_list_that_a_long_change_asks_stays_as_it_is_for_others()
 				for i = 1, 10 do store.create_object().set("title", "Other " .. i) end
 			end), false)
 			for _ = 1, 8 do
-				keeper.work(0)
+				keeper.process_pending_work(0)
 				eq(list.is_complete(), true) eq(titles(store, list), before)
 			end
-			while keeper.waiting() > 0 do keeper.work(0) end
-			while not list.is_complete() do keeper.work(0) end
+			while keeper.get_pending_change_count() > 0 do keeper.process_pending_work(0) end
+			while not list.is_complete() do keeper.process_pending_work(0) end
 			eq(list.count(), 59)
 		end)
 	end)
@@ -125,12 +125,12 @@ function T.what_changes_while_a_list_is_made_is_in_it_once()
 	for reached = 1, 20 do
 		with_songs(function(store, keeper, songs)
 			local list = store.find_objects({ object_type = "song" })
-			for _ = 1, reached do keeper.work(0) end
+			for _ = 1, reached do keeper.process_pending_work(0) end
 			list.count()
 			store.change({ "x" }, function() songs[1].set("title", "Song 99") songs[59].set("title", "Song 00") end)
 			while not list.is_complete() do
 				titles(store, list)
-				keeper.work(0)
+				keeper.process_pending_work(0)
 			end
 			local all, count = titles(store, list)
 			eq(count, 60) eq(all:sub(1, 15), "Song 00,Song 02") eq(all:sub(-15), "Song 60,Song 99")
@@ -147,9 +147,9 @@ function T.very_many_changes_while_a_list_is_made_leave_nothing_twice()
 			eq(list.count(), 60)
 			-- So many that it's made anew, and the old one stays until then.
 			store.change({ "x" }, function() for i = 1, 10 do songs[i].set("size", 1) end end)
-			for _ = 1, reached do titles(store, list) keeper.work(0) end
+			for _ = 1, reached do titles(store, list) keeper.process_pending_work(0) end
 			store.change({ "x" }, function() for i = 1, 10 do songs[i].set("title", "Song 9" .. i % 10) songs[60 - i].set("title", "Song 0" .. i % 10) end end)
-			while not list.is_complete() do titles(store, list) keeper.work(0) end
+			while not list.is_complete() do titles(store, list) keeper.process_pending_work(0) end
 			local all, count = titles(store, list)
 			eq(count, 60) eq(all:sub(1, 15), "Song 00,Song 01") eq(all:sub(-15), "Song 98,Song 99")
 		end)
@@ -161,7 +161,7 @@ function T.the_past_is_right_whatever_changes_while_it_is_looked_up()
 		with_songs(function(store, keeper, songs)
 			store.change({ "x" }, function() for i = 1, 60, 5 do songs[i].set("title", "Other " .. i) end end)
 			local list = store.at(1).find_objects({ object_type = "song" })
-			for _ = 1, reached do list.count() keeper.work(0) end
+			for _ = 1, reached do list.count() keeper.process_pending_work(0) end
 			store.change({ "x" }, function() for i = 2, 60, 3 do songs[i].set("title", "A " .. i) end end)
 			finish(keeper)
 			eq(list.is_complete(), true) eq(list.count(), 60)
@@ -175,7 +175,7 @@ function T.what_changes_while_things_are_sorted_is_sorted_as_well()
 		with_songs(function(store, keeper, songs)
 			local list = store.find_objects({ object_type = "song", order = "size" })
 			eq(list.key_at(1), songs[1].id, "by title until then") eq(list.is_complete(), false)
-			for _ = 1, reached do keeper.work(0) end
+			for _ = 1, reached do keeper.process_pending_work(0) end
 			-- From behind the place that sorting has reached to before it, by its title.
 			store.change({ "x" }, function() songs[60].set("title", "A") songs[1].set("title", "Z") songs[30].set("size", 0) end)
 			finish(keeper)
@@ -195,12 +195,12 @@ function T.a_new_kind_leaves_lists_sorted()
 			eq(all.is_complete(), true) eq(all.key_at(1), songs[60].id)
 			local some = store.find_objects({ order = "size", conditions = text_has("song") })
 			some.count()
-			for _ = 1, reached do keeper.work(0) end
+			for _ = 1, reached do keeper.process_pending_work(0) end
 			local new = store.create_object()
 			store.change({ "x" }, function() new.set("kind", "other") new.set("title", "A song") new.set("size", 70) end)
 			-- 40 is the size of the last one, 99 that of the first.
 			eq(all.is_complete(), true) eq(all.key_at(1), songs[60].id) eq(all.index_of(new.id), 32)
-			while not some.is_complete() do keeper.work(0) end
+			while not some.is_complete() do keeper.process_pending_work(0) end
 			eq(some.count(), 61) eq(some.key_at(1), songs[60].id) eq(some.index_of(new.id), 32) eq(some.key_at(61), songs[1].id)
 		end)
 	end
@@ -234,17 +234,17 @@ end
 function T.a_list_of_the_past_is_sorted_though_things_changed_meanwhile()
 	with_file(function(path)
 		local keeper, other = open(path), open(path)
-		local store = keeper.person
+		local store = keeper.user_store
 		local first, second = store.create_object(), store.create_object()
 		store.change({ "make" }, function()
 			first.set("title", "a") first.set("size", 2) second.set("title", "b") second.set("size", 1)
 		end)
-		local list = store.at(store.moment(math.huge)).find_objects({ order = "size" })
+		local list = store.at(store.find_last_change_until(math.huge)).find_objects({ order = "size" })
 		eq(list.count(), 2) eq(list.is_complete(), false)
-		other.notice()
+		other.detect_external_changes()
 		finish(other)
-		other.person.change({ "more" }, function() other.person.create_object().set("title", "c") end)
-		keeper.notice()
+		other.user_store.change({ "more" }, function() other.user_store.create_object().set("title", "c") end)
+		keeper.detect_external_changes()
 		list.count()
 		finish(keeper)
 		eq(list.is_complete(), true) eq(words(list_of(list)), words({ second.id, first.id }))
@@ -260,7 +260,7 @@ function T.many_of_a_new_kind_are_sorted_before_a_list_is_done()
 			all.count()
 			finish(keeper)
 			all.count() some.count()
-			for _ = 1, reached do keeper.work(0) end
+			for _ = 1, reached do keeper.process_pending_work(0) end
 			store.change({ "x" }, function()
 				for i = 1, 6 do
 					local new = store.create_object()
@@ -268,7 +268,7 @@ function T.many_of_a_new_kind_are_sorted_before_a_list_is_done()
 				end
 			end)
 			for _, list in ipairs({ some, all, some }) do
-				while not list.is_complete() do keeper.work(0) end
+				while not list.is_complete() do keeper.process_pending_work(0) end
 				eq(list.count(), 66)
 				for i = 1, 6 do eq(store.find_object(list.key_at(i)).number("size"), i) end
 				eq(list.key_at(7), songs[60].id) eq(list.key_at(66), songs[1].id)
@@ -288,12 +288,12 @@ function T.a_search_is_sorted_though_the_list_it_begins_with_is_not()
 			store.change({ "x" }, function() for i = 1, 6 do songs[i].set("size", i) end end)
 			local some = store.find_objects({ order = "size", conditions = text_has("song") })
 			some.count()
-			for _ = 1, reached do keeper.work(0) end
+			for _ = 1, reached do keeper.process_pending_work(0) end
 			store.change({ "x" }, function()
 				local new = store.create_object()
 				new.set("kind", "other") new.set("title", "Song") new.set("size", 0)
 			end)
-			while not some.is_complete() do keeper.work(0) end
+			while not some.is_complete() do keeper.process_pending_work(0) end
 			local last = -1
 			eq(some.count(), 61)
 			for i = 1, 61 do
@@ -362,7 +362,7 @@ end
 function T.a_smaller_store_looks_for_words_only_in_itself()
 	with_store(function(store, keeper)
 		local page, _, mark, diary = manga(keeper)
-		local ocr = keeper.for_program(OCR, page)
+		local ocr = keeper.create_program_store(OCR, page)
 		finish(keeper)
 		local StoreDatabase = require("object_store.store_database").StoreDatabase
 		local PropertyIndex = getmetatable(require("search.property_index").create_property_index({}))
@@ -395,7 +395,7 @@ function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
 			end
 			local keeper, second = assert(stores.open(given)), open(path)
 			local other = assert(require("object_store.sqlite_database").open_database(support.sqlite, path))
-			local store, last = keeper.person, nil
+			local store, last = keeper.user_store, nil
 			store.change({ "x" }, function()
 				for i = 1, 5 do last = store.create_object() last.set("kind", "song") last.set("title", "Song " .. i) last.set("size", -i) end
 			end)
@@ -403,14 +403,14 @@ function T.a_list_is_sorted_though_another_process_wrote_when_it_was_asked_for()
 			local list = store.find_objects({ object_type = "song", order = "size" })
 			other:run_transaction(function()
 				eq(list.count(), 5)
-				for _ = 1, 3 do eq(keeper.work(1), 20) end
+				for _ = 1, 3 do eq(keeper.process_pending_work(1), 20) end
 				eq(list.is_complete(), false)
 			end)
 			for _ = 1, 20 do
-				keeper.work(1)
+				keeper.process_pending_work(1)
 				finish(second)
 			end
-			eq(list.is_complete(), true) eq(list.key_at(1), last.id) eq(keeper.work(1), nil)
+			eq(list.is_complete(), true) eq(list.key_at(1), last.id) eq(keeper.process_pending_work(1), nil)
 			-- And if who should sort is gone before it did.
 			local again = store.find_objects({ object_type = "song", order = "title 2" })
 			store.change({ "x" }, function() last.set("title 2", "a") end)

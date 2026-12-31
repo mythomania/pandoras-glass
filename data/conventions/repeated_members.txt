@@ -2157,7 +2157,7 @@ lua/browser_client/unsaved_changes.lua Kept: out texts
 lua/browser_client/unsaved_changes.lua Options: storage share log
 lua/browser_client/unsaved_changes.lua Unsaved: keep drop move find
 lua/browser_client/upload.lua Running: from state
-lua/browser_client/upload.lua Options: browser bytes reach doing now_ms
+lua/browser_client/upload.lua Options: browser bytes reach now_ms
 lua/browser_client/upload.lua Uploading: stop
 lua/browser_client/viewers.lua Options: browser parts side buffers reach file_of seen blank can_change has_models view_of types now_ms log sound
 lua/input/compose.lua Source: root read
@@ -3421,7 +3421,7 @@ lua/repositories/repository_implementation.lua OpenMerge: conflicts
 lua/repositories/repository_implementation.lua Branches: list add switch remove merge
 lua/repositories/repository_implementation.lua Merges: open settle finish give_up
 lua/repositories/repository_implementation.lua Sources: list add remove get send
-lua/repositories/repository_implementation.lua Program: log unsaved files content check restore save save_parts has_lines lines take_in undo names branches sources
+lua/repositories/repository_implementation.lua Program: log unsaved files content check restore save save_parts has_lines lines undo names branches sources
 lua/repositories/repository_implementation.lua Options: folder is_seen_by_others runner
 lua/repositories/pijul.lua Options: tools program place folder identity environment
 lua/repositories/pijul.lua Entry: discriminator content
@@ -4131,32 +4131,32 @@ lua/object_store/sqlite_database.lua SqliteValue: discriminator bytes
 lua/object_store/sqlite_database.lua ColumnValue: discriminator digits
 lua/object_store/text_sorted_keys.lua TextFilter: is_stale
 lua/object_store/store.lua Author: program version
-lua/object_store/store.lua Word: thing field after
-lua/object_store/store.lua Scope: kept shared author root at
-lua/object_store/store.lua Given: scope id
-lua/object_store/store.lua Meant: thing field after
-lua/object_store/store.lua Issued: things words contents
+lua/object_store/store.lua DescriptionPart: thing field after
+lua/object_store/store.lua AccessScope: kept shared author root at
+lua/object_store/store.lua IssuedObject: scope id
+lua/object_store/store.lua IssuedDescriptionPart: thing field after
+lua/object_store/store.lua IssuedRecords: things words contents
 lua/object_store/store.lua Content: hash size read
-lua/object_store/store.lua Named: hash size
-lua/object_store/store.lua Coming: write finish cancel
-lua/object_store/store.lua Look: id text number flag content link links list_child_objects is_deleted
-lua/object_store/store.lua Said: value link content author
-lua/object_store/store.lua Was: value link content author change time says ended
-lua/object_store/store.lua Entry: change time author says
-lua/object_store/store.lua Left: id field why
-lua/object_store/store.lua Back: changed left change
-lua/object_store/store.lua Doing: change says step
-lua/object_store/store.lua Doings: says step
-lua/object_store/store.lua StoredObject: id text number flag link links content list_child_objects is_deleted said look set delete restore before after change doing was at log put_back
+lua/object_store/store.lua ContentReference: hash size
+lua/object_store/store.lua IncomingContent: write finish cancel
+lua/object_store/store.lua ObjectSnapshot: id text number flag content link links list_child_objects is_deleted
+lua/object_store/store.lua FieldStatement: value link content author
+lua/object_store/store.lua PastValue: value link content author change time says ended
+lua/object_store/store.lua ChangeEntry: change time author says
+lua/object_store/store.lua UnrevertedField: id field why
+lua/object_store/store.lua UndoResult: changed left change
+lua/object_store/store.lua UndoHistory: change says step
+lua/object_store/store.lua CombinedUndoHistory: says step
+lua/object_store/store.lua StoredObject: id text number flag link links content list_child_objects is_deleted set delete restore change get_undo_history at log
 lua/object_store/store.lua Query: links conditions order
-lua/object_store/store.lua Then: find_object find_objects
-lua/object_store/store.lua Store: receive find_object named change doing find_objects within log at put_back
-lua/object_store/store.lua StoreManager: person notice work take_in path_of erase waiting settle close
+lua/object_store/store.lua PastStore: find_object find_objects
+lua/object_store/store.lua Store: find_object change get_undo_history find_objects log at
+lua/object_store/store.lua StoreManager: sync close
 lua/object_store/store.lua StoreOptions: library memory path random_bytes now_unix_seconds now_ms log schedule_processing
 lua/object_store/store.lua StoreWorker: sync is_running close
-lua/object_store/store.lua Waiting: run ended
-lua/object_store/store.lua Shared: kept now_ms lists queue later tidy log contents take
-lua/object_store/store.lua There: value when wanted
+lua/object_store/store.lua QueuedChange: run ended
+lua/object_store/store.lua SharedState: kept now_ms lists queue later tidy log contents take
+lua/object_store/store.lua UndoTarget: value when wanted
 lua/object_store/store.lua -: step done
 lua/times/days.lua Day: year month day
 lua/times/recurrence.lua RecurrenceWeekday: weekday nth

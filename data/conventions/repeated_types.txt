@@ -98,7 +98,7 @@ lua/data/description.lua: Description Value Look
 lua/data/format_names.lua: Name
 lua/data/completion.lua: Options Known
 lua/data/ini.lua: Options
-lua/data/json.lua: Options Span Group Reader Some Window Meant
+lua/data/json.lua: Options Span Group Reader Some Window
 lua/data/language.lua: Entry Listed Edit New Value Place Mistake Before Language
 lua/data/languages.lua: Format
 lua/data/records.lua: Options Step Replaced Change
@@ -372,7 +372,7 @@ lua/pdog/web_access.lua: Entry Access Options
 lua/pdog/web_loading.lua: Options
 lua/pdog/web_page.lua: Notebooks Beginning Options
 lua/pdog/web_rules.lua: Rule Settings Kind
-lua/pdog/web_scopes.lua: Scope Done
+lua/pdog/web_scopes.lua: Done
 lua/pdog/window_history.lua: Options Stamp
 lua/pdog/window_states.lua: Rect Member State Options States
 lua/pdog/display_text.lua: Options Words
@@ -854,7 +854,7 @@ lua/text/piece_tree.lua: Measured Base
 lua/text/source_edits.lua: Edit Piece
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
 lua/object_store/fragment_selectors.lua: Area
-lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Waiting Shared There
+lua/object_store/store.lua: Author Plain Content Store
 lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed

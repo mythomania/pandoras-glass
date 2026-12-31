@@ -523,7 +523,7 @@ return function(outside, start)
 	local keeper = clipboard.keeper
 	local properties_made = nil --: is(properties_made, Optional(set_properties_of.SetProperties))
 	if keeper then
-		local places = require("pdog.address_references").in_store(require("search.stored_editable_properties")({ store = keeper.person, event_loop = tools_ }), kept.keeping, function(keys)
+		local places = require("pdog.address_references").in_store(require("search.stored_editable_properties")({ store = keeper.user_store, event_loop = tools_ }), kept.keeping, function(keys)
 			kept.on_disk.hold(keys)
 			kept.on_disk.sweep()
 		end)
@@ -532,14 +532,14 @@ return function(outside, start)
 		end
 		-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
 		local own_properties = require("pdog.startup.bookmarks")({ files = sys.files, random_bytes = sys.random_bytes, open_database = sys.open_database, cache = sys.find_app_folder_path("cache"), home = home, config = sys.getenv("XDG_CONFIG_HOME"), tools = tools_,
-			kept = places, store = keeper.person, path_of = on_disk.path_from_address,
+			kept = places, store = keeper.user_store, path_of = on_disk.path_from_address,
 			properties = set_properties_of.new({ kept = places, path_of = on_disk.path_from_address, at_of = function(path) return on_disk.entry_address_from_path(reach, path) end, folder = disk.get_folder,
-				kinds = require("search.stored_property_types")({ store = keeper.person }), find = things.find, where = where_is, today = function() return (days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.now_unix_seconds()))) end }) })
+				kinds = require("search.stored_property_types")({ store = keeper.user_store }), find = things.find, where = where_is, today = function() return (days.date_and_time_from_clock(zones.clock_from_unix_seconds(zone, sys.now_unix_seconds()))) end }) })
 		properties_made = own_properties
 		own_properties.follow(function(keys) if searches_early then searches_early.changed(keys) end end)
 	end
 	local set_properties = properties_made
-	local saved_searches = keeper and saved_searches_of.new({ store = keeper.person, tools = tools_, look = function(words, add, ended, reads, only) return app().search(words, add, ended, reads, only) end,
+	local saved_searches = keeper and saved_searches_of.new({ store = keeper.user_store, tools = tools_, look = function(words, add, ended, reads, only) return app().search(words, add, ended, reads, only) end,
 		in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_from_address, folder = disk.get_folder, roots = function() return app().searched_folders() end,
 		begin = function(at, listing) begins[at] = function(side) return require("pdog.search_rows_codec").Listing(side).write(listing, at) end end }) or nil
 	searches_early = saved_searches or nil

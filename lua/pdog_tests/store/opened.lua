@@ -39,7 +39,7 @@ local function open(path) return assert(stores.open(options(path))) end
 -- Until nothing is left to do.
 local function finish(keeper)
 	local times = 0
-	while keeper.work(5) do
+	while keeper.process_pending_work(5) do
 		times = times + 1
 		assert(times < 1e5, "it never ends")
 	end
@@ -57,7 +57,7 @@ end
 local function with_store(f)
 	with_file(function(path)
 		local keeper = open(path)
-		f(keeper.person, keeper, path)
+		f(keeper.user_store, keeper, path)
 		keeper.close()
 	end)
 end
@@ -81,7 +81,7 @@ local OCR = { program = "ocr", version = "1.2 model 4f" }
 
 -- A page with a mark by the person, and what this links to; and something that nobody else should see.
 local function manga(keeper)
-	local store = keeper.person
+	local store = keeper.user_store
 	local page, sword, mark, diary = store.create_object(), store.create_object(), store.create_object(), store.create_object()
 	store.change({ "begin" }, function()
 		page.set("kind", "page") page.set("title", "Chapter 3") page.set("number", 7)

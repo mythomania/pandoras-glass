@@ -29,8 +29,8 @@ local function new(o)
 	--: is(o, Options)
 	--: returns(shelves.Shelf)
 	local keeper = o.store_manager
-	local person = keeper.person
-	local state, total = person.named("clipboard"), 0
+	local person = keeper.user_store
+	local state, total = person.get_named_object("clipboard"), 0
 	--: is(total, Number)
 
 	local function change(says, make, told)
@@ -93,7 +93,7 @@ local function new(o)
 			local one = formats[i]
 			if not one then return told(out, nil) end
 			if #one.bytes <= MOST_VALUE and json.is_utf8(one.bytes) then return go_on(i + 1) end
-			local coming, why = person.receive()
+			local coming, why = person.create_incoming_content()
 			if not coming then return told(nil, why) end
 			local is_written, trouble = coming.write(one.bytes)
 			if not is_written then
@@ -140,7 +140,7 @@ local function new(o)
 			told(why)
 		end
 		--: is(ended, stores.CompletionCallback)
-		if keeper.erase(things, { says }, ended) then ended(nil) end
+		if keeper.erase_objects(things, { says }, ended) then ended(nil) end
 	end
 	-- All of both kinds, in the order of that field.
 	local function everything(order, told)
@@ -157,7 +157,7 @@ local function new(o)
 	local shelf = { bytes = function() return total end, keep = function(given, told)
 		store_contents(given.formats, function(contents, why)
 			if not contents then return told(nil, why) end
-			local thing = person.named("copy\0" .. given.key)
+			local thing = person.get_named_object("copy\0" .. given.key)
 			local function write(name)
 				--: is(name, String)
 				--: returns()

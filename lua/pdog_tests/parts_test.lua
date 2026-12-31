@@ -34,7 +34,7 @@ end
 
 local function finish(keeper)
 	local times = 0
-	while keeper.work(5) do
+	while keeper.process_pending_work(5) do
 		times = times + 1
 		assert(times < 1e5, "it never ends")
 	end
@@ -43,7 +43,7 @@ end
 local function with_store(f)
 	local directory = support.directory()
 	local keeper = open(directory.path)
-	local ok, why = xpcall(function() f(keeper.person, keeper, directory.path) end, support.traceback)
+	local ok, why = xpcall(function() f(keeper.user_store, keeper, directory.path) end, support.traceback)
 	keeper.close()
 	directory.remove()
 	if not ok then error(why, 0) end
@@ -55,7 +55,7 @@ local function refused(what, f, ...)
 end
 
 local function bring(keeper, store, bytes)
-	local incoming, got, trouble = assert(store.receive()), nil, nil
+	local incoming, got, trouble = assert(store.create_incoming_content()), nil, nil
 	for at = 1, #bytes, 100000 do assert(incoming.write(bytes:sub(at, at + 99999))) end
 	incoming.finish(function(content, why) got, trouble = content, why end)
 	assert(not got, "never at once")
@@ -116,18 +116,18 @@ function T.a_picture_comes_back_byte_for_byte()
 	local directory = support.directory()
 	do
 		local keeper = open(directory.path)
-		local page, more = manga(keeper.person, keeper)
+		local page, more = manga(keeper.user_store, keeper)
 		eq(more.picture.size, #PICTURE)
 		eq(whole(page.content("image")) == PICTURE, true)
-		eq(files.read_file(keeper.path_of(page.content("image"))) == PICTURE, true)
-		eq(page.content("title"), nil) eq(page.text("image"), nil) eq(page.said("image")[1].content.hash, more.picture.hash)
+		eq(files.read_file(keeper.get_content_path(page.content("image"))) == PICTURE, true)
+		eq(page.content("title"), nil) eq(page.text("image"), nil) eq(page.list_field_statements("image")[1].content.hash, more.picture.hash)
 		eq(page.content("image").read(#PICTURE - 3, 100), PICTURE:sub(-3)) eq(page.content("image").read(#PICTURE + 5, 100), "")
 		local hash = more.picture.hash
 		keeper.close()
 		keeper = open(directory.path)
-		local again = assert(keeper.person.find_object(page.id))
+		local again = assert(keeper.user_store.find_object(page.id))
 		eq(again.content("image").hash, hash) eq(whole(again.content("image")) == PICTURE, true)
-		eq(whole(again.look().content("image")) == PICTURE, true)
+		eq(whole(again.create_snapshot().content("image")) == PICTURE, true)
 		keeper.close()
 	end
 	directory.remove()
@@ -137,17 +137,17 @@ function T.a_file_is_taken_in_and_the_same_bytes_are_there_once()
 	with_store(function(store, keeper, directory)
 		assert(files.replace_file(directory .. "/scan.png", PICTURE))
 		local got = {}
-		for i = 1, 2 do keeper.take_in(directory .. "/scan.png", function(content) got[i] = content end) end
-		eq(keeper.taking(), 2)
+		for i = 1, 2 do keeper.import_file(directory .. "/scan.png", function(content) got[i] = content end) end
+		eq(keeper.get_pending_import_count(), 2)
 		finish(keeper)
-		eq(keeper.taking(), 0) eq(got[1].hash, got[2].hash) eq(#files.list(directory .. "/things-contents"), 1)
+		eq(keeper.get_pending_import_count(), 0) eq(got[1].hash, got[2].hash) eq(#files.list(directory .. "/things-contents"), 1)
 		eq(files.read_file(directory .. "/scan.png") == PICTURE, true)
 		local empty = assert(bring(keeper, store, ""))
 		eq(empty.size, 0) eq(empty.read(0, 10), "")
 		eq(empty.hash, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
 		local why = nil
 		for _, path in ipairs({ directory .. "/none", directory }) do
-			keeper.take_in(path, function(content, reason) assert(not content) why = reason end)
+			keeper.import_file(path, function(content, reason) assert(not content) why = reason end)
 			finish(keeper)
 			assert(why, "nothing is said")
 		end
@@ -156,7 +156,7 @@ end
 
 function T.a_dropped_or_failed_content_leaves_nothing()
 	with_store(function(store, _, directory)
-		local incoming = assert(store.receive())
+		local incoming = assert(store.create_incoming_content())
 		assert(incoming.write("half"))
 		incoming.cancel()
 		eq(#files.list(directory .. "/things-contents"), 0) eq(incoming.write("more"), nil)
@@ -185,7 +185,7 @@ function T.a_dropped_or_failed_content_leaves_nothing()
 		end end
 		local keeper = open(directory.path, full)
 		is_full = true
-		local incoming, got, why = assert(keeper.person.receive()), nil, nil
+		local incoming, got, why = assert(keeper.user_store.create_incoming_content()), nil, nil
 		incoming.write("some bytes")
 		incoming.finish(function(content, reason) got, why = content, reason end)
 		finish(keeper)
@@ -202,7 +202,7 @@ function T.a_content_has_to_be_handed_out_by_this_store()
 		local own = more.picture
 		local copy = { hash = own.hash, size = own.size, read = own.read }
 		refused("no content of this store", store.change, { "x" }, function() page.set_content("image", copy) end)
-		refused("no content of this store", keeper.path_of, copy)
+		refused("no content of this store", keeper.get_content_path, copy)
 		-- Changing the record changes nothing of what it stands for.
 		own.hash = ("0"):rep(64)
 		store.change({ "x" }, function() more.other.set_content("image", own) end)
@@ -214,7 +214,7 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 	with_store(function(store, keeper, directory)
 		local page = manga(store, keeper)
 		local unused = assert(bring(keeper, store, "nobody wants this"))
-		local begun = assert(store.receive())
+		local begun = assert(store.create_incoming_content())
 		begun.write("the program ends here")
 		assert(files.replace_file(directory .. "/things-contents/notes.txt", "not ours"))
 		store.change({ "x" }, function() page.set_content("image", nil) end)
@@ -229,7 +229,7 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 		end
 		eq(sweep(0.5), 4) eq(sweep(2), 2)
 		tables:close()
-		eq(whole(page.was("image")[2].content()) == PICTURE, true)
+		eq(whole(page.list_past_values("image")[2].content()) == PICTURE, true)
 		refused("no longer exists", store.change, { "x" }, function() page.set_content("image", unused) end)
 	end)
 end
@@ -239,12 +239,12 @@ function T.a_store_of_version_2_is_taken_over()
 	local directory = support.directory()
 	directory.write("things", support.read(support.root .. "/data/tests/store/of_version_2"))
 	local keeper = open(directory.path)
-	eq(keeper.person.named("one").text("title"), "Of before")
-	local content = assert(bring(keeper, keeper.person, "bytes"))
-	keeper.person.change({ "x" }, function() keeper.person.named("one").set_content("image", content) end)
+	eq(keeper.user_store.get_named_object("one").text("title"), "Of before")
+	local content = assert(bring(keeper, keeper.user_store, "bytes"))
+	keeper.user_store.change({ "x" }, function() keeper.user_store.get_named_object("one").set_content("image", content) end)
 	keeper.close()
 	keeper = open(directory.path)
-	eq(whole(keeper.person.named("one").content("image")), "bytes")
+	eq(whole(keeper.user_store.get_named_object("one").content("image")), "bytes")
 	keeper.close()
 	directory.remove()
 end
@@ -258,7 +258,7 @@ function T.another_scan_is_noticed()
 		local better = assert(bring(keeper, store, PICTURE .. "better"))
 		store.change({ "x" }, function() page.set_content("image", better) end)
 		assert(more.face.content("on").hash ~= page.content("image").hash)
-		assert(store.doing("x").step(false) == nil or true)
+		assert(store.get_undo_history("x").step(false) == nil or true)
 	end)
 end
 
@@ -267,7 +267,7 @@ function T.a_program_with_a_page_reaches_only_the_page()
 		local page, more = manga(store, keeper)
 		local secret = assert(bring(keeper, store, "a secret picture"))
 		store.change({ "x" }, function() more.diary.set_content("image", secret) end)
-		local program = keeper.for_program(OCR, page)
+		local program = keeper.create_program_store(OCR, page)
 		local own = assert(program.find_object(page.id))
 		eq(whole(own.content("image")) == PICTURE, true) eq(#own.list_child_objects(), 2)
 		for _, thing in ipairs({ more.diary, more.other, more.sword }) do eq(program.find_object(thing.id), nil) end
@@ -306,13 +306,13 @@ function T.a_list_of_the_past_finds_parts_that_are_moved_meanwhile()
 					page.set("kind", "page") other.set("kind", "page") line.set_link("of", page) line.set("text", "red")
 				end)
 				finish(keeper)
-				local then_ = store.moment(math.huge)
+				local then_ = store.find_last_change_until(math.huge)
 				-- So that the page is looked at anew.
 				store.change({ "x" }, function() page.set("title", "Page") end)
 				tick = 20
 				local list = store.at(then_).find_objects({ object_type = "page", with_parts = true, conditions = text_has("red") })
 				list.count()
-				for _ = 1, moment do keeper.work(0.01) end
+				for _ = 1, moment do keeper.process_pending_work(0.01) end
 				store.change({ "x" }, function() line.set_link("of", other) end)
 				list.count()
 				tick = 0.1
@@ -402,8 +402,8 @@ function T.random_parts_are_found_as_by_looking_at_all()
 	local step = 0
 	local ok, why = pcall(with_store, function(store, keeper)
 		local things, entries, lists, WORDS = {}, {}, {}, { "red", "blue", "a very long word that is longer than what the index finds, blue" }
-		for i = 1, 3 do entries[i] = store.named("entry " .. i) end
-		for i = 1, 14 do things[i] = store.named("thing " .. i) end
+		for i = 1, 3 do entries[i] = store.get_named_object("entry " .. i) end
+		for i = 1, 14 do things[i] = store.get_named_object("thing " .. i) end
 		store.change({ "x" }, function() for _, one in ipairs(entries) do one.set("title", "e") end end)
 		-- By what looks say alone.
 		local function expected(look_of, query, root)
@@ -424,7 +424,7 @@ function T.random_parts_are_found_as_by_looking_at_all()
 			local list = {}
 			for _, thing in ipairs(things) do
 				local look = look_of(thing)
-				if look and not look.is_deleted() and look.text("kind") == query.object_type and (not root or thing.id == root.id or keeper.for_program(OCR, root).find_object(thing.id)) then
+				if look and not look.is_deleted() and look.text("kind") == query.object_type and (not root or thing.id == root.id or keeper.create_program_store(OCR, root).find_object(thing.id)) then
 					local fits = not query.conditions or any(look, query.conditions[1].text, nil, 0)
 					for _, link in ipairs(query.links and query.links.shows or {}) do fits = fits and any(look, nil, link, 0) end
 					if fits then list[#list + 1] = thing end
@@ -468,18 +468,18 @@ function T.random_parts_are_found_as_by_looking_at_all()
 				assert(wanted, "the expected list couldn't be made")
 				eq(got, wanted, "in the middle of a change")
 			end
-			if random_of(3) == 1 then keeper.work(random_of(3)) end
+			if random_of(3) == 1 then keeper.process_pending_work(random_of(3)) end
 			if #lists > 8 then table.remove(lists, 1) end
 			local asked, kind = query(), random_of(5)
 			local now = function(thing) return thing end
 			if kind == 1 then
 				-- Mostly of a moment ago: then what a thing is on has changed more often than the thing itself.
-				local last = store.moment(math.huge)
+				local last = store.find_last_change_until(math.huge)
 				local change = random_of(random_of(3) > 1 and math.max(last - 3, 0) or 0, last)
 				lists[#lists + 1] = { list = store.at(change).find_objects(asked), query = asked, look_of = function(thing) return thing.at(change) end }
 			elseif kind == 2 then
 				local root = things[random_of(#things)]
-				lists[#lists + 1] = { list = keeper.for_program(OCR, root).find_objects(asked), query = asked, look_of = now, root = root }
+				lists[#lists + 1] = { list = keeper.create_program_store(OCR, root).find_objects(asked), query = asked, look_of = now, root = root }
 			else
 				lists[#lists + 1] = { list = store.find_objects(asked), query = asked, look_of = now }
 			end

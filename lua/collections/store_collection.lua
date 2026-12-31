@@ -97,7 +97,7 @@ return function(options)
 		--: returns()
 		if this_property.name == TAG then
 			if this_property.discriminator ~= "text" then return end
-			local tag = store.named(options.tag_kind .. " " .. this_property.text)
+			local tag = store.get_named_object(options.tag_kind .. " " .. this_property.text)
 			if tag.is_deleted() then tag.restore() end
 			if tag.text("title") ~= this_property.text then
 				tag.set("kind", options.tag_kind)
@@ -140,7 +140,7 @@ return function(options)
 		--: is(make, Function({ stores.Content, results.ResultCallback(files.File) }, {}))
 		--: returns(Function({ results.ResultCallback(files.Writing) }, { Running }))
 		return function(told)
-			local coming, why = store.receive()
+			local coming, why = store.create_incoming_content()
 			if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
 			local writing = { write = function(piece, wrote)
 				local ok, trouble = coming.write(piece)

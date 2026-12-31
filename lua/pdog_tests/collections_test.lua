@@ -27,10 +27,10 @@ function IMPLS.in_our_store(world)
 		world.finally(keeper.close)
 		-- As a program does it that shares its store: it looks before whatever it does.
 		local tools = { now_ms = world.tools.now_ms, schedule = function(f, at) world.tools.schedule(function()
-			keeper.notice()
+			keeper.detect_external_changes()
 			f()
 		end, at) end }
-		return require("collections.store_collection")({ tools = tools, store = keeper.person, kind = "file", content_field = "content",
+		return require("collections.store_collection")({ tools = tools, store = keeper.user_store, kind = "file", content_field = "content",
 			tag_field = "tagged", tag_kind = "tag", fields = { artist = "text", [ODD] = "text", year = "number", at = "time", good = "yes or no", mood = "text", blue = "text" } })
 	end
 	return { collection = start(), again = start, keeps = { number = true, time = true, ["yes or no"] = true } }

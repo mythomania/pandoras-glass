@@ -25,12 +25,12 @@ return function(options)
 	--: returns(PropertyTypeStore)
 	local store = options.store
 	-- Contains all declared names, each on its own line, so that listing them doesn't need a search in the store.
-	local names_object = store.named(NAMES_OBJECT_NAME)
+	local names_object = store.get_named_object(NAMES_OBJECT_NAME)
 	local objects_by_name, types_by_text = {}, {} --: is(objects_by_name, Map(String, object_store.StoredObject)); is(types_by_text, Map(String, property_type.PropertyType))
 	local function get_object(name)
 		--: is(name, String)
 		--: returns(object_store.StoredObject)
-		local stored_object = objects_by_name[name] or store.named(OBJECT_TYPE .. "\0" .. name)
+		local stored_object = objects_by_name[name] or store.get_named_object(OBJECT_TYPE .. "\0" .. name)
 		objects_by_name[name] = stored_object
 		return stored_object
 	end

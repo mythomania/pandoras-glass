@@ -117,7 +117,7 @@ function M.open(options)
 		for own, one in pairs(wanted) do
 			if one.name == by_id.names.day and one.discriminator == "text" then day = one.text
 			elseif one.name == TAG and one.discriminator == "text" then
-				local tag = store.named("tag " .. one.text)
+				local tag = store.get_named_object("tag " .. one.text)
 				if tag.is_deleted() then tag.restore() end
 				if tag.text("title") ~= one.text then
 					tag.set("kind", "tag")
@@ -125,7 +125,7 @@ function M.open(options)
 				end
 				thing.add_object_link("tagged", tag, "")
 			else
-				local part = store.named("property of " .. thing.id .. " " .. own)
+				local part = store.get_named_object("property of " .. thing.id .. " " .. own)
 				if part.is_deleted() then part.restore() end
 				part.set_link("of", thing)
 				part.set("kind", "property")
@@ -175,7 +175,7 @@ function M.open(options)
 				--: is(day, Optional(String))
 				if key then day = key:match("^day (.*)$") end
 				-- That of a day is the same thing everywhere.
-				local thing = day and store.named("note of the day " .. day) or key and store.find_object(key) or nil
+				local thing = day and store.get_named_object("note of the day " .. day) or key and store.find_object(key) or nil
 				local is_there = thing ~= nil and not thing.is_deleted() and thing.text("kind") == "note"
 				if one.before then
 					if not thing or not is_there then return GONE end
@@ -282,7 +282,7 @@ function M.open(options)
 		return write_all({ one }, function(done) if done.discriminator == "done" then told(results.success(done.value[1] or keepings.create_write_result(""))) else told(done) end end)
 	end, write_all = write_all, add_file = function(file, told)
 		--: is(file, notebooks.NewFile); is(told, results.ResultCallback(String))
-		local coming, why = store.receive()
+		local coming, why = store.create_incoming_content()
 		if not coming then return results.deliver_later(tools, told, results.failed(why or "it can't be saved in the store")) end
 		local ok, trouble = coming.write(file.content)
 		if not ok then
