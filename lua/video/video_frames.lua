@@ -207,8 +207,8 @@ local function planes_of(f, frame)
 	-- Without a word in the file: as in MPEG-2, H.264 and most others.
 	local siting = f.AVFrame_chroma_location(frame)
 	local is_center, is_top = siting == f.AVCHROMA_LOC_CENTER or siting == f.AVCHROMA_LOC_TOP, siting == f.AVCHROMA_LOC_TOPLEFT or siting == f.AVCHROMA_LOC_TOP
-	return { width = w, height = h, depth = depth, shift = shift, chroma_sample_stride = step, shift_x = shift_x, shift_y = shift_y, siting_x = is_center and 1 or 0, siting_y = is_top and 0 or 1, matrix = matrix,
-		is_full = is_full }
+	return { width = w, height = h, bits_per_sample = depth, unused_low_bits = shift, chroma_sample_stride = step, chroma_shift_x = shift_x, chroma_shift_y = shift_y, chroma_siting_x = is_center and 1 or 0, chroma_siting_y = is_top and 0 or 1, matrix_index = matrix,
+		has_full_range = is_full }
 end
 
 local function room(self, size)
@@ -241,7 +241,7 @@ local function show(self, frame, goal)
 	local own = goal.takes_planes and planes_of(f, frame)
 	if own then
 		-- In whole words.
-		local bytes = room(self, 4 * math.ceil(planes.calculate_layout(own).size / 4))
+		local bytes = room(self, 4 * math.ceil(planes.calculate_layout(own).size_bytes / 4))
 		local ok, reason = f.av_image_copy_to_buffer(bytes, frame, 1)
 		if not ok then error(self.words("the picture can't be shown", reason), 0) end
 		self.write(bytes)

@@ -45,7 +45,7 @@ local paints = require("draw.gradients_and_images")
 --: ContentIdentity = { discriminator = "what" }
 --: DrawContent = Function({ Painter, ContentPlacement }, {})
 --: CompositingOptions = { clip_coverage = Optional(covers.Coverage), opacity = Number, blend_mode = String, is_isolated = Boolean, blends_with_backdrop = Boolean, nesting_depth = Number }
---: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, width = Number, cover = covers.CoverageFactory, is_slow_at_distortion = Boolean, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean,
+--: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, width = Number, coverage_factory = covers.CoverageFactory, is_slow_at_distortion = Boolean, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean,
 --:     clip = Method({ Number, Number, Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number, Number, Number }, {}),
 --:     round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),

@@ -3,35 +3,35 @@
 --
 --   picked_color(service, told): service: "org.freedesktop.portal.Desktop" on the session's bus. told(color): 0xffRRGGBB, as mixed on the screen; or told(nil, why). told(nil, nil): the user canceled it
 local bus_outcomes = require("services.bus_outcomes")
-local problems = require("dbus.call_errors")
-local request_made = require("dbus.made.org_freedesktop_portal_Request")
+local call_errors = require("dbus.call_errors")
+local portal_request = require("dbus.made.org_freedesktop_portal_Request")
 local results = require("results")
-local screenshot_made = require("dbus.made.org_freedesktop_portal_Screenshot")
-local services = require("dbus.service")
-local values = require("dbus.variant_values")
+local screenshot_portal = require("dbus.made.org_freedesktop_portal_Screenshot")
+local dbus_service = require("dbus.service")
+local variant_values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, dbus_service.CallOptions)
 
 return function(service, callback)
-	--: is(service, services.Service)
+	--: is(service, dbus_service.Service)
 	--: is(callback, Function({ Optional(Number), Optional(String) }, {}))
 	local object = service.object(PATH)
-	screenshot_made.call.PickColor(object, "", {}, OPTIONS, function(answer, problem)
-		--: is(answer, Optional(screenshot_made.PickColorAnswer)); is(problem, Optional(problems.Problem))
+	screenshot_portal.call.PickColor(object, "", {}, OPTIONS, function(answer, problem)
+		--: is(answer, Optional(screenshot_portal.PickColorAnswer)); is(problem, Optional(call_errors.Problem))
 		if not answer then return callback(nil, "The desktop can't pick colors: " .. results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
-		local stop = nil --: is(stop, Optional(Function({}, {})))
-		stop = request_made.hear.Response(object.get_object(answer.handle), function(response_signal)
-			if stop then stop() end
+		local stop_listening = nil --: is(stop_listening, Optional(Function({}, {})))
+		stop_listening = portal_request.hear.Response(object.get_object(answer.handle), function(response_signal)
+			if stop_listening then stop_listening() end
 			if not response_signal or response_signal.response > 1 then return callback(nil, "The desktop couldn't pick a color") end
-			local found = response_signal.response == 0 and values.find_value(response_signal.results, "color") or nil
-			local parts = found and values.as_items(found)
-			if not parts then return callback(nil, nil) end
+			local color_value = response_signal.response == 0 and variant_values.find_value(response_signal.results, "color") or nil
+			local channels = color_value and variant_values.as_items(color_value)
+			if not channels then return callback(nil, nil) end
 			local color = 255
-			for i = 1, 3 do
-				local one = parts[i]
-				local part = one and one.discriminator == "number" and one.number or 0
-				color = color * 256 + math.max(0, math.min(255, math.floor(part * 255 + 0.5)))
+			for index = 1, 3 do
+				local channel = channels[index]
+				local share = channel and channel.discriminator == "number" and channel.number or 0
+				color = color * 256 + math.max(0, math.min(255, math.floor(share * 255 + 0.5)))
 			end
 			callback(color, nil)
 		end)

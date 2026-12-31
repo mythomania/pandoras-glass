@@ -5,9 +5,9 @@
 --   look(told): the monitors there are: linux.panels.cables. ddcutil would find them, too, but with three or more it speaks to all at the same time (ddcutil 3.0.2, base/parms.h,
 --     DEFAULT_DDC_CHECK_ASYNC_THRESHOLD), so it's always told which one is meant
 local ddcutil = require("commands.made.ddcutil")
-local lights = require("screens.screen_light")
+local screen_light = require("screens.screen_light")
 local results = require("results")
-local running = require("repositories.command_queue")
+local command_queue = require("repositories.command_queue")
 
 --: DdcMonitor = { plug_name = String, screen_name = String, i2c_bus_number = Number }
 --: DdcFeatureValue = { current = Number, max = Number }
@@ -16,72 +16,72 @@ local running = require("repositories.command_queue")
 local BRIGHTNESS, CONTRAST = "10", "12"
 
 return function(runner, list_monitors)
-	--: is(runner, running.Runner)
+	--: is(runner, command_queue.Runner)
 	--: is(list_monitors, Function({ results.ResultCallback(List(DdcMonitor)) }, { results.Operation }))
 	-- next(level): fails if the monitor doesn't have that.
-	local function read(steps, cable, code, fail, next_)
+	local function read_feature(steps, monitor, feature_code, on_error, on_value)
 		--: is(steps, results.OperationSequence)
-		--: is(cable, DdcMonitor)
-		--: is(code, String)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ DdcFeatureValue }, {}))
+		--: is(monitor, DdcMonitor)
+		--: is(feature_code, String)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(on_value, Function({ DdcFeatureValue }, {}))
 		--: returns()
-		running.run_read_only(runner, steps, ddcutil.itself.call({ ddcutil.itself.terse(), ddcutil.itself.bus(tostring(cable.i2c_bus_number)), ddcutil.itself.raw("getvcp"), ddcutil.itself.raw(code) }), fail, function(output)
-			local now, most = output:match("VCP " .. code .. " C (%d+) (%d+)")
-			local own, all = tonumber(now), tonumber(most)
-			if not own or not all or all <= 0 then return fail(results.failed(cable.screen_name .. " doesn't have this")) end
-			next_({ current = own, max = all })
+		command_queue.run_read_only(runner, steps, ddcutil.itself.call({ ddcutil.itself.terse(), ddcutil.itself.bus(tostring(monitor.i2c_bus_number)), ddcutil.itself.raw("getvcp"), ddcutil.itself.raw(feature_code) }), on_error, function(output)
+			local current_text, max_text = output:match("VCP " .. feature_code .. " C (%d+) (%d+)")
+			local current, max = tonumber(current_text), tonumber(max_text)
+			if not current or not max or max <= 0 then return on_error(results.failed(monitor.screen_name .. " doesn't have this")) end
+			on_value({ current = current, max = max })
 		end)
 	end
-	local function knob(cable, code)
-		--: is(cable, DdcMonitor); is(code, String)
-		--: returns(lights.ContrastControl)
+	local function create_feature_control(monitor, feature_code)
+		--: is(monitor, DdcMonitor); is(feature_code, String)
+		--: returns(screen_light.ContrastControl)
 		-- Known once it has been asked.
-		local most = nil --: is(most, Optional(Number))
-		--: is(cable, DdcMonitor)
-		--: is(code, String)
+		local known_max = nil --: is(known_max, Optional(Number))
+		--: is(monitor, DdcMonitor)
+		--: is(feature_code, String)
 		return { read_contrast = function(callback)
 			--: is(callback, results.ResultCallback(Number))
-			return running.queued(runner, function(steps, done)
+			return command_queue.queued(runner, function(steps, done)
 				--: is(done, results.ResultCallback(Number))
-				read(steps, cable, code, done, function(level)
-					most = level.max
-					done(results.success(level.current / level.max))
+				read_feature(steps, monitor, feature_code, done, function(value)
+					known_max = value.max
+					done(results.success(value.current / value.max))
 				end)
 			end, callback)
 		end, change_contrast = function(share, callback)
 			--: is(share, Number)
 			--: is(callback, results.ResultCallback(results.NoValue))
 			if not (share >= 0 and share <= 1) then return results.deliver_later(runner.event_loop, callback, results.failed("this is from 0 to 1")) end
-			return running.queued(runner, function(steps, done)
+			return command_queue.queued(runner, function(steps, done)
 				--: is(done, results.ResultCallback(results.NoValue))
-				local function set(all)
-					--: is(all, Number)
+				local function write_feature(max)
+					--: is(max, Number)
 					--: returns()
-					running.run(runner, steps, ddcutil.itself.call({ ddcutil.itself.bus(tostring(cable.i2c_bus_number)), ddcutil.itself.raw("setvcp"), ddcutil.itself.raw(code), ddcutil.itself.raw(tostring(math.floor(share * all + 0.5))) }), done,
+					command_queue.run(runner, steps, ddcutil.itself.call({ ddcutil.itself.bus(tostring(monitor.i2c_bus_number)), ddcutil.itself.raw("setvcp"), ddcutil.itself.raw(feature_code), ddcutil.itself.raw(tostring(math.floor(share * max + 0.5))) }), done,
 						function() done(results.success_without_value) end)
 				end
-				local known = most
-				if known then return set(known) end
-				read(steps, cable, code, done, function(level)
-					most = level.max
-					set(level.max)
+				local max = known_max
+				if max then return write_feature(max) end
+				read_feature(steps, monitor, feature_code, done, function(value)
+					known_max = value.max
+					write_feature(value.max)
 				end)
 			end, callback)
 		end }
 	end
 
 	return { list = function(callback)
-		--: is(callback, results.ResultCallback(List(lights.BrightnessControl)))
+		--: is(callback, results.ResultCallback(List(screen_light.BrightnessControl)))
 		return list_monitors(function(result)
 			--: is(result, results.Result(List(DdcMonitor)))
 			if result.discriminator ~= "done" then return callback(result) end
-			local all = {} --: is(all, List(lights.BrightnessControl))
-			for i, cable in ipairs(result.value) do
-				local own = knob(cable, BRIGHTNESS)
-				all[i] = { screen_name = cable.screen_name, plug_name = cable.plug_name, read_brightness = own.read_contrast, change_brightness = own.change_contrast, contrast_control = knob(cable, CONTRAST), subscribe_to_changes = nil }
+			local controls = {} --: is(controls, List(screen_light.BrightnessControl))
+			for index, monitor in ipairs(result.value) do
+				local brightness = create_feature_control(monitor, BRIGHTNESS)
+				controls[index] = { screen_name = monitor.screen_name, plug_name = monitor.plug_name, read_brightness = brightness.read_contrast, change_brightness = brightness.change_contrast, contrast_control = create_feature_control(monitor, CONTRAST), subscribe_to_changes = nil }
 			end
-			callback(results.success(all))
+			callback(results.success(controls))
 		end)
 	end }
 end

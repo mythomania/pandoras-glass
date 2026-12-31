@@ -43,25 +43,25 @@ function M.arrange_temporarily(event_loop, screen_manager, placements, timeout_m
 	--: is(on_timeout_restore, results.ResultCallback(Nothing))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
-	steps.set_current_operation(screen_manager.list(function(before)
-		--: is(before, results.Result(List(Screen)))
-		if before.discriminator ~= "done" then return callback(before) end
-		steps.set_current_operation(screen_manager.arrange(placements, function(arranged)
-			--: is(arranged, results.Result(Nothing))
-			if arranged.discriminator ~= "done" then return callback(arranged) end
+	steps.set_current_operation(screen_manager.list(function(list_result)
+		--: is(list_result, results.Result(List(Screen)))
+		if list_result.discriminator ~= "done" then return callback(list_result) end
+		steps.set_current_operation(screen_manager.arrange(placements, function(arrange_result)
+			--: is(arrange_result, results.Result(Nothing))
+			if arrange_result.discriminator ~= "done" then return callback(arrange_result) end
 			local is_settled = false
-			local function put_back(done)
-				--: is(done, results.ResultCallback(Nothing))
+			local function restore(on_restored)
+				--: is(on_restored, results.ResultCallback(Nothing))
 				--: returns(Running)
 				is_settled = true
-				return M.restore_arrangement(screen_manager, before.value, done)
+				return M.restore_arrangement(screen_manager, list_result.value, on_restored)
 			end
-			event_loop.schedule(function() if not is_settled then put_back(on_timeout_restore) end end, event_loop.now_ms() + timeout_ms)
-			local trial = { keep = function(done)
+			event_loop.schedule(function() if not is_settled then restore(on_timeout_restore) end end, event_loop.now_ms() + timeout_ms)
+			local temporary_arrangement = { keep = function(on_kept)
 				is_settled = true
-				return results.deliver_later(event_loop, done, results.success_without_value)
-			end, restore = put_back } --: is(trial, TemporaryArrangement)
-			callback(results.success(trial))
+				return results.deliver_later(event_loop, on_kept, results.success_without_value)
+			end, restore = restore } --: is(temporary_arrangement, TemporaryArrangement)
+			callback(results.success(temporary_arrangement))
 		end))
 	end))
 	return steps.operation
@@ -73,13 +73,13 @@ function M.restore_arrangement(screen_manager, previous_screens, callback)
 	--: is(callback, results.ResultCallback(Nothing))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
-	steps.set_current_operation(screen_manager.list(function(now)
-		--: is(now, results.Result(List(Screen)))
-		if now.discriminator ~= "done" then return callback(now) end
+	steps.set_current_operation(screen_manager.list(function(list_result)
+		--: is(list_result, results.Result(List(Screen)))
+		if list_result.discriminator ~= "done" then return callback(list_result) end
 		local placements = {} --: is(placements, List(ScreenPlacement))
-		for _, screen in ipairs(now.value) do
-			for _, old in ipairs(previous_screens) do
-				if old.name == screen.name and old.model == screen.model then placements[#placements + 1] = { screen = screen, configuration = old.configuration } end
+		for _, screen in ipairs(list_result.value) do
+			for _, previous_screen in ipairs(previous_screens) do
+				if previous_screen.name == screen.name and previous_screen.model == screen.model then placements[#placements + 1] = { screen = screen, configuration = previous_screen.configuration } end
 			end
 		end
 		steps.set_current_operation(screen_manager.arrange(placements, callback))

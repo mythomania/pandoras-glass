@@ -28,9 +28,9 @@ local filters = require("draw.filter")
 local changes = require("object_store.change_tracking")
 local covers = require("draw.shape_coverage")
 local harfbuzz = require("text.harfbuzz")
-local interface = require("gpu.interface")
+local gpu_interface = require("gpu.interface")
 local memories = require("bind.memory")
-local orders = require("gpu.command_protocol")
+local command_protocol = require("gpu.command_protocol")
 local outlines = require("text.glyph_rasterizer")
 local painters = require("draw.painter")
 local paints = require("draw.gradients_and_images")
@@ -38,9 +38,9 @@ local pixel_images = require("draw.pixel_image")
 local planes = require("draw.planes")
 local movables = require("draw.movable_group")
 local raster = require("draw.raster")
-local rewritten = require("draw.changed_pixels")
-local scaled = require("draw.resampled_image")
-local scalings = require("draw.resampling")
+local changed_pixels = require("draw.changed_pixels")
+local resampled_image = require("draw.resampled_image")
+local resampling = require("draw.resampling")
 local shapes = require("draw.shape")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
@@ -50,7 +50,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: local Floats = memories.Floats
 --: local Pixels = memories.UInt32s
 --: local PixelImage = pixel_images.PixelImage
---: local As = painters.CompositingOptions
+--: local CompositingOptions = painters.CompositingOptions
 --: local Painter = painters.Painter
 --: AtlasPage = { id = Number, width = Number, height = Number, shelves = List(AtlasShelf), bottom = Number }
 --: AtlasShelf = { y = Number, height = Number, next_x = Number }
@@ -84,7 +84,7 @@ local ATLAS_PAGE_SIZE, MAX_ATLAS_IMAGE_SIZE = 1024, 128
 local MAX_PAGES_PER_KIND, MAX_UNUSED_ORDERS = 8, 60
 -- The number of rows per mask when coverage is converted to masks.
 local MASK_BAND_ROWS = 16
-local COVERAGE_KINDS, PAINT_KINDS, WORDS_PER_ITEM, PLAIN_COVERAGE_KINDS, PLAIN_PAINT_KINDS = interface.covers, interface.paints, interface.ITEM, interface.plain_covers, interface.plain_paints
+local COVERAGE_KINDS, PAINT_KINDS, WORDS_PER_ITEM, PLAIN_COVERAGE_KINDS, PLAIN_PAINT_KINDS = gpu_interface.covers, gpu_interface.paints, gpu_interface.ITEM, gpu_interface.plain_covers, gpu_interface.plain_paints
 -- Numbers per draw in orders.code.draw.
 local WORDS_PER_DRAW = 7
 -- ZOOM: a moving scene is reused until its scale differs from the recorded one by more than this factor. MARGIN: how much more than the visible part is recorded on each side, as a fraction of its size.
@@ -94,7 +94,7 @@ local SCENE_BAND_ROWS = 32
 
 local BLEND_MODE_NUMBERS = {}
 --: is(BLEND_MODE_NUMBERS, Map(String, Number))
-for index, name in ipairs(interface.modes) do BLEND_MODE_NUMBERS[name] = index end
+for index, name in ipairs(gpu_interface.modes) do BLEND_MODE_NUMBERS[name] = index end
 
 -- A growing array of 32-bit numbers.
 local WordBuffer = {}
@@ -106,31 +106,31 @@ local INITIAL_WORD_COUNT, INITIAL_ITEM_WORD_COUNT, MAX_REUSED_WORD_COUNT = 65536
 local function create_word_buffer(memory, size)
 	--: is(memory, memories.Memory)
 	--: returns(WordBuffer)
-	local own = memory.UInt32s(size)
-	return setmetatable({ memory = memory, own = own, floats = own:floats(), bytes = own:bytes(), count = 0 }, WordBuffer)
+	local words = memory.UInt32s(size)
+	return setmetatable({ memory = memory, words = words, floats = words:floats(), bytes = words:bytes(), count = 0 }, WordBuffer)
 end
 
 -- Reserves space for `count` more; returns its position.
 function WordBuffer:reserve(count)
 	--: is(count, Number)
 	--: returns(Number)
-	local at = self.count
-	self.count = at + count
-	if self.count > self.own:size() then
-		local larger = self.memory.UInt32s(max(2 * self.own:size(), self.count))
-		larger:copy(0, self.own, 0, at)
-		self.own, self.floats, self.bytes = larger, larger:floats(), larger:bytes()
+	local offset = self.count
+	self.count = offset + count
+	if self.count > self.words:size() then
+		local larger = self.memory.UInt32s(max(2 * self.words:size(), self.count))
+		larger:copy(0, self.words, 0, offset)
+		self.words, self.floats, self.bytes = larger, larger:floats(), larger:bytes()
 	end
-	return at
+	return offset
 end
 
 -- Begins anew in the same memory, which is all zeros again.
 function WordBuffer:reset()
-	if self.own:size() > MAX_REUSED_WORD_COUNT then
+	if self.words:size() > MAX_REUSED_WORD_COUNT then
 		local own = self.memory.UInt32s(INITIAL_WORD_COUNT)
-		self.own, self.floats, self.bytes = own, own:floats(), own:bytes()
+		self.words, self.floats, self.bytes = own, own:floats(), own:bytes()
 	else
-		self.own:fill(0, self.count, 0)
+		self.words:fill(0, self.count, 0)
 	end
 	self.count = 0
 end
@@ -144,31 +144,31 @@ RenderTarget.__index = RenderTarget
 function M.new(memory)
 	--: is(memory, memories.Memory)
 	--: returns(GpuPainter)
-	local masks, pictures, large, tables, taps = weak_map(), weak_map(), {}, weak_map(), weak_map()
-	--: is(taps, Map(scalings.Taps, Number))
-	--: is(masks, Map(Bytes, AtlasPlacement))
-	--: is(pictures, Map(Pixels, AtlasPlacement))
-	--: is(large, Map(Number, StandaloneImage))
-	--: is(tables, Map(paints.GradientColorTable, Number))
-	local pages = { mask = {}, color = {} }
-	--: is(pages, Map(String, List(AtlasPage)))
-	local scenes, words = {}, create_word_buffer(memory, INITIAL_WORD_COUNT)
-	--: is(scenes, Map(movables.MovableTransform, List(RecordedScene)))
-	local pending = weak_map() --: is(pending, Map(movables.MovableTransform, PendingScene))
-	local counts = weak_map() --: is(counts, Map(Pixels, Number))
-	local pixels = {} --: is(pixels, List(Pixels))
-	local uploads = {} --: is(uploads, List(Number))
-	local samples = {} --: is(samples, List(VideoFrameUpload))
-	local converted = weak_map() --: is(converted, Map(Pixels, Map(Number, ConvertedVideoFrame)))
+	local mask_placements, image_placements, standalone_images, color_table_offsets, weight_offsets = weak_map(), weak_map(), {}, weak_map(), weak_map()
+	--: is(weight_offsets, Map(resampling.Taps, Number))
+	--: is(mask_placements, Map(Bytes, AtlasPlacement))
+	--: is(image_placements, Map(Pixels, AtlasPlacement))
+	--: is(standalone_images, Map(Number, StandaloneImage))
+	--: is(color_table_offsets, Map(paints.GradientColorTable, Number))
+	local pages_by_kind = { mask = {}, color = {} }
+	--: is(pages_by_kind, Map(String, List(AtlasPage)))
+	local scenes_by_movable, words = {}, create_word_buffer(memory, INITIAL_WORD_COUNT)
+	--: is(scenes_by_movable, Map(movables.MovableTransform, List(RecordedScene)))
+	local pending_scene_by_movable = weak_map() --: is(pending_scene_by_movable, Map(movables.MovableTransform, PendingScene))
+	local uploaded_change_counts = weak_map() --: is(uploaded_change_counts, Map(Pixels, Number))
+	local pixel_uploads = {} --: is(pixel_uploads, List(Pixels))
+	local upload_offset_indexes = {} --: is(upload_offset_indexes, List(Number))
+	local video_frame_uploads = {} --: is(video_frame_uploads, List(VideoFrameUpload))
+	local converted_video_frames = weak_map() --: is(converted_video_frames, Map(Pixels, Map(Number, ConvertedVideoFrame)))
 	-- counts: from draw.changed_pixels, for the pixels that are on the card. pixels: what this order uploads after the words, pixels_size in all; uploads: where
 	-- `before` has their positions. converted: pictures of films, by their samples and by their size (w * 65536 + h)
 	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
 	-- sent: the memory of the order before, which is used again for the next one. The two take turns, as finish() returns parts of it that are still to be sent
 	-- next_planes: the picture of a film that is likely drawn next, as next_w x next_h pixels. high: of the caller's pictures. whole: those of them that all of has been drawn once
 	-- epoch: incremented when something is released that scenes may refer to
-	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
-		words = words, records = words, items = create_word_buffer(memory, INITIAL_ITEM_WORD_COUNT), sent = { words = create_word_buffer(memory, INITIAL_WORD_COUNT), items = create_word_buffer(memory, INITIAL_ITEM_WORD_COUNT) }, before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, samples = samples, converted = converted, next_id = M.FIRST_INTERNAL_IMAGE_ID, order = 1, cover = nil,
-		draws = {}, gone = {}, across = 0, high = {}, whole = {}, next_planes = nil, next_w = 0, next_h = 0 }, GpuPainter)
+	return setmetatable({ memory = memory, scenes_by_movable = scenes_by_movable, pending_scene_by_movable = pending_scene_by_movable, epoch = 0, float_words = memory.Floats(#gpu_interface.reals), bit_words = memory.UInt32s(#gpu_interface.reals), paint_renderer = paints.new(memory), mask_placements = mask_placements, image_placements = image_placements, pages_by_kind = pages_by_kind, standalone_images = standalone_images, color_table_offsets = color_table_offsets, weight_offsets = weight_offsets,
+		words = words, records = words, items = create_word_buffer(memory, INITIAL_ITEM_WORD_COUNT), reusable_buffers = { words = create_word_buffer(memory, INITIAL_WORD_COUNT), items = create_word_buffer(memory, INITIAL_ITEM_WORD_COUNT) }, setup_steps = {}, drawing_steps = {}, uploaded_change_counts = uploaded_change_counts, pixel_uploads = pixel_uploads, uploaded_pixel_count = 0, upload_offset_indexes = upload_offset_indexes, video_frame_uploads = video_frame_uploads, converted_video_frames = converted_video_frames, next_id = M.FIRST_INTERNAL_IMAGE_ID, order_number = 1, coverage_factory = nil,
+		unfinished_targets = {}, released_image_ids = {}, coverage_factory_width = 0, height_by_image_id = {}, is_completely_drawn_by_image_id = {}, next_video_frame = nil, next_frame_width = 0, next_frame_height = 0 }, GpuPainter)
 end
 
 function GpuPainter:create_image_id()
@@ -185,7 +185,7 @@ function GpuPainter:create_page(kind, w, h)
 	--: returns(AtlasPage)
 	local page = { id = self:create_image_id(), width = w, height = h, shelves = {}, bottom = 0 }
 	--: is(page, AtlasPage)
-	orders.code.picture(self.before, page.id, kind, w, h)
+	command_protocol.code.picture(self.setup_steps, page.id, kind, w, h)
 	return page
 end
 
@@ -210,277 +210,277 @@ function GpuPainter:reserve_placement(kind, w, h)
 	--: is(kind, String)
 	--: is(w, Number); is(h, Number)
 	--: returns(AtlasPlacement)
-	local pages = self.pages[kind] or {}
+	local pages_of_kind = self.pages_by_kind[kind] or {}
 	if w <= ATLAS_PAGE_SIZE and h <= ATLAS_PAGE_SIZE then
-		for _, page in ipairs(pages) do
+		for _, page in ipairs(pages_of_kind) do
 			local x, y = reserve_in_page(page, w, h)
 			if x then return { page = page, x = x, y = y, width = w, height = h } end
 		end
 	end
-	local alone = w > ATLAS_PAGE_SIZE or h > ATLAS_PAGE_SIZE
-	local page = self:create_page(kind, alone and w or ATLAS_PAGE_SIZE, alone and h or ATLAS_PAGE_SIZE)
-	if not alone then
+	local needs_own_page = w > ATLAS_PAGE_SIZE or h > ATLAS_PAGE_SIZE
+	local page = self:create_page(kind, needs_own_page and w or ATLAS_PAGE_SIZE, needs_own_page and h or ATLAS_PAGE_SIZE)
+	if not needs_own_page then
 		-- A page must be written completely before anything is read from it.
 		if kind == "mask" then
-			orders.code.upload(self.before, page.id, self.words:reserve(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE / 4), 0, 0, ATLAS_PAGE_SIZE, ATLAS_PAGE_SIZE)
+			command_protocol.code.upload(self.setup_steps, page.id, self.words:reserve(ATLAS_PAGE_SIZE * ATLAS_PAGE_SIZE / 4), 0, 0, ATLAS_PAGE_SIZE, ATLAS_PAGE_SIZE)
 		else
-			orders.code.draw(self.before, page.id, 0, 0, ATLAS_PAGE_SIZE, ATLAS_PAGE_SIZE, true, 0, 0, {}, {})
+			command_protocol.code.draw(self.setup_steps, page.id, 0, 0, ATLAS_PAGE_SIZE, ATLAS_PAGE_SIZE, true, 0, 0, {}, {})
 		end
 	end
-	pages[#pages + 1] = page
+	pages_of_kind[#pages_of_kind + 1] = page
 	local x, y = reserve_in_page(page, w, h)
 	return { page = page, x = x or 0, y = y, width = w, height = h }
 end
 
 -- The position of w x h bytes of coverage on the card. is_kept: whether the content of this memory never changes, so that the mask can be cached
-function GpuPainter:put_mask(alpha, w, h, is_kept)
-	--: is(alpha, Bytes)
-	--: is(w, Number); is(h, Number); is(is_kept, Boolean)
+function GpuPainter:put_mask(coverage, w, h, is_immutable)
+	--: is(coverage, Bytes)
+	--: is(w, Number); is(h, Number); is(is_immutable, Boolean)
 	--: returns(AtlasPlacement)
-	local known = is_kept and self.masks[alpha]
-	if known then return known end
-	local place = self:reserve_placement("mask", w, h)
-	local at = self.words:reserve(ceil(w * h / 4))
-	self.words.bytes:copy(4 * at, alpha, 0, w * h)
-	orders.code.upload(self.before, place.page.id, at, place.x, place.y, w, h)
-	if is_kept then self.masks[alpha] = place end
-	return place
+	local known_placement = is_immutable and self.mask_placements[coverage]
+	if known_placement then return known_placement end
+	local placement = self:reserve_placement("mask", w, h)
+	local word_offset = self.words:reserve(ceil(w * h / 4))
+	self.words.bytes:copy(4 * word_offset, coverage, 0, w * h)
+	command_protocol.code.upload(self.setup_steps, placement.page.id, word_offset, placement.x, placement.y, w, h)
+	if is_immutable then self.mask_placements[coverage] = placement end
+	return placement
 end
 
-function GpuPainter:upload(place, px)
-	--: is(place, AtlasPlacement); is(px, Pixels)
+function GpuPainter:upload_pixels(placement, pixels)
+	--: is(placement, AtlasPlacement); is(pixels, Pixels)
 	--: returns()
-	local size = place.width * place.height
-	self.counts[px] = rewritten.get_change_count(px)
-	self.uploads[#self.uploads + 1] = #self.before + 3
-	self.pixels[#self.pixels + 1] = px:subarray(0, size)
-	orders.code.upload(self.before, place.page.id, self.pixels_size, place.x, place.y, place.width, place.height)
-	self.pixels_size = self.pixels_size + size
+	local pixel_count = placement.width * placement.height
+	self.uploaded_change_counts[pixels] = changed_pixels.get_change_count(pixels)
+	self.upload_offset_indexes[#self.upload_offset_indexes + 1] = #self.setup_steps + 3
+	self.pixel_uploads[#self.pixel_uploads + 1] = pixels:subarray(0, pixel_count)
+	command_protocol.code.upload(self.setup_steps, placement.page.id, self.uploaded_pixel_count, placement.x, placement.y, placement.width, placement.height)
+	self.uploaded_pixel_count = self.uploaded_pixel_count + pixel_count
 end
 
-function GpuPainter:upload_image(px, w, h)
-	--: is(px, Pixels)
+function GpuPainter:upload_image(pixels, w, h)
+	--: is(pixels, Pixels)
 	--: is(w, Number); is(h, Number)
 	--: returns(AtlasPlacement)
-	local known = self.pictures[px]
-	if known then
-		local own = self.large[known.page.id]
-		if own then own.last_used_order = self.order end
-		if self.counts[px] ~= rewritten.get_change_count(px) then self:upload(known, px) end
-		return known
+	local known_placement = self.image_placements[pixels]
+	if known_placement then
+		local standalone_image = self.standalone_images[known_placement.page.id]
+		if standalone_image then standalone_image.last_used_order = self.order_number end
+		if self.uploaded_change_counts[pixels] ~= changed_pixels.get_change_count(pixels) then self:upload_pixels(known_placement, pixels) end
+		return known_placement
 	end
-	local place = nil
-	--: is(place, Optional(AtlasPlacement))
+	local placement = nil
+	--: is(placement, Optional(AtlasPlacement))
 	if w <= MAX_ATLAS_IMAGE_SIZE and h <= MAX_ATLAS_IMAGE_SIZE then
-		place = self:reserve_placement("color", w, h)
+		placement = self:reserve_placement("color", w, h)
 	else
 		local page = self:create_page("color", w, h)
-		local own = { pixels = px, last_used_order = self.order }
-		--: is(own, StandaloneImage)
-		self.large[page.id] = own
-		place = { page = page, x = 0, y = 0, width = w, height = h }
+		local standalone_image = { pixels = pixels, last_used_order = self.order_number }
+		--: is(standalone_image, StandaloneImage)
+		self.standalone_images[page.id] = standalone_image
+		placement = { page = page, x = 0, y = 0, width = w, height = h }
 	end
-	local there = place
-	self:upload(there, px)
-	self.pictures[px] = there
-	return there
+	local new_placement = placement
+	self:upload_pixels(new_placement, pixels)
+	self.image_placements[pixels] = new_placement
+	return new_placement
 end
 
 -- Converts a picture of a film on the card to w x h pixels.
-function GpuPainter:convert_video_frame(p, w, h)
-	--: is(p, planes.VideoFramePlanes); is(w, Number); is(h, Number)
+function GpuPainter:convert_video_frame(frame, w, h)
+	--: is(frame, planes.VideoFramePlanes); is(w, Number); is(h, Number)
 	--: returns(PixelImage)
-	local all, count = self.converted[p.sample_data] or {}, rewritten.get_change_count(p.sample_data)
-	--: is(all, Map(Number, ConvertedVideoFrame))
-	local size = w * 65536 + h
-	local known = all[size]
-	local place = known and self.pictures[known.image.pixels]
-	local is_new = not place
-	if not known or not place then
+	local frames_by_size, change_count = self.converted_video_frames[frame.sample_data] or {}, changed_pixels.get_change_count(frame.sample_data)
+	--: is(frames_by_size, Map(Number, ConvertedVideoFrame))
+	local size_key = w * 65536 + h
+	local known_frame = frames_by_size[size_key]
+	local placement = known_frame and self.image_placements[known_frame.image.pixels]
+	local is_new = not placement
+	if not known_frame or not placement then
 		-- While a window is resized, each size would stay otherwise.
-		for other_size, other in pairs(all) do
-			local before = self.pictures[other.image.pixels]
-			local own = before and self.large[before.page.id]
-			if before and own and own.last_used_order < self.order - 1 then
-				orders.code.gone(self.before, before.page.id)
-				self.large[before.page.id], self.pictures[other.image.pixels], self.epoch = nil, nil, self.epoch + 1
+		for other_size_key, other_frame in pairs(frames_by_size) do
+			local other_placement = self.image_placements[other_frame.image.pixels]
+			local other_standalone_image = other_placement and self.standalone_images[other_placement.page.id]
+			if other_placement and other_standalone_image and other_standalone_image.last_used_order < self.order_number - 1 then
+				command_protocol.code.gone(self.setup_steps, other_placement.page.id)
+				self.standalone_images[other_placement.page.id], self.image_placements[other_frame.image.pixels], self.epoch = nil, nil, self.epoch + 1
 			end
-			if not before or not self.pictures[other.image.pixels] then all[other_size] = nil end
+			if not other_placement or not self.image_placements[other_frame.image.pixels] then frames_by_size[other_size_key] = nil end
 		end
-		local page, px = self:create_page("color", w, h), self.memory.UInt32s(1)
-		local own = { pixels = px, last_used_order = self.order } --: is(own, StandaloneImage)
-		local there, image = { page = page, x = 0, y = 0, width = w, height = h }, { pixels = px, width = w, height = h }
-		--: is(there, AtlasPlacement); is(image, PixelImage)
-		local new = { image = image, change_count = count } --: is(new, ConvertedVideoFrame)
-		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
-		all[size] = new
-		place, known = there, all[size]
-		self.converted[p.sample_data] = all
+		local page, identity_pixels = self:create_page("color", w, h), self.memory.UInt32s(1)
+		local standalone_image = { pixels = identity_pixels, last_used_order = self.order_number } --: is(standalone_image, StandaloneImage)
+		local new_placement, image = { page = page, x = 0, y = 0, width = w, height = h }, { pixels = identity_pixels, width = w, height = h }
+		--: is(new_placement, AtlasPlacement); is(image, PixelImage)
+		local new_frame = { image = image, change_count = change_count } --: is(new_frame, ConvertedVideoFrame)
+		self.standalone_images[page.id], self.image_placements[identity_pixels], self.uploaded_change_counts[identity_pixels] = standalone_image, new_placement, 0
+		frames_by_size[size_key] = new_frame
+		placement, known_frame = new_placement, frames_by_size[size_key]
+		self.converted_video_frames[frame.sample_data] = frames_by_size
 	end
-	local id = place.page.id
-	local own = self.large[id]
-	if own then own.last_used_order = self.order end
-	if not is_new and known.change_count == count then return known.image end
-	known.change_count = count
-	local layout, words, matrix = planes.calculate_layout(p), self.words, planes.calculate_rgb_coefficients(p)
+	local image_id = placement.page.id
+	local standalone_image = self.standalone_images[image_id]
+	if standalone_image then standalone_image.last_used_order = self.order_number end
+	if not is_new and known_frame.change_count == change_count then return known_frame.image end
+	known_frame.change_count = change_count
+	local layout, words, rgb_coefficients = planes.calculate_layout(frame), self.words, planes.calculate_rgb_coefficients(frame)
 	-- As gpu.interface.planes has them. The first one is only known when the order is finished.
-	local list = { 0, layout.pitch, layout.at_u, layout.at_v, layout.pitch_color, layout.bytes, p.chroma_sample_stride, p.width, p.height, layout.color_w, layout.color_h, p.shift_x, p.shift_y,
-		p.siting_x, p.siting_y, p.clockwise_quarter_turns % 2 == 1 and h or w, p.clockwise_quarter_turns % 2 == 1 and w or h, p.clockwise_quarter_turns }
-	--: is(list, List(Number))
-	local offset, item = words:reserve(#list + #matrix), words:reserve(WORDS_PER_ITEM)
-	for index, value in ipairs(list) do words.own:set(offset + index - 1, value) end
-	for index, value in ipairs(matrix) do words.floats:set(offset + #list + index - 1, value) end
-	for index = 0, WORDS_PER_ITEM - 1 do words.own:set(item + index, 0) end
-	words.floats:set(item + 2, w) words.floats:set(item + 3, h)
-	words.own:set(item + 10, offset)
-	local sample = { offset_word_index = offset, first_pixel_index = self.pixels_size } --: is(sample, VideoFrameUpload)
-	self.samples[#self.samples + 1] = sample
-	local size = ceil(layout.size / 4)
-	self.pixels[#self.pixels + 1] = p.sample_data:subarray(0, size)
-	self.pixels_size = self.pixels_size + size
-	local map = { 0, item, 0, 0, w, h }
-	--: is(map, List(Number))
+	local parameters = { 0, layout.luma_bytes_per_row, layout.cb_offset, layout.cr_offset, layout.chroma_bytes_per_row, layout.bytes_per_sample, frame.chroma_sample_stride, frame.width, frame.height, layout.chroma_width, layout.chroma_height, frame.chroma_shift_x, frame.chroma_shift_y,
+		frame.chroma_siting_x, frame.chroma_siting_y, frame.clockwise_quarter_turns % 2 == 1 and h or w, frame.clockwise_quarter_turns % 2 == 1 and w or h, frame.clockwise_quarter_turns }
+	--: is(parameters, List(Number))
+	local offset, item_offset = words:reserve(#parameters + #rgb_coefficients), words:reserve(WORDS_PER_ITEM)
+	for index, value in ipairs(parameters) do words.words:set(offset + index - 1, value) end
+	for index, value in ipairs(rgb_coefficients) do words.floats:set(offset + #parameters + index - 1, value) end
+	for index = 0, WORDS_PER_ITEM - 1 do words.words:set(item_offset + index, 0) end
+	words.floats:set(item_offset + 2, w) words.floats:set(item_offset + 3, h)
+	words.words:set(item_offset + 10, offset)
+	local video_frame_upload = { offset_word_index = offset, first_pixel_index = self.uploaded_pixel_count } --: is(video_frame_upload, VideoFrameUpload)
+	self.video_frame_uploads[#self.video_frame_uploads + 1] = video_frame_upload
+	local word_count = ceil(layout.size_bytes / 4)
+	self.pixel_uploads[#self.pixel_uploads + 1] = frame.sample_data:subarray(0, word_count)
+	self.uploaded_pixel_count = self.uploaded_pixel_count + word_count
+	local transform_words = { 0, item_offset, 0, 0, w, h }
+	--: is(transform_words, List(Number))
 	-- The bits of the floats 1 and 0.
-	for index, value in ipairs({ 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }) do map[6 + index] = value * 0x3f800000 end
-	orders.code.draw(self.before, id, 0, 0, w, h, is_new, 0, 0, { 0, 1, 0, 0, 0, orders.planes, 1 }, map)
-	return known.image
+	for index, value in ipairs({ 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }) do transform_words[6 + index] = value * 0x3f800000 end
+	command_protocol.code.draw(self.setup_steps, image_id, 0, 0, w, h, is_new, 0, 0, { 0, 1, 0, 0, 0, command_protocol.planes, 1 }, transform_words)
+	return known_frame.image
 end
 
 function GpuPainter:prepare_next_video_frame()
 	--: returns(Boolean)
-	local film, before = self.next_planes, #self.before
-	if not film then return false end
-	self.next_planes = nil
-	self:convert_video_frame(film, self.next_w, self.next_h)
-	return #self.before > before
+	local frame, length_before = self.next_video_frame, #self.setup_steps
+	if not frame then return false end
+	self.next_video_frame = nil
+	self:convert_video_frame(frame, self.next_frame_width, self.next_frame_height)
+	return #self.setup_steps > length_before
 end
 
 -- Orders --------------------------------------------------------------------------------------------------------------
 
 -- into_x, into_y: the device pixel at the origin of the picture. all_x0 to all_y1: the whole visible part, including what isn't redrawn now
-local function create_render_target(cards, id, left, top, w, h, into_x, into_y, across, cover)
-	--: is(cards, GpuPainter)
-	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(into_x, Number); is(into_y, Number); is(across, Number)
-	--: is(cover, covers.CoverageFactory)
+local function create_render_target(gpu_painter, id, left, top, w, h, origin_x, origin_y, target_width, coverage_factory)
+	--: is(gpu_painter, GpuPainter)
+	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(origin_x, Number); is(origin_y, Number); is(target_width, Number)
+	--: is(coverage_factory, covers.CoverageFactory)
 	--: returns(RenderTarget)
-	local draws = {}
-	--: is(draws, List(Number))
-	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, width = across,
-		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_slow_at_distortion = false, is_content_moving = false, is_content_resizing_or_rotating = false, later = nil,
-		all_x0 = left, all_y0 = top, all_x1 = left + w, all_y1 = top + h }, RenderTarget)
-	--: is(self.maps, List(Number)); is(self.scene, Optional(RecordedScene)); is(self.later, Optional(List(scaled.DeferredRenderTask))); is(self.own_map, Optional(Number))
+	local draw_words = {}
+	--: is(draw_words, List(Number))
+	local self = setmetatable({ gpu_painter = gpu_painter, image_id = id, left = left, top = top, origin_x = origin_x, origin_y = origin_y, scene = nil, transform_words = {}, identity_transform_number = nil, region_width = w, region_height = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, width = target_width,
+		coverage_factory = coverage_factory, draw_words = draw_words, is_cleared_first = true, draw_resources = nil, first_item_index = 0, item_count = 0, is_slow_at_distortion = false, is_content_moving = false, is_content_resizing_or_rotating = false, deferred_render_tasks = nil,
+		visible_x0 = left, visible_y0 = top, visible_x1 = left + w, visible_y1 = top + h }, RenderTarget)
+	--: is(self.transform_words, List(Number)); is(self.scene, Optional(RecordedScene)); is(self.deferred_render_tasks, Optional(List(resampled_image.DeferredRenderTask))); is(self.identity_transform_number, Optional(Number))
 	return self
 end
 
 function GpuPainter:get_coverage_factory(w)
 	--: is(w, Number)
 	--: returns(covers.CoverageFactory)
-	local cover = self.cover
-	if not cover or w > self.across then
-		cover = covers.new(self.memory, w)
-		self.cover, self.across = cover, w
+	local coverage_factory = self.coverage_factory
+	if not coverage_factory or w > self.coverage_factory_width then
+		coverage_factory = covers.new(self.memory, w)
+		self.coverage_factory, self.coverage_factory_width = coverage_factory, w
 	end
-	return cover
+	return coverage_factory
 end
 
 function GpuPainter:create_image(id, w, h)
 	--: is(id, Number); is(w, Number); is(h, Number)
 	--: returns()
-	self.high[id] = h
-	orders.code.picture(self.before, id, "color", w, h)
+	self.height_by_image_id[id] = h
+	command_protocol.code.picture(self.setup_steps, id, "color", w, h)
 end
 
 function GpuPainter:release_image(id)
 	--: is(id, Number)
 	--: returns()
-	self.high[id], self.whole[id] = nil, nil
-	orders.code.gone(self.before, id)
+	self.height_by_image_id[id], self.is_completely_drawn_by_image_id[id] = nil, nil
+	command_protocol.code.gone(self.setup_steps, id)
 end
 
-function GpuPainter:begin_drawing(id, w, x0, y0, x1, y1, deferred_tasks)
-	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(deferred_tasks, Optional(List(scaled.DeferredRenderTask)))
+function GpuPainter:begin_drawing(image_id, w, x0, y0, x1, y1, deferred_tasks)
+	--: is(image_id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(deferred_tasks, Optional(List(resampled_image.DeferredRenderTask)))
 	--: returns(RenderTarget)
-	local target = create_render_target(self, id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, self:get_coverage_factory(w))
-	target.later = deferred_tasks
-	target.all_x0, target.all_y0, target.all_x1, target.all_y1 = 0, 0, w, self.high[id] or y1
-	self.draws[#self.draws + 1] = target
+	local target = create_render_target(self, image_id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, self:get_coverage_factory(w))
+	target.deferred_render_tasks = deferred_tasks
+	target.visible_x0, target.visible_y0, target.visible_x1, target.visible_y1 = 0, 0, w, self.height_by_image_id[image_id] or y1
+	self.unfinished_targets[#self.unfinished_targets + 1] = target
 	return target
 end
 
-function GpuPainter:read_pixels(id, x, y, w, h, at)
-	--: is(id, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(at, Number)
+function GpuPainter:read_pixels(image_id, x, y, w, h, buffer_offset)
+	--: is(image_id, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(buffer_offset, Number)
 	--: returns()
-	for _, target in ipairs(self.draws) do target:end_step() end
-	self.draws = {}
-	orders.code.read(self.steps, id, x, y, w, h, at)
+	for _, target in ipairs(self.unfinished_targets) do target:end_step() end
+	self.unfinished_targets = {}
+	command_protocol.code.read(self.drawing_steps, image_id, x, y, w, h, buffer_offset)
 end
 
-function GpuPainter:copy_pixels(id, into, x, y, w, h)
-	--: is(id, Number); is(into, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+function GpuPainter:copy_pixels(image_id, destination_image_id, x, y, w, h)
+	--: is(image_id, Number); is(destination_image_id, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
 	--: returns()
-	for _, target in ipairs(self.draws) do target:end_step() end
-	self.draws = {}
-	orders.code.copy(self.steps, id, into, x, y, w, h, x, y)
+	for _, target in ipairs(self.unfinished_targets) do target:end_step() end
+	self.unfinished_targets = {}
+	command_protocol.code.copy(self.drawing_steps, image_id, destination_image_id, x, y, w, h, x, y)
 end
 
 function GpuPainter:finish_order()
 	--: returns(List(Bytes))
-	for _, target in ipairs(self.draws) do target:end_step() end
+	for _, target in ipairs(self.unfinished_targets) do target:end_step() end
 	local words, items, steps = self.words, self.items, {}
 	--: is(steps, List(Number))
-	local at = words:reserve(items.count)
-	words.own:copy(at, items.own, 0, items.count)
+	local items_offset = words:reserve(items.count)
+	words.words:copy(items_offset, items.words, 0, items.count)
 	-- A buffer on the card has at least one word, also if only pictures are let go of.
 	if words.count == 0 then words:reserve(1) end
 	-- The positions of the items and the pixels are only known now.
-	for _, index in ipairs(self.uploads) do self.before[index] = (self.before[index] or 0) + words.count end
-	for _, sample in ipairs(self.samples) do words.own:set(sample.offset_word_index, 4 * (words.count + sample.first_pixel_index)) end
-	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
-	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
-	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
-	local order = orders.pack(self.memory, words.own, words.count, steps, self.pixels)
-	self.uploads, self.samples, self.pixels, self.pixels_size = {}, {}, {}, 0
-	local free = self.sent
-	free.words:reset()
-	free.items:reset()
-	self.words, self.records, self.items, self.sent = free.words, free.words, free.items, { words = words, items = items }
-	self.before, self.steps, self.draws, self.gone = {}, {}, {}, {}
-	self.tables, self.taps = weak_map(), weak_map()
-	self.order = self.order + 1
-	for kind, pages in pairs(self.pages) do
+	for _, index in ipairs(self.upload_offset_indexes) do self.setup_steps[index] = (self.setup_steps[index] or 0) + words.count end
+	for _, sample in ipairs(self.video_frame_uploads) do words.words:set(sample.offset_word_index, 4 * (words.count + sample.first_pixel_index)) end
+	for _, value in ipairs(self.setup_steps) do steps[#steps + 1] = value end
+	for _, value in ipairs(self.drawing_steps) do steps[#steps + 1] = value == huge and items_offset or value end
+	for _, id in ipairs(self.released_image_ids) do command_protocol.code.gone(steps, id) end
+	local order = command_protocol.pack(self.memory, words.words, words.count, steps, self.pixel_uploads)
+	self.upload_offset_indexes, self.video_frame_uploads, self.pixel_uploads, self.uploaded_pixel_count = {}, {}, {}, 0
+	local reusable_buffers = self.reusable_buffers
+	reusable_buffers.words:reset()
+	reusable_buffers.items:reset()
+	self.words, self.records, self.items, self.reusable_buffers = reusable_buffers.words, reusable_buffers.words, reusable_buffers.items, { words = words, items = items }
+	self.setup_steps, self.drawing_steps, self.unfinished_targets, self.released_image_ids = {}, {}, {}, {}
+	self.color_table_offsets, self.weight_offsets = weak_map(), weak_map()
+	self.order_number = self.order_number + 1
+	for kind, pages in pairs(self.pages_by_kind) do
 		if #pages > MAX_PAGES_PER_KIND then
 			self.epoch = self.epoch + 1
 			for _, page in ipairs(pages) do
-				orders.code.gone(self.before, page.id)
-				for key, place in pairs(self.masks) do
-					if place.page == page then self.masks[key] = nil end
+				command_protocol.code.gone(self.setup_steps, page.id)
+				for key, placement in pairs(self.mask_placements) do
+					if placement.page == page then self.mask_placements[key] = nil end
 				end
-				for key, place in pairs(self.pictures) do
-					if place.page == page then self.pictures[key] = nil end
+				for key, placement in pairs(self.image_placements) do
+					if placement.page == page then self.image_placements[key] = nil end
 				end
 			end
-			self.pages[kind] = {}
+			self.pages_by_kind[kind] = {}
 		end
 	end
-	for id, one in pairs(self.large) do
-		if self.order - one.last_used_order > MAX_UNUSED_ORDERS then
-			orders.code.gone(self.before, id)
-			self.pictures[one.pixels], self.large[id] = nil, nil
+	for id, standalone_image in pairs(self.standalone_images) do
+		if self.order_number - standalone_image.last_used_order > MAX_UNUSED_ORDERS then
+			command_protocol.code.gone(self.setup_steps, id)
+			self.image_placements[standalone_image.pixels], self.standalone_images[id] = nil, nil
 			self.epoch = self.epoch + 1
 		end
 	end
-	for movable, list in pairs(self.scenes) do
-		for index = #list, 1, -1 do
-			local scene = list[index]
-			if scene and self.order - scene.last_used_order > MAX_UNUSED_ORDERS then
+	for movable, recorded_scenes in pairs(self.scenes_by_movable) do
+		for index = #recorded_scenes, 1, -1 do
+			local scene = recorded_scenes[index]
+			if scene and self.order_number - scene.last_used_order > MAX_UNUSED_ORDERS then
 				self:drop_scene(scene)
-				table.remove(list, index)
+				table.remove(recorded_scenes, index)
 			end
 		end
-		if #list == 0 then self.scenes[movable] = nil end
+		if #recorded_scenes == 0 then self.scenes_by_movable[movable] = nil end
 	end
-	for movable, one in pairs(self.pending) do
-		if self.order - one.last_used_order > MAX_UNUSED_ORDERS then self:drop_pending(movable) end
+	for movable, pending_scene in pairs(self.pending_scene_by_movable) do
+		if self.order_number - pending_scene.last_used_order > MAX_UNUSED_ORDERS then self:drop_pending(movable) end
 	end
 	return order
 end
@@ -489,19 +489,19 @@ end
 
 function RenderTarget:clip(x0, y0, x1, y1)
 	self.x0, self.y0 = max(self.left, x0), max(self.top, y0)
-	self.x1, self.y1 = min(self.left + self.wide, x1), min(self.top + self.high, y1)
+	self.x1, self.y1 = min(self.left + self.region_width, x1), min(self.top + self.region_height, y1)
 end
 
 -- Turns everything recorded so far into a step.
 function RenderTarget:end_step()
-	if self.count > 0 then self:end_draw() end
-	self.own_map = nil
-	if #self.draws == 0 and not self.is_new then return end
-	orders.code.draw(self.cards.steps, self.id, self.left - self.into_x, self.top - self.into_y, self.wide, self.high, self.is_new, self.into_x, self.into_y,
-		self.draws, self.maps)
+	if self.item_count > 0 then self:end_draw() end
+	self.identity_transform_number = nil
+	if #self.draw_words == 0 and not self.is_cleared_first then return end
+	command_protocol.code.draw(self.gpu_painter.drawing_steps, self.image_id, self.left - self.origin_x, self.top - self.origin_y, self.region_width, self.region_height, self.is_cleared_first, self.origin_x, self.origin_y,
+		self.draw_words, self.transform_words)
 	-- Only pictures of the caller have a height there.
-	if self.is_new and self.left == 0 and self.top == 0 and self.wide == self.width and self.high == self.cards.high[self.id] then self.cards.whole[self.id] = true end
-	self.draws, self.maps, self.is_new, self.taken = {}, {}, false, nil
+	if self.is_cleared_first and self.left == 0 and self.top == 0 and self.region_width == self.width and self.region_height == self.gpu_painter.height_by_image_id[self.image_id] then self.gpu_painter.is_completely_drawn_by_image_id[self.image_id] = true end
+	self.draw_words, self.transform_words, self.is_cleared_first, self.draw_resources = {}, {}, false, nil
 end
 
 -- Puts an opaque picture whose top left corner is at x, y there, only within the clip and x0 to y1. That takes the card much less time than drawing it.
@@ -510,139 +510,139 @@ function RenderTarget:copy_image(id, x, y, x0, y0, x1, y1)
 	--: returns()
 	x0, y0, x1, y1 = max(x0, self.x0), max(y0, self.y0), min(x1, self.x1), min(y1, self.y1)
 	if x0 >= x1 or y0 >= y1 then return end
-	local steps, right, bottom = self.cards.steps, self.left + self.wide, self.top + self.high
-	if self.is_new and #self.draws == 0 and self.count == 0 and self.cards.whole[self.id] then
+	local step_words, right, bottom = self.gpu_painter.drawing_steps, self.left + self.region_width, self.top + self.region_height
+	if self.is_cleared_first and #self.draw_words == 0 and self.item_count == 0 and self.gpu_painter.is_completely_drawn_by_image_id[self.image_id] then
 		-- What is copied over needn't be cleared before.
-		for _, part in ipairs({ { self.left, self.top, right, y0 }, { self.left, y0, x0, y1 }, { x1, y0, right, y1 }, { self.left, y1, right, bottom } }) do
-			local a, b, c, d = part[1] or 0, part[2] or 0, part[3] or 0, part[4] or 0
-			if a < c and b < d then orders.code.draw(steps, self.id, a - self.into_x, b - self.into_y, c - a, d - b, true, self.into_x, self.into_y, {}, {}) end
+		for _, box in ipairs({ { self.left, self.top, right, y0 }, { self.left, y0, x0, y1 }, { x1, y0, right, y1 }, { self.left, y1, right, bottom } }) do
+			local part_x0, part_y0, part_x1, part_y1 = box[1] or 0, box[2] or 0, box[3] or 0, box[4] or 0
+			if part_x0 < part_x1 and part_y0 < part_y1 then command_protocol.code.draw(step_words, self.image_id, part_x0 - self.origin_x, part_y0 - self.origin_y, part_x1 - part_x0, part_y1 - part_y0, true, self.origin_x, self.origin_y, {}, {}) end
 		end
-		self.is_new = false
+		self.is_cleared_first = false
 	else
 		self:end_step()
 	end
-	orders.code.copy(steps, id, self.id, x0 - x, y0 - y, x1 - x0, y1 - y0, x0 - self.into_x, y0 - self.into_y)
+	command_protocol.code.copy(step_words, id, self.image_id, x0 - x, y0 - y, x1 - x0, y1 - y0, x0 - self.origin_x, y0 - self.origin_y)
 end
 
 -- Adds a map for draws, and returns its number. records: of a scene, or 0. forth, back: from the pixels of the records to those of the target, and back. It applies within the clip
-function RenderTarget:add_transform(records, items, forth, back, unit)
-	--: is(records, Number); is(items, Number); is(unit, Number)
-	--: is(forth, Affine); is(back, Affine)
+function RenderTarget:add_transform(records_id, items_offset, scene_to_target, target_to_scene, scene_pixels_per_target_pixel)
+	--: is(records_id, Number); is(items_offset, Number); is(scene_pixels_per_target_pixel, Number)
+	--: is(scene_to_target, Affine); is(target_to_scene, Affine)
 	--: returns(Number)
-	local maps, bits, reals = self.maps, self.cards.bits, self.cards.reals
-	local n = #maps
-	maps[n + 1], maps[n + 2] = records, items
-	maps[n + 3], maps[n + 4], maps[n + 5], maps[n + 6] = self.x0 - self.into_x, self.y0 - self.into_y, self.x1 - self.into_x, self.y1 - self.into_y
-	for index, value in ipairs({ forth.a, forth.b, forth.c, forth.d, forth.e, forth.f, back.a, back.b, back.c, back.d, back.e, back.f, unit }) do reals:set(index - 1, value) end
+	local transform_words, bit_words, float_words = self.transform_words, self.gpu_painter.bit_words, self.gpu_painter.float_words
+	local count = #transform_words
+	transform_words[count + 1], transform_words[count + 2] = records_id, items_offset
+	transform_words[count + 3], transform_words[count + 4], transform_words[count + 5], transform_words[count + 6] = self.x0 - self.origin_x, self.y0 - self.origin_y, self.x1 - self.origin_x, self.y1 - self.origin_y
+	for index, value in ipairs({ scene_to_target.a, scene_to_target.b, scene_to_target.c, scene_to_target.d, scene_to_target.e, scene_to_target.f, target_to_scene.a, target_to_scene.b, target_to_scene.c, target_to_scene.d, target_to_scene.e, target_to_scene.f, scene_pixels_per_target_pixel }) do float_words:set(index - 1, value) end
 	-- Copies the bytes instead of sharing one memory, because LuaJIT may reorder reading an integer and writing a float at the same address.
-	bits:bytes():copy(0, reals:bytes(), 0, 4 * reals:size())
-	for index = 1, reals:size() do maps[n + 6 + index] = bits:get(index - 1) end
-	return (n + orders.MAP) / orders.MAP
+	bit_words:bytes():copy(0, float_words:bytes(), 0, 4 * float_words:size())
+	for index = 1, float_words:size() do transform_words[count + 6 + index] = bit_words:get(index - 1) end
+	return (count + command_protocol.MAP) / command_protocol.MAP
 end
 
-local AS_IT_IS = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
---: is(AS_IT_IS, Affine)
+local IDENTITY = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
+--: is(IDENTITY, Affine)
 
 -- Consecutive items that need the same resources are drawn together.
 function RenderTarget:end_draw()
-	local taken, draws = self.taken, self.draws
-	if taken then
-		local n, map, scene = #draws, self.own_map, self.scene
-		if not map then
+	local draw_resources, draw_words = self.draw_resources, self.draw_words
+	if draw_resources then
+		local count, transform_number, scene = #draw_words, self.identity_transform_number, self.scene
+		if not transform_number then
 			-- The clip was already applied to each item.
 			local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
-			self:clip(self.left, self.top, self.left + self.wide, self.top + self.high)
-			local piece = scene and scene.pieces[1]
-			map = self:add_transform(piece and piece.id or 0, piece and -piece.id - 0.5 or huge, AS_IT_IS, AS_IT_IS, 0)
-			self.own_map = map
+			self:clip(self.left, self.top, self.left + self.region_width, self.top + self.region_height)
+			local scene_piece = scene and scene.pieces[1]
+			transform_number = self:add_transform(scene_piece and scene_piece.id or 0, scene_piece and -scene_piece.id - 0.5 or huge, IDENTITY, IDENTITY, 0)
+			self.identity_transform_number = transform_number
 			self:clip(x0, y0, x1, y1)
 		end
-		draws[n + 1], draws[n + 2], draws[n + 3], draws[n + 4], draws[n + 5], draws[n + 6], draws[n + 7] = self.at, self.count, taken.masks, taken.picture,
-			taken.behind, taken.replaces and orders.replaces or taken.is_plain and orders.plain or orders.source_over, map
+		draw_words[count + 1], draw_words[count + 2], draw_words[count + 3], draw_words[count + 4], draw_words[count + 5], draw_words[count + 6], draw_words[count + 7] = self.first_item_index, self.item_count, draw_resources.mask_image_id, draw_resources.color_image_id,
+			draw_resources.backdrop_image_id, draw_resources.replaces_destination and command_protocol.replaces or draw_resources.uses_plain_shader and command_protocol.plain or command_protocol.source_over, transform_number
 	end
-	self.count, self.taken = 0, nil
+	self.item_count, self.draw_resources = 0, nil
 end
 
 -- Adds an item, limited to the clip. masks, picture, behind: the pictures it needs, or 0
---: ShaderRecord = { kind = Number, at = Number }
-local NOTHING = { kind = COVERAGE_KINDS.none, at = 0 }
---: is(NOTHING, ShaderRecord)
-function RenderTarget:add_item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, masks, picture, behind)
-	--: is(cover, ShaderRecord); is(hole, ShaderRecord); is(nested, Boolean); is(paint, ShaderRecord)
-	--: is(solid, Number); is(masks, Number); is(picture, Number); is(behind, Number)
+--: ShaderRecord = { kind = Number, offset = Number }
+local NO_COVERAGE = { kind = COVERAGE_KINDS.none, offset = 0 }
+--: is(NO_COVERAGE, ShaderRecord)
+function RenderTarget:add_item(x0, y0, x1, y1, coverage, hole, is_hole_inside_source, paint, color, opacity, mask_image_id, color_image_id, backdrop_image_id)
+	--: is(coverage, ShaderRecord); is(hole, ShaderRecord); is(is_hole_inside_source, Boolean); is(paint, ShaderRecord)
+	--: is(opacity, Number); is(mask_image_id, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
 	x0, y0, x1, y1 = max(x0, self.x0), max(y0, self.y0), min(x1, self.x1), min(y1, self.y1)
 	if x0 >= x1 or y0 >= y1 then return end
-	local items, replaces = self.cards.items, behind ~= 0
-	local is_plain = not replaces and PLAIN_COVERAGE_KINDS[cover.kind] == true and PLAIN_COVERAGE_KINDS[hole.kind] == true and PLAIN_PAINT_KINDS[paint.kind] == true
+	local items, replaces_destination = self.gpu_painter.items, backdrop_image_id ~= 0
+	local uses_plain_shader = not replaces_destination and PLAIN_COVERAGE_KINDS[coverage.kind] == true and PLAIN_COVERAGE_KINDS[hole.kind] == true and PLAIN_PAINT_KINDS[paint.kind] == true
 	local offset = items:reserve(WORDS_PER_ITEM)
-	local index, taken = offset / WORDS_PER_ITEM, self.taken
+	local item_index, draw_resources = offset / WORDS_PER_ITEM, self.draw_resources
 	-- Items that need no picture can be combined with any others.
-	if taken and self.at + self.count == index and taken.replaces == replaces and taken.is_plain == is_plain and (masks == 0 or taken.masks == 0 or masks == taken.masks)
-		and (picture == 0 or taken.picture == 0 or picture == taken.picture) and behind == taken.behind then
-		if masks ~= 0 then taken.masks = masks end
-		if picture ~= 0 then taken.picture = picture end
-		self.count = self.count + 1
+	if draw_resources and self.first_item_index + self.item_count == item_index and draw_resources.replaces_destination == replaces_destination and draw_resources.uses_plain_shader == uses_plain_shader and (mask_image_id == 0 or draw_resources.mask_image_id == 0 or mask_image_id == draw_resources.mask_image_id)
+		and (color_image_id == 0 or draw_resources.color_image_id == 0 or color_image_id == draw_resources.color_image_id) and backdrop_image_id == draw_resources.backdrop_image_id then
+		if mask_image_id ~= 0 then draw_resources.mask_image_id = mask_image_id end
+		if color_image_id ~= 0 then draw_resources.color_image_id = color_image_id end
+		self.item_count = self.item_count + 1
 	else
 		self:end_draw()
-		self.taken, self.at, self.count = { masks = masks, picture = picture, behind = behind, replaces = replaces, is_plain = is_plain }, index, 1
+		self.draw_resources, self.first_item_index, self.item_count = { mask_image_id = mask_image_id, color_image_id = color_image_id, backdrop_image_id = backdrop_image_id, replaces_destination = replaces_destination, uses_plain_shader = uses_plain_shader }, item_index, 1
 	end
-	local own, floats = items.own, items.floats
+	local words, floats = items.words, items.floats
 	floats:set(offset, x0) floats:set(offset + 1, y0) floats:set(offset + 2, x1) floats:set(offset + 3, y1)
-	own:set(offset + 4, cover.kind) own:set(offset + 5, cover.at) own:set(offset + 6, hole.kind) own:set(offset + 7, hole.at) own:set(offset + 8, nested and 1 or 0)
-	own:set(offset + 9, paint.kind) own:set(offset + 10, paint.at) own:set(offset + 11, color % 2 ^ 32)
-	floats:set(offset + 12, solid)
+	words:set(offset + 4, coverage.kind) words:set(offset + 5, coverage.offset) words:set(offset + 6, hole.kind) words:set(offset + 7, hole.offset) words:set(offset + 8, is_hole_inside_source and 1 or 0)
+	words:set(offset + 9, paint.kind) words:set(offset + 10, paint.offset) words:set(offset + 11, color % 2 ^ 32)
+	floats:set(offset + 12, opacity)
 end
 
-function GpuPainter:write_floats(list)
-	--: is(list, List(Number))
+function GpuPainter:write_floats(values)
+	--: is(values, List(Number))
 	--: returns(Number)
-	local offset = self.records:reserve(#list)
+	local offset = self.records:reserve(#values)
 	local floats = self.records.floats
-	for index, value in ipairs(list) do floats:set(offset + index - 1, value) end
+	for index, value in ipairs(values) do floats:set(offset + index - 1, value) end
 	return offset
 end
 
 -- Writes numbers as records. whole: which of them are integers; the others are floats.
-function GpuPainter:write_record(list, whole)
-	--: is(list, List(Number))
-	--: is(whole, Map(Number, Boolean))
+function GpuPainter:write_record(values, is_integer_by_index)
+	--: is(values, List(Number))
+	--: is(is_integer_by_index, Map(Number, Boolean))
 	--: returns(Number)
-	local offset = self.records:reserve(#list)
-	local own, floats = self.records.own, self.records.floats
-	for index, value in ipairs(list) do
-		if whole[index] then own:set(offset + index - 1, value % 2 ^ 32) else floats:set(offset + index - 1, value) end
+	local offset = self.records:reserve(#values)
+	local words, floats = self.records.words, self.records.floats
+	for index, value in ipairs(values) do
+		if is_integer_by_index[index] then words:set(offset + index - 1, value % 2 ^ 32) else floats:set(offset + index - 1, value) end
 	end
 	return offset
 end
 
 -- A mask whose top left corner is at x, y.
-function GpuPainter:write_mask_record(place, x, y)
-	--: is(place, AtlasPlacement)
+function GpuPainter:write_mask_record(placement, x, y)
+	--: is(placement, AtlasPlacement)
 	--: is(x, Number); is(y, Number)
 	--: returns(ShaderRecord)
 	local offset = self.records:reserve(6)
-	local own = self.records.own
-	own:set(offset, x % 2 ^ 32) own:set(offset + 1, y % 2 ^ 32) own:set(offset + 2, place.x) own:set(offset + 3, place.y) own:set(offset + 4, place.width) own:set(offset + 5, place.height)
-	return { kind = COVERAGE_KINDS.mask, at = offset }
+	local words = self.records.words
+	words:set(offset, x % 2 ^ 32) words:set(offset + 1, y % 2 ^ 32) words:set(offset + 2, placement.x) words:set(offset + 3, placement.y) words:set(offset + 4, placement.width) words:set(offset + 5, placement.height)
+	return { kind = COVERAGE_KINDS.mask, offset = offset }
 end
 
 -- The record of a source without a hole, if the card can calculate it; nil for others.
 function GpuPainter:write_coverage_record(source)
 	--: is(source, covers.Coverage)
 	--: returns(Optional(ShaderRecord))
-	local is = source.shape_parameters
-	if is.discriminator == "box" then
-		local b, r = is.bounds, is.corner_radii
-		return { kind = COVERAGE_KINDS.box, at = self:write_floats({ b.x0, b.y0, b.x1, b.y1, r.top_left_x, r.top_left_y, r.top_right_x, r.top_right_y, r.bottom_right_x, r.bottom_right_y, r.bottom_left_x, r.bottom_left_y }) }
-	elseif is.discriminator == "soft" and #is.slices <= interface.MOST_SLICES then
-		local list = { #is.slices, is.blur_standard_deviation }
-		--: is(list, List(Number))
-		for _, slice in ipairs(is.slices) do
-			local n = #list
-			list[n + 1], list[n + 2], list[n + 3], list[n + 4] = slice.top, slice.bottom, slice.x0, slice.x1
+	local shape_parameters = source.shape_parameters
+	if shape_parameters.discriminator == "box" then
+		local bounds, corner_radii = shape_parameters.bounds, shape_parameters.corner_radii
+		return { kind = COVERAGE_KINDS.box, offset = self:write_floats({ bounds.x0, bounds.y0, bounds.x1, bounds.y1, corner_radii.top_left_x, corner_radii.top_left_y, corner_radii.top_right_x, corner_radii.top_right_y, corner_radii.bottom_right_x, corner_radii.bottom_right_y, corner_radii.bottom_left_x, corner_radii.bottom_left_y }) }
+	elseif shape_parameters.discriminator == "soft" and #shape_parameters.slices <= gpu_interface.MOST_SLICES then
+		local values = { #shape_parameters.slices, shape_parameters.blur_standard_deviation }
+		--: is(values, List(Number))
+		for _, slice in ipairs(shape_parameters.slices) do
+			local count = #values
+			values[count + 1], values[count + 2], values[count + 3], values[count + 4] = slice.top, slice.bottom, slice.x0, slice.x1
 		end
-		return { kind = COVERAGE_KINDS.soft, at = self:write_record(list, { true }) }
+		return { kind = COVERAGE_KINDS.soft, offset = self:write_record(values, { true }) }
 	end
 	return nil
 end
@@ -651,63 +651,63 @@ end
 local function calculate_pixel_bounds(source)
 	--: is(source, covers.Coverage)
 	--: returns(Number, Number, Number, Number)
-	local is = source.shape_parameters
-	if is.discriminator == "hole" then return calculate_pixel_bounds(is.source) end
-	return floor(is.bounds.x0), floor(is.bounds.y0), ceil(is.bounds.x1), ceil(is.bounds.y1)
+	local shape_parameters = source.shape_parameters
+	if shape_parameters.discriminator == "hole" then return calculate_pixel_bounds(shape_parameters.source) end
+	return floor(shape_parameters.bounds.x0), floor(shape_parameters.bounds.y0), ceil(shape_parameters.bounds.x1), ceil(shape_parameters.bounds.y1)
 end
 
 -- Paints what a source covers within pixels x0 to y1 and the clip, using masks. Only the edges get masks, because most of a large shape is covered evenly.
-function RenderTarget:paint_with_masks(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
+function RenderTarget:paint_with_masks(source, x0, y0, x1, y1, paint, color, opacity, color_image_id, backdrop_image_id)
 	--: is(source, covers.Coverage)
 	--: is(paint, ShaderRecord)
-	--: is(solid, Number); is(picture, Number); is(behind, Number)
+	--: is(opacity, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
-	local cards = self.cards
-	local out, across = cards.memory.Doubles(self.width), x1 - x0
-	local alpha = cards.memory.Bytes(MASK_BAND_ROWS * across)
-	local froms, tos = {}, {}
-	--: is(froms, List(Number)); is(tos, List(Number))
+	local gpu_painter = self.gpu_painter
+	local coverage_row, width = gpu_painter.memory.Doubles(self.width), x1 - x0
+	local band_coverage = gpu_painter.memory.Bytes(MASK_BAND_ROWS * width)
+	local row_starts, row_ends = {}, {}
+	--: is(row_starts, List(Number)); is(row_ends, List(Number))
 	-- Paints columns a to b of the band. The rows cover the columns from froms to tos.
-	local function put(top, rows, a, b)
-		--: is(top, Number); is(rows, Number); is(a, Number); is(b, Number)
+	local function paint_columns(top, rows, from_x, to_x)
+		--: is(top, Number); is(rows, Number); is(from_x, Number); is(to_x, Number)
 		--: returns()
-		if a >= b then return end
-		local own = cards.memory.Bytes(rows * (b - a))
+		if from_x >= to_x then return end
+		local mask_coverage = gpu_painter.memory.Bytes(rows * (to_x - from_x))
 		for row = 0, rows - 1 do
-			local from, to = max(a, froms[row + 1] or b), min(b, tos[row + 1] or a)
-			if from < to then own:copy(row * (b - a) + from - a, alpha, row * across + from - x0, to - from) end
+			local covered_from, covered_to = max(from_x, row_starts[row + 1] or to_x), min(to_x, row_ends[row + 1] or from_x)
+			if covered_from < covered_to then mask_coverage:copy(row * (to_x - from_x) + covered_from - from_x, band_coverage, row * width + covered_from - x0, covered_to - covered_from) end
 		end
-		local place = cards:put_mask(own, b - a, rows, false)
-		self:add_item(a, top, b, top + rows, cards:write_mask_record(place, a, top), NOTHING, false, paint, color, solid, place.page.id, picture, behind)
+		local placement = gpu_painter:put_mask(mask_coverage, to_x - from_x, rows, false)
+		self:add_item(from_x, top, to_x, top + rows, gpu_painter:write_mask_record(placement, from_x, top), NO_COVERAGE, false, paint, color, opacity, placement.page.id, color_image_id, backdrop_image_id)
 	end
 	for top = y0, y1 - 1, MASK_BAND_ROWS do
 		local rows = min(MASK_BAND_ROWS, y1 - top)
 		-- All rows of the band lie within columns first to last, and are identical from middle to after.
-		local first, last, middle, after, value = x1, x0, x0, x1, nil
-		--: is(value, Optional(Number))
+		local first_x, end_x, even_from_x, even_to_x, even_coverage = x1, x0, x0, x1, nil
+		--: is(even_coverage, Optional(Number))
 		for row = 0, rows - 1 do
-			local a, b, m0, m1, v = source:write_row(top + row, out, x0, x1)
-			a, b = max(a, x0), min(b, x1)
-			froms[row + 1], tos[row + 1] = a, b
-			first, last = min(first, a), max(last, b)
-			if a >= b then m0, m1, v = x0, x1, 0 end
-			middle, after = max(middle, m0), min(after, m1)
-			if value and value ~= v then after = middle end
-			value = v
-			local offset = row * across - x0
-			for x = a, min(b, m0) - 1 do alpha:set(offset + x, floor(out:get(x) * 255 + 0.5)) end
-			for x = max(a, m1), b - 1 do alpha:set(offset + x, floor(out:get(x) * 255 + 0.5)) end
-			local even_from, even_to = max(a, m0), min(b, m1)
-			if even_from < even_to then alpha:fill(offset + even_from, even_to - even_from, floor(v * 255 + 0.5)) end
+			local row_from, row_to, row_even_from, row_even_to, row_value = source:write_row(top + row, coverage_row, x0, x1)
+			row_from, row_to = max(row_from, x0), min(row_to, x1)
+			row_starts[row + 1], row_ends[row + 1] = row_from, row_to
+			first_x, end_x = min(first_x, row_from), max(end_x, row_to)
+			if row_from >= row_to then row_even_from, row_even_to, row_value = x0, x1, 0 end
+			even_from_x, even_to_x = max(even_from_x, row_even_from), min(even_to_x, row_even_to)
+			if even_coverage and even_coverage ~= row_value then even_to_x = even_from_x end
+			even_coverage = row_value
+			local offset = row * width - x0
+			for x = row_from, min(row_to, row_even_from) - 1 do band_coverage:set(offset + x, floor(coverage_row:get(x) * 255 + 0.5)) end
+			for x = max(row_from, row_even_to), row_to - 1 do band_coverage:set(offset + x, floor(coverage_row:get(x) * 255 + 0.5)) end
+			local even_from, even_to = max(row_from, row_even_from), min(row_to, row_even_to)
+			if even_from < even_to then band_coverage:fill(offset + even_from, even_to - even_from, floor(row_value * 255 + 0.5)) end
 		end
-		if first < last then
-			middle, after = max(first, middle), min(last, after)
-			if value and after - middle >= MASK_BAND_ROWS then
-				put(top, rows, first, middle)
-				if value > 0 then self:add_item(middle, top, after, top + rows, NOTHING, NOTHING, false, paint, color, solid * value, 0, picture, behind) end
-				put(top, rows, after, last)
+		if first_x < end_x then
+			even_from_x, even_to_x = max(first_x, even_from_x), min(end_x, even_to_x)
+			if even_coverage and even_to_x - even_from_x >= MASK_BAND_ROWS then
+				paint_columns(top, rows, first_x, even_from_x)
+				if even_coverage > 0 then self:add_item(even_from_x, top, even_to_x, top + rows, NO_COVERAGE, NO_COVERAGE, false, paint, color, opacity * even_coverage, 0, color_image_id, backdrop_image_id) end
+				paint_columns(top, rows, even_to_x, end_x)
 			else
-				put(top, rows, first, last)
+				paint_columns(top, rows, first_x, end_x)
 			end
 		end
 	end
@@ -715,134 +715,134 @@ end
 
 -- An item with a hole. What the hole leaves out completely isn't drawn at all: a shadow or an edge around a window would otherwise be calculated for
 -- each pixel of the window. Only where pixels are whole ones: a scene can be turned, and then the parts would meet within pixels.
-function RenderTarget:paint_around_hole(left_out, x0, y0, x1, y1, cover, hole, nested, paint, color, solid, picture, behind)
-	--: is(left_out, covers.Coverage)
-	--: is(cover, ShaderRecord); is(hole, ShaderRecord); is(nested, Boolean); is(paint, ShaderRecord)
-	--: is(color, Number); is(solid, Number); is(picture, Number); is(behind, Number)
+function RenderTarget:paint_around_hole(hole_source, x0, y0, x1, y1, coverage, hole, is_hole_inside_source, paint, color, opacity, color_image_id, backdrop_image_id)
+	--: is(hole_source, covers.Coverage)
+	--: is(coverage, ShaderRecord); is(hole, ShaderRecord); is(is_hole_inside_source, Boolean); is(paint, ShaderRecord)
+	--: is(color, Number); is(opacity, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
-	local is, a, b, c, d = left_out.shape_parameters, 0, 0, 0, 0
-	if is.discriminator == "box" and not self.scene then
+	local shape_parameters, inner_x0, inner_y0, inner_x1, inner_y1 = hole_source.shape_parameters, 0, 0, 0, 0
+	if shape_parameters.discriminator == "box" and not self.scene then
 		-- Between its round corners it's as wide as the box.
-		local at, r = is.bounds, is.corner_radii
-		a, b, c, d = max(x0, ceil(at.x0)), max(y0, ceil(at.y0 + max(r.top_left_y, r.top_right_y))), min(x1, floor(at.x1)), min(y1, floor(at.y1 - max(r.bottom_right_y, r.bottom_left_y)))
+		local bounds, corner_radii = shape_parameters.bounds, shape_parameters.corner_radii
+		inner_x0, inner_y0, inner_x1, inner_y1 = max(x0, ceil(bounds.x0)), max(y0, ceil(bounds.y0 + max(corner_radii.top_left_y, corner_radii.top_right_y))), min(x1, floor(bounds.x1)), min(y1, floor(bounds.y1 - max(corner_radii.bottom_right_y, corner_radii.bottom_left_y)))
 	else
 		-- Rarer, and in scenes: the shader leaves it out.
 	end
-	if a >= c or b >= d then a, b, c, d = x0, y1, x1, y1 end
-	for _, part in ipairs({ { x0, y0, x1, b }, { x0, b, a, d }, { c, b, x1, d }, { x0, d, x1, y1 } }) do
-		self:add_item(part[1] or 0, part[2] or 0, part[3] or 0, part[4] or 0, cover, hole, nested, paint, color, solid, 0, picture, behind)
+	if inner_x0 >= inner_x1 or inner_y0 >= inner_y1 then inner_x0, inner_y0, inner_x1, inner_y1 = x0, y1, x1, y1 end
+	for _, box in ipairs({ { x0, y0, x1, inner_y0 }, { x0, inner_y0, inner_x0, inner_y1 }, { inner_x1, inner_y0, x1, inner_y1 }, { x0, inner_y1, x1, y1 } }) do
+		self:add_item(box[1] or 0, box[2] or 0, box[3] or 0, box[4] or 0, coverage, hole, is_hole_inside_source, paint, color, opacity, 0, color_image_id, backdrop_image_id)
 	end
 end
 
-function RenderTarget:paint_coverage(source, paint, color, solid, picture, behind)
+function RenderTarget:paint_coverage(source, paint, color, opacity, color_image_id, backdrop_image_id)
 	--: is(source, covers.Coverage)
 	--: is(paint, ShaderRecord)
-	--: is(color, Number); is(solid, Number); is(picture, Number); is(behind, Number)
+	--: is(color, Number); is(opacity, Number); is(color_image_id, Number); is(backdrop_image_id, Number)
 	--: returns()
-	local a, b, c, d = calculate_pixel_bounds(source)
-	local x0, y0, x1, y1 = max(a, self.x0), max(b, self.y0), min(c, self.x1), min(d, self.y1)
+	local source_x0, source_y0, source_x1, source_y1 = calculate_pixel_bounds(source)
+	local x0, y0, x1, y1 = max(source_x0, self.x0), max(source_y0, self.y0), min(source_x1, self.x1), min(source_y1, self.y1)
 	if x0 >= x1 or y0 >= y1 then return end
-	local is, cards = source.shape_parameters, self.cards
-	if is.discriminator == "hole" then
-		local cover = cards:write_coverage_record(is.source)
-		local hole = cover and cards:write_coverage_record(is.hole)
-		if cover and hole then return self:paint_around_hole(is.hole, x0, y0, x1, y1, cover, hole, is.is_hole_inside_source, paint, color, solid, picture, behind) end
+	local shape_parameters, gpu_painter = source.shape_parameters, self.gpu_painter
+	if shape_parameters.discriminator == "hole" then
+		local coverage = gpu_painter:write_coverage_record(shape_parameters.source)
+		local hole = coverage and gpu_painter:write_coverage_record(shape_parameters.hole)
+		if coverage and hole then return self:paint_around_hole(shape_parameters.hole, x0, y0, x1, y1, coverage, hole, shape_parameters.is_hole_inside_source, paint, color, opacity, color_image_id, backdrop_image_id) end
 	else
-		local cover = cards:write_coverage_record(source)
-		if cover then return self:add_item(x0, y0, x1, y1, cover, NOTHING, false, paint, color, solid, 0, picture, behind) end
+		local coverage = gpu_painter:write_coverage_record(source)
+		if coverage then return self:add_item(x0, y0, x1, y1, coverage, NO_COVERAGE, false, paint, color, opacity, 0, color_image_id, backdrop_image_id) end
 	end
-	self:paint_with_masks(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
+	self:paint_with_masks(source, x0, y0, x1, y1, paint, color, opacity, color_image_id, backdrop_image_id)
 end
 
-local PLAIN = { kind = PAINT_KINDS.color, at = 0 }
---: is(PLAIN, ShaderRecord)
+local PLAIN_COLOR = { kind = PAINT_KINDS.color, offset = 0 }
+--: is(PLAIN_COLOR, ShaderRecord)
 
 function RenderTarget:fill_coverage_with_color(source, color)
 	--: is(source, covers.Coverage)
 	--: is(color, Number)
 	--: returns()
-	self:paint_coverage(source, PLAIN, color, 1, 0, 0)
+	self:paint_coverage(source, PLAIN_COLOR, color, 1, 0, 0)
 end
 
 function RenderTarget:fill(x, y, w, h, color)
-	self:add_item(floor(x + 0.5), floor(y + 0.5), floor(x + w + 0.5), floor(y + h + 0.5), NOTHING, NOTHING, false, PLAIN, color, 1, 0, 0, 0)
+	self:add_item(floor(x + 0.5), floor(y + 0.5), floor(x + w + 0.5), floor(y + h + 0.5), NO_COVERAGE, NO_COVERAGE, false, PLAIN_COLOR, color, 1, 0, 0, 0)
 end
 
-local FRAME = { [7] = true, [8] = true }
---: is(FRAME, Map(Number, Boolean))
+local FRAME_INTEGERS = { [7] = true, [8] = true }
+--: is(FRAME_INTEGERS, Map(Number, Boolean))
 
 function RenderTarget:round_rect(x, y, w, h, r, fill, bw, border)
 	--: is(fill, Optional(Number))
 	--: is(border, Optional(Number))
 	--: returns()
-	local at = self.cards:write_record({ x, y, w, h, max(0, min(r, w / 2, h / 2)), border and bw or 0, fill or 0, border or 0 }, FRAME)
-	self:add_item(floor(x), floor(y), ceil(x + w), ceil(y + h), NOTHING, NOTHING, false, { kind = PAINT_KINDS.frame, at = at }, 0, 1, 0, 0, 0)
+	local offset = self.gpu_painter:write_record({ x, y, w, h, max(0, min(r, w / 2, h / 2)), border and bw or 0, fill or 0, border or 0 }, FRAME_INTEGERS)
+	self:add_item(floor(x), floor(y), ceil(x + w), ceil(y + h), NO_COVERAGE, NO_COVERAGE, false, { kind = PAINT_KINDS.frame, offset = offset }, 0, 1, 0, 0, 0)
 end
 
 function RenderTarget:stroke(points, t, color)
 	--: is(points, List(Number))
 	--: returns()
-	local x0, y0, x1, y1, reach = huge, huge, -huge, -huge, t / 2 + 0.5
+	local x0, y0, x1, y1, margin = huge, huge, -huge, -huge, t / 2 + 0.5
 	for index, value in ipairs(points) do
 		if index % 2 == 1 then x0, x1 = min(x0, value), max(x1, value) else y0, y1 = min(y0, value), max(y1, value) end
 	end
 	if x0 > x1 or y0 > y1 then return end
-	x0, y0, x1, y1 = max(self.x0, floor(x0 - reach)), max(self.y0, floor(y0 - reach)), min(self.x1, ceil(x1 + reach)), min(self.y1, ceil(y1 + reach))
+	x0, y0, x1, y1 = max(self.x0, floor(x0 - margin)), max(self.y0, floor(y0 - margin)), min(self.x1, ceil(x1 + margin)), min(self.y1, ceil(y1 + margin))
 	if x0 >= x1 or y0 >= y1 then return end
-	local count, cards = floor(#points / 2), self.cards
-	if count <= interface.MOST_POINTS then
-		local list = { count, t }
-		--: is(list, List(Number))
-		for index = 1, 2 * count do list[index + 2] = points[index] or 0 end
-		local cover = { kind = COVERAGE_KINDS.stroke, at = cards:write_record(list, { true }) }
-		--: is(cover, ShaderRecord)
-		self:add_item(x0, y0, x1, y1, cover, NOTHING, false, PLAIN, color, 1, 0, 0, 0)
+	local count, gpu_painter = floor(#points / 2), self.gpu_painter
+	if count <= gpu_interface.MOST_POINTS then
+		local values = { count, t }
+		--: is(values, List(Number))
+		for index = 1, 2 * count do values[index + 2] = points[index] or 0 end
+		local coverage = { kind = COVERAGE_KINDS.stroke, offset = gpu_painter:write_record(values, { true }) }
+		--: is(coverage, ShaderRecord)
+		self:add_item(x0, y0, x1, y1, coverage, NO_COVERAGE, false, PLAIN_COLOR, color, 1, 0, 0, 0)
 		return
 	end
 	-- Drawn in white on a transparent surface, so the alpha is the coverage.
-	local w, h, moved = x1 - x0, y1 - y0, {}
-	--: is(moved, List(Number))
-	for index, value in ipairs(points) do moved[index] = value - (index % 2 == 1 and x0 or y0) end
-	local s, alpha = raster.new(cards.memory, w, h), cards.memory.Bytes(w * h)
-	raster.draw_polyline(s, moved, t, 0xffffffff)
-	for index = 0, w * h - 1 do alpha:set(index, s.pixels:get(index) % 256) end
-	local place = cards:put_mask(alpha, w, h, false)
-	self:add_item(x0, y0, x1, y1, cards:write_mask_record(place, x0, y0), NOTHING, false, PLAIN, color, 1, place.page.id, 0, 0)
+	local w, h, moved_points = x1 - x0, y1 - y0, {}
+	--: is(moved_points, List(Number))
+	for index, value in ipairs(points) do moved_points[index] = value - (index % 2 == 1 and x0 or y0) end
+	local surface, coverage = raster.memory(gpu_painter.memory, w, h), gpu_painter.memory.Bytes(w * h)
+	raster.draw_polyline(surface, moved_points, t, 0xffffffff)
+	for index = 0, w * h - 1 do coverage:set(index, surface.pixels:get(index) % 256) end
+	local placement = gpu_painter:put_mask(coverage, w, h, false)
+	self:add_item(x0, y0, x1, y1, gpu_painter:write_mask_record(placement, x0, y0), NO_COVERAGE, false, PLAIN_COLOR, color, 1, placement.page.id, 0, 0)
 end
 
 function RenderTarget:mask(image, x, y, color)
 	--: is(image, outlines.Image)
 	--: is(x, Number); is(y, Number); is(color, Number)
 	--: returns()
-	local alpha, w, h = image.alpha, image.w, image.h
-	if not alpha or w == 0 or h == 0 then return end
-	local place = self.cards:put_mask(alpha, w, h, true)
-	self:add_item(x, y, x + w, y + h, self.cards:write_mask_record(place, x, y), NOTHING, false, PLAIN, color, 1, place.page.id, 0, 0)
+	local coverage, w, h = image.alpha, image.w, image.h
+	if not coverage or w == 0 or h == 0 then return end
+	local placement = self.gpu_painter:put_mask(coverage, w, h, true)
+	self:add_item(x, y, x + w, y + h, self.gpu_painter:write_mask_record(placement, x, y), NO_COVERAGE, false, PLAIN_COLOR, color, 1, placement.page.id, 0, 0)
 end
 
-local PICTURE = { [7] = true, [8] = true, [9] = true, [10] = true, [11] = true, [27] = true }
---: is(PICTURE, Map(Number, Boolean))
+local IMAGE_INTEGERS = { [7] = true, [8] = true, [9] = true, [10] = true, [11] = true, [27] = true }
+--: is(IMAGE_INTEGERS, Map(Number, Boolean))
 
 -- Writes the result of Paints.laid as records.
-function GpuPainter:write_image_record(laid)
-	--: is(laid, paints.ImagePlan)
+function GpuPainter:write_image_record(image_plan)
+	--: is(image_plan, paints.ImagePlan)
 	--: returns(ShaderRecord, Number)
-	local by, image = laid.by, laid.image
-	local place = self:upload_image(image.pixels, image.width, image.height)
-	local list = { by.a, by.b, by.c, by.d, by.e, by.f, laid.again and 1 or 0, place.x, place.y, image.width }
-	--: is(list, List(Number))
-	for _, pieces in ipairs({ laid.across, laid.down }) do
-		list[#list + 1] = #pieces
-		for index = 1, interface.PIECES do
-			local p, n = pieces[index], #list
-			if p then
-				list[n + 1], list[n + 2], list[n + 3], list[n + 4], list[n + 5] = p.p0, p.p1, p.u0, p.u1, p.times
+	local from_device, image = image_plan.from_device, image_plan.image
+	local placement = self:upload_image(image.pixels, image.width, image.height)
+	local values = { from_device.a, from_device.b, from_device.c, from_device.d, from_device.e, from_device.f, image_plan.is_tiled and 1 or 0, placement.x, placement.y, image.width }
+	--: is(values, List(Number))
+	for _, sections in ipairs({ image_plan.horizontal_sections, image_plan.vertical_sections }) do
+		values[#values + 1] = #sections
+		for index = 1, gpu_interface.PIECES do
+			local section, count = sections[index], #values
+			if section then
+				values[count + 1], values[count + 2], values[count + 3], values[count + 4], values[count + 5] = section.box_from, section.box_to, section.image_from, section.image_to, section.repeat_count
 			else
-				list[n + 1], list[n + 2], list[n + 3], list[n + 4], list[n + 5] = 0, 1, 0, 1, 1
+				values[count + 1], values[count + 2], values[count + 3], values[count + 4], values[count + 5] = 0, 1, 0, 1, 1
 			end
 		end
 	end
-	return { kind = PAINT_KINDS.picture, at = self:write_record(list, PICTURE) }, place.page.id
+	return { kind = PAINT_KINDS.picture, offset = self:write_record(values, IMAGE_INTEGERS) }, placement.page.id
 end
 
 function RenderTarget:image(px, w, h, x, y)
@@ -850,290 +850,290 @@ function RenderTarget:image(px, w, h, x, y)
 	--: is(w, Number); is(h, Number); is(x, Number); is(y, Number)
 	--: returns()
 	if w <= 0 or h <= 0 or max(x, self.x0) >= min(x + w, self.x1) or max(y, self.y0) >= min(y + h, self.y1) then return end
-	local laid = { discriminator = "picture", by = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { pixels = px, width = w, height = h },
-		across = { { p0 = 0, p1 = w, u0 = 0, u1 = w, times = 1 } }, down = { { p0 = 0, p1 = h, u0 = 0, u1 = h, times = 1 } }, again = false }
-	--: is(laid, paints.ImagePlan)
-	local paint, page = self.cards:write_image_record(laid)
-	self:add_item(x, y, x + w, y + h, NOTHING, NOTHING, false, paint, 0, 1, 0, page, 0)
+	local image_plan = { discriminator = "picture", from_device = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { pixels = px, width = w, height = h },
+		horizontal_sections = { { box_from = 0, box_to = w, image_from = 0, image_to = w, repeat_count = 1 } }, vertical_sections = { { box_from = 0, box_to = h, image_from = 0, image_to = h, repeat_count = 1 } }, is_tiled = false }
+	--: is(image_plan, paints.ImagePlan)
+	local paint, page_image_id = self.gpu_painter:write_image_record(image_plan)
+	self:add_item(x, y, x + w, y + h, NO_COVERAGE, NO_COVERAGE, false, paint, 0, 1, 0, page_image_id, 0)
 end
 
 -- The position of a gradient's colors.
-function GpuPainter:write_gradient_colors(t)
-	--: is(t, paints.GradientColorTable)
+function GpuPainter:write_gradient_colors(color_table)
+	--: is(color_table, paints.GradientColorTable)
 	--: returns(Number)
-	local known = self.tables[t]
-	if known then return known end
-	local at = self.records:reserve(t.size)
-	self.records.own:copy(at, t.colors, 0, t.size)
-	self.tables[t] = at
-	return at
+	local known_offset = self.color_table_offsets[color_table]
+	if known_offset then return known_offset end
+	local offset = self.records:reserve(color_table.color_count)
+	self.records.words:copy(offset, color_table.colors, 0, color_table.color_count)
+	self.color_table_offsets[color_table] = offset
+	return offset
 end
 
-local LINEAR, CIRCLES = { true, true, [10] = true }, { true, true, [13] = true }
---: is(LINEAR, Map(Number, Boolean)); is(CIRCLES, Map(Number, Boolean))
+local LINEAR_GRADIENT_INTEGERS, RADIAL_GRADIENT_INTEGERS = { true, true, [10] = true }, { true, true, [13] = true }
+--: is(LINEAR_GRADIENT_INTEGERS, Map(Number, Boolean)); is(RADIAL_GRADIENT_INTEGERS, Map(Number, Boolean))
 
 function GpuPainter:write_kernel_weights(taps)
-	--: is(taps, scalings.Taps)
+	--: is(taps, resampling.Taps)
 	--: returns(Number)
-	local known = self.taps[taps]
-	if known then return known end
+	local known_offset = self.weight_offsets[taps]
+	if known_offset then return known_offset end
 	local size = taps.weights:size()
-	local at = self.records:reserve(size)
-	self.records.floats:copy(at, taps.weights, 0, size)
-	self.taps[taps] = at
-	return at
+	local offset = self.records:reserve(size)
+	self.records.floats:copy(offset, taps.weights, 0, size)
+	self.weight_offsets[taps] = offset
+	return offset
 end
 
-local SCALED = { [14] = true, [15] = true, [16] = true, [17] = true, [18] = true, [19] = true, [20] = true, [21] = true, [22] = true, [23] = true }
---: is(SCALED, Map(Number, Boolean))
+local SCALED_IMAGE_INTEGERS = { [14] = true, [15] = true, [16] = true, [17] = true, [18] = true, [19] = true, [20] = true, [21] = true, [22] = true, [23] = true }
+--: is(SCALED_IMAGE_INTEGERS, Map(Number, Boolean))
 -- Larger than any picture. Vulkan leaves the handling of infinity to the card.
-local FAR = 1e30
+local UNBOUNDED_COORDINATE = 1e30
 
 -- All pieces get the same cover. Each pixel belongs to exactly one of them, determined by its center.
 function RenderTarget:paint_scaled_image(source, plan)
 	--: is(source, covers.Coverage)
-	--: is(plan, scaled.ScaledImagePlan)
+	--: is(plan, resampled_image.ScaledImagePlan)
 	--: returns()
-	local cards, by, scene = self.cards, plan.device_to_source, self.scene
+	local gpu_painter, device_to_source, scene = self.gpu_painter, plan.device_to_source, self.scene
 	if scene and plan.is_approximation then scene.has_approximations = true end
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
 	-- Relative to a nearby origin, because floats only have 24 bits of precision.
-	local left, top = floor(by.a * x0 + by.c * y0 + by.e), floor(by.b * x0 + by.d * y0 + by.f)
-	for _, piece in ipairs(plan.pieces) do
-		self:clip(max(x0, piece.a), max(y0, piece.b), min(x1, piece.c), min(y1, piece.d))
+	local left, top = floor(device_to_source.a * x0 + device_to_source.c * y0 + device_to_source.e), floor(device_to_source.b * x0 + device_to_source.d * y0 + device_to_source.f)
+	for _, image_part in ipairs(plan.pieces) do
+		self:clip(max(x0, image_part.device_x0), max(y0, image_part.device_y0), min(x1, image_part.device_x1), min(y1, image_part.device_y1))
 		if self.x0 < self.x1 and self.y0 < self.y1 then
-			local image, across, down = piece.image, piece.across, piece.down
-			local place = cards:upload_image(image.pixels, image.width, image.height)
-			local list = { by.a, by.b, by.c, by.d, by.e - left, by.f - top, max(-FAR, piece.x0 - left), max(-FAR, piece.y0 - top), min(FAR, piece.x1 - left), min(FAR, piece.y1 - top),
-				piece.x - left, piece.y - top, piece.size, place.x, place.y, image.width, image.height, cards:write_kernel_weights(across), across.tap_count, across.first_tap_offset, cards:write_kernel_weights(down), down.tap_count, down.first_tap_offset }
-			--: is(list, List(Number))
-			self:paint_coverage(source, { kind = PAINT_KINDS.scaled, at = cards:write_record(list, SCALED) }, 0, 1, place.page.id, 0)
+			local image, horizontal_taps, vertical_taps = image_part.image, image_part.horizontal_taps, image_part.vertical_taps
+			local placement = gpu_painter:upload_image(image.pixels, image.width, image.height)
+			local values = { device_to_source.a, device_to_source.b, device_to_source.c, device_to_source.d, device_to_source.e - left, device_to_source.f - top, max(-UNBOUNDED_COORDINATE, image_part.x0 - left), max(-UNBOUNDED_COORDINATE, image_part.y0 - top), min(UNBOUNDED_COORDINATE, image_part.x1 - left), min(UNBOUNDED_COORDINATE, image_part.y1 - top),
+				image_part.x - left, image_part.y - top, image_part.source_pixels_per_pixel, placement.x, placement.y, image.width, image.height, gpu_painter:write_kernel_weights(horizontal_taps), horizontal_taps.tap_count, horizontal_taps.first_tap_offset, gpu_painter:write_kernel_weights(vertical_taps), vertical_taps.tap_count, vertical_taps.first_tap_offset }
+			--: is(values, List(Number))
+			self:paint_coverage(source, { kind = PAINT_KINDS.scaled, offset = gpu_painter:write_record(values, SCALED_IMAGE_INTEGERS) }, 0, 1, placement.page.id, 0)
 		end
 	end
 	self:clip(x0, y0, x1, y1)
 end
 
-local WHOLE = { true, true, true, true, true }
---: is(WHOLE, Map(Number, Boolean))
+local ALL_INTEGERS = { true, true, true, true, true }
+--: is(ALL_INTEGERS, Map(Number, Boolean))
 
-local function has_square_corners(r)
-	--: is(r, covers.CornerRadii)
+local function has_square_corners(corner_radii)
+	--: is(corner_radii, covers.CornerRadii)
 	--: returns(Boolean)
-	return r.top_left_x == 0 and r.top_left_y == 0 and r.top_right_x == 0 and r.top_right_y == 0 and r.bottom_right_x == 0 and r.bottom_right_y == 0 and r.bottom_left_x == 0 and r.bottom_left_y == 0
+	return corner_radii.top_left_x == 0 and corner_radii.top_left_y == 0 and corner_radii.top_right_x == 0 and corner_radii.top_right_y == 0 and corner_radii.bottom_right_x == 0 and corner_radii.bottom_right_y == 0 and corner_radii.bottom_left_x == 0 and corner_radii.bottom_left_y == 0
 end
 
-function RenderTarget:fill_coverage_with_paint(source, paint, by)
+function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	--: is(source, covers.Coverage)
 	--: is(paint, paints.Paint)
-	--: is(by, Affine)
+	--: is(from_device, Affine)
 	--: returns()
-	local cards = self.cards
+	local gpu_painter = self.gpu_painter
 	local scene = self.scene
 	if scene and paint.discriminator == "steps" then
-		local noted = paint.image_pyramid.changes
-		scene.versions_by_change_tracker[noted] = noted.version
+		local change_tracker = paint.image_pyramid.changes
+		scene.versions_by_change_tracker[change_tracker] = change_tracker.version
 	else
 		-- Other paints never change.
 	end
-	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
+	local region = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.visible_x0, top = self.visible_y0, right = self.visible_x1, bottom = self.visible_y1,
 		is_content_moving = self.is_content_moving, is_content_resizing_or_rotating = self.is_content_resizing_or_rotating, deferred_render_tasks = nil }
-	--: is(where, scaled.PaintRegion)
+	--: is(region, resampled_image.PaintRegion)
 	if paint.discriminator == "planes" then
-		local film = paint.planes
-		local own = cards.paints:plan_planes(paint, by, where, function(w, h) return cards:convert_video_frame(film, w, h) end)
-		if not own then return end
-		if own.discriminator == "scaled" then return self:paint_scaled_image(source, own) end
-		local place, is = cards:upload_image(own.image.pixels, own.image.width, own.image.height), source.shape_parameters
-		cards.next_planes, cards.next_w, cards.next_h = paint.next_planes, own.image.width, own.image.height
-		if is.discriminator == "box" and not scene and has_square_corners(is.corner_radii) then
-			local box = is.bounds
-			if box.x0 % 1 == 0 and box.y0 % 1 == 0 and box.x1 % 1 == 0 and box.y1 % 1 == 0 then
-				return self:copy_image(place.page.id, own.x, own.y, max(box.x0, own.x), max(box.y0, own.y), min(box.x1, own.x + own.image.width), min(box.y1, own.y + own.image.height))
+		local frame = paint.planes
+		local frame_plan = gpu_painter.paint_renderer:plan_video_frame(paint, from_device, region, function(w, h) return gpu_painter:convert_video_frame(frame, w, h) end)
+		if not frame_plan then return end
+		if frame_plan.discriminator == "scaled" then return self:paint_scaled_image(source, frame_plan) end
+		local placement, shape_parameters = gpu_painter:upload_image(frame_plan.image.pixels, frame_plan.image.width, frame_plan.image.height), source.shape_parameters
+		gpu_painter.next_video_frame, gpu_painter.next_frame_width, gpu_painter.next_frame_height = paint.next_planes, frame_plan.image.width, frame_plan.image.height
+		if shape_parameters.discriminator == "box" and not scene and has_square_corners(shape_parameters.corner_radii) then
+			local bounds = shape_parameters.bounds
+			if bounds.x0 % 1 == 0 and bounds.y0 % 1 == 0 and bounds.x1 % 1 == 0 and bounds.y1 % 1 == 0 then
+				return self:copy_image(placement.page.id, frame_plan.x, frame_plan.y, max(bounds.x0, frame_plan.x), max(bounds.y0, frame_plan.y), min(bounds.x1, frame_plan.x + frame_plan.image.width), min(bounds.y1, frame_plan.y + frame_plan.image.height))
 			end
 		else
 			-- Its edges are blended with what is there.
 		end
-		return self:paint_coverage(source, { kind = PAINT_KINDS.layer, at = cards:write_record({ own.x, own.y }, WHOLE) }, 0, 1, place.page.id, 0)
+		return self:paint_coverage(source, { kind = PAINT_KINDS.layer, offset = gpu_painter:write_record({ frame_plan.x, frame_plan.y }, ALL_INTEGERS) }, 0, 1, placement.page.id, 0)
 	end
-	local plan = cards.paints:plan(paint, by, where)
+	local plan = gpu_painter.paint_renderer:create_plan(paint, from_device, region)
 	if not plan then return end
 	if plan.discriminator == "scaled" then return self:paint_scaled_image(source, plan) end
 	if plan.discriminator == "picture" then
-		local own, page = cards:write_image_record(plan)
-		self:paint_coverage(source, own, 0, 1, page, 0)
+		local image_record, page_image_id = gpu_painter:write_image_record(plan)
+		self:paint_coverage(source, image_record, 0, 1, page_image_id, 0)
 		return
 	end
-	local t = plan.t
-	local list = { cards:write_gradient_colors(t), t.size, t.count, t.lo, t.first, t.last }
-	--: is(list, List(Number))
+	local color_table = plan.color_table
+	local values = { gpu_painter:write_gradient_colors(color_table), color_table.color_count, color_table.colors_per_unit, color_table.start, color_table.first_position, color_table.last_position }
+	--: is(values, List(Number))
 	local kind = PAINT_KINDS.linear
 	if plan.discriminator == "linear" then
-		list[7], list[8], list[9], list[10] = plan.from, plan.dx, plan.dy, plan.repeats and 1 or 0
+		values[7], values[8], values[9], values[10] = plan.position_at_origin, plan.step_x, plan.step_y, plan.is_repeating and 1 or 0
 	else
-		local b = plan.by
-		list[7], list[8], list[9], list[10], list[11], list[12] = b.a, b.b, b.c, b.d, b.e, b.f
+		local device_to_gradient = plan.from_device
+		values[7], values[8], values[9], values[10], values[11], values[12] = device_to_gradient.a, device_to_gradient.b, device_to_gradient.c, device_to_gradient.d, device_to_gradient.e, device_to_gradient.f
 		if plan.discriminator == "radial" then
-			kind, list[13] = PAINT_KINDS.radial, plan.repeats and 1 or 0
+			kind, values[13] = PAINT_KINDS.radial, plan.is_repeating and 1 or 0
 		else
-			kind, list[13] = PAINT_KINDS.conic, plan.angle
+			kind, values[13] = PAINT_KINDS.conic, plan.angle
 		end
 	end
-	self:paint_coverage(source, { kind = kind, at = cards:write_record(list, plan.discriminator == "linear" and LINEAR or plan.discriminator == "radial" and CIRCLES or { true, true }) }, 0, 1, 0, 0)
+	self:paint_coverage(source, { kind = kind, offset = gpu_painter:write_record(values, plan.discriminator == "linear" and LINEAR_GRADIENT_INTEGERS or plan.discriminator == "radial" and RADIAL_GRADIENT_INTEGERS or { true, true }) }, 0, 1, 0, 0)
 end
 
 -- Groups ----------------------------------------------------------------------------------------------------------------
 
-function RenderTarget:draw_composited_group(as, contents)
-	--: is(as, As)
-	--: is(contents, Function({ Painter }, {}))
+function RenderTarget:draw_composited_group(options, draw_contents)
+	--: is(options, CompositingOptions)
+	--: is(draw_contents, Function({ Painter }, {}))
 	--: returns()
-	local source, cards = as.clip_coverage, self.cards
+	local source, gpu_painter = options.clip_coverage, self.gpu_painter
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
 	if source then
-		local a, b, c, d = calculate_pixel_bounds(source)
-		x0, y0, x1, y1 = max(x0, a), max(y0, b), min(x1, c), min(y1, d)
+		local source_x0, source_y0, source_x1, source_y1 = calculate_pixel_bounds(source)
+		x0, y0, x1, y1 = max(x0, source_x0), max(y0, source_y0), min(x1, source_x1), min(y1, source_y1)
 		if x0 >= x1 or y0 >= y1 then return end
 	end
-	local e, f, g, h = self.x0, self.y0, self.x1, self.y1
+	local clip_x0, clip_y0, clip_x1, clip_y1 = self.x0, self.y0, self.x1, self.y1
 	self:clip(x0, y0, x1, y1)
 	local w, height = x1 - x0, y1 - y0
-	local id = cards:create_image_id()
-	local layer, scene = create_render_target(cards, id, x0, y0, w, height, x0, y0, self.width, self.cover), self.scene
+	local layer_image_id = gpu_painter:create_image_id()
+	local layer, scene = create_render_target(gpu_painter, layer_image_id, x0, y0, w, height, x0, y0, self.width, self.coverage_factory), self.scene
 	layer.scene, layer.is_content_moving, layer.is_content_resizing_or_rotating = scene, self.is_content_moving, self.is_content_resizing_or_rotating
-	layer.all_x0, layer.all_y0, layer.all_x1, layer.all_y1 = self.all_x0, self.all_y0, self.all_x1, self.all_y1
+	layer.visible_x0, layer.visible_y0, layer.visible_x1, layer.visible_y1 = self.visible_x0, self.visible_y0, self.visible_x1, self.visible_y1
 	-- Copies the current pixels to another picture.
-	local function copy(into)
-		--: is(into, Number)
+	local function copy_backdrop(destination_image_id)
+		--: is(destination_image_id, Number)
 		--: returns()
-		orders.code.copy(cards.steps, self.id, into, x0 - self.into_x, y0 - self.into_y, w, height, 0, 0)
+		command_protocol.code.copy(gpu_painter.drawing_steps, self.image_id, destination_image_id, x0 - self.origin_x, y0 - self.origin_y, w, height, 0, 0)
 	end
-	if as.blends_with_backdrop then
+	if options.blends_with_backdrop then
 		self:end_step()
-		orders.code.picture(cards.before, id, "color", w, height)
-		copy(id)
-		layer.is_new = false
+		command_protocol.code.picture(gpu_painter.setup_steps, layer_image_id, "color", w, height)
+		copy_backdrop(layer_image_id)
+		layer.is_cleared_first = false
 	end
-	contents(layer)
-	if #layer.draws > 0 or layer.count > 0 or not layer.is_new then
-		if not as.blends_with_backdrop then orders.code.picture(cards.before, id, "color", w, height) end
-		if scene then scene.layer_image_ids[#scene.layer_image_ids + 1] = id else cards.gone[#cards.gone + 1] = id end
+	draw_contents(layer)
+	if #layer.draw_words > 0 or layer.item_count > 0 or not layer.is_cleared_first then
+		if not options.blends_with_backdrop then command_protocol.code.picture(gpu_painter.setup_steps, layer_image_id, "color", w, height) end
+		if scene then scene.layer_image_ids[#scene.layer_image_ids + 1] = layer_image_id else gpu_painter.released_image_ids[#gpu_painter.released_image_ids + 1] = layer_image_id end
 		layer:end_step()
-		local list, behind, kind = { x0, y0 }, 0, PAINT_KINDS.layer
-		--: is(list, List(Number))
-		if as.blends_with_backdrop or as.blend_mode ~= "normal" then
+		local values, backdrop_image_id, kind = { x0, y0 }, 0, PAINT_KINDS.layer
+		--: is(values, List(Number))
+		if options.blends_with_backdrop or options.blend_mode ~= "normal" then
 			self:end_step()
-			behind = cards:create_image_id()
-			orders.code.picture(cards.before, behind, "color", w, height)
-			cards.gone[#cards.gone + 1] = behind
-			copy(behind)
-			list[3], list[4], list[5], kind = x0, y0, BLEND_MODE_NUMBERS[as.blends_with_backdrop and "mixed" or as.blend_mode] or 0, PAINT_KINDS.blended
+			backdrop_image_id = gpu_painter:create_image_id()
+			command_protocol.code.picture(gpu_painter.setup_steps, backdrop_image_id, "color", w, height)
+			gpu_painter.released_image_ids[#gpu_painter.released_image_ids + 1] = backdrop_image_id
+			copy_backdrop(backdrop_image_id)
+			values[3], values[4], values[5], kind = x0, y0, BLEND_MODE_NUMBERS[options.blends_with_backdrop and "mixed" or options.blend_mode] or 0, PAINT_KINDS.blended
 		end
-		local paint = { kind = kind, at = cards:write_record(list, WHOLE) }
+		local paint = { kind = kind, offset = gpu_painter:write_record(values, ALL_INTEGERS) }
 		--: is(paint, ShaderRecord)
 		if source then
-			self:paint_coverage(source, paint, 0, as.opacity, id, behind)
+			self:paint_coverage(source, paint, 0, options.opacity, layer_image_id, backdrop_image_id)
 		else
-			self:add_item(x0, y0, x1, y1, NOTHING, NOTHING, false, paint, 0, as.opacity, 0, id, behind)
+			self:add_item(x0, y0, x1, y1, NO_COVERAGE, NO_COVERAGE, false, paint, 0, options.opacity, 0, layer_image_id, backdrop_image_id)
 		end
 	end
-	self:clip(e, f, g, h)
+	self:clip(clip_x0, clip_y0, clip_x1, clip_y1)
 end
 
-local BENT = { true, true, true, true, true, true, [7] = false, [8] = true, [9] = true, [10] = true, [11] = true }
---: is(BENT, Map(Number, Boolean))
+local DISTORTION_INTEGERS = { true, true, true, true, true, true, [7] = false, [8] = true, [9] = true, [10] = true, [11] = true }
+--: is(DISTORTION_INTEGERS, Map(Number, Boolean))
 
-function RenderTarget:draw_distorted_group(bend, is_coarse, contents)
-	--: is(bend, bends.Distortion); is(is_coarse, Boolean); is(contents, Function({ Painter, bends.DistortionLevel }, {}))
+function RenderTarget:draw_distorted_group(distortion_plan, is_coarse, draw_contents)
+	--: is(distortion_plan, bends.Distortion); is(is_coarse, Boolean); is(draw_contents, Function({ Painter, bends.DistortionLevel }, {}))
 	--: returns()
-	local cards, scene, points = self.cards, self.scene, {}
+	local gpu_painter, scene, points = self.gpu_painter, self.scene, {}
 	--: is(points, List(Number))
-	for index, u in ipairs(bend.corner_us) do points[2 * index - 1], points[2 * index] = u, bend.corner_vs[index] or 0 end
-	local corners, which = cards:write_floats(points), cards.records:reserve(#bend.level_index_by_cell)
-	for index, value in ipairs(bend.level_index_by_cell) do cards.records.own:set(which + index - 1, value) end
-	for index, level in ipairs(bend.levels) do
-		local id, w, h = cards:create_image_id(), level.width, level.height
-		local layer = create_render_target(cards, id, 0, 0, w, h, 0, 0, w, cards:get_coverage_factory(w))
+	for index, u in ipairs(distortion_plan.corner_us) do points[2 * index - 1], points[2 * index] = u, distortion_plan.corner_vs[index] or 0 end
+	local corners_offset, level_indexes_offset = gpu_painter:write_floats(points), gpu_painter.records:reserve(#distortion_plan.level_index_by_cell)
+	for index, value in ipairs(distortion_plan.level_index_by_cell) do gpu_painter.records.words:set(level_indexes_offset + index - 1, value) end
+	for index, level in ipairs(distortion_plan.levels) do
+		local layer_image_id, w, h = gpu_painter:create_image_id(), level.width, level.height
+		local layer = create_render_target(gpu_painter, layer_image_id, 0, 0, w, h, 0, 0, w, gpu_painter:get_coverage_factory(w))
 		layer.scene, layer.is_content_moving, layer.is_content_resizing_or_rotating = scene, self.is_content_moving, self.is_content_resizing_or_rotating
-		contents(layer, level)
-		if #layer.draws > 0 or layer.count > 0 or not layer.is_new then
-			orders.code.picture(cards.before, id, "color", w, h)
-			if scene then scene.layer_image_ids[#scene.layer_image_ids + 1] = id else cards.gone[#cards.gone + 1] = id end
+		draw_contents(layer, level)
+		if #layer.draw_words > 0 or layer.item_count > 0 or not layer.is_cleared_first then
+			command_protocol.code.picture(gpu_painter.setup_steps, layer_image_id, "color", w, h)
+			if scene then scene.layer_image_ids[#scene.layer_image_ids + 1] = layer_image_id else gpu_painter.released_image_ids[#gpu_painter.released_image_ids + 1] = layer_image_id end
 			layer:end_step()
-			local at = cards:write_record({ bend.x, bend.y, bend.cell_size, bend.column_count, bend.row_count, index, level.scale, level.x, level.y, corners, which }, BENT)
-			self:add_item(level.left, level.top, level.right, level.bottom, NOTHING, NOTHING, false, { kind = PAINT_KINDS.bent, at = at }, 0, 1, 0, id, 0)
+			local offset = gpu_painter:write_record({ distortion_plan.x, distortion_plan.y, distortion_plan.cell_size, distortion_plan.column_count, distortion_plan.row_count, index, level.scale, level.x, level.y, corners_offset, level_indexes_offset }, DISTORTION_INTEGERS)
+			self:add_item(level.left, level.top, level.right, level.bottom, NO_COVERAGE, NO_COVERAGE, false, { kind = PAINT_KINDS.bent, offset = offset }, 0, 1, 0, layer_image_id, 0)
 		end
 	end
 end
 
-local PASSED, WITH_NOISE = { true, true, [8] = true, [9] = true, [10] = true }, { true, true, [8] = true, [9] = true, [10] = true, [12] = true, [13] = true }
---: is(PASSED, Map(Number, Boolean)); is(WITH_NOISE, Map(Number, Boolean))
+local FILTER_INTEGERS, NOISE_FILTER_INTEGERS = { true, true, [8] = true, [9] = true, [10] = true }, { true, true, [8] = true, [9] = true, [10] = true, [12] = true, [13] = true }
+--: is(FILTER_INTEGERS, Map(Number, Boolean)); is(NOISE_FILTER_INTEGERS, Map(Number, Boolean))
 
-function RenderTarget:draw_filtered_group(plan, x0, y0, x1, y1, contents)
-	--: is(plan, filters.FilterPlan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(contents, Function({ Painter }, {}))
+function RenderTarget:draw_filtered_group(plan, x0, y0, x1, y1, draw_contents)
+	--: is(plan, filters.FilterPlan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(draw_contents, Function({ Painter }, {}))
 	--: returns()
-	local cards, scene, before = self.cards, self.scene, plan.content_area
+	local gpu_painter, scene, source_area = self.gpu_painter, self.scene, plan.content_area
 	-- A picture for a pass, or for the content, and what draws it.
-	local function picture(w, h, target)
+	local function create_target_image(w, h, target)
 		--: is(w, Number); is(h, Number); is(target, RenderTarget)
 		--: returns()
 		target.scene, target.is_content_moving, target.is_content_resizing_or_rotating = scene, self.is_content_moving, self.is_content_resizing_or_rotating
-		orders.code.picture(cards.before, target.id, "color", w, h)
-		if scene then scene.layer_image_ids[#scene.layer_image_ids + 1] = target.id else cards.gone[#cards.gone + 1] = target.id end
+		command_protocol.code.picture(gpu_painter.setup_steps, target.image_id, "color", w, h)
+		if scene then scene.layer_image_ids[#scene.layer_image_ids + 1] = target.image_id else gpu_painter.released_image_ids[#gpu_painter.released_image_ids + 1] = target.image_id end
 	end
-	local from = create_render_target(cards, cards:create_image_id(), 0, 0, before.width, before.height, 0, 0, before.width, cards:get_coverage_factory(before.width))
-	picture(before.width, before.height, from)
-	contents(from)
-	from:end_step()
+	local source_target = create_render_target(gpu_painter, gpu_painter:create_image_id(), 0, 0, source_area.width, source_area.height, 0, 0, source_area.width, gpu_painter:get_coverage_factory(source_area.width))
+	create_target_image(source_area.width, source_area.height, source_target)
+	draw_contents(source_target)
+	source_target:end_step()
 	for index, pass in ipairs(plan.passes) do
-		local to, edge, is_last = pass.output_area, pass.sampling_bounds, index == #plan.passes
-		local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
+		local output_area, sampling_bounds, is_last = pass.output_area, pass.sampling_bounds, index == #plan.passes
+		local left, top = max(0, floor(sampling_bounds.x0) - source_area.x), max(0, floor(sampling_bounds.y0) - source_area.y)
 		local color, noise = is_last and plan.color, is_last and plan.noise
-		local list = { before.x, before.y, pass.source_pixels_per_pixel, left, top, max(left, min(before.width, ceil(edge.x1) - before.x) - 1), max(top, min(before.height, ceil(edge.y1) - before.y) - 1), #pass.samples / 3, cards:write_floats(pass.samples),
+		local values = { source_area.x, source_area.y, pass.source_pixels_per_pixel, left, top, max(left, min(source_area.width, ceil(sampling_bounds.x1) - source_area.x) - 1), max(top, min(source_area.height, ceil(sampling_bounds.y1) - source_area.y) - 1), #pass.samples / 3, gpu_painter:write_floats(pass.samples),
 			color and 1 or noise and 2 or 0, color and color.brightness or noise and noise.peak_to_peak_amplitude or 0, color and color.contrast or noise and plan.noise_origin_x or 0, color and color.saturation or noise and plan.noise_origin_y or 0 }
-		--: is(list, List(Number))
-		local paint = { kind = PAINT_KINDS.filtered, at = cards:write_record(list, noise and WITH_NOISE or PASSED) } --: is(paint, ShaderRecord)
-		if is_last then return self:add_item(x0, y0, x1, y1, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0) end
-		local target = create_render_target(cards, cards:create_image_id(), to.x, to.y, to.width, to.height, to.x, to.y, to.width, self.cover)
-		picture(to.width, to.height, target)
-		target:add_item(to.x, to.y, to.x + to.width, to.y + to.height, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0)
+		--: is(values, List(Number))
+		local paint = { kind = PAINT_KINDS.filtered, offset = gpu_painter:write_record(values, noise and NOISE_FILTER_INTEGERS or FILTER_INTEGERS) } --: is(paint, ShaderRecord)
+		if is_last then return self:add_item(x0, y0, x1, y1, NO_COVERAGE, NO_COVERAGE, false, paint, 0, 1, 0, source_target.image_id, 0) end
+		local target = create_render_target(gpu_painter, gpu_painter:create_image_id(), output_area.x, output_area.y, output_area.width, output_area.height, output_area.x, output_area.y, output_area.width, self.coverage_factory)
+		create_target_image(output_area.width, output_area.height, target)
+		target:add_item(output_area.x, output_area.y, output_area.x + output_area.width, output_area.y + output_area.height, NO_COVERAGE, NO_COVERAGE, false, paint, 0, 1, 0, source_target.image_id, 0)
 		target:end_step()
-		from, before = target, to
+		source_target, source_area = target, output_area
 	end
 end
 
 -- Movable groups --------------------------------------------------------------------------------------------------------
 
-local function calculate_scale(map)
-	--: is(map, Affine)
+local function calculate_scale(affine)
+	--: is(affine, Affine)
 	--: returns(Number)
-	return math.sqrt(math.abs(map.a * map.d - map.b * map.c))
+	return math.sqrt(math.abs(affine.a * affine.d - affine.b * affine.c))
 end
 
 -- The translation from `from` to `to`, if it's in whole pixels and the only difference; nil otherwise.
 local function find_whole_pixel_translation(from, to)
 	--: is(from, painters.ContentPlacement); is(to, painters.ContentPlacement)
 	--: returns(Optional(Number), Number)
-	local a, b, near = from.to_device, to.to_device, 1e-6
-	if (from.pixel_alignment == nil) ~= (to.pixel_alignment == nil) or a.a ~= b.a or a.b ~= b.b or a.c ~= b.c or a.d ~= b.d then return nil, 0 end
-	local x, y = floor(b.e - a.e + 0.5), floor(b.f - a.f + 0.5)
-	if math.abs(b.e - a.e - x) > near or math.abs(b.f - a.f - y) > near then return nil, 0 end
+	local from_affine, to_affine, tolerance = from.to_device, to.to_device, 1e-6
+	if (from.pixel_alignment == nil) ~= (to.pixel_alignment == nil) or from_affine.a ~= to_affine.a or from_affine.b ~= to_affine.b or from_affine.c ~= to_affine.c or from_affine.d ~= to_affine.d then return nil, 0 end
+	local x, y = floor(to_affine.e - from_affine.e + 0.5), floor(to_affine.f - from_affine.f + 0.5)
+	if math.abs(to_affine.e - from_affine.e - x) > tolerance or math.abs(to_affine.f - from_affine.f - y) > tolerance then return nil, 0 end
 	return x, y
 end
 
 function GpuPainter:drop_scene(scene)
 	--: is(scene, RecordedScene)
 	--: returns()
-	for _, id in ipairs(scene.layer_image_ids) do self.gone[#self.gone + 1] = id end
-	for _, piece in ipairs(scene.pieces) do self.gone[#self.gone + 1] = piece.id end
+	for _, id in ipairs(scene.layer_image_ids) do self.released_image_ids[#self.released_image_ids + 1] = id end
+	for _, piece in ipairs(scene.pieces) do self.released_image_ids[#self.released_image_ids + 1] = piece.id end
 end
 
 function GpuPainter:drop_pending(movable)
 	--: is(movable, movables.MovableTransform)
 	--: returns()
-	local one = self.pending[movable]
-	if not one then return end
-	self.pending[movable] = nil
-	for _, scene in pairs(one.finished_bands) do self:drop_scene(scene) end
+	local pending_scene = self.pending_scene_by_movable[movable]
+	if not pending_scene then return end
+	self.pending_scene_by_movable[movable] = nil
+	for _, scene in pairs(pending_scene.finished_bands) do self:drop_scene(scene) end
 end
 
 -- Whether everything that a scene refers to is still unchanged.
@@ -1141,224 +1141,224 @@ function GpuPainter:is_scene_current(scene)
 	--: is(scene, RecordedScene)
 	--: returns(Boolean)
 	if scene.epoch ~= self.epoch then return false end
-	for nested, count in pairs(scene.change_counts_by_movable) do
-		if nested.change_count ~= count then return false end
+	for nested_movable, count in pairs(scene.change_counts_by_movable) do
+		if nested_movable.change_count ~= count then return false end
 	end
-	for looked, version in pairs(scene.versions_by_change_tracker) do
-		if looked.version ~= version then return false end
+	for change_tracker, version in pairs(scene.versions_by_change_tracker) do
+		if change_tracker.version ~= version then return false end
 	end
 	return true
 end
 
 -- All bands as one scene, or nil if one is missing or outdated.
-function GpuPainter:combine_finished_bands(one)
-	--: is(one, PendingScene)
+function GpuPainter:combine_finished_bands(pending_scene)
+	--: is(pending_scene, PendingScene)
 	--: returns(Optional(RecordedScene))
-	local pieces, layers, nested, looked, stands_in = {}, {}, {}, {}, false
-	--: is(pieces, List(ScenePiece)); is(layers, List(Number)); is(nested, Map(movables.MovableTransform, Number)); is(looked, Map(changes.Changes, Number))
-	for index = 1, one.band_count do
-		local scene = one.finished_bands[index]
+	local pieces, layer_image_ids, change_counts_by_movable, versions_by_change_tracker, has_approximations = {}, {}, {}, {}, false
+	--: is(pieces, List(ScenePiece)); is(layer_image_ids, List(Number)); is(change_counts_by_movable, Map(movables.MovableTransform, Number)); is(versions_by_change_tracker, Map(changes.Changes, Number))
+	for index = 1, pending_scene.band_count do
+		local scene = pending_scene.finished_bands[index]
 		if not scene or not self:is_scene_current(scene) then return nil end
 		for _, piece in ipairs(scene.pieces) do pieces[#pieces + 1] = piece end
-		for _, id in ipairs(scene.layer_image_ids) do layers[#layers + 1] = id end
-		for key, count in pairs(scene.change_counts_by_movable) do nested[key] = count end
-		for key, version in pairs(scene.versions_by_change_tracker) do looked[key] = version end
-		stands_in = stands_in or scene.has_approximations
+		for _, id in ipairs(scene.layer_image_ids) do layer_image_ids[#layer_image_ids + 1] = id end
+		for key, count in pairs(scene.change_counts_by_movable) do change_counts_by_movable[key] = count end
+		for key, version in pairs(scene.versions_by_change_tracker) do versions_by_change_tracker[key] = version end
+		has_approximations = has_approximations or scene.has_approximations
 	end
-	local scene = { pieces = pieces, content_identity = one.content_identity, placement = one.placement, x0 = one.x0, y0 = one.y0, x1 = one.x1, y1 = one.y1, layer_image_ids = layers, change_counts_by_movable = nested, versions_by_change_tracker = looked,
-		has_approximations = stands_in, is_moving = false, epoch = self.epoch, last_used_order = self.order }
+	local scene = { pieces = pieces, content_identity = pending_scene.content_identity, placement = pending_scene.placement, x0 = pending_scene.x0, y0 = pending_scene.y0, x1 = pending_scene.x1, y1 = pending_scene.y1, layer_image_ids = layer_image_ids, change_counts_by_movable = change_counts_by_movable, versions_by_change_tracker = versions_by_change_tracker,
+		has_approximations = has_approximations, is_moving = false, epoch = self.epoch, last_used_order = self.order_number }
 	--: is(scene, RecordedScene)
 	return scene
 end
 
 -- Records x0 to y1 of the group, drawn at place. top, bottom: records only these rows of pixels, or nil
-function GpuPainter:record_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
-	--: is(what, painters.ContentIdentity); is(place, painters.ContentPlacement)
+function GpuPainter:record_scene(content_identity, placement, x0, y0, x1, y1, top, bottom, draw_contents)
+	--: is(content_identity, painters.ContentIdentity); is(placement, painters.ContentPlacement)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(top, Optional(Number)); is(bottom, Optional(Number))
-	--: is(contents, painters.DrawContent)
+	--: is(draw_contents, painters.DrawContent)
 	--: returns(RecordedScene)
-	local new = { id = self:create_image_id(), first_item_offset = 0, draw_words = {} }
-	--: is(new, ScenePiece)
-	local scene = { pieces = {}, content_identity = what, placement = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layer_image_ids = {}, change_counts_by_movable = {}, versions_by_change_tracker = {}, has_approximations = false, is_moving = false, epoch = self.epoch,
-		last_used_order = self.order }
+	local new_piece = { id = self:create_image_id(), first_item_offset = 0, draw_words = {} }
+	--: is(new_piece, ScenePiece)
+	local scene = { pieces = {}, content_identity = content_identity, placement = placement, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layer_image_ids = {}, change_counts_by_movable = {}, versions_by_change_tracker = {}, has_approximations = false, is_moving = false, epoch = self.epoch,
+		last_used_order = self.order_number }
 	--: is(scene, RecordedScene)
 	-- What is drawn into it asks for its number.
 	local pieces = scene.pieces
-	pieces[1] = new
+	pieces[1] = new_piece
 	local piece = pieces[1]
-	local a, b, c, d = affines.transform_bounds(place.to_device, x0, y0, x1, y1)
-	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
-	if top and bottom then b, d = max(b, top), max(min(d, bottom), max(b, top)) end
-	local words, records, items, tables, taps = self.words, self.records, self.items, self.tables, self.taps
-	self.records, self.items, self.tables, self.taps = create_word_buffer(self.memory, 4096), create_word_buffer(self.memory, 256 * WORDS_PER_ITEM), weak_map(), weak_map()
-	local own, own_items = self.records, self.items
-	local target = create_render_target(self, 0, a, b, c - a, d - b, a, b, c - a, self:get_coverage_factory(c - a))
+	local left, top_row, right, bottom_row = affines.transform_bounds(placement.to_device, x0, y0, x1, y1)
+	left, top_row, right, bottom_row = floor(left) - 1, floor(top_row) - 1, ceil(right) + 1, ceil(bottom_row) + 1
+	if top and bottom then top_row, bottom_row = max(top_row, top), max(min(bottom_row, bottom), max(top_row, top)) end
+	local words, records, items, tables, taps = self.words, self.records, self.items, self.color_table_offsets, self.weight_offsets
+	self.records, self.items, self.color_table_offsets, self.weight_offsets = create_word_buffer(self.memory, 4096), create_word_buffer(self.memory, 256 * WORDS_PER_ITEM), weak_map(), weak_map()
+	local own_records, own_items = self.records, self.items
+	local target = create_render_target(self, 0, left, top_row, right - left, bottom_row - top_row, left, top_row, right - left, self:get_coverage_factory(right - left))
 	target.scene = scene
-	contents(target, place)
+	draw_contents(target, placement)
 	target:end_draw()
-	self.records, self.items, self.tables, self.taps = records, items, tables, taps
-	piece.draw_words, piece.first_item_offset = target.draws, own.count
-	local count = own.count + own_items.count
+	self.records, self.items, self.color_table_offsets, self.weight_offsets = records, items, tables, taps
+	piece.draw_words, piece.first_item_offset = target.draw_words, own_records.count
+	local count = own_records.count + own_items.count
 	if count == 0 then count = 1 end
-	local at = words:reserve(count)
-	words.own:copy(at, own.own, 0, own.count)
-	words.own:copy(at + own.count, own_items.own, 0, own_items.count)
-	orders.code.records(self.before, piece.id, at, count)
+	local word_offset = words:reserve(count)
+	words.words:copy(word_offset, own_records.words, 0, own_records.count)
+	words.words:copy(word_offset + own_records.count, own_items.words, 0, own_items.count)
+	command_protocol.code.records(self.setup_steps, piece.id, word_offset, count)
 	-- Groups in it were drawn before the position of its items was known.
-	for index, value in ipairs(self.steps) do
-		if value == -piece.id - 0.5 then self.steps[index] = piece.first_item_offset end
+	for index, value in ipairs(self.drawing_steps) do
+		if value == -piece.id - 0.5 then self.drawing_steps[index] = piece.first_item_offset end
 	end
 	return scene
 end
 
 -- Whether the scene from the movement should still be shown, because the one at rest isn't finished. Requests the missing bands.
-function RenderTarget:request_missing_bands(movable, what, old, rest, x0, y0, x1, y1, contents)
-	--: is(movable, movables.MovableTransform); is(what, painters.ContentIdentity); is(old, RecordedScene); is(rest, painters.ContentPlacement)
+function RenderTarget:request_missing_bands(movable, content_identity, moving_scene, placement_at_rest, x0, y0, x1, y1, draw_contents)
+	--: is(movable, movables.MovableTransform); is(content_identity, painters.ContentIdentity); is(moving_scene, RecordedScene); is(placement_at_rest, painters.ContentPlacement)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
-	--: is(contents, painters.DrawContent)
+	--: is(draw_contents, painters.DrawContent)
 	--: returns(Boolean)
-	local cards, later, inverse = self.cards, self.later, affines.invert(rest.to_device)
-	if not later or not old.is_moving or not inverse or not cards:is_scene_current(old) then return false end
-	local one = cards.pending[movable]
-	if not one or one.content_identity ~= what then
-		cards:drop_pending(movable)
+	local gpu_painter, deferred_render_tasks, from_device = self.gpu_painter, self.deferred_render_tasks, affines.invert(placement_at_rest.to_device)
+	if not deferred_render_tasks or not moving_scene.is_moving or not from_device or not gpu_painter:is_scene_current(moving_scene) then return false end
+	local pending_scene = gpu_painter.pending_scene_by_movable[movable]
+	if not pending_scene or pending_scene.content_identity ~= content_identity then
+		gpu_painter:drop_pending(movable)
 		-- The whole visible part, not only what is redrawn now.
-		local a, b, c, d = affines.transform_bounds(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
-		a, b, c, d = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
-		if a >= c or b >= d or a < old.x0 or b < old.y0 or c > old.x1 or d > old.y1 then return false end
-		local _, top, _, bottom = affines.transform_bounds(rest.to_device, a, b, c, d)
+		local visible_x0, visible_y0, visible_x1, visible_y1 = affines.transform_bounds(from_device, self.visible_x0 - 1, self.visible_y0 - 1, self.visible_x1 + 1, self.visible_y1 + 1)
+		visible_x0, visible_y0, visible_x1, visible_y1 = max(visible_x0, x0), max(visible_y0, y0), min(visible_x1, x1), min(visible_y1, y1)
+		if visible_x0 >= visible_x1 or visible_y0 >= visible_y1 or visible_x0 < moving_scene.x0 or visible_y0 < moving_scene.y0 or visible_x1 > moving_scene.x1 or visible_y1 > moving_scene.y1 then return false end
+		local _, top, _, bottom = affines.transform_bounds(placement_at_rest.to_device, visible_x0, visible_y0, visible_x1, visible_y1)
 		top, bottom = floor(top) - 1, ceil(bottom) + 1
-		local new = { content_identity = what, placement = rest, x0 = a, y0 = b, x1 = c, y1 = d, top = top, band_count = ceil((bottom - top) / SCENE_BAND_ROWS), finished_bands = {}, last_used_order = cards.order }
-		--: is(new, PendingScene)
-		local waiting = cards.pending
-		waiting[movable] = new
-		one = waiting[movable]
+		local new_pending_scene = { content_identity = content_identity, placement = placement_at_rest, x0 = visible_x0, y0 = visible_y0, x1 = visible_x1, y1 = visible_y1, top = top, band_count = ceil((bottom - top) / SCENE_BAND_ROWS), finished_bands = {}, last_used_order = gpu_painter.order_number }
+		--: is(new_pending_scene, PendingScene)
+		local pending_scene_by_movable = gpu_painter.pending_scene_by_movable
+		pending_scene_by_movable[movable] = new_pending_scene
+		pending_scene = pending_scene_by_movable[movable]
 	end
-	one.last_used_order = cards.order
-	local asked = one
-	for index = 1, one.band_count do
-		local before = one.finished_bands[index]
-		if before and not cards:is_scene_current(before) then
-			cards:drop_scene(before)
-			one.finished_bands[index] = nil
+	pending_scene.last_used_order = gpu_painter.order_number
+	local requested_scene = pending_scene
+	for index = 1, pending_scene.band_count do
+		local finished_band = pending_scene.finished_bands[index]
+		if finished_band and not gpu_painter:is_scene_current(finished_band) then
+			gpu_painter:drop_scene(finished_band)
+			pending_scene.finished_bands[index] = nil
 		end
-		if not one.finished_bands[index] then
-			local top = one.top + (index - 1) * SCENE_BAND_ROWS
-			local rows = { x0 = self.all_x0, y0 = top, x1 = self.all_x1, y1 = top + SCENE_BAND_ROWS, run = function()
-				if cards.pending[movable] ~= asked or asked.finished_bands[index] or movable.is_moving then return end
-				asked.finished_bands[index] = cards:record_scene(what, asked.placement, asked.x0, asked.y0, asked.x1, asked.y1, top, top + SCENE_BAND_ROWS, contents)
+		if not pending_scene.finished_bands[index] then
+			local band_top = pending_scene.top + (index - 1) * SCENE_BAND_ROWS
+			local deferred_render_task = { x0 = self.visible_x0, y0 = band_top, x1 = self.visible_x1, y1 = band_top + SCENE_BAND_ROWS, run = function()
+				if gpu_painter.pending_scene_by_movable[movable] ~= requested_scene or requested_scene.finished_bands[index] or movable.is_moving then return end
+				requested_scene.finished_bands[index] = gpu_painter:record_scene(content_identity, requested_scene.placement, requested_scene.x0, requested_scene.y0, requested_scene.x1, requested_scene.y1, band_top, band_top + SCENE_BAND_ROWS, draw_contents)
 			end }
-			--: is(rows, scaled.DeferredRenderTask)
-			later[#later + 1] = rows
+			--: is(deferred_render_task, resampled_image.DeferredRenderTask)
+			deferred_render_tasks[#deferred_render_tasks + 1] = deferred_render_task
 		end
 	end
 	return true
 end
 
-function RenderTarget:draw_movable_group(movable, what, now, rest, x0, y0, x1, y1, contents)
+function RenderTarget:draw_movable_group(movable, content_identity, to_device, placement_at_rest, x0, y0, x1, y1, draw_contents)
 	--: is(movable, movables.MovableTransform)
-	--: is(what, painters.ContentIdentity)
-	--: is(now, Affine)
-	--: is(rest, Optional(painters.ContentPlacement))
+	--: is(content_identity, painters.ContentIdentity)
+	--: is(to_device, Affine)
+	--: is(placement_at_rest, Optional(painters.ContentPlacement))
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
-	--: is(contents, painters.DrawContent)
+	--: is(draw_contents, painters.DrawContent)
 	--: returns()
-	local cards, outer = self.cards, self.scene
-	if outer then
+	local gpu_painter, outer_scene = self.gpu_painter, self.scene
+	if outer_scene then
 		-- Only the outer group has a scene that is reused while it moves.
-		outer.change_counts_by_movable[movable] = movable.change_count
-		local place = rest or { to_device = now, pixel_alignment = nil }
-		--: is(place, painters.ContentPlacement)
-		return contents(self, place)
+		outer_scene.change_counts_by_movable[movable] = movable.change_count
+		local placement = placement_at_rest or { to_device = to_device, pixel_alignment = nil }
+		--: is(placement, painters.ContentPlacement)
+		return draw_contents(self, placement)
 	end
-	local inverse = affines.invert(now)
-	if not inverse or self.x0 >= self.x1 or self.y0 >= self.y1 then return end
-	local a, b, c, d = affines.transform_bounds(inverse, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
-	local s0, t0, s1, t1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
-	if s0 >= s1 or t0 >= t1 then return end
-	local list, scene, where = cards.scenes[movable] or {}, nil, 0
-	--: is(list, List(RecordedScene)); is(scene, Optional(RecordedScene))
-	for index, one in ipairs(list) do
-		if one.content_identity == what then scene, where = one, index end
+	local from_device = affines.invert(to_device)
+	if not from_device or self.x0 >= self.x1 or self.y0 >= self.y1 then return end
+	local visible_x0, visible_y0, visible_x1, visible_y1 = affines.transform_bounds(from_device, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
+	local record_x0, record_y0, record_x1, record_y1 = max(visible_x0, x0), max(visible_y0, y0), min(visible_x1, x1), min(visible_y1, y1)
+	if record_x0 >= record_x1 or record_y0 >= record_y1 then return end
+	local recorded_scenes, scene, scene_index = gpu_painter.scenes_by_movable[movable] or {}, nil, 0
+	--: is(recorded_scenes, List(RecordedScene)); is(scene, Optional(RecordedScene))
+	for index, candidate in ipairs(recorded_scenes) do
+		if candidate.content_identity == content_identity then scene, scene_index = candidate, index end
 	end
 	-- Once all bands of the pending scene are finished, it replaces the current one.
-	local pending = cards.pending[movable]
-	if pending and pending.content_identity == what then
-		local new = rest and find_whole_pixel_translation(pending.placement, rest) and cards:combine_finished_bands(pending)
-		if new and scene then
-			cards:drop_scene(scene)
-			list[where], scene, cards.pending[movable] = new, new, nil
-		elseif not rest or not find_whole_pixel_translation(pending.placement, rest) then
-			cards:drop_pending(movable)
+	local pending_scene = gpu_painter.pending_scene_by_movable[movable]
+	if pending_scene and pending_scene.content_identity == content_identity then
+		local combined_scene = placement_at_rest and find_whole_pixel_translation(pending_scene.placement, placement_at_rest) and gpu_painter:combine_finished_bands(pending_scene)
+		if combined_scene and scene then
+			gpu_painter:drop_scene(scene)
+			recorded_scenes[scene_index], scene, gpu_painter.pending_scene_by_movable[movable] = combined_scene, combined_scene, nil
+		elseif not placement_at_rest or not find_whole_pixel_translation(pending_scene.placement, placement_at_rest) then
+			gpu_painter:drop_pending(movable)
 		end
 	end
-	local zoom, old = calculate_scale(now), scene
-	local is_there, step_x, step_y = false, nil, 0
-	--: is(step_x, Optional(Number))
-	if old then
-		is_there = cards:is_scene_current(old)
-		if not movable.is_resizing_or_rotating then is_there = is_there and not old.has_approximations end
-		if rest then
-			step_x, step_y = find_whole_pixel_translation(old.placement, rest)
-			is_there = is_there and step_x ~= nil
+	local scale, previous_scene = calculate_scale(to_device), scene
+	local is_reusable, translation_x, translation_y = false, nil, 0
+	--: is(translation_x, Optional(Number))
+	if previous_scene then
+		is_reusable = gpu_painter:is_scene_current(previous_scene)
+		if not movable.is_resizing_or_rotating then is_reusable = is_reusable and not previous_scene.has_approximations end
+		if placement_at_rest then
+			translation_x, translation_y = find_whole_pixel_translation(previous_scene.placement, placement_at_rest)
+			is_reusable = is_reusable and translation_x ~= nil
 		else
-			local times = zoom / calculate_scale(old.placement.to_device)
-			is_there = is_there and times <= MAX_SCALE_RATIO and times >= 1 / MAX_SCALE_RATIO
+			local scale_ratio = scale / calculate_scale(previous_scene.placement.to_device)
+			is_reusable = is_reusable and scale_ratio <= MAX_SCALE_RATIO and scale_ratio >= 1 / MAX_SCALE_RATIO
 		end
 	end
-	if rest and old and not is_there and self:request_missing_bands(movable, what, old, rest, x0, y0, x1, y1, contents) then
-		rest = nil
-	elseif not old or not is_there or s0 < old.x0 or t0 < old.y0 or s1 > old.x1 or t1 > old.y1 then
-		local place = rest
-		--: is(place, Optional(painters.ContentPlacement))
-		if rest then
+	if placement_at_rest and previous_scene and not is_reusable and self:request_missing_bands(movable, content_identity, previous_scene, placement_at_rest, x0, y0, x1, y1, draw_contents) then
+		placement_at_rest = nil
+	elseif not previous_scene or not is_reusable or record_x0 < previous_scene.x0 or record_y0 < previous_scene.y0 or record_x1 > previous_scene.x1 or record_y1 > previous_scene.y1 then
+		local placement = placement_at_rest
+		--: is(placement, Optional(painters.ContentPlacement))
+		if placement_at_rest then
 			-- A frame can draw the group several times, for different rectangles.
-			if old and is_there then
-				s0, t0, s1, t1, place = min(s0, old.x0), min(t0, old.y0), max(s1, old.x1), max(t1, old.y1), old.placement
+			if previous_scene and is_reusable then
+				record_x0, record_y0, record_x1, record_y1, placement = min(record_x0, previous_scene.x0), min(record_y0, previous_scene.y0), max(record_x1, previous_scene.x1), max(record_y1, previous_scene.y1), previous_scene.placement
 			end
 		else
-			local more_x, more_y = RECORDED_MARGIN_FRACTION * (c - a), RECORDED_MARGIN_FRACTION * (d - b)
-			s0, t0, s1, t1 = max(s0 - more_x, x0), max(t0 - more_y, y0), min(s1 + more_x, x1), min(t1 + more_y, y1)
+			local margin_x, margin_y = RECORDED_MARGIN_FRACTION * (visible_x1 - visible_x0), RECORDED_MARGIN_FRACTION * (visible_y1 - visible_y0)
+			record_x0, record_y0, record_x1, record_y1 = max(record_x0 - margin_x, x0), max(record_y0 - margin_y, y0), min(record_x1 + margin_x, x1), min(record_y1 + margin_y, y1)
 			-- Upright, so that cached letters can be used, and near the origin. If the size is the same as before, the subpixel position stays the same.
-			local snap = old and is_there and old.placement.pixel_alignment
-			local e, f = 0, 0
-			if snap then zoom, e, f = snap.scale, snap.origin_x * snap.scale % 1, snap.origin_y * snap.scale % 1 end
-			place = shapes.create_aligned_placement((e - floor(zoom * s0)) / zoom, (f - floor(zoom * t0)) / zoom, zoom)
+			local pixel_alignment = previous_scene and is_reusable and previous_scene.placement.pixel_alignment
+			local subpixel_x, subpixel_y = 0, 0
+			if pixel_alignment then scale, subpixel_x, subpixel_y = pixel_alignment.scale, pixel_alignment.origin_x * pixel_alignment.scale % 1, pixel_alignment.origin_y * pixel_alignment.scale % 1 end
+			placement = shapes.create_aligned_placement((subpixel_x - floor(scale * record_x0)) / scale, (subpixel_y - floor(scale * record_y0)) / scale, scale)
 		end
-		if not place then return end
-		local new = cards:record_scene(what, place, s0, t0, s1, t1, nil, nil, contents)
-		cards:drop_pending(movable)
-		if old then cards:drop_scene(old) else where = #list + 1 end
-		list[where], scene = new, new
-		if rest then step_x, step_y = find_whole_pixel_translation(place, rest) end
+		if not placement then return end
+		local new_scene = gpu_painter:record_scene(content_identity, placement, record_x0, record_y0, record_x1, record_y1, nil, nil, draw_contents)
+		gpu_painter:drop_pending(movable)
+		if previous_scene then gpu_painter:drop_scene(previous_scene) else scene_index = #recorded_scenes + 1 end
+		recorded_scenes[scene_index], scene = new_scene, new_scene
+		if placement_at_rest then translation_x, translation_y = find_whole_pixel_translation(placement, placement_at_rest) end
 	end
-	cards.scenes[movable] = list
+	gpu_painter.scenes_by_movable[movable] = recorded_scenes
 	if not scene then return end
-	scene.last_used_order, scene.is_moving = cards.order, not rest
+	scene.last_used_order, scene.is_moving = gpu_painter.order_number, not placement_at_rest
 	self:end_draw()
-	local forth, unit = AS_IT_IS, 0
-	if rest then
-		local step = { a = 1, b = 0, c = 0, d = 1, e = step_x or 0, f = step_y }
-		--: is(step, Affine)
-		forth = step
+	local scene_to_target, scene_pixels_per_target_pixel = IDENTITY, 0
+	if placement_at_rest then
+		local translation = { a = 1, b = 0, c = 0, d = 1, e = translation_x or 0, f = translation_y }
+		--: is(translation, Affine)
+		scene_to_target = translation
 	else
-		local affine = affines.invert(scene.placement.to_device)
-		if not affine then return end
-		forth, unit = affines.multiply(now, affine), calculate_scale(scene.placement.to_device) / calculate_scale(now)
+		local device_to_scene = affines.invert(scene.placement.to_device)
+		if not device_to_scene then return end
+		scene_to_target, scene_pixels_per_target_pixel = affines.multiply(to_device, device_to_scene), calculate_scale(scene.placement.to_device) / calculate_scale(to_device)
 	end
-	local back = affines.invert(forth)
-	if not back then return end
-	local draws = self.draws
+	local target_to_scene = affines.invert(scene_to_target)
+	if not target_to_scene then return end
+	local draw_words = self.draw_words
 	for _, piece in ipairs(scene.pieces) do
-		local map = #piece.draw_words > 0 and self:add_transform(piece.id, piece.first_item_offset, forth, back, unit) or 0
+		local transform_number = #piece.draw_words > 0 and self:add_transform(piece.id, piece.first_item_offset, scene_to_target, target_to_scene, scene_pixels_per_target_pixel) or 0
 		for index, value in ipairs(piece.draw_words) do
 			local field = index % WORDS_PER_DRAW
 			if field == 4 then
-				local own = cards.large[value]
-				if own then own.last_used_order = cards.order end
+				local standalone_image = gpu_painter.standalone_images[value]
+				if standalone_image then standalone_image.last_used_order = gpu_painter.order_number end
 			end
-			draws[#draws + 1] = field == 0 and map or value
+			draw_words[#draw_words + 1] = field == 0 and transform_number or value
 		end
 	end
 end

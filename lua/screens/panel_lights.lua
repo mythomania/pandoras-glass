@@ -3,9 +3,9 @@
 --   look(told): each that there is; listen(changed) -> stop: both are linux.panels'. change(name, level, told): sets it, in the panel's own steps. Whoever uses a computer may do that by
 --     asking systemd: panel_lights.by_logind(session), a Change; session: the services.Object of a org.freedesktop.login1.Session, "/org/freedesktop/login1/session/auto" for one's own
 local bus_outcomes = require("services.bus_outcomes")
-local lights = require("screens.screen_light")
+local screen_light = require("screens.screen_light")
 local logind_session = require("dbus.made.org_freedesktop_login1_Session")
-local looked_again = require("services.polling")
+local polling = require("services.polling")
 local results = require("results")
 local services = require("dbus.service")
 
@@ -19,38 +19,38 @@ function M.create_brightness_controls(event_loop, list_panels, subscribe_to_chan
 	--: is(list_panels, Function({ results.ResultCallback(List(BacklightPanel)) }, { results.Operation }))
 	--: is(subscribe_to_changes, Function({ Function({}, {}) }, { Function({}, {}) }))
 	--: is(set_level, Function({ String, Number, results.ResultCallback(results.NoValue) }, { results.Operation }))
-	--: returns(lights.BrightnessControls)
-	local function light_of(panel)
+	--: returns(screen_light.BrightnessControls)
+	local function create_brightness_control(panel)
 		--: is(panel, BacklightPanel)
-		--: returns(lights.BrightnessControl)
-		local function find(callback)
+		--: returns(screen_light.BrightnessControl)
+		local function read_brightness(callback)
 			--: is(callback, results.ResultCallback(Number))
 			--: returns(results.Operation)
 			return list_panels(function(result)
 				--: is(result, results.Result(List(BacklightPanel)))
 				if result.discriminator ~= "done" then return callback(result) end
-				for _, one in ipairs(result.value) do if one.name == panel.name then return callback(results.success(one.level / one.max_level)) end end
+				for _, current_panel in ipairs(result.value) do if current_panel.name == panel.name then return callback(results.success(current_panel.level / current_panel.max_level)) end end
 				callback(results.failed("it no longer exists"))
 			end)
 		end
-		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, read_brightness = find, change_brightness = function(share, callback)
+		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, read_brightness = read_brightness, change_brightness = function(share, callback)
 			--: is(share, Number)
 			--: is(callback, results.ResultCallback(results.NoValue))
 			if not (share >= 0 and share <= 1) then return results.deliver_later(event_loop, callback, results.failed("a brightness is from 0 to 1")) end
 			return set_level(panel.name, math.floor(share * panel.max_level + 0.5), callback)
 		end, contrast_control = nil, subscribe_to_changes = function(follower)
 			--: is(follower, results.EventListener(Number))
-			return looked_again.follow(event_loop, find, subscribe_to_changes, tostring, follower)
+			return polling.follow(event_loop, read_brightness, subscribe_to_changes, tostring, follower)
 		end }
 	end
 	return { list = function(callback)
-		--: is(callback, results.ResultCallback(List(lights.BrightnessControl)))
+		--: is(callback, results.ResultCallback(List(screen_light.BrightnessControl)))
 		return list_panels(function(result)
 			--: is(result, results.Result(List(BacklightPanel)))
 			if result.discriminator ~= "done" then return callback(result) end
-			local all = {} --: is(all, List(lights.BrightnessControl))
-			for i, panel in ipairs(result.value) do all[i] = light_of(panel) end
-			callback(results.success(all))
+			local controls = {} --: is(controls, List(screen_light.BrightnessControl))
+			for index, panel in ipairs(result.value) do controls[index] = create_brightness_control(panel) end
+			callback(results.success(controls))
 		end)
 	end }
 end

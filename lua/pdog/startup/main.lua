@@ -495,7 +495,7 @@ return function(outside, start)
 	local function picture_of(list, w, h, scale)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(scale, Number)
 		--: returns(drawing.Surface)
-		local surface = drawing.new(sys.memory, w, h)
+		local surface = drawing.memory(sys.memory, w, h)
 		list:draw_on_surface(surface, 0, 0, scale, sys.glyphs)
 		return surface
 	end

@@ -162,7 +162,6 @@ lua/downloads/folder_download.lua: Options Piece Record
 lua/downloads/transmission.lua: Options
 lua/draw/distortion.lua: Box
 lua/draw/shape_coverage.lua: Extent
-lua/draw/filter.lua: Edge
 lua/draw/list.lua: Layout Rect Stroke Text Halo Picture Paint Shape Group
 lua/draw/gradients_and_images.lua: Paint
 lua/draw/painter.lua: Painter

@@ -305,15 +305,15 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		--: is(format, Optional(planes.VideoFrameFormat)); is(own, Optional(planes.VideoFramePlanes))
 		if is == 3 then
 			format = planes.unpack_format(numbers[5] or 0, numbers[6] or 0)
-			size_of = format and planes.calculate_layout(format).size or math.huge
+			size_of = format and planes.calculate_layout(format).size_bytes or math.huge
 			if not takes_planes or size_of > LIMITS.max_shared_memory_bytes then return done(nil, "the frame can't be read") end
 		end
 		local px = self:room(math.ceil(size_of / 4))
 		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
-			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, width = format.width, height = format.height, depth = format.depth, shift = format.shift, chroma_sample_stride = format.chroma_sample_stride, shift_x = format.shift_x,
-				shift_y = format.shift_y, siting_x = format.siting_x, siting_y = format.siting_y, matrix = format.matrix, is_full = format.is_full }
+			own = { sample_data = px, clockwise_quarter_turns = (self.pictures and self.pictures.rotation_degrees_clockwise or 0) / 90, width = format.width, height = format.height, bits_per_sample = format.bits_per_sample, unused_low_bits = format.unused_low_bits, chroma_sample_stride = format.chroma_sample_stride, chroma_shift_x = format.chroma_shift_x,
+				chroma_shift_y = format.chroma_shift_y, chroma_siting_x = format.chroma_siting_x, chroma_siting_y = format.chroma_siting_y, matrix_index = format.matrix_index, has_full_range = format.has_full_range }
 		end
 		local at, length = numbers[2] or 0, numbers[3] or -1
 		done({ pixels = px, width = format and format.width or w, height = format and format.height or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,

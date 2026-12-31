@@ -5,21 +5,21 @@ local screens = require("screens.screens")
 
 local M = {}
 
-local TURNS = { "not", "three quarters", "a half", "a quarter" }
---: is(TURNS, List(screens.ScreenRotation))
+local ROTATION_BY_QUARTER_TURNS_COUNTERCLOCKWISE = { "not", "three quarters", "a half", "a quarter" }
+--: is(ROTATION_BY_QUARTER_TURNS_COUNTERCLOCKWISE, List(screens.ScreenRotation))
 
-function M.transform_from_configuration(shown)
-	--: is(shown, screens.ScreenConfiguration)
+function M.transform_from_configuration(configuration)
+	--: is(configuration, screens.ScreenConfiguration)
 	--: returns(Number)
-	local own = 0
-	for i, turn in ipairs(TURNS) do if turn == shown.clockwise_rotation then own = i - 1 end end
-	return own + (shown.is_mirrored and 4 or 0)
+	local quarter_turns = 0
+	for index, rotation in ipairs(ROTATION_BY_QUARTER_TURNS_COUNTERCLOCKWISE) do if rotation == configuration.clockwise_rotation then quarter_turns = index - 1 end end
+	return quarter_turns + (configuration.is_mirrored and 4 or 0)
 end
 
 function M.rotation_from_transform(transform)
 	--: is(transform, Number)
 	--: returns(screens.ScreenRotation, Boolean)
-	return TURNS[transform % 4 + 1] or "not", transform >= 4
+	return ROTATION_BY_QUARTER_TURNS_COUNTERCLOCKWISE[transform % 4 + 1] or "not", transform >= 4
 end
 
 return M

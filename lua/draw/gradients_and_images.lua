@@ -38,8 +38,8 @@ local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
 local planes = require("draw.planes")
-local scaled = require("draw.resampled_image")
-local scalings = require("draw.resampling")
+local resampled_images = require("draw.resampled_image")
+local resampling = require("draw.resampling")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.min, math.max, math.sqrt, math.atan2, math.abs, math.pi
@@ -50,23 +50,23 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: LinearGradient = { discriminator = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: RadialGradient = { discriminator = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
 --: ConicGradient = { discriminator = "conic", x = Number, y = Number, angle = Number, color_stops = ColorStops }
---: ImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, x = Number, y = Number, width = Number, height = Number, is_tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
---: local Stepped = scaled.ImagePyramidPaint
---: VideoFramePaint = { discriminator = "planes", planes = planes.VideoFramePlanes, next_planes = Optional(planes.VideoFramePlanes), x = Number, y = Number, width = Number, height = Number, scaling = Optional(scalings.Scaling) }
---: Paint = OneOf(LinearGradient, RadialGradient, ConicGradient, ImagePaint, Stepped, VideoFramePaint)
+--: ImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, x = Number, y = Number, width = Number, height = Number, is_tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(resampling.Scaling) }
+--: local ImagePyramidPaint = resampled_images.ImagePyramidPaint
+--: VideoFramePaint = { discriminator = "planes", planes = planes.VideoFramePlanes, next_planes = Optional(planes.VideoFramePlanes), x = Number, y = Number, width = Number, height = Number, scaling = Optional(resampling.Scaling) }
+--: Paint = OneOf(LinearGradient, RadialGradient, ConicGradient, ImagePaint, ImagePyramidPaint, VideoFramePaint)
 -- is_opaque: whether all pixels of the last row are opaque; nil: unknown.
 --: PaintRows = { is_opaque = Optional(Boolean), write_row = Method({ Number, Pixels, Number, Number }, {}) }
 -- The parameters of rows. across, down: the pieces in both directions, see below. image: already reduced to the size at which
 -- it's drawn, if that is smaller
---: LinearGradientPlan = { discriminator = "linear", t = GradientColorTable, from = Number, dx = Number, dy = Number, repeats = Boolean }
---: RadialGradientPlan = { discriminator = "radial", t = GradientColorTable, by = Affine, repeats = Boolean }
---: ConicGradientPlan = { discriminator = "conic", t = GradientColorTable, by = Affine, angle = Number }
---: ImagePlan = { discriminator = "picture", by = Affine, image = pixel_images.PixelImage, across = List(ImageSection), down = List(ImageSection), again = Boolean }
---: local Scaled = scaled.ScaledImagePlan
---: PaintPlan = OneOf(LinearGradientPlan, RadialGradientPlan, ConicGradientPlan, ImagePlan, Scaled)
---: local Where = scaled.PaintRegion
+--: LinearGradientPlan = { discriminator = "linear", color_table = GradientColorTable, position_at_origin = Number, step_x = Number, step_y = Number, is_repeating = Boolean }
+--: RadialGradientPlan = { discriminator = "radial", color_table = GradientColorTable, from_device = Affine, is_repeating = Boolean }
+--: ConicGradientPlan = { discriminator = "conic", color_table = GradientColorTable, from_device = Affine, angle = Number }
+--: ImagePlan = { discriminator = "picture", from_device = Affine, image = pixel_images.PixelImage, horizontal_sections = List(ImageSection), vertical_sections = List(ImageSection), is_tiled = Boolean }
+--: local ScaledImagePlan = resampled_images.ScaledImagePlan
+--: PaintPlan = OneOf(LinearGradientPlan, RadialGradientPlan, ConicGradientPlan, ImagePlan, ScaledImagePlan)
+--: local PaintRegion = resampled_images.PaintRegion
 
---: extends(scaled.UncachedRows, PaintRows); extends(scaled.CachedRows, PaintRows)
+--: extends(resampled_images.UncachedRows, PaintRows); extends(resampled_images.CachedRows, PaintRows)
 
 local PaintRenderer = {}
 PaintRenderer.__index = PaintRenderer
@@ -75,74 +75,74 @@ PaintRenderer.__index = PaintRenderer
 
 -- colors: from lo to hi in equal steps, `count` per unit; first, last: the part that repeats, if
 -- it does.
---: GradientColorTable = { colors = Pixels, count = Number, lo = Number, size = Number, first = Number, last = Number }
+--: GradientColorTable = { colors = Pixels, colors_per_unit = Number, start = Number, color_count = Number, first_position = Number, last_position = Number }
 
-local function pack(r, g, b, a)
-	return bor(lshift(floor(a + 0.5), 24), lshift(floor(r + 0.5), 16), lshift(floor(g + 0.5), 8), floor(b + 0.5))
+local function pack_pixel(red, green, blue, alpha)
+	return bor(lshift(floor(alpha + 0.5), 24), lshift(floor(red + 0.5), 16), lshift(floor(green + 0.5), 8), floor(blue + 0.5))
 end
 
 -- count: the number of colors per unit.
-local function colors_of(memory, stops, count)
+local function create_color_table(memory, stops, colors_per_unit)
 	--: is(memory, memories.Memory)
 	--: is(stops, ColorStops)
-	--: is(count, Number)
+	--: is(colors_per_unit, Number)
 	--: returns(Optional(GradientColorTable))
-	local parts = {}
-	--: is(parts, List({ Number, Number, Number, Number, Number }))
-	for i, s in ipairs(stops) do
-		local c = s[2]
-		local a = rshift(c, 24)
-		parts[i] = { s[1], band(rshift(c, 16), 255) * a / 255, band(rshift(c, 8), 255) * a / 255, band(c, 255) * a / 255, a }
+	local premultiplied_stops = {}
+	--: is(premultiplied_stops, List({ Number, Number, Number, Number, Number }))
+	for index, stop in ipairs(stops) do
+		local color = stop[2]
+		local alpha = rshift(color, 24)
+		premultiplied_stops[index] = { stop[1], band(rshift(color, 16), 255) * alpha / 255, band(rshift(color, 8), 255) * alpha / 255, band(color, 255) * alpha / 255, alpha }
 	end
-	local first, last = parts[1], parts[#parts]
+	local first, last = premultiplied_stops[1], premultiplied_stops[#premultiplied_stops]
 	if not first or not last then return nil end
-	local lo, hi = min(0, first[1]), max(1, last[1])
-	local size = ceil((hi - lo) * count)
-	local colors = memory.UInt32s(size)
-	local i, from, to = 1, first, first
-	for k = 0, size - 1 do
-		local t = lo + (k + 0.5) / count
-		while to and t >= to[1] do
-			i, from = i + 1, to
-			to = parts[i] or nil
+	local start, finish = min(0, first[1]), max(1, last[1])
+	local color_count = ceil((finish - start) * colors_per_unit)
+	local colors = memory.UInt32s(color_count)
+	local next_index, previous_stop, next_stop = 1, first, first
+	for index = 0, color_count - 1 do
+		local position = start + (index + 0.5) / colors_per_unit
+		while next_stop and position >= next_stop[1] do
+			next_index, previous_stop = next_index + 1, next_stop
+			next_stop = premultiplied_stops[next_index] or nil
 		end
-		if to and from ~= to and i > 1 then
-			local f = (t - from[1]) / (to[1] - from[1])
-			colors:set(k, pack(from[2] + (to[2] - from[2]) * f, from[3] + (to[3] - from[3]) * f, from[4] + (to[4] - from[4]) * f,
-				from[5] + (to[5] - from[5]) * f))
+		if next_stop and previous_stop ~= next_stop and next_index > 1 then
+			local fraction = (position - previous_stop[1]) / (next_stop[1] - previous_stop[1])
+			colors:set(index, pack_pixel(previous_stop[2] + (next_stop[2] - previous_stop[2]) * fraction, previous_stop[3] + (next_stop[3] - previous_stop[3]) * fraction, previous_stop[4] + (next_stop[4] - previous_stop[4]) * fraction,
+				previous_stop[5] + (next_stop[5] - previous_stop[5]) * fraction))
 		else
-			colors:set(k, pack(from[2], from[3], from[4], from[5]))
+			colors:set(index, pack_pixel(previous_stop[2], previous_stop[3], previous_stop[4], previous_stop[5]))
 		end
 	end
-	return { colors = colors, count = count, lo = lo, size = size, first = first[1], last = last[1] }
+	return { colors = colors, colors_per_unit = colors_per_unit, start = start, color_count = color_count, first_position = first[1], last_position = last[1] }
 end
 
 -- long: the length of a unit in device pixels.
-function PaintRenderer:table(paint, stops, long)
+function PaintRenderer:get_color_table(paint, stops, unit_pixels)
 	--: is(paint, Paint)
 	--: is(stops, ColorStops)
-	--: is(long, Number)
+	--: is(unit_pixels, Number)
 	--: returns(Optional(GradientColorTable))
-	local count = 256
-	while count < 8192 and count < 4 * long do count = count * 2 end
+	local colors_per_unit = 256
+	while colors_per_unit < 8192 and colors_per_unit < 4 * unit_pixels do colors_per_unit = colors_per_unit * 2 end
 	local known = self.tables[paint]
-	if known and known.count == count then return known end
-	local t = colors_of(self.memory, stops, count)
-	if t then self.tables[paint] = t end
-	return t
+	if known and known.colors_per_unit == colors_per_unit then return known end
+	local color_table = create_color_table(self.memory, stops, colors_per_unit)
+	if color_table then self.tables[paint] = color_table end
+	return color_table
 end
 
 -- Converts a position in the gradient to an index in t.colors.
-local function index(t, at, repeats)
-	--: is(t, GradientColorTable)
+local function find_color_index(color_table, position, is_repeating)
+	--: is(color_table, GradientColorTable)
 	--: returns(Number)
-	if repeats then
-		local span = t.last - t.first
-		if span <= 0 then return t.size - 1 end
-		local u = (at - t.first) / span
-		at = t.first + (u - floor(u)) * span
+	if is_repeating then
+		local span = color_table.last_position - color_table.first_position
+		if span <= 0 then return color_table.color_count - 1 end
+		local unit = (position - color_table.first_position) / span
+		position = color_table.first_position + (unit - floor(unit)) * span
 	end
-	return max(0, min(t.size - 1, floor((at - t.lo) * t.count)))
+	return max(0, min(color_table.color_count - 1, floor((position - color_table.start) * color_table.colors_per_unit)))
 end
 
 local LinearRows = {}
@@ -151,16 +151,16 @@ LinearRows.__index = LinearRows
 function LinearRows:write_row(y, out, x0, x1)
 	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
-	local t, dx, repeats = self.t, self.dx, self.repeats
-	local colors, from = t.colors, self.from + self.dy * (y + 0.5) + dx * 0.5
+	local color_table, step_x, is_repeating = self.t, self.dx, self.repeats
+	local colors, row_start = color_table.colors, self.from + self.dy * (y + 0.5) + step_x * 0.5
 	-- The color doesn't change along the row.
-	if abs(dx) * (x1 - x0) * t.count < 1e-6 then
-		out:fill(x0, x1 - x0, colors:get(index(t, from + dx * x0, repeats)))
-	elseif repeats then
-		for x = x0, x1 - 1 do out:set(x, colors:get(index(t, from + dx * x, true))) end
+	if abs(step_x) * (x1 - x0) * color_table.colors_per_unit < 1e-6 then
+		out:fill(x0, x1 - x0, colors:get(find_color_index(color_table, row_start + step_x * x0, is_repeating)))
+	elseif is_repeating then
+		for x = x0, x1 - 1 do out:set(x, colors:get(find_color_index(color_table, row_start + step_x * x, true))) end
 	else
-		local at, step, top = (from - t.lo) * t.count, dx * t.count, t.size - 1
-		for x = x0, x1 - 1 do out:set(x, colors:get(max(0, min(top, floor(at + step * x))))) end
+		local first_index, index_step, last_index = (row_start - color_table.start) * color_table.colors_per_unit, step_x * color_table.colors_per_unit, color_table.color_count - 1
+		for x = x0, x1 - 1 do out:set(x, colors:get(max(0, min(last_index, floor(first_index + index_step * x))))) end
 	end
 end
 
@@ -172,12 +172,12 @@ RadialRows.__index = RadialRows
 function RadialRows:write_row(y, out, x0, x1)
 	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
-	local t, by, repeats = self.t, self.by, self.repeats
-	local colors = t.colors
-	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
+	local color_table, from_device, is_repeating = self.t, self.by, self.repeats
+	local colors = color_table.colors
+	local start_x, start_y = from_device.a * 0.5 + from_device.c * (y + 0.5) + from_device.e, from_device.b * 0.5 + from_device.d * (y + 0.5) + from_device.f
 	for x = x0, x1 - 1 do
-		local p, q = u + by.a * x, v + by.b * x
-		out:set(x, colors:get(index(t, sqrt(p * p + q * q), repeats)))
+		local paint_x, paint_y = start_x + from_device.a * x, start_y + from_device.b * x
+		out:set(x, colors:get(find_color_index(color_table, sqrt(paint_x * paint_x + paint_y * paint_y), is_repeating)))
 	end
 end
 
@@ -189,12 +189,12 @@ ConicRows.__index = ConicRows
 function ConicRows:write_row(y, out, x0, x1)
 	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
-	local t, by, angle = self.t, self.by, self.angle
-	local colors = t.colors
-	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
+	local color_table, from_device, angle = self.t, self.by, self.angle
+	local colors = color_table.colors
+	local start_x, start_y = from_device.a * 0.5 + from_device.c * (y + 0.5) + from_device.e, from_device.b * 0.5 + from_device.d * (y + 0.5) + from_device.f
 	for x = x0, x1 - 1 do
-		local turn = (atan2(u + by.a * x, -(v + by.b * x)) - angle) / (2 * pi)
-		out:set(x, colors:get(index(t, turn - floor(turn), false)))
+		local turn = (atan2(start_x + from_device.a * x, -(start_y + from_device.b * x)) - angle) / (2 * pi)
+		out:set(x, colors:get(find_color_index(color_table, turn - floor(turn), false)))
 	end
 end
 
@@ -203,173 +203,173 @@ end
 -- Pictures ---------------------------------------------------------------------------------
 
 -- A section in one direction: p0 to p1 of the box show u0 to u1 of the image, repeated `times` times.
---: ImageSection = { p0 = Number, p1 = Number, u0 = Number, u1 = Number, times = Number }
+--: ImageSection = { box_from = Number, box_to = Number, image_from = Number, image_to = Number, repeat_count = Number }
 
-local function piece(p0, p1, u0, u1, times)
-	local p = { p0 = p0, p1 = p1, u0 = u0, u1 = u1, times = times }
-	--: is(p, ImageSection)
-	return p
+local function create_section(box_from, box_to, image_from, image_to, repeat_count)
+	local section = { box_from = box_from, box_to = box_to, image_from = image_from, image_to = image_to, repeat_count = repeat_count }
+	--: is(section, ImageSection)
+	return section
 end
 
 -- The sections in one direction. from, long: position and length of the box; size: of the image; first, last: the widths of
 -- the cut-off ends in the image, wide_first, wide_last: in the box; scale: how much the middle is enlarged
 -- if it's repeated.
-local function pieces_of(from, long, size, first, last, wide_first, wide_last, scale)
-	--: is(scale, Optional(Number))
-	--: is(from, Number); is(long, Number); is(size, Number); is(first, Number); is(last, Number); is(wide_first, Number)
-	--: is(wide_last, Number)
+local function create_sections(box_start, box_length, image_length, first_inset, last_inset, first_border_width, last_border_width, middle_scale)
+	--: is(middle_scale, Optional(Number))
+	--: is(box_start, Number); is(box_length, Number); is(image_length, Number); is(first_inset, Number); is(last_inset, Number); is(first_border_width, Number)
+	--: is(last_border_width, Number)
 	--: returns(List(ImageSection))
-	if first <= 0 then wide_first = 0 end
-	if last <= 0 then wide_last = 0 end
-	local fit = min(1, long / max(wide_first + wide_last, 1e-9))
-	wide_first, wide_last = wide_first * fit, wide_last * fit
-	local a, b = from + wide_first, from + long - wide_last
-	local times = 1
-	if scale and scale > 0 and size > first + last then times = max(1, floor((b - a) / ((size - first - last) * scale) + 0.5)) end
-	local out = {}
-	--: is(out, List(ImageSection))
-	if wide_first > 0 and first > 0 then out[#out + 1] = piece(from, a, 0, first, 1) end
-	if b > a and size > first + last then out[#out + 1] = piece(a, b, first, size - last, times) end
-	if wide_last > 0 and last > 0 then out[#out + 1] = piece(b, from + long, size - last, size, 1) end
-	return out
+	if first_inset <= 0 then first_border_width = 0 end
+	if last_inset <= 0 then last_border_width = 0 end
+	local border_scale = min(1, box_length / max(first_border_width + last_border_width, 1e-9))
+	first_border_width, last_border_width = first_border_width * border_scale, last_border_width * border_scale
+	local middle_from, middle_to = box_start + first_border_width, box_start + box_length - last_border_width
+	local repeat_count = 1
+	if middle_scale and middle_scale > 0 and image_length > first_inset + last_inset then repeat_count = max(1, floor((middle_to - middle_from) / ((image_length - first_inset - last_inset) * middle_scale) + 0.5)) end
+	local sections = {}
+	--: is(sections, List(ImageSection))
+	if first_border_width > 0 and first_inset > 0 then sections[#sections + 1] = create_section(box_start, middle_from, 0, first_inset, 1) end
+	if middle_to > middle_from and image_length > first_inset + last_inset then sections[#sections + 1] = create_section(middle_from, middle_to, first_inset, image_length - last_inset, repeat_count) end
+	if last_border_width > 0 and last_inset > 0 then sections[#sections + 1] = create_section(middle_to, box_start + box_length, image_length - last_inset, image_length, 1) end
+	return sections
 end
 
 -- For sections with more pixels than the device: the reduced number of pixels, and the new position of each section.
 -- scale: device pixels per unit of the box.
-local function shrunk(pieces, scale)
-	--: is(pieces, List(ImageSection))
+local function shrink_sections(sections, scale)
+	--: is(sections, List(ImageSection))
 	--: is(scale, Number)
 	--: returns(List(ImageSection), Boolean, Number)
-	local cells, changed, at = {}, false, 0
-	--: is(cells, List(ImageSection))
-	for i, p in ipairs(pieces) do
-		local had = p.u1 - p.u0
-		local wanted = max(1, ceil((p.p1 - p.p0) / p.times * scale - 1e-6))
-		local n = min(had, wanted)
-		if n < had then changed = true end
-		cells[i] = piece(p.u0, p.u1, at, at + n, 1)
-		at = at + n
+	local shrunk_sections, has_shrunk, pixel_count = {}, false, 0
+	--: is(shrunk_sections, List(ImageSection))
+	for section_index, section in ipairs(sections) do
+		local original_count = section.image_to - section.image_from
+		local wanted_count = max(1, ceil((section.box_to - section.box_from) / section.repeat_count * scale - 1e-6))
+		local new_count = min(original_count, wanted_count)
+		if new_count < original_count then has_shrunk = true end
+		shrunk_sections[section_index] = create_section(section.image_from, section.image_to, pixel_count, pixel_count + new_count, 1)
+		pixel_count = pixel_count + new_count
 	end
-	return cells, changed, at
+	return shrunk_sections, has_shrunk, pixel_count
 end
 
 -- Each new pixel is the mean of the area it covers.
-local function resized(memory, image, across, w, down, h)
+local function shrink_image(memory, image, shrunk_columns, width, shrunk_rows, height)
 	--: is(memory, memories.Memory)
 	--: is(image, pixel_images.PixelImage)
-	--: is(across, List(ImageSection))
-	--: is(down, List(ImageSection))
-	--: is(w, Number); is(h, Number)
+	--: is(shrunk_columns, List(ImageSection))
+	--: is(shrunk_rows, List(ImageSection))
+	--: is(width, Number); is(height, Number)
 	--: returns(pixel_images.PixelImage)
 	-- First horizontally, then vertically.
-	local wide, src = memory.Floats(4 * w * image.height), image.pixels
-	for _, c in ipairs(across) do
-		local step = (c.p1 - c.p0) / (c.u1 - c.u0)
-		for k = 0, c.u1 - c.u0 - 1 do
-			local from, to = c.p0 + k * step, c.p0 + (k + 1) * step
+	local channels, image_pixels = memory.Floats(4 * width * image.height), image.pixels
+	for _, section in ipairs(shrunk_columns) do
+		local step = (section.box_to - section.box_from) / (section.image_to - section.image_from)
+		for column_offset = 0, section.image_to - section.image_from - 1 do
+			local covered_from, covered_to = section.box_from + column_offset * step, section.box_from + (column_offset + 1) * step
 			for y = 0, image.height - 1 do
-				local a, r, g, b = 0, 0, 0, 0
-				for x = floor(from), min(image.width, ceil(to - 1e-9)) - 1 do
-					local part, p = (min(x + 1, to) - max(x, from)) / step, src:get(y * image.width + x)
-					a, r = a + rshift(p, 24) * part, r + band(rshift(p, 16), 255) * part
-					g, b = g + band(rshift(p, 8), 255) * part, b + band(p, 255) * part
+				local alpha, red, green, blue = 0, 0, 0, 0
+				for x = floor(covered_from), min(image.width, ceil(covered_to - 1e-9)) - 1 do
+					local share, pixel = (min(x + 1, covered_to) - max(x, covered_from)) / step, image_pixels:get(y * image.width + x)
+					alpha, red = alpha + rshift(pixel, 24) * share, red + band(rshift(pixel, 16), 255) * share
+					green, blue = green + band(rshift(pixel, 8), 255) * share, blue + band(pixel, 255) * share
 				end
-				local o = 4 * (y * w + c.u0 + k)
-				wide:set(o, r) wide:set(o + 1, g) wide:set(o + 2, b) wide:set(o + 3, a)
+				local offset = 4 * (y * width + section.image_from + column_offset)
+				channels:set(offset, red) channels:set(offset + 1, green) channels:set(offset + 2, blue) channels:set(offset + 3, alpha)
 			end
 		end
 	end
-	local px = memory.UInt32s(w * h)
-	for _, c in ipairs(down) do
-		local step = (c.p1 - c.p0) / (c.u1 - c.u0)
-		for k = 0, c.u1 - c.u0 - 1 do
-			local from, to = c.p0 + k * step, c.p0 + (k + 1) * step
-			for x = 0, w - 1 do
-				local a, r, g, b = 0, 0, 0, 0
-				for y = floor(from), min(image.height, ceil(to - 1e-9)) - 1 do
-					local part, o = (min(y + 1, to) - max(y, from)) / step, 4 * (y * w + x)
-					r, g = r + wide:get(o) * part, g + wide:get(o + 1) * part
-					b, a = b + wide:get(o + 2) * part, a + wide:get(o + 3) * part
+	local pixels = memory.UInt32s(width * height)
+	for _, section in ipairs(shrunk_rows) do
+		local step = (section.box_to - section.box_from) / (section.image_to - section.image_from)
+		for row_offset = 0, section.image_to - section.image_from - 1 do
+			local covered_from, covered_to = section.box_from + row_offset * step, section.box_from + (row_offset + 1) * step
+			for x = 0, width - 1 do
+				local alpha, red, green, blue = 0, 0, 0, 0
+				for y = floor(covered_from), min(image.height, ceil(covered_to - 1e-9)) - 1 do
+					local share, offset = (min(y + 1, covered_to) - max(y, covered_from)) / step, 4 * (y * width + x)
+					red, green = red + channels:get(offset) * share, green + channels:get(offset + 1) * share
+					blue, alpha = blue + channels:get(offset + 2) * share, alpha + channels:get(offset + 3) * share
 				end
-				px:set((c.u0 + k) * w + x, pack(r, g, b, a))
+				pixels:set((section.image_from + row_offset) * width + x, pack_pixel(red, green, blue, alpha))
 			end
 		end
 	end
-	return { pixels = px, width = w, height = h }
+	return { pixels = pixels, width = width, height = height }
 end
 
 -- The number of sizes that are cached per image.
-local SIZES = 6
+local MAX_SIZES_PER_IMAGE = 6
 --: CachedImageSizes = List({ String, pixel_images.PixelImage })
 
-function PaintRenderer:smaller(image, across, w, down, h)
+function PaintRenderer:get_shrunk_image(image, shrunk_columns, width, shrunk_rows, height)
 	--: is(image, pixel_images.PixelImage)
-	--: is(across, List(ImageSection))
-	--: is(down, List(ImageSection))
-	--: is(w, Number); is(h, Number)
+	--: is(shrunk_columns, List(ImageSection))
+	--: is(shrunk_rows, List(ImageSection))
+	--: is(width, Number); is(height, Number)
 	--: returns(pixel_images.PixelImage)
-	local name = {}
-	for _, list in ipairs({ across, down }) do
-		for _, c in ipairs(list) do name[#name + 1] = c.p0 .. "," .. c.p1 .. "," .. c.u1 end
-		name[#name + 1] = "/"
+	local key_parts = {}
+	for _, sections in ipairs({ shrunk_columns, shrunk_rows }) do
+		for _, section in ipairs(sections) do key_parts[#key_parts + 1] = section.box_from .. "," .. section.box_to .. "," .. section.image_to end
+		key_parts[#key_parts + 1] = "/"
 	end
-	local key, sizes = table.concat(name, " "), self.sizes[image] or {}
-	--: is(sizes, CachedImageSizes)
-	for _, s in ipairs(sizes) do
-		if s[1] == key then return s[2] end
+	local key, cached_sizes = table.concat(key_parts, " "), self.sizes[image] or {}
+	--: is(cached_sizes, CachedImageSizes)
+	for _, cached_size in ipairs(cached_sizes) do
+		if cached_size[1] == key then return cached_size[2] end
 	end
-	local new = resized(self.memory, image, across, w, down, h)
-	table.insert(sizes, 1, { key, new })
-	sizes[SIZES + 1] = nil
-	self.sizes[image] = sizes
-	return new
+	local shrunk_image = shrink_image(self.memory, image, shrunk_columns, width, shrunk_rows, height)
+	table.insert(cached_sizes, 1, { key, shrunk_image })
+	cached_sizes[MAX_SIZES_PER_IMAGE + 1] = nil
+	self.sizes[image] = cached_sizes
+	return shrunk_image
 end
 
 -- Converts position p in the box to the image: the two pixels it lies between, and the
 -- distance from the first one, in 256ths. again: whether the image repeats outside of the box.
-local function find(pieces, p, again)
-	--: is(pieces, List(ImageSection))
-	--: is(again, Boolean)
-	--: is(p, Number)
+local function find_image_pixels(sections, position, is_tiled)
+	--: is(sections, List(ImageSection))
+	--: is(is_tiled, Boolean)
+	--: is(position, Number)
 	--: returns(Number, Number, Number)
-	local first, last = pieces[1], pieces[#pieces]
+	local first, last = sections[1], sections[#sections]
 	if not first or not last then return 0, 0, 0 end
-	if again then
-		local long = last.p1 - first.p0
-		p = p - floor((p - first.p0) / long) * long
+	if is_tiled then
+		local length = last.box_to - first.box_from
+		position = position - floor((position - first.box_from) / length) * length
 	end
-	local at = first
-	for _, c in ipairs(pieces) do
-		if p >= c.p0 then at = c end
+	local section = first
+	for _, candidate in ipairs(sections) do
+		if position >= candidate.box_from then section = candidate end
 	end
-	local size = at.u1 - at.u0
-	local u = (p - at.p0) / (at.p1 - at.p0) * at.times
+	local pixel_count = section.image_to - section.image_from
+	local image_position = (position - section.box_from) / (section.box_to - section.box_from) * section.repeat_count
 	-- Sections that repeat within a frame have sharp ends, as in browsers.
-	local wraps = again and #pieces == 1
-	if at.times > 1 then u = u - max(0, min(at.times - 1, floor(u))) end
-	u = u * size - 0.5
+	local is_wrapping = is_tiled and #sections == 1
+	if section.repeat_count > 1 then image_position = image_position - max(0, min(section.repeat_count - 1, floor(image_position))) end
+	image_position = image_position * pixel_count - 0.5
 	-- Because of rounding, the center of a pixel may not be exactly a whole number.
-	local near = floor(u + 0.5)
-	if abs(u - near) < 1e-6 then u = near end
-	local i = floor(u)
-	local f, j = floor((u - i) * 256 + 0.5), i + 1
-	if wraps then
-		i, j = i % size, j % size
+	local nearest_pixel = floor(image_position + 0.5)
+	if abs(image_position - nearest_pixel) < 1e-6 then image_position = nearest_pixel end
+	local first_pixel = floor(image_position)
+	local weight, second_pixel = floor((image_position - first_pixel) * 256 + 0.5), first_pixel + 1
+	if is_wrapping then
+		first_pixel, second_pixel = first_pixel % pixel_count, second_pixel % pixel_count
 	else
-		i, j = max(0, min(size - 1, i)), max(0, min(size - 1, j))
+		first_pixel, second_pixel = max(0, min(pixel_count - 1, first_pixel)), max(0, min(pixel_count - 1, second_pixel))
 	end
-	return at.u0 + i, at.u0 + j, f
+	return section.image_from + first_pixel, section.image_from + second_pixel, weight
 end
 
 -- Interpolates between four pixels; fu, fv in 256ths.
-local function mix(p, q, r, s, fu, fv)
-	local d = rshift(fu * fv + 128, 8)
-	local b, c = fu - d, fv - d
-	local a = 256 - fu - c
-	local rb = band(p, 0xff00ff) * a + band(q, 0xff00ff) * b + band(r, 0xff00ff) * c + band(s, 0xff00ff) * d + 0x800080
-	local ag = band(rshift(p, 8), 0xff00ff) * a + band(rshift(q, 8), 0xff00ff) * b + band(rshift(r, 8), 0xff00ff) * c
-		+ band(rshift(s, 8), 0xff00ff) * d + 0x800080
-	return bor(band(rshift(rb, 8), 0xff00ff), band(ag, 0xff00ff00))
+local function interpolate_pixels(color00, color10, color01, color11, weight_x, weight_y)
+	local weight11 = rshift(weight_x * weight_y + 128, 8)
+	local weight10, weight01 = weight_x - weight11, weight_y - weight11
+	local weight00 = 256 - weight_x - weight01
+	local red_blue = band(color00, 0xff00ff) * weight00 + band(color10, 0xff00ff) * weight10 + band(color01, 0xff00ff) * weight01 + band(color11, 0xff00ff) * weight11 + 0x800080
+	local alpha_green = band(rshift(color00, 8), 0xff00ff) * weight00 + band(rshift(color10, 8), 0xff00ff) * weight10 + band(rshift(color01, 8), 0xff00ff) * weight01
+		+ band(rshift(color11, 8), 0xff00ff) * weight11 + 0x800080
+	return bor(band(rshift(red_blue, 8), 0xff00ff), band(alpha_green, 0xff00ff00))
 end
 
 -- A picture that is parallel to the device's axes. The source columns of each pixel are
@@ -380,16 +380,16 @@ AxisAlignedImageRows.__index = AxisAlignedImageRows
 function AxisAlignedImageRows:write_row(y, out, x0, x1)
 	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
-	local by, image, left, right, part = self.by, self.image, self.left, self.right, self.part
-	local px, w, base = image.pixels, image.width, self.x0
-	local i, j, fv = find(self.down, by.d * (y + 0.5) + by.f, self.again)
-	local o, q = i * w, j * w
-	if fv == 0 and self.sharp then
-		for x = x0, x1 - 1 do out:set(x, px:get(o + left:get(x - base))) end
+	local from_device, image, left_columns, right_columns, column_weights = self.from_device, self.image, self.left_columns, self.right_columns, self.column_weights
+	local pixels, width, first_x = image.pixels, image.width, self.first_x
+	local upper_row, lower_row, row_weight = find_image_pixels(self.vertical_sections, from_device.d * (y + 0.5) + from_device.f, self.is_tiled)
+	local upper_offset, lower_offset = upper_row * width, lower_row * width
+	if row_weight == 0 and self.is_unscaled then
+		for x = x0, x1 - 1 do out:set(x, pixels:get(upper_offset + left_columns:get(x - first_x))) end
 	else
 		for x = x0, x1 - 1 do
-			local a, b = left:get(x - base), right:get(x - base)
-			out:set(x, mix(px:get(o + a), px:get(o + b), px:get(q + a), px:get(q + b), part:get(x - base), fv))
+			local left_column, right_column = left_columns:get(x - first_x), right_columns:get(x - first_x)
+			out:set(x, interpolate_pixels(pixels:get(upper_offset + left_column), pixels:get(upper_offset + right_column), pixels:get(lower_offset + left_column), pixels:get(lower_offset + right_column), column_weights:get(x - first_x), row_weight))
 		end
 	end
 end
@@ -402,209 +402,209 @@ TransformedImageRows.__index = TransformedImageRows
 function TransformedImageRows:write_row(y, out, x0, x1)
 	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
-	local by, image, across, down, again = self.by, self.image, self.across, self.down, self.again
-	local px, w = image.pixels, image.width
-	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
-	local p, q = across[1], down[1]
-	if p and q and #across == 1 and #down == 1 then
+	local from_device, image, horizontal_sections, vertical_sections, is_tiled = self.from_device, self.image, self.horizontal_sections, self.vertical_sections, self.is_tiled
+	local pixels, width = image.pixels, image.width
+	local start_x, start_y = from_device.a * 0.5 + from_device.c * (y + 0.5) + from_device.e, from_device.b * 0.5 + from_device.d * (y + 0.5) + from_device.f
+	local column_section, row_section = horizontal_sections[1], vertical_sections[1]
+	if column_section and row_section and #horizontal_sections == 1 and #vertical_sections == 1 then
 		-- The same as find, for the whole image.
-		local du, dv, h = p.u1 / (p.p1 - p.p0), q.u1 / (q.p1 - q.p0), image.height
-		u, v = (u - p.p0) * du - 0.5, (v - q.p0) * dv - 0.5
-		du, dv = by.a * du, by.b * dv
+		local step_x, step_y, height = column_section.image_to / (column_section.box_to - column_section.box_from), row_section.image_to / (row_section.box_to - row_section.box_from), image.height
+		start_x, start_y = (start_x - column_section.box_from) * step_x - 0.5, (start_y - row_section.box_from) * step_y - 0.5
+		step_x, step_y = from_device.a * step_x, from_device.b * step_y
 		for x = x0, x1 - 1 do
-			local s, t = u + du * x, v + dv * x
-			local a, i = floor(s), floor(t)
-			local fu, fv = floor((s - a) * 256 + 0.5), floor((t - i) * 256 + 0.5)
-			local b, j = a + 1, i + 1
-			if again then
-				a, b, i, j = a % w, b % w, i % h, j % h
+			local image_x, image_y = start_x + step_x * x, start_y + step_y * x
+			local left_column, upper_row = floor(image_x), floor(image_y)
+			local column_weight, row_weight = floor((image_x - left_column) * 256 + 0.5), floor((image_y - upper_row) * 256 + 0.5)
+			local right_column, lower_row = left_column + 1, upper_row + 1
+			if is_tiled then
+				left_column, right_column, upper_row, lower_row = left_column % width, right_column % width, upper_row % height, lower_row % height
 			else
-				a, b, i, j = max(0, min(w - 1, a)), max(0, min(w - 1, b)), max(0, min(h - 1, i)), max(0, min(h - 1, j))
+				left_column, right_column, upper_row, lower_row = max(0, min(width - 1, left_column)), max(0, min(width - 1, right_column)), max(0, min(height - 1, upper_row)), max(0, min(height - 1, lower_row))
 			end
-			out:set(x, mix(px:get(i * w + a), px:get(i * w + b), px:get(j * w + a), px:get(j * w + b), fu, fv))
+			out:set(x, interpolate_pixels(pixels:get(upper_row * width + left_column), pixels:get(upper_row * width + right_column), pixels:get(lower_row * width + left_column), pixels:get(lower_row * width + right_column), column_weight, row_weight))
 		end
 		return
 	end
 	for x = x0, x1 - 1 do
-		local a, b, fu = find(across, u + by.a * x, again)
-		local i, j, fv = find(down, v + by.b * x, again)
-		out:set(x, mix(px:get(i * w + a), px:get(i * w + b), px:get(j * w + a), px:get(j * w + b), fu, fv))
+		local left_column, right_column, column_weight = find_image_pixels(horizontal_sections, start_x + from_device.a * x, is_tiled)
+		local upper_row, lower_row, row_weight = find_image_pixels(vertical_sections, start_y + from_device.b * x, is_tiled)
+		out:set(x, interpolate_pixels(pixels:get(upper_row * width + left_column), pixels:get(upper_row * width + right_column), pixels:get(lower_row * width + left_column), pixels:get(lower_row * width + right_column), column_weight, row_weight))
 	end
 end
 
 --: extends(TransformedImageRows, PaintRows)
 
 -- The picture, reduced to the size at which it's drawn if that is smaller, and its sections.
-function PaintRenderer:laid(p, by)
-	--: is(p, ImagePaint)
-	--: is(by, Affine)
+function PaintRenderer:create_image_plan(paint, from_device)
+	--: is(paint, ImagePaint)
+	--: is(from_device, Affine)
 	--: returns(Optional(ImagePlan))
-	local image, cut, sides = p.image, p.nine_slice_insets or {}, p.nine_slice_border_widths or {}
-	local top, right, bottom, left = cut[1] or 0, cut[2] or 0, cut[3] or 0, cut[4] or 0
-	local wt, wr, wb, wl = sides[1] or 0, sides[2] or 0, sides[3] or 0, sides[4] or 0
+	local image, insets, border_widths = paint.image, paint.nine_slice_insets or {}, paint.nine_slice_border_widths or {}
+	local top, right, bottom, left = insets[1] or 0, insets[2] or 0, insets[3] or 0, insets[4] or 0
+	local top_width, right_width, bottom_width, left_width = border_widths[1] or 0, border_widths[2] or 0, border_widths[3] or 0, border_widths[4] or 0
 	-- Backgrounds 3, 6.2: the part between the corners is scaled like the edge that it
 	-- belongs to.
-	local whole = top + right + bottom + left == 0
-	local across_by = p.is_tiled and not whole and (top > 0 and wt / top or bottom > 0 and wb / bottom or 1) or nil
-	local down_by = p.is_tiled and not whole and (left > 0 and wl / left or right > 0 and wr / right or 1) or nil
-	local across = pieces_of(p.x, p.width, image.width, left, right, wl, wr, across_by)
-	local down = pieces_of(p.y, p.height, image.height, top, bottom, wt, wb, down_by)
+	local has_no_insets = top + right + bottom + left == 0
+	local column_scale = paint.is_tiled and not has_no_insets and (top > 0 and top_width / top or bottom > 0 and bottom_width / bottom or 1) or nil
+	local row_scale = paint.is_tiled and not has_no_insets and (left > 0 and left_width / left or right > 0 and right_width / right or 1) or nil
+	local horizontal_sections = create_sections(paint.x, paint.width, image.width, left, right, left_width, right_width, column_scale)
+	local vertical_sections = create_sections(paint.y, paint.height, image.height, top, bottom, top_width, bottom_width, row_scale)
 	-- by maps from the device to the picture, so the lengths of its columns are the size of a device pixel.
-	local det = abs(by.a * by.d - by.b * by.c)
-	local cells, fewer, w = shrunk(across, sqrt(by.c * by.c + by.d * by.d) / det)
-	local rows, lower, h = shrunk(down, sqrt(by.a * by.a + by.b * by.b) / det)
-	if w == 0 or h == 0 then return nil end
-	if fewer or lower then
-		image = self:smaller(image, cells, w, rows, h)
-		for i, c in ipairs(cells) do
-			local a = across[i]
-			if a then across[i] = piece(a.p0, a.p1, c.u0, c.u1, a.times) end
+	local determinant = abs(from_device.a * from_device.d - from_device.b * from_device.c)
+	local shrunk_columns, has_fewer_columns, width = shrink_sections(horizontal_sections, sqrt(from_device.c * from_device.c + from_device.d * from_device.d) / determinant)
+	local shrunk_rows, has_fewer_rows, height = shrink_sections(vertical_sections, sqrt(from_device.a * from_device.a + from_device.b * from_device.b) / determinant)
+	if width == 0 or height == 0 then return nil end
+	if has_fewer_columns or has_fewer_rows then
+		image = self:get_shrunk_image(image, shrunk_columns, width, shrunk_rows, height)
+		for section_index, shrunk_section in ipairs(shrunk_columns) do
+			local section = horizontal_sections[section_index]
+			if section then horizontal_sections[section_index] = create_section(section.box_from, section.box_to, shrunk_section.image_from, shrunk_section.image_to, section.repeat_count) end
 		end
-		for i, c in ipairs(rows) do
-			local a = down[i]
-			if a then down[i] = piece(a.p0, a.p1, c.u0, c.u1, a.times) end
+		for section_index, shrunk_section in ipairs(shrunk_rows) do
+			local section = vertical_sections[section_index]
+			if section then vertical_sections[section_index] = create_section(section.box_from, section.box_to, shrunk_section.image_from, shrunk_section.image_to, section.repeat_count) end
 		end
 	end
-	local again = p.is_tiled and whole or false
-	return { discriminator = "picture", by = by, image = image, across = across, down = down, again = again }
+	local is_tiled = paint.is_tiled and has_no_insets or false
+	return { discriminator = "picture", from_device = from_device, image = image, horizontal_sections = horizontal_sections, vertical_sections = vertical_sections, is_tiled = is_tiled }
 end
 
-local function picture_rows(memory, laid, x0, x1)
+local function create_image_rows(memory, plan, x0, x1)
 	--: is(memory, memories.Memory)
-	--: is(laid, ImagePlan)
+	--: is(plan, ImagePlan)
 	--: is(x0, Number); is(x1, Number)
 	--: returns(PaintRows)
-	local by, image, across, down, again = laid.by, laid.image, laid.across, laid.down, laid.again
-	if by.b ~= 0 or by.c ~= 0 then
-		return setmetatable({ by = by, image = image, across = across, down = down, again = again }, TransformedImageRows)
+	local from_device, image, horizontal_sections, vertical_sections, is_tiled = plan.from_device, plan.image, plan.horizontal_sections, plan.vertical_sections, plan.is_tiled
+	if from_device.b ~= 0 or from_device.c ~= 0 then
+		return setmetatable({ from_device = from_device, image = image, horizontal_sections = horizontal_sections, vertical_sections = vertical_sections, is_tiled = is_tiled }, TransformedImageRows)
 	end
-	local n = max(1, x1 - x0)
-	local lefts, rights, part, sharp = memory.Int32s(n), memory.Int32s(n), memory.Int32s(n), true
-	for x = 0, n - 1 do
-		local i, j, f = find(across, by.a * (x0 + x + 0.5) + by.e, again)
-		lefts:set(x, i) rights:set(x, j) part:set(x, f)
-		if f ~= 0 then sharp = false end
+	local column_count = max(1, x1 - x0)
+	local left_columns, right_columns, column_weights, is_unscaled = memory.Int32s(column_count), memory.Int32s(column_count), memory.Int32s(column_count), true
+	for x = 0, column_count - 1 do
+		local left_column, right_column, weight = find_image_pixels(horizontal_sections, from_device.a * (x0 + x + 0.5) + from_device.e, is_tiled)
+		left_columns:set(x, left_column) right_columns:set(x, right_column) column_weights:set(x, weight)
+		if weight ~= 0 then is_unscaled = false end
 	end
-	return setmetatable({ by = by, image = image, down = down, again = again, left = lefts, right = rights, part = part, sharp = sharp,
-		x0 = x0 }, AxisAlignedImageRows)
+	return setmetatable({ from_device = from_device, image = image, vertical_sections = vertical_sections, is_tiled = is_tiled, left_columns = left_columns, right_columns = right_columns, column_weights = column_weights, is_unscaled = is_unscaled,
+		first_x = x0 }, AxisAlignedImageRows)
 end
 
 -- The paint in the form of draw.resampled_image, or nil if this file draws it.
-local function of_scaled(p)
-	--: is(p, ImagePaint)
-	--: returns(Optional(scaled.ScaledImagePaint))
-	if not p.scaling or p.is_tiled or p.nine_slice_insets then return nil end
-	return { discriminator = "picture", image = p.image, x = p.x, y = p.y, width = p.width, height = p.height, scaling = p.scaling }
+local function create_scaled_paint(paint)
+	--: is(paint, ImagePaint)
+	--: returns(Optional(resampled_images.ScaledImagePaint))
+	if not paint.scaling or paint.is_tiled or paint.nine_slice_insets then return nil end
+	return { discriminator = "picture", image = paint.image, x = paint.x, y = paint.y, width = paint.width, height = paint.height, scaling = paint.scaling }
 end
 
 -- The converted picture has the size at which it's drawn. x, y: its place, in device pixels
 --: UnscaledImagePlan = { discriminator = "placed", image = pixel_images.PixelImage, x = Number, y = Number }
 -- The paint with the converted picture, and if that has the size at which it's drawn, its place in device pixels.
 --: ConvertVideoFrame = Function({ Number, Number }, { pixel_images.PixelImage })
-local function of_planes(p, by, where, convert)
-	--: is(p, VideoFramePaint); is(by, Affine); is(where, Where); is(convert, ConvertVideoFrame)
-	--: returns(Optional(scaled.ScaledImagePaint), Optional(Number), Optional(Number))
-	if p.width <= 0 or p.height <= 0 then return nil end
-	local scaling, is_across = p.scaling or scalings.linear, p.planes.clockwise_quarter_turns % 2 == 1
-	local width, height = is_across and p.planes.height or p.planes.width, is_across and p.planes.width or p.planes.height
+local function convert_video_frame_paint(paint, from_device, region, convert)
+	--: is(paint, VideoFramePaint); is(from_device, Affine); is(region, PaintRegion); is(convert, ConvertVideoFrame)
+	--: returns(Optional(resampled_images.ScaledImagePaint), Optional(Number), Optional(Number))
+	if paint.width <= 0 or paint.height <= 0 then return nil end
+	local scaling, is_sideways = paint.scaling or resampling.linear, paint.planes.clockwise_quarter_turns % 2 == 1
+	local width, height = is_sideways and paint.planes.height or paint.planes.width, is_sideways and paint.planes.width or paint.planes.height
 	-- Pixels of the film per screen pixel.
-	local across, down = sqrt(by.a * by.a + by.c * by.c) * width / p.width, sqrt(by.b * by.b + by.d * by.d) * height / p.height
-	local w, h, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
-	w, h = planes.calculate_converted_size(p.planes, min(across, down) / 2 ^ scaling.source_oversampling_log2)
+	local frame_pixels_per_column, frame_pixels_per_row = sqrt(from_device.a * from_device.a + from_device.c * from_device.c) * width / paint.width, sqrt(from_device.b * from_device.b + from_device.d * from_device.d) * height / paint.height
+	local converted_width, converted_height, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
+	converted_width, converted_height = planes.calculate_converted_size(paint.planes, min(frame_pixels_per_column, frame_pixels_per_row) / 2 ^ scaling.source_oversampling_log2)
 	-- As large as on the screen at once, if the conversion averages as this scaling does. Not while the size changes all the time.
-	if scaling == scalings.linear and not where.is_content_resizing_or_rotating and by.a > 0 and by.d > 0 and by.b == 0 and by.c == 0 and min(across, down) >= 1 and max(across, down) <= planes.MAX_AVERAGED_PIXELS then
-		local x, y, own_w, own_h = (p.x - by.e) / by.a, (p.y - by.f) / by.d, p.width / by.a, p.height / by.d
+	if scaling == resampling.linear and not region.is_content_resizing_or_rotating and from_device.a > 0 and from_device.d > 0 and from_device.b == 0 and from_device.c == 0 and min(frame_pixels_per_column, frame_pixels_per_row) >= 1 and max(frame_pixels_per_column, frame_pixels_per_row) <= planes.MAX_AVERAGED_PIXELS then
+		local x, y, drawn_width, drawn_height = (paint.x - from_device.e) / from_device.a, (paint.y - from_device.f) / from_device.d, paint.width / from_device.a, paint.height / from_device.d
 		local is_whole = true
-		for _, v in ipairs({ x, y, own_w, own_h }) do is_whole = is_whole and abs(v - floor(v + 0.5)) < 1e-6 end
-		if is_whole then w, h, left, top = floor(own_w + 0.5), floor(own_h + 0.5), floor(x + 0.5), floor(y + 0.5) end
+		for _, value in ipairs({ x, y, drawn_width, drawn_height }) do is_whole = is_whole and abs(value - floor(value + 0.5)) < 1e-6 end
+		if is_whole then converted_width, converted_height, left, top = floor(drawn_width + 0.5), floor(drawn_height + 0.5), floor(x + 0.5), floor(y + 0.5) end
 	end
-	return { discriminator = "picture", image = convert(w, h), x = p.x, y = p.y, width = p.width, height = p.height, scaling = scaling, has_unreadable_pixels = true }, left, top
+	return { discriminator = "picture", image = convert(converted_width, converted_height), x = paint.x, y = paint.y, width = paint.width, height = paint.height, scaling = scaling, has_unreadable_pixels = true }, left, top
 end
 
-function PaintRenderer:plan_planes(p, by, where, convert)
-	--: is(p, VideoFramePaint); is(by, Affine); is(where, Where)
+function PaintRenderer:plan_video_frame(paint, from_device, region, convert)
+	--: is(paint, VideoFramePaint); is(from_device, Affine); is(region, PaintRegion)
 	--: is(convert, ConvertVideoFrame)
-	--: returns(Optional(OneOf(Scaled, UnscaledImagePlan)))
-	local whole, x, y = of_planes(p, by, where, convert)
-	if whole and x and y then return { discriminator = "placed", image = whole.image, x = x, y = y } end
-	return whole and self.scaler:plan(whole, by, where) or nil
+	--: returns(Optional(OneOf(ScaledImagePlan, UnscaledImagePlan)))
+	local image_paint, x, y = convert_video_frame_paint(paint, from_device, region, convert)
+	if image_paint and x and y then return { discriminator = "placed", image = image_paint.image, x = x, y = y } end
+	return image_paint and self.scaler:create_plan(image_paint, from_device, region) or nil
 end
 
 -- Converted by the processor.
-function PaintRenderer:converted(p, by, where)
-	--: is(p, VideoFramePaint); is(by, Affine); is(where, Where)
-	--: returns(Optional(scaled.ScaledImagePaint))
-	local whole = of_planes(p, by, where, function(w, h)
-		local known = self.films[p.planes]
-		if known and known.width == w and known.height == h then return known end
-		local image = planes.convert_to_image(self.memory, p.planes, w, h)
-		self.films[p.planes] = image
+function PaintRenderer:convert_video_frame_on_cpu(paint, from_device, region)
+	--: is(paint, VideoFramePaint); is(from_device, Affine); is(region, PaintRegion)
+	--: returns(Optional(resampled_images.ScaledImagePaint))
+	local image_paint = convert_video_frame_paint(paint, from_device, region, function(width, height)
+		local known_image = self.films[paint.planes]
+		if known_image and known_image.width == width and known_image.height == height then return known_image end
+		local image = planes.convert_to_image(self.memory, paint.planes, width, height)
+		self.films[paint.planes] = image
 		return image
 	end)
-	return whole
+	return image_paint
 end
 
 -- The parameters of a paint, for callers that calculate its rows themselves; nil if nothing is visible. by, where: as in rows
-function PaintRenderer:plan(p, by, where)
-	--: is(p, Paint)
-	--: is(by, Affine)
-	--: is(where, Where)
+function PaintRenderer:create_plan(paint, from_device, region)
+	--: is(paint, Paint)
+	--: is(from_device, Affine)
+	--: is(region, PaintRegion)
 	--: returns(Optional(PaintPlan))
-	if p.discriminator == "steps" then return self.scaler:plan(p, by, where) end
-	if p.discriminator == "planes" then
-		local film = self:converted(p, by, where)
-		return film and self.scaler:plan(film, by, where) or nil
+	if paint.discriminator == "steps" then return self.scaler:create_plan(paint, from_device, region) end
+	if paint.discriminator == "planes" then
+		local image_paint = self:convert_video_frame_on_cpu(paint, from_device, region)
+		return image_paint and self.scaler:create_plan(image_paint, from_device, region) or nil
 	end
-	local whole = p.discriminator == "picture" and of_scaled(p)
-	if whole then return self.scaler:plan(whole, by, where) end
+	local scaled_paint = paint.discriminator == "picture" and create_scaled_paint(paint)
+	if scaled_paint then return self.scaler:create_plan(scaled_paint, from_device, region) end
 	-- The approximate scale from the paint's units to device pixels.
-	local scale = 1 / sqrt(max(1e-12, abs(by.a * by.d - by.b * by.c)))
-	if p.discriminator == "linear" then
-		local dx, dy = p.x1 - p.x0, p.y1 - p.y0
-		local long = dx * dx + dy * dy
-		local t = self:table(p, p.color_stops, sqrt(long) * scale)
-		if not t then return nil end
+	local scale = 1 / sqrt(max(1e-12, abs(from_device.a * from_device.d - from_device.b * from_device.c)))
+	if paint.discriminator == "linear" then
+		local delta_x, delta_y = paint.x1 - paint.x0, paint.y1 - paint.y0
+		local squared_length = delta_x * delta_x + delta_y * delta_y
+		local color_table = self:get_color_table(paint, paint.color_stops, sqrt(squared_length) * scale)
+		if not color_table then return nil end
 		-- If the length is 0, everything has the last color (Images 3, 3.4.3).
-		if long == 0 then dx, dy, long = 0, 0, 1 end
-		local from = p.x1 == p.x0 and p.y1 == p.y0 and 1e9 or ((by.e - p.x0) * dx + (by.f - p.y0) * dy) / long
-		return { discriminator = "linear", t = t, from = from, dx = (by.a * dx + by.b * dy) / long, dy = (by.c * dx + by.d * dy) / long,
-			repeats = p.is_repeating or false }
-	elseif p.discriminator == "radial" then
-		local rx, ry = max(1e-6, p.rx), max(1e-6, p.ry)
-		local t = self:table(p, p.color_stops, max(rx, ry) * scale)
-		if not t then return nil end
-		return { discriminator = "radial", t = t, by = { a = by.a / rx, b = by.b / ry, c = by.c / rx, d = by.d / ry, e = (by.e - p.x) / rx,
-			f = (by.f - p.y) / ry }, repeats = p.is_repeating or false }
-	elseif p.discriminator == "conic" then
-		local t = self:table(p, p.color_stops, 2000)
-		if not t then return nil end
-		return { discriminator = "conic", t = t, by = { a = by.a, b = by.b, c = by.c, d = by.d, e = by.e - p.x, f = by.f - p.y }, angle = p.angle }
+		if squared_length == 0 then delta_x, delta_y, squared_length = 0, 0, 1 end
+		local position_at_origin = paint.x1 == paint.x0 and paint.y1 == paint.y0 and 1e9 or ((from_device.e - paint.x0) * delta_x + (from_device.f - paint.y0) * delta_y) / squared_length
+		return { discriminator = "linear", color_table = color_table, position_at_origin = position_at_origin, step_x = (from_device.a * delta_x + from_device.b * delta_y) / squared_length, step_y = (from_device.c * delta_x + from_device.d * delta_y) / squared_length,
+			is_repeating = paint.is_repeating or false }
+	elseif paint.discriminator == "radial" then
+		local radius_x, radius_y = max(1e-6, paint.rx), max(1e-6, paint.ry)
+		local color_table = self:get_color_table(paint, paint.color_stops, max(radius_x, radius_y) * scale)
+		if not color_table then return nil end
+		return { discriminator = "radial", color_table = color_table, from_device = { a = from_device.a / radius_x, b = from_device.b / radius_y, c = from_device.c / radius_x, d = from_device.d / radius_y, e = (from_device.e - paint.x) / radius_x,
+			f = (from_device.f - paint.y) / radius_y }, is_repeating = paint.is_repeating or false }
+	elseif paint.discriminator == "conic" then
+		local color_table = self:get_color_table(paint, paint.color_stops, 2000)
+		if not color_table then return nil end
+		return { discriminator = "conic", color_table = color_table, from_device = { a = from_device.a, b = from_device.b, c = from_device.c, d = from_device.d, e = from_device.e - paint.x, f = from_device.f - paint.y }, angle = paint.angle }
 	else
-		if p.width <= 0 or p.height <= 0 or p.image.width <= 0 or p.image.height <= 0 then return nil end
-		return self:laid(p, by)
+		if paint.width <= 0 or paint.height <= 0 or paint.image.width <= 0 or paint.image.height <= 0 then return nil end
+		return self:create_image_plan(paint, from_device)
 	end
 end
 
-function PaintRenderer:rows(p, by, where)
-	--: is(p, Paint)
-	--: is(by, Affine)
-	--: is(where, Where)
+function PaintRenderer:create_rows(paint, from_device, region)
+	--: is(paint, Paint)
+	--: is(from_device, Affine)
+	--: is(region, PaintRegion)
 	--: returns(Optional(PaintRows))
-	if p.discriminator == "steps" then return self.scaler:rows(p, by, where) end
-	if p.discriminator == "planes" then
-		local film = self:converted(p, by, where)
-		return film and self.scaler:rows(film, by, where) or nil
+	if paint.discriminator == "steps" then return self.scaler:create_rows(paint, from_device, region) end
+	if paint.discriminator == "planes" then
+		local image_paint = self:convert_video_frame_on_cpu(paint, from_device, region)
+		return image_paint and self.scaler:create_rows(image_paint, from_device, region) or nil
 	end
-	local whole = p.discriminator == "picture" and of_scaled(p)
-	if whole then return self.scaler:rows(whole, by, where) end
-	local plan = self:plan(p, by, where)
+	local scaled_paint = paint.discriminator == "picture" and create_scaled_paint(paint)
+	if scaled_paint then return self.scaler:create_rows(scaled_paint, from_device, region) end
+	local plan = self:create_plan(paint, from_device, region)
 	if not plan or plan.discriminator == "scaled" then return nil end
 	if plan.discriminator == "linear" then 
-		return setmetatable({ t = plan.t, from = plan.from, dx = plan.dx, dy = plan.dy, repeats = plan.repeats }, LinearRows)
+		return setmetatable({ t = plan.color_table, from = plan.position_at_origin, dx = plan.step_x, dy = plan.step_y, repeats = plan.is_repeating }, LinearRows)
 	end
-	if plan.discriminator == "radial" then return setmetatable({ t = plan.t, by = plan.by, repeats = plan.repeats }, RadialRows) end
-	if plan.discriminator == "conic" then return setmetatable({ t = plan.t, by = plan.by, angle = plan.angle }, ConicRows) end
-	return picture_rows(self.memory, plan, where.x0, where.x1)
+	if plan.discriminator == "radial" then return setmetatable({ t = plan.color_table, by = plan.from_device, repeats = plan.is_repeating }, RadialRows) end
+	if plan.discriminator == "conic" then return setmetatable({ t = plan.color_table, by = plan.from_device, angle = plan.angle }, ConicRows) end
+	return create_image_rows(self.memory, plan, region.x0, region.x1)
 end
 
 local M = {}
@@ -612,11 +612,11 @@ local M = {}
 function M.new(memory)
 	--: is(memory, memories.Memory)
 	--: returns(PaintRenderer)
-	local tables, sizes = weak_map(), weak_map()
-	--: is(tables, Map(Paint, GradientColorTable))
-	--: is(sizes, Map(pixel_images.PixelImage, CachedImageSizes))
-	local films = weak_map() --: is(films, Map(planes.VideoFramePlanes, pixel_images.PixelImage))
-	return setmetatable({ memory = memory, films = films, tables = tables, sizes = sizes, scaler = scaled.new(memory) }, PaintRenderer)
+	local color_table_by_paint, cached_sizes_by_image = weak_map(), weak_map()
+	--: is(color_table_by_paint, Map(Paint, GradientColorTable))
+	--: is(cached_sizes_by_image, Map(pixel_images.PixelImage, CachedImageSizes))
+	local converted_image_by_frame = weak_map() --: is(converted_image_by_frame, Map(planes.VideoFramePlanes, pixel_images.PixelImage))
+	return setmetatable({ memory = memory, films = converted_image_by_frame, tables = color_table_by_paint, sizes = cached_sizes_by_image, scaler = resampled_images.new(memory) }, PaintRenderer)
 end
 
 return M

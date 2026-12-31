@@ -797,9 +797,9 @@ lua/draw/opaque_region.lua PixelBuffer: pixels width height stride memory
 lua/draw/filter.lua BlurFilter: discriminator method standard_deviation
 lua/draw/filter.lua ColorFilter: discriminator brightness contrast saturation
 lua/draw/filter.lua NoiseFilter: discriminator
-lua/draw/filter.lua Edge: x0 y0 x1 y1
+lua/draw/filter.lua SamplingBounds: x0 y0 x1 y1
 lua/draw/filter.lua FilterImageArea: x y width height
-lua/draw/filter.lua FilterPass: samples
+lua/draw/filter.lua FilterPass: samples source_pixels_per_pixel
 lua/draw/filter.lua FilterPlan: passes color
 lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
 lua/draw/list.lua Layout: size lines ink
@@ -827,45 +827,42 @@ lua/draw/gpu_painter.lua ConvertedVideoFrame: image
 lua/draw/gpu_painter.lua ScenePiece: id
 lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving epoch last_used_order
 lua/draw/gpu_painter.lua PendingScene: content_identity placement x0 y0 x1 y1 top last_used_order
-lua/draw/gpu_painter.lua ShaderRecord: kind at
+lua/draw/gpu_painter.lua ShaderRecord: kind offset
 lua/draw/gradients_and_images.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
 lua/draw/gradients_and_images.lua RadialGradient: discriminator x y rx ry color_stops is_repeating
 lua/draw/gradients_and_images.lua ConicGradient: discriminator x y angle color_stops
-lua/draw/gradients_and_images.lua ImagePaint: discriminator image x y width height scaling
+lua/draw/gradients_and_images.lua ImagePaint: discriminator image x y width height scaling is_tiled
 lua/draw/gradients_and_images.lua VideoFramePaint: discriminator planes x y width height scaling
 lua/draw/gradients_and_images.lua PaintRows: is_opaque write_row
-lua/draw/gradients_and_images.lua LinearGradientPlan: discriminator t from dx dy repeats
-lua/draw/gradients_and_images.lua RadialGradientPlan: discriminator t by repeats
-lua/draw/gradients_and_images.lua ConicGradientPlan: discriminator t by angle
-lua/draw/gradients_and_images.lua ImagePlan: discriminator by image across down again
-lua/draw/gradients_and_images.lua GradientColorTable: colors count lo size first last
-lua/draw/gradients_and_images.lua ImageSection: times
+lua/draw/gradients_and_images.lua LinearGradientPlan: discriminator color_table step_x step_y is_repeating
+lua/draw/gradients_and_images.lua RadialGradientPlan: discriminator color_table from_device is_repeating
+lua/draw/gradients_and_images.lua ConicGradientPlan: discriminator color_table from_device angle
+lua/draw/gradients_and_images.lua ImagePlan: discriminator from_device image is_tiled
+lua/draw/gradients_and_images.lua GradientColorTable: colors start
 lua/draw/gradients_and_images.lua UnscaledImagePlan: discriminator image x y
 lua/draw/painter.lua PixelAlignment: scale
 lua/draw/painter.lua ContentIdentity: discriminator
 lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated
-lua/draw/painter.lua Painter: x0 y0 x1 y1 width cover is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
-lua/draw/planes.lua VideoFrameFormat: width height depth shift shift_x shift_y matrix is_full
-lua/draw/planes.lua PlaneLayout: bytes pitch size
+lua/draw/painter.lua Painter: x0 y0 x1 y1 width coverage_factory is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
+lua/draw/planes.lua VideoFrameFormat: width height
+lua/draw/planes.lua PlaneLayout: size_bytes
 lua/draw/png.lua ColorType: channels
 lua/draw/png.lua InterlacePass: width height layout
 lua/draw/png.lua ImageHeader: width height bit_depth color_type passes
 lua/draw/png.lua SampleFormat: color_type bit_depth palette
-lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter deferred_render_tasks
-lua/draw/raster.lua Segment: by top bottom first last
+lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory painter deferred_render_tasks
+lua/draw/raster.lua Segment: top bottom
 lua/draw/resampled_image.lua TileImage: tile image
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
 lua/draw/resampled_image.lua ImagePyramidPaint: discriminator number x y width height scaling
 lua/draw/resampled_image.lua ScaledImagePaint: discriminator image x y width height scaling
 lua/draw/resampled_image.lua DeferredRenderTask: x0 y0 x1 y1 run
 lua/draw/resampled_image.lua PaintRegion: x0 y0 x1 y1 left top right bottom deferred_render_tasks is_content_moving is_content_resizing_or_rotating
-lua/draw/resampled_image.lua ImagePart: image x0 y0 x1 y1 x y size across down a b c d
+lua/draw/resampled_image.lua ImagePart: image x0 y0 x1 y1 x y source_pixels_per_pixel
 lua/draw/resampled_image.lua ScaledImagePlan: discriminator pieces scaling
-lua/draw/resampled_image.lua ImageWithMargin: image edge has
-lua/draw/resampled_image.lua Cell: is_opaque pixels images used
-lua/draw/resampled_image.lua Grid: by scaling cells
-lua/draw/resampled_image.lua Shares: across down
-lua/draw/resampled_image.lua AxisAlignedPart: shares piece from to index phase rows has
+lua/draw/resampled_image.lua ImageWithMargin: image margin
+lua/draw/resampled_image.lua Cell: is_opaque pixels
+lua/draw/resampled_image.lua Grid: from_device scaling cells
 lua/draw/resampling.lua Kernel: weight
 lua/draw/resampling.lua Taps: weights
 lua/draw/resampling.lua CachedTaps: memory taps
@@ -1615,7 +1612,6 @@ lua/pdog/window_history.lua Past: did changed close kept
 lua/pdog/window_history.lua Stamp: id time order trouble
 lua/pdog/window_states.lua Rect: x y w h
 lua/pdog/window_states.lua Cover: rects fade
-lua/pdog/window_states.lua Member: covers
 lua/pdog/window_states.lua State: names is_over holes key
 lua/pdog/window_states.lua Options: stands wake now_ms
 lua/pdog/window_states.lua States: join leave focus of look move
@@ -3568,7 +3564,7 @@ lua/schedules/service.lua Service: name about find_state start stop restart foll
 lua/schedules/service.lua Services: list
 lua/schedules/service_rows.lua Changes: changed_rows gone
 lua/schedules/service_rows.lua Listing: list find_row_by_key subscribe_to_changes
-lua/schedules/service_sources.lua Seen: service phase since_unix_seconds starts
+lua/schedules/service_sources.lua Seen: service since_unix_seconds starts
 lua/schedules/service_sources.lua Seens: seen gone
 lua/schedules/service_sources.lua Source: list follow
 lua/schedules/service_sources.lua Known: seen stop

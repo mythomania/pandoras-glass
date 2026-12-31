@@ -8,15 +8,15 @@
 --   drawing.size_for(w, h) -> the width of lines that suits something of this size: one of drawing.SIZES, which are offered
 local boards = require("boards.board")
 local board_codec = require("boards.board_codec")
-local carried = require("web.codec")
-local changing = require("boards.dependent_edits")
-local choosers = require("ui.chooser")
-local clipboards = require("drawings.clipboard")
+local codec = require("web.codec")
+local dependent_edits = require("boards.dependent_edits")
+local chooser = require("ui.chooser")
+local clipboard = require("drawings.clipboard")
 local json = require("web.json")
-local looks = require("ui.style_sheets")
-local planes = require("ui.zoomable_plane")
+local style_sheets = require("ui.style_sheets")
+local zoomable_plane = require("ui.zoomable_plane")
 local saved_board = require("boards.saved_board")
-local values = require("web.json_validation")
+local json_validation = require("web.json_validation")
 
 local M = {}
 
@@ -27,8 +27,8 @@ local abs, max, min = math.abs, math.max, math.min
 --: local Edit = boards.Edit
 -- What the tools for drawing are for whoever has something to draw on (drawings.image_drawing).
 --: DrawingTool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), is_active_after_undo = Optional(Boolean), id = String, usage_hint = String, activate = Function({}, {}), finish = Function({}, {}), cancel_current_operation = Function({}, { Boolean }) }
---: TextPrompt = Function({ String, String, Optional(planes.Area), Function({ String }, {}) }, {})
---: ImageDrawing = { change_line_width_by_steps = Function({ Number }, {}), tools = List(DrawingTool), create_overlay = Function({ Number, Number }, { planes.PlaneOverlay }), create_choosers = Function({}, { List(choosers.Chooser) }), serialize_state = Function({}, { Json }), is_tool_active = Function({}, { Boolean }), list_item_bounds = Function({}, { List(planes.Area) }), is_selection_tool_active = Function({}, { Boolean }), has_selection = Function({}, { Boolean }), select_all = Function({}, {}), duplicate_selection = Function({}, {}), clipboard = clipboards.DrawingClipboard, handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }) }
+--: TextPrompt = Function({ String, String, Optional(zoomable_plane.Area), Function({ String }, {}) }, {})
+--: ImageDrawing = { change_line_width_by_steps = Function({ Number }, {}), tools = List(DrawingTool), create_overlay = Function({ Number, Number }, { zoomable_plane.PlaneOverlay }), create_choosers = Function({}, { List(chooser.Chooser) }), serialize_state = Function({}, { Json }), is_tool_active = Function({}, { Boolean }), list_item_bounds = Function({}, { List(zoomable_plane.Area) }), is_selection_tool_active = Function({}, { Boolean }), has_selection = Function({}, { Boolean }), select_all = Function({}, {}), duplicate_selection = Function({}, {}), clipboard = clipboard.DrawingClipboard, handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }) }
 --: TextMeasurer = Function({ String, Number }, { Number, Number })
 --: ReversibleEdits = { redo_edits = List(Edit), undo_edits = List(Edit) }
 
@@ -45,8 +45,8 @@ function M.create_board(items)
 	return { items = items, supported_features = SUPPORTED_FEATURES, background = nil }
 end
 
-local item_kind, edit_kind = board_codec.Item(carried.DATA_ONLY_ENDPOINT), board_codec.Edit(carried.DATA_ONLY_ENDPOINT)
-local function saved(text)
+local item_codec, edit_codec = board_codec.Item(codec.DATA_ONLY_ENDPOINT), board_codec.Edit(codec.DATA_ONLY_ENDPOINT)
+local function parse_saved_json(text)
 	--: is(text, String)
 	--: returns(Optional(Json))
 	local value = json.parse(text)
@@ -57,109 +57,109 @@ function M.serialize_items(items)
 	--: is(items, List(Item))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, item in ipairs(items) do out[#out + 1] = saved(item_kind.write(item, "")) end
+	for _, item in ipairs(items) do out[#out + 1] = parse_saved_json(item_codec.write(item, "")) end
 	return { discriminator = "list", items = out }
 end
 function M.parse_items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Item))
 	local items = {} --: is(items, List(Item))
-	for i, one in ipairs(values.expect_items(value)) do items[i] = item_kind.read(saved_board.from_saved(one)) end
+	for index, json_item in ipairs(json_validation.expect_items(value)) do items[index] = item_codec.read(saved_board.from_saved(json_item)) end
 	return items
 end
 function M.serialize_edits(edits)
 	--: is(edits, List(Edit))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, edit in ipairs(edits) do out[#out + 1] = saved(edit_kind.write(edit, "")) end
+	for _, edit in ipairs(edits) do out[#out + 1] = parse_saved_json(edit_codec.write(edit, "")) end
 	return { discriminator = "list", items = out }
 end
 function M.parse_edits(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Edit))
 	local edits = {} --: is(edits, List(Edit))
-	for i, one in ipairs(values.expect_items(value)) do edits[i] = edit_kind.read(saved_board.from_saved(one)) end
+	for index, json_edit in ipairs(json_validation.expect_items(value)) do edits[index] = edit_codec.read(saved_board.from_saved(json_edit)) end
 	return edits
 end
 
 -- Before boards ------------------------------------------------------------------------------------------------
 
-local function of_shape(value, measure)
+local function item_from_legacy_shape(value, measure)
 	--: is(value, Optional(Json)); is(measure, TextMeasurer)
 	--: returns(Item)
-	local f, points = values.expect_fields(value), {} --: is(points, List(boards.Point))
-	local items, is, size, fill, text = values.expect_items(f.points), values.expect_text(f.is), values.expect_number(f.size), values.expect_number(f.fill), values.expect_text(f.text)
-	for i = 1, #items - 1, 2 do points[#points + 1] = { x = values.expect_number(items[i]), y = values.expect_number(items[i + 1]) } end
-	local a, b = points[1], points[2]
-	if not a then values.reject("a shape") end
-	local first = a or { x = 0, y = 0 }
-	local last = b or first
-	local place, own = changing.boxed(points) --: is(place, boards.RotatedRectangle)
-	local what = nil --: is(what, Optional(boards.ItemContent))
-	local look = { color = looks.hex(values.expect_number(f.stroke)), fill = nil, line_width = size, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(look, boards.ItemStyle)
-	if is == "pen" then what = { discriminator = "stroke", relative_points = own, is_free = false }
-	elseif is == "rectangle" or is == "ellipse" then
-		local w, h = abs(first.x - last.x), abs(first.y - last.y)
+	local fields, points = json_validation.expect_fields(value), {} --: is(points, List(boards.Point))
+	local items, shape_kind, line_width, fill, text = json_validation.expect_items(fields.points), json_validation.expect_text(fields.is), json_validation.expect_number(fields.size), json_validation.expect_number(fields.fill), json_validation.expect_text(fields.text)
+	for index = 1, #items - 1, 2 do points[#points + 1] = { x = json_validation.expect_number(items[index]), y = json_validation.expect_number(items[index + 1]) } end
+	local first_point, second_point = points[1], points[2]
+	if not first_point then json_validation.reject("a shape") end
+	local start = first_point or { x = 0, y = 0 }
+	local stop = second_point or start
+	local rectangle, relative_points = dependent_edits.boxed(points) --: is(rectangle, boards.RotatedRectangle)
+	local content = nil --: is(content, Optional(boards.ItemContent))
+	local style = { color = style_sheets.hex(json_validation.expect_number(fields.stroke)), fill = nil, line_width = line_width, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(style, boards.ItemStyle)
+	if shape_kind == "pen" then content = { discriminator = "stroke", relative_points = relative_points, is_free = false }
+	elseif shape_kind == "rectangle" or shape_kind == "ellipse" then
+		local width, height = abs(start.x - stop.x), abs(start.y - stop.y)
 		-- Now the middle of the line is on the edge.
-		local inside = min(size, w, h) / 2
-		place = { x = min(first.x, last.x) + inside, y = min(first.y, last.y) + inside, width = max(0, w - 2 * inside), height = max(0, h - 2 * inside), turned_radians = 0 }
-		what = { discriminator = "shape", shape = is == "ellipse" and "ellipse" or "rectangle", text = nil }
-		look.fill = fill >= 2 ^ 24 and looks.hex(fill) or nil
-	elseif is == "arrow" and b then
-		what = { discriminator = "line", relative_points = own, source_end = { connected_item_id = nil, has_arrow = false, is_aimed = false }, target_end = { connected_item_id = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
-	elseif is == "text" then
-		local letters = size * M.TEXT_SIZE_PER_LINE_WIDTH
-		local w, h = measure(text, letters)
-		place = { x = first.x, y = first.y, width = w, height = h, turned_radians = 0 }
-		look.text_size, look.line_width = letters, nil
-		what = { discriminator = "text", text = text, is_markdown = false, is_wrapped = false }
+		local inset = min(line_width, width, height) / 2
+		rectangle = { x = min(start.x, stop.x) + inset, y = min(start.y, stop.y) + inset, width = max(0, width - 2 * inset), height = max(0, height - 2 * inset), turned_radians = 0 }
+		content = { discriminator = "shape", shape = shape_kind == "ellipse" and "ellipse" or "rectangle", text = nil }
+		style.fill = fill >= 2 ^ 24 and style_sheets.hex(fill) or nil
+	elseif shape_kind == "arrow" and second_point then
+		content = { discriminator = "line", relative_points = relative_points, source_end = { connected_item_id = nil, has_arrow = false, is_aimed = false }, target_end = { connected_item_id = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
+	elseif shape_kind == "text" then
+		local text_size = line_width * M.TEXT_SIZE_PER_LINE_WIDTH
+		local width, height = measure(text, text_size)
+		rectangle = { x = start.x, y = start.y, width = width, height = height, turned_radians = 0 }
+		style.text_size, style.line_width = text_size, nil
+		content = { discriminator = "text", text = text, is_markdown = false, is_wrapped = false }
 	end
-	if not what then values.reject("a shape") end
-	return { id = ("shape %d"):format(values.expect_number(f.id)), rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = what or { discriminator = "unknown", name = is } }
+	if not content then json_validation.reject("a shape") end
+	return { id = ("shape %d"):format(json_validation.expect_number(fields.id)), rectangle = rectangle, style = style, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = content or { discriminator = "unknown", name = shape_kind } }
 end
 
 function M.parse_legacy_shapes(value, measure)
 	--: is(value, Optional(Json)); is(measure, TextMeasurer)
 	--: returns(List(Item))
 	local items = {} --: is(items, List(Item))
-	for _, one in ipairs(values.expect_items(value)) do items[#items + 1] = of_shape(one, measure) end
+	for _, shape in ipairs(json_validation.expect_items(value)) do items[#items + 1] = item_from_legacy_shape(shape, measure) end
 	return items
 end
 
 function M.parse_legacy_change(value, measure)
 	--: is(value, Optional(Json)); is(measure, TextMeasurer)
 	--: returns(ReversibleEdits)
-	local f = values.expect_fields(value)
-	local function edits(gone, come)
-		--: is(gone, Optional(Json)); is(come, Optional(Json))
+	local fields = json_validation.expect_fields(value)
+	local function create_edits(old_shapes, new_shapes)
+		--: is(old_shapes, Optional(Json)); is(new_shapes, Optional(Json))
 		--: returns(List(Edit))
-		local out, had = {}, {} --: is(out, List(Edit)); is(had, Map(String, Item))
-		for _, one in ipairs(values.expect_items(gone)) do
-			local item = of_shape(values.expect_fields(one).shape, measure)
-			had[item.id] = item
+		local resulting_edits, old_items_by_id = {}, {} --: is(resulting_edits, List(Edit)); is(old_items_by_id, Map(String, Item))
+		for _, shape in ipairs(json_validation.expect_items(old_shapes)) do
+			local item = item_from_legacy_shape(json_validation.expect_fields(shape).shape, measure)
+			old_items_by_id[item.id] = item
 		end
 		-- What was only changed keeps its place in the order.
-		for _, one in ipairs(values.expect_items(come)) do
-			local item = of_shape(values.expect_fields(one).shape, measure)
-			if had[item.id] then
-				had[item.id] = nil
-				out[#out + 1] = { discriminator = "place", id = item.id, rectangle = item.rectangle }
-				out[#out + 1] = { discriminator = "what", id = item.id, content = item.content }
-				out[#out + 1] = { discriminator = "look", id = item.id, style = item.style }
-			else out[#out + 1] = { discriminator = "add", item = item, above_item_id = nil } end
+		for _, shape in ipairs(json_validation.expect_items(new_shapes)) do
+			local item = item_from_legacy_shape(json_validation.expect_fields(shape).shape, measure)
+			if old_items_by_id[item.id] then
+				old_items_by_id[item.id] = nil
+				resulting_edits[#resulting_edits + 1] = { discriminator = "place", id = item.id, rectangle = item.rectangle }
+				resulting_edits[#resulting_edits + 1] = { discriminator = "what", id = item.id, content = item.content }
+				resulting_edits[#resulting_edits + 1] = { discriminator = "look", id = item.id, style = item.style }
+			else resulting_edits[#resulting_edits + 1] = { discriminator = "add", item = item, above_item_id = nil } end
 		end
-		for id in pairs(had) do out[#out + 1] = { discriminator = "remove", id = id } end
-		return out
+		for id in pairs(old_items_by_id) do resulting_edits[#resulting_edits + 1] = { discriminator = "remove", id = id } end
+		return resulting_edits
 	end
-	return { redo_edits = edits(f.from, f.to), undo_edits = edits(f.to, f.from) }
+	return { redo_edits = create_edits(fields.from, fields.to), undo_edits = create_edits(fields.to, fields.from) }
 end
 
-function M.choose_line_width(w, h)
-	--: is(w, Number); is(h, Number)
+function M.choose_line_width(width, height)
+	--: is(width, Number); is(height, Number)
 	--: returns(Number)
-	local best = 1
-	for _, one in ipairs(LINE_WIDTHS) do if one <= max(2, max(w, h) / 250) then best = one end end
-	return best
+	local chosen_width = 1
+	for _, line_width in ipairs(LINE_WIDTHS) do if line_width <= max(2, max(width, height) / 250) then chosen_width = line_width end end
+	return chosen_width
 end
 
 return M

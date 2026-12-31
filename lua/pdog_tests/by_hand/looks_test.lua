@@ -96,7 +96,7 @@ local function compare(scale)
 	for name, zoom in pairs({ index = 1, zoomed = scale }) do directory.write(name .. ".html", (table.concat(out):gsub("body{", "body{zoom:" .. zoom .. ";"))) end
 
 	local shots, names = {}, { "ours", "chromium", "chromium with a GPU", "firefox" }
-	local s = raster.new(support.memory, w * scale, h * scale)
+	local s = raster.memory(support.memory, w * scale, h * scale)
 	local on = on_processor(s)
 	on:fill(0, 0, w * scale, h * scale, 0xffffffff)
 	for i, c in ipairs(cases) do
