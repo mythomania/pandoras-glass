@@ -3,7 +3,7 @@
 --
 -- inside.library?: { path }, that of lua_library.lua
 -- checker(data, inside, files) -> check(file, chunk) -> result, errors; resolve(file, name) -> the path of the file that
---   `require(name)` finds in that file, or nil. files: the paths of all files of the codebase.
+--   `require(name)` finds in that file, or nil; for a name that begins with "/", the file that `dofile` runs. files: the paths of all files of the codebase.
 -- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's names(). data:
 --   provided = { globals, modules }: what LuaJIT provides, by name, and what `require` returns for built-in modules.
 --     Each is true, or a table of such names, a library. `inside` has the same form. A global that only it has doesn't
@@ -280,6 +280,33 @@ local function checker(data, inside, files)
 		return nil
 	end
 
+	-- The file that a path such as "/lua/linux.lua" names, or nil. No module name begins with a "/".
+	local function find_file(own_directories, path)
+		local name = path:match("^/lua/(.*)%.lua$")
+		local file = name and find_module(own_directories, (gsub(name, "/", ".")))
+		return file == path:sub(2) and file or nil
+	end
+	-- dofile(ROOT .. "/lua/linux.lua") gives what that file returns, as `require` does, if its path ends in a file of ours that is written there. Only in files outside.
+	local function read_dofile(call)
+		local path = call.args[1]
+		while path and path.type == "Binary" do path = path.right end
+		local file = #call.args == 1 and path and path.type == "String" and path ~= call.args[1] and find_file(directories, path.value)
+		if file then
+			requires[#requires + 1] = { file = file, name = path.value, call = call, level = level }
+		end
+	end
+
+	-- modules.require("web.hash"), where `modules` is a local that has the `require` of the sandbox, gives what `require` does inside. Only in files outside.
+	local function read_module(member, call)
+		local argument = call and call.type == "Call" and #call.args == 1 and call.args[1]
+		if member and member.type == "Index" and member.key.type == "String" and member.key.value == "require" and argument and argument.type == "String" then
+			local file = find_module(directories, argument.value)
+			if file and not data.unrestricted_files[file] then
+				requires[#requires + 1] = { file = file, name = argument.value, call = call, level = level }
+			end
+		end
+	end
+
 	local expression, statements
 
 	local function expressions(list)
@@ -326,6 +353,9 @@ local function checker(data, inside, files)
 			expression(node)
 		end
 		local top = around_count
+		if is_outside and not entry and node.type == "Name" and top >= bottom + 2 then
+			read_module(around[top], around[top - 1])
+		end
 		around_count = bottom
 		while entry do
 			local parent = top > bottom and around[top]
@@ -335,6 +365,9 @@ local function checker(data, inside, files)
 					return nil
 				end
 				entry = read_require(parent)
+			elseif is_outside and entry == globals.dofile and parent and parent.type == "Call" then
+				read_dofile(parent)
+				return nil
 			elseif not (is_outside or entry.inside) then
 				refuse(node, entry)
 				return nil
@@ -607,6 +640,9 @@ local function checker(data, inside, files)
 		return result, found
 	end
 	return check, function(file, name)
+		if name:sub(1, 1) == "/" then
+			return data.unrestricted_files[file] and find_file(directories_of(file), name) or nil
+		end
 		local found = find_module(directories_of(file), name)
 		return found and not data.unrestricted_files[found] and found or nil
 	end

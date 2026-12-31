@@ -1,7 +1,10 @@
 -- What the locked processes of lua/pdog_tests/locked_test.lua do: whatever the text of a question says.
 local message = require("sandboxed_process.message")
 
+local child = require("sandboxed_process.child")
+
 return function(sys)
+	--: is(sys, child.ModulePlatform({}))
 	local memory = sys.memory
 	return function()
 		return function(numbers, text)

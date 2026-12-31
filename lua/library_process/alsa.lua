@@ -1,4 +1,4 @@
--- ALSA's library (libasound), in a process of its own: the kernel's sound cards without a sound server. Nothing checks this file, as it calls C; nothing but child_start.lua may load it.
+-- ALSA's library (libasound), in a process of its own: the kernel's sound cards without a sound server. Only names are checked in this file, as it calls C; nothing but child_start.lua may load it.
 -- audio_io/alsa_library.lua is the other side.
 --
 -- Not by its headers, as library_process/headers.lua would do it: ALSA counts memory in frames, whose size no header and no claim can say, whoever only plays has no headers, and a line has to wake up by itself.

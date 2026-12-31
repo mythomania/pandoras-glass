@@ -3,7 +3,7 @@
 --
 --   open(options) -> a computer.platform_interface Computer, or what linux.lua describes for only_c and companion_of
 --
--- The type checker doesn't check this file, linux.lua and windows.lua. linux.system and windows.system prove that the result is a Computer,
+-- The type checker only checks names in this file, linux.lua and windows.lua. linux.system and windows.system prove that the result is a Computer,
 -- so these three files return it unchanged: anything they added would be unchecked. What a system needs from LuaJIT goes into the options,
 -- such as the garbage collector.
 local collector = {
@@ -17,5 +17,7 @@ local collector = {
 return function(options)
 	local system_options = { collector = collector }
 	for key, value in pairs(options) do system_options[key] = value end
-	return dofile(options.root .. (jit.os == "Windows" and "/lua/windows.lua" or "/lua/linux.lua"))(system_options)
+	-- Each path is written out, so that the checker knows what the files return.
+	if jit.os == "Windows" then return dofile(options.root .. "/lua/windows.lua")(system_options) end
+	return dofile(options.root .. "/lua/linux.lua")(system_options)
 end

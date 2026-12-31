@@ -26,7 +26,7 @@ local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 
 --: Libraries = { ffmpeg = ffmpeg.Library }
---: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
+--: System = child.ModulePlatform(Libraries)
 
 -- Earlier than any time in a film. 2^53 are the whole numbers that a Number has.
 local ALWAYS = -2 ^ 53 + 1

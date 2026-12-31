@@ -1,5 +1,6 @@
 -- The main loop of a sandboxed process: prepares the request handler, enters the sandbox, and answers requests until the parent process
 -- closes the connection. child_start.lua runs it. sandboxed_process.process is the parent's side.
+local binding = require("bind.core")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 
@@ -15,15 +16,27 @@ local message = require("sandboxed_process.message")
 --: ReadableFile = { size = Number, read = Function({ Number, memories.Bytes }, { Optional(Number) }) }
 -- write(offset, bytes): Returns whether the bytes are now where the parent can read them.
 --: SharedMemoryWriter = { write = Function({ Number, memories.Bytes }, { Boolean }) }
--- Implemented by linux.sandboxed_process_child and windows.sandboxed_process_child. The module that runs in the process also receives it,
--- with an additional field `libraries`.
+-- What linux.lua and windows.lua return for only_c. libraries: Those that were asked for, by name. architecture: nil on Windows.
+--: OpenedLibraries = { c = binding.Callable, memory = memories.Memory, architecture = Optional(String), libraries = Map(String, binding.Callable) }
+-- What the module that runs in the process receives. It says so with is(platform, ModulePlatform(Libraries)), so that what it uses is compared with what it's handed.
+-- write_bytes: As in ChildProcessPlatform. Only for tests of what the parent does with a process that misbehaves. libraries: Those that the parent named, by name.
+--: function ModulePlatform(L) return { memory = memories.Memory, input_file = Optional(InputFile), readable_files = List(ReadableFile), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), write_bytes = Function({ String }, { Boolean }), libraries = L } end
+-- Implemented by linux.sandboxed_process_child and windows.sandboxed_process_child.
 -- create_shared_memory(): Has to be called first.
 -- enter_sandbox(): Returns whether all restrictions of the newest systems are active, or nil and the error if the process isn't sandboxed.
 -- receive_bytes(byte_count): Returns exactly this many bytes, or nil if the parent has closed the connection.
 -- write_bytes(bytes): Returns false if the parent has closed the connection.
 --: ChildProcessPlatform = { memory = memories.Memory, input_file = Optional(InputFile), readable_files = List(ReadableFile), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), create_shared_memory = Function({}, {}), enter_sandbox = Function({}, { Optional(Boolean), Optional(String) }), receive_bytes = Function({ Number }, { Optional(String) }), write_bytes = Function({ String }, { Boolean }) }
 
-local function run_child(platform, prepare)
+local M = {}
+
+function M.create_module_platform(platform, libraries)
+	--: is(platform, ChildProcessPlatform); is(libraries, L)
+	--: returns(ModulePlatform(L))
+	return { memory = platform.memory, input_file = platform.input_file, readable_files = platform.readable_files, shared_memory = platform.shared_memory, now_ms = platform.now_ms, write_bytes = platform.write_bytes, libraries = libraries }
+end
+
+function M.run(platform, prepare)
 	--: is(platform, ChildProcessPlatform)
 	--: is(prepare, PrepareRequestHandler)
 	--: returns()
@@ -55,4 +68,4 @@ local function run_child(platform, prepare)
 	end
 end
 
-return run_child
+return M

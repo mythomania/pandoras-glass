@@ -63,7 +63,8 @@ From December 30. Quotes are the user's, the rest is the assistant's.
 2. **Holes in the type checking,** as everything else relies on it.
    - A function that other files get has a declared type. What the checker infers from a body, such as `{ stop = Function({}, {}) }`, is "not a type". On December 30, 14 functions returned that where an `Operation` with `cancel` was meant, without an error.
      A function that is written where it's handed over is "fully contextually typed" and needs nothing. A separate one has its signature and says what it is, as in `is(title_comes_before, SongOrder)`; that its signature fits isn't enough.
-   - What a locked process is handed is compared with what it says it needs. `lua/locked/start.lua` isn't checked today, so seven modules could call a function that no longer existed.
+   - Names in files without types are compared with the types they are used on (docs/types.md, "Files without types"). Not yet in the 13 tests that `unchecked_names` in `lua/pdog/conventions.lua` lists as not gone through, and in the checker's own files.
+   - The methods of a resource are found by their names as text (`remote_methods.cancel` in `lua/web/resource_server.lua`), so an old one isn't noticed.
    - Planted mistakes that nothing noticed are gone through. Edge cases for Lua's own functions are written by hand (below).
 3. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
    - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".

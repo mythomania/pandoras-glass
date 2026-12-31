@@ -7,7 +7,7 @@ local support = ...
 local eq = support.eq
 local T = {}
 
-local RUNNING = { stop = function() end }
+local RUNNING = { cancel = function() end }
 -- One that never answers.
 local SILENT = setmetatable({}, { __index = function() return function() return RUNNING end end })
 local HERE = { is_encrypted = false, is_removable = false, needs_password = false }

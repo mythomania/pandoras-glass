@@ -1,7 +1,7 @@
 -- check.lua [--time] <file>...: checks the types of files and of all that they require. The standard input lists all Lua
 -- files of the repository, each followed by a zero byte. All paths are from its root, which is the current directory.
 -- Prints the errors.
--- check.lua [--time] --all: checks those that repository.lua lists for it instead, and names the ones that can't be checked.
+-- check.lua [--time] --all: checks those that repository.lua lists for it instead, only the names in files without types, and names those files.
 -- check.lua --workers <count> ...: as either, with so many more processes that check files at the same time and keep
 --   the results, see workers.lua. What is printed is the same.
 -- check.lua --worker <pipe> <number>: one of those, which worker.lua starts. It reads the number of Lua files, a line for each,
@@ -36,17 +36,23 @@ else
 		if path:find("%.lua$") then known[#known + 1] = path end
 	end
 end
-local unchecked, untyped_count = {}, 0
+-- unchecked: those whose errors are left out. untyped: why each file without types has none. named: those of them whose names are checked, which are also in paths
+local unchecked, untyped, named, untyped_count = {}, {}, {}, 0
 -- For those that a folder stands for: which one, and how many are in each
 local whole, counts = {}, {}
 if is_all then
 	paths = {}
 	for _, path in ipairs(known) do
-		local is_typed, reason, folder = typed(repository, path)
+		local is_typed, reason, folder, unchecked_because = typed(repository, path)
 		if is_typed then
 			paths[#paths + 1] = path
 		elseif reason then
-			unchecked[path], untyped_count = reason, untyped_count + 1
+			if unchecked_because then
+				unchecked[path], reason = true, reason .. ", and names in it aren't checked, as it " .. unchecked_because
+			else
+				named[path], paths[#paths + 1] = true, path
+			end
+			untyped[path], untyped_count = reason, untyped_count + 1
 			whole[path], counts[folder or path] = folder, (counts[folder or path] or 0) + 1
 		end
 	end
@@ -139,16 +145,16 @@ if #errors > 0 then
 	outside.print_error(show_all(errors, read))
 end
 -- Counted here and not taken from the list, so that a file that was left out isn't counted.
-local done = 0
+local done, named_count = 0, 0
 for _, path in ipairs(paths) do
 	if check.is_done(path) then
-		done = done + 1
+		done, named_count = done + (named[path] and 0 or 1), named_count + (named[path] and 1 or 0)
 	else
 		outside.print_error(path .. ": it wasn't checked")
 	end
 end
 local reasons = {}
-for path, reason in in_order(unchecked) do
+for path, reason in in_order(untyped) do
 	if not whole[path] then
 		reasons[#reasons + 1] = "\n  " .. path .. ": it " .. reason
 	elseif counts[whole[path]] then
@@ -156,5 +162,5 @@ for path, reason in in_order(unchecked) do
 	end
 end
 outside.print(("types: %d files, %d errors, %.2f s"):format(done, #errors, outside.clock() - start)
-	.. (is_all and "; " .. untyped_count .. " not checked for types:" .. table.concat(reasons) or ""))
-return #errors == 0 and #paths > 0 and done == #paths
+	.. (is_all and "; " .. untyped_count .. " not checked for types, but " .. named_count .. " of them for names:" .. table.concat(reasons) or ""))
+return #errors == 0 and #paths > 0 and done + named_count == #paths

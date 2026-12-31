@@ -110,7 +110,7 @@ end
 -- A fake of memories.Floats that only knows its size.
 local function floats(count)
 	local fake = { size = function() return count end, get = function() return 0.5 end, set = function() end, copy = function() end }
-	function fake.part(_, _, part_count) return floats(part_count) end
+	function fake.subarray(_, _, part_count) return floats(part_count) end
 	return fake
 end
 -- Decodes with a fake decoder. files: by name: a table for a file that can be opened, a string for the error message of one that can't, nil for one that never calls back.

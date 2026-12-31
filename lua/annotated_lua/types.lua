@@ -1688,6 +1688,9 @@ return function(state)
 			state.fail("method", table, wanted, from, to, key)
 			return nil
 		end
+		if state.names then
+			state.names.add_known(to, key)
+		end
 		return read_entry(owner, entry, key)
 	end
 
@@ -1922,6 +1925,26 @@ return function(state)
 		constrain(rhs.index.value.set, index.value.set, to, from)
 	end
 
+	-- For a table of a file without types that isn't written where the declared type is needed. It can serve several types, so it may have more fields than this one. If it lacks one that
+	-- has to be there, any other field that the type doesn't have can be the old name of that, and is an error.
+	-- One that another file made isn't compared: binding it would change the types of that file, and what is found would depend on the order of the checks.
+	local function constrain_names(lhs, declared, from, to)
+		if lhs.closed or (lhs.file or lhs.found_in) ~= state.path then
+			return
+		end
+		local own = unview(declared)
+		for _, key in ipairs(own.order) do
+			if not lhs.fields[key] and not types.fits(NIL, own.fields[key].get, from) then
+				return types.bind(lhs, declared, from and from.file == state.path and from or state.site)
+			end
+		end
+		for _, key in ipairs(own.order) do
+			if lhs.fields[key] then
+				constrain(of_entry(lhs.fields[key]), own.fields[key].get, from, to)
+			end
+		end
+	end
+
 	-- receiver?: what a method is called on, if it isn't lhs: a string
 	local function constrain_table(lhs, rhs, from, to, receiver)
 		local whole, label, to_label = lhs, nil, nil
@@ -1933,6 +1956,10 @@ return function(state)
 				change(whole, label, to_label, "handed")
 				return own ~= rhs and constrain_args(own, rhs, lhs, from, to, to_label and label, to_label) or nil
 			elseif (rhs.declared or rhs.bound) and lhs.open and not lhs.class and not lhs.instances and not lhs.bound then
+				if state.names and not lhs.is_map then
+					-- A file without types doesn't say what the table is. The names in a map aren't known.
+					return constrain_names(lhs, rhs.declared and rhs or rhs.bound, from, to)
+				end
 				return state.fail("untyped", lhs, rhs, from, to)
 			end
 			return state.fail("kind", lhs, rhs, from, to)

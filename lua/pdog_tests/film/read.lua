@@ -4,7 +4,10 @@
 -- -EAGAIN, as FFmpeg says it on Linux.
 local AGAIN = -11
 
+local tracks = require("video.video_track")
+
 return function(sys)
+	--: is(sys, tracks.System)
 	local memory, f = sys.memory, sys.libraries.ffmpeg
 	return function()
 		f.av_log_set_level(f.AV_LOG_QUIET)

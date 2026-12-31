@@ -28,14 +28,14 @@ end
 -- A program whose extensions are a table, and whose packages are files with "id version" in them.
 local function made_up(files, fixed)
 	local own, there = { said = nil }, {}
-	local tools = { now_ms = function() return 0 end, wake = function() end }
-	local running = { stop = function() end }
+	local tools = { now_ms = function() return 0 end, schedule = function() end }
+	local running = { cancel = function() end }
 	local function finish(told)
 		told(own.said and results.failed(own.said) or results.success_without_value)
 		return running
 	end
 	own.there = there
-	own.program = { program_id = "made-up", app_name = "Made-up", file_ending = "pkg", afterwards = nil, file_notice = nil, list_extensions = function(told)
+	own.program = { program_id = "made-up", app_name = "Made-up", file_ending = "pkg", activation_notice = nil, file_notice = nil, list_extensions = function(told)
 		local all = {}
 		for id, version in pairs(there) do all[#all + 1] = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, also_removed_extension_ids = {}, extension_fixed = fixed } end
 		told(results.success_with_data_losses({ extensions = all, program_fixed = nil }, {}))
@@ -95,7 +95,7 @@ function T.uninstalling_is_undone_and_redone()
 	trial(nil, function(own, install, _, changes)
 		install("1")
 		local change
-		changes().uninstall_from(own.program, { extension_id = "a.b", extension_name = "B", takes_along = {} }, function(done) change = done end)
+		changes().uninstall_from(own.program, { extension_id = "a.b", extension_name = "B", also_removed_extension_ids = {} }, function(done) change = done end)
 		eq(own.there["a.b"], nil)
 		local why
 		change.back(function(said) why = said end)

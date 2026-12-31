@@ -432,7 +432,7 @@ function CHECKS.in_the_control(world, own, eq)
 			return false
 		end)
 	end
-	local function key(name, held) grid:key({ key = name, text = #name == 1 and name or nil, shift = held == "shift", ctrl = held == "ctrl", alt = false, super = false, again = false, time = 0 }) idle() end
+	local function key(name, held) grid:key({ key = name, text = #name == 1 and name or nil, shift = held == "shift", ctrl = held == "ctrl", alt = false, super = false, is_repeat = false, time = 0 }) idle() end
 	local function now()
 		local out = {}
 		for i, row in ipairs(rows_of(world, changed.table)) do out[i] = shown(row.values) end

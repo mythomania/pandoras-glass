@@ -7,5 +7,5 @@ local root, parent, mode = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local worker_context = dofile(root .. "/lua/platform.lua")({ root = root, libraries = { "sqlite" }, companion_of = parent, process_name = require("pdog.startup.process_names").name("search/index_process_start") })
-if worker_context then require("search.index_worker")({ worker_context = worker_context, library = worker_context.libraries.sqlite, is_read_only = mode == "search" }) end
+local worker_context, libraries = dofile(root .. "/lua/platform.lua")({ root = root, libraries = { "sqlite" }, companion_of = parent, process_name = require("pdog.startup.process_names").name("search/index_process_start") })
+if worker_context then require("search.index_worker")({ worker_context = worker_context, library = libraries.sqlite, is_read_only = mode == "search" }) end

@@ -1,18 +1,24 @@
--- planted_test.lua: whether check.lua notices a mistake in any folder. In what it reads, one file of each folder that repository.lua lists for it begins with a mistake; no file
--- is changed. The other guards give the checker programs of their own, so they don't see that it leaves out some of the repository's files, or drops what it finds in them.
+-- planted_test.lua: whether check.lua notices a mistake in any folder. In what it reads, one file of each folder that repository.lua lists for it begins with a mistake, and one of each folder with files
+-- without types whose names are checked with a name that no type has; no file is changed. The other guards give the checker programs of their own, so they don't see that it leaves out some of the repository's files, or drops what it finds in them.
 -- The standard input is that of check.lua --all. Only runs again when the checker, this file or the folders are others, as it takes some seconds.
 local outside = ...
 local repository = require("pdog.conventions")
 local typed = require("annotated_lua.typed")
 local MISTAKE = "local planted_mistake = 1 + {} "
+local WRONG_NAME = "local planted_mistake = require(\"results\").no_such_name "
 
 local input = outside.input()
 local folders, planted, count = {}, {}, 0
 for path in input:gmatch("[^%z]+") do
 	local folder = path:match("^(.*)/")
-	if path:find("%.lua$") and not folders[folder] and typed(repository, path) then
-		folders[folder], planted[path], count = true, true, count + 1
-		folders[#folders + 1] = folder
+	if path:find("%.lua$") then
+		local is_typed, reason, _, unchecked_because = typed(repository, path)
+		local mistake = is_typed and MISTAKE or reason and not unchecked_because and WRONG_NAME or nil
+		local place = mistake and mistake .. folder
+		if place and not folders[place] then
+			folders[place], planted[path], count = true, mistake, count + 1
+			folders[#folders + 1] = place
+		end
 	end
 end
 
@@ -22,7 +28,7 @@ local PASSED = {}
 local own = setmetatable({
 	arguments = { "--all" },
 	input = function() return input end,
-	read = function(path) return (planted[path] and MISTAKE or "") .. outside.read(path) end,
+	read = function(path) return (planted[path] or "") .. outside.read(path) end,
 	print = function() end,
 	print_error = function(text) said[#said + 1] = text end,
 	-- check.lua asks for it once all of it is loaded, so what it kept for the other files is found here, too.

@@ -40,8 +40,8 @@ local plain = sandbox.modules(root .. "/lua/")
 local sha256 = plain.require("web.hash").sha256
 local digest
 do
-	local bind = plain.require("bind.core")({ ffi = ffi, uncompiled = jit.off, compile = loadstring, read = read,
-		require = plain.require, platform = "linux-" .. architecture, provided = {} })
+	local bind = plain.require("bind.core")({ ffi = ffi, uncompiled = jit.off, compile = loadstring,
+		require = plain.require })
 	digest = bind.digest
 end
 -- Everything that a process of ours can depend on, as one digest. What a test reads of the checker itself is noted as any file is.

@@ -2,12 +2,19 @@
 -- lua/pdog_tests/by_hand/looks_test.lua to compare. Each case is drawn in a cell of 160 x 160
 -- pixels, over white.
 --
---   cases(list, pictures, text) -> { { name, html, draw = function(list) } }
---     list: draw.list; pictures: { [name] = { px, w, h } }, which the html
+--   cases(pictures, text) -> { { name, html, draw = function(list) } }
+--     pictures: { [name] = { px, w, h } }, which the html
 --     knows as name.png; text(string, size): a layout in the font that it calls T
-return function(display, pictures, text)
+local display = require("draw.list")
+local shapes = require("draw.shape")
+--: DrawCase = Function({ display.DisplayList }, {})
+
+return function(pictures, text)
 	local cases = {}
-	local function case(name, html, draw) cases[#cases + 1] = { name = name, html = html, draw = draw } end
+	local function case(name, html, draw)
+		--: is(draw, DrawCase)
+		cases[#cases + 1] = { name = name, html = html, draw = draw }
+	end
 	-- An element of 100 x 100 at 30, 30.
 	local function box(css, inner)
 		return ('<div style="position:absolute;left:30px;top:30px;width:100px;height:100px;box-sizing:border-box;%s">%s</div>')
@@ -19,11 +26,15 @@ return function(display, pictures, text)
 	end
 	local BLUE, RED, GREEN, INK = 0xff3060c0, 0xffd03020, 0xff20a050, 0xff20242b
 	local function rect(more)
+		--: is(more, Optional(shapes.Shape))
+		--: returns(shapes.Shape)
 		local s = { x = 30, y = 30, w = 100, h = 100 }
 		for k, v in pairs(more or {}) do s[k] = v end
 		return s
 	end
 	local function new(draw)
+		--: is(draw, DrawCase)
+		--: returns(display.DisplayList)
 		local l = display.new()
 		draw(l)
 		return l
@@ -52,7 +63,7 @@ return function(display, pictures, text)
 	local function shadow(css, blur, dx, dy, spread, round, color, more)
 		case("shadow " .. css, box("box-shadow:" .. css .. ";" .. (more or "background:#fff;") .. "border-radius:" .. (round or 0) .. "px"),
 			function(l)
-				local s = display.inset({ x = 30 + dx, y = 30 + dy, w = 100, h = 100, corner_radius = round or 0, blur = blur }, -spread)
+				local s = rect(display.inset({ x = 30 + dx, y = 30 + dy, w = 100, h = 100, corner_radius = round or 0, blur = blur }, -spread))
 				s.hole = rect({ corner_radius = round or 0 })
 				l:shape(s, color)
 			end)
@@ -129,6 +140,7 @@ return function(display, pictures, text)
 	end)
 	-- Turned, scaled, moved
 	local function moved(name, css, inner_css, map, draw)
+		--: is(draw, DrawCase)
 		case(name, box("transform:" .. css .. ";" .. inner_css), function(l) l:group(new(draw), { map = map }) end)
 	end
 	local about = display.create_rotation_scale_matrix
@@ -165,6 +177,7 @@ return function(display, pictures, text)
 	written("text, skewed", "transform:matrix(1,0,-.5,1.5,0,0)", { 1, 0, -0.5, 1.5, 40, -40 })
 	-- Groups
 	local function two(l)
+		--: is(l, display.DisplayList)
 		l:shape({ x = 30, y = 30, w = 70, h = 70, corner_radius = 10 }, BLUE)
 		l:shape({ x = 60, y = 60, w = 70, h = 70, corner_radius = 10 }, RED)
 	end

@@ -8,7 +8,7 @@ local memories = require("bind.memory")
 local write = require("c.write")
 
 --: Libraries = { write = write.Library }
---: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, now_ms = Function({}, { Number }), memory = memories.Memory, libraries = Libraries }
+--: System = child.ModulePlatform(Libraries)
 
 -- What the library's failures mean to the person.
 local WHY = { [-1] = "this build can't write such a file", [-2] = "the picture is too large for this format, or a number is out of range", [-3] = "there isn't enough memory", [-4] = "the encoder refused it" }

@@ -1,5 +1,5 @@
 -- The inside of a process that has a library for a program: does what the program asks, and passes on what the library says by itself.
--- library_process.libraries is the other side. Nothing checks this file, as it handles what the library gives; nothing but child_start.lua may load it.
+-- library_process.libraries is the other side. Only names are checked in this file, as it handles what the library gives; nothing but child_start.lua may load it.
 --
 --   inside({ ffi, read, fd, open }): returns when the program is gone. fd: the socket. open(settings, tools) -> a library, as library_process/gir.lua describes it
 local values = require("library_process.protocol")
