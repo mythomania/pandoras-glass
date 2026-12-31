@@ -1,4 +1,4 @@
-// In a page, the browser is what edits a text, with its own keys and menu. In a page this replaces lua/ui/text_field_renderer.lua.
+// Replaces lua/ui/text_field_renderer.lua in a page, where the browser edits text and provides the keyboard shortcuts and the menu.
 
 /**
  * @param {unknown} _field
