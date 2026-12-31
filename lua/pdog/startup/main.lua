@@ -29,7 +29,6 @@ local looks = require("pdog.appearance")
 local notes_source = require("pdog.notes_source")
 local on_disks = require("folders.disk_folder")
 local origins = require("pdog.download_origin")
-local earlier_name = require("files.former_app_name")
 local own_places = require("files.app_folders")
 local pixel_images = require("draw.pixel_image")
 
@@ -174,29 +173,19 @@ return function(outside, start)
 		go(1)
 	end
 	-- Until the program is there, what is asked for waits in its folder.
-	local frees = {} --: is(frees, List(Function({}, {})))
-	for _, instance in ipairs(earlier_name.instances(state_place.stands_for)) do
-		local free, why = sys.acquire_single_instance(instance, function() if program then hear_asked(false, function() end) end end)
-		if not free then
-			if why ~= "it runs already" then log(why or "The program can't be started") end
-			return outside.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
-		end
-		frees[#frees + 1] = free
+	local free, why = sys.acquire_single_instance("pdog " .. state_place.stands_for, function() if program then hear_asked(false, function() end) end end)
+	if not free then
+		if why ~= "it runs already" then log(why or "The program can't be started") end
+		return outside.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
 	end
 	-- What earlier runs could only keep in memory. If it can't be put into the folder now, the program goes on where it is. Nothing in the folder is open yet.
 	local taken_over = {} --: is(taken_over, List(String))
-	for one in (start.unmoved or ""):gmatch("[^\n]+") do taken_over[#taken_over + 1] = one log(one) end
-	-- Where the program's folders were under its earlier name, whichever start moved them. led: from a path of then to the one of now.
-	local folders_of_all = {} --: is(folders_of_all, List(String))
-	for _, which in ipairs({ "state", "data", "settings", "cache" }) do folders_of_all[#folders_of_all + 1] = sys.app_folders and sys.app_folders.folder_of_all(which) or nil end
-	local moved_folders = require("pdog.startup.fallback_folder_migration").renamed(sys.files, folders_of_all)
-	local led = require("pdog.joined_sessions").led(moved_folders)
 	do
-		local taking_over = require("pdog.startup.fallback_folder_migration")
+		local taking_over = require("pdog.startup.fallback_folder_merge")
 		local stands = require("files.fallback_folders").new(sys.files, sys.memory.view)
 		local left = state_place.find_unmerged_fallback_folder()
 		while left do
-			local tells, why_not = taking_over.migrate_fallback_folder(sys, state, left, taking_over.list_moved_folders(stands, { place_for("data"), state_place }))
+			local tells, why_not = taking_over.merge_fallback_folder(sys, state, left, taking_over.list_moved_folders(stands, { place_for("data"), state_place }))
 			if not tells then
 				state_place = state_place.go_on_in(left, why_not or "it can't be written to")
 				state = state_place.place_path
@@ -209,14 +198,7 @@ return function(outside, start)
 		end
 		state_place.begin_stand_in()
 		if state_place.is_stand_in then taking_over.begun(sys.files, state) end
-		taking_over.lead_on(sys.files, stands, state, { place_for("data"), state_place }, moved_folders)
-		-- In a stand-in, its files have the names that they have in the folder, by which they are taken over.
-		local unnamed = not state_place.is_stand_in and not earlier_name.is_earlier(state) and earlier_name.move_store(sys.files, state .. "/stores")
-		if unnamed then
-			local text = "The clipboard history, the shelf, and properties and saved searches in " .. state .. "/stores/" .. earlier_name.EARLIER .. " can't get their new name: " .. unnamed .. "."
-			taken_over[#taken_over + 1] = text
-			log(text)
-		end
+		taking_over.lead_on(sys.files, stands, state, { place_for("data"), state_place })
 	end
 	if state_place.why_stood_in then log("The state is kept in memory: " .. state_place.why_stood_in) end
 	local answering = sys.serve_requests
@@ -389,12 +371,6 @@ return function(outside, start)
 		table.sort(known_commands, function(a, b) return a.name < b.name end)
 	end
 	local known_names = { commands = known_commands, types = known_types, graphics_cards = known_cards }
-	do
-		local target = sys.files.find_file_type(settings_path) == "file" and settings_target()
-		local text = target and sys.files.read_file(target)
-		local now = text and require("pdog.startup.settings_path_migration").text(text, led)
-		if target and now and now ~= text then sys.files.replace_file(target, now) end
-	end
 	local settings = own_settings.new({ problem = function()
 		local _, why = settings_target()
 		return why
@@ -427,10 +403,6 @@ return function(outside, start)
 	end
 	local look = require("pdog.appearance").new({ first = shipped.default_appearance, settings = settings, usual_font = fonts.usual })
 	look_early = look
-	local unchanged = require("pdog.startup.settings_path_migration").change(settings, look, led)
-
-
-	if unchanged then log("The settings can't be given their new names: " .. unchanged) end
 	-- changed: told when a machine comes or goes, once the windows are there to say it.
 	local remote_places = starting_remote({ sys = sys, root = root, state = state, log = log, confirm = function(asked) app().confirm(asked) end, changed = function(server) if program then app().remote_changed(server) end end,
 		settings = function() return settings end, again = function(server) if program then app().look_again(server) end end })
@@ -863,7 +835,7 @@ return function(outside, start)
 	end
 	local own_folders = sys.app_folders
 	if own_folders then own_folders.drop_cache() end
-	for _, free in ipairs(frees) do free() end
+	free()
 	if versions then versions.finish() end
 	if trouble and trouble:sub(1, #INTERRUPTED) ~= INTERRUPTED then error(trouble, 0) end
 end
