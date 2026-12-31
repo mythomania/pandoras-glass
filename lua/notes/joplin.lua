@@ -44,10 +44,10 @@ local TAG, FOLDER, CONFLICT = property.names.tag, notebooks.names.folder, "confl
 
 function M.sign(token)
 	--: is(token, String)
-	--: returns(Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }))
+	--: returns(Function({ http.ClientRequest, List(List(String)) }, { Optional(http.ClientRequest), Optional(String) }))
 	return function(request)
 		local target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. "token=" .. noted.encoded(token)
-		return { method = request.method, target = target, headers = request.headers, body = request.body, silent_ms = request.silent_ms }, nil
+		return { method = request.method, target = target, headers = request.headers, body = request.body, idle_timeout_ms = request.idle_timeout_ms }, nil
 	end
 end
 

@@ -37,11 +37,11 @@ local RELEASES = "/bblanchon/pdfium-binaries/releases/download/chromium%2F" .. V
 local HOST = "github.com"
 local BLOCK = 512
 
---: Library = { path = Function({}, { Optional(String) }), address = addresses.Address, bytes = Number, host = String, licenses = String, build = Build, folder = String }
+--: Library = { path = Function({}, { Optional(String) }), address = addresses.Url, bytes = Number, host = String, licenses = String, build = Build, folder = String }
 --: Options = { files = on_disk.Files, platform = String, folder = Optional(String) }
 --: PdfiumDownloadDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
 --: extends(PdfiumDownloadDependencies, results.EventLoop)
---: Fetching = { visitor = visiting.Visitor, saving = savings.Saving, dependencies = PdfiumDownloadDependencies, library = Library }
+--: Fetching = { visitor = visiting.UrlFetcher, saving = savings.Saving, dependencies = PdfiumDownloadDependencies, library = Library }
 --: Member = { path = String, left = Number, padding = Number, parts = List(String) }
 
 function M.find_library(o)

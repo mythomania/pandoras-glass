@@ -1,24 +1,16 @@
--- Questions to a name server for the addresses of a host, and what it answers (RFC 1035; AAAA: RFC 3596). Only the texts of the
--- messages: who sends them is linux.tcp_client.
---
---   dns.question(id, host, is_six) -> the message. An error: that can't be a host's name
---   dns.answer(message, id) -> a list of addresses, each of 4 or 16 bytes; nil and why: it says that there are none. nil, nil: not an answer to
---     the question with this id
---   dns.address(text) -> the bytes of an address that is written out, or nil
---   dns.is_public(address): whether these 4 or 16 bytes are an address in the internet, and not of this computer, a local network, or for something else
---   dns.servers(resolv_conf) -> the addresses of the name servers in resolv.conf(5)
---   dns.hosts(hosts, host) -> the addresses that hosts(5) has for it
+-- Encodes and decodes DNS messages about the addresses of a host (RFC 1035, and RFC 3596 for AAAA). linux.tcp_client sends them. Addresses
+-- are strings of 4 or 16 bytes.
 local M = {}
 
 local byte, char = string.byte, string.char
 
 local A, AAAA, IN = 1, 28, 1
 
--- The IANA's lists of special addresses (RFC 6890): each the first and the last 3 bytes of what isn't public in IPv4.
-local SPECIAL = { { "\0\0\0", "\0\255\255" }, { "\10\0\0", "\10\255\255" }, { "\100\64\0", "\100\127\255" }, { "\127\0\0", "\127\255\255" }, { "\169\254\0", "\169\254\255" }, { "\172\16\0", "\172\31\255" }, { "\192\0\0", "\192\0\0" },
+-- The first and last 3 bytes of the IPv4 ranges that aren't public, from the IANA registry of special-purpose addresses (RFC 6890).
+local NON_PUBLIC_IPV4_RANGES = { { "\0\0\0", "\0\255\255" }, { "\10\0\0", "\10\255\255" }, { "\100\64\0", "\100\127\255" }, { "\127\0\0", "\127\255\255" }, { "\169\254\0", "\169\254\255" }, { "\172\16\0", "\172\31\255" }, { "\192\0\0", "\192\0\0" },
 	{ "\192\0\2", "\192\0\2" }, { "\192\88\99", "\192\88\99" }, { "\192\168\0", "\192\168\255" }, { "\198\18\0", "\198\19\255" }, { "\198\51\100", "\198\51\100" }, { "\203\0\113", "\203\0\113" }, { "\224\0\0", "\255\255\255" } }
 
--- Compared byte by byte, as `<` goes by the language of the system.
+-- Compares bytes, because `<` depends on the locale of the system.
 local function is_before(a, b)
 	--: is(a, String); is(b, String)
 	--: returns(Boolean)
@@ -28,144 +20,152 @@ local function is_before(a, b)
 	end
 	return false
 end
-function M.is_public(address)
+-- Whether an address belongs to the internet, rather than to this computer, a local network or a special purpose.
+function M.is_public_address(address)
 	--: is(address, String)
 	--: returns(Boolean)
 	if #address == 4 then
-		for _, one in ipairs(SPECIAL) do if not is_before(address, one[1]) and not is_before(one[2], address) then return false end end
+		for _, range in ipairs(NON_PUBLIC_IPV4_RANGES) do if not is_before(address, range[1]) and not is_before(range[2], address) then return false end end
 		return true
 	end
 	if #address ~= 16 then return false end
-	-- An address of IPv4 within: as such (RFC 4291), and by NAT64 (RFC 6052).
-	if address:sub(1, 12) == ("\0"):rep(10) .. "\255\255" or address:sub(1, 12) == "\0\100\255\155" .. ("\0"):rep(8) then return M.is_public(address:sub(13)) end
-	-- 2000::/3 is all that is given out, without 2001::/23 (for protocols), 2001:db8::/32 (for examples) and 2002::/16 (6to4, which leads to one of IPv4).
+	-- An IPv6 address can contain an IPv4 address: mapped (RFC 4291) or by NAT64 (RFC 6052).
+	if address:sub(1, 12) == ("\0"):rep(10) .. "\255\255" or address:sub(1, 12) == "\0\100\255\155" .. ("\0"):rep(8) then return M.is_public_address(address:sub(13)) end
+	-- Only 2000::/3 is assigned. Of this, 2001::/23 is for protocols, 2001:db8::/32 for examples, and 2002::/16 for 6to4, which leads to an
+	-- IPv4 address.
 	local first, second, third = byte(address, 1, 3)
 	if not first or not second or not third or first < 32 or first > 63 then return false end
 	if first == 32 and second == 1 and third < 2 or address:sub(1, 4) == "\32\1\13\184" or first == 32 and second == 2 then return false end
 	return true
 end
 
-function M.create_query(id, host, is_six)
+-- Raises an error if the host name is invalid.
+function M.create_query(id, host, record_type)
 	--: is(id, Number)
 	--: is(host, String)
-	--: is(is_six, Boolean)
+	--: is(record_type, OneOf("A", "AAAA"))
 	--: returns(String)
 	host = host:gsub("%.$", "")
 	if #host > 253 or host == "" then error("not a name of a host: " .. host, 0) end
-	local parts = {}
-	--: is(parts, List(String))
+	local encoded_labels = {}
+	--: is(encoded_labels, List(String))
 	for label in (host .. "."):gmatch("([^.]*)%.") do
 		--: is(label, String)
 		if #label == 0 or #label > 63 or label:find("[^%w_-]") then error("not a name of a host: " .. host, 0) end
-		parts[#parts + 1] = char(#label) .. label
+		encoded_labels[#encoded_labels + 1] = char(#label) .. label
 	end
-	-- Flags: a question, and the server shall ask others.
-	return char(math.floor(id / 256), id % 256, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) .. table.concat(parts) .. "\0" .. char(0, is_six and AAAA or A, 0, IN)
+	-- Flags: a standard query with recursion desired.
+	return char(math.floor(id / 256), id % 256, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) .. table.concat(encoded_labels) .. "\0" .. char(0, record_type == "AAAA" and AAAA or A, 0, IN)
 end
 
-local function two(message, at)
+local function read_uint16(message, position)
 	--: is(message, String)
-	--: is(at, Number)
+	--: is(position, Number)
 	--: returns(Number)
-	return (byte(message, at) or 0) * 256 + (byte(message, at + 1) or 0)
+	return (byte(message, position) or 0) * 256 + (byte(message, position + 1) or 0)
 end
 
--- Where the name that starts there ends. One can end with a pointer to another place (4.1.4), which takes two bytes.
-local function after_name(message, at)
+-- Returns the position after a name. A name can end with a pointer to another place, which takes two bytes (section 4.1.4).
+local function skip_name(message, position)
 	--: is(message, String)
-	--: is(at, Number)
+	--: is(position, Number)
 	--: returns(Number)
 	while true do
-		local length = byte(message, at)
+		local length = byte(message, position)
 		if not length then return #message + 1 end
-		if length >= 192 then return at + 2 end
-		at = at + 1 + length
-		if length == 0 then return at end
+		if length >= 192 then return position + 2 end
+		position = position + 1 + length
+		if length == 0 then return position end
 	end
 end
 
+-- Returns the addresses, or nil and an error message if the server reports an error. Returns nil without a message if it isn't the response
+-- to the query with this id.
 function M.parse_response(message, id)
 	--: is(message, String)
 	--: is(id, Number)
 	--: returns(Optional(List(String)), Optional(String))
-	if #message < 12 or two(message, 1) ~= id or (byte(message, 3) or 0) < 128 then return nil, nil end
-	local code = (byte(message, 4) or 0) % 16
-	if code == 3 then return nil, "host not found" end
-	if code ~= 0 then return nil, "the DNS server failed (" .. code .. ")" end
-	local at, found = 13, {}
-	--: is(found, List(String))
-	for _ = 1, two(message, 5) do at = after_name(message, at) + 4 end
-	for _ = 1, two(message, 7) do
-		at = after_name(message, at)
-		local kind, length = two(message, at), two(message, at + 8)
-		local data = message:sub(at + 10, at + 9 + length)
-		if kind == A and #data == 4 or kind == AAAA and #data == 16 then found[#found + 1] = data end
-		at = at + 10 + length
+	if #message < 12 or read_uint16(message, 1) ~= id or (byte(message, 3) or 0) < 128 then return nil, nil end
+	local response_code = (byte(message, 4) or 0) % 16
+	if response_code == 3 then return nil, "host not found" end
+	if response_code ~= 0 then return nil, "the DNS server failed (" .. response_code .. ")" end
+	local position, addresses = 13, {}
+	--: is(addresses, List(String))
+	for _ = 1, read_uint16(message, 5) do position = skip_name(message, position) + 4 end
+	for _ = 1, read_uint16(message, 7) do
+		position = skip_name(message, position)
+		local record_type, length = read_uint16(message, position), read_uint16(message, position + 8)
+		local data = message:sub(position + 10, position + 9 + length)
+		if record_type == A and #data == 4 or record_type == AAAA and #data == 16 then addresses[#addresses + 1] = data end
+		position = position + 10 + length
 	end
-	return found
+	return addresses
 end
 
-function M.address(text)
+-- Reads an IPv4 or IPv6 address in text form, the latter also in brackets. Returns nil if it isn't one.
+function M.parse_ip_address(text)
 	--: is(text, String)
 	--: returns(Optional(String))
 	local a, b, c, d = text:match("^(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)$")
 	if a and b and c and d then
-		local out = {}
-		--: is(out, List(String))
-		for _, part in ipairs({ a, b, c, d }) do
-			local n = tonumber(part) or 256
-			if n > 255 then return nil end
-			out[#out + 1] = char(n)
+		local bytes = {}
+		--: is(bytes, List(String))
+		for _, digits in ipairs({ a, b, c, d }) do
+			local number = tonumber(digits) or 256
+			if number > 255 then return nil end
+			bytes[#bytes + 1] = char(number)
 		end
-		return table.concat(out)
+		return table.concat(bytes)
 	end
 	text = text:match("^%[(.*)%]$") or text
 	if type(text) ~= "string" or not text:find(":", 1, true) or text:find("[^%x:]") then return nil end
-	local function groups(part)
+	local function encode_groups(part)
 		--: is(part, String)
 		--: returns(String)
-		local out = {}
-		--: is(out, List(String))
+		local encoded = {}
+		--: is(encoded, List(String))
 		for group in part:gmatch("%x+") do
-			local n = tonumber(group, 16) or 0
-			out[#out + 1] = char(math.floor(n / 256) % 256, n % 256)
+			local number = tonumber(group, 16) or 0
+			encoded[#encoded + 1] = char(math.floor(number / 256) % 256, number % 256)
 		end
-		return table.concat(out)
+		return table.concat(encoded)
 	end
 	local before, after = text:match("^(.-)::(.*)$")
 	if not before or not after then
-		local whole = groups(text)
-		return #whole == 16 and whole or nil
+		local address = encode_groups(text)
+		return #address == 16 and address or nil
 	end
-	local first, last = groups(before), groups(after)
-	if #first + #last > 14 then return nil end
-	return first .. ("\0"):rep(16 - #first - #last) .. last
+	local leading, trailing = encode_groups(before), encode_groups(after)
+	if #leading + #trailing > 14 then return nil end
+	return leading .. ("\0"):rep(16 - #leading - #trailing) .. trailing
 end
 
-function M.servers(resolv_conf)
+-- Returns the addresses of the name servers in resolv.conf(5).
+function M.list_name_servers(resolv_conf)
 	--: is(resolv_conf, String)
 	--: returns(List(String))
-	local list = {}
-	--: is(list, List(String))
+	local addresses = {}
+	--: is(addresses, List(String))
 	for text in ("\n" .. resolv_conf):gmatch("\n%s*nameserver%s+(%S+)") do
-		list[#list + 1] = M.address(text)
+		addresses[#addresses + 1] = M.parse_ip_address(text)
 	end
-	return list
+	return addresses
 end
 
-function M.hosts(hosts, host)
-	--: is(hosts, String)
-	--: is(host, String)
+-- Returns the addresses that hosts(5) has for a host name.
+function M.find_addresses_in_hosts_file(hosts_file, host_name)
+	--: is(hosts_file, String)
+	--: is(host_name, String)
 	--: returns(List(String))
-	local list = {}
-	--: is(list, List(String))
-	for line in (hosts .. "\n"):gmatch("([^\n]*)\n") do
+	local addresses = {}
+	--: is(addresses, List(String))
+	for line in (hosts_file .. "\n"):gmatch("([^\n]*)\n") do
 		local address, names = line:gsub("#.*", ""):match("^%s*(%S+)(.*)$")
 		for name in (names or ""):gmatch("%S+") do
-			if name:lower() == host:lower() and address then list[#list + 1] = M.address(address) end
+			if name:lower() == host_name:lower() and address then addresses[#addresses + 1] = M.parse_ip_address(address) end
 		end
 	end
-	return list
+	return addresses
 end
 
 return M

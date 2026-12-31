@@ -31,12 +31,12 @@ local AT_ONCE = 100
 local function href(path)
 	--: is(path, String)
 	--: returns(String)
-	return http.escape(path, "/")
+	return http.percent_encode(path, "/")
 end
 local function path_of(own)
 	--: is(own, String)
 	--: returns(String)
-	return http.unescape((own:gsub("^%a[%w+.-]*://[^/]*", "")))
+	return http.percent_decode((own:gsub("^%a[%w+.-]*://[^/]*", "")))
 end
 
 local function utc(unix_seconds)

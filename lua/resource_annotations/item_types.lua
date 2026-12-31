@@ -33,13 +33,13 @@ end
 local function joined(name, key)
 	--: is(name, String); is(key, String)
 	--: returns(String)
-	return http.escape(name, " ") .. "\t" .. key
+	return http.percent_encode(name, " ") .. "\t" .. key
 end
 local function split(note)
 	--: is(note, String)
 	--: returns(String, String)
 	local name, key = note:match("^([^\t]*)\t(.*)$")
-	return http.unescape(name or ""), key or ""
+	return http.percent_decode(name or ""), key or ""
 end
 
 -- told: what was found, or that it's gone.

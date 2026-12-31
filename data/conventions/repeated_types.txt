@@ -105,7 +105,7 @@ lua/data/records.lua: Options Step Replaced Change
 lua/data/rules.lua: Found Rules
 lua/data/schema_fetching.lua: Allowed Options
 lua/data/schema_settings.lua: Settings
-lua/data/schemas.lua: Fetched Options Origin Schemas
+lua/data/schemas.lua: Options Origin Schemas
 lua/data/setting.lua: Difference
 lua/data/incremental_tree.lua: Options Core Part Whole Made Group
 lua/data/data_outline.lua: Options Line Draft Block More Lines Edited Checked
@@ -594,21 +594,16 @@ lua/nearby_devices/bluez.lua: Going
 lua/nearby_devices/kde_connect.lua: Known
 lua/nearby_devices/nearby_device.lua: Radio
 lua/net/abnf.lua: Node Grammar Kind Options Tree Speaker Arguments Bytes Then Matcher Part Found Shape Cursor
-lua/net/urls.lua: Address
 lua/net/butlerd.lua: Options
 lua/net/content_lines.lua: Kind Property Format Open
 lua/net/dav.lua: Texts Read Row
 lua/net/discovery.lua: Read
-lua/net/downloading.lua: Allowed Told
 lua/net/dtd.lua: Property Reader Element
 lua/net/feeds.lua: Options
 lua/net/graphql.lua: Asked Output Options
-lua/net/http.lua: Header Request Head Ending Hearing Decoder
-lua/net/imap.lua: Keys Speech Command Session Done
+lua/net/imap.lua: Keys Speech Command Session
 lua/net/ipp.lua: Kind Attribute Attributes Options Done Reader
-lua/net/irc.lua: Parameter Reply Speech Who Tools Message Command Session Done
-lua/net/json_rpc.lua: Options
-lua/net/reconnecting_session.lua: EventLoop
+lua/net/irc.lua: Parameter Reply Speech Who Tools Message Command Session
 lua/net/mcp.lua: Link Carrier Session
 lua/net/service_module.lua: Known
 lua/net/network.lua: Network
@@ -620,14 +615,12 @@ lua/net/rpc.lua: Done
 lua/net/rpc_connection.lua: Tools Begin Options
 lua/net/schema.lua: Fields Among
 lua/net/service.lua: Arguments Operation Service Answer Wrong Hearing Call There Away Changed Connection
-lua/net/sftp.lua: Reply Then Question Session Opened Job
+lua/net/sftp.lua: Reply Then Question Session Job
 lua/net/sigv4.lua: Keys
 lua/net/smithy.lua: Read
 lua/net/smtp.lua: Keys Options Reply
-lua/net/streams.lua: Stream Hearing
-lua/net/tls.lua: EventLoop
+lua/net/streams.lua: Stream
 lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record Either All Named Type Field Names
-lua/net/fetch_url.lua: Options Request Hearing Fetched
 lua/net/xml.lua: Text Inner Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
 lua/networks/network_manager.lua: Settings Profile Active Said Found Way
@@ -734,7 +727,7 @@ lua/repositories/pijul.lua: Options Entry Files Logged Status Clash Merging
 lua/repositories/repository.lua: Line Change Version Conflict Branches Got Source Sources Repository
 lua/repositories/command_queue.lua: Options How
 lua/repositories/svn.lua: Layout Options Info Status Clash Logged
-lua/results.lua: Failed Result Progress Operation Content Key EventLoop
+lua/results.lua: Failed Result Progress Operation Content Key
 lua/processes/podman.lua: Options Known
 lua/processes/process_rows.lua: Options Known
 lua/processes/processes.lua: Machine Signal Options Known

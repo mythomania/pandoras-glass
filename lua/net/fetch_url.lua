@@ -1,209 +1,214 @@
--- Fetches a URL, following redirects.
---
---   visiting(options) -> a Visitor. options: { tools, reach_of, headers, keeps_cookies }
---     tools: net.http's, with now_unix_seconds. reach_of(scheme, host, port) -> a Reach, or nil: access there isn't allowed. Redirections go through it, too
---     follows(address): whether a redirect to it is followed; nil: always
---     headers: sent everywhere, such as { "User-Agent", ... }. keeps_cookies: whether it's told again to a site what it wanted to be told, as long as this is
---   Visitor:
---     ask(request, hearing) -> a Running. request: { method, address, headers, body }: an addresses' Address. hearing: { head(address, head), body(bytes),
---       ended(trouble) }: address: where it came from in the end. ended: nil: all is there. An answer that isn't 2xx is an answer, too
---     fetch(address, most_bytes, told): tells { address, content_type, content }; "failed" if it isn't 2xx, is more, or nothing comes for 20 s
--- Going on after a redirection, a request that has a body only keeps it if the site says so (307 and 308; RFC 9110, section 15.4). "Authorization" only goes to the
--- place for which it was meant.
-local addresses = require("net.urls")
+-- Fetches URLs and follows redirects.
+local urls = require("net.urls")
 local http = require("net.http")
 local results = require("results")
 local streams = require("net.streams")
 
---: local Address = addresses.Address
---: UrlFetcherDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: local Address = urls.Url
+--: UrlFetcherDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }) }
 --: extends(UrlFetcherDependencies, http.HttpClientDependencies)
 --: extends(UrlFetcherDependencies, results.EventLoop)
---: Options = { dependencies = UrlFetcherDependencies, reach_of = Function({ String, String, Number }, { Optional(streams.Connector) }), headers = List(http.Header), keeps_cookies = Boolean, should_follow_redirect = Optional(Function({ Address }, { Boolean })) }
---: Request = { method = String, address = Address, headers = List(http.Header), body = String }
---: Hearing = { head = Function({ Address, http.Head }, {}), body = Function({ String }, {}), on_ended = Function({ Optional(results.ErrorResult) }, {}) }
---: Fetched = { address = Address, content_type = String, content = String }
---: Visitor = { ask = Function({ Request, Hearing }, { results.Operation }), fetch = Function({ Address, Number, results.ResultCallback(Fetched) }, { results.Operation }) }
---: Cookie = { name = String, value = String, host = String, is_for_below = Boolean, path = String, needs_tls = Boolean, until_unix_seconds = Optional(Number) }
+-- get_allowed_connector(scheme, host, port): Returns nil if access isn't allowed. It's also asked for each redirect.
+-- headers: Sent with every request, such as { "User-Agent", ... }. has_cookies: Whether to store cookies as long as the fetcher exists and
+-- send them back. should_follow_redirect(url): Every redirect is followed without this function.
+--: UrlFetcherOptions = { dependencies = UrlFetcherDependencies, get_allowed_connector = Function({ String, String, Number }, { Optional(streams.Connector) }), headers = List(http.HeaderField), has_cookies = Boolean, should_follow_redirect = Optional(Function({ Address }, { Boolean })) }
+--: UrlRequest = { method = String, url = Address, headers = List(http.HeaderField), body = String }
+-- on_response_head: Gets the URL after all redirects. on_ended: Called once, with nil if the response is complete. A status other than 2xx
+-- isn't an error.
+--: UrlRequestHandlers = { on_response_head = Function({ Address, http.ResponseHead }, {}), on_response_bytes = Function({ String }, {}), on_ended = Function({ Optional(results.ErrorResult) }, {}) }
+--: FetchedContent = { url = Address, content_type = String, content = String }
+-- fetch(url, max_bytes, callback): Fetches a whole resource. Fails if it is larger than max_bytes, if nothing arrives for 20 s, or if the
+-- status isn't 2xx, with "not now" for 429 and 503.
+--: UrlFetcher = { request_url = Function({ UrlRequest, UrlRequestHandlers }, { results.Operation }), fetch = Function({ Address, Number, results.ResultCallback(FetchedContent) }, { results.Operation }) }
+--: Cookie = { name = String, value = String, host = String, includes_subdomains = Boolean, path = String, is_secure_only = Boolean, expires_at_unix_seconds = Optional(Number) }
 
-local MOST_STEPS = 20
--- After so long without any byte, fetch() gives up.
-local SILENT_MS = 20000
-local REDIRECTED = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
---: is(REDIRECTED, Set(Number))
+local MAX_REQUESTS = 20
+-- How long `fetch` waits without receiving anything.
+local IDLE_TIMEOUT_MS = 20000
+local REDIRECT_STATUSES = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
+--: is(REDIRECT_STATUSES, Set(Number))
 
-return function(options)
-	--: is(options, Options)
-	local tools, cookies = options.dependencies, {}
+local M = {}
+
+-- After a redirect, a request keeps its method and body only for status 307 and 308 (RFC 9110, section 15.4). Otherwise it becomes a GET
+-- without a body, or stays a HEAD. "Authorization" and "Cookie" headers of the request are only sent to the origin that they were meant
+-- for.
+function M.create_url_fetcher(options)
+	--: is(options, UrlFetcherOptions)
+	--: returns(UrlFetcher)
+	local dependencies, cookies = options.dependencies, {}
 	--: is(cookies, List(Cookie))
 
-	local function is_below(host, outer)
+	local function is_same_or_subdomain(host, domain)
 		--: is(host, String)
-		--: is(outer, String)
+		--: is(domain, String)
 		--: returns(Boolean)
-		return host == outer or host:sub(-#outer - 1) == "." .. outer
+		return host == domain or host:sub(-#domain - 1) == "." .. domain
 	end
-	-- RFC 6265. Joined values are split again where a name with "=" follows a comma.
-	local function keep(address, header)
-		--: is(address, Address)
-		--: is(header, String)
+	-- RFC 6265. The header values were joined with commas, so they're split where a name and "=" follow a comma.
+	local function store_cookies(url, header_value)
+		--: is(url, Address)
+		--: is(header_value, String)
 		--: returns()
-		for one in (header .. ","):gsub(",(%s*[^%s=;,]+=)", "\n%1"):gmatch("([^\n]+)") do
-			local name, value, rest = one:gsub(",$", ""):match("^%s*([^=;]+)=([^;]*)(.*)$")
-			if name and value and rest then
-				local new = { name = name, value = value, host = address.host, is_for_below = false, path = address.path:match("^(.*)/") or "", needs_tls = false, until_unix_seconds = nil } --: is(new, Cookie)
-				local is_fine = true
-				for key, said in rest:gmatch(";%s*([%w-]+)=?([^;]*)") do
-					--: is(key, String); is(said, String)
-					local small = key:lower()
-					if small == "domain" then
-						local host = said:lower():gsub("^%.", "")
-						-- Whoever is at a.example.org can't speak for all of "org", as far as that can be told without a list of these.
-						is_fine = is_below(address.host, host) and host:find(".", 1, true) ~= nil
-						new.host, new.is_for_below = host, true
-					elseif small == "path" and said:sub(1, 1) == "/" then new.path = said:gsub("/$", "")
-					elseif small == "secure" then new.needs_tls = true
-					elseif small == "max-age" then new.until_unix_seconds = tools.now_unix_seconds() + (tonumber(said) or 0)
-					elseif small == "expires" and not new.until_unix_seconds then new.until_unix_seconds = http.seconds(said) end
+		for cookie_text in (header_value .. ","):gsub(",(%s*[^%s=;,]+=)", "\n%1"):gmatch("([^\n]+)") do
+			local name, value, attributes = cookie_text:gsub(",$", ""):match("^%s*([^=;]+)=([^;]*)(.*)$")
+			if name and value and attributes then
+				local cookie = { name = name, value = value, host = url.host, includes_subdomains = false, path = url.path:match("^(.*)/") or "", is_secure_only = false, expires_at_unix_seconds = nil } --: is(cookie, Cookie)
+				local is_valid = true
+				for attribute_name, attribute_value in attributes:gmatch(";%s*([%w-]+)=?([^;]*)") do
+					--: is(attribute_name, String); is(attribute_value, String)
+					local lower_name = attribute_name:lower()
+					if lower_name == "domain" then
+						local domain = attribute_value:lower():gsub("^%.", "")
+						-- A site at a.example.org must not set cookies for all of "org". Without a list of public suffixes, this only
+						-- excludes names without a dot.
+						is_valid = is_same_or_subdomain(url.host, domain) and domain:find(".", 1, true) ~= nil
+						cookie.host, cookie.includes_subdomains = domain, true
+					elseif lower_name == "path" and attribute_value:sub(1, 1) == "/" then cookie.path = attribute_value:gsub("/$", "")
+					elseif lower_name == "secure" then cookie.is_secure_only = true
+					elseif lower_name == "max-age" then cookie.expires_at_unix_seconds = dependencies.now_unix_seconds() + (tonumber(attribute_value) or 0)
+					elseif lower_name == "expires" and not cookie.expires_at_unix_seconds then cookie.expires_at_unix_seconds = http.unix_seconds_from_http_date(attribute_value) end
 				end
-				if is_fine then
+				if is_valid then
 					for i = #cookies, 1, -1 do
-						local known = cookies[i]
-						if known and known.name == new.name and known.host == new.host and known.path == new.path then table.remove(cookies, i) end
+						local existing = cookies[i]
+						if existing and existing.name == cookie.name and existing.host == cookie.host and existing.path == cookie.path then table.remove(cookies, i) end
 					end
-					cookies[#cookies + 1] = new
+					cookies[#cookies + 1] = cookie
 				end
 			end
 		end
 	end
-	local function cookies_for(address)
-		--: is(address, Address)
+	local function list_cookie_pairs(url)
+		--: is(url, Address)
 		--: returns(List(String))
-		local all, now = {}, tools.now_unix_seconds()
-		--: is(all, List(String))
-		for _, one in ipairs(cookies) do
-			local last = one.until_unix_seconds
-			if (one.is_for_below and is_below(address.host, one.host) or address.host == one.host) and (address.path == one.path or address.path:sub(1, #one.path + 1) == one.path .. "/")
-				and (address.scheme == "https" or not one.needs_tls) and (not last or last > now) then all[#all + 1] = one.name .. "=" .. one.value end
+		local cookie_pairs, now_unix_seconds = {}, dependencies.now_unix_seconds()
+		--: is(cookie_pairs, List(String))
+		for _, cookie in ipairs(cookies) do
+			local expires_at = cookie.expires_at_unix_seconds
+			if (cookie.includes_subdomains and is_same_or_subdomain(url.host, cookie.host) or url.host == cookie.host) and (url.path == cookie.path or url.path:sub(1, #cookie.path + 1) == cookie.path .. "/")
+				and (url.scheme == "https" or not cookie.is_secure_only) and (not expires_at or expires_at > now_unix_seconds) then cookie_pairs[#cookie_pairs + 1] = cookie.name .. "=" .. cookie.value end
 		end
-		return all
+		return cookie_pairs
 	end
 
-	local function ask(request, hearing)
-		--: is(request, Request)
-		--: is(hearing, Hearing)
+	local function send_request(request, handlers)
+		--: is(request, UrlRequest)
+		--: is(handlers, UrlRequestHandlers)
 		--: returns(results.Operation)
-		local stop, is_over, first = nil, false, request.address
-		--: is(stop, Optional(Function({}, { Boolean })))
-		local function finish(trouble)
-			--: is(trouble, Optional(results.ErrorResult))
+		local stop_request, has_ended, first_url = nil, false, request.url
+		--: is(stop_request, Optional(Function({}, { Boolean })))
+		local function finish(error_result)
+			--: is(error_result, Optional(results.ErrorResult))
 			--: returns()
-			if is_over then return end
-			is_over = true
-			hearing.on_ended(trouble)
+			if has_ended then return end
+			has_ended = true
+			handlers.on_ended(error_result)
 		end
-		local function later(why)
-			--: is(why, String)
+		local function fail_later(error_message)
+			--: is(error_message, String)
 			--: returns()
-			tools.schedule(function() finish(results.failed(why)) end, tools.now_ms())
+			dependencies.schedule(function() finish(results.failed(error_message)) end, dependencies.now_ms())
 		end
-		local function go(method, address, body, step)
+		local function send_step(method, url, body, request_number)
 			--: is(method, String)
-			--: is(address, Address)
+			--: is(url, Address)
 			--: is(body, String)
-			--: is(step, Number)
+			--: is(request_number, Number)
 			--: returns()
-			local port = address.port
-			if address.scheme ~= "http" and address.scheme ~= "https" or not port then return later(address.scheme .. ": URLs aren't supported") end
-			local reach = options.reach_of(address.scheme, address.host, port)
-			if not reach then return later("access to " .. address.host .. " isn't allowed") end
-			local headers, is_same_place = {}, address.host == first.host and port == first.port and address.scheme == first.scheme
-			--: is(headers, List(http.Header))
-			for _, one in ipairs(options.headers) do headers[#headers + 1] = one end
-			for _, one in ipairs(request.headers) do
-				local small = one[1]:lower()
-				if (is_same_place or small ~= "authorization" and small ~= "cookie") and (body ~= "" or small ~= "content-type") then headers[#headers + 1] = one end
+			local port = url.port
+			if url.scheme ~= "http" and url.scheme ~= "https" or not port then return fail_later(url.scheme .. ": URLs aren't supported") end
+			local connector = options.get_allowed_connector(url.scheme, url.host, port)
+			if not connector then return fail_later("access to " .. url.host .. " isn't allowed") end
+			local headers, is_same_origin = {}, url.host == first_url.host and port == first_url.port and url.scheme == first_url.scheme
+			--: is(headers, List(http.HeaderField))
+			for _, header in ipairs(options.headers) do headers[#headers + 1] = header end
+			for _, header in ipairs(request.headers) do
+				local lower_name = header[1]:lower()
+				if (is_same_origin or lower_name ~= "authorization" and lower_name ~= "cookie") and (body ~= "" or lower_name ~= "content-type") then headers[#headers + 1] = header end
 			end
-			if options.keeps_cookies then
-				local all = cookies_for(address)
-				if #all > 0 then headers[#headers + 1] = { "Cookie", table.concat(all, "; ") } end
+			if options.has_cookies then
+				local cookie_pairs = list_cookie_pairs(url)
+				if #cookie_pairs > 0 then headers[#headers + 1] = { "Cookie", table.concat(cookie_pairs, "; ") } end
 			end
-			local next_ = nil
-			--: is(next_, Optional(Function({}, {})))
-			stop = http.ask(tools, reach, { method = method, target = addresses.target(address), headers = headers, body = body }, { head = function(head)
-				local set = head.headers["set-cookie"]
-				if set and options.keeps_cookies then keep(address, set) end
-				local leads_to = head.headers.location
-				local other = REDIRECTED[head.status] and leads_to and addresses.resolve_reference(address, leads_to)
-				if other then
-					if step >= MOST_STEPS then
-						next_ = function() finish(results.failed("too many redirects")) end
+			local next_action = nil
+			--: is(next_action, Optional(Function({}, {})))
+			stop_request = http.send_request(dependencies, connector, { method = method, target = urls.get_request_target(url), headers = headers, body = body }, { on_head = function(head)
+				local set_cookie = head.headers["set-cookie"]
+				if set_cookie and options.has_cookies then store_cookies(url, set_cookie) end
+				local location = head.headers.location
+				local redirect_url = REDIRECT_STATUSES[head.status] and location and urls.resolve_reference(url, location)
+				if redirect_url then
+					if request_number >= MAX_REQUESTS then
+						next_action = function() finish(results.failed("too many redirects")) end
 						return
 					end
-					if not other.fragment then other.fragment = address.fragment end
-					local follows = options.should_follow_redirect
-					if follows and not follows(other) then
-						next_ = function() finish(results.failed("it redirects to another URL: " .. addresses.write(other))) end
+					if not redirect_url.fragment then redirect_url.fragment = url.fragment end
+					local should_follow_redirect = options.should_follow_redirect
+					if should_follow_redirect and not should_follow_redirect(redirect_url) then
+						next_action = function() finish(results.failed("it redirects to another URL: " .. urls.serialize_url(redirect_url))) end
 						return
 					end
-					local keeps = head.status == 307 or head.status == 308
-					next_ = function() go(keeps and method or method == "HEAD" and "HEAD" or "GET", other, keeps and body or "", step + 1) end
+					local keeps_method = head.status == 307 or head.status == 308
+					next_action = function() send_step(keeps_method and method or method == "HEAD" and "HEAD" or "GET", redirect_url, keeps_method and body or "", request_number + 1) end
 					return
 				end
-				hearing.head(address, head)
-			end, body = function(piece) if not next_ and not is_over then hearing.body(piece) end end, on_ended = function(ending)
-				if is_over then return end
-				local go_on = next_
-				if go_on then return go_on() end
-				if ending.discriminator == "whole" then return finish(nil) end
-				if ending.discriminator == "odd" then return finish(results.failed("the answer isn't HTTP: " .. ending.error_message)) end
-				if ending.discriminator == "cut" and method ~= "GET" and method ~= "HEAD" then return finish({ discriminator = "unclear", error_message = ending.error_message }) end
+				handlers.on_response_head(url, head)
+			end, on_body_bytes = function(piece) if not next_action and not has_ended then handlers.on_response_bytes(piece) end end, on_ended = function(ending)
+				if has_ended then return end
+				local action = next_action
+				if action then return action() end
+				if ending.discriminator == "complete" then return finish(nil) end
+				if ending.discriminator == "invalid" then return finish(results.failed("the answer isn't HTTP: " .. ending.error_message)) end
+				if ending.discriminator == "interrupted" and method ~= "GET" and method ~= "HEAD" then return finish({ discriminator = "unclear", error_message = ending.error_message }) end
 				finish({ discriminator = "not now", error_message = ending.error_message })
 			end })
 		end
-		go(request.method, request.address, request.body, 1)
+		send_step(request.method, request.url, request.body, 1)
 		return { cancel = function()
-			local own = stop
-			if own then own() end
-			tools.schedule(function() finish({ discriminator = "stopped" }) end, tools.now_ms())
+			local stop_now = stop_request
+			if stop_now then stop_now() end
+			dependencies.schedule(function() finish({ discriminator = "stopped" }) end, dependencies.now_ms())
 		end }
 	end
-	local visitor = { ask = ask, fetch = function(address, most_bytes, told)
-		local pieces, count, from, kind, problem, running = {}, 0, address, "", nil, nil
-		--: is(pieces, List(String)); is(problem, Optional(results.ErrorResult)); is(running, Optional(results.Operation))
-		local heard_ms, is_over = tools.now_ms(), false
-		local function watch()
+	local url_fetcher = { request_url = send_request, fetch = function(url, max_bytes, callback)
+		local pieces, byte_count, final_url, content_type, error_result, operation = {}, 0, url, "", nil, nil
+		--: is(pieces, List(String)); is(error_result, Optional(results.ErrorResult)); is(operation, Optional(results.Operation))
+		local last_activity_ms, has_ended = dependencies.now_ms(), false
+		local function check_idle_timeout()
 			--: returns()
-			if is_over then return end
-			if tools.now_ms() - heard_ms < SILENT_MS then return tools.schedule(watch, heard_ms + SILENT_MS) end
-			problem = problem or results.failed("the server doesn't respond")
-			if running then running.cancel() end
+			if has_ended then return end
+			if dependencies.now_ms() - last_activity_ms < IDLE_TIMEOUT_MS then return dependencies.schedule(check_idle_timeout, last_activity_ms + IDLE_TIMEOUT_MS) end
+			error_result = error_result or results.failed("the server doesn't respond")
+			if operation then operation.cancel() end
 		end
-		local own = ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(at, head)
-			heard_ms = tools.now_ms()
-			from, kind = at, head.headers["content-type"] or ""
+		local request_operation = send_request({ method = "GET", url = url, headers = {}, body = "" }, { on_response_head = function(response_url, head)
+			last_activity_ms = dependencies.now_ms()
+			final_url, content_type = response_url, head.headers["content-type"] or ""
 			if head.status < 200 or head.status > 299 then
-				local after = http.after_ms(head.headers, tools.now_unix_seconds())
-				problem = (head.status == 429 or head.status == 503) and { discriminator = "not now", error_message = head.reason, retry_after_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
+				local retry_after_ms = http.retry_after_ms_from_headers(head.headers, dependencies.now_unix_seconds())
+				error_result = (head.status == 429 or head.status == 503) and { discriminator = "not now", error_message = head.reason, retry_after_ms = retry_after_ms } or results.failed(("%d %s"):format(head.status, head.reason))
 			end
-		end, body = function(bytes)
-			heard_ms = tools.now_ms()
-			count = count + #bytes
-			if not problem and count <= most_bytes then pieces[#pieces + 1] = bytes end
-			if not problem and count > most_bytes then
-				problem = results.failed(("it's more than %d bytes"):format(most_bytes))
-				if running then running.cancel() end
+		end, on_response_bytes = function(bytes)
+			last_activity_ms = dependencies.now_ms()
+			byte_count = byte_count + #bytes
+			if not error_result and byte_count <= max_bytes then pieces[#pieces + 1] = bytes end
+			if not error_result and byte_count > max_bytes then
+				error_result = results.failed(("it's more than %d bytes"):format(max_bytes))
+				if operation then operation.cancel() end
 			end
-		end, on_ended = function(trouble)
-			is_over = true
-			local wrong = problem or trouble
-			if wrong then return told(wrong) end
-			local fetched = { address = from, content_type = kind, content = table.concat(pieces) } --: is(fetched, Fetched)
-			told(results.success(fetched))
+		end, on_ended = function(request_error)
+			has_ended = true
+			local failure = error_result or request_error
+			if failure then return callback(failure) end
+			local content = { url = final_url, content_type = content_type, content = table.concat(pieces) } --: is(content, FetchedContent)
+			callback(results.success(content))
 		end })
-		running = own
-		tools.schedule(watch, heard_ms + SILENT_MS)
-		return own
-	end } --: is(visitor, Visitor)
-	return visitor
+		operation = request_operation
+		dependencies.schedule(check_idle_timeout, last_activity_ms + IDLE_TIMEOUT_MS)
+		return request_operation
+	end } --: is(url_fetcher, UrlFetcher)
+	return url_fetcher
 end
+
+return M

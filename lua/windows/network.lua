@@ -6,6 +6,7 @@
 -- Names are looked up by Windows, so all that it knows are found, also those of this network.
 local c_tls = require("c.tls")
 local memories = require("bind.memory")
+local results = require("results")
 local net_http = require("net.http")
 local networks = require("net.network")
 local routes = require("net.routes")
@@ -21,11 +22,11 @@ local win = require("c.win")
 -- When it's given up (ms), and what is kept of what a program writes to its standard error (bytes).
 local GIVE_UP_MS, LEAVE_MS, LOOK_MS, MOST_SAID = 30000, 2000, 10, 4096
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), certificates = Function({}, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.ContentDecoder }), tls = Optional(c_tls.Library), log = Function({ String }, {}) }
 --: local Tools = networks.NetworkClientDependencies
 --: extends(streams_of.Stream, web.Connection)
 --: extends(Tools, routes.HttpServiceDependencies)
---: extends(Tools, tls.EventLoop)
+--: extends(Tools, results.EventLoop)
 
 return function(opts)
 	--: is(opts, Options)
@@ -81,9 +82,9 @@ return function(opts)
 	end
 
 	local trusted = nil
-	--: is(trusted, Optional(tls.Trust))
+	--: is(trusted, Optional(tls.TrustStore))
 	local function trust()
-		--: returns(Optional(tls.Trust), Optional(String))
+		--: returns(Optional(tls.TrustStore), Optional(String))
 		local library = opts.tls
 		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
@@ -191,7 +192,7 @@ return function(opts)
 	end
 	--: extends(Listener, web.Listener)
 
-	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, program = program, secure = function(host, port)
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, create_program_connector = program, create_tls_connector = function(host, port)
 		--: is(host, String); is(port, Number)
 		local own, why = trust()
 		if not own then return nil, why end

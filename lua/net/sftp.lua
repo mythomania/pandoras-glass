@@ -10,6 +10,7 @@
 local json = require("web.json")
 local keeping = require("net.reconnecting_session")
 local packets = require("net.packets")
+local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
@@ -18,7 +19,7 @@ local types = require("net.service_types")
 local M = {}
 
 --: local Json = json.Json
---: local Tools = keeping.EventLoop
+--: local Tools = results.EventLoop
 --: ProtocolDescription = { service_description = services.Service, description = packets.Description, others = packets.Others, answers = Map(String, String) }
 
 local MARK = "SSH_FXP_"
@@ -155,13 +156,12 @@ end
 --: Then = Function({ Optional(services.CallOutcome), Json }, {})
 --: Question = { name = String, next = Then }
 --: Session = { ask = Function({ String, packets.Values, Then }, {}), can = Function({ String }, { Boolean }), close = Function({}, {}) }
---: Opened = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
 
 local function open(tools, reach, read)
 	--: is(tools, Tools)
 	--: is(reach, streams.Connector)
 	--: is(read, ProtocolDescription)
-	--: returns(Function({ Opened, Function({ String }, {}) }, { Function({}, {}) }))
+	--: returns(keeping.SessionOpener(Session))
 	local description, others = read.description, read.others
 	local numbers, kinds, codes = description.numbers, {}, {}
 	--: is(kinds, Map(Number, String)); is(codes, Map(Number, String))
@@ -170,7 +170,7 @@ local function open(tools, reach, read)
 		if name:find("^SSH_FX_") then codes[number] = name:sub(8) end
 	end
 	return function(done, lost)
-		--: is(done, Opened)
+		--: is(done, keeping.SessionCallback(Session))
 		--: is(lost, Function({ String }, {}))
 		local link, buffer, waiting, last = nil, "", {}, 0
 		--: is(link, Optional(streams.Link)); is(waiting, Map(Number, Question))
@@ -253,7 +253,7 @@ local function open(tools, reach, read)
 		end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { on_data = function(piece)
+			link = streams.create_link(stream, { on_data = function(piece)
 				--: is(piece, String)
 				buffer = buffer .. piece
 				while not is_over do
@@ -461,7 +461,7 @@ function M.connect(tools, reach, read)
 		local problems = services.check_arguments(read.service_description, name, arguments)
 		if problems then tools.schedule(function() ended({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
 		else
-			kept.with(function(session)
+			kept.with_session(function(session)
 				if is_over then return end
 				was_sent = true
 				local own = BY_HAND[name]
@@ -475,7 +475,7 @@ function M.connect(tools, reach, read)
 			end)
 		end
 		return { cancel = function() ended({ discriminator = "stopped", was_sent = was_sent }) end }
-	end, close = function() kept.close(function(session) session.close() end) end }
+	end, close = function() kept.close_session(function(session) session.close() end) end }
 end
 
 return M

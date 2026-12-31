@@ -23,7 +23,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: local Type = types.Type
 --: Formats = { starts = List(rnc.Start), problems = List(String) }
---: Options = { headers = List(http.Header), every_ms = Number }
+--: Options = { headers = List(http.HeaderField), every_ms = Number }
 
 local NO_NAMES, NONE = {}, {}
 --: is(NO_NAMES, types.Names); is(NONE, Fields)

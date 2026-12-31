@@ -48,7 +48,7 @@ return function(o)
 			local stream, why = o.start("writing/unpacking_start.lua", {})
 			if not stream then return answered(why or "no process can be started") end
 			local read = telling.create_decoder()
-			own = streams.link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do answered(telling.decode_texts(message)[1] or "") end end,
+			own = streams.create_link(stream, { on_data = function(data) for _, message in ipairs(read(data)) do answered(telling.decode_texts(message)[1] or "") end end,
 				on_ended = function(why_ended)
 					link = nil
 					answered("the process that unpacks has ended: " .. why_ended)

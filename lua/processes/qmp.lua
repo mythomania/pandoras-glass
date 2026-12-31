@@ -82,7 +82,7 @@ return function(tools, reach)
 		cancel = reach.open(function(stream, why)
 			if not stream then return lose(why or "it can't be reached") end
 			local rest = ""
-			link = streams.link(stream, { on_data = function(data)
+			link = streams.create_link(stream, { on_data = function(data)
 				rest = rest .. data
 				while true do
 					local line, after = rest:match("^([^\n]*)\n(.*)$")

@@ -16,7 +16,7 @@ local schema = require("net.schema")
 --: local Json = json.Json
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Options = { tools = results.EventLoop, ask = json_rpc.CallMethod, secret = String, folder = folders.Folder, directory = String, poll_ms = Number }
+--: Options = { tools = results.EventLoop, ask = json_rpc.CallJsonRpcMethod, secret = String, folder = folders.Folder, directory = String, poll_ms = Number }
 --: Known = { id = String, state = downloads.State, next_id = Optional(String), is_only_about = Boolean, is_over = Boolean }
 --: Fail = Function({ results.ErrorResult }, {})
 --: extends(results.ResultCallback(T), Fail)
@@ -46,16 +46,16 @@ end
 return function(options)
 	--: is(options, Options)
 	local tools = options.tools
-	local function ask(method, arguments, is_change, told)
+	local function ask(method, arguments, effect, told)
 		--: is(method, String)
 		--: is(arguments, List(Json))
-		--: is(is_change, Boolean)
+		--: is(effect, json_rpc.MethodEffect)
 		--: is(told, results.ResultCallback(Json))
 		--: returns(Running)
 		local all = { "token:" .. options.secret }
 		--: is(all, List(Json))
 		for _, one in ipairs(arguments) do all[#all + 1] = one end
-		return options.ask("aria2." .. method, { discriminator = "list", items = all }, is_change, told)
+		return options.ask("aria2." .. method, { discriminator = "list", items = all }, effect, told)
 	end
 	local function count(value)
 		--: is(value, Optional(Json))
@@ -101,7 +101,7 @@ return function(options)
 		local function go(at)
 			--: is(at, String)
 			--: returns()
-			steps.set_current_operation(ask("tellStatus", { at }, false, function(result)
+			steps.set_current_operation(ask("tellStatus", { at }, "read_only", function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local known = known_of(result.value)
 				local next_id = known.next_id
@@ -119,7 +119,7 @@ return function(options)
 		--: is(id, String)
 		--: is(told, results.ResultCallback(Nothing))
 		--: returns(Running)
-		return ask(method, { id }, true, done(told))
+		return ask(method, { id }, "change", done(told))
 	end
 	-- address: where it's from, as long as anybody knows: aria2 forgets it once it failed.
 	-- saved: the file in which it keeps the torrent that it was handed (--rpc-save-upload-metadata), if that's known.
@@ -162,7 +162,7 @@ return function(options)
 				if known.state.stage ~= "failed" then return told(results.success_without_value) end
 				-- What failed can't go on there, but what it has is found again by a new one that takes its place.
 				if not address then return told(results.failed("aria2 doesn't know any more where it's from")) end
-				steps.set_current_operation(ask("addUri", { { discriminator = "list", items = { address } }, { discriminator = "object", fields = { dir = options.directory, continue = "true" } } }, true, function(added)
+				steps.set_current_operation(ask("addUri", { { discriminator = "list", items = { address } }, { discriminator = "object", fields = { dir = options.directory, continue = "true" } } }, "change", function(added)
 					if added.discriminator ~= "done" then return told(added) end
 					local old = known.id
 					first_id = schema.text(added.value) or first_id
@@ -221,7 +221,7 @@ return function(options)
 		--: is(saved, Optional(String))
 		--: is(told, results.ResultCallback(downloads.Download))
 		--: returns(Running)
-		return ask(method, arguments, true, function(result)
+		return ask(method, arguments, "change", function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			told(results.success(download_of(schema.text(result.value) or "", address, saved)))
 		end)
@@ -249,7 +249,7 @@ return function(options)
 					end
 					return told(results.success(all))
 				end
-				steps.set_current_operation(ask(schema.text(kind[1]) or "", { unpack(kind, 2) }, false, function(result)
+				steps.set_current_operation(ask(schema.text(kind[1]) or "", { unpack(kind, 2) }, "read_only", function(result)
 					if result.discriminator ~= "done" then return told(result) end
 					for _, one in ipairs(schema.items(result.value) or {}) do rows[#rows + 1] = one end
 					go(i + 1)
@@ -259,6 +259,6 @@ return function(options)
 			return steps.operation
 		end,
 		limit_speed = function(bytes_per_second, told)
-			return ask("changeGlobalOption", { { discriminator = "object", fields = { ["max-overall-download-limit"] = ("%d"):format(bytes_per_second or 0) } } }, true, done(told))
+			return ask("changeGlobalOption", { { discriminator = "object", fields = { ["max-overall-download-limit"] = ("%d"):format(bytes_per_second or 0) } } }, "change", done(told))
 		end }
 end

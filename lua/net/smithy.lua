@@ -22,7 +22,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local Type = types.Type
---: Read = { service_description = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.Head, String }, { Optional(services.CallOutcome) }) }
+--: Read = { service_description = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.ResponseHead, String }, { Optional(services.CallOutcome) }) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}
@@ -327,7 +327,7 @@ function M.read(document)
 		elseif is_query then
 			local is_ec2 = protocol == "ec2Query"
 			route.body = { media = "application/x-www-form-urlencoded", type = { discriminator = "record", fields = takes, additional_fields_type = nil }, write = function(value)
-				local parts = { "Action=" .. http.escape(name), "Version=" .. http.escape(version) }
+				local parts = { "Action=" .. http.percent_encode(name), "Version=" .. http.percent_encode(version) }
 				--: is(parts, List(String))
 				local function add(before, one, type_)
 					--: is(before, String)
@@ -353,7 +353,7 @@ function M.read(document)
 						end
 					elseif items then
 						for i, item in ipairs(items) do add(before .. "." .. i, item, listed and listed.element_type or types.anything("")) end
-					else parts[#parts + 1] = http.escape(before) .. "=" .. http.escape(xml_values.word(one)) end
+					else parts[#parts + 1] = http.percent_encode(before) .. "=" .. http.percent_encode(xml_values.word(one)) end
 				end
 				add("", value, { discriminator = "record", fields = takes, additional_fields_type = nil })
 				return table.concat(parts, "&")
@@ -386,7 +386,7 @@ function M.read(document)
 	end
 
 	local function failure(head, body)
-		--: is(head, http.Head)
+		--: is(head, http.ResponseHead)
 		--: is(body, String)
 		--: returns(Optional(services.CallOutcome))
 		local code, why = head.headers["x-amzn-errortype"], ""

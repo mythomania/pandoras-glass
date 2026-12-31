@@ -217,7 +217,7 @@ function M.connect(tools, reach, read, options)
 		local own, href = {}, arguments.href
 		--: is(own, services.Arguments)
 		for key, one in pairs(arguments) do own[key] = one end
-		if type(href) == "string" then own.href = http.unescape(href:gsub("^%a+://[^/]*", "")) end
+		if type(href) == "string" then own.href = http.percent_decode(href:gsub("^%a+://[^/]*", "")) end
 		return below.call(name, own, hearing)
 	end }
 end

@@ -13,7 +13,7 @@ local schema = require("net.schema")
 --: local Json = json.Json
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Options = { tools = results.EventLoop, ask = json_rpc.CallMethod, directory = String, poll_ms = Number }
+--: Options = { tools = results.EventLoop, ask = json_rpc.CallJsonRpcMethod, directory = String, poll_ms = Number }
 
 local FIELDS = { discriminator = "list", items = { "name", "status", "error", "error_string", "left_until_done", "size_when_done", "have_valid", "files", "metadata_percent_complete" } }
 --: is(FIELDS, Json)
@@ -58,7 +58,7 @@ return function(options)
 		local function read_state(told)
 			--: is(told, results.ResultCallback(downloads.State))
 			--: returns(Running)
-			return ask("torrent_get", object({ ids = ids, fields = FIELDS }), false, function(result)
+			return ask("torrent_get", object({ ids = ids, fields = FIELDS }), "read_only", function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local own = schema.fields((schema.items(field(result.value, "torrents")) or {})[1])
 				if not own then return told(results.failed("it was removed")) end
@@ -82,7 +82,7 @@ return function(options)
 			--: is(told, results.ResultCallback(Nothing))
 			--: returns(Running)
 			more.ids = ids
-			return ask(method, object(more), true, done(told))
+			return ask(method, object(more), "change", done(told))
 		end
 		return { read_state = read_state, follow = function(follower) return downloads.following(tools, read_state, options.poll_ms, follower) end, pause = function(told) return simple("torrent_stop", {}, told) end,
 			go_on = function(told) return simple("torrent_start", {}, told) end, remove = function(told)
@@ -100,14 +100,14 @@ return function(options)
 		--: is(told, results.ResultCallback(downloads.Download))
 		--: returns(Running)
 		fields.download_dir = options.directory
-		return ask("torrent_add", object(fields), true, function(result)
+		return ask("torrent_add", object(fields), "change", function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local id = schema.text(field(field(result.value, "torrent_added") or field(result.value, "torrent_duplicate"), "hash_string"))
 			if id then told(results.success(download_of(id))) else told(results.failed("it didn't say which one it is")) end
 		end)
 	end
 	return { start = function(address, told) return add({ filename = address }, told) end, start_torrent = function(content, told) return add({ metainfo = hash.base64_from_bytes(content) }, told) end, list = function(told)
-		return ask("torrent_get", object({ fields = { discriminator = "list", items = { "hash_string" } } }), false, function(result)
+		return ask("torrent_get", object({ fields = { discriminator = "list", items = { "hash_string" } } }), "read_only", function(result)
 			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(downloads.Download))
@@ -116,6 +116,6 @@ return function(options)
 		end)
 	end, limit_speed = function(bytes_per_second, told)
 		-- It counts in thousands of bytes.
-		return ask("session_set", object({ speed_limit_down_enabled = bytes_per_second ~= nil, speed_limit_down = math.max(1, math.floor((bytes_per_second or 100000) / 1000)) }), true, done(told))
+		return ask("session_set", object({ speed_limit_down_enabled = bytes_per_second ~= nil, speed_limit_down = math.max(1, math.floor((bytes_per_second or 100000) / 1000)) }), "change", done(told))
 	end }
 end

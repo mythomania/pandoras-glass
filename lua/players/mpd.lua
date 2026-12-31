@@ -47,7 +47,7 @@ return function(event_loop, connector, name)
 			if not stream then return on_connection_lost(error_message or "it can't be reached") end
 			local unparsed_text, response_fields, has_greeting = "", {}, false
 			--: is(response_fields, List(ResponseField))
-			local link = streams.link(stream, { on_data = function(data)
+			local link = streams.create_link(stream, { on_data = function(data)
 				unparsed_text = unparsed_text .. data
 				while not is_finished do
 					local line, remaining_text = unparsed_text:match("^([^\n]*)\n(.*)$")

@@ -178,7 +178,7 @@ return function(kept, tools)
 			ended()
 		end
 		local read = messages.create_message_decoder()
-		link = streams.link(stream, { on_data = function(data)
+		link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do if not is_over then heard(message) end end
 		end, on_ended = finish, on_bytes_sent = function()
 			if not link or link:get_buffered_byte_count() > FULL / 2 then return end

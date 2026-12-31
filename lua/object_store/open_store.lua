@@ -69,7 +69,7 @@ return function(options)
 		local worker_error = nil
 		--: is(worker_error, Optional(String))
 		local decode_messages = messages.create_message_decoder()
-		link = streams.link(stream, { on_data = function(data)
+		link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(decode_messages(data)) do
 				local kind, rest = message:sub(1, 1), message:sub(2)
 				if kind == "e" then worker_error = rest end

@@ -15,6 +15,7 @@ local json = require("web.json")
 local keeping = require("net.reconnecting_session")
 local routes = require("net.routes")
 local rpc = require("net.rpc")
+local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
@@ -24,7 +25,7 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Tools = keeping.EventLoop
+--: local Tools = results.EventLoop
 --: Link = { send = Function({ String }, {}), close = Function({}, {}) }
 -- open(got, opened, lost): got(text): a message. opened(link) or opened(nil, why). lost(why). begun: once it's agreed on a version
 --: Carrier = { open = Function({ Function({ String }, {}), Function({ Optional(Link), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) }) }
@@ -45,7 +46,7 @@ function M.over_stream(reach)
 		return reach.open(function(stream, why)
 			if not stream then return opened(nil, why) end
 			local link
-			link = streams.link(stream, { on_data = rpc.lines(got), on_ended = function(reason) lost(reason == "closed" and "the server ended" or reason) end })
+			link = streams.create_link(stream, { on_data = rpc.lines(got), on_ended = function(reason) lost(reason == "closed" and "the server ended" or reason) end })
 			local own = link
 			opened({ send = function(text) own:send(text .. "\n") end, close = function() own:close() end })
 		end)
@@ -56,7 +57,7 @@ function M.over_http(tools, reach, path, headers)
 	--: is(tools, http.HttpClientDependencies)
 	--: is(reach, streams.Connector)
 	--: is(path, String)
-	--: is(headers, List(http.Header))
+	--: is(headers, List(http.HeaderField))
 	--: returns(Carrier)
 	return { open = function(got, opened, lost)
 		--: is(got, Function({ String }, {}))
@@ -66,24 +67,24 @@ function M.over_http(tools, reach, path, headers)
 		local function ask(method, body, on_head)
 			--: is(method, String)
 			--: is(body, String)
-			--: is(on_head, Function({ http.Head }, { Boolean }))
+			--: is(on_head, Function({ http.ResponseHead }, { Boolean }))
 			--: returns()
 			local own = { { "Accept", "application/json, text/event-stream" }, { "Content-Type", "application/json" }, { "MCP-Protocol-Version", VERSION } }
-			--: is(own, List(http.Header))
+			--: is(own, List(http.HeaderField))
 			for _, header in ipairs(headers) do own[#own + 1] = header end
 			if session then own[#own + 1] = { "Mcp-Session-Id", session } end
 			local parts, items, is_wanted = {}, nil, true
 			--: is(parts, List(String)); is(items, Optional(Function({ String }, {})))
 			local stop = nil
 			--: is(stop, Optional(Function({}, { Boolean })))
-			stop = http.ask(tools, reach, { method = method, target = path, headers = own, body = body, silent_ms = method == "GET" and 24 * 3600 * 1000 or 600000 }, {
-				head = function(head)
+			stop = http.send_request(tools, reach, { method = method, target = path, headers = own, body = body, idle_timeout_ms = method == "GET" and 24 * 3600 * 1000 or 600000 }, {
+				on_head = function(head)
 					session = head.headers["mcp-session-id"] or session
 					is_wanted = on_head(head)
 					local media = head.headers["content-type"] or ""
 					if routes.is_stream(media) then items = routes.items(media, function(value) got(json.serialize(value)) end) end
 				end,
-				body = function(piece)
+				on_body_bytes = function(piece)
 					if not is_wanted then return end
 					if items then items(piece) else parts[#parts + 1] = piece end
 				end,
@@ -91,7 +92,7 @@ function M.over_http(tools, reach, path, headers)
 					if stop then stops[stop] = nil end
 					if is_over then return end
 					local whole = table.concat(parts)
-					if ending.discriminator ~= "whole" and method == "POST" then return lost(ending.error_message) end
+					if ending.discriminator ~= "complete" and method == "POST" then return lost(ending.error_message) end
 					if whole:find("%S") and is_wanted then got(whole) end
 				end,
 			})
@@ -302,7 +303,7 @@ function M.connect(tools, carrier, done)
 	local keeper = keeping.create_reconnecting_session(tools, function(done_opening, lost)
 		return open(function(session, why) done_opening(session, why, nil) end, lost)
 	end)
-	tell = keeper.happened
+	tell = keeper.notify_subscribers
 
 	local function call(name, arguments, hearing)
 		--: is(name, String)
@@ -323,7 +324,7 @@ function M.connect(tools, carrier, done)
 		end
 		local problems = connection and services.check_arguments(connection.service_description, name, arguments)
 		if problems then tools.schedule(function() finish({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
-		else keeper.with(function(session)
+		else keeper.with_session(function(session)
 			--: is(session, Session)
 			if is_over then return end
 			hearings[token] = hearing
@@ -361,10 +362,10 @@ function M.connect(tools, carrier, done)
 		end }
 	end
 
-	keeper.with(function(session)
+	keeper.with_session(function(session)
 		--: is(session, Session)
-		local own = { service_description = session.service_description, call = call, follow = keeper.follow, close = function()
-			keeper.close(function(last)
+		local own = { service_description = session.service_description, call = call, follow = keeper.subscribe_to_session, close = function()
+			keeper.close_session(function(last)
 				--: is(last, Session)
 				last.link.close()
 				last.peer.fail()

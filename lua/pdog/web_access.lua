@@ -35,7 +35,7 @@ local M = {}
 function M.properties(text, kind)
 	--: is(text, String); is(kind, Kind)
 	--: returns(Optional(List(property.Property)))
-	local address, out = addresses.read(text), {} --: is(out, List(property.Property))
+	local address, out = addresses.parse_url(text), {} --: is(out, List(property.Property))
 	if not address or address.host == "" or address.scheme ~= "https" and address.scheme ~= "http" then return nil end
 	local function add(name, value)
 		--: is(name, String); is(value, String)
@@ -173,7 +173,7 @@ function M.new(o)
 		return is_allowed
 	end, allow = function(given, scope, address, done)
 		if scope == "host" or scope == "everything" then
-			local read = addresses.read(address)
+			local read = addresses.parse_url(address)
 			local rule = {} --: is(rule, Rule)
 			if scope == "host" then
 				if not read then return done("it isn't a URL") end

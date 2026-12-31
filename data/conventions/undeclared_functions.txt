@@ -192,13 +192,7 @@ lua/money/hledger.lua: return
 lua/money/in_files.lua: return
 lua/nearby_devices/bluez.lua: return
 lua/nearby_devices/kde_connect.lua: return
-lua/net/fetch_url.lua: return
-lua/net/http.lua: M.days
-lua/net/json_rpc.lua: return
-lua/net/reconnecting_message_stream.lua: return
-lua/net/reconnecting_session.lua: M.create_reconnecting_session
 lua/net/schema.lua: M.reader
-lua/net/streams.lua: Link.get_buffered_byte_count Link.close Link.release
 lua/networks/iwd.lua: return
 lua/networks/network_manager.lua: return
 lua/notes/notebook_implementation.lua: return

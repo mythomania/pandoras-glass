@@ -27,7 +27,7 @@ local M = {}
 --: Output = { String, String }
 -- outputs: for each type that has fields: those that can be asked for without arguments, { name, the type as GraphQL writes it }.
 --: Schema = { service_description = services.Service, asked = Map(String, Asked), outputs = Map(String, List(Output)), unions = Map(String, List(String)) }
---: Options = { headers = List(http.Header), depth = Optional(Number) }
+--: Options = { headers = List(http.HeaderField), depth = Optional(Number) }
 
 local DEPTH = 2
 local SUBSCRIPTION_MS = 24 * 3600 * 1000

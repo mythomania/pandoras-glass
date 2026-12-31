@@ -51,7 +51,7 @@ return function(sys)
 	end
 
 	local read, link = telling.create_decoder(), nil --: is(link, Optional(streams.Link))
-	local own = streams.link(sys.parent_stream, { on_data = function(data)
+	local own = streams.create_link(sys.parent_stream, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
 			local words = telling.decode_texts(message)
 			local answer = "nobody asks that"

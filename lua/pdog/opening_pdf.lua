@@ -30,13 +30,13 @@ return function(o)
 		local web = network
 		trouble = nil
 		local no = nil --: is(no, Optional(String))
-		local visitor = visiting({ dependencies = web.dependencies, keeps_cookies = false, headers = {}, reach_of = function(scheme, host, port)
+		local visitor = visiting.create_url_fetcher({ dependencies = web.dependencies, has_cookies = false, headers = {}, get_allowed_connector = function(scheme, host, port)
 			if scheme ~= "https" then return nil end
-			local reach, why = web.secure(host, port, dns.is_public)
+			local reach, why = web.create_tls_connector(host, port, dns.is_public_address)
 			no = why
 			return reach
 		end, should_follow_redirect = function(address)
-			--: is(address, addresses.Address)
+			--: is(address, addresses.Url)
 			-- Where GitHub has its files. What comes is compared with what it has to be, wherever it's from.
 			return address.host == library.host or address.host:find("%.githubusercontent%.com$") ~= nil
 		end })

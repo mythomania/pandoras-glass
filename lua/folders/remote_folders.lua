@@ -6,7 +6,6 @@
 local remote_address = require("folders.remote_address")
 local folders = require("folders.folder")
 local json = require("web.json")
-local reconnecting_session = require("net.reconnecting_session")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -18,7 +17,7 @@ local M = {}
 
 --: RemoteFoldersDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
 --: extends(RemoteFoldersDependencies, results.EventLoopWithRandom)
---: extends(RemoteFoldersDependencies, reconnecting_session.EventLoop)
+--: extends(RemoteFoldersDependencies, results.EventLoop)
 -- create_ssh_connector(arguments, token): Returns a connector that starts `ssh` with these arguments. token: Identifies the server in the
 --   prompts of this `ssh` (find_server_by_token).
 -- on_server_state_changed(server): Called after each change of a server's state.

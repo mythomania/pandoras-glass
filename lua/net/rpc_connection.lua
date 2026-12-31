@@ -48,7 +48,7 @@ function M.connect(tools, reach, service_description, options)
 			if not stream then return lose(why or "it can't be reached") end
 			local push = nil
 			--: is(push, Optional(Function({ String }, {})))
-			local own = streams.link(stream, { on_data = function(bytes)
+			local own = streams.create_link(stream, { on_data = function(bytes)
 				local take = push
 				if not take then return end
 				if not pcall(function() take(bytes) end) then lose("it said what isn't JSON-RPC") end

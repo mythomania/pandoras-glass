@@ -337,7 +337,7 @@ function M.sign(keys, secrets)
 	--: is(secrets, Map(String, String))
 	--: returns(routes.Sign)
 	return function(request, wanted)
-		--: is(request, http.Request)
+		--: is(request, http.ClientRequest)
 		--: is(wanted, List(List(String)))
 		if #wanted == 0 then return request end
 		local missing = ""
@@ -350,11 +350,11 @@ function M.sign(keys, secrets)
 					local key, secret = keys[name], secrets[name] or ""
 					if not key then return nil, "nothing describes the key " .. name end
 					local header = nil
-					--: is(header, Optional(http.Header))
+					--: is(header, Optional(http.HeaderField))
 					if key.discriminator == "header" then header = { key.called, secret }
 					elseif key.discriminator == "cookie" then header = { "Cookie", key.called .. "=" .. secret }
 					elseif key.discriminator == "query" then
-						request.target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. http.escape(key.called) .. "=" .. http.escape(secret)
+						request.target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. http.percent_encode(key.called) .. "=" .. http.percent_encode(secret)
 					elseif key.discriminator == "basic" then header = { "Authorization", "Basic " .. hash.base64_from_bytes(secret) }
 					elseif key.discriminator == "bearer" then header = { "Authorization", "Bearer " .. secret }
 					else return nil, "it isn't known here how to use the key " .. name end

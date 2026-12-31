@@ -20,7 +20,7 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Options = { tools = results.EventLoop, visitor = visiting.Visitor, folder = folders.Folder, kept = folders.Folder, piece_bytes = Number, retry_ms = Number }
+--: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, folder = folders.Folder, kept = folders.Folder, piece_bytes = Number, retry_ms = Number }
 --: Piece = { at = Number, file = folders.FileEntry }
 --: Record = { address = String, name = String, tag = Optional(String), total = Optional(Number), is_paused = Boolean, is_complete = Boolean, failure = String }
 
@@ -44,7 +44,7 @@ end
 
 -- What the site calls it (RFC 6266), or what its address ends with.
 local function name_of(address, header)
-	--: is(address, addresses.Address)
+	--: is(address, addresses.Url)
 	--: is(header, Optional(String))
 	--: returns(String)
 	local said = header or ""
@@ -267,7 +267,7 @@ function M.open(options, told)
 		end
 		run = function()
 			if record.is_paused or record.is_complete or record.failure ~= "" or is_removed or is_loading then return end
-			local address = addresses.read(record.address)
+			local address = addresses.parse_url(record.address)
 			if not address then return fail("it isn't an address") end
 			-- What was written last has to be there before it's said from where on.
 			is_loading = true
@@ -276,17 +276,17 @@ function M.open(options, told)
 				next_()
 				if own_round ~= round then return end
 				local headers, tag, problem, again_in_ms, is_all = { { "Accept-Encoding", "identity" } }, record.tag, nil, nil, false
-				--: is(headers, List(http.Header)); is(problem, Optional(String)); is(again_in_ms, Optional(Number))
+				--: is(headers, List(http.HeaderField)); is(problem, Optional(String)); is(again_in_ms, Optional(Number))
 				if kept_bytes > 0 and not tag then start_over() end
 				if kept_bytes > 0 and tag then
 					headers[2] = { "Range", ("bytes=%d-"):format(kept_bytes) }
 					headers[3] = { "If-Range", tag }
 				end
-				loading = options.visitor.ask({ method = "GET", address = address, headers = headers, body = "" }, { head = function(from, head)
+				loading = options.visitor.request_url({ method = "GET", url = address, headers = headers, body = "" }, { on_response_head = function(from, head)
 					if own_round ~= round then return end
 					local own_headers = head.headers
 					if head.status == 429 or head.status == 503 or head.status == 502 or head.status == 504 then
-						problem, again_in_ms = ("%d %s"):format(head.status, head.reason), http.after_ms(own_headers, 0)
+						problem, again_in_ms = ("%d %s"):format(head.status, head.reason), http.retry_after_ms_from_headers(own_headers, 0)
 						return
 					end
 					local first, total = (own_headers["content-range"] or ""):match("^bytes (%d+)%-%d+/(%d+)")
@@ -312,7 +312,7 @@ function M.open(options, told)
 					end
 					why = ""
 					tell()
-				end, body = function(bytes)
+				end, on_response_bytes = function(bytes)
 					if own_round ~= round or problem or is_all then return end
 					tries = 0
 					buffer[#buffer + 1], buffered = bytes, buffered + #bytes
@@ -390,7 +390,7 @@ function M.open(options, told)
 	local steps = results.create_operation_sequence()
 	local function finish()
 		local made = { start = function(address, told_it)
-			local read = addresses.read(address)
+			local read = addresses.parse_url(address)
 			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return results.deliver_later(tools, told_it, results.failed("only addresses on the web can be loaded")) end
 			local record = { address = address, name = name_of(read, nil), tag = nil, total = nil, is_paused = false, is_complete = false, failure = "" } --: is(record, Record)
 			local own, add_folder = results.create_operation_sequence(), options.kept.add_folder

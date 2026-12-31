@@ -10,6 +10,7 @@
 local abnf = require("net.abnf")
 local hash = require("web.hash")
 local json = require("web.json")
+local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
@@ -20,8 +21,8 @@ local M = {}
 
 --: local Json = json.Json
 --: Keys = { user = String, password = String }
---: Options = { host = String, keys = Optional(Keys), trust = Optional(tls.Trust) }
---: local Tools = tls.EventLoop
+--: Options = { host = String, keys = Optional(Keys), trust = Optional(tls.TrustStore) }
+--: local Tools = results.EventLoop
 
 -- Section 4.5.3.2: what a server may take for each reply, and after the message itself.
 local SILENT_MS, END_MS = 300000, 600000
@@ -173,7 +174,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 					local stream = own and own:release()
 					link, buffer = nil, ""
 					if not stream then return end
-					cancel = tls.upgrade(tools, trust, stream, reach.name:gsub(":%d+$", ""), function(inside, why)
+					cancel = tls.create_tls_stream(tools, trust, stream, reach.name:gsub(":%d+$", ""), function(inside, why)
 						if not inside then return fail(why or "") end
 						attach(inside)
 						greet(true)
@@ -191,7 +192,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	function attach(stream)
 		--: is(stream, streams.Stream)
 		--: returns()
-		link = streams.link(stream, { on_data = function(piece)
+		link = streams.create_link(stream, { on_data = function(piece)
 			--: is(piece, String)
 			buffer = buffer .. piece
 			while not is_over do

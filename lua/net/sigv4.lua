@@ -54,12 +54,12 @@ function M.sign(keys, unix_time)
 	--: is(unix_time, Function({}, { Number }))
 	--: returns(routes.Sign)
 	return function(request, wanted)
-		--: is(request, http.Request)
+		--: is(request, http.ClientRequest)
 		--: is(wanted, List(List(String)))
 		local date, moment = M.time(unix_time())
 		local digest = hash.hex_from_bytes(hash.sha256(request.body))
 		local added = { { "X-Amz-Date", moment }, { "X-Amz-Content-Sha256", digest } }
-		--: is(added, List(http.Header))
+		--: is(added, List(http.HeaderField))
 		if keys.token then added[#added + 1] = { "X-Amz-Security-Token", keys.token or "" } end
 		for _, each in ipairs(wanted) do
 			for _, one in ipairs(each) do
@@ -90,7 +90,7 @@ function M.sign(keys, unix_time)
 		table.sort(parts)
 		-- Everything but S3 escapes the path once more.
 		path = path or "/"
-		if keys.service ~= "s3" then path = http.escape(path, "/") end
+		if keys.service ~= "s3" then path = http.percent_encode(path, "/") end
 		local signed = table.concat(names, ";")
 		local canonical = table.concat({ request.method, path, table.concat(parts, "&"), table.concat(lines), signed, digest }, "\n")
 		local scope = date .. "/" .. keys.region .. "/" .. keys.service .. "/aws4_request"
@@ -101,7 +101,7 @@ function M.sign(keys, unix_time)
 			key = M.hmac(key, part)
 		end
 		local authorization = { "Authorization", "AWS4-HMAC-SHA256 Credential=" .. keys.id .. "/" .. scope .. ", SignedHeaders=" .. signed .. ", Signature=" .. hash.hex_from_bytes(M.hmac(key, text)) }
-		--: is(authorization, http.Header)
+		--: is(authorization, http.HeaderField)
 		request.headers[#request.headers + 1] = authorization
 		return request, nil
 	end

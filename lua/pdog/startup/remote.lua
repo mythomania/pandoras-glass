@@ -97,7 +97,7 @@ return function(o)
 			given = { "-o", "BatchMode=yes" }
 			for _, one in ipairs(arguments) do given[#given + 1] = one end
 		end
-		return network.program(ssh, given, all)
+		return network.create_program_connector(ssh, given, all)
 	end })
 	remote = made
 	local function saved()

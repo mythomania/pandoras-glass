@@ -18,7 +18,7 @@ local visiting = require("net.fetch_url")
 local xml = require("net.xml")
 
 --: local Json = json.Json
---: Options = { tools = results.EventLoop, visitor = visiting.Visitor, formats = formats_of.Formats, address = String, read_html = Function({ String }, { xml.Element }), every_ms = Number }
+--: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, formats = formats_of.Formats, address = String, read_html = Function({ String }, { xml.Element }), every_ms = Number }
 --: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 local MOST_BYTES = 32 * 1024 * 1024
@@ -40,7 +40,7 @@ local function seconds(text)
 	-- RFC 2822, section 4.3.
 	if #year == 2 then full = full + (full < 50 and 2000 or 1900) end
 	local away = sign and ((tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60) * (sign == "-" and -1 or 1) or (ZONES[rest:match("(%u%u%u)%s*$") or ""] or 0) * 3600
-	return http.days(full, number, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - away
+	return http.unix_day_from_date(full, number, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - away
 end
 
 -- "3723", "62:03" or "01:02:03".
@@ -77,7 +77,7 @@ return function(options)
 	end
 
 	local function medium(base, from, kind, bytes, duration, label)
-		--: is(base, addresses.Address)
+		--: is(base, addresses.Url)
 		--: is(from, String)
 		--: is(kind, String)
 		--: is(bytes, Optional(Number))
@@ -93,7 +93,7 @@ return function(options)
 	local function read(is, value, base)
 		--: is(is, String)
 		--: is(value, Json)
-		--: is(base, addresses.Address)
+		--: is(base, addresses.Url)
 		--: returns(Read)
 		local all = schema.fields(value) or {}
 		--: is(all, schema.Fields)
@@ -103,7 +103,7 @@ return function(options)
 			--: is(text, String)
 			--: returns(String)
 			local address = text ~= "" and addresses.resolve_reference(base, text)
-			return address and addresses.write(address) or ""
+			return address and addresses.serialize_url(address) or ""
 		end
 		local function add(id, title, text, page, authors, tags, published, media)
 			--: is(id, String)
@@ -203,17 +203,17 @@ return function(options)
 	local function ask(told)
 		--: is(told, results.ResultCallback(Read))
 		--: returns(results.Operation)
-		local address = addresses.read(options.address)
+		local address = addresses.parse_url(options.address)
 		if not address then return results.deliver_later(tools, told, results.failed("it isn't an address")) end
 		local parts, status, reason, from, count, headers, after_ms = {}, 0, "", address, 0, {}, nil
-		--: is(parts, List(String)); is(headers, List(http.Header)); is(after_ms, Optional(Number))
+		--: is(parts, List(String)); is(headers, List(http.HeaderField)); is(after_ms, Optional(Number))
 		local etag, date = tag, modified
 		if last and etag then headers[1] = { "If-None-Match", etag } end
 		if last and date then headers[#headers + 1] = { "If-Modified-Since", date } end
-		return visitor.ask({ method = "GET", address = address, headers = headers, body = "" }, { head = function(at, head)
-			status, reason, from, after_ms = head.status, head.reason, at, http.after_ms(head.headers, 0)
+		return visitor.request_url({ method = "GET", url = address, headers = headers, body = "" }, { on_response_head = function(at, head)
+			status, reason, from, after_ms = head.status, head.reason, at, http.retry_after_ms_from_headers(head.headers, 0)
 			if status == 200 then tag, modified = head.headers.etag, head.headers["last-modified"] end
-		end, body = function(bytes)
+		end, on_response_bytes = function(bytes)
 			count = count + #bytes
 			if count <= MOST_BYTES then parts[#parts + 1] = bytes end
 		end, on_ended = function(trouble)

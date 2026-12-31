@@ -10,7 +10,7 @@ local results = require("results")
 local visiting = require("net.fetch_url")
 local xml = require("net.xml")
 
---: Options = { tools = results.EventLoop, visitor = visiting.Visitor, read = Function({ String }, { xml.Element }), most_bytes = Number }
+--: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, read = Function({ String }, { xml.Element }), most_bytes = Number }
 --: local Running = results.Operation
 --: local Told = results.ResultCallback(pages.Page)
 
@@ -19,27 +19,27 @@ return function(options)
 	local tools, visitor = options.tools, options.visitor
 	local ask
 	local function open(address, told)
-		--: is(address, addresses.Address)
+		--: is(address, addresses.Url)
 		--: is(told, Told)
 		--: returns(Running)
-		return ask({ method = "GET", address = address, headers = {}, body = "" }, told)
+		return ask({ method = "GET", url = address, headers = {}, body = "" }, told)
 	end
 	local function page_of(content, kind, address)
 		--: is(content, String)
 		--: is(kind, String)
-		--: is(address, addresses.Address)
+		--: is(address, addresses.Url)
 		--: returns(pages.Page)
 		local charset = kind:match("[Cc][Hh][Aa][Rr][Ss][Ee][Tt]=\"?([%w_-]+)") or content:sub(1, 1024):match("<[Mm][Ee][Tt][Aa][^>]-[Cc][Hh][Aa][Rr][Ss][Ee][Tt]=[\"']?([%w_-]+)")
 		local text = message.to_utf8(content:gsub("^\239\187\191", ""), (charset or "utf-8"):lower())
 		if kind:lower():find("^text/plain") then
-			return { address = addresses.write(address), title = "", language = "", text = text, links = {}, forms = {}, feeds = {}, facts = {} }
+			return { address = addresses.serialize_url(address), title = "", language = "", text = text, links = {}, forms = {}, feeds = {}, facts = {} }
 		end
 		local seen = reading.extract(options.read(text), address)
 		local links, forms = {}, {}
 		--: is(links, List(pages.Link)); is(forms, List(pages.Form))
 		for i, one in ipairs(seen.links) do
 			links[i] = { text = one.text, address = one.address, relation = one.relation, open = function(told)
-				local leads_to = addresses.read(one.address)
+				local leads_to = addresses.parse_url(one.address)
 				if not leads_to then return results.deliver_later(tools, told, results.failed("the address isn't valid")) end
 				return open(leads_to, told)
 			end }
@@ -51,26 +51,26 @@ return function(options)
 				if one.media == "multipart/form-data" and one.method == "POST" then return results.deliver_later(tools, told, results.failed("forms that upload files aren't supported")) end
 				local parts = {}
 				--: is(parts, List(String))
-				for at, each in ipairs(pairs_to_send) do parts[at] = http.escape(each.name):gsub("%%20", "+") .. "=" .. http.escape((each.value:gsub("\r?\n", "\r\n"))):gsub("%%20", "+") end
+				for at, each in ipairs(pairs_to_send) do parts[at] = http.percent_encode(each.name):gsub("%%20", "+") .. "=" .. http.percent_encode((each.value:gsub("\r?\n", "\r\n"))):gsub("%%20", "+") end
 				local body = table.concat(parts, "&")
-				if one.method == "POST" then return ask({ method = "POST", address = one.address, headers = { { "Content-Type", "application/x-www-form-urlencoded" } }, body = body }, told) end
+				if one.method == "POST" then return ask({ method = "POST", url = one.address, headers = { { "Content-Type", "application/x-www-form-urlencoded" } }, body = body }, told) end
 				local to = one.address
-				return open({ scheme = to.scheme, login = to.login, host = to.host, port = to.port, path = to.path, query = body, fragment = nil }, told)
+				return open({ scheme = to.scheme, userinfo = to.userinfo, host = to.host, port = to.port, path = to.path, query = body, fragment = nil }, told)
 			end }
 		end
-		return { address = addresses.write(address), title = seen.title, language = seen.language, text = seen.text, links = links, forms = forms, feeds = seen.feeds, facts = seen.facts }
+		return { address = addresses.serialize_url(address), title = seen.title, language = seen.language, text = seen.text, links = links, forms = forms, feeds = seen.feeds, facts = seen.facts }
 	end
 	ask = function(request, told)
-		--: is(request, visiting.Request)
+		--: is(request, visiting.UrlRequest)
 		--: is(told, Told)
 		--: returns(Running)
-		local pieces, count, from, kind, status, reason, is_too_much = {}, 0, request.address, "", 0, "", false
+		local pieces, count, from, kind, status, reason, is_too_much = {}, 0, request.url, "", 0, "", false
 		--: is(pieces, List(String))
 		local running = nil
 		--: is(running, Optional(Running))
-		local own = visitor.ask(request, { head = function(address, head)
+		local own = visitor.request_url(request, { on_response_head = function(address, head)
 			from, kind, status, reason = address, head.headers["content-type"] or "text/html", head.status, head.reason
-		end, body = function(bytes)
+		end, on_response_bytes = function(bytes)
 			count = count + #bytes
 			if is_too_much then return end
 			pieces[#pieces + 1] = bytes
@@ -91,7 +91,7 @@ return function(options)
 		return own
 	end
 	return { open = function(text, told)
-		local address = addresses.read(text)
+		local address = addresses.parse_url(text)
 		if not address then return results.deliver_later(tools, told, results.failed("the address isn't valid")) end
 		return open(address, told)
 	end }

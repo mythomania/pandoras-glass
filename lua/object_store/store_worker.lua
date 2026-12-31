@@ -15,7 +15,7 @@ return function(options)
 	local context = options.process_context
 	local received_messages, decode_messages, is_parent_gone = {}, messages.create_message_decoder(), false
 	--: is(received_messages, List(String))
-	local link = streams.link(context.parent_stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do received_messages[#received_messages + 1] = message end end, on_ended = function() is_parent_gone = true end })
+	local link = streams.create_link(context.parent_stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do received_messages[#received_messages + 1] = message end end, on_ended = function() is_parent_gone = true end })
 	local function throw_random_bytes_error()
 		--: returns(String)
 		error("nothing is made here", 0)

@@ -38,7 +38,7 @@ local M = {}
 -- By name: what kind of column it is.
 --: Columns = Map(String, String)
 
-M.HEADERS = { { "Notion-Version", "2026-12-01" } } --: is(M.HEADERS, List(http.Header))
+M.HEADERS = { { "Notion-Version", "2026-12-01" } } --: is(M.HEADERS, List(http.HeaderField))
 
 local MOST = 100
 -- Notion rounds the time of a change to the minute.
@@ -55,13 +55,13 @@ local KINDS = { rich_text = "text", select = "text", status = "text", multi_sele
 
 function M.sign(secret)
 	--: is(secret, String)
-	--: returns(Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }))
+	--: returns(Function({ http.ClientRequest, List(List(String)) }, { Optional(http.ClientRequest), Optional(String) }))
 	return function(request)
 		local headers = {}
-		--: is(headers, List(http.Header))
+		--: is(headers, List(http.HeaderField))
 		for i, one in ipairs(request.headers) do headers[i] = one end
 		headers[#headers + 1] = { "Authorization", "Bearer " .. secret }
-		return { method = request.method, target = request.target, headers = headers, body = request.body, silent_ms = request.silent_ms }, nil
+		return { method = request.method, target = request.target, headers = headers, body = request.body, idle_timeout_ms = request.idle_timeout_ms }, nil
 	end
 end
 

@@ -41,8 +41,8 @@ local function is_near(host)
 	--: is(host, String)
 	--: returns(Boolean)
 	local bare = host:gsub("^%[", ""):gsub("%]$", ""):gsub("%.$", "")
-	local written = dns.address(bare)
-	if written then return not dns.is_public(written) end
+	local written = dns.parse_ip_address(bare)
+	if written then return not dns.is_public_address(written) end
 	return not bare:find(".", 1, true) or bare:find("%.local$") ~= nil or bare:find("%.localhost$") ~= nil or bare:find("%.internal$") ~= nil or bare:find("%.home%.arpa$") ~= nil or bare:find("^[%d.]+$") ~= nil
 end
 M.is_near = is_near
@@ -65,19 +65,19 @@ function M.new(o)
 	local function whole(said, folder, is_entered)
 		--: is(said, String); is(folder, Optional(String)); is(is_entered, Boolean)
 		--: returns(Optional(String), Optional(String))
-		local read = addresses.read(said)
+		local read = addresses.parse_url(said)
 		if not read then
 			local path = said:gsub("^~/", function() return o.home_folder_path .. "/" end)
 			if path:sub(1, 1) ~= "/" then
 				if not folder then return nil, "Enter the full path of the schema." end
 				path = folder .. "/" .. path
 			end
-			local base = addresses.read("file:///")
-			local at = base and addresses.resolve_reference(base, http.escape(path, "/"))
-			return at and addresses.write(at), nil
+			local base = addresses.parse_url("file:///")
+			local at = base and addresses.resolve_reference(base, http.percent_encode(path, "/"))
+			return at and addresses.serialize_url(at), nil
 		end
 		read.fragment = nil
-		if read.scheme == "file" then return addresses.write(read), nil end
+		if read.scheme == "file" then return addresses.serialize_url(read), nil end
 		if read.scheme ~= "https" and read.scheme ~= "http" then return nil, "Can't open schemas from URLs that begin with " .. read.scheme .. ":." end
 		if is_near(read.host) and not is_entered then return nil, "The schema is on this computer or the local network: " .. said .. ". To use it, choose it with “Choose schema…”." end
 		-- What a stranger could change on the way isn't taken; most sites have both.
@@ -85,7 +85,7 @@ function M.new(o)
 			read.scheme = "https"
 			if read.port == 80 then read.port = 443 end
 		end
-		return addresses.write(read), nil
+		return addresses.serialize_url(read), nil
 	end
 	local function path_of(address)
 		--: is(address, String)
@@ -199,7 +199,7 @@ function M.new(o)
 	local function site(address)
 		--: is(address, String)
 		--: returns(String)
-		local read = addresses.read(address)
+		local read = addresses.parse_url(address)
 		return read and read.host or address
 	end
 	local function is_always(address)

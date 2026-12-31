@@ -10,6 +10,7 @@
 -- Not there: what came after the RFC (CAP, SASL, message tags).
 local json = require("web.json")
 local keeping = require("net.reconnecting_session")
+local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
@@ -24,7 +25,7 @@ local M = {}
 --: Speech = { service_description = services.Service, takes = Map(String, List(Parameter)), replies = Map(String, Reply) }
 --: Who = { nick = String, user = String, name = String, password = Optional(String) }
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, keeping.EventLoop)
+--: extends(Tools, results.EventLoop)
 --: Message = { from = String, command = String, parameters = List(String) }
 --: Command = { text = String, ended = Function({ services.CallOutcome }, {}) }
 -- drop: false if it's too late, as it was sent.
@@ -179,10 +180,9 @@ local function open(tools, reach, speech, who, happened)
 	--: is(speech, Speech)
 	--: is(who, Who)
 	--: is(happened, Function({ services.ServiceEvent }, {}))
-	--: Done = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
-	--: returns(Function({ Done, Function({ String }, {}) }, { Function({}, {}) }))
+	--: returns(keeping.SessionOpener(Session))
 	return function(done, lost)
-		--: is(done, Done)
+		--: is(done, keeping.SessionCallback(Session))
 		--: is(lost, Function({ String }, {}))
 		local link = nil
 		--: is(link, Optional(streams.Link))
@@ -328,7 +328,7 @@ local function open(tools, reach, speech, who, happened)
 		end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
+			link = streams.create_link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
 			if who.password then send(M.command(speech, "PASS", { password = who.password })) end
 			send(M.command(speech, "NICK", { nickname = who.nick }))
 			send(M.command(speech, "USER", { user = who.user, mode = "0", unused = "*", realname = who.name }))
@@ -358,7 +358,7 @@ function M.connect(tools, reach, speech, who)
 		tell(happening)
 	end
 	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, who, happened))
-	tell = kept.happened
+	tell = kept.notify_subscribers
 	return { service_description = speech.service_description, call = function(name, arguments, hearing)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
@@ -382,7 +382,7 @@ function M.connect(tools, reach, speech, who)
 		if problems or not own_text then
 			tools.schedule(function() ended({ discriminator = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
 		else
-			kept.with(function(session)
+			kept.with_session(function(session)
 				if is_over then return end
 				local command = { text = own_text, ended = ended }
 				--: is(command, Command)
@@ -396,7 +396,7 @@ function M.connect(tools, reach, speech, who)
 			end)
 		end
 		return { cancel = function() ended({ discriminator = "stopped", was_sent = not drop() }) end }
-	end, follow = kept.follow, close = function() kept.close(function(session) session.close() end) end }
+	end, follow = kept.subscribe_to_session, close = function() kept.close_session(function(session) session.close() end) end }
 end
 
 return M

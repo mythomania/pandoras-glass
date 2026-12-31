@@ -397,7 +397,7 @@ local function find_base_url(self, request)
 	-- IP addresses are safe from DNS rebinding, because no other site can have one as its host name.
 	local ip_address = host:match("^%[([%x:.]+)%]") or host:match("^(%d+%.%d+%.%d+%.%d+)")
 	local port = host:match("[%]%d]:(%d+)$") or "80"
-	if self.is_reachable_from_network and ip_address and dns.address(ip_address) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, url_path_prefix = "" } end
+	if self.is_reachable_from_network and ip_address and dns.parse_ip_address(ip_address) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, url_path_prefix = "" } end
 	return nil
 end
 

@@ -38,7 +38,7 @@ local function item_from_response(response)
 	--: returns(Optional(WebdavItem))
 	local href = response.href and response.href[1]
 	if not href then return nil end
-	local item = { path = http.unescape((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
+	local item = { path = http.percent_decode((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size_bytes = 0, changed_at_unix_seconds = nil, content_tag = "", strong_etag = nil }
 	--: is(item, WebdavItem)
 	local has_properties = false
 	for _, property_status in ipairs(response.propstat or {}) do
@@ -47,7 +47,7 @@ local function item_from_response(response)
 			has_properties = true
 			item.is_folder = properties.resourcetype ~= nil and properties.resourcetype.collection ~= nil
 			item.size_bytes = tonumber(properties.getcontentlength or "") or 0
-			item.changed_at_unix_seconds = http.seconds(properties.getlastmodified or "")
+			item.changed_at_unix_seconds = http.unix_seconds_from_http_date(properties.getlastmodified or "")
 			local etag = properties.getetag
 			-- RFC 9110, section 13.1.1: If-Match never matches a weak ETag.
 			item.strong_etag = etag and etag:sub(1, 1) == '"' and etag or nil
@@ -67,7 +67,7 @@ return function(options)
 	local function href_from_path(path)
 		--: is(path, String)
 		--: returns(String)
-		return http.escape(path, "/")
+		return http.percent_encode(path, "/")
 	end
 
 	-- Calls continuation with nil if nothing exists at the path.

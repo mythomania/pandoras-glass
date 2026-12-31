@@ -131,12 +131,12 @@ function M.reader(document, gaps, among)
 	local function inside(base, text)
 		--: is(base, String); is(text, String)
 		--: returns(String, String)
-		local from = addresses.read(base)
-		local to = from and addresses.resolve_reference(from, text) or addresses.read(text)
+		local from = addresses.parse_url(base)
+		local to = from and addresses.resolve_reference(from, text) or addresses.parse_url(text)
 		if not to then return base, text:match("#(.*)$") or "" end
 		local fragment = to.fragment or ""
 		to.fragment = nil
-		return addresses.write(to), fragment
+		return addresses.serialize_url(to), fragment
 	end
 	local function index(value, base)
 		--: is(value, Json); is(base, String)

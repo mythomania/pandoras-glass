@@ -61,7 +61,7 @@ local function headers(about)
 	--: returns(Headers)
 	if not about then return {} end
 	local tags = {} --: is(tags, List(String))
-	for i, one in ipairs(about.tags) do tags[i] = http.escape(one.Key) .. "=" .. http.escape(one.Value) end
+	for i, one in ipairs(about.tags) do tags[i] = http.percent_encode(one.Key) .. "=" .. http.percent_encode(one.Value) end
 	return { tagging = #tags > 0 and table.concat(tags, "&") or nil, metadata = next(about.metadata) and about.metadata or nil, content_type = about.content_type }
 end
 

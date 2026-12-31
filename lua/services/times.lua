@@ -10,7 +10,7 @@ function M.seconds(text)
 	if not year or not month or not day or not hour or not minute or not second or not zone then return nil end
 	local sign, hours, minutes = zone:match("^([+-])(%d%d):(%d%d)$")
 	local off = sign and ((tonumber(hours or "") or 0) * 3600 + (tonumber(minutes or "") or 0) * 60) * (sign == "-" and -1 or 1) or 0
-	return http.days(tonumber(year) or 1970, tonumber(month) or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - off
+	return http.unix_day_from_date(tonumber(year) or 1970, tonumber(month) or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - off
 end
 
 return M

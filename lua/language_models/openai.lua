@@ -13,7 +13,7 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
---: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, headers = List(http.Header), silent_ms = Number, base = String }
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, headers = List(http.HeaderField), silent_ms = Number, base = String }
 
 local ENDS = { stop = "finished", length = "too long", content_filter = "refused" }
 --: is(ENDS, Map(String, OneOf("finished", "too long", "refused")))

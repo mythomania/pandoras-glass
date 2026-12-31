@@ -77,7 +77,7 @@ return function(options)
 					if own and id then all[#all + 1] = model_of(id, schema.text(own.display_name) or id, schema.number(own.max_tokens) or 4096) end
 				end
 				local last = schema.text(result.value.last_id)
-				if result.value.has_more == true and last then go("&after_id=" .. http.escape(last)) else told(results.success(all)) end
+				if result.value.has_more == true and last then go("&after_id=" .. http.percent_encode(last)) else told(results.success(all)) end
 			end))
 		end
 		go("")

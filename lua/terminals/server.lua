@@ -238,7 +238,7 @@ return function(options)
 			ended()
 		end
 		local read = messages.create_message_decoder()
-		link = streams.link(stream, { on_data = function(data)
+		link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				if is_over then return end
 				-- Only something else than ours could say what isn't understood.

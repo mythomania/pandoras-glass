@@ -72,7 +72,7 @@ local IN_USE = 32
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { collector = garbages.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
---: extends(inflate.Decoder, net_http.Decoder)
+--: extends(inflate.Decoder, net_http.ContentDecoder)
 
 -- A file of the IANA database with nothing but a rule, as time_zones.lua takes it (RFC 9636, section 3).
 local function zone_file(rule)

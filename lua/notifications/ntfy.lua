@@ -17,7 +17,7 @@ local streams = require("net.streams")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: Tools = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }) }
 --: extends(Tools, results.EventLoop)
 --: extends(Tools, http.HttpClientDependencies)
 --: Topic = { path = String, name = String, token = Optional(String) }
@@ -32,9 +32,9 @@ local MOST_TEXT = 4096
 
 local function headers_of(topic)
 	--: is(topic, Topic)
-	--: returns(List(http.Header))
+	--: returns(List(http.HeaderField))
 	local headers, token = {}, topic.token
-	--: is(headers, List(http.Header))
+	--: is(headers, List(http.HeaderField))
 	if token then headers[1] = { "Authorization", "Bearer " .. token } end
 	return headers
 end
@@ -42,7 +42,7 @@ local function target_of(topic, rest)
 	--: is(topic, Topic)
 	--: is(rest, String)
 	--: returns(String)
-	return topic.path .. "/" .. http.escape(topic.name) .. rest
+	return topic.path .. "/" .. http.percent_encode(topic.name) .. rest
 end
 
 local function why_not(status, body)
@@ -67,12 +67,12 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 	--: returns()
 	local status, pieces, is_over = 0, {}, false
 	--: is(pieces, List(String))
-	local stop = http.ask(tools, reach, { method = method, target = target, headers = headers_of(topic), body = body, silent_ms = nil }, { head = function(head) status = head.status end,
-		body = function(piece) pieces[#pieces + 1] = piece end, on_upload_progress = nil, on_ended = function(ending)
+	local stop = http.send_request(tools, reach, { method = method, target = target, headers = headers_of(topic), body = body, idle_timeout_ms = nil }, { on_head = function(head) status = head.status end,
+		on_body_bytes = function(piece) pieces[#pieces + 1] = piece end, on_upload_progress = nil, on_ended = function(ending)
 			if is_over then return end
 			is_over = true
 			if ending.discriminator == "unreachable" then return fail({ discriminator = "not now", error_message = ending.error_message, retry_after_ms = nil }) end
-			if ending.discriminator ~= "whole" then return fail({ discriminator = "unclear", error_message = ending.error_message }) end
+			if ending.discriminator ~= "complete" then return fail({ discriminator = "unclear", error_message = ending.error_message }) end
 			local text = table.concat(pieces)
 			if status == 429 or status == 503 then return fail({ discriminator = "not now", error_message = why_not(status, text), retry_after_ms = nil }) end
 			if status ~= 200 then return fail(results.failed(why_not(status, text))) end
@@ -109,7 +109,7 @@ function M.notifier(tools, reach, topic)
 			local id = schema.text(answer.id) or ""
 			local reaction = { discriminator = "handed on", withdraw_notification = function(done)
 				local own = results.create_operation_sequence()
-				send(tools, reach, topic, own, "DELETE", target_of(topic, "/" .. http.escape(id)), "", done, function() done(results.success_without_value) end)
+				send(tools, reach, topic, own, "DELETE", target_of(topic, "/" .. http.percent_encode(id)), "", done, function() done(results.success_without_value) end)
 				return own.operation
 			end } --: is(reaction, notifiers.HandedOn)
 			told({ discriminator = "done", value = reaction })
@@ -160,7 +160,7 @@ function M.notices(tools, reach, topic)
 			local notice = { sender_name = topic.name, title = title or message, text = title and message or "", urgency = priority < 3 and "low" or priority > 4 and "critical" or "normal", answers = {},
 				sent_at_unix_seconds = schema.number(fields.time) or tools.now_unix_seconds(), choose = nil, dismiss = function(told)
 					local steps = results.create_operation_sequence()
-					send(tools, reach, topic, steps, "PUT", target_of(topic, "/" .. http.escape(which) .. "/clear"), "", told, function() told(results.success_without_value) end)
+					send(tools, reach, topic, steps, "PUT", target_of(topic, "/" .. http.percent_encode(which) .. "/clear"), "", told, function() told(results.success_without_value) end)
 					return steps.operation
 				end, is_same_as = function(other) return ids[other] == which end }
 			--: is(notice, notices.Notice)
@@ -171,8 +171,8 @@ function M.notices(tools, reach, topic)
 		again = function()
 			if is_stopped then return end
 			local status, rest = 0, ""
-			local own_stop = http.ask(tools, reach, { method = "GET", target = target_of(topic, "/json" .. (last and "?since=" .. http.escape(last) or "")), headers = headers_of(topic), body = "", silent_ms = SILENT_MS }, {
-				head = function(head) status = head.status end, on_upload_progress = nil, body = function(piece)
+			local own_stop = http.send_request(tools, reach, { method = "GET", target = target_of(topic, "/json" .. (last and "?since=" .. http.percent_encode(last) or "")), headers = headers_of(topic), body = "", idle_timeout_ms = SILENT_MS }, {
+				on_head = function(head) status = head.status end, on_upload_progress = nil, on_body_bytes = function(piece)
 					rest = rest .. piece
 					if status ~= 200 then return end
 					while not is_stopped do

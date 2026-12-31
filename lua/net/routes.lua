@@ -31,13 +31,13 @@ local M = {}
 --: XmlName = { name = String, space = String }
 --: Body = { field = Optional(String), media = String, type = types.Type, xml = Optional(XmlName), write = Optional(Function({ Json }, { String })) }
 --: Reply = { status = String, media = String, type = types.Type, field = Optional(String), headers = List(Place), inside = Optional(String) }
---: Route = { method = String, path = String, places = List(Place), body = Optional(Body), answers = List(Reply), keys = List(List(String)), headers = List(http.Header), paging = Optional(Paging) }
+--: Route = { method = String, path = String, places = List(Place), body = Optional(Body), answers = List(Reply), keys = List(List(String)), headers = List(http.HeaderField), paging = Optional(Paging) }
 -- What an answer has in `found` is `given` in the next request. A "." leads into a record.
 --: Paging = { given = String, found = String }
 --: Routes = Map(String, Route)
---: Sign = Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) })
---: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Function({ http.Head, String }, { Optional(services.CallOutcome) })), silent_ms = Optional(Number) }
---: HttpServiceDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
+--: Sign = Function({ http.ClientRequest, List(List(String)) }, { Optional(http.ClientRequest), Optional(String) })
+--: Options = { base = String, sign = Optional(Sign), headers = List(http.HeaderField), failure = Optional(Function({ http.ResponseHead, String }, { Optional(services.CallOutcome) })), silent_ms = Optional(Number) }
+--: HttpServiceDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }) }
 --: extends(HttpServiceDependencies, http.HttpClientDependencies)
 
 -- What is kept of an answer that nobody hears in parts (bytes).
@@ -68,13 +68,13 @@ M.is_stream = is_stream
 local function styled(place, value)
 	--: is(place, Place)
 	--: is(value, Json)
-	--: returns(List(http.Header))
+	--: returns(List(http.HeaderField))
 	local function escape(text)
 		--: is(text, String)
 		--: returns(String)
-		return place.discriminator == "header" and text or http.escape(text)
+		return place.discriminator == "header" and text or http.percent_encode(text)
 	end
-	local style, name = place.style, http.escape(place.name, "[]$")
+	local style, name = place.style, http.percent_encode(place.name, "[]$")
 	local media = place.media
 	if media then
 		local text = is_json(media) and json.serialize(value) or word(value)
@@ -84,7 +84,7 @@ local function styled(place, value)
 	local separator = ","
 	if style == "spaceDelimited" then separator = "%20" elseif style == "pipeDelimited" then separator = "%7C" elseif style == "tabDelimited" then separator = "%09" end
 	local pairs_of = {}
-	--: is(pairs_of, List(http.Header))
+	--: is(pairs_of, List(http.HeaderField))
 	local is_form = style == "form" or separator ~= "," or style == "deepObject"
 	if items then
 		local parts = {}
@@ -111,7 +111,7 @@ local function styled(place, value)
 			--: is(inner, Json)
 			--: returns()
 			local own, list = schema.fields(inner), schema.items(inner)
-			if own then for _, key in ipairs(sorted(own)) do deep(before .. "[" .. http.escape(key) .. "]", own[key] or false) end
+			if own then for _, key in ipairs(sorted(own)) do deep(before .. "[" .. http.percent_encode(key) .. "]", own[key] or false) end
 			elseif list then for _, one in ipairs(list) do pairs_of[#pairs_of + 1] = { before, escape(word(one)) } end
 			else pairs_of[#pairs_of + 1] = { before, escape(word(inner)) } end
 		end
@@ -123,7 +123,7 @@ local function styled(place, value)
 			local said = escape(word(fields[key] or false))
 			parts[#parts + 1] = escape(key) parts[#parts + 1] = said
 			joined[#joined + 1] = escape(key) .. "=" .. said
-			pairs_of[#pairs_of + 1] = { http.escape(key, "[]$"), said }
+			pairs_of[#pairs_of + 1] = { http.percent_encode(key, "[]$"), said }
 		end
 		if is_form and place.is_exploded then return pairs_of end
 		if style == "label" then return { { "", "." .. (place.is_exploded and table.concat(joined, ".") or table.concat(parts, ",")) } } end
@@ -172,9 +172,9 @@ function M.request(route, arguments, names, base)
 	--: is(arguments, services.Arguments)
 	--: is(names, types.Names)
 	--: is(base, String)
-	--: returns(http.Request)
+	--: returns(http.ClientRequest)
 	local path, query, headers, cookies, is_placed = route.path, {}, {}, {}, {}
-	--: is(query, List(String)); is(headers, List(http.Header)); is(cookies, List(String)); is(is_placed, Set(String))
+	--: is(query, List(String)); is(headers, List(http.HeaderField)); is(cookies, List(String)); is(is_placed, Set(String))
 	for _, header in ipairs(route.headers) do headers[#headers + 1] = header end
 	for _, place in ipairs(route.places) do
 		is_placed[place.field] = true
@@ -199,7 +199,7 @@ function M.request(route, arguments, names, base)
 			if not at then
 				whole = "{" .. place.name .. "+}"
 				at = path:find(whole, 1, true)
-				text = http.escape(word(value), KEPT_IN_PATH)
+				text = http.percent_encode(word(value), KEPT_IN_PATH)
 			end
 			-- As something of its own, "." and ".." would lead elsewhere.
 			if text == "." or text == ".." then text = text:gsub("%.", "%%2E") end
@@ -312,7 +312,7 @@ local function read_body(text, media, reply, names)
 	elseif media:find("^application/x%-www%-form%-urlencoded") then
 		local fields = {}
 		--: is(fields, services.Arguments)
-		for key, value in text:gmatch("([^&=]+)=?([^&]*)") do fields[http.unescape((key:gsub("+", " ")))] = http.unescape((value:gsub("+", " "))) end
+		for key, value in text:gmatch("([^&=]+)=?([^&]*)") do fields[http.percent_decode((key:gsub("+", " ")))] = http.percent_decode((value:gsub("+", " "))) end
 		result = { discriminator = "object", fields = fields }
 	end
 	if reply then
@@ -380,7 +380,7 @@ local function arguments_of(target, route, before)
 	--: is(result, services.Arguments)
 	for name, value in pairs(before) do result[name] = value end
 	for key, value in (target:match("%?([^#]*)") or ""):gmatch("([^&=]+)=?([^&]*)") do
-		key, value = http.unescape(key), http.unescape((value:gsub("+", " ")))
+		key, value = http.percent_decode(key), http.percent_decode((value:gsub("+", " ")))
 		for _, place in ipairs(route.places) do
 			if place.discriminator == "query" and place.name == key and schema.items(result[place.field]) == nil then
 				result[place.field] = type(before[place.field]) == "number" and tonumber(value) or tonumber(value) and before[place.field] == nil and tonumber(value) or value
@@ -433,7 +433,7 @@ function M.connect(tools, reach, service_description, list, options)
 		local worked, request_or_why = pcall(function() return M.request(route, arguments, names, options.base) end)
 		if not worked then return later({ discriminator = "wrong", problems = { request_or_why } }) end
 		local request = request_or_why
-		request.silent_ms = options.silent_ms
+		request.idle_timeout_ms = options.silent_ms
 		for _, header in ipairs(options.headers) do request.headers[#request.headers + 1] = header end
 		local has_accept = false
 		for _, header in ipairs(request.headers) do if header[1]:lower() == "accept" then has_accept = true end end
@@ -444,7 +444,7 @@ function M.connect(tools, reach, service_description, list, options)
 				if reply.media ~= "" and not is_there[reply.media] then wanted[#wanted + 1] = reply.media is_there[reply.media] = true end
 			end
 			local accept = { "Accept", #wanted > 0 and table.concat(wanted, ", ") or "*/*" }
-			--: is(accept, http.Header)
+			--: is(accept, http.HeaderField)
 			request.headers[#request.headers + 1] = accept
 		end
 		if options.sign then
@@ -453,11 +453,11 @@ function M.connect(tools, reach, service_description, list, options)
 			request = signed
 		end
 		local head, parts, size, items, collected = nil, {}, 0, nil, {}
-		--: is(head, Optional(http.Head)); is(parts, List(String)); is(items, Optional(Function({ String }, {}))); is(collected, List(Json))
+		--: is(head, Optional(http.ResponseHead)); is(parts, List(String)); is(items, Optional(Function({ String }, {}))); is(collected, List(Json))
 		local is_success, is_carried, media, on_part = false, false, "", hearing.on_partial_result
-		stop_request = http.ask(tools, reach, request, {
+		stop_request = http.send_request(tools, reach, request, {
 			on_upload_progress = function(done, all) if hearing.progress then hearing.progress(done, all) end end,
-			head = function(got)
+			on_head = function(got)
 				head = got
 				is_success = got.status >= 200 and got.status < 300
 				media = got.headers["content-type"] or ""
@@ -469,7 +469,7 @@ function M.connect(tools, reach, service_description, list, options)
 					end)
 				end
 			end,
-			body = function(piece)
+			on_body_bytes = function(piece)
 				if is_over then return end
 				size = size + #piece
 				if is_success and hearing.progress then hearing.progress(size, tonumber((head and head.headers["content-length"]) or "")) end
@@ -485,9 +485,9 @@ function M.connect(tools, reach, service_description, list, options)
 			on_ended = function(ending)
 				if is_over then return end
 				if ending.discriminator == "unreachable" then return finish({ discriminator = "not now", error_message = ending.error_message }) end
-				if ending.discriminator == "odd" then return finish({ discriminator = "broken", error_message = ending.error_message }) end
+				if ending.discriminator == "invalid" then return finish({ discriminator = "broken", error_message = ending.error_message }) end
 				local got = head
-				if ending.discriminator == "cut" or not got then return finish({ discriminator = "unclear", error_message = ending.error_message }) end
+				if ending.discriminator == "interrupted" or not got then return finish({ discriminator = "unclear", error_message = ending.error_message }) end
 				local status, headers = got.status, got.headers
 				if items then return finish({ discriminator = "answer", value = { discriminator = "list", items = collected }, notes = {} }) end
 				local reply = reply_for(route, status, media)
@@ -519,7 +519,7 @@ function M.connect(tools, reach, service_description, list, options)
 						--: is(whole, Json)
 						value = whole
 					end
-					local following, paging = http.links(headers.link or "").next, route.paging
+					local following, paging = http.parse_link_header(headers.link or "").next, route.paging
 					if paging then
 						local token = value
 						--: is(token, Optional(Json))
@@ -539,7 +539,7 @@ function M.connect(tools, reach, service_description, list, options)
 					return finish({ discriminator = "answer", value = value, notes = notes, more = following and arguments_of(following, route, arguments) or nil })
 				end
 				if status == 429 or status == 503 or status == 408 or status == 425 then
-					return finish({ discriminator = "not now", error_message = status .. " " .. got.reason, after_ms = http.after_ms(headers, tools.now_unix_seconds()) })
+					return finish({ discriminator = "not now", error_message = status .. " " .. got.reason, after_ms = http.retry_after_ms_from_headers(headers, tools.now_unix_seconds()) })
 				end
 				if options.failure then
 					local own = options.failure(got, table.concat(parts))

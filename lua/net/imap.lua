@@ -11,6 +11,7 @@
 local abnf = require("net.abnf")
 local json = require("web.json")
 local keeping = require("net.reconnecting_session")
+local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
@@ -21,7 +22,7 @@ local M = {}
 --: local Json = json.Json
 --: Keys = { user = String, password = String }
 --: Speech = { speaker = abnf.Speaker, service_description = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
---: local Tools = keeping.EventLoop
+--: local Tools = results.EventLoop
 
 local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
 local NONE, NO_ARGUMENTS = {}, {}
@@ -168,10 +169,9 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 	--: is(keys, Optional(Keys))
 	--: is(wants_news, Function({}, { Boolean }))
 	--: is(happened, Function({ services.ServiceEvent }, {}))
-	--: Done = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
-	--: returns(Function({ Done, Function({ String }, {}) }, { Function({}, {}) }))
+	--: returns(keeping.SessionOpener(Session))
 	return function(done, lost)
-		--: is(done, Done)
+		--: is(done, keeping.SessionCallback(Session))
 		--: is(lost, Function({ String }, {}))
 		local speaker = speech.speaker
 		local link = nil
@@ -375,7 +375,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 		end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
+			link = streams.create_link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
 			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
 		end)
 		return function()
@@ -403,7 +403,7 @@ function M.connect(tools, reach, speech, keys)
 		tell(happening)
 	end
 	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, keys, function() return followers > 0 end, happened))
-	tell = kept.happened
+	tell = kept.notify_subscribers
 	return {
 		service_description = speech.service_description,
 		call = function(name, arguments, hearing)
@@ -424,7 +424,7 @@ function M.connect(tools, reach, speech, keys)
 			if problems or not own_text then
 				tools.schedule(function() ended({ discriminator = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
 			else
-				kept.with(function(session)
+				kept.with_session(function(session)
 					if is_over then return end
 					was_sent = true
 					local command = { text = own_text, ended = ended, is_idle = false, progress = function(done, all)
@@ -447,14 +447,14 @@ function M.connect(tools, reach, speech, keys)
 		end,
 		follow = function(hear)
 			followers = followers + 1
-			local stop = kept.follow(hear)
-			kept.with(function(session) session.rest() end, function() end)
+			local stop = kept.subscribe_to_session(hear)
+			kept.with_session(function(session) session.rest() end, function() end)
 			return function()
 				followers = followers - 1
 				stop()
 			end
 		end,
-		close = function() kept.close(function(session) session.close() end) end,
+		close = function() kept.close_session(function(session) session.close() end) end,
 	}
 end
 

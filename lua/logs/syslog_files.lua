@@ -96,7 +96,7 @@ return function(options)
 			for _ = 1, 10 do
 				local moment = zone.seconds({ year = year, month = m, day = d, hour = tonumber(hour) or 0, minute = tonumber(minute) or 0, second = tonumber(second) or 0 })
 				-- Clocks are set, and lines from computers in other time zones can be hours ahead, so a little later is still before.
-				if moment <= following + DAY and not (m == 2 and d == 29 and http.days(year, 3, 1) - http.days(year, 2, 1) == 28) then
+				if moment <= following + DAY and not (m == 2 and d == 29 and http.unix_day_from_date(year, 3, 1) - http.unix_day_from_date(year, 2, 1) == 28) then
 					at = moment
 					break
 				end

@@ -12,7 +12,7 @@ return function(sys)
 	--: is(sys, worker_processes.WorkerContext)
 	local perform, read, is_gone = work(sys.files, sys.memory), telling.create_decoder(), false
 	local link = nil --: is(link, Optional(streams.Link))
-	link = streams.link(sys.parent_stream, { on_data = function(data)
+	link = streams.create_link(sys.parent_stream, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
 			local why = perform(telling.decode_texts(message))
 			if link then link:send(telling.encode_texts({ telling.encode_texts({ why }) })) end

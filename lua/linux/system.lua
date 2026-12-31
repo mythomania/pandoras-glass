@@ -104,7 +104,7 @@ local BUS_MS = 250
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
---: extends(inflate.Decoder, http.Decoder)
+--: extends(inflate.Decoder, http.ContentDecoder)
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)

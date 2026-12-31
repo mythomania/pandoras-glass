@@ -5,7 +5,7 @@
 -- message that they heard. If the other process has ended, its programs have as well, which is told as an end of which nobody knows more.
 local json = require("web.json")
 local kept_programs = require("persistent_processes.persistent_process")
-local lasting = require("net.reconnecting_message_stream")
+local message_streams = require("net.reconnecting_message_stream")
 local results = require("results")
 local schema = require("net.schema")
 local streams = require("net.streams")
@@ -23,7 +23,7 @@ local GONE = "what kept the program has ended, and with it the program"
 return function(tools, reach)
 	--: is(tools, results.EventLoop); is(reach, streams.Connector)
 	local last, is_ready, way = 0, false, nil
-	--: is(is_ready, Boolean); is(way, Optional(lasting.ReconnectingMessageStream))
+	--: is(is_ready, Boolean); is(way, Optional(message_streams.ReconnectingMessageStream))
 	local requests = {}
 	--: is(requests, Map(Number, ProgramRequest))
 
@@ -35,7 +35,7 @@ return function(tools, reach)
 		if not to or not is_ready then return end
 		local fields, body = request.put_request()
 		fields.id = id
-		to.send_framed(wire.framed(fields, body))
+		to.send_encoded_message(wire.framed(fields, body))
 	end
 	local function ask(request)
 		--: is(request, ProgramRequest)
@@ -43,16 +43,16 @@ return function(tools, reach)
 		last = last + 1
 		local id = last
 		requests[id] = request
-		if is_ready then send(id, request) elseif way then way.open_way() end
+		if is_ready then send(id, request) elseif way then way.open_if_needed() end
 		return { cancel = function()
 			if not requests[id] or not request.has_many_answers then return end
 			requests[id] = nil
 			last = last + 1
-			if way and is_ready then way.send_framed(wire.framed({ id = last, does = "stop", of = id }, "")) end
+			if way and is_ready then way.send_encoded_message(wire.framed({ id = last, does = "stop", of = id }, "")) end
 		end }
 	end
 
-	way = lasting(tools, reach, { is_connection_needed = function() return next(requests) ~= nil end, on_connection_failed = function(why)
+	way = message_streams.create_message_stream(tools, reach, { is_connection_needed = function() return next(requests) ~= nil end, on_connection_failed = function(why)
 		is_ready = false
 		local all = {}
 		--: is(all, List(ProgramRequest))
@@ -61,7 +61,7 @@ return function(tools, reach)
 			local broke = one.request_broke
 			if broke then broke(why) end
 		end
-	end, on_framed_message = function(message)
+	end, on_message = function(message)
 		local answer, body = wire.read(message)
 		if not answer then error("what keeps the programs said something that isn't understood", 0) end
 		local id = number_of(answer.id)
@@ -180,6 +180,6 @@ return function(tools, reach)
 	end } --: is(programs, kept_programs.KeptPrograms)
 	return programs, function()
 		requests = {}
-		if way then way.close_way() end
+		if way then way.close_stream() end
 	end
 end
