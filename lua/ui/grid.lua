@@ -28,7 +28,7 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 -- saved_state: a previous result of serialize_state().
 --: GridOptions = {
 --:   event_loop = results.EventLoop, table = tables.Table, copy_text = Optional(Function({ String }, {})),
---:   open_cell = Optional(Function({ String, Number }, {})), table_writer = Optional(tables.TableEditor), is_small = Optional(Boolean),
+--:   open_cell = Optional(Function({ String, Number }, {})), table_writer = Optional(tables.TableEditor), is_thumbnail = Optional(Boolean),
 --:   read_only_message = Optional(String), show_message = Optional(Function({ String }, {})), saved_state = Optional(json.Json),
 --: }
 -- A loaded row.
@@ -283,7 +283,7 @@ end
 -- Computes the column positions again. Must be called after a column width or the compute_line_height function has changed.
 function Grid:update_column_offsets()
 	--: returns()
-	local columns, shape, offsets, max_width = self.table.columns, self.shape, { 0 }, self.grid_options.is_small and MAX_THUMBNAIL_COLUMN_WIDTH or huge
+	local columns, shape, offsets, max_width = self.table.columns, self.shape, { 0 }, self.grid_options.is_thumbnail and MAX_THUMBNAIL_COLUMN_WIDTH or huge
 	--: is(offsets, List(Number))
 	local column_x = 0
 	for i = 1, #columns do
@@ -386,7 +386,7 @@ local function widen_columns(self, lines)
 	--: is(self, Grid); is(lines, List(GridLine))
 	--: returns()
 	if #lines == 0 then return end
-	local has_changed, max_width = false, self.grid_options.is_small and MAX_THUMBNAIL_COLUMN_WIDTH or MAX_FITTED_WIDTH
+	local has_changed, max_width = false, self.grid_options.is_thumbnail and MAX_THUMBNAIL_COLUMN_WIDTH or MAX_FITTED_WIDTH
 	for i = self.first_column, self.last_column do
 		local previous_width = self.fitted_widths[i]
 		if not self.shape.column_widths_in_characters[i] and (previous_width or 0) < max_width then
@@ -530,7 +530,7 @@ end
 local function compute_request_size(self)
 	--: is(self, Grid)
 	--: returns(Number)
-	return self.grid_options.is_small and floor(self.view_height) + 1 or max(MIN_ROWS_PER_REQUEST, 3 * floor(self.view_height))
+	return self.grid_options.is_thumbnail and floor(self.view_height) + 1 or max(MIN_ROWS_PER_REQUEST, 3 * floor(self.view_height))
 end
 
 -- Replaces all loaded lines.
@@ -630,7 +630,7 @@ end
 local function needs_more_lines(self)
 	--: is(self, Grid)
 	--: returns(Boolean)
-	if #self.lines == 0 or self.grid_options.is_small then return false end
+	if #self.lines == 0 or self.grid_options.is_thumbnail then return false end
 	return count_lines_below(self) < MIN_ROWS_PER_REQUEST / 2 and not self.is_last or count_lines_above(self) < MIN_ROWS_PER_REQUEST / 2 and not self.is_first or #self.table.columns > MAX_FULLY_LOADED_COLUMN_COUNT and
 		(find_column_at(self, self.scroll_left + self.view_width) > self.last_column - 1 and self.last_column < #self.table.columns or find_column_at(self, self.scroll_left) < self.first_column + 1 and self.first_column > 1)
 end
@@ -676,7 +676,7 @@ local function restart_query(self, row_position, on_loaded)
 	if running then running.cancel() end
 	self.first_column, self.last_column = compute_column_span(self)
 	local query_number, query_progress = self.query_number, { query_started_at_ms = now_ms(), percent = nil } --: is(query_progress, QueryProgress)
-	self.query_progress = (#order > 0 or #conditions > 0) and not self.grid_options.is_small and query_progress or nil
+	self.query_progress = (#order > 0 or #conditions > 0) and not self.grid_options.is_thumbnail and query_progress or nil
 	if self.query_progress then self.grid_options.event_loop.schedule(function() if self.query_progress == query_progress then notify_changed(self) end end, now_ms() + PROGRESS_DELAY_MS) end
 	queue_command(self, function(finish)
 		request_lines(self, row_position, compute_request_size(self), function(rows, lines)
@@ -747,7 +747,7 @@ local function read_layout_details(self)
 	--: returns()
 	local table_ = self.table
 	local read = table_.read_extras
-	if not read or self.grid_options.is_small then return end
+	if not read or self.grid_options.is_thumbnail then return end
 	read(function(result)
 		--: is(result, results.Result(tables.TableLayoutDetails))
 		if result.discriminator ~= "done" or self.table ~= table_ then return end
@@ -771,7 +771,7 @@ local function read_shape(self, on_ready)
 		self.shape = result.value
 		self:update_column_offsets()
 		local count = result.value.frozen_row_count - (table_.is_first_row_names and 1 or 0)
-		if count <= 0 or count > 50 or self.grid_options.is_small then
+		if count <= 0 or count > 50 or self.grid_options.is_thumbnail then
 			self.frozen_lines = {}
 			return on_ready()
 		end
@@ -812,12 +812,12 @@ local function load_initially(self)
 	--: returns()
 	self.is_started = true
 	local active = self.active_cell
-	if not self.grid_options.is_small and #self.conditions == 0 then count_rows(self) end
+	if not self.grid_options.is_thumbnail and #self.conditions == 0 then count_rows(self) end
 	local saved = self.from_saved
 	local top, active_key = saved and saved.top_row_key, saved and saved.active_key
 	restart_with_shape(self, function()
 		restart_query(self, active and { discriminator = "from", key = active.key } or top and { discriminator = "from", key = top } or { discriminator = "first" }, function() if saved and top and not active then self.scroll_top = saved.offset_below_top_row end
-			if #self.conditions > 0 and not self.grid_options.is_small then count_rows(self) end
+			if #self.conditions > 0 and not self.grid_options.is_thumbnail then count_rows(self) end
 		end)
 		if saved and active_key then activate_by_key(self, active_key, min(saved.active_column, #self.table.columns)) end
 	end)
@@ -886,7 +886,7 @@ function Grid:show_table(table_)
 		return key
 	end
 	self.is_started = true
-	if not self.grid_options.is_small then count_rows(self) end
+	if not self.grid_options.is_thumbnail then count_rows(self) end
 	local top_row_key, active_key = find_current_key(top_line and top_line.row.key), find_current_key(active and active.key)
 	-- The previous rows stay visible until the new ones are loaded. So does the active cell if both tables have it.
 	if active and active_key == active.key and is_same_shape and active_column == active.column then self.active_cell, self.selected_ranges = active, { create_cell_range(active, active, false, false) } end
