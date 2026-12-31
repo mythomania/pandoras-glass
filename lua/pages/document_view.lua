@@ -305,7 +305,8 @@ local function lay(self)
 		end
 		return made
 	end
-	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", scales_limited_pictures = self.source.discriminator == "document", formula = formula, picture = function(element)
+	local source = self.source
+	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", scales_limited_pictures = source ~= nil and source.discriminator == "document", formula = formula, picture = function(element)
 		--: is(element, Element)
 		local image = image_of(self, element)
 		if not image then return nil end
