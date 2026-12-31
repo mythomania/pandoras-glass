@@ -813,6 +813,8 @@ local function open_window(o, options, over, is_added)
 					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
 					local by = win.w * win.h > HALVED_FROM and 2 or 1
 					places = list and opaque_regions.find_input_rectangles(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
+					-- Without this, a window in which nothing is visible couldn't be reached with the pointer.
+					if places and #places == 0 then places = nil end
 					computed_at = o.now_ms()
 					took_ms = computed_at - began
 				end

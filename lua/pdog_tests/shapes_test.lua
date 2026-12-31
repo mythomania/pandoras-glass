@@ -3,6 +3,7 @@
 local bit = require("bit")
 local layout = require("text.layout")
 local list = require("draw.display_list")
+local opaque_regions = require("draw.opaque_region")
 local raster = require("draw.raster")
 local support = ...
 
@@ -295,6 +296,17 @@ function T.the_bounds_hold_all_of_it()
 			if x < x0 or x >= x1 or y < y0 or y >= y1 then eq(s.pixels:get(y * W + x), 0) end
 		end
 	end
+end
+
+function T.input_rectangles_tell_everywhere_from_nowhere()
+	local function find(s) return opaque_regions.find_input_rectangles({ pixels = s.pixels, width = W, height = H, stride = W, memory = support.memory }, 1, 100) end
+	eq(find(surface(BLACK)), nil)
+	eq(#find(surface(NOTHING)), 0)
+	local s = surface(NOTHING)
+	for y = 10, 39 do for x = 20, 39 do s.pixels:set(y * W + x, BLACK) end end
+	local rectangles = find(s)
+	eq(#rectangles, 1)
+	eq(("%d %d %d %d"):format(rectangles[1].x, rectangles[1].y, rectangles[1].w, rectangles[1].h), "20 10 20 30")
 end
 
 return T

@@ -106,7 +106,8 @@ function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
 end
 
 -- list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles): Returns the opaque rectangles for an
--- image that is displayed in an area of w x h in any arrangement, or nil if the region isn't loaded.
+-- image that is displayed in an area of w x h in any arrangement, or nil if the region isn't loaded, is empty or covers
+-- all of the area. Returning nil for an empty region keeps the image reachable.
 --   image_x_from_x(x), image_y_from_y(y): Return the position in the image that is displayed there.
 --   opaque_rectangles: Parts of the image, in image pixels, that count as opaque in any case.
 function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles)
@@ -133,7 +134,8 @@ function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, imag
 		for x = 0, w - 1 do if is_cell_opaque:get(first_cell + columns_by_x:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
 	end
 	local pixel_buffer = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(pixel_buffer, opaque_regions.PixelBuffer)
-	return opaque_regions.find_input_rectangles(pixel_buffer, 1, MAX_RECTANGLES)
+	local rectangles = opaque_regions.find_input_rectangles(pixel_buffer, 1, MAX_RECTANGLES)
+	return rectangles and #rectangles > 0 and rectangles or nil
 end
 
 function OpaqueRegion:cancel()

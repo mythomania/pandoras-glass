@@ -77,7 +77,7 @@ end
 
 -- The rectangles, in whole logical pixels, where a window that shows this image should receive the pointer. A shape that needs more than
 -- max_rectangles is approximated on a coarser grid. scale: pixels of the image per logical pixel.
--- nil: the window's input needn't be restricted, because the image is visible everywhere, or nowhere.
+-- nil: the image is visible everywhere, so the input needn't be restricted. An empty list: it's visible nowhere.
 function M.find_input_rectangles(image, scale, max_rectangles)
 	--: is(image, PixelBuffer); is(scale, Number); is(max_rectangles, Number)
 	--: returns(Optional(List(Rect)))
@@ -88,7 +88,7 @@ function M.find_input_rectangles(image, scale, max_rectangles)
 		for x = 0, image.width - 1 do highest_pixel = max(highest_pixel, pixels:get(y * stride + x)) end
 		if highest_pixel >= 255 * 2 ^ 24 then break end
 	end
-	if highest_pixel < MIN_ALPHA * 2 ^ 24 then return nil end
+	if highest_pixel < MIN_ALPHA * 2 ^ 24 then return {} end
 	local min_visible_pixel = max(MIN_ALPHA, floor(floor(highest_pixel / 2 ^ 24) * MIN_ALPHA_FRACTION)) * 2 ^ 24
 	local width, height = max(1, floor(image.width / scale + 0.5)), max(1, floor(image.height / scale + 0.5))
 	local is_visible, is_extended = image.memory.Bytes(width * height), image.memory.Bytes(width * height)
