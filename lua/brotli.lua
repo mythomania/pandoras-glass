@@ -1,9 +1,14 @@
--- Decompression of Brotli data, without a C library. RFC 7932.
+-- Decompresses Brotli data (RFC 7932) without a C library. The section numbers in this file are those of the RFC.
 --
---   brotli(memory, dictionary) -> { decoder, decompress }. memory: bind.memory. dictionary() -> the static dictionary of the format (data/brotli/dictionary.bin.gz, unpacked), or nil; asked once, when data first needs it
---   decoder(most) -> d, as inflate's: d:push(data, emit) -> true, or nil and why: calls emit(chunk) for each decoded chunk; d:finish() -> true, or nil and why when the data ended early.
---     most: bytes that it decodes; more is an error
---   decompress(data, most) -> the whole of it decoded, or nil and why
+-- brotli(memory, load_dictionary) -> { decoder, decompress }
+--   memory: bind.memory
+--   load_dictionary(): Returns the static dictionary of the format (data/brotli/dictionary.bin.gz, decompressed), or nil if it isn't
+--     available. Called when data first needs it. If it returned the dictionary, it isn't called again.
+-- decoder(max_size): Returns a decoder for data that arrives in chunks. More than max_size decoded bytes are an error.
+--   push(data, emit): Decodes the next chunk and calls emit(chunk) with the results. Returns true, or nil and an error message.
+--   finish(): Has to be called after the last chunk. Returns true, or nil and an error message if the data is incomplete or something
+--     follows it.
+-- decompress(data, max_size): Returns the decoded data, or nil and an error message.
 local bit = require("bit")
 local memories = require("bind.memory")
 
@@ -11,34 +16,37 @@ local memories = require("bind.memory")
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
 
 local CHUNK_SIZE = 65536
--- A prefix code takes STRIDE numbers of `codes`: for the next ROOT bits of the input, symbol * 16 + length of its code, or LONG for a longer one; from COUNTS on how many codes there are of each length; from
--- SYMBOLS on the symbols, in the order of their codes. No alphabet has more than MOST_SYMBOLS.
+-- `codes` contains the tables of all prefix codes, each in a slot of CODE_STRIDE numbers:
+--   From 0: By the next ROOT_BITS bits of the input, symbol * 16 + length of its code, or LONG_CODE_MARK if the code is longer.
+--   From COUNTS_OFFSET: By length, the number of codes that have it.
+--   From SYMBOLS_OFFSET: The symbols in the order of their codes. MAX_SYMBOLS is the size of the largest alphabet.
 local ROOT_BITS, LONG_CODE_MARK, COUNTS_OFFSET, SYMBOLS_OFFSET, MAX_SYMBOLS, CODE_STRIDE = 9, 15, 512, 528, 704, 1232
--- The first prefix codes: one for what is needed at once, then the one for types and the one for counts of literals, commands and distances. After them those for the data.
+-- Slot 0 is for codes that are only needed while a header is read. Slots 1 to 6 have the codes for block types and block counts of
+-- literals, commands and distances. The codes for the data follow.
 local FIRST_DATA_CODE_SLOT = 7
 -- The categories of blocks.
 local LITERAL, COMMAND, DISTANCE = 0, 1, 2
--- Section 3.5: the order in which the lengths of the codes for code lengths come.
+-- The order in which the lengths of the codes for code lengths are stored (section 3.5).
 local CODE_LENGTH_ORDER = { 1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
--- Section 5, for each 64 of the symbols of commands: the first code of the length to insert, and of the length to copy.
+-- For each group of 64 command symbols, the first insert length code and the first copy length code (section 5).
 local INSERT_CODE_BASES, COPY_CODE_BASES = { 0, 0, 0, 0, 8, 8, 0, 16, 8, 16, 16 }, { 0, 8, 0, 8, 0, 8, 16, 0, 16, 8, 16 }
--- The numbers of extra bits of the codes for lengths to insert, lengths to copy, and counts of blocks.
+-- The numbers of extra bits, by insert length code, copy length code and block count code.
 local INSERT_EXTRA_BITS = { 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14, 24 }
 local COPY_EXTRA_BITS = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 24 }
 local BLOCK_COUNT_EXTRA_BITS = { 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 24 }
--- Section 4: for each of the first 16 codes of a distance, which of the last distances it means, and what is added.
+-- For the first 16 distance codes: which of the last distances to use, and what to add to it (section 4).
 local RING_INDICES, RING_DELTAS = { 0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1 }, { 0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3 }
--- Section 7.1: Lut0 for ASCII.
+-- Lut0 of section 7.1, for ASCII characters.
 local UTF8_CONTEXT_LOOKUP = {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	8, 12, 16, 12, 12, 20, 12, 16, 24, 28, 12, 12, 32, 12, 36, 12, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44, 32, 32, 24, 40, 28, 12,
 	12, 48, 52, 52, 52, 48, 52, 52, 52, 48, 52, 52, 52, 52, 52, 48, 52, 52, 52, 52, 52, 48, 52, 52, 52, 52, 52, 24, 12, 28, 12, 12,
 	12, 56, 60, 60, 60, 56, 60, 60, 60, 56, 60, 60, 60, 60, 60, 56, 60, 60, 60, 60, 60, 56, 60, 60, 60, 60, 60, 24, 12, 28, 12, 0,
 }
--- Appendix A: how many bits the number of a word has, for each length from 0 on.
+-- By word length, from 0: the number of bits of a word's index in the dictionary (appendix A).
 local WORD_INDEX_BITS = { 0, 0, 0, 0, 10, 10, 11, 11, 10, 10, 10, 10, 10, 9, 9, 8, 7, 7, 8, 7, 7, 6, 6, 5, 5 }
--- Appendix B: what can be before and after a word; and for each transform what is before it, what is done with it, and what is after it.
--- Done: 0: nothing. 1 to 9: so many bytes are missing at its end. FIRST, ALL: FermentFirst, FermentAll. 12 and more: 1 and more bytes are missing at its start.
+-- Appendix B. TRANSFORMS has three numbers for each transform: the index of the prefix in AFFIXES, the operation, and the index of the
+-- suffix. Operations: 0: Identity. 1 to 9: OmitLast1 to OmitLast9. 10: FermentFirst. 11: FermentAll. From 12: OmitFirst1 and so on.
 local AFFIXES = { " ", ", ", " of the ", " of ", "s ", ".", " and ", " in ", "\"", " to ", "\">", "\n", ". ", "]", " for ", " a ", " that ", "'", " with ", " from ", " by ", "(", ". The ", " on ", " as ", " is ", "ing ", "\n\t", ":", "ed ", "=\"", " at ", "ly ", ",", "='", ".com/", ". This ", " not ", "er ", "al ", "ful ", "ive ", "less ", "est ", "ize ", "\194\160", "ous ", " the ", "e ", "" }
 local TRANSFORMS = {
 	50, 0, 50, 50, 0, 1, 1, 0, 1, 50, 12, 50, 50, 10, 1, 50, 0, 48, 1, 0, 50, 5, 0, 1, 50, 0, 4, 50, 10, 50, 50, 0, 7, 50, 13, 50, 50, 1, 50, 2, 0, 1,
@@ -74,7 +82,7 @@ for index, bits in ipairs(WORD_INDEX_BITS) do
 	if bits > 0 then DICTIONARY_SIZE = DICTIONARY_SIZE + (index - 1) * lshift(1, bits) end
 end
 
--- Lut1 and Lut2 of section 7.1.
+-- Lut1 of section 7.1.
 local function second_byte_utf8_context(byte)
 	--: is(byte, Number)
 	--: returns(Number)
@@ -82,13 +90,15 @@ local function second_byte_utf8_context(byte)
 	if byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 224 then return 2 end
 	return byte > 32 and byte < 127 and 1 or 0
 end
+-- Lut2 of section 7.1.
 local function signed_context(byte)
 	--: is(byte, Number)
 	--: returns(Number)
 	return byte == 0 and 0 or byte < 16 and 1 or byte < 64 and 2 or byte < 128 and 3 or byte < 192 and 4 or byte < 240 and 5 or byte < 255 and 6 or 7
 end
 
--- Section 8: FermentFirst and FermentAll.
+-- FermentFirst and FermentAll of section 8. Converts the first or all ASCII letters to upper case, and inverts bits in the last byte of
+-- other characters.
 local function ferment(word, is_all)
 	--: is(word, String); is(is_all, Boolean)
 	--: returns(String)
@@ -119,7 +129,8 @@ end
 return function(memory, load_dictionary)
 	--: is(memory, memories.Memory); is(load_dictionary, Function({}, { Optional(String) }))
 	local brotli, dictionary_cache = {}, nil --: is(dictionary_cache, Optional(String))
-	-- What the last byte, and the one before it, add to the context of a literal: 256 numbers for each mode of section 7.1.
+	-- For each context mode of section 7.1, 256 numbers: what the last byte and the byte before it contribute to the context ID of a
+	-- literal.
 	local last_byte_contexts, second_byte_contexts = memory.Bytes(1024), memory.Bytes(1024)
 	for byte = 0, 255 do
 		last_byte_contexts:set(byte, band(byte, 63))
@@ -130,7 +141,7 @@ return function(memory, load_dictionary)
 		second_byte_contexts:set(768 + byte, signed_context(byte))
 	end
 
-	-- The symbol that comes next in `hold`, whose code is longer than ROOT, and how many bits it has. The code starts at `from`.
+	-- Returns the next symbol in bit_buffer if its code is longer than ROOT_BITS, and the length of the code.
 	local function find_long_symbol(codes, code_offset, bit_buffer)
 		--: is(codes, memories.UInt16s); is(code_offset, Number); is(bit_buffer, Number)
 		--: returns(Number, Number)
@@ -144,12 +155,22 @@ return function(memory, load_dictionary)
 		return 0, 15
 	end
 
-	-- input, at: what was given, and the next byte of it. hold, bits: bits that were taken from it and not used yet. Zeros follow the end of the input: a step that has used one of them starts again with more input.
-	-- out, filled, sent: the last decoded bytes, how many they are, and how many of them were emitted. gone: how many came before them. window: how far back a copy can reach. most: of all.
-	-- step: what comes next. is_last: the last meta-block has begun. left: bytes that it still makes, or that are skipped.
-	-- codes: prefix codes. commands_at, distances_at: where the ones for these start. lengths: of codes. map, distance_map: context maps, as numbers of codes. modes: of the contexts of each type of literals.
-	-- block_left, block_type, block_before, block_types: for each category, what is left of its block, its type, the type before, and how many types there are. postfix, direct: of section 4. ring: the last four distances.
-	-- insert, copy: what is left of a command. distance: of its copy. is_implicit: it's the last one
+	-- Fields of a decoder:
+	--   input, input_position: The input that was received, and the position of its next byte.
+	--   bit_buffer, bit_count: Bits that were taken from the input but not used yet. After the end of the input, zeros are added. A step
+	--     that has used any of them is repeated when there is more input.
+	--   output, output_size: The last decoded bytes. emitted_size of them were passed to emit. discarded_size bytes were before them.
+	--   window_size: The maximum distance of a copy.
+	--   step: What to decode next: "start", "header", "stored", "skipped", "command", "literals", "distance", "copy", "ending" or "over".
+	--   is_last: Whether the current meta-block is the last one.
+	--   remaining_block_bytes: How many bytes of the current meta-block still have to be decoded or skipped.
+	--   command_code_slot, distance_code_slot: The first slots of these codes. Those for literals start at FIRST_DATA_CODE_SLOT.
+	--   code_lengths: By symbol, for the code that is being read.
+	--   literal_context_map, distance_context_map: Numbers of codes (section 7.3). literal_context_modes: By block type.
+	--   block_remaining_counts, block_types, previous_block_types, block_type_counts: By category.
+	--   distance_postfix_bits, direct_distance_code_count, last_distances: See section 4.
+	--   remaining_insert_count, remaining_copy_count, copy_distance: Of the current command.
+	--   uses_last_distance: The command contains no distance and uses the last one.
 	local Decoder = {}
 	Decoder.__index = Decoder
 
@@ -173,7 +194,7 @@ return function(memory, load_dictionary)
 		self.bit_buffer, self.bit_count, self.input_position = bit_buffer, bit_count, input_position
 	end
 
-	-- The next count bits, at most 24.
+	-- Returns the next bits of the input, at most 24.
 	function Decoder:read_bits(count)
 		--: is(count, Number)
 		--: returns(Number)
@@ -195,17 +216,18 @@ return function(memory, load_dictionary)
 		return symbol
 	end
 
-	-- Whether it used more than there is.
+	-- Returns whether bits after the end of the input were used.
 	function Decoder:is_input_exhausted() return (self.input_position - 1) * 8 - self.bit_count > #self.input * 8 end
 
-	-- Leaves less than 8 bits, so that whole bytes start at `at`.
+	-- Returns whole bytes from bit_buffer to the input. After that, input_position is the next byte that wasn't used at all.
 	function Decoder:return_unused_bytes()
 		local unused_byte_count = rshift(self.bit_count, 3)
 		local bit_count = self.bit_count - unused_byte_count * 8
 		self.input_position, self.bit_count, self.bit_buffer = self.input_position - unused_byte_count, bit_count, band(self.bit_buffer, lshift(1, bit_count) - 1)
 	end
 
-	-- Makes a prefix code of the lengths of its symbols' codes, which have to fill it. The only symbol of a code takes no bits.
+	-- Builds the tables of a prefix code from code_lengths. The lengths have to form a complete code. A code with a single symbol uses no
+	-- bits.
 	function Decoder:build_code(code_slot, symbol_count)
 		--: is(code_slot, Number); is(symbol_count, Number)
 		local codes, code_lengths, code_offset = self.codes, self.code_lengths, code_slot * CODE_STRIDE
@@ -243,7 +265,7 @@ return function(memory, load_dictionary)
 		end
 	end
 
-	-- Reads a prefix code (section 3) with so many symbols. False: it's damaged.
+	-- Reads a prefix code (section 3) for an alphabet of this size. Returns false if the data is invalid.
 	function Decoder:read_code(code_slot, symbol_count)
 		--: is(code_slot, Number); is(symbol_count, Number)
 		--: returns(Boolean)
@@ -312,21 +334,21 @@ return function(memory, load_dictionary)
 		return true
 	end
 
-	-- 1 to 256, as section 9.2 has it for NBLTYPESL.
+	-- Returns the number of block types or prefix codes, 1 to 256, encoded like NBLTYPESL in section 9.2.
 	function Decoder:read_type_count()
 		if self:read_bits(1) == 0 then return 1 end
 		local extra_bits = self:read_bits(3)
 		return 1 + lshift(1, extra_bits) + self:read_bits(extra_bits)
 	end
 
-	-- A number whose code has so many extra bits, and a start.
+	-- Returns the number for a code that stands for a range: the start of the range plus the value of the extra bits.
 	function Decoder:read_ranged_value(range_starts, extra_bits, code)
 		--: is(range_starts, List(Number)); is(extra_bits, List(Number)); is(code, Number)
 		--: returns(Number)
 		return (range_starts[code + 1] or 0) + self:read_bits(extra_bits[code + 1] or 0)
 	end
 
-	-- Section 7.3. Nil: it's damaged.
+	-- Reads a context map (section 7.3). Returns nil if the data is invalid.
 	function Decoder:read_context_map(size, tree_count)
 		--: is(size, Number); is(tree_count, Number)
 		local context_map = memory.Bytes(size)
@@ -356,8 +378,8 @@ return function(memory, load_dictionary)
 		return context_map
 	end
 
-	-- What the steps do. True: go on; false: it's damaged. If the input ended in it, the step starts again, so it only changes what it sets anew.
-
+	-- The functions for the steps. If the input ends within a step, the step is repeated from its start with more input. So before that is
+	-- checked, a step may only change fields that it sets again. Functions that return false have found invalid data.
 	function Decoder:read_stream_header()
 		local window_bits = 16
 		if self:read_bits(1) == 1 then
@@ -372,7 +394,7 @@ return function(memory, load_dictionary)
 		return true
 	end
 
-	-- To the next whole byte, over zeros.
+	-- Returns false if the skipped bits aren't zeros.
 	function Decoder:skip_to_byte_boundary() return self:read_bits(self.bit_count % 8) == 0 end
 
 	function Decoder:read_meta_block_header()
@@ -443,7 +465,7 @@ return function(memory, load_dictionary)
 		return true
 	end
 
-	-- Section 6: the next block of this category.
+	-- Reads the type and the count of the next block of a category (section 6).
 	function Decoder:switch_block(category)
 		--: is(category, Number)
 		--: returns()
@@ -463,7 +485,8 @@ return function(memory, load_dictionary)
 		self.emitted_size = self.output_size
 	end
 
-	-- Makes sure that so many more bytes fit, at most CHUNK. It grows as it's needed, as few streams fill the window that they ask for.
+	-- Makes room for byte_count more bytes, at most CHUNK_SIZE. The buffer starts small, because most streams don't fill the window that they
+	-- declare.
 	function Decoder:reserve_output(byte_count, emit)
 		--: is(byte_count, Number); is(emit, Function({ String }, {}))
 		--: returns()
@@ -501,7 +524,7 @@ return function(memory, load_dictionary)
 		end
 	end
 
-	-- Section 5.
+	-- See section 5.
 	function Decoder:read_command()
 		local symbol = self:read_symbol(self.command_code_slot + self.block_types:get(COMMAND))
 		local cell_index = rshift(symbol, 6) + 1
@@ -514,7 +537,7 @@ return function(memory, load_dictionary)
 		return insert_count <= self.remaining_block_bytes
 	end
 
-	-- As many literals as there are in this block and in the input.
+	-- Decodes the literals of a command, up to the end of the block or CHUNK_SIZE. Returns false if the input ended first.
 	function Decoder:read_literals(emit)
 		--: is(emit, Function({ String }, {}))
 		--: returns(Boolean)
@@ -567,7 +590,7 @@ return function(memory, load_dictionary)
 		return ""
 	end
 
-	-- Section 4. "" or what is wrong.
+	-- See section 4. Returns "" or an error message.
 	function Decoder:read_distance(emit)
 		--: is(emit, Function({ String }, {}))
 		local last_distances, distance_code, distance = self.last_distances, 0, self.last_distances:get(0)
@@ -610,7 +633,7 @@ return function(memory, load_dictionary)
 		self.step = "command"
 	end
 
-	-- One step. "" or what is wrong; nil: more input is needed.
+	-- Runs one step. Returns "" on success, an error message, or nil if more input is needed.
 	function Decoder:run_next_step(emit)
 		--: is(emit, Function({ String }, {}))
 		local step, saved_position, saved_bit_buffer, saved_bit_count = self.step, self.input_position, self.bit_buffer, self.bit_count
