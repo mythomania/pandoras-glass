@@ -3,6 +3,7 @@
 --
 --   open(options) -> as in linux.lua, with windows.system
 local ffi = require("ffi")
+local child = require("sandboxed_process.child")
 
 return function(options)
 	assert(jit.arch == "x64", "no native libraries for " .. jit.arch)
@@ -33,20 +34,20 @@ return function(options)
 			local name, path = library_argument:match("^([^=]*)=(.*)$")
 			requested_libraries[name or library_argument] = open_library(name or library_argument, path)
 		end
-		return { c = open_library("shut"), memory = binder.memory, libraries = requested_libraries }
+		local opened = { c = open_library("shut"), memory = binder.memory, architecture = nil, libraries = requested_libraries } --: is(opened, child.OpenedLibraries)
+		return opened
 	end
 	local system_options = { c = open_library("win"), memory = binder.memory, getenv = os.getenv }
 	if not options.companion_of then system_options.hb = open_library("harfbuzz") end
 	local requested_libraries = {}
 	for _, name in ipairs(options.libraries or {}) do requested_libraries[name] = open_library(name) end
 	if options.companion_of then
-		local worker_context = require("windows.worker_process").inside(system_options.c, system_options.memory, assert(require("windows.buffer_strings")(system_options.c, system_options.memory).take(function(buffer) return system_options.c.win_written(options.root, buffer) end)))
-		if worker_context then worker_context.libraries = requested_libraries end
-		return worker_context
+		local worker_context = require("windows.worker_process").inside(system_options.c, system_options.memory, assert(require("windows.buffer_strings")(system_options.c, system_options.memory).written_path(options.root)))
+		return worker_context, requested_libraries
 	end
 	local buffer_strings = require("windows.buffer_strings")(system_options.c, system_options.memory)
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls
-	system_options.root = assert(buffer_strings.take(function(buffer) return system_options.c.win_written(options.root, buffer) end))
+	system_options.root = assert(buffer_strings.written_path(options.root))
 	return require("windows.system")(system_options)
 end

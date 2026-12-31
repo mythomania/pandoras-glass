@@ -33,7 +33,7 @@ local tables_of = require("font.tables")
 local woff = require("font.woff")
 local woff2 = require("font.woff2")
 
---: System = { input_file = Optional(child.InputFile), readable_files = List(child.ReadableFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
+--: System = child.ModulePlatform({ harfbuzz = c_harfbuzz.Library })
 -- list: of the face with these axes and features, made when it's needed. tables: of the file. ranges: its characters, count: how many. given: the glyphs whose outlines were written
 --: Own = { index = Number, tables = font_file.Tables, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, given = Set(Number) }
 --: local Json = json.Json

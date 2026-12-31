@@ -15,7 +15,7 @@ local prepared = require("svg.resolved_svg")
 local scenes = require("svg.scene")
 local texts = require("svg.text_layout")
 
---: System = { input_file = Optional(child.InputFile), readable_files = List(child.ReadableFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }) }
+--: System = child.ModulePlatform({})
 
 local floor, max, min = math.floor, math.max, math.min
 

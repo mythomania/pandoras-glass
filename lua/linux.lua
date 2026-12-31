@@ -6,12 +6,14 @@
 --
 -- options: those of linux.system except c, hb, memory, getenv and architecture, which are set here, and:
 --   libraries: names of further libraries of native/ (bind.libraries) to open, or nil. "sqlite" is needed for open_store. NAME=PATH opens
---     that file instead of the one in native/. With only_c or companion_of, the result has them in `libraries`, by name.
+--     that file instead of the one in native/. With only_c, the result has them in `libraries`, by name.
 --   only_c: returns only c, memory, architecture and libraries, for a process that needs no more (sandboxed_process/child_start.lua)
---   companion_of: returns a WorkerContext (worker_process.lua) with libraries, or nil. With the library "harfbuzz", it also has
+--   companion_of: returns a WorkerContext (worker_process.lua) or nil, then the libraries by name, and with the library "harfbuzz" also
 --     open_pictures, that of linux.worker_images.
 --   process_name: the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
+local child = require("sandboxed_process.child")
+local started_process = require("linux.started_process")
 
 return function(options)
 	local architecture = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
@@ -43,17 +45,20 @@ return function(options)
 		requested_libraries[name] = open_library(libraries[name], path or options.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so")
 	end
 	-- The first call into C. No library may be opened after it.
-	if options.process_name then system_options.c.prctl_PR_SET_NAME(options.process_name) end
-	if options.only_c then return { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } end
+	if options.process_name then started_process.set_name(system_options.c, options.process_name) end
+	if options.only_c then
+		local opened = { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } --: is(opened, child.OpenedLibraries)
+		return opened
+	end
 	if options.companion_of then
 		local worker_context, socket = require("linux.worker_process").inside(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root)
-		if worker_context then worker_context.libraries = requested_libraries end
+		local open_pictures = nil
 		if worker_context and requested_libraries.harfbuzz then
-			worker_context.open_pictures = function(image_options)
+			open_pictures = function(image_options)
 				return require("linux.worker_images")({ c = system_options.c, own_harfbuzz = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket = socket, now_ms = worker_context.now_ms, seconds_since_1970 = worker_context.unix_time }, image_options)
 			end
 		end
-		return worker_context
+		return worker_context, requested_libraries, open_pictures
 	end
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls

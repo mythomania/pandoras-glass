@@ -6,8 +6,7 @@
 --   [LIBRARY]...
 --
 -- MODULE_FOLDER: Ends in "/". MODULE: A file in it, without ".lua". The file can also require the modules in lua/. It returns
---   function(platform), which returns a PrepareRequestHandler of sandboxed_process.child. platform: A ChildProcessPlatform with the
---   additional field `libraries`.
+--   function(platform), which returns a PrepareRequestHandler of sandboxed_process.child. platform: A ModulePlatform of that file.
 -- PARENT_ID: The process id of the parent. MAX_MEMORY, MAX_SHARED_MEMORY: In bytes.
 -- ALLOWS_JIT: 1 if LuaJIT may keep compiling, otherwise 0. Ignored on Windows, where it never may.
 -- READABLE_PATH: Files that the process may read in addition to the input file. They are opened before it enters the sandbox.
@@ -24,7 +23,7 @@ local is_loaded, system = pcall(open, { root = root, libraries = { select(9 + #r
 -- incomplete".
 local error_message
 if not is_loaded then error_message, system = tostring(system):gsub("^[^:]*[/\\]", ""), open({ root = root, libraries = {}, only_c = true }) end
-if jit.os == "Linux" then system.c.prctl_PR_SET_NAME(require("pdog.startup.process_names").name(module_name)) end
+if jit.os == "Linux" then require("linux.started_process").set_name(system.c, require("pdog.startup.process_names").name(module_name)) end
 -- Compiled code needs executable memory, which the sandbox doesn't allow. Until this point, compiling saves most of the start time, because
 -- every byte of a library is checked.
 local can_compile = compiles_flag == "1" and jit.os ~= "Windows"
@@ -47,6 +46,6 @@ if jit.os == "Windows" then
 	platform = require("windows.sandboxed_process_child")(system, files)
 else platform = require("linux.sandboxed_process_child")(system, tonumber(parent_process_id), limits, readable_paths) end
 if platform then
-	platform.libraries = system.libraries
-	require("sandboxed_process.child")(platform, create_prepare_function(platform))
+	local child = require("sandboxed_process.child")
+	child.run(platform, create_prepare_function(child.create_module_platform(platform, system.libraries)))
 end

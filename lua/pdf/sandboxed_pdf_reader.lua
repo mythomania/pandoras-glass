@@ -23,7 +23,7 @@ local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pdfium = require("c.pdfium")
 
---: System = { input_file = Optional(child.InputFile), readable_files = List(child.ReadableFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
+--: System = child.ModulePlatform({ pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library })
 -- bytes: the font as PDFium gets it, once it was needed; "" if it can't be read
 --: Font = { file = child.ReadableFile, face = Number, bytes = Optional(String) }
 --: Open = { document = pdfium.FPDF_DOCUMENT, pages = List({ index = Number, page = pdfium.FPDF_PAGE }) }

@@ -1,4 +1,4 @@
--- The process of linux.daemon: LuaJIT, started anew. It is outside (sandbox.lua) and nothing checks it, so it only puts together what others do.
+-- The process of linux.daemon: LuaJIT, started anew. It is outside (sandbox.lua) and only names are checked in it, so it only puts together what others do.
 -- linux.daemon_launcher starts it, with these arguments:
 --
 --   daemon_start.lua ROOT KEEPS DIRECTORY LEAVE_MS [NUMBER ...]: descriptor 3 is a socket to who started it, which hears one message
@@ -12,7 +12,7 @@ modules.install()
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("pdog.startup.process_names").name(keeps == "programs" and "linux/process_daemon" or "linux/terminal_daemon") })
 local messages = require("object_store.length_prefixed_messages")
 local socket = require("linux.sockets")(sys.c, sys.memory, function() end)
-local own = socket.socket(assert((sys.c.dup(3))))
+local own = socket.socket(require("linux.started_process").duplicate_inherited_socket(sys.c))
 local keeper = keeps == "programs" and require("linux.process_daemon") or require("linux.terminal_daemon")
 local ok, why = pcall(keeper, sys.c, sys.memory, { private_directory = directory, stays_ms = tonumber(stays_ms), keeper_numbers = numbers }, function(word)
 	own:send(messages.framed(word))

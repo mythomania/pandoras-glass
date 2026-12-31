@@ -14,7 +14,7 @@ local flat = require("model_3d.scene_serialization")
 local gltf = require("model_3d.gltf")
 local memories = require("bind.memory")
 
---: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
+--: System = child.ModulePlatform({})
 
 -- How many numbers, and how many bytes, are written at once.
 local NUMBERS, BYTES = 2 ^ 16, 2 ^ 20

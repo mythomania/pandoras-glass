@@ -1,4 +1,4 @@
--- Starts the program: gives pdog.startup.single_instance and pdog.startup.main what only LuaJIT's outside can do (sandbox.lua). Nothing checks this file, so there is nothing else in it, and each function here has to give
+-- Starts the program: gives pdog.startup.single_instance and pdog.startup.main what only LuaJIT's outside can do (sandbox.lua). Only names are checked in this file, so there is nothing else in it, and each function here has to give
 -- exactly what the Outside of those two says. That `computer` gives a Computer is proven where the table is made (platform.lua).
 --
 --   bin/pdog           opens finding, if it runs already: something for a key of the desktop
@@ -24,11 +24,18 @@ modules.install()
 local INTERRUPTED = "interrupted!"
 local function computer(opts) return dofile(root .. "/lua/platform.lua")(opts) end
 
+local function guarded(f)
+	local ok, trouble = xpcall(f, function(e)
+		e = tostring(e)
+		return e:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(e, 2)
+	end)
+	return not ok and trouble or nil
+end
+
 local outside = {
 	root = root,
 	arguments = { unpack(arg) },
 	is_linux = jit.os == "Linux",
-	computer = computer,
 	few = function(process_name) return computer({ root = root, only_c = true, process_name = process_name }) end,
 	getenv = os.getenv,
 	exit = os.exit,
@@ -46,13 +53,6 @@ local outside = {
 		io.stdout:flush()
 	end,
 	write_error = function(text) io.stderr:write(text) end,
-	guarded = function(f)
-		local ok, trouble = xpcall(f, function(e)
-			e = tostring(e)
-			return e:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(e, 2)
-		end)
-		return not ok and trouble or nil
-	end,
 }
 -- A table's names: true, or for a table among its values, down to `depth` of them, a table of its names
 local function names_of(value, depth)
@@ -69,6 +69,7 @@ end
 --     tune(pause, step, option...): of the collector, and for jit.opt.start. counted(most, body) -> as pcall(body) says, and how many thousand instructions it took: there may be no more than `most`
 --     has() -> { globals, modules }: the names that this LuaJIT has
 local function extended()
+	outside.computer, outside.guarded = computer, guarded
 	outside.modules, outside.names, outside.runner = sandbox.modules, sandbox.names, arg[-1]
 	outside.clock, outside.unix_time, outside.collectgarbage = os.clock, os.time, collectgarbage
 	outside.random = function(seed)
@@ -128,5 +129,5 @@ if start then
 	-- With LuaJIT's defaults of 1000 traces and 2 MB, all compiled code is thrown away after about every eleventh step of the wheel in a text, and compiled again.
 	-- That takes a third of the time (docs/screens.md, "From the input to the picture").
 	require("jit.opt").start("maxmcode=65536", "maxtrace=8000")
-	require("pdog.startup.main")(outside, start)
+	require("pdog.startup.main")({ root = outside.root, is_linux = outside.is_linux, computer = computer, exit = outside.exit, execute = outside.execute, write = outside.write, guarded = guarded }, start)
 end

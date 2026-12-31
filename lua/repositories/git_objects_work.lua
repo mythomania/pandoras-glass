@@ -13,7 +13,7 @@ local git_objects = require("repositories.git_objects")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
 
---: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
+--: System = child.ModulePlatform({})
 --: Said = { what = Number, text = String, from = Number, count = Number }
 
 return function(sys)

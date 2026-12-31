@@ -1819,7 +1819,6 @@ lua/video/styled.lua Styles: named
 lua/video/styled.lua Part: text bold italic underline strike color
 lua/video/styled.lua Styled: text parts place event
 lua/video/video_track.lua Libraries: ffmpeg
-lua/video/video_track.lua System: input_file shared_memory now_ms memory libraries
 lua/search/trigram_index.lua TrigramIndex: add find
 lua/search/property_index.lua PropertyIndexOptions: now_ms
 lua/search/property_index.lua IndexRow: amount
@@ -1960,7 +1959,7 @@ lua/font/view.lua Row: discriminator size section first count
 lua/font/view.lua -: glyph size color picture
 lua/font/woff2.lua Outlines: count
 lua/font/woff2.lua Entry: tag version size
-lua/font/sandboxed_font_reader.lua System: input_file readable_files shared_memory memory now_ms libraries harfbuzz
+lua/font/sandboxed_font_reader.lua System: harfbuzz
 lua/font/sandboxed_font_reader.lua Own: index tables face list ranges count given
 lua/formatting/formatter.lua Tools: reader compile
 lua/formatting/formatter.lua Formatter: edits
@@ -2361,7 +2360,9 @@ lua/linux/watcher.lua Options: c memory socket
 lua/sandboxed_process/child.lua InputFile: read
 lua/sandboxed_process/child.lua ReadableFile: size read
 lua/sandboxed_process/child.lua SharedMemoryWriter: write
-lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable_files shared_memory now_ms
+lua/sandboxed_process/child.lua OpenedLibraries: c memory architecture libraries
+lua/sandboxed_process/child.lua ModulePlatform: memory input_file readable_files shared_memory now_ms write_bytes libraries
+lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable_files shared_memory now_ms write_bytes
 lua/sandboxed_process/message.lua Message: numbers text
 lua/sandboxed_process/process.lua SandboxLimits: max_memory_bytes
 lua/sandboxed_process/process.lua ProcessHandle: read write close
@@ -2677,7 +2678,6 @@ lua/model_3d/sent.lua Range: buffer first last at
 lua/model_3d/vrm.lua Range: at size
 lua/model_3d/vrm.lua Facts: version name authors
 lua/model_3d/vrm.lua Read: facts entries open
-lua/model_3d/sandboxed_model_reader.lua System: input_file shared_memory memory
 lua/money/accounts.lua Said: on amount with text
 lua/money/accounts.lua Booking: key
 lua/money/accounts.lua Balance: amount on
@@ -3241,7 +3241,7 @@ lua/pdf/view.lua Range: from to
 lua/pdf/view.lua Match: page nth said
 lua/pdf/view.lua Drawn: layers wanted links stamp
 lua/pdf/view.lua -: page layer bytes
-lua/pdf/sandboxed_pdf_reader.lua System: input_file readable_files shared_memory memory now_ms libraries harfbuzz
+lua/pdf/sandboxed_pdf_reader.lua System: harfbuzz
 lua/pdf/sandboxed_pdf_reader.lua Font: file face bytes
 lua/pdf/sandboxed_pdf_reader.lua Open: document pages index page
 lua/pdf/sandboxed_pdf_reader.lua Turned: a b c d e f
@@ -3380,7 +3380,6 @@ lua/image/sandboxed_image_decoder.lua Found: source alpha w h format
 lua/image/sandboxed_image_decoder.lua Pending: stream context
 lua/image/sandboxed_image_decoder.lua Piece: number x y w h is_stored is_deep
 lua/image/sandboxed_image_encoder.lua Libraries: write
-lua/image/sandboxed_image_encoder.lua System: input_file shared_memory now_ms memory libraries
 lua/image/image_encoder.lua Options: files memory root start library
 lua/image/image_encoder.lua What: format width height quality effort exif
 lua/image/image_encoder.lua Job: add finish drop
@@ -3467,7 +3466,6 @@ lua/repositories/git_objects.lua Source: read list
 lua/repositories/git_objects.lua Found: discriminator id bytes why
 lua/repositories/git_objects.lua Object: kind bytes
 lua/repositories/git_objects.lua Pack: name count
-lua/repositories/git_objects_work.lua System: input_file shared_memory memory
 lua/repositories/git_objects_work.lua Said: what text from count
 lua/repositories/jj.lua Author: name address
 lua/repositories/jj.lua Options: tools program place folder author ssh
@@ -3819,7 +3817,6 @@ lua/svg/text_layout.lua Run: text style x y dx dy rotate from length
 lua/svg/text_layout.lua Lists: first x y dx dy rotate
 lua/svg/text_layout.lua Placed: path piece x y turn advance size
 lua/svg/text_layout.lua Paragraph: text style
-lua/svg/sandboxed_svg_renderer.lua System: input_file readable_files shared_memory memory now_ms
 lua/tables/table_edits.lua Options: event_loop tables table saved_state
 lua/tables/table_edits.lua Entry: was values others is_removed is_gone
 lua/tables/table_edits.lua New: key values
@@ -4885,7 +4882,7 @@ lua/writing/shipped_languages.lua Said: name label endings files programs also l
 lua/writing/tree_colors.lua Options: files memory root schedule now_ms start languages log
 lua/writing/tree_colors.lua Run: process film titles taken names edits own length rounds back is_busy is_over
 lua/writing/tree_colors.lua Asked: from_byte to_byte told is_new
-lua/writing/tree_colors_work.lua System: input_file shared_memory memory libraries colors
+lua/writing/tree_colors_work.lua System: colors
 lua/writing/tree_colors_work.lua Asked: path symbol is_shipped first_wins names colors inner
 lua/writing/unclosed_strings.lua Patch: at was is from to
 lua/writing/unpacking.lua Options: start files folder log

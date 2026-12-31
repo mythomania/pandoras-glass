@@ -13,7 +13,7 @@ local c_colors = require("c.colors")
 local child = require("sandboxed_process.child")
 local memories = require("bind.memory")
 
---: System = { input_file = Optional(child.InputFile), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
+--: System = child.ModulePlatform({ colors = c_colors.Library })
 --: Asked = { path = String, symbol = String, is_shipped = Boolean, first_wins = Number, names = String, colors = Number, inner = Number }
 
 -- The most stretches that are given at once.

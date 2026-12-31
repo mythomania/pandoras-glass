@@ -28,5 +28,11 @@ return function(c, memory)
 			size = length
 		end
 	end
-	return { why = why, take = take }
+	-- Returns a path as win.dll writes it, or nil and the code.
+	local function written_path(path)
+		--: is(path, String)
+		--: returns(Optional(String), Optional(Number))
+		return take(function(room) return c.win_written(path, room) end)
+	end
+	return { why = why, take = take, written_path = written_path }
 end
