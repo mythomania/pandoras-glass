@@ -60,7 +60,7 @@ function M.new(o)
 		--: returns(Optional(presentations.Window), Optional(String))
 		if is_over then return nil, "it isn't wanted any more" end
 		local view = options.view
-		local new = elements.create_part(key, shown.new({ person = options.person or o.person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents }))
+		local new = elements.create_part(key, shown.new({ user_preferences = options.person or o.person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents }))
 		local own = options.ui_state:create_nested_ui_context(o.is_quiet)
 		new.nested_ui_context = own
 		given, guest, element = options, own, new

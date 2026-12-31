@@ -168,7 +168,7 @@ function M.open(o, path)
 		wrap_in_border = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:find_image(which) end }),
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = page, find_picture = function(which) return view and view:find_image(which) end }),
 		create_extension = function()
 			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end

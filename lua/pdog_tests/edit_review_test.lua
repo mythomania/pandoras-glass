@@ -25,7 +25,7 @@ local function start(set)
 	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
 	local sheet = looks.create_style_sheet({ page = { background_color = looks.create_color("paper", 0xffffffff), text_color = looks.create_color("ink", 0xff000000) } })
 	local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, clock = clock, width = 1200, height = 600,
-		create_root_element = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, header_elements = { { discriminator = "text", key = "status", text = own:status() } }, main_element = own:main(), sidebar = own:create_side_panel() } end }) })
+		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return { title = "Rename", style_sheet = sheet, header_elements = { { discriminator = "text", key = "status", text = own:status() } }, main_element = own:main(), sidebar = own:create_side_panel() } end }) })
 	return t, own
 end
 

@@ -40,12 +40,12 @@ function M.open(o, text, clicked)
 		wrap_in_border = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ person = o.person, ui_state = kept, page = function()
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = function()
 			return { title = "Pandora's Glass", style_sheet = o.seen().unknown, header_elements = {}, main_element = { discriminator = "button", key = "go", text = text, press = function()
 				if clicked then clicked() end
 				finish()
 			end } }
-		end, pictures = function() return nil end }),
+		end, find_picture = function() return nil end }),
 		create_extension = function()
 			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end

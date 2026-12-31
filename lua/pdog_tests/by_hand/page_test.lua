@@ -247,10 +247,10 @@ local function window(case, page, kept, w, rtl, scale)
 	person.prefers_dark_colors, person.prefers_reduced_motion, person.has_no_hover = so == "dark", so == "still", so == "no_hover"
 	--: is(clock, trials.TestClock)
 	local t = trials.new({ person = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
-		create_root_element = shown.new({ person = person, ui_state = kept, page = function()
+		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function()
 				opened:read("dialog")
 				return page
-			end, pictures = function() return CAT end }) })
+			end, find_picture = function() return CAT end }) })
 	local act, x, y, clear = case.act, 0, 0, true
 	local node = act and t.ui.tree_state.nodes_by_path[act.path]
 	-- Where data/tests/browser.js leaves the pointer, too, if something fills the page and so is there. A table doesn't: in a window it reaches down to

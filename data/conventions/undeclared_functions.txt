@@ -478,7 +478,6 @@ lua/ui/title_bar.lua: return
 lua/ui/window.lua: Windows.clear_clipboard Windows.report_window_placements Windows.close_all Windows.request_memory_release Windows.run
 lua/ui/window_border.lua: return
 lua/ui/window_fade.lua: M.new
-lua/ui/window_styles.lua: M.new
 lua/ui/zoomable_plane.lua: PlaneView.create_saved_state PlaneView.get_scale PlaneView.process_pending_zoom PlaneView.reset_zoom PlaneView.request_focus PlaneView.cancel_focus_request PlaneView.accept_area_selection PlaneView.cancel_area_selection PlaneView.cancel_drag PlaneView.is_selecting_area
 lua/unicode/bidi.lua: M.paragraph M.get_level_runs M.line_levels M.get_visual_runs M.visual_order
 lua/unicode/encoding_guess.lua: return

@@ -47,7 +47,7 @@ local abs = math.abs
 -- size: of its letters. high: of all of it, round: its corners; logical pixels
 --: ThumbnailOptions = { text_size_px = Number, height_px = Number, corner_radius_px = Number }
 --: GridViewOptions = {
---:   person = elements.UserPreferences, ui_state = persistent_state.UiState, colors = Function({}, { Colors }), accessible_name = String,
+--:   user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState, get_colors = Function({}, { Colors }), accessible_name = String,
 --:   thumbnail_options = Optional(ThumbnailOptions), text_size_px = Optional(Number),
 --: }
 -- A part of the grid that is drawn at once: some of the columns and rows. what: "names", "numbers", "corner" or "cells". dx, dy: the position of its content in the grid's scrolling area, from the first column and below the names
@@ -84,14 +84,14 @@ local BOTTOM_CENTER_LAYOUT = { measure_intrinsic_widths = function() return 0, 0
 	local child = children.get_child(1)
 	local _, wish = child:measure_intrinsic_widths()
 	local w, h = child:measure(math.min(room.width, wish), nil)
-	child:set_position(math.floor((room.width - w) / 2), math.max(0, (room.height or h) - h - 2 * window_styles.BAR))
+	child:set_position(math.floor((room.width - w) / 2), math.max(0, (room.height or h) - h - 2 * window_styles.SCROLL_BAR_WIDTH_PX))
 	return room.width, room.height or h
 end } --: is(BOTTOM_CENTER_LAYOUT, elements.LayoutManager)
 
 local GridView = {}
 GridView.__index = GridView
 
-local apply_opacity = window_styles.thin
+local apply_opacity = window_styles.apply_opacity
 
 -- Colors ----------------------------------------------------------------------------------------------------------------------------
 
@@ -634,10 +634,10 @@ end
 function M.new(grid, options)
 	--: is(grid, grids.Grid); is(options, GridViewOptions)
 	--: returns(GridView)
-	local own, laid = compute_measures(options.person, options.thumbnail_options and options.thumbnail_options.text_size_px or options.text_size_px or DEFAULT_TEXT_SIZE_PX, options.thumbnail_options ~= nil), { layouts_by_key = {}, layout_count = 0 }
+	local own, laid = compute_measures(options.user_preferences, options.thumbnail_options and options.thumbnail_options.text_size_px or options.text_size_px or DEFAULT_TEXT_SIZE_PX, options.thumbnail_options ~= nil), { layouts_by_key = {}, layout_count = 0 }
 	--: is(laid, TextLayoutCache)
 	local bar, across = scroll_bars.new(), scroll_bars.new()
-	local self = setmetatable({ grid = grid, options = options, measures = own, resolved_colors = options.colors(), is_rtl = options.person.is_right_to_left, scroll_bar_state = bar, horizontal_scroll_bar_state = across, has_fixed_size = options.thumbnail_options ~= nil, searchable_content = not options.thumbnail_options and grid:get_searchable_content() or nil, regions = {}, region_drawings = {}, visible_cells = nil, layout_signature = "", text_layout_cache = laid, width = 0, height = 0, requested_width = 0, requested_height = 0, row_number_width = 0, should_fit_content = false, control = nil, create_table_element = nil, layout_manager = nil,
+	local self = setmetatable({ grid = grid, options = options, measures = own, resolved_colors = options.get_colors(), is_rtl = options.user_preferences.is_right_to_left, scroll_bar_state = bar, horizontal_scroll_bar_state = across, has_fixed_size = options.thumbnail_options ~= nil, searchable_content = not options.thumbnail_options and grid:get_searchable_content() or nil, regions = {}, region_drawings = {}, visible_cells = nil, layout_signature = "", text_layout_cache = laid, width = 0, height = 0, requested_width = 0, requested_height = 0, row_number_width = 0, should_fit_content = false, control = nil, create_table_element = nil, layout_manager = nil,
 		on_context_menu = nil, resized_column_index = nil, is_selecting_by_drag = false, drag_scroll_timer = nil, pointer_x = 0, pointer_y = 0, is_over_column_edge = false, hovered_header_index = nil, last_touch_input = nil, has_touch_moved = false, resize_timer = nil, edited_cell = nil, edit_field = nil, editor_box = nil, named_columns = nil, editor_layout_signature = "", editor_layout_manager = nil, editor_padding_layout = layout_functions.create_padded_layout(own.horizontal_padding_px, floor(own.vertical_padding_px + 0.5)) }, GridView)
 	--: is(self.edited_cell, Optional(grids.CellEditState)); is(self.edit_field, Optional(text_fields.Field)); is(self.editor_box, Optional(CellEditorBox))
 	--: is(self.named_columns, Optional(List(tables.Column))); is(self.editor_layout_manager, Optional(elements.LayoutManager))
@@ -656,7 +656,7 @@ local function measure_cell_area(self)
 	--: is(self, GridView)
 	--: returns(Number, Number)
 	local from, to = self.grid:get_visible_column_range()
-	return max(0, self.width - self.row_number_width), max(0, self.height - self.measures.header_height_px - (to - from < 1 and not self.options.thumbnail_options and window_styles.BAR or 0))
+	return max(0, self.width - self.row_number_width), max(0, self.height - self.measures.header_height_px - (to - from < 1 and not self.options.thumbnail_options and window_styles.SCROLL_BAR_WIDTH_PX or 0))
 end
 
 local function update_grid_view_size(self)
@@ -730,7 +730,7 @@ local function create_grid_layout(self)
 		measure_intrinsic_widths = function() return 12 * self.measures.digit_width_px, 80 * self.measures.digit_width_px end,
 		place_children = function(children, room)
 			--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
-			local all = self.measures.header_height_px + max(1, (self.grid.row_count or #self.grid.lines) - #self.grid.lines + (self.grid.line_tops[#self.grid.lines + 1] or 0)) * self.measures.row_height_px + 1 + window_styles.BAR
+			local all = self.measures.header_height_px + max(1, (self.grid.row_count or #self.grid.lines) - #self.grid.lines + (self.grid.line_tops[#self.grid.lines + 1] or 0)) * self.measures.row_height_px + 1 + window_styles.SCROLL_BAR_WIDTH_PX
 			local small = self.options.thumbnail_options
 			local h = small and small.height_px or self.should_fit_content and min(all, room.height or all) or room.height or all
 			request_size_update(self, room.width, h)
@@ -743,8 +743,8 @@ local function create_grid_layout(self)
 					child:measure(room.width, h)
 					child:set_position(0, 0)
 				elseif i == children.count then
-					child:measure(max(0, room.width - self.row_number_width), window_styles.BAR)
-					child:set_position(room.is_right_to_left and 0 or self.row_number_width, h - window_styles.BAR)
+					child:measure(max(0, room.width - self.row_number_width), window_styles.SCROLL_BAR_WIDTH_PX)
+					child:set_position(room.is_right_to_left and 0 or self.row_number_width, h - window_styles.SCROLL_BAR_WIDTH_PX)
 				else
 					child:measure(max(0, room.width - 2 * self.measures.horizontal_padding_px), nil)
 					child:set_position(self.measures.horizontal_padding_px, self.measures.header_height_px + self.measures.row_height_px)
@@ -1156,7 +1156,7 @@ end
 function GridView:set_text_size(text_size_px)
 	--: is(text_size_px, Number)
 	--: returns()
-	local own = compute_measures(self.options.person, text_size_px, false)
+	local own = compute_measures(self.options.user_preferences, text_size_px, false)
 	self.measures, self.editor_padding_layout, self.text_layout_cache, self.layout_signature = own, layout_functions.create_padded_layout(own.horizontal_padding_px, floor(own.vertical_padding_px + 0.5)), { layouts_by_key = {}, layout_count = 0 }, ""
 	self.grid:update_line_heights()
 	if self.width > 0 then update_grid_view_size(self) end
@@ -1194,7 +1194,7 @@ end
 local function create_element(self)
 	--: is(self, GridView)
 	--: returns(elements.Element)
-	local grid, bar, across, colors = self.grid, self.scroll_bar_state, self.horizontal_scroll_bar_state, self.options.colors()
+	local grid, bar, across, colors = self.grid, self.scroll_bar_state, self.horizontal_scroll_bar_state, self.options.get_colors()
 	bar.changes:read("wanted")
 	across.changes:read("wanted")
 	self.resolved_colors = colors
@@ -1223,7 +1223,7 @@ local function create_element(self)
 	local said = seen and (seen.error_message or seen.is_empty and (#grid.conditions > 0 and "No matching rows" or "Empty table")) or nil
 	if not said and #grid.lines == 0 and grid.is_command_running and not self.options.thumbnail_options then said = "Loading…" end
 	if said then children[#children + 1] = { discriminator = "text", key = "said", text = said, style = m.text_style, color = apply_opacity(colors.text_color, 0.6), should_fill_width = true } end
-	children[#children + 1] = { discriminator = "drawing", key = "across", width = 0, height = window_styles.BAR, draw = draw_horizontal_scroll_bar, draw_arguments = { from, self.options.thumbnail_options and from + 1 or to, colors.text_color }, control = to - from < 1 and not self.options.thumbnail_options and behaviors.create_scroll_bar_control({ name = self.options.accessible_name, scroll_bar_state = across, min_thumb_length_px = MIN_THUMB_SIZE_PX, is_horizontal = true, on_track_press = function(at)
+	children[#children + 1] = { discriminator = "drawing", key = "across", width = 0, height = window_styles.SCROLL_BAR_WIDTH_PX, draw = draw_horizontal_scroll_bar, draw_arguments = { from, self.options.thumbnail_options and from + 1 or to, colors.text_color }, control = to - from < 1 and not self.options.thumbnail_options and behaviors.create_scroll_bar_control({ name = self.options.accessible_name, scroll_bar_state = across, min_thumb_length_px = MIN_THUMB_SIZE_PX, is_horizontal = true, on_track_press = function(at)
 		across:scroll_to_fraction(at)
 		return true
 	end }) or nil }

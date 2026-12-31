@@ -241,7 +241,7 @@ return function(o)
 		return whole()
 	end
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.
-	local ground_whole = shown.new({ person = o.person, ui_state = keeping.new(nil), page = function() return page(true) end })
+	local ground_whole = shown.new({ user_preferences = o.person, ui_state = keeping.new(nil), get_page = function() return page(true) end })
 	local NEEDED = split(false, function()
 		all_timers:schedule_after(0, function()
 			if is_tight then return end
@@ -250,10 +250,10 @@ return function(o)
 		end)
 	end)
 	local TIGHT = split(true, function() end)
-	local ground = shown.new({ person = o.person, ui_state = keeping.new(nil), page = function() return page(false) end, pictures = function(name)
+	local ground = shown.new({ user_preferences = o.person, ui_state = keeping.new(nil), get_page = function() return page(false) end, find_picture = function(name)
 		local several = several_shown
 		return several and several.pictures(name)
-	end, documents = function(name)
+	end, get_document_view = function(name)
 		local several = several_shown
 		if not several then error("there is no document " .. name, 0) end
 		return several.documents(name)

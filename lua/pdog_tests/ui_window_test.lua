@@ -208,7 +208,7 @@ function T.a_wheel_with_ctrl_and_shift()
 	--: is(system, shows.WindowSystem)
 	local all = shows.new(system)
 	all:open_window({ title = "Test", person = person, ui_state = kept, wrap_in_frame = frame, on_focus_lost = function() end, on_closed = function() end, log = function(message) error(message, 0) end,
-		create_root_element = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return plane_page.page(model) end, find_picture = function() return picture end }) })
 	all:run()
 	assert(at == #steps)
 end
@@ -230,7 +230,7 @@ function T.who_has_the_focus_when_a_window_opens()
 		--: is(picture, pixel_images.PixelImage)
 		local person = persons.new(support.style(16).fonts, 1, false)
 		local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 700, clock = clock, should_focus_first_element = opens,
-			create_root_element = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return picture end }) })
+			create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return plane_page.page(model) end, find_picture = function() return picture end }) })
 		return t.ui.tree_state.focused_path or "nobody"
 	end
 	local function nothing()

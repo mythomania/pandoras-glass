@@ -926,12 +926,11 @@ lua/ui/code_colors.lua: Group Changed Marks
 lua/ui/compared.lua: Colors
 lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
-lua/ui/window_styles.lua: Options Condition Box Now Rules Worn Size Across Shape Pictured
 lua/ui/window_border.lua: Of
 lua/ui/edit_review.lua: Options Row
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
 lua/ui/window_fade.lua: Hole
-lua/ui/text_field.lua: Options Code Worn Spot Outline
+lua/ui/text_field.lua: Options Code Spot Outline
 lua/ui/field_help.lua: Wants Options Said Item Popup Key
 lua/ui/grid_shown.lua: Colors
 lua/ui/help_popup.lua: Options Read
@@ -949,7 +948,7 @@ lua/ui/page.lua: Options
 lua/ui/palette.lua: SearchFunction PaletteOptions
 lua/ui/user_preferences.lua: Chosen
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
-lua/ui/window_renderer.lua: Options Around Table Image Pressed Checking
+lua/ui/window_renderer.lua: CheckboxOptions
 lua/ui/styles.lua: Has Condition Sheet Use
 lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Run Command Move
@@ -1036,3 +1035,4 @@ lua/pdog_tests/ui_test.lua: Root
 lua/pdog_tests/web_test.lua: Songs Clock Tab Desk
 lua/audio_analysis/waveforms.lua: Waveform
 lua/ui/layouts/layout_interface.lua: Layout LayoutChildren
+lua/ui/behaviors.lua: CheckboxOptions

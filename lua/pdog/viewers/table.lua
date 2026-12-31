@@ -321,7 +321,7 @@ return function(o)
 			local function draw(grid, name)
 				--: is(grid, grids.Grid); is(name, String)
 				--: returns(grid_shown.GridView)
-				return grid_shown.new(grid, { person = around.person, ui_state = around.kept, accessible_name = name, text_size_px = LETTERS * scale, colors = function() return around.get_theme("table", around.resource).cells end })
+				return grid_shown.new(grid, { user_preferences = around.person, ui_state = around.kept, accessible_name = name, text_size_px = LETTERS * scale, get_colors = function() return around.get_theme("table", around.resource).cells end })
 			end
 			-- Calls next_ when the first rows are loaded, or after WAIT_MS.
 			local function when_there(grid, next_)

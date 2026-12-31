@@ -56,7 +56,7 @@ function M.open(o, asked)
 		wrap_in_border = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ person = o.person, ui_state = kept, page = function()
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = function()
 			local about, is_ready, other = asked.description, asked.is_ready, asked.other
 			local buttons = {
 				{ discriminator = "button", key = "no", text = asked.no or "Cancel", press = finish },
@@ -72,7 +72,7 @@ function M.open(o, asked)
 			if field and wanted then children[3] = { discriminator = "field", key = "answer", accessible_name = wanted.label, text_field = field, on_editing_ended = function(how) if how == "enter" then agree() end end } end
 			children[#children + 1] = { discriminator = "group", key = "buttons", style_rule = { layout = { discriminator = "across", gap_rem = 0.5 } }, children = buttons }
 			return { title = asked.question, style_sheet = o.seen().table(1), header_elements = {}, main_element = { discriminator = "group", key = "all", style_rule = { padding_inline_rem = 1, padding_block_rem = 1, layout = { discriminator = "down", gap_rem = 0.75 } }, children = children } }
-		end, pictures = function() return nil end }),
+		end, find_picture = function() return nil end }),
 		create_extension = function()
 			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end

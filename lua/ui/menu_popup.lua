@@ -66,7 +66,7 @@ local function open_menu_popup(o)
 		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, page_description.Page)
 	local ui = element_tree.new({ should_focus_first_element = true, person = o.user_preferences, ui_state = kept,
-		create_root_element = window_renderer.new({ person = o.user_preferences, ui_state = kept, page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
+		create_root_element = window_renderer.new({ user_preferences = o.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
 	ui:update()
 	local input = input_handlers.new(ui, o.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
 	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.

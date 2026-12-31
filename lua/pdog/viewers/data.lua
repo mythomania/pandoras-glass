@@ -591,7 +591,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				grid = new
 				new:set_editable(structure.can_change())
 				new.is_focus_requested = true
-				seen = { key = key, records = own, grid = new, choosers = grid_choosers.new(new, around), shown = grid_shown.new(new, { person = around.person, ui_state = around.kept, accessible_name = around.resource.name, text_size_px = LETTERS * scale, colors = function() return around.get_theme("table", around.resource).cells end }) }
+				seen = { key = key, records = own, grid = new, choosers = grid_choosers.new(new, around), shown = grid_shown.new(new, { user_preferences = around.person, ui_state = around.kept, accessible_name = around.resource.name, text_size_px = LETTERS * scale, get_colors = function() return around.get_theme("table", around.resource).cells end }) }
 				new:activate_first_visible_cell()
 				return true
 			end

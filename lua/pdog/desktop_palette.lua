@@ -31,7 +31,7 @@ local function desktop_palette(tools)
 				tools.blurs(can)
 				if not effects.asks_blur(o.get_theme().backdrop.finder) then return nil end
 				return is_free and o.get_theme().corner_radii_px.window or 0
-			end, wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = tools.log, create_root_element = shown.new({ person = tools.person, ui_state = o.ui_state, page = o.page, pictures = o.pictures }),
+			end, wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = tools.log, create_root_element = shown.new({ user_preferences = tools.person, ui_state = o.ui_state, get_page = o.page, find_picture = o.pictures }),
 			data_transfer_callbacks = { find_draggable_content = function() return nil, nil end, create_clipboard_data_source = function() return nil end, find_accepted_media_type = function(given) return o.takes(given) end, on_drag_over_changed = function() end, on_drop_or_paste = o.take },
 			create_extension = function(inside)
 				commands["put beside"] = { run = function()

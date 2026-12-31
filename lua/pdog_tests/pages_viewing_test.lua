@@ -317,7 +317,7 @@ function CHECKS.searched(world, source, eq)
 		{ discriminator = "document", key = "one", document_name = "bulbs", accessible_name = "Bulbs" }, { discriminator = "document", key = "two", document_name = "long", accessible_name = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = 700, height = 600, clock = { now_ms = 0 },
-		create_root_element = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
+		create_root_element = require("ui.window_renderer").new({ user_preferences = person, ui_state = kept, get_page = function() return page end, get_document_view = function(name) return by_name[name] end }) })
 	local function status()
 		local found = nil
 		local function look(node)
@@ -399,7 +399,7 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 		local all = support.fonts("C")
 		local person = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false)
 		local kept = keeping.new(nil)
-		local root = require("ui.window_renderer").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name)
+		local root = require("ui.window_renderer").new({ user_preferences = person, ui_state = kept, get_page = function() return page end, get_document_view = function(name)
 			names[#names + 1] = name
 			return own.part
 		end })
