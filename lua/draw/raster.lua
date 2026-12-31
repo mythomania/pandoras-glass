@@ -270,8 +270,8 @@ function M.draw_polyline(surface, points, line_width, color)
 	local segments = {}
 	--: is(segments, List(Segment))
 	local top, bottom = huge, -huge
-	for i = 3, max(3, #points), 2 do
-		local end_x, end_y = points[i] or start_x, points[i + 1] or start_y
+	for index = 3, max(3, #points), 2 do
+		local end_x, end_y = points[index] or start_x, points[index + 1] or start_y
 		local segment = { start_x = start_x, start_y = start_y, end_x = end_x, end_y = end_y, top = min(start_y, end_y) - radius, bottom = max(start_y, end_y) + radius,
 			first_pixel_x = 0, last_pixel_x = 0 }
 		--: is(segment, Segment)
@@ -671,14 +671,14 @@ function M.draw_last_filter_pass(surface, source_surface, source_area, pass, pla
 				local red, green, blue = band(rshift(pixel, 16), 255) / alpha, band(rshift(pixel, 8), 255) / alpha, band(pixel, 255) / alpha
 				if color then
 					-- In the same order and with the same limits as CSS's filter functions.
-					local bright, strong = color.brightness, color.contrast
-					red, green, blue = clamp_to_unit((clamp_to_unit(red * bright) - 0.5) * strong + 0.5), clamp_to_unit((clamp_to_unit(green * bright) - 0.5) * strong + 0.5), clamp_to_unit((clamp_to_unit(blue * bright) - 0.5) * strong + 0.5)
-					local gray, full = 0.2126 * red + 0.7152 * green + 0.0722 * blue, color.saturation
-					red, green, blue = clamp_to_unit(gray + (red - gray) * full), clamp_to_unit(gray + (green - gray) * full), clamp_to_unit(gray + (blue - gray) * full)
+					local brightness, contrast = color.brightness, color.contrast
+					red, green, blue = clamp_to_unit((clamp_to_unit(red * brightness) - 0.5) * contrast + 0.5), clamp_to_unit((clamp_to_unit(green * brightness) - 0.5) * contrast + 0.5), clamp_to_unit((clamp_to_unit(blue * brightness) - 0.5) * contrast + 0.5)
+					local gray, saturation = 0.2126 * red + 0.7152 * green + 0.0722 * blue, color.saturation
+					red, green, blue = clamp_to_unit(gray + (red - gray) * saturation), clamp_to_unit(gray + (green - gray) * saturation), clamp_to_unit(gray + (blue - gray) * saturation)
 				end
 				if noise then
-					local by = calculate_noise(x - plan.noise_origin_x, y - plan.noise_origin_y) * noise.peak_to_peak_amplitude
-					red, green, blue = clamp_to_unit(red + by), clamp_to_unit(green + by), clamp_to_unit(blue + by)
+					local noise_offset = calculate_noise(x - plan.noise_origin_x, y - plan.noise_origin_y) * noise.peak_to_peak_amplitude
+					red, green, blue = clamp_to_unit(red + noise_offset), clamp_to_unit(green + noise_offset), clamp_to_unit(blue + noise_offset)
 				end
 				pixel = bor(lshift(alpha, 24), lshift(floor(red * alpha + 0.5), 16), lshift(floor(green * alpha + 0.5), 8), floor(blue * alpha + 0.5))
 			end

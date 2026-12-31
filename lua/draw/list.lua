@@ -428,8 +428,8 @@ end
 local function calculate_placed_bounds(placement, x0, y0, x1, y1)
 	--: is(placement, painters.ContentPlacement); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(Number, Number, Number, Number)
-	local a, b, c, d = affines.transform_bounds(placement.to_device, x0, y0, x1, y1)
-	return floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
+	local left, top, right, bottom = affines.transform_bounds(placement.to_device, x0, y0, x1, y1)
+	return floor(left) - 1, floor(top) - 1, ceil(right) + 1, ceil(bottom) + 1
 end
 
 -- Transforms outlines before rasterizing them, and glyphs with several colors as images.
@@ -458,8 +458,8 @@ local function draw_transformed_line(painter, glyphs, line, size, x, y, placemen
 							image = new_image
 							image_by_glyph_image[glyph_image] = new_image
 						end
-						local left, top, w, h = glyph_x + glyph_image.left / device_scale, glyph_y - glyph_image.top / device_scale, glyph_image.w / device_scale, glyph_image.h / device_scale
-						shapes.draw_shape(painter, { x = left, y = top, width = w, height = h }, { discriminator = "image", image = image, x = left, y = top, width = w, height = h }, placement)
+						local left, top, width, height = glyph_x + glyph_image.left / device_scale, glyph_y - glyph_image.top / device_scale, glyph_image.w / device_scale, glyph_image.h / device_scale
+						shapes.draw_shape(painter, { x = left, y = top, width = width, height = height }, { discriminator = "image", image = image, x = left, y = top, width = width, height = height }, placement)
 					end
 				else
 					local contours = face.font:outline(glyph.gid)
@@ -563,9 +563,9 @@ local function draw_group(painter, operation, placement, glyphs, nesting_depth)
 			local content_x0, content_y0, content_x1, content_y1 = calculate_placed_bounds(movable_placement, content.x0, content.y0, content.x1, content.y1)
 			local was_moving, was_resizing_or_rotating = target_painter.is_content_moving, target_painter.is_content_resizing_or_rotating
 			target_painter.is_content_moving, target_painter.is_content_resizing_or_rotating = was_moving or movable.is_moving, was_resizing_or_rotating or movable.is_resizing_or_rotating
-			draw_composited(target_painter, content_x0, content_y0, content_x1, content_y1, movable_placement, operation.clip_shape, operation.opacity, operation.blend_mode, operation.has_blending, operation.blends_with_backdrop, nesting_depth, function(on)
-				--: is(on, Painter)
-				drawing.contents(on, content, movable_placement, glyphs, nesting_depth + 1)
+			draw_composited(target_painter, content_x0, content_y0, content_x1, content_y1, movable_placement, operation.clip_shape, operation.opacity, operation.blend_mode, operation.has_blending, operation.blends_with_backdrop, nesting_depth, function(layer_painter)
+				--: is(layer_painter, Painter)
+				drawing.contents(layer_painter, content, movable_placement, glyphs, nesting_depth + 1)
 			end)
 			target_painter.is_content_moving, target_painter.is_content_resizing_or_rotating = was_moving, was_resizing_or_rotating
 		end
@@ -576,9 +576,9 @@ local function draw_group(painter, operation, placement, glyphs, nesting_depth)
 		painter:draw_movable_group(movable, operation.content_identity, affines.multiply(content_placement.to_device, movable.affine), not movable.is_moving and movable_placement or nil, content.x0, content.y0, content.x1, content.y1, draw_contents)
 		return
 	end
-	draw_composited(painter, x0, y0, x1, y1, content_placement, operation.clip_shape, operation.opacity, operation.blend_mode, operation.has_blending, operation.blends_with_backdrop, nesting_depth, function(on)
-		--: is(on, Painter)
-		drawing.contents(on, content, content_placement, glyphs, nesting_depth + 1)
+	draw_composited(painter, x0, y0, x1, y1, content_placement, operation.clip_shape, operation.opacity, operation.blend_mode, operation.has_blending, operation.blends_with_backdrop, nesting_depth, function(layer_painter)
+		--: is(layer_painter, Painter)
+		drawing.contents(layer_painter, content, content_placement, glyphs, nesting_depth + 1)
 	end)
 end
 
@@ -596,14 +596,14 @@ local function draw_distorted(painter, operation, placement, glyphs, nesting_dep
 		return to_device.a * u + to_device.c * v + to_device.e, to_device.b * u + to_device.d * v + to_device.f
 	end, { x0 = content_x0, y0 = content_y0, x1 = content_x1, y1 = content_y1 }, max(x0, painter.x0), max(y0, painter.y0), min(x1, painter.x1), min(y1, painter.y1), is_coarse)
 	if not distortion_plan then return end
-	painter:draw_distorted_group(distortion_plan, is_coarse, function(on, level)
-		--: is(on, Painter); is(level, distortion.DistortionLevel)
+	painter:draw_distorted_group(distortion_plan, is_coarse, function(layer_painter, level)
+		--: is(layer_painter, Painter); is(level, distortion.DistortionLevel)
 		local level_scale, level_placement = level.scale, nil --: is(level_placement, Optional(painters.ContentPlacement))
 		if pixel_alignment then level_placement = shapes.create_aligned_placement(pixel_alignment.origin_x - level.x / (pixel_alignment.scale * level_scale), pixel_alignment.origin_y - level.y / (pixel_alignment.scale * level_scale), pixel_alignment.scale * level_scale) end
-		local was_moving, was_resizing_or_rotating = on.is_content_moving, on.is_content_resizing_or_rotating
-		on.is_content_moving, on.is_content_resizing_or_rotating = was_moving or operation.is_moving, was_resizing_or_rotating or operation.is_moving
-		drawing.contents(on, content, level_placement or { to_device = affines.multiply({ a = level_scale, b = 0, c = 0, d = level_scale, e = -level.x, f = -level.y }, to_device), pixel_alignment = nil }, glyphs, nesting_depth + 1)
-		on.is_content_moving, on.is_content_resizing_or_rotating = was_moving, was_resizing_or_rotating
+		local was_moving, was_resizing_or_rotating = layer_painter.is_content_moving, layer_painter.is_content_resizing_or_rotating
+		layer_painter.is_content_moving, layer_painter.is_content_resizing_or_rotating = was_moving or operation.is_moving, was_resizing_or_rotating or operation.is_moving
+		drawing.contents(layer_painter, content, level_placement or { to_device = affines.multiply({ a = level_scale, b = 0, c = 0, d = level_scale, e = -level.x, f = -level.y }, to_device), pixel_alignment = nil }, glyphs, nesting_depth + 1)
+		layer_painter.is_content_moving, layer_painter.is_content_resizing_or_rotating = was_moving, was_resizing_or_rotating
 	end)
 end
 
@@ -620,12 +620,12 @@ local function draw_filtered(painter, operation, placement, glyphs, nesting_dept
 	if x0 >= x1 or y0 >= y1 then return end
 	local content_x0, content_y0, content_x1, content_y1 = affines.transform_bounds(to_device, content_rect.x, content_rect.y, content_rect.x + content_rect.width, content_rect.y + content_rect.height)
 	local plan = filter.create_filter_plan(operation.filter, sqrt(abs(to_device.a * to_device.d - to_device.b * to_device.c)), x0, y0, x1, y1, { x0 = content_x0, y0 = content_y0, x1 = content_x1, y1 = content_y1 }, left, top)
-	painter:draw_filtered_group(plan, x0, y0, x1, y1, function(on)
-		--: is(on, Painter)
+	painter:draw_filtered_group(plan, x0, y0, x1, y1, function(layer_painter)
+		--: is(layer_painter, Painter)
 		local content_scale, content_area = plan.content_scale, plan.content_area
 		local filter_placement = { to_device = affines.multiply({ a = content_scale, b = 0, c = 0, d = content_scale, e = -content_area.x, f = -content_area.y }, to_device), pixel_alignment = nil } --: is(filter_placement, painters.ContentPlacement)
 		if pixel_alignment then filter_placement = shapes.create_aligned_placement(pixel_alignment.origin_x - content_area.x / (pixel_alignment.scale * content_scale), pixel_alignment.origin_y - content_area.y / (pixel_alignment.scale * content_scale), pixel_alignment.scale * content_scale) end
-		drawing.contents(on, content, filter_placement, glyphs, nesting_depth + 1)
+		drawing.contents(layer_painter, content, filter_placement, glyphs, nesting_depth + 1)
 	end)
 end
 
@@ -658,15 +658,15 @@ local function draw_transformed_operation(painter, operation, placement, glyphs,
 			draw_text(painter, glyphs, operation, operation.x + to_device.e / to_device.a, operation.y + to_device.f / to_device.a, to_device.a)
 			return
 		end
-		local function draw_text_lines(on, color, is_single_color)
-			--: is(on, Painter)
+		local function draw_text_lines(layer_painter, color, is_single_color)
+			--: is(layer_painter, Painter)
 			--: is(is_single_color, Boolean)
 			--: returns()
 			if operation.discriminator == "text_line" then
-				draw_transformed_line(on, glyphs, operation.line, operation.size, operation.x, operation.y, placement, color, not is_single_color and operation.colors or nil)
+				draw_transformed_line(layer_painter, glyphs, operation.line, operation.size, operation.x, operation.y, placement, color, not is_single_color and operation.colors or nil)
 			else
 				for _, line in ipairs(operation.layout.lines) do
-					draw_transformed_line(on, glyphs, line, operation.layout.size, operation.x + line.x, operation.y + line.top, placement, color, nil)
+					draw_transformed_line(layer_painter, glyphs, line, operation.layout.size, operation.x + line.x, operation.y + line.top, placement, color, nil)
 				end
 			end
 		end
@@ -677,11 +677,11 @@ local function draw_transformed_operation(painter, operation, placement, glyphs,
 			local clip_shape = { x = operation.x + rect.x, y = operation.y + rect.y, width = rect.width, height = rect.height }
 			--: is(clip_shape, shapes.Shape)
 			local x0, y0, x1, y1 = calculate_placed_bounds(placement, operation.x + rect.x, operation.y + rect.y, operation.x + rect.x + rect.width, operation.y + rect.y + rect.height)
-			draw_composited(painter, x0, y0, x1, y1, placement, clip_shape, 1, "normal", false, true, nesting_depth, function(on) draw_text_lines(on, color_override.color, true) end)
+			draw_composited(painter, x0, y0, x1, y1, placement, clip_shape, 1, "normal", false, true, nesting_depth, function(layer_painter) draw_text_lines(layer_painter, color_override.color, true) end)
 		end
 	elseif operation.discriminator == "image" then
-		local w, h = operation.x1 - operation.x0, operation.y1 - operation.y0
-		shapes.draw_shape(painter, { x = operation.x, y = operation.y, width = w, height = h }, { discriminator = "image", image = operation.image, x = operation.x, y = operation.y, width = w, height = h }, placement)
+		local width, height = operation.x1 - operation.x0, operation.y1 - operation.y0
+		shapes.draw_shape(painter, { x = operation.x, y = operation.y, width = width, height = height }, { discriminator = "image", image = operation.image, x = operation.x, y = operation.y, width = width, height = height }, placement)
 	elseif operation.discriminator == "shape" then
 		shapes.draw_shape(painter, operation.shape, operation.paint, placement)
 	elseif operation.discriminator == "distorted_group" then
@@ -798,11 +798,11 @@ local function find_overwritten_rows_in_content(content, origin_x, origin_y, sca
 		elseif operation.discriminator == "group" and not operation.transform and not operation.movable and operation.opacity >= 1 and operation.blend_mode == "normal" then
 			local x, y, clip_shape, top, bottom = origin_x + operation.translation_x, origin_y + operation.translation_y, operation.clip_shape, region_y0, region_y1
 			if clip_shape then
-				local x0, y0, w, h, corner_radius = clip_shape.x, clip_shape.y, clip_shape.width, clip_shape.height, clip_shape.corner_radius or 0
-				if not (x0 and y0 and w and h) or clip_shape.corners or clip_shape.blur or clip_shape.border or clip_shape.hole or (x + x0) * scale > region_x0 or (x + x0 + w) * scale < region_x1 then continue end
+				local x0, y0, width, height, corner_radius = clip_shape.x, clip_shape.y, clip_shape.width, clip_shape.height, clip_shape.corner_radius or 0
+				if not (x0 and y0 and width and height) or clip_shape.corners or clip_shape.blur or clip_shape.border or clip_shape.hole or (x + x0) * scale > region_x0 or (x + x0 + width) * scale < region_x1 then continue end
 				-- Between the round corners. One more pixel is for rounding.
 				local rounding_margin = corner_radius > 0 and 1 or 0
-				top, bottom = ceil((y + y0 + corner_radius) * scale) + rounding_margin, floor((y + y0 + h - corner_radius) * scale) - rounding_margin
+				top, bottom = ceil((y + y0 + corner_radius) * scale) + rounding_margin, floor((y + y0 + height - corner_radius) * scale) - rounding_margin
 			end
 			local content_first_row, content_end_row = find_overwritten_rows_in_content(operation.contents, x, y, scale, region_x0, region_y0, region_x1, region_y1)
 			keep_if_taller(max(content_first_row, top), min(content_end_row, bottom))

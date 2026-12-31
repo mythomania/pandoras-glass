@@ -1,46 +1,45 @@
--- A picture of a film as the decoder returns it: one plane with the luma of each pixel (Y), and the chroma (Cb, Cr) in two
--- more planes or in one, usually with fewer samples. The graphics card converts it (data/shaders/planes.frag, by
--- draw.gpu_painter); without a card, `image` does.
---
---   Planes:
---     words: the samples, without padding between rows: all rows of Y, then those of Cb and those of Cr; or, with
---       `step` 2, rows in which Cb and Cr alternate. They begin at byte 0
---     w, h: of Y. depth: bits per sample. shift: unused bits below them. A sample takes 1 byte if both are at most 8 together,
---       otherwise 2, the lower one first
---     shift_x, shift_y: the chroma planes have 2^shift times fewer columns and rows, rounded up
---     siting_x, siting_y: 0 if a chroma sample lies at the first of the pixels it belongs to, 1 if in the middle of them
---     matrix: an index into planes.MATRICES. is_full: whether the samples use the full range, not the limited one
---     turned: by how many quarter turns it's shown clockwise
---   planes.pack(planes) -> two whole numbers with everything but words and turned; planes.unpack(format, size) -> a Layout, or nil if they're
---     invalid
---   planes.layout(planes) -> a Layout: where the planes are, in bytes
---   planes.coefficients(planes) -> 12 numbers: for red, green and blue the factors for a sample of Y, Cb and Cr, and what is
---     added. The results are from 0 to 1
---   planes.fit(planes, ratio) -> w, h: the size of a converted picture that has at least 1 / ratio of the film's pixels in each direction, as few as that allows
---     without resampling twice: it averages the same whole number of them for each
---   planes.image(memory, planes, w, h) -> the converted Image, calculated by the processor
+-- Video frames as decoders return them: one plane with the luma of each pixel (Y), and the chroma (Cb, Cr) in two more planes or in one,
+-- usually with fewer samples. The graphics card converts them (data/shaders/planes.frag, for draw.gpu_painter); without one,
+-- convert_to_image does.
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: VideoFrameFormat = { width = Number, height = Number, bits_per_sample = Number, unused_low_bits = Number, chroma_sample_stride = Number, chroma_shift_x = Number, chroma_shift_y = Number, chroma_siting_x = Number, chroma_siting_y = Number,
---:   matrix_index = Number, has_full_range = Boolean }
---: VideoFramePlanes = { sample_data = memories.UInt32s, clockwise_quarter_turns = Number, width = Number, height = Number, bits_per_sample = Number, unused_low_bits = Number, chroma_sample_stride = Number, chroma_shift_x = Number, chroma_shift_y = Number, chroma_siting_x = Number, chroma_siting_y = Number,
---:   matrix_index = Number, has_full_range = Boolean }
+-- A sample takes 1 byte if bits_per_sample and unused_low_bits are at most 8 together, otherwise 2, the lower one first.
+-- chroma_sample_stride: 1: Cb and Cr have a plane each. 2: they alternate in one plane.
+-- chroma_shift_x, chroma_shift_y: the chroma planes have 2^shift times fewer columns and rows, rounded up.
+-- chroma_siting_x, chroma_siting_y: 0: a chroma sample lies at the first of the pixels that it belongs to. 1: in the middle of them.
+-- matrix_index: into MATRICES. has_full_range: whether the samples use the full range, not the limited one.
+--: VideoFrameFormat = {
+--:   width = Number, height = Number, bits_per_sample = Number, unused_low_bits = Number, chroma_sample_stride = Number,
+--:   chroma_shift_x = Number, chroma_shift_y = Number, chroma_siting_x = Number, chroma_siting_y = Number,
+--:   matrix_index = Number, has_full_range = Boolean,
+--: }
+-- sample_data: the rows of Y, then those of the chroma planes, Cb first, without padding.
+-- clockwise_quarter_turns: how the frame has to be rotated to be shown.
+--: VideoFramePlanes = {
+--:   sample_data = memories.UInt32s, clockwise_quarter_turns = Number,
+--:   width = Number, height = Number, bits_per_sample = Number, unused_low_bits = Number, chroma_sample_stride = Number,
+--:   chroma_shift_x = Number, chroma_shift_y = Number, chroma_siting_x = Number, chroma_siting_y = Number,
+--:   matrix_index = Number, has_full_range = Boolean,
+--: }
 --: extends(VideoFramePlanes, VideoFrameFormat)
--- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
---: PlaneLayout = { bytes_per_sample = Number, luma_bytes_per_row = Number, cb_offset = Number, cr_offset = Number, chroma_bytes_per_row = Number, chroma_width = Number, chroma_height = Number, size_bytes = Number }
+-- cb_offset, cr_offset: in bytes. chroma_width: in samples of one color. size_bytes: of all planes.
+--: PlaneLayout = {
+--:   bytes_per_sample = Number, luma_bytes_per_row = Number, cb_offset = Number, cr_offset = Number,
+--:   chroma_bytes_per_row = Number, chroma_width = Number, chroma_height = Number, size_bytes = Number,
+--: }
 
 local M = {}
 
--- The shares of red and blue in Y: ITU-T H.273, table 4. BT.709, BT.601, FCC, SMPTE 240M, BT.2020.
+-- The factors of red and blue in Y: ITU-T H.273, table 4. BT.709, BT.601, FCC, SMPTE 240M, BT.2020.
 M.MATRICES = { { 0.2126, 0.0722 }, { 0.299, 0.114 }, { 0.3, 0.11 }, { 0.212, 0.087 }, { 0.2627, 0.0593 } }
 --: is(M.MATRICES, List({ Number, Number }))
--- At most so many of its pixels are averaged in each direction. As gpu.interface has it.
+-- In each direction, for a pixel of the result. gpu.interface has the same limit.
 local MAX_AVERAGED_PIXELS = 32
 M.MAX_AVERAGED_PIXELS = MAX_AVERAGED_PIXELS
--- The largest side.
+-- pack_format has 16 bits for each side.
 M.MAX_SIDE_LENGTH = 2 ^ 16 - 1
 
 function M.calculate_layout(frame)
@@ -54,10 +53,11 @@ function M.calculate_layout(frame)
 		size_bytes = cb_offset + chroma_bytes_per_row * chroma_height * (frame.chroma_sample_stride == 2 and 1 or 2) }
 end
 
--- The fields in the order in which pack writes them, with the smallest and the largest value.
+-- The smallest and the largest value of each field, in the order in which pack_format writes them.
 local PACKED_FIELD_RANGES = { { 8, 16 }, { 0, 8 }, { 1, 2 }, { 0, 2 }, { 0, 2 }, { 0, 1 }, { 0, 1 }, { 1, #M.MATRICES }, { 0, 1 } }
 --: is(PACKED_FIELD_RANGES, List({ Number, Number }))
 
+-- Two whole numbers that say everything about a frame except its samples and its rotation.
 function M.pack_format(frame)
 	--: is(frame, VideoFrameFormat)
 	--: returns(Number, Number)
@@ -68,6 +68,7 @@ function M.pack_format(frame)
 	return format, frame.width * 2 ^ 16 + frame.height
 end
 
+-- Returns nil if the numbers are invalid.
 function M.unpack_format(format, size)
 	--: is(format, Number); is(size, Number)
 	--: returns(Optional(VideoFrameFormat))
@@ -85,6 +86,7 @@ function M.unpack_format(format, size)
 		chroma_siting_y = values[7] or 0, matrix_index = values[8] or 1, has_full_range = values[9] == 1 }
 end
 
+-- Returns 12 numbers: for red, green and blue the factors of Y, Cb and Cr, and what is added. The colors are from 0 to 1.
 function M.calculate_rgb_coefficients(frame)
 	--: is(frame, VideoFrameFormat)
 	--: returns(List(Number))
@@ -105,6 +107,8 @@ function M.calculate_rgb_coefficients(frame)
 	return coefficients
 end
 
+-- The size of the smallest converted image that averages the same whole number of the frame's pixels for each of its own, at most
+-- frame_pixels_per_pixel in each direction. An image that is drawn in this size isn't resampled twice.
 function M.calculate_converted_size(frame, frame_pixels_per_pixel)
 	--: is(frame, VideoFramePlanes); is(frame_pixels_per_pixel, Number)
 	--: returns(Number, Number)
@@ -130,7 +134,7 @@ function M.convert_to_image(memory, frame, width, height)
 	local unrotated_width, unrotated_height, quarter_turns = width, height, frame.clockwise_quarter_turns
 	if quarter_turns % 2 == 1 then unrotated_width, unrotated_height = height, width end
 	local pixels = memory.UInt32s(unrotated_width * unrotated_height)
-	-- Where the first pixel goes, and how far apart neighbors in a row and in a column are.
+	-- Where the first pixel goes, and the distances between neighbors in a row and in a column.
 	local first_index, column_step, row_step = 0, 1, unrotated_width
 	if quarter_turns == 1 then first_index, column_step, row_step = unrotated_height - 1, unrotated_height, -1
 	elseif quarter_turns == 2 then first_index, column_step, row_step = unrotated_width * unrotated_height - 1, -1, -unrotated_width
@@ -142,7 +146,7 @@ function M.convert_to_image(memory, frame, width, height)
 	end
 	local chroma_sample_bytes, frame_pixels_per_column, frame_pixels_per_row = layout.bytes_per_sample * frame.chroma_sample_stride, frame.width / unrotated_width, frame.height / unrotated_height
 	for y = 0, unrotated_height - 1 do
-		-- Whole pixels, and the nearest chroma sample, which is faster than interpolating.
+		-- Averages whole pixels, and takes the nearest chroma sample, which is faster than interpolating.
 		local chroma_row_offset = layout.cb_offset + floor((y + 0.5) * frame_pixels_per_row / 2 ^ frame.chroma_shift_y) * layout.chroma_bytes_per_row
 		local top = floor(y * frame_pixels_per_row)
 		local bottom = max(top, ceil((y + 1) * frame_pixels_per_row) - 1)

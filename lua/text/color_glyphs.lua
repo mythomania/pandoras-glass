@@ -205,7 +205,7 @@ end
 return function(memory, outline, png)
 	--: is(memory, memories.Memory)
 	--: is(outline, outlines.M)
-	--: is(png, images.M)
+	--: is(png, images.PngDecoder)
 	local M = {}
 
 	-- A layer: premultiplied r, g, b, a (0..1) per pixel.

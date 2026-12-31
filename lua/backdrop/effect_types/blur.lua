@@ -4,7 +4,9 @@ local kinds = require("backdrop.effect_interface")
 local function filter_of(effect)
 	--: is(effect, kinds.Effect)
 	--: returns(filters.BlurFilter)
-	return { discriminator = "blur", standard_deviation = effect.values.radius or 16, method = effect.method or "gaussian", pass_count = effect.values.passes }
+	local method = "gaussian" --: is(method, filters.BlurMethod)
+	if effect.method == "box" then method = "box" elseif effect.method == "dual" then method = "dual" end
+	return { discriminator = "blur", standard_deviation = effect.values.radius or 16, method = method, pass_count = effect.values.passes }
 end
 
 local kind = { id = "blur", label = "Blur", methods = { "gaussian", "box", "dual" }, values = {

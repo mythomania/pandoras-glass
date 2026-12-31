@@ -1,18 +1,4 @@
--- Shapes as given by looks, and how they and their paints are converted to device
--- pixels.
---
--- A shape is an immutable table, in the coordinates of its list:
---   x, y, w, h   a box
---   round        the radius of its corners, or
---   corners      eight radii, horizontal and vertical, for top left, top right,
---                bottom right and bottom left
---   border       draws only the edge, with this width inward: a number, or { top,
---                right, bottom, left }
---   blur         as in CSS shadows: twice the standard deviation of the Gaussian
---   hole         another shape, without a hole, that is cut out of this one
--- or
---   path         contours as in text.harfbuzz, y down; they may contain each
---                other with opposite direction, but not intersect
+-- Shapes of display lists, and how they and their paints are converted to device pixels.
 local bit = require("bit")
 local affines = require("draw.affine")
 local shape_coverages = require("draw.shape_coverage")
@@ -26,11 +12,24 @@ local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, 
 --: local Affine = harfbuzz.Affine
 --: local Contour = harfbuzz.Contour
 --: local Painter = painters.Painter
---: FilledShape = { x = Optional(Number), y = Optional(Number), width = Optional(Number), height = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
---: Shape = { x = Optional(Number), y = Optional(Number), width = Optional(Number), height = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(FilledShape) }
---: local ContentPlacement = painters.ContentPlacement
 
+-- A box, or an outline with `path`. Shapes are immutable. Their coordinates are those of the display list.
+-- corners: eight radii, horizontal and vertical, for top left, top right, bottom right and bottom left. nil: all of them are corner_radius.
+-- blur: as in CSS shadows, twice the standard deviation of the Gaussian. Only for boxes.
+-- path: y points down. Contours may contain each other with opposite direction, but not intersect.
+--: FilledShape = {
+--:   x = Optional(Number), y = Optional(Number), width = Optional(Number), height = Optional(Number),
+--:   corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)),
+--: }
+-- border: draws only the edge of a box, with this width inward: one number, or top, right, bottom and left. hole: is cut out. A shape can't
+-- have both.
+--: Shape = {
+--:   x = Optional(Number), y = Optional(Number), width = Optional(Number), height = Optional(Number),
+--:   corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)),
+--:   border = Optional(OneOf(Number, List(Number))), hole = Optional(FilledShape),
+--: }
 --: extends(Shape, FilledShape)
+--: local ContentPlacement = painters.ContentPlacement
 
 local M = {}
 
@@ -50,12 +49,12 @@ local function create_rounded_box(shape)
 	--: is(shape, FilledShape)
 	--: returns(shape_coverages.RoundedBox)
 	local x, y, width, height = shape.x, shape.y, shape.width, shape.height
-	if not (x and y and width and height) then error("a shape needs x, y, w and h, or a path", 0) end
+	if not (x and y and width and height) then error("a shape needs x, y, width and height, or a path", 0) end
 	local corner_radius, corners = shape.corner_radius or 0, shape.corners
 	return { x0 = x, y0 = y, x1 = x + width, y1 = y + height, corners = corners or corner_radius > 0 and { corner_radius, corner_radius, corner_radius, corner_radius, corner_radius, corner_radius, corner_radius, corner_radius } or nil }
 end
 
--- The box inside a border with these widths; nil if it's empty.
+-- Returns nil if a border with these widths leaves nothing inside.
 local function create_inner_box(box, top, right, bottom, left)
 	--: is(box, shape_coverages.RoundedBox)
 	--: is(top, Number); is(right, Number); is(bottom, Number); is(left, Number)
@@ -74,14 +73,13 @@ local function get_border_widths(border)
 	return border[1] or 0, border[2] or 0, border[3] or 0, border[4] or 0
 end
 
--- The width of an edge in whole pixels, at least one unless it's 0: CSS Values 4, "snap
--- a length as a border width".
+-- CSS Values 4, "snap a length as a border width": a whole number of pixels, at least one unless the width is 0.
 local function snap_border_width(width)
 	if width <= 0 then return 0 end
 	return max(1, floor(width + 1e-6))
 end
 
--- x0, y0, x1, y1 of the visible part of a shape, before it's placed.
+-- Returns x0, y0, x1, y1 of the visible part, in the coordinates of the shape.
 function M.calculate_bounds(shape)
 	--: is(shape, FilledShape)
 	--: returns(Number, Number, Number, Number)
@@ -99,8 +97,8 @@ function M.calculate_bounds(shape)
 	return box.x0 - reach, box.y0 - reach, box.x1 + reach, box.y1 + reach
 end
 
--- A box that is smaller by `by` on every side, or larger if negative, with corners as CSS defines
--- them for paddings and the spread of shadows (Backgrounds 3, 4.2 and 6.1.1): sharp corners stay sharp.
+-- A box that is smaller by `distance` on every side, or larger if it's negative. Its corners are those that CSS defines for paddings and
+-- the spread of shadows (Backgrounds 3, 4.2 and 6.1.1): sharp corners stay sharp.
 function M.inset_box(shape, distance)
 	--: is(shape, FilledShape)
 	--: is(distance, Number)
@@ -116,7 +114,7 @@ function M.inset_box(shape, distance)
 	return { x = box.x0 + distance, y = box.y0 + distance, width = box.x1 - box.x0 - 2 * distance, height = box.y1 - box.y0 - 2 * distance, corners = corners, blur = shape.blur }
 end
 
--- A quarter of an ellipse as a cubic curve.
+-- For a cubic curve that approximates a quarter of an ellipse: the distance of its control points from its ends, relative to the radius.
 local QUARTER_ELLIPSE_HANDLE = 0.5522847498
 
 local function create_box_contour(box)
@@ -148,8 +146,8 @@ end
 
 -- Coverage ------------------------------------------------------------------------------------
 
--- The coverage of an outline, limited to its visible part. Horizontally it's cut by
--- the surface and not by the clip, so that the result doesn't depend on the clip.
+-- x0, y0, x1, y1: the bounds of the contours. On the left and right, the coverage is limited by the surface and not by the painter's clip,
+-- so that the result doesn't depend on the clip.
 function M.create_outline_coverage(painter, contours, to_device, x0, y0, x1, y1)
 	--: is(painter, Painter)
 	--: is(contours, List(Contour))
@@ -166,7 +164,7 @@ local function is_axis_aligned(affine)
 	return affine.b == 0 and affine.c == 0 and affine.a > 0 and affine.d > 0
 end
 
--- The box in device pixels, if its sides are still parallel to the device's axes.
+-- Returns the box in device pixels. The placement must be axis-aligned.
 local function place_box(box, placement)
 	--: is(box, shape_coverages.RoundedBox)
 	--: is(placement, ContentPlacement)
@@ -193,8 +191,8 @@ local function is_box_inside(inner, outer)
 	return inner.x0 >= outer.x0 and inner.y0 >= outer.y0 and inner.x1 <= outer.x1 and inner.y1 <= outer.y1
 end
 
--- The coverage of a shape without its hole, and also its box, if it's a sharp one parallel to
--- the device's axes.
+-- Ignores the border and the hole. Also returns the box in device pixels if it's a sharp one that is parallel to the device's axes. Returns
+-- nil if the shape is empty.
 local function create_filled_coverage(painter, shape, placement)
 	--: is(painter, Painter)
 	--: is(shape, FilledShape)
@@ -214,7 +212,7 @@ local function create_filled_coverage(painter, shape, placement)
 		return painter.coverage_factory:create_box(device_box), device_box
 	end
 	if standard_deviation == 0 then return M.create_outline_coverage(painter, { create_box_contour(box) }, to_device, box.x0, box.y0, box.x1, box.y1), nil end
-	-- Blurred and turned: draws it upright in pixels of the same size, and transforms that.
+	-- Blurred and rotated: draws it upright in pixels of the same size, and transforms that.
 	local from_device = affines.invert(to_device)
 	if not from_device then return nil, nil end
 	local scale = sqrt(abs(to_device.a * to_device.d - to_device.b * to_device.c))
@@ -233,7 +231,7 @@ local function create_filled_coverage(painter, shape, placement)
 		e = (from_device.e - blurred_x0) * scale, f = (from_device.f - blurred_y0) * scale }, ceil((box.x1 - box.x0 + 2 * reach) * scale), ceil((box.y1 - box.y0 + 2 * reach) * scale)), nil
 end
 
--- The coverage of a shape drawn at place; nil if it's empty.
+-- Returns nil if the shape is empty.
 function M.create_shape_coverage(painter, shape, placement)
 	--: is(painter, Painter)
 	--: is(shape, Shape)
@@ -267,7 +265,7 @@ function M.create_shape_coverage(painter, shape, placement)
 	return coverage
 end
 
--- The paint as drawn at place, and the map from device pixels to its coordinates; nil if nothing of it is visible.
+-- Returns the paint, and the map from device pixels to its coordinates. Returns nil if nothing of it is visible.
 local function place_paint(paint, placement)
 	--: is(paint, paints.Paint)
 	--: is(placement, ContentPlacement)
@@ -286,7 +284,7 @@ local function place_paint(paint, placement)
 		--: is(placed_paint, paints.Paint)
 		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	elseif paint.discriminator == "image" and pixel_alignment then
-		-- Whole pixels, so that a picture in its original size isn't resampled.
+		-- Whole pixels, so that an image in its original size isn't resampled.
 		local scale, x, y, width, height = pixel_alignment.scale, round_to_whole((pixel_alignment.origin_x + paint.x) * pixel_alignment.scale), round_to_whole((pixel_alignment.origin_y + paint.y) * pixel_alignment.scale), 0, 0
 		if paint.is_tiled and not paint.nine_slice_insets then
 			width, height = paint.width * scale, paint.height * scale

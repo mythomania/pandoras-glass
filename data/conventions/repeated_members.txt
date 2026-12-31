@@ -848,6 +848,7 @@ lua/draw/png.lua ColorType: channels
 lua/draw/png.lua InterlacePass: width height layout
 lua/draw/png.lua ImageHeader: width height bit_depth color_type passes
 lua/draw/png.lua SampleFormat: color_type bit_depth palette
+lua/draw/png.lua PngDecoder: decode
 lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory painter deferred_render_tasks
 lua/draw/raster.lua Segment: top bottom
 lua/draw/resampled_image.lua TileImage: tile image

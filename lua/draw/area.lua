@@ -10,7 +10,7 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 --: local Affine = harfbuzz.Affine
 --: local Floats = memories.Floats
 --: local Doubles = memories.Doubles
--- start_point_index: From 0.
+-- start_point_index: from 0.
 --: ContourRange = { start_point_index = Number, contour_point_count = Number }
 -- point_data: x, y and type of each point, one after the other. The types are those of harfbuzz.Point.
 --: OutlinePoints = { point_data = Doubles, contour_ranges = List(ContourRange) }
@@ -60,10 +60,10 @@ local function get_accumulation_stride(width)
 end
 M.get_accumulation_stride = get_accumulation_stride
 
--- Adds the signed area of the segment from (x0, y0) to (x1, y1) to acc, an accumulation buffer for height rows of width pixels.
+-- Adds the signed area of the segment from (x0, y0) to (x1, y1) to `accumulation`, a buffer for height rows of width pixels.
 -- Parts of the segment outside of the buffer are moved to its nearest edge: left of it they cover the whole row, right of it nothing.
-local function accumulate_line_segment(acc, width, height, x0, y0, x1, y1)
-	--: is(acc, Floats)
+local function accumulate_line_segment(accumulation, width, height, x0, y0, x1, y1)
+	--: is(accumulation, Floats)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(x0, Number)
@@ -77,96 +77,96 @@ local function accumulate_line_segment(acc, width, height, x0, y0, x1, y1)
 		direction = -1
 		x0, y0, x1, y1 = x1, y1, x0, y0
 	end
-	local dxdy = (x1 - x0) / (y1 - y0)
+	local x_per_y = (x1 - x0) / (y1 - y0)
 	local x = x0
-	if y0 < 0 then x = x - y0 * dxdy end
+	if y0 < 0 then x = x - y0 * x_per_y end
 	for y = max(0, floor(y0)), min(height, ceil(y1)) - 1 do
-		local row = y * get_accumulation_stride(width)
-		local dy = min(y + 1, y1) - max(y, y0)
-		local xnext = x + dxdy * dy
-		local d = dy * direction
-		local xa, xb = min(max(min(x, xnext), 0), width), min(max(max(x, xnext), 0), width)
-		local xa_floor = floor(xa)
-		local xai = xa_floor
-		local xb_ceil = ceil(xb)
-		local xbi = xb_ceil
-		if xbi <= xai + 1 then
-			local xmf = 0.5 * (xa + xb) - xa_floor
-			acc:set(row + xai, acc:get(row + xai) + d - d * xmf)
-			acc:set(row + xai + 1, acc:get(row + xai + 1) + d * xmf)
+		local row_offset = y * get_accumulation_stride(width)
+		local covered_height = min(y + 1, y1) - max(y, y0)
+		local next_x = x + x_per_y * covered_height
+		local signed_height = covered_height * direction
+		local left, right = min(max(min(x, next_x), 0), width), min(max(max(x, next_x), 0), width)
+		local left_floor = floor(left)
+		local first_cell = left_floor
+		local right_ceil = ceil(right)
+		local end_cell = right_ceil
+		if end_cell <= first_cell + 1 then
+			local mean_fraction = 0.5 * (left + right) - left_floor
+			accumulation:set(row_offset + first_cell, accumulation:get(row_offset + first_cell) + signed_height - signed_height * mean_fraction)
+			accumulation:set(row_offset + first_cell + 1, accumulation:get(row_offset + first_cell + 1) + signed_height * mean_fraction)
 		else
-			local s = 1 / (xb - xa)
-			local xaf = xa - xa_floor
-			local a0 = 0.5 * s * (1 - xaf) * (1 - xaf)
-			local xbf = xb - xb_ceil + 1
-			local am = 0.5 * s * xbf * xbf
-			acc:set(row + xai, acc:get(row + xai) + d * a0)
-			if xbi == xai + 2 then
-				acc:set(row + xai + 1, acc:get(row + xai + 1) + d * (1 - a0 - am))
+			local height_per_pixel = 1 / (right - left)
+			local left_fraction = left - left_floor
+			local first_area = 0.5 * height_per_pixel * (1 - left_fraction) * (1 - left_fraction)
+			local right_fraction = right - right_ceil + 1
+			local last_area = 0.5 * height_per_pixel * right_fraction * right_fraction
+			accumulation:set(row_offset + first_cell, accumulation:get(row_offset + first_cell) + signed_height * first_area)
+			if end_cell == first_cell + 2 then
+				accumulation:set(row_offset + first_cell + 1, accumulation:get(row_offset + first_cell + 1) + signed_height * (1 - first_area - last_area))
 			else
-				local a1 = s * (1.5 - xaf)
-				acc:set(row + xai + 1, acc:get(row + xai + 1) + d * (a1 - a0))
-				for xi = xai + 2, xbi - 2 do acc:set(row + xi, acc:get(row + xi) + d * s) end
-				local a2 = a1 + (xbi - xai - 3) * s
-				acc:set(row + xbi - 1, acc:get(row + xbi - 1) + d * (1 - a2 - am))
+				local first_two_areas = height_per_pixel * (1.5 - left_fraction)
+				accumulation:set(row_offset + first_cell + 1, accumulation:get(row_offset + first_cell + 1) + signed_height * (first_two_areas - first_area))
+				for cell = first_cell + 2, end_cell - 2 do accumulation:set(row_offset + cell, accumulation:get(row_offset + cell) + signed_height * height_per_pixel) end
+				local areas_before_last = first_two_areas + (end_cell - first_cell - 3) * height_per_pixel
+				accumulation:set(row_offset + end_cell - 1, accumulation:get(row_offset + end_cell - 1) + signed_height * (1 - areas_before_last - last_area))
 			end
-			acc:set(row + xbi, acc:get(row + xbi) + d * am)
+			accumulation:set(row_offset + end_cell, accumulation:get(row_offset + end_cell) + signed_height * last_area)
 		end
-		x = xnext
+		x = next_x
 	end
 end
 
 -- precision: The maximum distance between the curve and its chords is 1/7 pixel, divided by the square root of precision.
-local function accumulate_quadratic_curve(acc, width, height, x0, y0, x1, y1, x2, y2, precision)
-	--: is(acc, Floats)
+local function accumulate_quadratic_curve(accumulation, width, height, x0, y0, x1, y1, x2, y2, precision)
+	--: is(accumulation, Floats)
 	--: returns()
-	local ddx, ddy = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
-	local devsq = (ddx * ddx + ddy * ddy) * precision
-	if devsq < 0.333 then
-		accumulate_line_segment(acc, width, height, x0, y0, x2, y2)
+	local second_difference_x, second_difference_y = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
+	local squared_deviation = (second_difference_x * second_difference_x + second_difference_y * second_difference_y) * precision
+	if squared_deviation < 0.333 then
+		accumulate_line_segment(accumulation, width, height, x0, y0, x2, y2)
 		return
 	end
-	local n = 1 + floor(sqrt(sqrt(3 * devsq)))
-	local px, py = x0, y0
-	for i = 1, n do
-		local t = i / n
+	local chord_count = 1 + floor(sqrt(sqrt(3 * squared_deviation)))
+	local previous_x, previous_y = x0, y0
+	for index = 1, chord_count do
+		local t = index / chord_count
 		local u = 1 - t
-		local nx = u * u * x0 + 2 * u * t * x1 + t * t * x2
-		local ny = u * u * y0 + 2 * u * t * y1 + t * t * y2
-		accumulate_line_segment(acc, width, height, px, py, nx, ny)
-		px, py = nx, ny
+		local next_x = u * u * x0 + 2 * u * t * x1 + t * t * x2
+		local next_y = u * u * y0 + 2 * u * t * y1 + t * t * y2
+		accumulate_line_segment(accumulation, width, height, previous_x, previous_y, next_x, next_y)
+		previous_x, previous_y = next_x, next_y
 	end
 end
 
-local function accumulate_cubic_curve(acc, width, height, x0, y0, x1, y1, x2, y2, x3, y3, precision)
-	--: is(acc, Floats)
+local function accumulate_cubic_curve(accumulation, width, height, x0, y0, x1, y1, x2, y2, x3, y3, precision)
+	--: is(accumulation, Floats)
 	--: returns()
-	local ax, ay = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
-	local bx, by = x1 - 2 * x2 + x3, y1 - 2 * y2 + y3
-	local devsq = max(ax * ax + ay * ay, bx * bx + by * by) * precision
-	if devsq < 0.037 then
-		accumulate_line_segment(acc, width, height, x0, y0, x3, y3)
+	local first_difference_x, first_difference_y = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
+	local second_difference_x, second_difference_y = x1 - 2 * x2 + x3, y1 - 2 * y2 + y3
+	local squared_deviation = max(first_difference_x * first_difference_x + first_difference_y * first_difference_y, second_difference_x * second_difference_x + second_difference_y * second_difference_y) * precision
+	if squared_deviation < 0.037 then
+		accumulate_line_segment(accumulation, width, height, x0, y0, x3, y3)
 		return
 	end
-	-- Uniform steps keep the chord error of a cubic curve within 3/4 of its largest second difference over n squared. This n limits it to
+	-- Uniform steps keep the chord error of a cubic curve within 3/4 of its largest second difference over chord_count squared. This limits it to
 	-- the same error as in accumulate_quadratic_curve.
-	local n = 1 + floor(sqrt(sqrt(27 * devsq)))
-	local px, py = x0, y0
-	for i = 1, n do
-		local t = i / n
+	local chord_count = 1 + floor(sqrt(sqrt(27 * squared_deviation)))
+	local previous_x, previous_y = x0, y0
+	for index = 1, chord_count do
+		local t = index / chord_count
 		local u = 1 - t
-		local a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
-		local nx = a * x0 + b * x1 + c * x2 + d * x3
-		local ny = a * y0 + b * y1 + c * y2 + d * y3
-		accumulate_line_segment(acc, width, height, px, py, nx, ny)
-		px, py = nx, ny
+		local weight0, weight1, weight2, weight3 = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+		local next_x = weight0 * x0 + weight1 * x1 + weight2 * x2 + weight3 * x3
+		local next_y = weight0 * y0 + weight1 * y1 + weight2 * y2 + weight3 * y3
+		accumulate_line_segment(accumulation, width, height, previous_x, previous_y, next_x, next_y)
+		previous_x, previous_y = next_x, next_y
 	end
 end
 
--- Adds the area of an outline to acc, an accumulation buffer for height rows of width pixels. The points are in pixels, with y down.
+-- Adds the area of an outline to `accumulation`, a buffer for height rows of width pixels. The points are in pixels, with y down.
 -- precision: As for accumulate_quadratic_curve; 1 is enough for glyphs.
-local function accumulate_outline(acc, width, height, outline_points, precision)
-	--: is(acc, Floats)
+local function accumulate_outline(accumulation, width, height, outline_points, precision)
+	--: is(accumulation, Floats)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(outline_points, OutlinePoints)
@@ -174,30 +174,30 @@ local function accumulate_outline(acc, width, height, outline_points, precision)
 	--: returns()
 	local point_data = outline_points.point_data
 	for _, contour_range in ipairs(outline_points.contour_ranges) do
-		local o = 3 * contour_range.start_point_index
-		local sx, sy = point_data:get(o), point_data:get(o + 1)
-		local cx, cy = sx, sy
+		local first_offset = 3 * contour_range.start_point_index
+		local start_x, start_y = point_data:get(first_offset), point_data:get(first_offset + 1)
+		local current_x, current_y = start_x, start_y
 		-- The control points since the last point on the curve. After the last point, the contour returns to its first point.
-		local control_point_count, ax, ay, bx, by = 0, 0, 0, 0, 0
-		for i = 1, contour_range.contour_point_count do
-			local x, y, kind = sx, sy, 1
-			if i < contour_range.contour_point_count then
-				local p = o + 3 * i
-				x, y, kind = point_data:get(p), point_data:get(p + 1), point_data:get(p + 2)
+		local control_point_count, control1_x, control1_y, control2_x, control2_y = 0, 0, 0, 0, 0
+		for index = 1, contour_range.contour_point_count do
+			local x, y, point_type = start_x, start_y, 1
+			if index < contour_range.contour_point_count then
+				local point_offset = first_offset + 3 * index
+				x, y, point_type = point_data:get(point_offset), point_data:get(point_offset + 1), point_data:get(point_offset + 2)
 			end
-			if kind == 1 or kind == 3 then
+			if point_type == 1 or point_type == 3 then
 				if control_point_count == 0 then
-					accumulate_line_segment(acc, width, height, cx, cy, x, y)
+					accumulate_line_segment(accumulation, width, height, current_x, current_y, x, y)
 				elseif control_point_count == 1 then
-					accumulate_quadratic_curve(acc, width, height, cx, cy, ax, ay, x, y, precision)
+					accumulate_quadratic_curve(accumulation, width, height, current_x, current_y, control1_x, control1_y, x, y, precision)
 				else
-					accumulate_cubic_curve(acc, width, height, cx, cy, ax, ay, bx, by, x, y, precision)
+					accumulate_cubic_curve(accumulation, width, height, current_x, current_y, control1_x, control1_y, control2_x, control2_y, x, y, precision)
 				end
-				cx, cy, control_point_count = x, y, 0
+				current_x, current_y, control_point_count = x, y, 0
 			elseif control_point_count == 0 then
-				ax, ay, control_point_count = x, y, 1
+				control1_x, control1_y, control_point_count = x, y, 1
 			else
-				bx, by, control_point_count = x, y, 2
+				control2_x, control2_y, control_point_count = x, y, 2
 			end
 		end
 	end

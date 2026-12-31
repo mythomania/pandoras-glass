@@ -1,28 +1,30 @@
--- How a picture is resampled when it's shown larger, smaller or turned. Both
--- painters (draw.painter) get the weights of the source pixels from here, as a
--- table.
---
---   scaling.nearest, linear, bicubic, lanczos: Scalings. linear, the default, interpolates
---     when enlarging and averages the covered area when shrinking
---   scaling.taps(memory, scaling, ratio) -> Taps; ratio: source pixels per screen pixel
---   scaling.HALF: the maximum number of source pixels used on each side
---
--- A custom Scaling is a table like these.
+-- How images are resampled when they are drawn larger, smaller or rotated. Both painters get the weights of the source pixels from here, as
+-- a table.
 local memories = require("bind.memory")
 
 local abs, ceil, floor, max, min, pi, sin = math.abs, math.ceil, math.floor, math.max, math.min, math.pi, math.sin
 
--- weight(distance, ratio): the weight of a source pixel. distance: from the sampled point, between -reach and reach. When shrinking,
--- the kernel is stretched by ratio, which is at least 1. The weights are normalized, so they needn't add up to 1.
+-- weight(distance, ratio): the weight of a source pixel at this distance from the sampled point, between -support_radius and
+-- support_radius. When shrinking, the kernel is stretched by ratio, the number of source pixels per pixel, which is at least 1. The weights
+-- are normalized, so they needn't add up to 1.
 --: Kernel = { support_radius = Number, weight = Function({ Number, Number }, { Number }) }
--- moving: a faster replacement while the size or angle changes; nil: none. The processor also shows it until the actual one is
--- finished, so slow Scalings should have one. finer: how many halvings above the needed size the source for shrinking is
--- quick: what the processor shows of a large picture until it has calculated the pixels as requested; nil: `moving`. narrow: takes the same source pixels when shrinking as when enlarging,
--- which is faster but leaves some out, and repeats every other row
---: Scaling = { enlarging_kernel = Kernel, shrinking_kernel = Kernel, scaling_while_resizing = Optional(Scaling), preview_scaling = Optional(Scaling), skips_source_pixels = Optional(Boolean), source_oversampling_log2 = Number }
--- For a point `phase` / PHASES pixels after the center of pixel i, the weight of pixel i + first + k is weights[phase * count + k], for 0 <= k < count.
--- shares: the same weights as whole numbers that add up to SHARES; nil if some are negative. This is for integer arithmetic: two channels of a pixel times SHARES fit into 31 bits.
---: Taps = { weights = memories.Floats, tap_count = Number, first_tap_offset = Number, integer_weights = Optional(memories.Int32s) }
+-- scaling_while_resizing: a faster replacement while the size or angle changes. cpu_painter also shows it until the actual one is finished,
+-- so slow Scalings should have one. nil: none.
+-- preview_scaling: what cpu_painter shows of a large image until it has calculated the requested pixels. nil: scaling_while_resizing.
+-- skips_source_pixels: takes as many source pixels when shrinking as when enlarging, which is faster but leaves some out, and repeats every
+-- other row.
+-- source_oversampling_log2: how many halvings above the needed size the source for shrinking is.
+--: Scaling = {
+--:   enlarging_kernel = Kernel, shrinking_kernel = Kernel, scaling_while_resizing = Optional(Scaling),
+--:   preview_scaling = Optional(Scaling), skips_source_pixels = Optional(Boolean), source_oversampling_log2 = Number,
+--: }
+-- For a point phase / PHASES pixels after the center of pixel i, the weight of pixel i + first_tap_offset + tap is
+-- weights[phase * tap_count + tap], for 0 <= tap < tap_count.
+-- integer_weights: the same weights as whole numbers that add up to INTEGER_WEIGHT_SUM. Two channels of a pixel times this sum fit into 31
+-- bits. nil: some weights are negative.
+--: Taps = {
+--:   weights = memories.Floats, tap_count = Number, first_tap_offset = Number, integer_weights = Optional(memories.Int32s),
+--: }
 
 local M = {}
 
@@ -38,12 +40,12 @@ local function sinc(x)
 	return x == 0 and 1 or sin(pi * x) / (pi * x)
 end
 
--- If two pixels are equally far away, the later one. Also takes a single pixel when shrinking.
+-- If two pixels are equally far away, the later one. Takes a single pixel when shrinking, too.
 local nearest_kernel = { support_radius = 0.5, weight = function(distance, ratio) return distance * ratio > -0.5 and distance * ratio <= 0.5 and 1 or 0 end }
 --: is(nearest_kernel, Kernel)
 local linear_kernel = { support_radius = 1, weight = function(distance) return max(0, 1 - abs(distance)) end }
 --: is(linear_kernel, Kernel)
--- The fraction of the source pixel that lies within the area of the screen pixel.
+-- The fraction of the source pixel that lies within the area of the drawn pixel.
 local area_average_kernel = { support_radius = 1, weight = function(distance, ratio) return max(0, min(1, (0.5 - abs(distance)) * ratio + 0.5)) end }
 --: is(area_average_kernel, Kernel)
 -- Keys, "Cubic convolution interpolation for digital image processing" (1981), a = -1/2, also known as Catmull-Rom.
@@ -66,6 +68,7 @@ local bicubic_scaling = { enlarging_kernel = catmull_rom_kernel, shrinking_kerne
 --: is(bicubic_scaling, Scaling)
 local lanczos_scaling = { enlarging_kernel = lanczos3_kernel, shrinking_kernel = lanczos3_kernel, scaling_while_resizing = linear_scaling, source_oversampling_log2 = 1 }
 --: is(lanczos_scaling, Scaling)
+-- `linear`, the default, interpolates when enlarging and averages the covered area when shrinking.
 M.nearest, M.linear, M.bicubic, M.lanczos = nearest_scaling, linear_scaling, bicubic_scaling, lanczos_scaling
 
 -- How many tables are cached per kernel.
