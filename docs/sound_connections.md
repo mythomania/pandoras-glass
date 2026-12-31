@@ -44,7 +44,7 @@ silent line is thin and still, and a line that the session manager made is faint
 
 ## Remembered connections
 
-`audio_io.remembered_connections` keeps them, by what the two ends are and not by which stream it was: the kind, the direction, the program's application id (else its
+`audio_io.reconnecting_connection_store` keeps them, by what the two ends are and not by which stream it was: the kind, the direction, the program's application id (else its
 name, else its program file; a device's name), and what the stream says that it is ("game capture") if the program had several of that direction then. One keeper is
 made when the app starts (`startup/sound_connections.lua`), not when the view opens. It follows the sound server only while something is remembered, so an app with
 nothing remembered doesn't connect to PipeWire for this. The list is `sound_connections.json` in the app's state folder, written at each change.
@@ -67,14 +67,14 @@ nothing remembered doesn't connect to PipeWire for this. The list is `sound_conn
 3. what is at the other end of a busy line of one of those (a monitor that a recorder listens to);
 4. what was disconnected in this view, while it's open: a recorder with nothing connected isn't busy and would vanish;
 5. both ends of every remembered connection, there or not;
-6. never a "made here" thing (level meters) or a line to one.
+6. never an "internal" endpoint (level meters) or a line to one.
 
 A line is shown if both its ends are.
 
 ## Parts
 
-- `lua/audio_io/sound_graph.lua` (`SoundGraph`) and `lua/audio_io/connection_keeper.lua` (`Keeper`: what is remembered, and its `graph`) are both carried to a view as they
-  are (`lua/web/codecs_from_annotations`). The view's address has the Keeper; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
+- `lua/audio_io/sound_graph.lua` (`SoundGraph`) and `lua/audio_io/connection_store.lua` (`ConnectionStore`: what is remembered, and its `graph`) are both carried to a view as they
+  are (`lua/web/codecs_from_annotations`). The view's address has the ConnectionStore; the graph is its field, at `<address>/graph`. There is no adapter between them and the view.
 - `lua/pdog/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
 - `lua/pdog/viewers/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.

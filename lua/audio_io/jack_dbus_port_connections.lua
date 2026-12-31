@@ -1,93 +1,90 @@
--- jack_connections(tools, bus) -> the connections.Connections of JACK, by the program that looks after its server on a bus of D-Bus (jackdbus). A server that was started without it isn't seen.
--- It is never started by this.
---
--- JACK counts ports from 1 again after a restart, so a number alone could mean another port.
+-- The PortConnections of JACK, through its D-Bus service (jackdbus). It doesn't see a server that was started without jackdbus, and never starts one.
 local bus_outcomes = require("services.bus_outcomes")
-local connecting = require("audio_io.port_connections_from_snapshots")
-local connections = require("audio_io.port_connections")
-local control = require("dbus.made.org_jackaudio_JackControl")
-local patchbay = require("dbus.made.org_jackaudio_JackPatchbay")
+local create_port_connections = require("audio_io.port_connections_from_snapshots")
+local org_jackaudio_JackControl = require("dbus.made.org_jackaudio_JackControl")
+local org_jackaudio_JackPatchbay = require("dbus.made.org_jackaudio_JackPatchbay")
+local port_connections = require("audio_io.port_connections")
 local results = require("results")
-local services = require("dbus.service")
+local service = require("dbus.service")
 
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
---: is(OPTIONS, services.CallOptions)
--- jack/types.h: JackPortIsInput; the number of the sort is jackdbus' (patchbay.c)
-local TAKES, MIDI = 1, 1
-local TOGETHER_MS = 30
+local CALL_OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
+--: is(CALL_OPTIONS, service.CallOptions)
+-- JackPortIsInput in jack/types.h, and the port type in jackdbus's patchbay.c
+local PORT_FLAG_INPUT, PORT_TYPE_MIDI = 1, 1
+local COALESCING_MS = 30
+local NOT_RUNNING_MESSAGE = "JACK isn't running"
 
-return function(tools, bus)
-	--: is(tools, results.EventLoop)
-	--: is(bus, services.Bus)
-	local service = bus.service("org.jackaudio.service")
-	local object = service.object("/org/jackaudio/Controller")
+return function(event_loop, bus)
+	--: is(event_loop, results.EventLoop); is(bus, service.Bus)
+	--: returns(port_connections.PortConnections)
+	local jack_service = bus.service("org.jackaudio.service")
+	local controller = jack_service.object("/org/jackaudio/Controller")
 
-	local function look(steps, fail, next_)
-		--: is(steps, results.OperationSequence)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ connecting.Graph }, {}))
+	local function read_snapshot(operation_sequence, on_error, on_success)
+		--: is(operation_sequence, results.OperationSequence); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ create_port_connections.ServerSnapshot }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return control.call.IsStarted(object, OPTIONS, done) end, fail, function(answer)
-			if not answer.started then return fail({ discriminator = "not now", error_message = "JACK isn't running", retry_after_ms = nil }) end
-			bus_outcomes.ask(steps, false, function(done) return patchbay.call.GetGraph(object, 0, OPTIONS, done) end, fail, function(found)
-				local graph = { ports = {}, links = {} } --: is(graph, connecting.Graph)
-				for _, client in ipairs(found.clients_and_ports) do
-					for _, one in ipairs(client.item3) do
-						graph.ports[#graph.ports + 1] = { key = ("%s:%s:%s"):format(one.item1, client.item2, one.item2), number = tonumber(one.item1) or 0, owner_name = client.item2, name = one.item2,
-							kind = one.item4 == MIDI and "midi" or "sound", direction = one.item3 % 2 == TAKES and "takes" or "gives" }
+		bus_outcomes.ask(operation_sequence, false, function(callback) return org_jackaudio_JackControl.call.IsStarted(controller, CALL_OPTIONS, callback) end, on_error, function(status)
+			if not status.started then return on_error({ discriminator = "not now", error_message = NOT_RUNNING_MESSAGE, retry_after_ms = nil }) end
+			bus_outcomes.ask(operation_sequence, false, function(callback) return org_jackaudio_JackPatchbay.call.GetGraph(controller, 0, CALL_OPTIONS, callback) end, on_error, function(graph)
+				local snapshot = { ports = {}, connections = {} } --: is(snapshot, create_port_connections.ServerSnapshot)
+				-- Clients: ID, name, ports. Ports: ID, name, flags, type.
+				for _, client in ipairs(graph.clients_and_ports) do
+					for _, port in ipairs(client.item3) do
+						-- IDs start again at 1 when the server restarts, so an ID alone could then mean another port.
+						snapshot.ports[#snapshot.ports + 1] = { key = ("%s:%s:%s"):format(port.item1, client.item2, port.item2), id = tonumber(port.item1) or 0, owner_name = client.item2, name = port.item2,
+							port_type = port.item4 == PORT_TYPE_MIDI and "midi" or "audio", direction = port.item3 % 2 == PORT_FLAG_INPUT and "input" or "output" }
 					end
 				end
-				for i, one in ipairs(found.connections) do graph.links[i] = { from = tonumber(one.item3) or 0, to = tonumber(one.item7) or 0 } end
-				next_(graph)
+				for index, connection in ipairs(graph.connections) do snapshot.connections[index] = { output_port_id = tonumber(connection.item3) or 0, input_port_id = tonumber(connection.item7) or 0 } end
+				on_success(snapshot)
 			end)
 		end)
 	end
 
-	local function change(steps, from, to, is_wanted, fail, next_)
-		--: is(steps, results.OperationSequence)
-		--: is(from, connecting.End)
-		--: is(to, connecting.End)
-		--: is(is_wanted, Boolean)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
-		--: returns()
-		local act = is_wanted and patchbay.call.ConnectPortsByID or patchbay.call.DisconnectPortsByID
-		bus_outcomes.ask(steps, true, function(done) return act(object, from.number, to.number, OPTIONS, done) end, fail, function() next_() end)
+	local function connect_ports(operation_sequence, output_port, input_port, on_error, on_success)
+		--: is(connect_ports, create_port_connections.ConnectionChange)
+		bus_outcomes.ask(operation_sequence, true, function(callback) return org_jackaudio_JackPatchbay.call.ConnectPortsByID(controller, output_port.id, input_port.id, CALL_OPTIONS, callback) end, on_error, function() on_success() end)
+	end
+	local function disconnect_ports(operation_sequence, output_port, input_port, on_error, on_success)
+		--: is(disconnect_ports, create_port_connections.ConnectionChange)
+		bus_outcomes.ask(operation_sequence, true, function(callback) return org_jackaudio_JackPatchbay.call.DisconnectPortsByID(controller, output_port.id, input_port.id, CALL_OPTIONS, callback) end, on_error, function() on_success() end)
 	end
 
-	local function follow(follower)
-		--: is(follower, results.EventListener(connections.SomethingChanged))
+	local function subscribe_to_changes(unordered_listener)
+		--: is(unordered_listener, results.EventListener(port_connections.PortsChanged))
 		--: returns(results.Operation)
-		local steady, has_been, is_running, is_stopped = results.create_order_enforcing_listener(follower), false, false, false
-		local function tell() if is_running then steady.on_event({}) end end
-		local function runs(now)
-			--: is(now, Boolean)
-			--: returns()
-			if is_stopped or now == is_running then return end
-			is_running = now
-			if not now then return steady.on_interrupted("JACK isn't running") end
-			steady.on_started({ can_have_missed_events = has_been })
-			has_been = true
+		local listener, was_running_before, is_running, is_canceled = results.create_order_enforcing_listener(unordered_listener), false, false, false
+		local function report_change() if is_running then listener.on_event({}) end end
+		local function on_server_started()
+			if is_canceled or is_running then return end
+			is_running = true
+			listener.on_started({ can_have_missed_events = was_running_before })
+			was_running_before = true
 		end
-		local stops = {
-			patchbay.hear.GraphChanged(object, function(signal) if signal then tools.schedule(tell, tools.now_ms() + TOGETHER_MS) end end),
-			control.hear.ServerStarted(object, function(signal) if signal then runs(true) end end),
-			control.hear.ServerStopped(object, function(signal) if signal then runs(false) end end),
-			service.subscribe_to_availability(function(is_there_now)
-				if not is_there_now then
-					if not has_been and not is_running and not is_stopped then steady.on_interrupted("JACK isn't running") end
-					return runs(false)
+		local function on_server_stopped()
+			if is_canceled or not is_running then return end
+			is_running = false
+			listener.on_interrupted(NOT_RUNNING_MESSAGE)
+		end
+		local unsubscribe_functions = {
+			org_jackaudio_JackPatchbay.hear.GraphChanged(controller, function(signal) if signal then event_loop.schedule(report_change, event_loop.now_ms() + COALESCING_MS) end end),
+			org_jackaudio_JackControl.hear.ServerStarted(controller, function(signal) if signal then on_server_started() end end),
+			org_jackaudio_JackControl.hear.ServerStopped(controller, function(signal) if signal then on_server_stopped() end end),
+			jack_service.subscribe_to_availability(function(is_available)
+				if not is_available then
+					if not was_running_before and not is_running and not is_canceled then listener.on_interrupted(NOT_RUNNING_MESSAGE) end
+					return on_server_stopped()
 				end
-				control.call.IsStarted(object, OPTIONS, function(answer)
-					if answer and answer.started then runs(true) elseif not is_running and not is_stopped then steady.on_interrupted("JACK isn't running") end
+				org_jackaudio_JackControl.call.IsStarted(controller, CALL_OPTIONS, function(status)
+					if status and status.started then on_server_started() elseif not is_running and not is_canceled then listener.on_interrupted(NOT_RUNNING_MESSAGE) end
 				end)
 			end) }
 		return { cancel = function()
-			is_stopped, is_running = true, false
-			tools.schedule(tell, nil)
-			for _, stop in ipairs(stops) do stop() end
+			is_canceled, is_running = true, false
+			event_loop.schedule(report_change, nil)
+			for _, unsubscribe in ipairs(unsubscribe_functions) do unsubscribe() end
 		end }
 	end
 
-	return connecting.connections(tools, look, change, follow)
+	return create_port_connections({ event_loop = event_loop, read_snapshot = read_snapshot, connect_ports = connect_ports, disconnect_ports = disconnect_ports, subscribe_to_changes = subscribe_to_changes })
 end

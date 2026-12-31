@@ -20,11 +20,11 @@ local function speakers(world)
 	end
 	function speaker.move(seconds)
 		local one = speaker.playing
-		local to = math.min(one.sound.count or math.huge, one.from + math.floor(seconds * one.sound.rate + 0.5))
+		local to = math.min(one.sound.sample_count or math.huge, one.from + math.floor(seconds * one.sound.samples_per_second + 0.5))
 		while one.sent < to do
-			local count, samples = math.min(math.floor(one.sound.rate / 20), to - one.sent), nil
+			local count, samples = math.min(math.floor(one.sound.samples_per_second / 20), to - one.sent), nil
 			world.run(function()
-				samples = one.sound.read(one.sent, count)
+				samples = one.sound.read_samples(one.sent, count)
 				return samples
 			end)
 			for i = 0, count - 1 do one.samples[one.sent - one.from + i] = samples:get(i * one.sound.channels) end
@@ -262,11 +262,11 @@ function MADE.what_was_cut_together(world)
 	local value
 	local ok = pcall(world.run, function() local image = player.look().image value = image and image.values:get(0) / 65535 return value and math.abs(value - wanted) < 0.004 end)
 	assert(ok, ("%s and not %g"):format(tostring(value), wanted))
-	near(speaker.playing.samples[math.floor(0.2 * speaker.playing.sound.rate)] * 32768, 9600, 2)
+	near(speaker.playing.samples[math.floor(0.2 * speaker.playing.sound.samples_per_second)] * 32768, 9600, 2)
 	player.go_to(0)
 	player.play()
 	speaker.move(0.8)
-	near(speaker.playing.samples[math.floor(0.7 * speaker.playing.sound.rate)] * 32768, 1600, 2)
+	near(speaker.playing.samples[math.floor(0.7 * speaker.playing.sound.samples_per_second)] * 32768, 1600, 2)
 	player.close()
 	opened.close()
 end

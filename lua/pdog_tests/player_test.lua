@@ -42,7 +42,7 @@ local function hear(n)
 	while one.sent < n do
 		local count, samples = math.min(441, n - one.sent), nil
 		wait_for(function()
-			samples = one.sound.read(one.sent, count)
+			samples = one.sound.read_samples(one.sent, count)
 			return samples
 		end, "samples")
 		for i = 0, count - 1 do one.samples[one.sent + i] = samples:get(i * one.sound.channels) end
@@ -482,8 +482,8 @@ end
 
 -- With the real output, and nobody at its other end.
 T.without_a_sound_server = function()
-	local out = outputs.output({ connect = function() return nil, "there is none" end, key = function() end, watch = sockets.watch, schedule = sockets.schedule,
-		now_ms = support.now_ms, memory = memory, log = function() end, name = "Test", id = "org.example.Test" })
+	local out = outputs.create_sound_output({ connect = function() return nil, "there is none" end, read_cookie = function() end, watch = sockets.watch, schedule = sockets.schedule,
+		now_ms = support.now_ms, memory = memory, log = function() end, app_name = "Test", app_id = "org.example.Test" })
 	local player, film = open("small.mkv", nil, players({ memory = memory, sound = out, schedule = sockets.schedule, now_ms = support.now_ms }))
 	see(player, 0)
 	-- Until the sound is there as well, which has to be read first.

@@ -125,9 +125,9 @@ end
 local function program(one, key)
 	local self = { log = {}, now = 1000 }
 	local wakes = {}
-	self.out = output.output({ connect = function() return one.connect() end, key = function() return key end, watch = sockets.watch,
+	self.out = output.create_sound_output({ connect = function() return one.connect() end, read_cookie = function() return key end, watch = sockets.watch,
 		schedule = function(handler, time) wakes[handler] = time end, now_ms = function() return self.now end, memory = memory,
-		log = function(message) self.log[#self.log + 1] = message end, name = "Test", id = "org.example.Test" })
+		log = function(message) self.log[#self.log + 1] = message end, app_name = "Test", app_id = "org.example.Test" })
 	function self.later(ms)
 		pump()
 		local stop = self.now + ms
@@ -160,7 +160,7 @@ local function got(stream)
 end
 -- A sound without an end, or of count samples, of one channel, in which each sample says its number.
 local function counting(count)
-	return { rate = 1000, channels = 1, count = count, read = function(from, n)
+	return { samples_per_second = 1000, channels = 1, sample_count = count, read_samples = function(from, n)
 		local out = memory.Floats(n)
 		for i = 0, n - 1 do out:set(i, (from + i) / 65536) end
 		return out
@@ -175,8 +175,8 @@ local T = {}
 function T.several_sounds_each_with_its_volume()
 	local s = server()
 	local p = program(s, ("k"):rep(256))
-	local one = p.out:play(output.ready(samples({ 0.5, -0.5, 2, 0 / 0 }), 44100, 2))
-	local two = p.out:play(output.ready(samples({ 0.5, -0.5, -2 }), 48000, 1), { volume = 0.5, start_sample = 1 })
+	local one = p.out:play(output.sound_from_samples(samples({ 0.5, -0.5, 2, 0 / 0 }), 44100, 2))
+	local two = p.out:play(output.sound_from_samples(samples({ 0.5, -0.5, -2 }), 48000, 1), { volume = 0.5, start_sample = 1 })
 	p.later(0)
 	eq(s.key, ("k"):rep(256))
 	local a, b = s.created[1], s.created[2]
@@ -184,13 +184,13 @@ function T.several_sounds_each_with_its_volume()
 	if a.channels == 1 then a, b = b, a end
 	eq(a.format, 5) eq(a.rate, 44100) eq(a.channels, 2) eq(b.rate, 48000) eq(b.channels, 1)
 	eq(table.concat(got(a), " "), "0.5 -0.5 1 0") eq(table.concat(got(b), " "), "-0.25 -0.5")
-	eq(one.has_playback_ended, false)
+	eq(one.has_ended, false)
 	s:reply(a.drain)
 	p.later(0)
-	eq(one.has_playback_ended, true) eq(one:get_position_samples(), 2) eq(s.streams[a.id], nil) eq(two.has_playback_ended, false)
+	eq(one.has_ended, true) eq(one:get_position_samples(), 2) eq(s.streams[a.id], nil) eq(two.has_ended, false)
 	two:stop()
 	p.later(0)
-	eq(two.has_playback_ended, true) eq(next(s.streams), nil) eq(#p.log, 0)
+	eq(two.has_ended, true) eq(next(s.streams), nil) eq(#p.log, 0)
 end
 
 function T.no_more_than_the_server_asks_for()
@@ -246,9 +246,9 @@ function T.a_stream_that_isnt_answered()
 	local p = program(s)
 	local one = p.out:play(counting(5000))
 	p.later(900)
-	eq(one.problem, nil) eq(one:get_position_samples(), 0)
+	eq(one.error_message, nil) eq(one:get_position_samples(), 0)
 	p.later(300)
-	has(one.problem, "hasn't started playback") eq(p.out.problem, nil)
+	has(one.error_message, "hasn't started playback") eq(p.out.error_message, nil)
 	assert(one:get_position_samples() > 0)
 	-- The next one, as after a pause, doesn't wait again.
 	local waiting = s.unanswered[3]
@@ -259,7 +259,7 @@ function T.a_stream_that_isnt_answered()
 	s.streams[5] = { id = 5, channels = 1, data = "" }
 	s:reply(waiting, number(5) .. number(1) .. number(800) .. s:rest(1))
 	p.later(0)
-	eq(one.problem, nil) eq(#s.streams[5].data, 800)
+	eq(one.error_message, nil) eq(#s.streams[5].data, 800)
 	-- Now it's waited for again.
 	eq(p.out:play(counting(5000)):get_position_samples(), 0)
 	p.later(100)
@@ -272,7 +272,7 @@ function T.a_server_without_a_speaker()
 	local p = program(s)
 	local one = p.out:play(counting(5000))
 	p.later(0)
-	has(one.problem, "there is no such thing")
+	has(one.error_message, "there is no such thing")
 	p.later(50)
 	assert(one:get_position_samples() >= 45, one:get_position_samples())
 
@@ -284,8 +284,8 @@ function T.a_server_without_a_speaker()
 	p.later(0)
 	one:get_position_samples()
 	p.later(500)
-	eq(one:get_position_samples(), 500) eq(one.problem, "there's no audio output device") eq(p.out.problem, nil)
-	eq(ends.has_playback_ended, true)
+	eq(one:get_position_samples(), 500) eq(one.error_message, "there's no audio output device") eq(p.out.error_message, nil)
+	eq(ends.has_ended, true)
 	eq(s.created[1].data, "")
 	-- A speaker is there: it's heard from here.
 	s.speaker, s.delay = "one", 0
@@ -293,7 +293,7 @@ function T.a_server_without_a_speaker()
 	p.later(0)
 	eq(#s.created, 3) eq(s.streams[s.created[1].id], nil)
 	eq(math.floor(got(s.created[3])[1] * 65536 + 0.5), 500)
-	eq(one.problem, nil)
+	eq(one.error_message, nil)
 	-- It's gone again, and time goes on.
 	s.created[3].taken = 100
 	p.later(100)
@@ -304,7 +304,7 @@ function T.a_server_without_a_speaker()
 	p.later(0)
 	p.later(300)
 	assert(math.abs(one:get_position_samples() - at - 300) < 1, one:get_position_samples() - at)
-	eq(one.problem, "there's no audio output device") eq(#s.created, 3)
+	eq(one.error_message, "there's no audio output device") eq(#s.created, 3)
 end
 
 function T.a_sound_that_isnt_ready_or_cant_be_read()
@@ -312,8 +312,8 @@ function T.a_sound_that_isnt_ready_or_cant_be_read()
 	local p = program(s)
 	local is_ready, asked = false, {}
 	local sound = counting(3000)
-	local read = sound.read
-	function sound.read(from, count)
+	local read = sound.read_samples
+	function sound.read_samples(from, count)
 		asked[#asked + 1] = from
 		if is_ready then return read(from, count) end
 	end
@@ -323,14 +323,14 @@ function T.a_sound_that_isnt_ready_or_cant_be_read()
 	is_ready = true
 	p.later(20)
 	eq(#s.created[1].data, 800)
-	function sound.read() error("the file is broken") end
+	function sound.read_samples() error("the file is broken") end
 	s:wants(s.created[1], 400)
 	p.later(20)
 	has(p.log[1], "the file is broken") eq(s.streams[s.created[1].id], nil)
 	-- Too few samples.
-	local short = p.out:play({ rate = 1000, channels = 2, count = 10, read = function() return memory.Floats(3) end })
+	local short = p.out:play({ samples_per_second = 1000, channels = 2, sample_count = 10, read_samples = function() return memory.Floats(3) end })
 	p.later(0)
-	eq(short.has_playback_ended, true) assert(short.problem)
+	eq(short.has_ended, true) assert(short.error_message)
 end
 
 -- stream.taken: what the server has taken, in samples.
@@ -387,7 +387,7 @@ function T.without_a_server_time_goes_on()
 	local s = server({ is_away = true })
 	local p = program(s)
 	local one = p.out:play(counting(3000))
-	eq(p.out.problem, "nobody is there") eq(one:get_position_samples(), 0)
+	eq(p.out.error_message, "nobody is there") eq(one:get_position_samples(), 0)
 	-- At once, as there's nobody to wait for; and so does another one, although the server was just looked for.
 	p.later(20)
 	eq(one:get_position_samples(), 20)
@@ -395,21 +395,21 @@ function T.without_a_server_time_goes_on()
 	p.later(480)
 	eq(other:get_position_samples(), 480)
 	p.later(500)
-	eq(other.has_playback_ended, true)
+	eq(other.has_ended, true)
 	eq(one:get_position_samples(), 1000)
-	eq(one.has_playback_ended, false) eq(#p.log, 1)
+	eq(one.has_ended, false) eq(#p.log, 1)
 	-- There's one now, and it is heard from where it is by then.
 	s.is_away = nil
 	p.later(1000)
 	local first = math.floor(got(s.created[1])[1] * 65536 + 0.5)
-	assert(first > 1000 and first <= 2100, first) eq(p.out.problem, nil)
+	assert(first > 1000 and first <= 2100, first) eq(p.out.error_message, nil)
 	-- It goes away.
 	s.is_away = true
 	s.socket:close()
 	p.later(0)
-	eq(p.out.problem, "the sound server went away") eq(one.has_playback_ended, false)
+	eq(p.out.error_message, "the sound server went away") eq(one.has_ended, false)
 	p.later(4000)
-	eq(one.has_playback_ended, true) eq(one:get_position_samples(), 3000)
+	eq(one.has_ended, true) eq(one:get_position_samples(), 3000)
 	eq(p.log[2], "no sound: the sound server went away") eq(p.log[3], "no sound: nobody is there") eq(#p.log, 3)
 end
 
@@ -433,11 +433,11 @@ function T.the_server_begins_anew()
 	eq(#s.created, 1)
 	local first = math.floor(got(s.created[1])[1] * 65536 + 0.5)
 	assert(first >= 1400 and first <= 1700, first)
-	eq(one.has_playback_ended, false) eq(p.out.problem, nil)
+	eq(one.has_ended, false) eq(p.out.error_message, nil)
 	-- Closing ends all.
 	p.out:close()
 	pump()
-	eq(one.has_playback_ended, true) eq(s.ended, "closed")
+	eq(one.has_ended, true) eq(s.ended, "closed")
 end
 
 function T.refused()
@@ -445,19 +445,19 @@ function T.refused()
 	local p = program(s)
 	p.out:play(counting(100))
 	p.later(0)
-	has(p.out.problem, "access denied")
+	has(p.out.error_message, "access denied")
 	s = server({ version = 16 })
 	p = program(s)
 	p.out:play(counting(100))
 	p.later(0)
-	has(p.out.problem, "too old")
+	has(p.out.error_message, "too old")
 	s = server({ refuses = { [3] = 5 } })
 	p = program(s)
 	local one = p.out:play(counting(100))
 	p.later(0)
-	has(one.problem, "there is no such thing") eq(p.out.problem, nil)
+	has(one.error_message, "there is no such thing") eq(p.out.error_message, nil)
 	p.later(300)
-	eq(one.has_playback_ended, true)
+	eq(one.has_ended, true)
 	-- The user ends one in the server's list.
 	s = server()
 	p = program(s)
@@ -465,9 +465,9 @@ function T.refused()
 	p.later(0)
 	s:say(64, number(s.created[1].id))
 	p.later(1000)
-	has(one.problem, "ended it") eq(one.has_playback_ended, false)
+	has(one.error_message, "ended it") eq(one.has_ended, false)
 	p.later(6000)
-	eq(one.has_playback_ended, true) eq(#s.created, 1)
+	eq(one.has_ended, true) eq(#s.created, 1)
 end
 
 function T.a_server_that_doesnt_answer()
@@ -477,7 +477,7 @@ function T.a_server_that_doesnt_answer()
 	for i = 1, 2000 do all[i] = p.out:play(counting(500)) end
 	p.later(5200)
 	has(p.log[1], "doesn't answer")
-	for _, one in ipairs(all) do eq(one.has_playback_ended, true) end
+	for _, one in ipairs(all) do eq(one.has_ended, true) end
 	-- Also when something new begins all the time.
 	s = server({ mute = { [3] = true, [20] = true } })
 	p = program(s)
@@ -499,7 +499,7 @@ function T.a_server_that_doesnt_answer()
 	-- Only after a while, and with as much on its way as a socket doesn't hold.
 	s = server()
 	p = program(s)
-	local one = p.out:play({ rate = 48000, channels = 8, read = function(_, count) return memory.Floats(count * 8) end })
+	local one = p.out:play({ samples_per_second = 48000, channels = 8, read_samples = function(_, count) return memory.Floats(count * 8) end })
 	p.later(0)
 	sockets.watch(s.socket.fd, nil)
 	s:wants(s.created[1], 2 ^ 31)
@@ -508,7 +508,7 @@ function T.a_server_that_doesnt_answer()
 		p.later(10)
 		one:get_position_samples()
 	end
-	eq(p.out.problem, nil)
+	eq(p.out.error_message, nil)
 	-- It wakes up, and what waited goes on.
 	sockets.watch(s.socket.fd, function() s:read() end)
 	p.later(10)
@@ -530,7 +530,7 @@ function T.nonsense()
 		s.socket:send(bytes)
 		p.later(0)
 		p.later(1200)
-		assert(one:get_position_samples() > 0) eq(one.has_playback_ended, false)
+		assert(one:get_position_samples() > 0) eq(one.has_ended, false)
 		p.out:close()
 		return p.log[1]
 	end
@@ -581,7 +581,8 @@ function T.nonsense()
 end
 
 function T.what_a_program_cant_ask_for()
-	local p = program(server())
+	local s = server()
+	local p = program(s)
 	local function refused(part, sound, options)
 		local ok, why = pcall(function() p.out:play(sound, options) end)
 		eq(ok, false)
@@ -591,9 +592,10 @@ function T.what_a_program_cant_ask_for()
 	refused("volume", sound, { volume = 1.1 })
 	refused("volume", sound, { volume = 0 / 0 })
 	refused("begin", sound, { start_sample = -1 })
-	refused("channels", { rate = 48000, channels = 3, read = sound.read })
-	refused("samples a second", { rate = 0, channels = 1, read = sound.read })
-	eq(next(p.out.playing), nil)
+	refused("channels", { samples_per_second = 48000, channels = 3, read_samples = sound.read_samples })
+	refused("samples a second", { samples_per_second = 0, channels = 1, read_samples = sound.read_samples })
+	p.later(100)
+	eq(#s.created, 0)
 end
 
 return T

@@ -351,7 +351,7 @@ function M.new(dependencies)
 				return callback(nil)
 			end
 			open_view_count = open_view_count + 1
-			sound_output:keep_ready(true)
+			sound_output:set_kept_ready(true)
 			local view = { page = build_page, pictures = function(picture_name)
 				change_log:read("")
 				return picture_name == "icon" and icon or nil
@@ -387,7 +387,7 @@ function M.new(dependencies)
 					is_closed = true
 					stop_sounds()
 					open_view_count = open_view_count - 1
-					sound_output:keep_ready(open_view_count > 0)
+					sound_output:set_kept_ready(open_view_count > 0)
 				end
 				close_callback()
 			end } --: is(view, way.View)

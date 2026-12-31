@@ -581,7 +581,7 @@ From public sources, nothing run against a real client. The official client's pa
 Decided by the coordinator of this work, not by the user.
 
 - **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/pdog/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
-- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/audio_io/sound_graph_codec.lua`, `connection_keeper_codec.lua`), and the view's Way only uses `reach`.
+- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/audio_io/sound_graph_codec.lua`, `connection_store_codec.lua`), and the view's Way only uses `reach`.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/browser_client/viewers.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
 ## Installed software (December 27, 2026)

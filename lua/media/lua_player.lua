@@ -6,7 +6,7 @@ local films = require("media.videos")
 local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
 local mixing = require("media.audio_mixing")
-local outputs = require("audio_io.pulse_sound_output")
+local sound_output = require("audio_io.sound_output")
 local painting = require("media.rendering")
 local pictures = require("media.images")
 local playing = require("media.playing")
@@ -15,7 +15,7 @@ local sounds = require("media.sounds")
 
 local floor, max, min = math.floor, math.max, math.min
 
---: Options = { tools = results.EventLoop, memory = memories.Memory, painter = painting.Painter, mixer = mixing.Mixer, sound = outputs.Output, scale = Number }
+--: Options = { tools = results.EventLoop, memory = memories.Memory, painter = painting.Painter, mixer = mixing.Mixer, sound = sound_output.SoundOutput, scale = Number }
 --: Shown = { at = Number, image = images.Image }
 --: Chunk = { from = Number, count = Number, samples = Optional(sounds.Samples) }
 
@@ -54,7 +54,7 @@ return function(options, film)
 	--: is(text_number, Optional(Number))
 	-- While it plays: what is heard, or since when it goes on without sound.
 	local stream, since_ms, rate = nil, 0, 48000
-	--: is(stream, Optional(outputs.Playing))
+	--: is(stream, Optional(sound_output.Playback))
 	-- Counted up when all that was asked for is worth nothing any more.
 	local sound_turn, picture_turn, line_turn = 0, 0, 0
 
@@ -174,7 +174,7 @@ return function(options, film)
 			end)
 		end
 		want()
-		stream = options.sound:play({ rate = rate, channels = channels, count = total, read = function(from, count)
+		stream = options.sound:play({ samples_per_second = rate, channels = channels, sample_count = total, read_samples = function(from, count)
 			asked = max(asked, from + count)
 			while true do
 				local first = chunks[1]
@@ -318,7 +318,7 @@ return function(options, film)
 			local ends = line.at_seconds + (line.seconds or following and following.at_seconds - line.at_seconds or math.huge)
 			if text_number and line.at_seconds <= now + 1e-6 and ends > now + 1e-6 then seen[#seen + 1] = line end
 		end
-		return { image = own and own.image, lines = seen, at_seconds = now, is_playing = is_playing or is_dragged and plays_on, is_over = is_over, problem = problem or stream and stream.problem or nil }
+		return { image = own and own.image, lines = seen, at_seconds = now, is_playing = is_playing or is_dragged and plays_on, is_over = is_over, problem = problem or stream and stream.error_message or nil }
 	end, play = function()
 		if is_closed or is_playing then return end
 		if is_dragged then

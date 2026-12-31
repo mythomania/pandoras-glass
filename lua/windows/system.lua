@@ -161,7 +161,7 @@ return function(opts)
 
 	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, now_unix_seconds = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random_bytes = random, decoder = unpacker.create_decoder, tls = opts.tls, log = log })
 	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, event_loops.WaitableEventLoop)
-	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
+	local output = mixed_output({ playback_device = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = turns.wake }, memory = memory, log = log, channels = 2, max_delay_ms = 50 })
 	local why_of = texts(c, memory).why
 	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
 	local state, notes = opts.name and own_directory("state"), ""

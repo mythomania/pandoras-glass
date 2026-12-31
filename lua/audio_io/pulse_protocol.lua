@@ -1,21 +1,6 @@
--- A connection to a sound server that speaks PulseAudio's native protocol,
--- as PipeWire's does too: questions with their answers, what the server says
--- by itself, and samples. Its messages are written down in PulseAudio 17's
--- source: the frame in src/pulsecore/pstream.c, values in tagstruct.c, the
--- commands in native-common.h and what comes with them in protocol-native.c.
+-- A client connection in PulseAudio's native protocol, which PipeWire's server supports, too.
 --
---   connection(opts) -> conn, which still waits for whether it's let in; opts:
---     socket: connected, of linux.sockets; watch: linux.sockets' watch
---     memory: bind.memory
---     name, id: the program's name for the user, and its id
---     key: what the server has let its user's programs in with, 256 bytes; or nil
---     told(command, reader): what the server says by itself
---     recorded(channel, samples): what a stream that records got, as bytes; nil: nothing here records, and such a message ends the connection
---     let_in(): from now on it can be asked
---     named(): the server has taken the name, or nil. PipeWire's finds what other programs have only from here on
---     lost(why): nothing comes any more, maybe already before connection
---       returns. Not called for one that was closed on this side
---   conn.is_in, conn.dead (why it ended, or nil)
+-- The protocol is only specified by PulseAudio's source, here version 17: the frames in src/pulsecore/pstream.c, the encoding of values in tagstruct.c, the commands in native-common.h, and their arguments in protocol-native.c.
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
 local libc = require("c.libc")
@@ -24,288 +9,329 @@ local char, floor = string.char, math.floor
 
 --: local View = memories.View
 
+--: PropertyListEntry = { key = String, text = String }
+
 local M = {}
 
-M.COMMANDS = { error = 0, reply = 2, create = 3, delete = 4, create_recording = 5, delete_recording = 6, auth = 8, name = 9, drain = 12, latency = 14, info = 20, kill_recording = 50, request = 61, killed = 64,
-	moved = 78, started = 86 }
+-- pa_command_t, without the prefix PA_COMMAND_
+M.COMMANDS = { error = 0, reply = 2, create_playback_stream = 3, delete_playback_stream = 4, create_record_stream = 5, delete_record_stream = 6, auth = 8, set_client_name = 9, drain_playback_stream = 12, get_playback_latency = 14,
+	get_server_info = 20, kill_source_output = 50, request = 61, playback_stream_killed = 64, playback_stream_moved = 78, started = 86 }
 
--- PulseAudio 1.0's, since which all that is used here is there. PipeWire
--- says that a stream was ended only from it on.
-local VERSION = 23
-local CONTROL = 0xffffffff
-M.ANY = 0xffffffff
--- Bytes: of the frame's head, the most of a message, and of samples in one,
--- and the key.
-local HEAD, MOST, BLOCK, KEY = 20, 65536, 65536, 256
-M.BLOCK = BLOCK
+-- PulseAudio 1.0 introduced this version, which has everything that is needed here. PipeWire only reports killed streams to clients of this version or later.
+local PROTOCOL_VERSION = 23
+local CONTROL_CHANNEL = 0xffffffff
+-- PA_INVALID_INDEX. As an argument, it leaves the choice to the server.
+M.INVALID_INDEX = 0xffffffff
+local FRAME_HEADER_BYTES, MAX_MESSAGE_BYTES, COOKIE_BYTES = 20, 65536, 256
+-- How many bytes of samples one call of send_samples() can send.
+M.MAX_SAMPLE_BLOCK_BYTES = 65536
+local RECEIVE_BYTES = 4096
+-- PA_SAMPLE_FLOAT32LE
+local FLOAT32_LITTLE_ENDIAN = 5
+-- PA_VOLUME_NORM
+local FULL_VOLUME = 0x10000
 
--- src/pulse/def.h, pa_error_code
-local ERRORS = { "access denied", "unknown command", "invalid argument", "it exists already", "there is no such thing",
+-- pa_error_code in src/pulse/def.h
+local ERROR_MESSAGES = { "access denied", "unknown command", "invalid argument", "it exists already", "there is no such thing",
 	"connection refused", "protocol error", "it took too long", "no key", "internal error", "connection ended", "it was ended",
 	"invalid server", "a module failed", "bad state", "no data", "incompatible version", "too large", "not supported" }
 
--- Values --------------------------------------------------------------------
+-- Encoding --------------------------------------------------------------------
 
-local function bytes4(v)
-	return char(floor(v / 16777216) % 256, floor(v / 65536) % 256, floor(v / 256) % 256, v % 256)
-end
-function M.number(v) return "L" .. bytes4(v) end
-function M.flag(v)
-	--: is(v, Boolean)
-	return v and "1" or "0"
-end
--- nil: no text.
-function M.text(s)
-	--: is(s, Optional(String))
+local function encode_uint32(value)
+	--: is(value, Number)
 	--: returns(String)
-	return s and "t" .. s .. "\0" or "N"
+	return char(floor(value / 16777216) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
 end
--- Floats, the lowest byte first.
-function M.format(rate, channels) return "a" .. char(5, channels) .. bytes4(rate) end
--- Where each channel is heard.
-function M.encode_channel_map(places)
-	--: is(places, List(Number))
+function M.encode_number(value)
+	--: is(value, Number)
 	--: returns(String)
-	local out = { "m", char(#places) }
-	for _, place in ipairs(places) do out[#out + 1] = char(place) end
-	return table.concat(out)
+	return "L" .. encode_uint32(value)
 end
--- As loud as it is, for so many channels.
-function M.volume(channels) return "v" .. char(channels) .. bytes4(0x10000):rep(channels) end
--- What is known of something: { { key, text } }.
-function M.properties(list)
-	--: is(list, List({ key = String, text = String }))
-	local out = {}
-	for i, one in ipairs(list) do
-		local text = one.text .. "\0"
-		out[i] = M.text(one.key) .. M.number(#text) .. "x" .. bytes4(#text) .. text
+function M.encode_boolean(value)
+	--: is(value, Boolean)
+	--: returns(String)
+	return value and "1" or "0"
+end
+function M.encode_text(text)
+	--: is(text, Optional(String))
+	--: returns(String)
+	return text and "t" .. text .. "\0" or "N"
+end
+-- For 32-bit float samples.
+function M.encode_sample_spec(samples_per_second, channels)
+	--: is(samples_per_second, Number); is(channels, Number)
+	--: returns(String)
+	return "a" .. char(FLOAT32_LITTLE_ENDIAN, channels) .. encode_uint32(samples_per_second)
+end
+-- channel_positions: pa_channel_position in src/pulse/channelmap.h.
+function M.encode_channel_map(channel_positions)
+	--: is(channel_positions, List(Number))
+	--: returns(String)
+	local parts = { "m", char(#channel_positions) }
+	for _, channel_position in ipairs(channel_positions) do parts[#parts + 1] = char(channel_position) end
+	return table.concat(parts)
+end
+-- 100% for each channel.
+function M.encode_full_volume(channels)
+	--: is(channels, Number)
+	--: returns(String)
+	return "v" .. char(channels) .. encode_uint32(FULL_VOLUME):rep(channels)
+end
+function M.encode_property_list(properties)
+	--: is(properties, List(PropertyListEntry))
+	--: returns(String)
+	local parts = {}
+	for index, property in ipairs(properties) do
+		local value = property.text .. "\0"
+		parts[index] = M.encode_text(property.key) .. M.encode_number(#value) .. "x" .. encode_uint32(#value) .. value
 	end
-	return "P" .. table.concat(out) .. "N"
+	return "P" .. table.concat(parts) .. "N"
 end
--- Two times that the server only gives back.
-M.NO_TIME = "T" .. bytes4(0) .. bytes4(0)
+-- For get_playback_latency, which only returns this time unchanged.
+M.ENCODED_ZERO_TIME = "T" .. encode_uint32(0) .. encode_uint32(0)
 
--- Reads what came with a command, and fails where that isn't what is asked for.
+-- Decoding --------------------------------------------------------------------
+
+-- Reads the arguments of a message in their order. Every method raises an error if the next value has another type.
 local Reader = {}
 Reader.__index = Reader
 
-function Reader:take(tag, size)
-	--: is(tag, String)
+-- Returns the position of the value's first byte after the type tag.
+function Reader:take_value(type_tag, byte_count)
+	--: is(type_tag, String); is(byte_count, Number)
 	--: returns(Number)
-	local s, pos = self.message, self.pos
-	if s:sub(pos, pos) ~= tag or #s < pos + size then error("a message isn't as the protocol says") end
-	self.pos = pos + 1 + size
-	return pos + 1
+	local message, position = self.message, self.position
+	if message:sub(position, position) ~= type_tag or #message < position + byte_count then error("a message isn't as the protocol says") end
+	self.position = position + 1 + byte_count
+	return position + 1
 end
 
-local function word(s, pos)
-	--: is(s, String)
+local function decode_uint32(bytes, position)
+	--: is(bytes, String); is(position, Number)
 	--: returns(Number)
-	local a, b, c, d = s:byte(pos, pos + 3)
+	local a, b, c, d = bytes:byte(position, position + 3)
 	if not (a and b and c and d) then error("a message is incomplete") end
 	return a * 16777216 + b * 65536 + c * 256 + d
 end
 
-function Reader:number() return word(self.message, self:take("L", 4)) end
-function Reader:flag()
-	if self.message:sub(self.pos, self.pos) == "1" then
-		self:take("1", 0)
+function Reader:read_number()
+	--: returns(Number)
+	return decode_uint32(self.message, self:take_value("L", 4))
+end
+function Reader:read_boolean()
+	--: returns(Boolean)
+	if self.message:sub(self.position, self.position) == "1" then
+		self:take_value("1", 0)
 		return true
 	end
-	self:take("0", 0)
+	self:take_value("0", 0)
 	return false
 end
--- 64 bits, exact up to 2^53. tag: "U" for microseconds, "r" with a sign.
-function Reader:long(tag)
-	--: is(tag, String)
+-- The two 64-bit numbers are exact up to 2^53.
+function Reader:read_microseconds()
 	--: returns(Number)
-	local pos = self:take(tag, 8)
-	local high = word(self.message, pos)
-	if tag == "r" and high >= 2147483648 then high = high - 4294967296 end
-	return high * 4294967296 + word(self.message, pos + 4)
+	local position = self:take_value("U", 8)
+	return decode_uint32(self.message, position) * 4294967296 + decode_uint32(self.message, position + 4)
 end
-function Reader:time() self:take("T", 8) end
--- A text, or nil for none.
-function Reader:text()
+function Reader:read_int64()
+	--: returns(Number)
+	local position = self:take_value("r", 8)
+	local high_word = decode_uint32(self.message, position)
+	if high_word >= 2147483648 then high_word = high_word - 4294967296 end
+	return high_word * 4294967296 + decode_uint32(self.message, position + 4)
+end
+function Reader:read_text()
 	--: returns(Optional(String))
-	local s, pos = self.message, self.pos
-	if s:sub(pos, pos) == "N" then
-		self:take("N", 0)
+	local message, position = self.message, self.position
+	if message:sub(position, position) == "N" then
+		self:take_value("N", 0)
 		return nil
 	end
-	local last = s:find("\0", pos, true)
-	if not last then error("a message is incomplete") end
-	pos = self:take("t", last - pos)
-	return s:sub(pos, last - 1)
+	local end_position = message:find("\0", position, true)
+	if not end_position then error("a message is incomplete") end
+	position = self:take_value("t", end_position - position)
+	return message:sub(position, end_position - 1)
 end
--- What format() and places() write.
-function Reader:format() self:take("a", 6) end
-function Reader:places()
-	local count = self.message:byte(self:take("m", 1))
-	self.pos = self.pos + (count or 0)
+function Reader:skip_time()
+	--: returns()
+	self:take_value("T", 8)
+end
+function Reader:skip_sample_spec()
+	--: returns()
+	self:take_value("a", 6)
+end
+function Reader:skip_channel_map()
+	--: returns()
+	local channel_count = self.message:byte(self:take_value("m", 1))
+	self.position = self.position + (channel_count or 0)
 end
 
-local function reader(message)
+local function create_reader(message)
 	--: is(message, String)
 	--: returns(Reader)
-	return setmetatable({ message = message, pos = 1 }, Reader)
+	return setmetatable({ message = message, position = 1 }, Reader)
 end
 
--- Connection ----------------------------------------------------------------
+-- Connection ------------------------------------------------------------------
 
--- Either what came with the answer, or why the server refused.
---: Answered = Function({ Optional(Reader), Optional(String) }, {})
---: Told = Function({ Number, Reader }, {})
---: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, on_server_message = Told, on_authenticated = Function({}, {}), named = Optional(Function({}, {})), on_disconnected = Function({ String }, {}), recorded = Optional(Function({ Number, String }, {})) }
+-- Gets the reply's arguments, or nil and an error message if the server refused the command.
+--: ReplyCallback = Function({ Optional(Reader), Optional(String) }, {})
+-- socket: connected to the server. watch: as in linux.sockets.
+-- cookie: COOKIE_BYTES bytes with which the server authenticates its user's programs, nil if there is none.
+-- app_name, app_id: what the server shows to the user and to other programs.
+-- on_server_message(command, arguments): for messages that aren't replies.
+-- on_authenticated(): commands can be sent from now on.
+-- on_client_name_set(): PipeWire's server only finds the streams of other programs from now on.
+-- on_captured_bytes(channel, bytes): samples of a record stream. If it is nil, such a message ends the connection.
+-- on_disconnected(reason): can be called before connect() returns. Not called after close().
+--: PulseConnectionOptions = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, cookie = Optional(String), app_name = String, app_id = String, on_server_message = Function({ Number, Reader }, {}), on_authenticated = Function({}, {}), on_client_name_set = Optional(Function({}, {})), on_captured_bytes = Optional(Function({ Number, String }, {})), on_disconnected = Function({ String }, {}) }
 
+-- is_authenticated: whether commands can be sent. end_reason: why the connection ended, nil while it is open.
 local Connection = {}
 Connection.__index = Connection
 
-local function lose(self, why)
-	--: is(self, Connection)
-	--: is(why, String)
+local function disconnect(self, reason)
+	--: is(self, Connection); is(reason, String)
 	--: returns()
-	if self.dead then return end
-	self.dead = why
+	if self.end_reason then return end
+	self.end_reason = reason
 	self.socket:close()
-	self.opts.on_disconnected(why)
+	self.options.on_disconnected(reason)
 end
 
--- Sends what there's room for, and the rest when there is again.
+-- Sends as much as the socket accepts, and the rest when it accepts more.
 local function flush(self)
 	--: is(self, Connection)
 	--: returns()
-	local fd = self.socket.fd
-	while not self.dead do
-		local first = self.out[self.first]
-		if not first then break end
-		local size = first:size()
-		local n, why = self.socket:offer(first)
-		if not n then return lose(self, why or "sending failed") end
-		if n < size then
-			self.out[self.first] = first:view(n, size - n)
-			if not self.is_full and fd then self.opts.watch(fd, self.on_ready, "both") end
-			self.is_full = true
+	local descriptor = self.socket.fd
+	while not self.end_reason do
+		local block = self.unsent_blocks[self.first_unsent_index]
+		if not block then break end
+		local block_bytes = block:size()
+		local sent_bytes, error_message = self.socket:offer(block)
+		if not sent_bytes then return disconnect(self, error_message or "sending failed") end
+		if sent_bytes < block_bytes then
+			self.unsent_blocks[self.first_unsent_index] = block:view(sent_bytes, block_bytes - sent_bytes)
+			if not self.is_waiting_to_send and descriptor then self.options.watch(descriptor, self.on_ready, "both") end
+			self.is_waiting_to_send = true
 			return
 		end
-		self.out[self.first] = nil
-		self.first = self.first + 1
+		self.unsent_blocks[self.first_unsent_index] = nil
+		self.first_unsent_index = self.first_unsent_index + 1
 	end
-	if self.is_full and not self.dead and fd then self.opts.watch(fd, self.on_ready) end
-	self.is_full = false
+	if self.is_waiting_to_send and not self.end_reason and descriptor then self.options.watch(descriptor, self.on_ready) end
+	self.is_waiting_to_send = false
 end
 
-local function push(self, view)
-	--: is(self, Connection)
-	--: is(view, View)
+local function enqueue(self, block)
+	--: is(self, Connection); is(block, View)
 	--: returns()
-	self.last = self.last + 1
-	self.out[self.last] = view
+	self.last_unsent_index = self.last_unsent_index + 1
+	self.unsent_blocks[self.last_unsent_index] = block
 end
 
-local function head(size, channel) return bytes4(size) .. bytes4(channel) .. ("\0"):rep(12) end
+local function encode_frame_header(byte_count, channel)
+	--: is(byte_count, Number); is(channel, Number)
+	--: returns(String)
+	return encode_uint32(byte_count) .. encode_uint32(channel) .. ("\0"):rep(12)
+end
 
--- answered(reader), or answered(nil, why) if the server refuses. If the
--- connection ends before, it isn't called.
-function Connection:ask(command, arguments, answered)
-	--: is(arguments, String)
-	--: is(answered, Answered)
+-- encoded_arguments: concatenated results of the encode functions. callback isn't called if the connection ends first.
+function Connection:send_command(command, encoded_arguments, callback)
+	--: is(command, Number); is(encoded_arguments, String); is(callback, ReplyCallback)
 	--: returns()
-	if self.dead then return end
-	self.tag = self.tag + 1
-	self.waiting[self.tag] = answered
-	local message = M.number(command) .. M.number(self.tag) .. arguments
-	push(self, self.opts.memory.view(head(#message, CONTROL) .. message))
+	if self.end_reason then return end
+	self.last_request_id = self.last_request_id + 1
+	self.reply_callbacks[self.last_request_id] = callback
+	local message = M.encode_number(command) .. M.encode_number(self.last_request_id) .. encoded_arguments
+	enqueue(self, self.options.memory.view(encode_frame_header(#message, CONTROL_CHANNEL) .. message))
 	flush(self)
 end
 
--- samples: at most BLOCK bytes, not to be written to any more. They go after
--- those that the stream has.
-function Connection:send(stream, samples)
-	--: is(samples, View)
+-- Appends to a playback stream. samples: at most M.MAX_SAMPLE_BLOCK_BYTES. They must not be changed afterwards.
+function Connection:send_samples(channel, samples)
+	--: is(channel, Number); is(samples, View)
 	--: returns()
-	if self.dead then return end
-	push(self, self.opts.memory.view(head(samples:size(), stream)))
-	push(self, samples)
+	if self.end_reason then return end
+	enqueue(self, self.options.memory.view(encode_frame_header(samples:size(), channel)))
+	enqueue(self, samples)
 	flush(self)
 end
 
-local function read(self, message)
-	--: is(self, Connection)
-	--: is(message, String)
+local function handle_message(self, message)
+	--: is(self, Connection); is(message, String)
 	--: returns()
-	local r = reader(message)
-	local command, tag = r:number(), r:number()
+	local reader = create_reader(message)
+	local command, request_id = reader:read_number(), reader:read_number()
 	if command ~= M.COMMANDS.reply and command ~= M.COMMANDS.error then
-		if self.is_in then self.opts.on_server_message(command, r) end
+		if self.is_authenticated then self.options.on_server_message(command, reader) end
 		return
 	end
-	local answered = self.waiting[tag]
-	if not answered then error("an answer to nothing") end
-	self.waiting[tag] = nil
-	if command == M.COMMANDS.reply then
-		answered(r)
-	else
-		local code = r:number()
-		answered(nil, ERRORS[code] or "error " .. code)
-	end
+	local callback = self.reply_callbacks[request_id]
+	if not callback then error("an answer to nothing") end
+	self.reply_callbacks[request_id] = nil
+	if command == M.COMMANDS.reply then return callback(reader) end
+	local error_code = reader:read_number()
+	callback(nil, ERROR_MESSAGES[error_code] or "error " .. error_code)
 end
 
--- Reads some of what has arrived. If there's more, on_ready is called again.
+-- Reads part of what has arrived. If there is more, on_ready is called again.
 local function receive(self)
 	--: is(self, Connection)
 	--: returns()
-	local got, why = self.socket:recv(4096, 0)
-	if not got then return lose(self, why == "closed" and "the sound server went away" or why or "receiving failed") end
-	self.input = self.input .. got.data
-	while #self.input >= HEAD and not self.dead do
-		local size = word(self.input, 1)
-		local channel, recorded = word(self.input, 5), self.opts.recorded
-		if channel ~= CONTROL and not recorded or size > MOST then error("a message isn't as the protocol says") end
-		if #self.input < HEAD + size then break end
-		local message = self.input:sub(HEAD + 1, HEAD + size)
-		self.input = self.input:sub(HEAD + size + 1)
-		if channel ~= CONTROL and recorded then recorded(channel, message) else read(self, message) end
+	local received, error_message = self.socket:recv(RECEIVE_BYTES, 0)
+	if not received then return disconnect(self, error_message == "closed" and "the sound server went away" or error_message or "receiving failed") end
+	self.received_bytes = self.received_bytes .. received.data
+	while #self.received_bytes >= FRAME_HEADER_BYTES and not self.end_reason do
+		local message_bytes, channel = decode_uint32(self.received_bytes, 1), decode_uint32(self.received_bytes, 5)
+		local on_captured_bytes = self.options.on_captured_bytes
+		if channel ~= CONTROL_CHANNEL and not on_captured_bytes or message_bytes > MAX_MESSAGE_BYTES then error("a message isn't as the protocol says") end
+		if #self.received_bytes < FRAME_HEADER_BYTES + message_bytes then break end
+		local message = self.received_bytes:sub(FRAME_HEADER_BYTES + 1, FRAME_HEADER_BYTES + message_bytes)
+		self.received_bytes = self.received_bytes:sub(FRAME_HEADER_BYTES + message_bytes + 1)
+		if channel ~= CONTROL_CHANNEL and on_captured_bytes then on_captured_bytes(channel, message) else handle_message(self, message) end
 	end
 end
 
 function Connection:close()
-	if self.dead then return end
-	self.dead = "closed"
+	--: returns()
+	if self.end_reason then return end
+	self.end_reason = "closed"
 	self.socket:close()
 end
 
-function M.connection(opts)
-	--: is(opts, Options)
+function M.connect(options)
+	--: is(options, PulseConnectionOptions)
 	--: returns(Connection)
-	local out, waiting = {}, {}
-	--: is(out, Map(Number, View))
-	--: is(waiting, Map(Number, Answered))
-	-- What waits to be sent: out[first..last].
-	local self = setmetatable({ opts = opts, socket = opts.socket, input = "", out = out, first = 1, last = 0, tag = 0, waiting = waiting,
-		is_full = false, is_in = false, dead = nil, on_ready = function() end }, Connection)
+	local unsent_blocks, reply_callbacks = {}, {}
+	--: is(unsent_blocks, Map(Number, View)); is(reply_callbacks, Map(Number, ReplyCallback))
+	-- unsent_blocks: from first_unsent_index to last_unsent_index.
+	local self = setmetatable({ options = options, socket = options.socket, received_bytes = "", unsent_blocks = unsent_blocks, first_unsent_index = 1, last_unsent_index = 0, last_request_id = 0, reply_callbacks = reply_callbacks,
+		is_waiting_to_send = false, is_authenticated = false, end_reason = nil, on_ready = function() end }, Connection)
+	--: is(self.on_ready, Function({}, {}))
 	function self.on_ready()
-		local ok, why = pcall(function()
+		--: returns()
+		local succeeded, error_message = pcall(function()
 			receive(self)
 		end)
-		if not ok then lose(self, "the sound server sends nonsense: " .. why) end
+		if not succeeded then disconnect(self, "the sound server sends nonsense: " .. error_message) end
 		flush(self)
 	end
-	local fd = opts.socket.fd
-	if fd then opts.watch(fd, self.on_ready) end
-	-- PipeWire's server and mostly PulseAudio's too look at which user is on
-	-- the other side of the socket, whatever the key is (command_auth).
-	local key = opts.key
-	if not key or #key ~= KEY then key = ("\0"):rep(KEY) end
-	self:ask(M.COMMANDS.auth, M.number(VERSION) .. "x" .. bytes4(KEY) .. key, function(answer, why)
-		if not answer then return lose(self, "the sound server doesn't let this program in: " .. (why or "")) end
-		-- Above it are flags for sharing memory.
-		local version = answer:number() % 65536
-		if version < VERSION then return lose(self, "the sound server is too old: its protocol is " .. version .. ", " .. VERSION .. " is needed") end
-		self:ask(M.COMMANDS.name, M.properties({ { key = "application.name", text = opts.name }, { key = "application.id", text = opts.id } }),
-			function() if opts.named then opts.named() end end)
-		self.is_in = true
-		opts.on_authenticated()
+	local descriptor = options.socket.fd
+	if descriptor then options.watch(descriptor, self.on_ready) end
+	-- PipeWire's server, and usually PulseAudio's, accept the user who is at the other end of the socket, whatever the cookie is (command_auth).
+	local cookie = options.cookie
+	if not cookie or #cookie ~= COOKIE_BYTES then cookie = ("\0"):rep(COOKIE_BYTES) end
+	self:send_command(M.COMMANDS.auth, M.encode_number(PROTOCOL_VERSION) .. "x" .. encode_uint32(COOKIE_BYTES) .. cookie, function(reply, error_message)
+		if not reply then return disconnect(self, "the sound server doesn't let this program in: " .. (error_message or "")) end
+		-- The upper bits are flags for shared memory.
+		local server_version = reply:read_number() % 65536
+		if server_version < PROTOCOL_VERSION then return disconnect(self, "the sound server is too old: its protocol is " .. server_version .. ", " .. PROTOCOL_VERSION .. " is needed") end
+		self:send_command(M.COMMANDS.set_client_name, M.encode_property_list({ { key = "application.name", text = options.app_name }, { key = "application.id", text = options.app_id } }),
+			function() if options.on_client_name_set then options.on_client_name_set() end end)
+		self.is_authenticated = true
+		options.on_authenticated()
 	end)
 	return self
 end

@@ -201,7 +201,7 @@ return function(o)
 	--: is(volumes, film_ways.Volumes)
 	if sys.sound_output_device then
 		settings.follow(function(now)
-			sys.sound_output_device:set_master(now.sound.master_volume_percent.value / 100)
+			sys.sound_output_device:set_master_volume(now.sound.master_volume_percent.value / 100)
 			return {}
 		end)
 	end

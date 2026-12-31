@@ -296,8 +296,8 @@ Firefox and Chromium also decode in sandboxed processes ([Firefox](https://firef
 `sys.sound` is a `lua/audio_io/sound_output.lua`. The implementation for PulseAudio's protocol is `lua/audio_io/pulse_sound_output.lua`. `lua/audio_io/mixed_sound_output.lua` makes one from any device or API that takes a single stream. computer.md lists all of them.
 
 ```lua
-local playing = sys.sound:play(sound, { volume = 0.5, from = 0 })   -- { rate, channels, count, read = function(from, count) }
-playing:heard()                                                    -- the current sample
+local playing = sys.sound:play(sound, { volume = 0.5, start_sample = 0 })   -- { samples_per_second, channels, sample_count, read_samples = function(first_sample, sample_count) }
+playing:get_position_samples()                                             -- the current sample
 playing:set_volume(0.2)
 playing:stop()
 ```

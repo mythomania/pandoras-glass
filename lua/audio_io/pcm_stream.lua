@@ -1,32 +1,44 @@
--- One stream of samples to a device or from it, with a rate that doesn't change while it is open.
+-- A stream of samples to or from a sound device, whose sample rate stays the same while it is open.
 --
---   SoundLines: what a program may play on, or record from. Handing out a line for recording lets its owner listen
---     open(wanted, told): "not now" if another program has the device for itself
---   Wanted: channels: 1, 2, 6 or 8, as in audio_io.pulse_sound_output. delay_ms: how much is to be on its way at most; find_delay_samples says what it became
---   Line:
---     samples_per_second, channels; is_alone: no other program can use the device while this is open. That depends on the device, too: some cards play several streams by themselves
---     A sample is one number for each channel here, wherever samples are counted
---     follow(follower): a line for recording records only while somebody follows. "room": so many samples can be written now, told again only after something was written. "missed": a deadline was missed, and lost_samples weren't heard, nil if nobody knows. "samples": what was recorded, only valid
---       during the call. interrupted: the line is over, as the server or the device went away; open another one
---     write(samples, count) -> how many it took. nil for a line that records. Never waits
---     rest(): what was written is all for now, so when it has all been heard no deadline is missed, until something is written again. That is then heard at once, and not after silence. nil for a line
---       that records
---     find_delay_samples() -> how many of those written aren't heard yet; and for recording, how many were recorded since the last one that was told
---     knows_delay(): whether that is all of it. False if the server or the device adds something and nobody says how much, and until the line has told of room or samples
---     choose_delay(ms, told): fails if the device has no room for so much. nil where the delay isn't this program's to choose
---     close(): nothing is told after it, and what wasn't heard yet isn't played
---   Who watches is told that a line is opened and closed and what it missed, but neither what is played or recorded nor each time that some of it is.
+-- All sample counts are per channel. Samples are interleaved and range from -1 to 1.
+-- Observers see when a stream is opened and closed and what it lost, but neither the samples nor each transfer of them.
 local memories = require("bind.memory")
 local results = require("results")
 
 --: local Floats = memories.Floats
---: local Running = results.Operation
---: SoundLineOptions = { channels = Number, delay_ms = Number }
---: Room = { discriminator = "room", samples = Number }
---: Missed = { discriminator = "missed", lost_samples = Optional(Number) }
---: Recorded = { discriminator = "samples", samples = results.Unobserved(Floats), count = Number }
---: SoundLineEvent = OneOf(results.Unobserved(Room), Missed, results.Unobserved(Recorded))
---: Line = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, follow = Function({ results.EventListener(SoundLineEvent) }, { Running }), write = Optional(results.Unobserved(Function({ Floats, Number }, { Number }))), mark_samples_complete = Optional(results.Unobserved(Function({}, {}))), find_delay_samples = results.Unobserved(Function({}, { Number })), knows_delay = results.Unobserved(Function({}, { Boolean })), choose_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running }))), close = Function({}, {}) }
---: SoundLines = { name = String, open = Function({ SoundLineOptions, results.ResultCallback(Line) }, { Running }) }
+-- channels: 1, 2, 6 or 8, in the order that audio_io.sound_output.Sound specifies.
+-- max_delay_ms: how much audio to buffer at most. A server or device can make it more: see get_delay_samples().
+--: PcmStreamOptions = { channels = Number, max_delay_ms = Number }
+
+-- has_exclusive_access: no other program can use the device while the stream is open.
+-- get_delay_samples(): for playback, how many written samples haven't been heard yet; for capture, the age of the newest sample that was delivered. It is too low if is_delay_complete() returns false.
+-- is_delay_complete(): false if the server or device adds a delay of unknown length, and until the first event.
+-- set_delay(delay_ms, callback): fails if the device's buffer is too small. nil if the server chooses the delay.
+-- close(): discards what hasn't been heard yet. No events follow.
+--: PcmStream = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, get_delay_samples = results.Unobserved(Function({}, { Number })), is_delay_complete = results.Unobserved(Function({}, { Boolean })), set_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation }))), close = Function({}, {}) }
+
+-- writable_samples: how many write() accepts now. Reported again only after a write.
+--: Writable = { discriminator = "writable", writable_samples = Number }
+-- lost_samples: how many samples weren't heard in time, nil if unknown.
+--: Underrun = { discriminator = "underrun", lost_samples = Optional(Number) }
+--: PlaybackEvent = OneOf(results.Unobserved(Writable), Underrun)
+-- subscribe(listener): on_interrupted means that the stream has ended, because the device or server is gone. Open another one.
+-- write(samples, sample_count): returns how many samples were accepted. Never blocks.
+-- mark_samples_complete(): announces that nothing follows for now, so that playing everything that was written isn't an underrun. The next write is heard without delay.
+--: PlaybackStream = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, subscribe = Function({ results.EventListener(PlaybackEvent) }, { results.Operation }), write = results.Unobserved(Function({ Floats, Number }, { Number })), mark_samples_complete = results.Unobserved(Function({}, {})), get_delay_samples = results.Unobserved(Function({}, { Number })), is_delay_complete = results.Unobserved(Function({}, { Boolean })), set_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation }))), close = Function({}, {}) }
+--: extends(PlaybackStream, PcmStream)
+
+-- samples: only valid during the callback.
+--: CapturedSamples = { discriminator = "samples", samples = results.Unobserved(Floats), sample_count = Number }
+-- lost_samples: how many samples were discarded because they weren't read in time, nil if unknown.
+--: Overrun = { discriminator = "overrun", lost_samples = Optional(Number) }
+--: CaptureEvent = OneOf(results.Unobserved(CapturedSamples), Overrun)
+-- subscribe(listener): captures only while there is a listener. on_interrupted means that the stream has ended, because the device or server is gone. Open another one.
+--: CaptureStream = { samples_per_second = Number, channels = Number, has_exclusive_access = Boolean, subscribe = Function({ results.EventListener(CaptureEvent) }, { results.Operation }), get_delay_samples = results.Unobserved(Function({}, { Number })), is_delay_complete = results.Unobserved(Function({}, { Boolean })), set_delay = Optional(results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation }))), close = Function({}, {}) }
+--: extends(CaptureStream, PcmStream)
+
+-- name: for display. open_stream() returns "not now" if another program has exclusive access or the server isn't running.
+--: PlaybackDevice = { name = String, open_stream = Function({ PcmStreamOptions, results.ResultCallback(PlaybackStream) }, { results.Operation }) }
+--: CaptureDevice = { name = String, open_stream = Function({ PcmStreamOptions, results.ResultCallback(CaptureStream) }, { results.Operation }) }
 
 return {}

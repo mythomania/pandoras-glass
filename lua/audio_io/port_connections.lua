@@ -1,21 +1,15 @@
--- What gives sound or MIDI, what takes it, and which are connected.
---
---   Connections:
---     list_ports(told). follow(follower): ports or connections changed; what, the lists say
---   Port:
---     owner_name: the program or device it belongs to. name: which of its ports, such as "playback_1"
---     kind: only two of the same kind can be connected. direction: "gives" or "takes"
---     list_connected(told): the ports at the other ends
---     connect(port, told): from one that gives to one that takes, whichever of them is asked. Done if they are connected already. Fails for two of different kinds or the same direction,
---       and for a port of other Connections. disconnect(port, told): done if they aren't connected
+-- The ports of a sound server, for audio and MIDI, and the connections between them.
 local results = require("results")
 
---: local Nothing = results.NoValue
---: local Running = results.Operation
---: Kind = OneOf("sound", "midi")
---: Direction = OneOf("gives", "takes")
---: Port = { owner_name = String, name = String, kind = Kind, direction = Direction, list_connected = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { Running })), connect = results.Idempotent(Function({ Port, results.ResultCallback(Nothing) }, { Running })), disconnect = results.Idempotent(Function({ Port, results.ResultCallback(Nothing) }, { Running })) }
---: SomethingChanged = {}
---: Connections = { list_ports = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { Running })), follow = results.ReadOnly(Function({ results.EventListener(SomethingChanged) }, { Running })) }
+-- Only ports of the same type can be connected.
+--: PortType = OneOf("audio", "midi")
+--: PortDirection = OneOf("output", "input")
+-- owner_name: the program or device that has the port. name: such as "playback_1".
+-- connect(other_port, callback): connects an output with an input. Either of them can be called. Succeeds if they are already connected. Fails for ports with different types or the same direction, and for ports from another PortConnections.
+-- disconnect(other_port, callback): succeeds if they aren't connected.
+--: Port = { owner_name = String, name = String, port_type = PortType, direction = PortDirection, list_connected_ports = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { results.Operation })), connect = results.Idempotent(Function({ Port, results.ResultCallback(results.NoValue) }, { results.Operation })), disconnect = results.Idempotent(Function({ Port, results.ResultCallback(results.NoValue) }, { results.Operation })) }
+--: PortsChanged = {}
+-- subscribe_to_changes(): reports changes of ports and connections.
+--: PortConnections = { list_ports = results.ReadOnly(Function({ results.ResultCallback(List(Port)) }, { results.Operation })), subscribe_to_changes = results.ReadOnly(Function({ results.EventListener(PortsChanged) }, { results.Operation })) }
 
 return {}

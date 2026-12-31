@@ -1,96 +1,103 @@
--- connecting.connections(tools, look, change, follow) -> the connections.Connections of a server that can tell all its ports and links at once. What can be connected is decided here, the same for
--- all of them.
---
---   look(steps, fail, next): next(Graph): as it is now
---   change(steps, from, to, is_wanted, fail, next): connects the Ends or disconnects them; both are there, and it isn't so already
---   follow(follower): as in connections.Connections
---   End: key: the same only for the same port, also after the server was started again. number: how the server calls it for now
---   Link: the numbers of its ends
-local connections = require("audio_io.port_connections")
+-- Implements PortConnections for a server that lists all its ports and connections at once.
+local port_connections = require("audio_io.port_connections")
 local results = require("results")
 
---: local Port = connections.Port
---: local Steps = results.OperationSequence
---: End = { key = String, number = Number, owner_name = String, name = String, kind = connections.Kind, direction = connections.Direction }
---: Link = { from = Number, to = Number }
---: Graph = { ports = List(End), links = List(Link) }
+--: local Port = port_connections.Port
+--: local OperationSequence = results.OperationSequence
+-- key: identifies the port even after the server restarts. id: identifies it until then.
+--: PortSnapshot = { key = String, id = Number, owner_name = String, name = String, port_type = port_connections.PortType, direction = port_connections.PortDirection }
+--: PortConnectionSnapshot = { output_port_id = Number, input_port_id = Number }
+--: ServerSnapshot = { ports = List(PortSnapshot), connections = List(PortConnectionSnapshot) }
+-- The parameters are the output port, the input port, on_error and on_success.
+--: ConnectionChange = Function({ OperationSequence, PortSnapshot, PortSnapshot, Function({ results.ErrorResult }, {}), Function({}, {}) }, {})
+-- connect_ports: only called for existing ports that aren't connected. disconnect_ports: only called for ports that are connected.
+--: PortConnectionsOptions = {
+--:   event_loop = results.EventLoop,
+--:   read_snapshot = Function({ OperationSequence, Function({ results.ErrorResult }, {}), Function({ ServerSnapshot }, {}) }, {}),
+--:   connect_ports = ConnectionChange,
+--:   disconnect_ports = ConnectionChange,
+--:   subscribe_to_changes = Function({ results.EventListener(port_connections.PortsChanged) }, { results.Operation }),
+--: }
 
-local M = {}
-
-local function find(graph, key)
-	--: is(graph, Graph)
-	--: is(key, String)
-	--: returns(Optional(End))
-	for _, one in ipairs(graph.ports) do if one.key == key then return one end end
+local function find_port_by_key(snapshot, key)
+	--: is(snapshot, ServerSnapshot); is(key, String)
+	--: returns(Optional(PortSnapshot))
+	for _, port in ipairs(snapshot.ports) do if port.key == key then return port end end
 	return nil
 end
 
-function M.connections(tools, look, change, follow)
-	--: is(tools, results.EventLoop)
-	--: is(look, Function({ Steps, Function({ results.ErrorResult }, {}), Function({ Graph }, {}) }, {}))
-	--: is(change, Function({ Steps, End, End, Boolean, Function({ results.ErrorResult }, {}), Function({}, {}) }, {}))
-	--: is(follow, Function({ results.EventListener(connections.SomethingChanged) }, { results.Operation }))
-	--: returns(connections.Connections)
-	local ends = weak_map()
-	--: is(ends, Map(Port, End))
-	local port_of
+return function(options)
+	--: is(options, PortConnectionsOptions)
+	--: returns(port_connections.PortConnections)
+	local snapshot_by_port = weak_map() --: is(snapshot_by_port, Map(Port, PortSnapshot))
 
-	local function make(own, other, is_wanted, told)
-		--: is(own, End)
-		--: is(other, Port)
-		--: is(is_wanted, Boolean)
-		--: is(told, results.ResultCallback(results.NoValue))
+	-- Calls on_checked(operation_sequence, output_port, input_port, is_connected) with the current state of the ports if they can be connected.
+	local function check_ports(port, other_port, callback, on_checked)
+		--: is(port, PortSnapshot); is(other_port, Port); is(callback, results.ResultCallback(results.NoValue)); is(on_checked, Function({ OperationSequence, PortSnapshot, PortSnapshot, Boolean }, {}))
 		--: returns(results.Operation)
-		local its = ends[other]
-		local why = not its and "this port is one of another server" or other.kind ~= own.kind and "one is for sound and the other for MIDI"
-			or other.direction == own.direction and (own.direction == "gives" and "both give, and none takes" or "both take, and none gives") or nil
-		if why or not its then return results.deliver_later(tools, told, results.failed(why or "")) end
-		local giver, taker = own.direction == "gives" and own or its, own.direction == "gives" and its or own
-		local steps = results.create_operation_sequence()
-		look(steps, told, function(graph)
-			local from, to = find(graph, giver.key), find(graph, taker.key)
-			if not from or not to then return told(results.failed("one of the ports is gone")) end
+		local other_snapshot = snapshot_by_port[other_port]
+		if not other_snapshot then return results.deliver_later(options.event_loop, callback, results.failed("this port is one of another server")) end
+		if other_snapshot.port_type ~= port.port_type then return results.deliver_later(options.event_loop, callback, results.failed("one is for sound and the other for MIDI")) end
+		if other_snapshot.direction == port.direction then
+			return results.deliver_later(options.event_loop, callback, results.failed(port.direction == "output" and "both give, and none takes" or "both take, and none gives"))
+		end
+		local output_key = port.direction == "output" and port.key or other_snapshot.key
+		local input_key = port.direction == "output" and other_snapshot.key or port.key
+		local operation_sequence = results.create_operation_sequence()
+		options.read_snapshot(operation_sequence, callback, function(snapshot)
+			local output_port, input_port = find_port_by_key(snapshot, output_key), find_port_by_key(snapshot, input_key)
+			if not output_port or not input_port then return callback(results.failed("one of the ports is gone")) end
 			local is_connected = false
-			for _, one in ipairs(graph.links) do if one.from == from.number and one.to == to.number then is_connected = true end end
-			if is_connected == is_wanted then return told(results.success_without_value) end
-			change(steps, from, to, is_wanted, told, function() told(results.success_without_value) end)
+			for _, connection in ipairs(snapshot.connections) do if connection.output_port_id == output_port.id and connection.input_port_id == input_port.id then is_connected = true end end
+			on_checked(operation_sequence, output_port, input_port, is_connected)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 
-	port_of = function(own)
-		--: is(own, End)
+	local create_port
+	create_port = function(port_snapshot)
+		--: is(port_snapshot, PortSnapshot)
 		--: returns(Port)
-		local port = { owner_name = own.owner_name, name = own.name, kind = own.kind, direction = own.direction, list_connected = function(told)
-			--: is(told, results.ResultCallback(List(Port)))
-			local steps = results.create_operation_sequence()
-			look(steps, told, function(graph)
-				local now = find(graph, own.key)
-				if not now then return told(results.failed("the port is gone")) end
-				local others = {} --: is(others, List(Port))
-				for _, link in ipairs(graph.links) do
-					local number = link.from == now.number and link.to or link.to == now.number and link.from or nil
-					for _, one in ipairs(graph.ports) do if one.number == number then others[#others + 1] = port_of(one) end end
+		local function list_connected_ports(callback)
+			--: is(callback, results.ResultCallback(List(Port)))
+			--: returns(results.Operation)
+			local operation_sequence = results.create_operation_sequence()
+			options.read_snapshot(operation_sequence, callback, function(snapshot)
+				local current_port = find_port_by_key(snapshot, port_snapshot.key)
+				if not current_port then return callback(results.failed("the port is gone")) end
+				local connected_ports = {} --: is(connected_ports, List(Port))
+				for _, connection in ipairs(snapshot.connections) do
+					local connected_port_id = connection.output_port_id == current_port.id and connection.input_port_id or connection.input_port_id == current_port.id and connection.output_port_id or nil
+					for _, other_port in ipairs(snapshot.ports) do if other_port.id == connected_port_id then connected_ports[#connected_ports + 1] = create_port(other_port) end end
 				end
-				told(results.success(others))
+				callback(results.success(connected_ports))
 			end)
-			return steps.operation
-		end, connect = function(other, told) return make(own, other, true, told) end, disconnect = function(other, told) return make(own, other, false, told) end }
-		--: is(port, Port)
-		ends[port] = own
+			return operation_sequence.operation
+		end
+		local port = { owner_name = port_snapshot.owner_name, name = port_snapshot.name, port_type = port_snapshot.port_type, direction = port_snapshot.direction, list_connected_ports = list_connected_ports, connect = function(other_port, callback)
+			return check_ports(port_snapshot, other_port, callback, function(operation_sequence, output_port, input_port, is_connected)
+				if is_connected then return callback(results.success_without_value) end
+				options.connect_ports(operation_sequence, output_port, input_port, callback, function() callback(results.success_without_value) end)
+			end)
+		end, disconnect = function(other_port, callback)
+			return check_ports(port_snapshot, other_port, callback, function(operation_sequence, output_port, input_port, is_connected)
+				if not is_connected then return callback(results.success_without_value) end
+				options.disconnect_ports(operation_sequence, output_port, input_port, callback, function() callback(results.success_without_value) end)
+			end)
+		end } --: is(port, Port)
+		snapshot_by_port[port] = port_snapshot
 		return port
 	end
 
-	return { list_ports = function(told)
-		--: is(told, results.ResultCallback(List(Port)))
-		local steps = results.create_operation_sequence()
-		look(steps, told, function(graph)
-			local all = {} --: is(all, List(Port))
-			for i, one in ipairs(graph.ports) do all[i] = port_of(one) end
-			told(results.success(all))
+	return { list_ports = function(callback)
+		--: is(callback, results.ResultCallback(List(Port)))
+		--: returns(results.Operation)
+		local operation_sequence = results.create_operation_sequence()
+		options.read_snapshot(operation_sequence, callback, function(snapshot)
+			local ports = {} --: is(ports, List(Port))
+			for index, port_snapshot in ipairs(snapshot.ports) do ports[index] = create_port(port_snapshot) end
+			callback(results.success(ports))
 		end)
-		return steps.operation
-	end, follow = follow }
+		return operation_sequence.operation
+	end, subscribe_to_changes = options.subscribe_to_changes }
 end
-
-return M

@@ -1,232 +1,222 @@
--- pulse_audio_devices(runner, end_recording) -> the audio_io.sound_devices.SoundDevices of a server that speaks PulseAudio's protocol, as PipeWire's does too. runner: runs pactl (repositories.command_queue);
--- its environment says which server: "PULSE_SERVER=unix:/...", or "XDG_RUNTIME_DIR=..."
---
--- end_recording: audio_io.pulse_kill_source_output's, for the same server, or nil if nobody's recording is to be ended
---
--- Its volumes are as people hear them already. A volume that is changed keeps how loud the channels are compared with each other.
-local following = require("audio_io.sound_server_commands")
+-- The SoundDevices of a sound server that speaks PulseAudio's protocol, through the program pactl. PipeWire's server supports it, too.
+local argument_list = require("commands.argument_list")
+local command_queue = require("repositories.command_queue")
 local json = require("web.json")
 local pactl = require("commands.made.pactl")
 local results = require("results")
-local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local sound_devices = require("audio_io.sound_devices")
-local words = require("commands.argument_list")
+local sound_server_commands = require("audio_io.sound_server_commands")
 
---: local Steps = results.OperationSequence
+--: local OperationSequence = results.OperationSequence
 --: local Fields = schema.Fields
--- What pactl calls one kind of thing, in a list and in what is done with one.
---: Words = { list = String, one = String }
+-- What pactl calls a type of object in `pactl list` and in the names of its commands.
+--: ObjectType = { list_name = String, command_name = String }
 
-local OUTPUT, INPUT, STREAM = { list = "sinks", one = "sink" }, { list = "sources", one = "source" }, { list = "sink-inputs", one = "sink-input" }
-local RECORDING = { list = "source-outputs", one = "source-output" }
---: is(OUTPUT, Words); is(INPUT, Words); is(STREAM, Words); is(RECORDING, Words)
-local FULL = 65536
-local NONE = {} --: is(NONE, Fields)
-local NOT_PLUGGED = "not available"
+local SINK, SOURCE = { list_name = "sinks", command_name = "sink" }, { list_name = "sources", command_name = "source" }
+local SINK_INPUT, SOURCE_OUTPUT = { list_name = "sink-inputs", command_name = "sink-input" }, { list_name = "source-outputs", command_name = "source-output" }
+--: is(SINK, ObjectType); is(SOURCE, ObjectType); is(SINK_INPUT, ObjectType); is(SOURCE_OUTPUT, ObjectType)
+-- PA_VOLUME_NORM. PulseAudio's volumes are perceptual, like those of sound_devices.
+local FULL_VOLUME = 65536
+local NO_FIELDS = {} --: is(NO_FIELDS, Fields)
+local DEVICES_CHANGED = {} --: is(DEVICES_CHANGED, sound_devices.DevicesChanged)
 
-return function(runner, end_recording)
-	--: is(runner, running.Runner)
-	--: is(end_recording, Optional(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })))
-	local tools = runner.event_loop
-	local function call(said)
-		--: is(said, List(String))
-		--: returns(words.Call)
-		local arguments = {} --: is(arguments, List(pactl.OfPactl))
-		for i, one in ipairs(said) do arguments[i] = pactl.itself.raw(one) end
-		return pactl.itself.call(arguments)
+-- runner: for pactl. Its environment chooses the server, with "PULSE_SERVER=unix:/..." or "XDG_RUNTIME_DIR=...".
+-- kill_source_output: from audio_io.pulse_kill_source_output, for the same server. If it is nil, recordings can't be stopped.
+return function(runner, kill_source_output)
+	--: is(runner, command_queue.Runner)
+	--: is(kill_source_output, Optional(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })))
+	--: returns(sound_devices.SoundDevices)
+	local event_loop = runner.event_loop
+	local function create_command(arguments)
+		--: is(arguments, List(String))
+		--: returns(argument_list.Call)
+		local raw_arguments = {} --: is(raw_arguments, List(pactl.OfPactl))
+		for index, argument in ipairs(arguments) do raw_arguments[index] = pactl.itself.raw(argument) end
+		return pactl.itself.call(raw_arguments)
 	end
-	local function doing(said)
-		--: is(said, List(String))
-		--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
-		return function(told)
-			--: is(told, results.ResultCallback(results.NoValue))
-			local steps = results.create_operation_sequence()
-			running.run(runner, steps, call(said), told, function() told(results.success_without_value) end)
-			return steps.operation
-		end
+	local function run(arguments, callback)
+		--: is(arguments, List(String)); is(callback, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local operation_sequence = results.create_operation_sequence()
+		command_queue.run(runner, operation_sequence, create_command(arguments), callback, function() callback(results.success_without_value) end)
+		return operation_sequence.operation
 	end
 
-	local function ask(steps, what, fail, next_)
-		--: is(steps, Steps)
-		--: is(what, List(String))
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ json.Json }, {}))
+	local function read_json(operation_sequence, arguments, on_error, on_success)
+		--: is(operation_sequence, OperationSequence); is(arguments, List(String)); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ json.Json }, {}))
 		--: returns()
-		local arguments = { pactl.itself.format("json") } --: is(arguments, List(pactl.OfPactl))
-		for _, one in ipairs(what) do arguments[#arguments + 1] = pactl.itself.raw(one) end
-		following.run_read_only(runner, steps, pactl.itself.call(arguments), fail, function(output)
-			local read, why = json.parse(output)
-			if read == nil then return fail(results.failed("pactl told something else than what there is: " .. (why or ""))) end
-			next_(read)
+		local pactl_arguments = { pactl.itself.format("json") } --: is(pactl_arguments, List(pactl.OfPactl))
+		for _, argument in ipairs(arguments) do pactl_arguments[#pactl_arguments + 1] = pactl.itself.raw(argument) end
+		sound_server_commands.run_read_only(runner, operation_sequence, pactl.itself.call(pactl_arguments), on_error, function(output)
+			local value, error_message = json.parse(output)
+			if value == nil then return on_error(results.failed("pactl told something else than what there is: " .. (error_message or ""))) end
+			on_success(value)
 		end)
 	end
-	local function list(steps, of, fail, next_)
-		--: is(steps, Steps)
-		--: is(of, Words)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ List(Fields) }, {}))
+	local function read_objects(operation_sequence, object_type, on_error, on_success)
+		--: is(operation_sequence, OperationSequence); is(object_type, ObjectType); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ List(Fields) }, {}))
 		--: returns()
-		ask(steps, { "list", of.list }, fail, function(read)
-			local all = {} --: is(all, List(Fields))
-			for _, one in ipairs(schema.items(read) or {}) do all[#all + 1] = schema.fields(one) end
-			next_(all)
+		read_json(operation_sequence, { "list", object_type.list_name }, on_error, function(value)
+			local objects = {} --: is(objects, List(Fields))
+			for _, item in ipairs(schema.items(value) or {}) do objects[#objects + 1] = schema.fields(item) end
+			on_success(objects)
 		end)
 	end
 
-	-- Of each channel, in their order.
-	local function volumes(fields)
-		--: is(fields, Fields)
-		--: returns(List(Number))
-		local by_name, all = schema.fields(fields.volume) or NONE, {}
-		--: is(all, List(Number))
-		for name in (schema.text(fields.channel_map) or ""):gmatch("[^,]+") do
-			local own = schema.fields(by_name[name])
-			all[#all + 1] = schema.number(own and own.value) or 0
+	-- Also returns the largest one.
+	local function read_channel_volumes(object)
+		--: is(object, Fields)
+		--: returns(List(Number), Number)
+		local volume_by_channel, channel_volumes, max_volume = schema.fields(object.volume) or NO_FIELDS, {}, 0
+		--: is(channel_volumes, List(Number))
+		for channel_name in (schema.text(object.channel_map) or ""):gmatch("[^,]+") do
+			local channel = schema.fields(volume_by_channel[channel_name])
+			local channel_volume = schema.number(channel and channel.value) or 0
+			channel_volumes[#channel_volumes + 1], max_volume = channel_volume, math.max(max_volume, channel_volume)
 		end
-		return all
+		return channel_volumes, max_volume
 	end
 
-	-- What a device and a stream have in common. number: which one it is for as long as it's there, and never another one.
-	local function levels_of(of, number)
-		--: is(of, Words)
-		--: is(number, Number)
-		--: returns(sound_devices.Levels)
-		local function look(steps, fail, next_)
-			--: is(steps, Steps)
-			--: is(fail, Function({ results.ErrorResult }, {}))
-			--: is(next_, Function({ Fields }, {}))
+	-- index: identifies the object. The server doesn't reuse it.
+	local function create_volume_control(object_type, index)
+		--: is(object_type, ObjectType); is(index, Number)
+		--: returns(sound_devices.VolumeControl)
+		local function read_object(operation_sequence, on_error, on_success)
+			--: is(operation_sequence, OperationSequence); is(on_error, Function({ results.ErrorResult }, {})); is(on_success, Function({ Fields }, {}))
 			--: returns()
-			list(steps, of, fail, function(all)
-				for _, one in ipairs(all) do if schema.number(one.index) == number then return next_(one) end end
-				fail(results.failed("it no longer exists"))
+			read_objects(operation_sequence, object_type, on_error, function(objects)
+				for _, object in ipairs(objects) do if schema.number(object.index) == index then return on_success(object) end end
+				on_error(results.failed("it no longer exists"))
 			end)
 		end
-		local own = { find_level = function(told)
-			--: is(told, results.ResultCallback(sound_devices.Level))
-			local steps = results.create_operation_sequence()
-			look(steps, told, function(fields)
-				local most = 0
-				for _, one in ipairs(volumes(fields)) do most = math.max(most, one) end
-				told({ discriminator = "done", value = { volume = most / FULL, is_muted = fields.mute == true } })
+		return { read_volume = function(callback)
+			--: is(callback, results.ResultCallback(sound_devices.VolumeState))
+			local operation_sequence = results.create_operation_sequence()
+			read_object(operation_sequence, callback, function(object)
+				local _, max_volume = read_channel_volumes(object)
+				local volume_state = { volume = max_volume / FULL_VOLUME, is_muted = object.mute == true } --: is(volume_state, sound_devices.VolumeState)
+				callback(results.success(volume_state))
 			end)
-			return steps.operation
-		end, change_volume = function(volume, told)
-			--: is(volume, Number)
-			--: is(told, results.ResultCallback(results.NoValue))
-			if not (volume >= 0) then return results.deliver_later(tools, told, results.failed("a volume can't be less than 0")) end
-			local steps = results.create_operation_sequence()
-			look(steps, told, function(fields)
-				local before, most = volumes(fields), 0
-				for _, one in ipairs(before) do most = math.max(most, one) end
-				local said = { "set-" .. of.one .. "-volume", tostring(number) }
-				for _, one in ipairs(before) do said[#said + 1] = ("%d"):format(math.floor(volume * FULL * (most > 0 and one / most or 1) + 0.5)) end
-				running.run(runner, steps, call(said), told, function() told(results.success_without_value) end)
+			return operation_sequence.operation
+		end, set_volume = function(volume, callback)
+			--: is(volume, Number); is(callback, results.ResultCallback(results.NoValue))
+			if not (volume >= 0) then return results.deliver_later(event_loop, callback, results.failed("a volume can't be less than 0")) end
+			local operation_sequence = results.create_operation_sequence()
+			read_object(operation_sequence, callback, function(object)
+				-- Keeps the balance between the channels.
+				local channel_volumes, max_volume = read_channel_volumes(object)
+				local arguments = { "set-" .. object_type.command_name .. "-volume", tostring(index) }
+				for _, channel_volume in ipairs(channel_volumes) do arguments[#arguments + 1] = ("%d"):format(math.floor(volume * FULL_VOLUME * (max_volume > 0 and channel_volume / max_volume or 1) + 0.5)) end
+				command_queue.run(runner, operation_sequence, create_command(arguments), callback, function() callback(results.success_without_value) end)
 			end)
-			return steps.operation
-		end, change_is_muted = function(whether, told)
-			--: is(whether, Boolean)
-			--: is(told, results.ResultCallback(results.NoValue))
-			return doing({ "set-" .. of.one .. "-mute", tostring(number), whether and "1" or "0" })(told)
+			return operation_sequence.operation
+		end, set_muted = function(is_muted, callback)
+			--: is(is_muted, Boolean); is(callback, results.ResultCallback(results.NoValue))
+			return run({ "set-" .. object_type.command_name .. "-mute", tostring(index), is_muted and "1" or "0" }, callback)
 		end }
-		--: is(own, sound_devices.Levels)
-		return own
 	end
 
 	local function is_monitor(source)
 		--: is(source, Fields)
 		--: returns(Boolean)
-		return (schema.fields(source.properties) or NONE)["device.class"] == "monitor" or (schema.text(source.name) or ""):find("%.monitor$") ~= nil
+		return (schema.fields(source.properties) or NO_FIELDS)["device.class"] == "monitor" or (schema.text(source.name) or ""):find("%.monitor$") ~= nil
 	end
 
-	-- Which number the Devices that were given out have, for move_to.
-	local numbers = weak_map() --: is(numbers, Map(sound_devices.SoundDevice, Number))
-	local function list_devices(of)
-		--: is(of, Words)
-		--: returns(Function({ results.ResultCallback(List(sound_devices.SoundDevice)) }, { results.Operation }))
-		return function(told)
-			--: is(told, results.ResultCallback(List(sound_devices.SoundDevice)))
-			local steps = results.create_operation_sequence()
-			ask(steps, { "info" }, told, function(info)
-				local server = schema.fields(info) or NONE
-				local usual = schema.text(server["default_" .. of.one .. "_name"])
-				list(steps, of, told, function(all)
-					local devices = {} --: is(devices, List(sound_devices.SoundDevice))
-					for _, one in ipairs(all) do
-						local name, number = schema.text(one.name), schema.number(one.index)
-						-- What an output plays can be recorded, too, but that is no microphone.
-						if name and number and not (of == INPUT and is_monitor(one)) then
-							local levels, plugs, active = levels_of(of, number), {}, schema.text(one.active_port)
-							--: is(plugs, List(sound_devices.Plug))
-							for _, port in ipairs(schema.items(one.ports) or {}) do
-								local fields = schema.fields(port) or NONE
-								local own, availability = schema.text(fields.name), schema.text(fields.availability)
-								if own then
-									local is_in = nil --: is(is_in, Optional(Boolean))
-									if availability == "available" then is_in = true elseif availability == NOT_PLUGGED then is_in = false end
-									plugs[#plugs + 1] = { name = schema.text(fields.description) or own, is_plugged_in = is_in, is_used = own == active, choose = doing({ "set-" .. of.one .. "-port", tostring(number), own }) }
-								end
-							end
-							local device = { name = schema.text(one.description) or name, is_usual = name == usual, plugs = plugs, levels = levels,
-								make_usual = doing({ "set-default-" .. of.one, name }) }
-							--: is(device, sound_devices.SoundDevice)
-							if of == OUTPUT then numbers[device] = number end
-							devices[#devices + 1] = device
-						end
-					end
-					told(results.success(devices))
-				end)
-			end)
-			return steps.operation
+	local function list_ports(object_type, index, device)
+		--: is(object_type, ObjectType); is(index, Number); is(device, Fields)
+		--: returns(List(sound_devices.DevicePort))
+		local ports, active_port_name = {}, schema.text(device.active_port) --: is(ports, List(sound_devices.DevicePort))
+		for _, item in ipairs(schema.items(device.ports) or {}) do
+			local port = schema.fields(item) or NO_FIELDS
+			local name, availability = schema.text(port.name), schema.text(port.availability)
+			if not name then continue end
+			local is_available = nil --: is(is_available, Optional(Boolean))
+			if availability == "available" then is_available = true elseif availability == "not available" then is_available = false end
+			ports[#ports + 1] = { name = schema.text(port.description) or name, is_available = is_available, is_active = name == active_port_name, activate = function(callback)
+				--: is(callback, results.ResultCallback(results.NoValue))
+				return run({ "set-" .. object_type.command_name .. "-port", tostring(index), name }, callback)
+			end }
 		end
+		return ports
 	end
 
-	local function list_recording(told)
-		--: is(told, results.ResultCallback(results.WithDataLosses(List(sound_devices.Recording))))
+	local sink_index_by_device = weak_map() --: is(sink_index_by_device, Map(sound_devices.SoundDevice, Number))
+	local function list_devices(object_type, callback)
+		--: is(object_type, ObjectType); is(callback, results.ResultCallback(List(sound_devices.SoundDevice)))
 		--: returns(results.Operation)
-		local steps = results.create_operation_sequence()
-		list(steps, INPUT, told, function(sources)
-			list(steps, RECORDING, told, function(all)
-				local recording = {} --: is(recording, List(sound_devices.Recording))
-				for _, one in ipairs(all) do
-					local number, properties, from = schema.number(one.index), schema.fields(one.properties) or NONE, nil
-					--: is(from, Optional(Fields))
-					for _, source in ipairs(sources) do if schema.number(source.index) == schema.number(one.source) then from = source end end
-					-- One that is corked gets nothing until its program goes on.
-					if number and one.corked ~= true then
-						local is_of_output = nil --: is(is_of_output, Optional(Boolean))
-						if from then is_of_output = is_monitor(from) end
-						recording[#recording + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), from_name = from and (schema.text(from.description) or schema.text(from.name)) or nil,
-							is_of_output = is_of_output, stop = end_recording and function(done)
-								--: is(done, results.ResultCallback(results.NoValue))
-								return end_recording(number, done)
-							end or nil }
-					end
+		local operation_sequence = results.create_operation_sequence()
+		read_json(operation_sequence, { "info" }, callback, function(info)
+			local default_name = schema.text((schema.fields(info) or NO_FIELDS)["default_" .. object_type.command_name .. "_name"])
+			read_objects(operation_sequence, object_type, callback, function(objects)
+				local devices = {} --: is(devices, List(sound_devices.SoundDevice))
+				for _, object in ipairs(objects) do
+					local name, index = schema.text(object.name), schema.number(object.index)
+					-- Monitors are sources, too, but not input devices.
+					if not name or not index or object_type == SOURCE and is_monitor(object) then continue end
+					local device = { name = schema.text(object.description) or name, is_default = name == default_name, ports = list_ports(object_type, index, object), volume_control = create_volume_control(object_type, index), make_default = function(default_callback)
+						--: is(default_callback, results.ResultCallback(results.NoValue))
+						return run({ "set-default-" .. object_type.command_name, name }, default_callback)
+					end } --: is(device, sound_devices.SoundDevice)
+					if object_type == SINK then sink_index_by_device[device] = index end
+					devices[#devices + 1] = device
 				end
-				told(results.success_with_data_losses(recording, { sound_devices.PAST_THE_SERVER }))
+				callback(results.success(devices))
 			end)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 
-	return { list_recording = list_recording, list_outputs = list_devices(OUTPUT), list_inputs = list_devices(INPUT), list_playing = function(told)
-		--: is(told, results.ResultCallback(List(sound_devices.Playing)))
-		local steps = results.create_operation_sequence()
-		list(steps, STREAM, told, function(all)
-			local playing = {} --: is(playing, List(sound_devices.Playing))
-			for _, one in ipairs(all) do
-				local number, properties = schema.number(one.index), schema.fields(one.properties) or NONE
-				if number then
-					local levels = levels_of(STREAM, number)
-					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), levels = levels, move_to = function(device, done)
-							local to = numbers[device]
-							if not to then return results.deliver_later(tools, done, results.failed("this isn't an output of the same server")) end
-							return doing({ "move-sink-input", tostring(number), tostring(to) })(done)
-						end }
+	local function list_capture_streams(callback)
+		--: is(callback, results.ResultCallback(results.WithDataLosses(List(sound_devices.ProgramCaptureStream))))
+		--: returns(results.Operation)
+		local operation_sequence = results.create_operation_sequence()
+		read_objects(operation_sequence, SOURCE, callback, function(sources)
+			local source_by_index = {} --: is(source_by_index, Map(Number, Fields))
+			for _, source in ipairs(sources) do source_by_index[schema.number(source.index) or -1] = source end
+			read_objects(operation_sequence, SOURCE_OUTPUT, callback, function(source_outputs)
+				local streams = {} --: is(streams, List(sound_devices.ProgramCaptureStream))
+				for _, source_output in ipairs(source_outputs) do
+					local index, properties = schema.number(source_output.index), schema.fields(source_output.properties) or NO_FIELDS
+					-- A corked stream gets no samples until its program resumes it.
+					if not index or source_output.corked == true then continue end
+					local source, is_monitor_source = source_by_index[schema.number(source_output.source) or -1], nil --: is(is_monitor_source, Optional(Boolean))
+					if source then is_monitor_source = is_monitor(source) end
+					streams[#streams + 1] = { program_name = schema.text(properties["application.name"]), stream_description = schema.text(properties["media.name"]), device_name = source and (schema.text(source.description) or schema.text(source.name)) or nil,
+						is_monitor = is_monitor_source, stop = kill_source_output and function(stop_callback)
+							--: is(stop_callback, results.ResultCallback(results.NoValue))
+							return kill_source_output(index, stop_callback)
+						end or nil }
 				end
-			end
-			told(results.success(playing))
+				callback(results.success_with_data_losses(streams, { sound_devices.STREAMS_WITHOUT_SERVER_LOSS }))
+			end)
 		end)
-		return steps.operation
-	end, follow = following.changes(runner, call({ "subscribe" }), function(output) return output:find("\n", 1, true) ~= nil end, call({ "info" })) }
+		return operation_sequence.operation
+	end
+
+	local function list_playback_streams(callback)
+		--: is(callback, results.ResultCallback(List(sound_devices.ProgramPlaybackStream)))
+		--: returns(results.Operation)
+		local operation_sequence = results.create_operation_sequence()
+		read_objects(operation_sequence, SINK_INPUT, callback, function(sink_inputs)
+			local streams = {} --: is(streams, List(sound_devices.ProgramPlaybackStream))
+			for _, sink_input in ipairs(sink_inputs) do
+				local index, properties = schema.number(sink_input.index), schema.fields(sink_input.properties) or NO_FIELDS
+				if not index then continue end
+				streams[#streams + 1] = { program_name = schema.text(properties["application.name"]), stream_description = schema.text(properties["media.name"]), volume_control = create_volume_control(SINK_INPUT, index), move_to = function(device, move_callback)
+					--: is(device, sound_devices.SoundDevice); is(move_callback, results.ResultCallback(results.NoValue))
+					local sink_index = sink_index_by_device[device]
+					if not sink_index then return results.deliver_later(event_loop, move_callback, results.failed("this isn't an output of the same server")) end
+					return run({ "move-sink-input", tostring(index), tostring(sink_index) }, move_callback)
+				end }
+			end
+			callback(results.success(streams))
+		end)
+		return operation_sequence.operation
+	end
+
+	return { list_output_devices = function(callback) return list_devices(SINK, callback) end, list_input_devices = function(callback) return list_devices(SOURCE, callback) end,
+		list_playback_streams = list_playback_streams, list_capture_streams = list_capture_streams,
+		-- `pactl subscribe` writes nothing until something changes. Each `pactl info` is a new client, which it reports.
+		subscribe_to_changes = sound_server_commands.create_change_monitor({ runner = runner, monitor_command = create_command({ "subscribe" }), has_monitor_started = function(output) return output:find("\n", 1, true) ~= nil end, probe_command = create_command({ "info" }) }, DEVICES_CHANGED) }
 end

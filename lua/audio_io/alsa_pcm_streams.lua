@@ -1,242 +1,362 @@
--- SoundLines by ALSA's library, for whatever it can open: what audio_io/alsa_card_streams.lua, jack_alsa_plugin_streams.lua and pipewire_alsa_plugin_streams.lua have in common. For a server, its plugin does what has a deadline, in C.
+-- Playback and capture devices for everything that ALSA's library can open. audio_io.alsa_card_streams, audio_io.jack_alsa_plugin_streams and audio_io.pipewire_alsa_plugin_streams are built on it. For a sound server, ALSA's plugin
+-- does the realtime work, in C.
 --
---   alsa_streams(options) -> a SoundLines. options:
---     alsa: a audio_io.alsa_library.Alsa, whose process has nothing else to do. name: for people. is_recording, tools, memory
---     find_stream(channels) -> { name, definition, ports }: library_process/alsa.lua's "open" has what they are; or nil and why there is none with so many channels
---     is_server: others can use it, too, it decides about the delay, and what can't be opened can be there later. Its process ends with the last line, as what it knows of a server that has ended is worth nothing
---
---     recordings: a audio_io.app_recordings.Recordings that hears of the lines while they record, or nil
---
--- After a missed deadline, playing goes on where the device is by then.
-local alsa_library = require("audio_io.alsa_process")
+-- After an underrun, playback continues at the device's current position.
+local alsa_process = require("audio_io.alsa_process")
+local app_recordings = require("audio_io.app_recordings")
 local memories = require("bind.memory")
-local own_recordings = require("audio_io.app_recordings")
+local pcm_stream = require("audio_io.pcm_stream")
+local protocol = require("library_process.protocol")
 local results = require("results")
-local sound_lines = require("audio_io.pcm_stream")
-local values = require("library_process.protocol")
 
 local max, min = math.max, math.min
-local number_in = alsa_library.number_in
+local get_number_field = alsa_process.get_number_field
 
 --: local Floats = memories.Floats
---: Stream = { name = String, definition = String, ports = String }
+--: local Value = protocol.Value
 
--- How long a server has to open a line. One that is stuck could need for ever.
-local OPEN_MS = 5000
---: Options = { alsa = alsa_library.Alsa, name = String, find_stream = Function({ Number }, { Optional(Stream), Optional(String) }), is_server = Boolean, is_recording = Boolean, tools = results.EventLoop, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
--- begun: whether it was told that it hears from now on
---: Hearing = { follower = results.EventListener(sound_lines.SoundLineEvent), is_begun = Boolean }
--- sent: samples given to the process since the beginning. room: what it still takes. delay: how many weren't heard yet, or how old the last one was, at at_ms
---: State = { hearing = List(Hearing), is_over = Boolean, why = String, sent = Number, room = Number, delay = Number, at_ms = Number, is_recording_now = Boolean, knows_delay = Boolean, not_listed = Function({}, {}) }
+-- pcm_name, definition, jack_ports: the arguments `name`, `definition` and `ports` of "open" in library_process/alsa.lua.
+--: AlsaPcm = { pcm_name = String, definition = String, jack_ports = String }
+-- process: not used for anything else.
+-- name: for display.
+-- find_pcm(channels): returns nil and an error message if there is none with this number of channels.
+-- is_sound_server: other programs can use the device at the same time, the server chooses the delay, and a stream that can't be opened now may be available later. The process then ends with its last stream, because what it knows about a
+--   server is useless once that has ended.
+--: PlaybackDeviceOptions = { process = alsa_process.AlsaProcess, name = String, find_pcm = Function({ Number }, { Optional(AlsaPcm), Optional(String) }), is_sound_server = Boolean, event_loop = results.EventLoop, memory = memories.Memory }
+-- recordings: lists the streams while they capture. nil if the sound server lists them.
+--: CaptureDeviceOptions = { process = alsa_process.AlsaProcess, name = String, find_pcm = Function({ Number }, { Optional(AlsaPcm), Optional(String) }), is_sound_server = Boolean, event_loop = results.EventLoop, memory = memories.Memory, recordings = Optional(app_recordings.AppRecordings) }
+--: extends(CaptureDeviceOptions, PlaybackDeviceOptions)
 
-local function number_of(value)
-	--: is(value, Optional(values.Value))
+-- id, samples_per_second, subdevice_count, process_id: 0 until the stream is open.
+-- end_reason: nil if the stream is open or was closed by its owner.
+-- delay_samples: as measured at measured_at_ms.
+--: AlsaStream = { id = Number, samples_per_second = Number, subdevice_count = Number, process_id = Number, is_ended = Boolean, end_reason = Optional(String), delay_samples = Number, measured_at_ms = Number, is_delay_complete = Boolean, callback_reference = protocol.CallbackReference, on_interrupted = Function({ String }, {}) }
+-- open(stream, options, callback): fills in the fields that are 0 before.
+--: StreamOpener = { create_stream = Function({ Function({ List(Value) }, {}), Function({ String }, {}) }, { AlsaStream }), open = Function({ AlsaStream, pcm_stream.PcmStreamOptions, results.ResultCallback(results.NoValue) }, { results.Operation }), interrupt = Function({ AlsaStream, String }, {}), close = Function({ AlsaStream }, {}) }
+--: function StreamSubscription(T) return { listener = results.EventListener(T), is_canceled = Boolean } end
+
+local M = {}
+
+-- A sound server that hangs would otherwise block forever.
+local SERVER_OPEN_TIMEOUT_MS = 5000
+local BYTES_PER_SAMPLE = 4
+
+local function number_from_value(value)
+	--: is(value, Optional(Value))
 	--: returns(Number)
 	return type(value) == "number" and value or 0
 end
 
--- What a line is that was opened: `about` is what library_process/alsa.lua's "open" gives.
-local function line_of(options, state, hearer, about, channels, forget, end_it)
-	--: is(options, Options)
-	--: is(state, State)
-	--: is(hearer, values.CallbackReference)
-	--: is(about, values.Fields)
-	--: is(channels, Number)
-	--: is(forget, Function({}, {}))
-	--: is(end_it, Function({}, {}))
-	--: returns(sound_lines.Line)
-	local alsa, tools = options.alsa, options.tools
-	local number, rate = number_in(about, "number"), number_in(about, "rate")
-	local function nobody_asks() end --: is(nobody_asks, results.ResultCallback(List(values.Value)))
+local function ignore_result() end --: is(ignore_result, results.ResultCallback(List(Value)))
 
-	local function find_delay()
-		--: returns(Number)
-		local since = (tools.now_ms() - state.at_ms) * rate / 1000
-		if options.is_recording then return state.is_recording_now and state.delay + max(since, 0) or 0 end
-		return max(state.delay - max(since, 0), 0)
-	end
-
-	local write = nil --: is(write, Optional(Function({ Floats, Number }, { Number })))
-	if not options.is_recording then
-		write = function(samples, count)
-			--: is(samples, Floats); is(count, Number)
-			--: returns(Number)
-			local taken = state.is_over and 0 or max(min(count, state.room), 0)
-			if taken == 0 then return 0 end
-			state.delay, state.at_ms = find_delay() + taken, tools.now_ms()
-			state.sent, state.room = state.sent + taken, state.room - taken
-			alsa.ask("write", { number, samples:subarray(0, taken * channels):bytes():text(0, taken * channels * 4) }, true, nobody_asks)
-			return taken
-		end
-	end
-	local rest = nil --: is(rest, Optional(Function({}, {})))
-	if not options.is_recording then
-		rest = function() if not state.is_over then alsa.ask("be_silent", { number }, true, nobody_asks) end end
-	end
-	local function choose_delay(ms, told)
-		--: is(ms, Number); is(told, results.ResultCallback(results.NoValue))
-		--: returns(results.Operation)
-		if not (ms > 0) then return results.deliver_later(tools, told, results.failed("a delay is more than 0 ms")) end
-		return alsa.ask("set_delay", { number, ms }, true, function(result)
-			if result.discriminator == "done" then told(results.success_without_value) else told(result) end
-		end)
-	end
-	local function follow(follower)
-		--: is(follower, results.EventListener(sound_lines.SoundLineEvent))
-		--: returns(results.Operation)
-		local own = { follower = follower, is_begun = false } --: is(own, Hearing)
-		local is_stopped = false
-		local function begin()
-			if is_stopped or own.is_begun then return end
-			if state.is_over then return follower.on_interrupted(state.why) end
-			own.is_begun = true
-			state.hearing[#state.hearing + 1] = own
-			follower.on_started({ can_have_missed_events = false })
-			if state.room > 0 and not options.is_recording and not is_stopped then follower.on_event({ discriminator = "room", samples = state.room }) end
-		end
-		local function stop()
-			if is_stopped then return end
-			is_stopped = true
-			for i, one in ipairs(state.hearing) do if one == own then table.remove(state.hearing, i) break end end
-			if options.is_recording and #state.hearing == 0 and not state.is_over then
-				state.is_recording_now = false
-				state.not_listed()
-				alsa.ask("rest", { number }, true, nobody_asks)
-			end
-		end
-		if options.is_recording and not state.is_over then
-			alsa.ask("begin", { number }, true, function(result)
-				if result.discriminator == "done" then
-					if not is_stopped and not state.is_recording_now then
-						state.is_recording_now, state.delay, state.at_ms = true, 0, tools.now_ms()
-						local recordings = options.recordings
-						if recordings then
-							state.not_listed = recordings.begun({ process = number_in(about, "process"), place = options.name, end_it = function()
-								end_it()
-								alsa.ask("close", { number }, true, nobody_asks)
-							end })
-						end
-					end
-					return begin()
-				end
-				if not is_stopped then follower.on_interrupted(results.error_message_from_result(result)) end
-			end)
-		else tools.schedule(begin, tools.now_ms()) end
-		return { cancel = stop }
-	end
-	local function close()
-		if state.is_over then return end
-		state.is_over, state.why, state.hearing = true, "it was closed", {}
-		state.not_listed()
-		alsa.forget(hearer)
-		alsa.ask("close", { number }, true, nobody_asks)
-		forget()
-	end
-	return { samples_per_second = rate, channels = channels, has_exclusive_access = not options.is_server and number_in(about, "subdevices") <= 1, follow = follow, write = write, mark_samples_complete = rest, find_delay_samples = find_delay, knows_delay = function() return state.knows_delay end, choose_delay = not options.is_server and choose_delay or nil, close = close }
+local function publish(subscriptions, event)
+	--: is(subscriptions, List(StreamSubscription(T))); is(event, T)
+	--: returns()
+	for _, subscription in ipairs({ unpack(subscriptions) }) do if not subscription.is_canceled then subscription.listener.on_event(event) end end
+end
+local function interrupt_all(subscriptions, reason)
+	--: is(subscriptions, List(StreamSubscription(T))); is(reason, String)
+	--: returns()
+	for _, subscription in ipairs({ unpack(subscriptions) }) do if not subscription.is_canceled then subscription.listener.on_interrupted(reason) end end
+end
+local function cancel_subscription(subscriptions, subscription)
+	--: is(subscriptions, List(StreamSubscription(T))); is(subscription, StreamSubscription(T))
+	--: returns()
+	subscription.is_canceled = true
+	for index, other in ipairs(subscriptions) do if other == subscription then table.remove(subscriptions, index) break end end
 end
 
-return function(options)
-	--: is(options, Options)
-	local alsa, tools = options.alsa, options.tools
-	-- opening: how many are on their way
-	local open, opening = {}, 0 --: is(open, Map(State, Boolean))
-	local function end_process() if opening == 0 and not next(open) then alsa.close() end end
+-- Handles what playback and capture have in common: opening streams, and ending them together with their process.
+local function create_stream_opener(options, is_capture)
+	--: is(options, PlaybackDeviceOptions); is(is_capture, Boolean)
+	--: returns(StreamOpener)
+	local process, event_loop = options.process, options.event_loop
+	local open_streams, pending_open_count = {}, 0 --: is(open_streams, Map(AlsaStream, Boolean))
+	local function close_unused_process() if pending_open_count == 0 and not next(open_streams) then process.close() end end
+	local function schedule_closing_unused_process() if options.is_sound_server then event_loop.schedule(close_unused_process, event_loop.now_ms()) end end
 
-	local function tell(state, happening)
-		--: is(state, State); is(happening, sound_lines.SoundLineEvent)
+	local function end_stream(stream, end_reason)
+		--: is(stream, AlsaStream); is(end_reason, Optional(String))
 		--: returns()
-		local all = {} --: is(all, List(Hearing))
-		for i, one in ipairs(state.hearing) do all[i] = one end
-		for _, one in ipairs(all) do one.follower.on_event(happening) end
+		stream.is_ended, stream.end_reason = true, end_reason
+		open_streams[stream] = nil
+		process.release_callback_reference(stream.callback_reference)
+		if not next(open_streams) then schedule_closing_unused_process() end
 	end
-	local function forget(state)
-		--: is(state, State)
+	local function interrupt(stream, reason)
+		--: is(stream, AlsaStream); is(reason, String)
 		--: returns()
-		open[state] = nil
-		if options.is_server and not next(open) then tools.schedule(end_process, tools.now_ms()) end
+		if stream.is_ended then return end
+		end_stream(stream, reason)
+		stream.on_interrupted(reason)
 	end
-	local function finish(state, why)
-		--: is(state, State); is(why, String)
+	local function close(stream)
+		--: is(stream, AlsaStream)
 		--: returns()
-		if state.is_over then return end
-		local all = state.hearing
-		state.is_over, state.why, state.hearing = true, why, {}
-		state.not_listed()
-		forget(state)
-		for _, one in ipairs(all) do one.follower.on_interrupted(why) end
+		if stream.is_ended then return end
+		end_stream(stream, nil)
+		process.change("close", { stream.id }, ignore_result)
 	end
-	alsa.on_gone(function(why)
-		local all = {} --: is(all, List(State))
-		for state in pairs(open) do all[#all + 1] = state end
-		for _, state in ipairs(all) do finish(state, why) end
+	process.subscribe_to_exit(function(reason)
+		local streams = {} --: is(streams, List(AlsaStream))
+		for stream in pairs(open_streams) do streams[#streams + 1] = stream end
+		for _, stream in ipairs(streams) do interrupt(stream, reason) end
 	end)
 
-	local function open_line(wanted, told)
-		--: is(wanted, sound_lines.SoundLineOptions); is(told, results.ResultCallback(sound_lines.Line))
-		--: returns(results.Operation)
-		local channels = wanted.channels
-		if channels ~= 1 and channels ~= 2 and channels ~= 6 and channels ~= 8 then return results.deliver_later(tools, told, results.failed("a line has 1, 2, 6 or 8 channels, not " .. channels)) end
-		if not (wanted.delay_ms > 0) then return results.deliver_later(tools, told, results.failed("a delay is more than 0 ms")) end
-		local stream, no_stream = options.find_stream(channels)
-		if not stream then return results.deliver_later(tools, told, results.failed(no_stream or "there is no such stream")) end
-		local state = { hearing = {}, is_over = false, why = "", sent = 0, room = 0, delay = 0, at_ms = tools.now_ms(), is_recording_now = false, knows_delay = false, not_listed = function() end } --: is(state, State)
-		local floats, is_stopped = nil, false
-		--: is(floats, Optional(Floats))
-		local hearer = alsa.hearer(function(list)
-			local word = list[1]
-			if state.is_over then return end
-			if word == "room" then
-				-- What was sent since then is on its way there.
-				local under_way = state.sent - number_of(list[5])
-				state.room, state.delay, state.at_ms = number_of(list[2]) - under_way, number_of(list[3]) + under_way, number_of(list[4])
-				state.knows_delay = list[6] == true
-				if state.room > 0 then tell(state, { discriminator = "room", samples = state.room }) end
-			elseif word == "samples" then
-				local bytes, count = list[2], number_of(list[3])
-				if type(bytes) ~= "string" or #bytes ~= count * channels * 4 then return end
-				local room = floats
-				if not room or room:size() < count * channels then
-					room = options.memory.Floats(count * channels)
-					floats = room
-				end
-				room:bytes():write_string(0, bytes)
-				state.delay, state.at_ms, state.knows_delay = number_of(list[4]), number_of(list[5]), list[6] == true
-				tell(state, { discriminator = "samples", samples = room, count = count })
-			elseif word == "missed" then
-				local lost = list[2]
-				tell(state, { discriminator = "missed", lost_samples = type(lost) == "number" and lost or nil })
-			elseif word == "over" then finish(state, tostring(list[2])) end
+	local function create_stream(on_message, on_interrupted)
+		--: is(on_message, Function({ List(Value) }, {})); is(on_interrupted, Function({ String }, {}))
+		--: returns(AlsaStream)
+		local stream = nil --: is(stream, Optional(AlsaStream))
+		local callback_reference = process.create_callback_reference(function(message)
+			if not stream or stream.is_ended then return end
+			if message[1] == "over" then interrupt(stream, tostring(message[2])) else on_message(message) end
 		end)
-		opening = opening + 1
-		local is_answered, is_too_late = false, false
-		local function give_up()
-			if is_answered then return end
-			-- Its process waits, too, with all that it has.
-			is_too_late = true
-			alsa.close()
-		end
-		if options.is_server then tools.schedule(give_up, tools.now_ms() + OPEN_MS) end
-		alsa.ask("open", { stream.name, stream.definition, options.is_recording, channels, wanted.delay_ms, hearer, stream.ports }, true, function(result)
-			opening, is_answered = opening - 1, true
-			tools.schedule(give_up, nil)
-			if result.discriminator ~= "done" then
-				if options.is_server then tools.schedule(end_process, tools.now_ms()) end
-				alsa.forget(hearer)
-				if is_stopped then return told({ discriminator = "stopped" }) end
-				if is_too_late then return told({ discriminator = "not now", error_message = "the sound server doesn't answer" }) end
-				if options.is_server and result.discriminator == "failed" then return told({ discriminator = "not now", error_message = result.error_message }) end
-				return told(result)
-			end
-			open[state] = true
-			local line = line_of(options, state, hearer, alsa_library.fields_of(result.value[1]), channels, function() forget(state) end, function() finish(state, "the recording was ended") end)
-			if is_stopped then
-				line.close()
-				return told({ discriminator = "stopped" })
-			end
-			told(results.success(line))
-		end)
-		return { cancel = function() is_stopped = true end }
+		local created_stream = { id = 0, samples_per_second = 0, subdevice_count = 0, process_id = 0, is_ended = false, end_reason = nil, delay_samples = 0, measured_at_ms = event_loop.now_ms(), is_delay_complete = false, callback_reference = callback_reference, on_interrupted = on_interrupted } --: is(created_stream, AlsaStream)
+		stream = created_stream
+		return created_stream
 	end
-	local lines = { name = options.name, open = open_line } --: is(lines, sound_lines.SoundLines)
-	return lines
+
+	local function open(stream, stream_options, callback)
+		--: is(stream, AlsaStream); is(stream_options, pcm_stream.PcmStreamOptions); is(callback, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local function fail(error_message)
+			--: is(error_message, String)
+			--: returns(results.Operation)
+			process.release_callback_reference(stream.callback_reference)
+			return results.deliver_later(event_loop, callback, results.failed(error_message))
+		end
+		local channels = stream_options.channels
+		if channels ~= 1 and channels ~= 2 and channels ~= 6 and channels ~= 8 then return fail("a stream has 1, 2, 6 or 8 channels, not " .. channels) end
+		if not (stream_options.max_delay_ms > 0) then return fail("a delay is more than 0 ms") end
+		local pcm, error_message = options.find_pcm(channels)
+		if not pcm then return fail(error_message or "there is no such device") end
+
+		pending_open_count = pending_open_count + 1
+		local is_answered, is_timed_out, is_canceled = false, false, false
+		local function on_timeout()
+			if is_answered then return end
+			-- The process itself is blocked, with all its streams.
+			is_timed_out = true
+			process.close()
+		end
+		if options.is_sound_server then event_loop.schedule(on_timeout, event_loop.now_ms() + SERVER_OPEN_TIMEOUT_MS) end
+		process.change("open", { pcm.pcm_name, pcm.definition, is_capture, channels, stream_options.max_delay_ms, stream.callback_reference, pcm.jack_ports }, function(result)
+			pending_open_count, is_answered = pending_open_count - 1, true
+			event_loop.schedule(on_timeout, nil)
+			if result.discriminator ~= "done" then
+				schedule_closing_unused_process()
+				process.release_callback_reference(stream.callback_reference)
+				if is_canceled then return callback({ discriminator = "stopped" }) end
+				if is_timed_out then return callback({ discriminator = "not now", error_message = "the sound server doesn't answer" }) end
+				if options.is_sound_server and result.discriminator == "failed" then return callback({ discriminator = "not now", error_message = result.error_message }) end
+				return callback(result)
+			end
+			local properties = alsa_process.fields_from_value(result.value[1])
+			stream.id, stream.samples_per_second = get_number_field(properties, "number"), get_number_field(properties, "rate")
+			stream.subdevice_count, stream.process_id = get_number_field(properties, "subdevices"), get_number_field(properties, "process")
+			if stream.is_ended then schedule_closing_unused_process() else open_streams[stream] = true end
+			if is_canceled then
+				close(stream)
+				return callback({ discriminator = "stopped" })
+			end
+			callback(results.success_without_value)
+		end)
+		return { cancel = function() is_canceled = true end }
+	end
+	return { create_stream = create_stream, open = open, interrupt = interrupt, close = close }
 end
+
+-- Returns nil for sound servers, which choose the delay themselves.
+local function create_set_delay(options, stream)
+	--: is(options, PlaybackDeviceOptions); is(stream, AlsaStream)
+	--: returns(Optional(Function({ Number, results.ResultCallback(results.NoValue) }, { results.Operation })))
+	if options.is_sound_server then return nil end
+	return function(delay_ms, callback)
+		--: is(delay_ms, Number); is(callback, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		if not (delay_ms > 0) then return results.deliver_later(options.event_loop, callback, results.failed("a delay is more than 0 ms")) end
+		return options.process.change("set_delay", { stream.id, delay_ms }, function(result)
+			if result.discriminator == "done" then callback(results.success_without_value) else callback(result) end
+		end)
+	end
+end
+
+function M.create_playback_device(options)
+	--: is(options, PlaybackDeviceOptions)
+	--: returns(pcm_stream.PlaybackDevice)
+	local process, event_loop = options.process, options.event_loop
+	local opener = create_stream_opener(options, false)
+
+	local function open_stream(stream_options, callback)
+		--: is(stream_options, pcm_stream.PcmStreamOptions); is(callback, results.ResultCallback(pcm_stream.PlaybackStream))
+		--: returns(results.Operation)
+		local channels = stream_options.channels
+		local subscriptions = {} --: is(subscriptions, List(StreamSubscription(pcm_stream.PlaybackEvent)))
+		-- sent_samples: since the stream was opened. writable_samples: what the process still accepts.
+		local sent_samples, writable_samples = 0, 0
+		local stream = nil --: is(stream, Optional(AlsaStream))
+		local opened_stream = opener.create_stream(function(message)
+			local stream = stream
+			if not stream then return end
+			local message_type = message[1]
+			if message_type == "room" then
+				-- What was sent since the process measured is still on its way to it.
+				local in_transit_samples = sent_samples - number_from_value(message[5])
+				writable_samples = number_from_value(message[2]) - in_transit_samples
+				stream.delay_samples, stream.measured_at_ms, stream.is_delay_complete = number_from_value(message[3]) + in_transit_samples, number_from_value(message[4]), message[6] == true
+				if writable_samples > 0 then publish(subscriptions, { discriminator = "writable", writable_samples = writable_samples }) end
+			elseif message_type == "missed" then
+				local lost_samples = message[2]
+				publish(subscriptions, { discriminator = "underrun", lost_samples = type(lost_samples) == "number" and lost_samples or nil })
+			end
+		end, function(reason) interrupt_all(subscriptions, reason) end)
+		stream = opened_stream
+
+		local function get_delay_samples()
+			--: returns(Number)
+			local played_samples = (event_loop.now_ms() - opened_stream.measured_at_ms) * opened_stream.samples_per_second / 1000
+			return max(opened_stream.delay_samples - max(played_samples, 0), 0)
+		end
+		local function write(samples, sample_count)
+			--: is(samples, Floats); is(sample_count, Number)
+			--: returns(Number)
+			local accepted_samples = opened_stream.is_ended and 0 or max(min(sample_count, writable_samples), 0)
+			if accepted_samples == 0 then return 0 end
+			opened_stream.delay_samples, opened_stream.measured_at_ms = get_delay_samples() + accepted_samples, event_loop.now_ms()
+			sent_samples, writable_samples = sent_samples + accepted_samples, writable_samples - accepted_samples
+			process.change("write", { opened_stream.id, samples:subarray(0, accepted_samples * channels):bytes():text(0, accepted_samples * channels * BYTES_PER_SAMPLE) }, ignore_result)
+			return accepted_samples
+		end
+		local function mark_samples_complete() if not opened_stream.is_ended then process.change("be_silent", { opened_stream.id }, ignore_result) end end
+		local function subscribe(listener)
+			--: is(listener, results.EventListener(pcm_stream.PlaybackEvent))
+			--: returns(results.Operation)
+			local subscription = { listener = listener, is_canceled = false } --: is(subscription, StreamSubscription(pcm_stream.PlaybackEvent))
+			event_loop.schedule(function()
+				if subscription.is_canceled then return end
+				local end_reason = opened_stream.end_reason
+				if end_reason then return listener.on_interrupted(end_reason) end
+				if opened_stream.is_ended then return end
+				subscriptions[#subscriptions + 1] = subscription
+				listener.on_started({ can_have_missed_events = false })
+				if writable_samples > 0 and not subscription.is_canceled then listener.on_event({ discriminator = "writable", writable_samples = writable_samples }) end
+			end, event_loop.now_ms())
+			return { cancel = function() cancel_subscription(subscriptions, subscription) end }
+		end
+		return opener.open(opened_stream, stream_options, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local playback_stream = { samples_per_second = opened_stream.samples_per_second, channels = channels, has_exclusive_access = not options.is_sound_server and opened_stream.subdevice_count <= 1, subscribe = subscribe, write = write, mark_samples_complete = mark_samples_complete, get_delay_samples = get_delay_samples,
+				is_delay_complete = function() return opened_stream.is_delay_complete end, set_delay = create_set_delay(options, opened_stream), close = function()
+					subscriptions = {}
+					opener.close(opened_stream)
+				end } --: is(playback_stream, pcm_stream.PlaybackStream)
+			callback(results.success(playback_stream))
+		end)
+	end
+	return { name = options.name, open_stream = open_stream }
+end
+
+function M.create_capture_device(options)
+	--: is(options, CaptureDeviceOptions)
+	--: returns(pcm_stream.CaptureDevice)
+	local process, event_loop = options.process, options.event_loop
+	local opener = create_stream_opener(options, true)
+
+	local function open_stream(stream_options, callback)
+		--: is(stream_options, pcm_stream.PcmStreamOptions); is(callback, results.ResultCallback(pcm_stream.CaptureStream))
+		--: returns(results.Operation)
+		local channels = stream_options.channels
+		local subscriptions = {} --: is(subscriptions, List(StreamSubscription(pcm_stream.CaptureEvent)))
+		local buffer, is_capturing = nil, false --: is(buffer, Optional(Floats))
+		local remove_recording = nil --: is(remove_recording, Optional(Function({}, {})))
+		local stream = nil --: is(stream, Optional(AlsaStream))
+		local function on_capture_stopped()
+			is_capturing = false
+			local remove = remove_recording
+			remove_recording = nil
+			if remove then remove() end
+		end
+		local opened_stream = opener.create_stream(function(message)
+			local stream = stream
+			if not stream then return end
+			local message_type = message[1]
+			if message_type == "samples" then
+				local bytes, sample_count = message[2], number_from_value(message[3])
+				if type(bytes) ~= "string" or #bytes ~= sample_count * channels * BYTES_PER_SAMPLE then return end
+				local samples = buffer
+				if not samples or samples:size() < sample_count * channels then
+					samples = options.memory.Floats(sample_count * channels)
+					buffer = samples
+				end
+				samples:bytes():write_string(0, bytes)
+				stream.delay_samples, stream.measured_at_ms, stream.is_delay_complete = number_from_value(message[4]), number_from_value(message[5]), message[6] == true
+				publish(subscriptions, { discriminator = "samples", samples = samples, sample_count = sample_count })
+			elseif message_type == "missed" then
+				local lost_samples = message[2]
+				publish(subscriptions, { discriminator = "overrun", lost_samples = type(lost_samples) == "number" and lost_samples or nil })
+			end
+		end, function(reason)
+			on_capture_stopped()
+			interrupt_all(subscriptions, reason)
+		end)
+		stream = opened_stream
+
+		local function get_delay_samples()
+			--: returns(Number)
+			if not is_capturing then return 0 end
+			return opened_stream.delay_samples + max((event_loop.now_ms() - opened_stream.measured_at_ms) * opened_stream.samples_per_second / 1000, 0)
+		end
+		local function on_capture_started()
+			if is_capturing then return end
+			is_capturing, opened_stream.delay_samples, opened_stream.measured_at_ms = true, 0, event_loop.now_ms()
+			local recordings = options.recordings
+			if not recordings then return end
+			remove_recording = recordings.add({ process_id = opened_stream.process_id, device_name = options.name, stop = function()
+				if opened_stream.is_ended then return end
+				opener.interrupt(opened_stream, "the recording was ended")
+				process.change("close", { opened_stream.id }, ignore_result)
+			end })
+		end
+		local function subscribe(listener)
+			--: is(listener, results.EventListener(pcm_stream.CaptureEvent))
+			--: returns(results.Operation)
+			local subscription = { listener = listener, is_canceled = false } --: is(subscription, StreamSubscription(pcm_stream.CaptureEvent))
+			local function start()
+				if subscription.is_canceled then return end
+				local end_reason = opened_stream.end_reason
+				if end_reason then return listener.on_interrupted(end_reason) end
+				if opened_stream.is_ended then return end
+				subscriptions[#subscriptions + 1] = subscription
+				on_capture_started()
+				listener.on_started({ can_have_missed_events = false })
+			end
+			if opened_stream.is_ended then event_loop.schedule(start, event_loop.now_ms())
+			else
+				process.change("begin", { opened_stream.id }, function(result)
+					if result.discriminator == "done" then return start() end
+					if not subscription.is_canceled then listener.on_interrupted(results.error_message_from_result(result)) end
+				end)
+			end
+			return { cancel = function()
+				if subscription.is_canceled then return end
+				cancel_subscription(subscriptions, subscription)
+				if #subscriptions > 0 or opened_stream.is_ended then return end
+				on_capture_stopped()
+				process.change("rest", { opened_stream.id }, ignore_result)
+			end }
+		end
+		return opener.open(opened_stream, stream_options, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			local capture_stream = { samples_per_second = opened_stream.samples_per_second, channels = channels, has_exclusive_access = not options.is_sound_server and opened_stream.subdevice_count <= 1, subscribe = subscribe, get_delay_samples = get_delay_samples,
+				is_delay_complete = function() return opened_stream.is_delay_complete end, set_delay = create_set_delay(options, opened_stream), close = function()
+					subscriptions = {}
+					on_capture_stopped()
+					opener.close(opened_stream)
+				end } --: is(capture_stream, pcm_stream.CaptureStream)
+			callback(results.success(capture_stream))
+		end)
+	end
+	return { name = options.name, open_stream = open_stream }
+end
+
+return M

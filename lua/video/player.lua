@@ -485,7 +485,7 @@ function start(self)
 			return take(self, from + at, count)
 		end
 		--: is(read, stretch.Take)
-		local heard = { rate = sound.rate, channels = sound.channels, count = nil, read = speed == 1 and read or stretch(opts.memory, sound.rate, sound.channels, speed, read) }
+		local heard = { samples_per_second = sound.rate, channels = sound.channels, sample_count = nil, read_samples = speed == 1 and read or stretch(opts.memory, sound.rate, sound.channels, speed, read) }
 		--: is(heard, sound_outputs.Sound)
 		local how = { volume = self.volume, start_sample = nil }
 		--: is(how, sound_outputs.PlaybackOptions)
@@ -842,7 +842,7 @@ return function(opts)
 			text = nil, text_film = film, known_lines = {}, lines_from = 0, lines_to = 0, seen_lines = {}, asking_lines = nil, line_failures = 0,
 			lines_again_at = nil,
 			due_at = nil, turn = function() end }, Player)
-		--: is(self.size, Optional(films.Size)); is(self.problem, Optional(String)); is(self.stream, Optional(sound_outputs.Playing)); is(self.since, Optional(Number))
+		--: is(self.size, Optional(films.Size)); is(self.problem, Optional(String)); is(self.stream, Optional(sound_outputs.Playback)); is(self.since, Optional(Number))
 		--: is(self.shown, Optional(films.Picture)); is(self.ahead, List(films.Picture)); is(self.later, List(Number)); is(self.last, Optional(films.Picture)); is(self.asking_picture, Optional(films.Request))
 		--: is(self.again_at, Optional(Number)); is(self.dragged_to, Optional(Number)); is(self.rests_at, Optional(Number)); is(self.track, Optional(Number))
 		--: is(self.text, Optional(Number)); is(self.known_lines, List(films.Line)); is(self.seen_lines, List(films.Line))

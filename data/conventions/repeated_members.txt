@@ -42,7 +42,7 @@ lua/agent_sessions/opencode_saved.lua Message: id type data
 lua/agent_sessions/opencode_saved.lua Tables: columns
 lua/agent_sessions/running_session.lua Options: tools known id about earlier find_usage talk
 lua/agent_sessions/running_session.lua Open: key wait request
-lua/agent_sessions/running_session.lua Live: session permissions add change settle end_it is_ended
+lua/agent_sessions/running_session.lua Live: session permissions add change settle is_ended
 lua/agent_sessions/session.lua Written: discriminator path content
 lua/agent_sessions/session.lua FileEdited: discriminator path parts
 lua/agent_sessions/session.lua FileRemoved: discriminator path
@@ -128,7 +128,7 @@ lua/annotated_lua/syntax.lua UnaryNode: type from to op operand
 lua/annotated_lua/syntax.lua VarargNode: type from to
 lua/annotated_lua/syntax.lua WhileNode: type from to test body
 lua/annotated_lua/workers.lua StartedWorkers: send receive stop
-lua/library_process/libraries.lua May: read write sockets network events semaphores environment may_be_open
+lua/library_process/libraries.lua May: read write sockets network events environment
 lua/library_process/libraries.lua LibraryDescription: name version path directories library permissions
 lua/library_process/libraries.lua Trouble: discriminator text domain code
 lua/library_process/libraries.lua LibraryStarterOptions: c memory architecture root socket now_ms log
@@ -866,7 +866,7 @@ lua/draw/resampled_image.lua Grid: from_device scaling cells
 lua/draw/resampled_image.lua ScaledImagePart: image x0 y0 x1 y1 x y source_pixels_per_pixel
 lua/draw/resampling.lua Kernel: weight
 lua/draw/resampling.lua Taps: weights
-lua/draw/resampling.lua CachedTaps: memory taps
+lua/draw/resampling.lua CachedTaps: memory
 lua/draw/shape.lua FilledShape: x y width height corner_radius corners blur path
 lua/draw/shape.lua Shape: border hole
 lua/drawings/clipboard.lua PastedItem: text link width_px height_px path name
@@ -1196,7 +1196,7 @@ lua/pdog/remote_image_edits.lua PictureEdits: read replace
 lua/pdog/image_formats.lua ImageFormatOptions: format quality_preset most_bytes number
 lua/pdog/image_formats.lua Format: id label words ending is_exact can_be_exact has_alpha moves note least
 lua/pdog/image_formats.lua Step: id label words
-lua/pdog/inline_playback.lua Voice: play pause seek set_volume close is_playing has_playback_ended length problem read_audio_analysis peaks about
+lua/pdog/inline_playback.lua Voice: play pause seek set_volume close is_playing length problem read_audio_analysis peaks about
 lua/pdog/inline_playback.lua Wanted: start_seconds volume speed
 lua/pdog/inline_playback.lua Voices: first_volume display open
 lua/pdog/inline_playback.lua Host: thing order redraw chosen
@@ -1329,7 +1329,7 @@ lua/pdog/thumbnails.lua Kept: around forget
 lua/pdog/thumbnails.lua Options: glance resource_client types viewers most_bytes target_of
 lua/pdog/thumbnails.lua One: at small number ask
 lua/pdog/thumbnails.lua Smalls: forget find_thumbnail find_thumbnail_by_address refresh_thumbnails
-lua/pdog/sound_connections.lua Thing: key gives kind name about icon_name process_number application_id program_file other_side is_busy
+lua/pdog/sound_connections.lua Thing: key gives kind name about icon_name process_number application_id is_busy
 lua/pdog/sound_connections.lua Connection: from to is_busy made_by
 lua/pdog/sound_connections.lua Graph: things lines remembered
 lua/pdog/sound_connections.lua KeptLine: from to remembered
@@ -1548,7 +1548,7 @@ lua/pdog/viewers/file_header.lua Reading: is_named matches show icon
 lua/pdog/viewers/file_header.lua Options: id data reading picture_of
 lua/pdog/viewers/file_header.lua Ways: shown asked
 lua/pdog/viewers/video.lua Options: open play small path_of beside facts volumes memory takes_planes stage display show peaks_of wave_color peaks shared
-lua/pdog/viewers/video.lua Volumes: first master set_master
+lua/pdog/viewers/video.lua Volumes: first master
 lua/pdog/viewers/video.lua Named: title language
 lua/pdog/viewers/video.lua Beside: path name tag
 lua/pdog/viewers/video.lua Text: id label n path
@@ -1584,7 +1584,7 @@ lua/pdog/viewers/list_row.lua Parent: property label opens
 lua/pdog/viewers/script.lua Options: tools terminals installed path_of
 lua/pdog/viewers/software.lua Of: id shows kind document running_at open at_of_path
 lua/pdog/viewers/sound_connections.lua Held: discriminator key x y is_moved over
-lua/pdog/viewers/sound_connections.lua Ends: from to from_name to_name
+lua/pdog/viewers/sound_connections.lua Ends: from to to_name
 lua/pdog/viewers/sound_connections.lua Step: text cut made remembered
 lua/pdog/viewers/sound_connections.lua Options: icon windows called
 lua/pdog/viewers/sound_connections.lua Of: id shows at
@@ -1774,7 +1774,7 @@ lua/video/video.lua Line: start_seconds length text parts place event pictures
 lua/video/video.lua Chapter: start_seconds title
 lua/video/video.lua Problem: error_message
 lua/video/video.lua Picture: at length tick has_alpha planes
-lua/video/video.lua Question: word numbers most_ms before_ms answered request
+lua/video/video.lua Question: word numbers most_ms answered request
 lua/video/video.lua Worker: word track process questions is_busy problems is_told
 lua/video/video.lua Peaks: pairs clipped count per rate is_complete
 lua/video/video.lua Unpainted: drawn from
@@ -1866,7 +1866,6 @@ lua/search/indexes.lua IndexFileOpener: open close
 lua/folders/folder_search.lua FolderSearchResult: entry folder_names
 lua/folders/folder_search.lua FolderSearchEventLoop: now_unix_seconds
 lua/folders/folder_search.lua FolderSourceOptions: get_entry_skip_reasons event_loop folder read_text read_properties max_watched_folders
-lua/folders/folder_search.lua PendingChange: delay_ms
 lua/folders/folder_search.lua RemainingWork: folder_names list
 lua/folders/folder_search.lua FolderLookup: folder waiting_callbacks
 lua/folders/folder.lua NewFile: name content
@@ -2226,7 +2225,7 @@ lua/folders/shared_text_file.lua -: version text
 lua/persistent_processes/persistent_process.lua KeptMessage: discriminator
 lua/persistent_processes/persistent_process.lua UpToNow: discriminator
 lua/persistent_processes/persistent_process.lua Fullness: discriminator
-lua/persistent_processes/persistent_process.lua ProgramEnded: discriminator
+lua/persistent_processes/persistent_process.lua ProgramEnded: discriminator end_reason
 lua/persistent_processes/persistent_process.lua LostTrack: discriminator
 lua/persistent_processes/persistent_process.lua MessageWritten: discriminator
 lua/persistent_processes/persistent_process.lua OthersWrote: discriminator
@@ -3375,14 +3374,13 @@ lua/change_plans/change_plan.lua ChangePlan: changes discard
 lua/change_plans/change_plan.lua RestorableState: name made_at_unix_seconds is_current
 lua/players/mpd.lua Answer: key content
 lua/players/player.lua Playing: is_now title address length_seconds at_seconds volume
-lua/players/player.lua Player: name play pause stop change_volume follow
+lua/players/player.lua Player: name play pause stop follow
 lua/players/player.lua Players: list
 lua/power/power_control.lua Hold: let_go
 lua/power/power_control.lua Computer: turn_off restart follow
 lua/power/kernel_supply.lua KernelPowerSupply: name texts numbers
 lua/power/logind.lua Options: tools service close name
 lua/power/power_supply.lua Battery: name charge
-lua/power/power_supply.lua PowerState: is_plugged_in
 lua/power/power_supply.lua PowerSupply: find_state follow
 lua/printers/ipp.lua Known: choices papers trays sides
 lua/printers/printer.lua Paper: name width_mm height_mm is_there
@@ -3416,7 +3414,7 @@ lua/repositories/git_commit.lua Options: start files memory root get_folder sche
 lua/repositories/git_commit.lua Listener: path known told
 lua/repositories/git_commit.lua Watch: name stop
 lua/repositories/git_commit.lua Repository: own common is_changed look
-lua/repositories/git_commit.lua Job: steps found
+lua/repositories/git_commit.lua Job: steps found listener
 lua/repositories/git_commit.lua Run: process film
 lua/repositories/git_folder_state.lua GitRunConfiguration: program environment
 lua/repositories/git_folder_state.lua Options: files start
@@ -3444,7 +3442,7 @@ lua/repositories/repository_implementation.lua Branches: list add switch remove 
 lua/repositories/repository_implementation.lua Merges: open settle finish give_up
 lua/repositories/repository_implementation.lua Sources: list add remove get send
 lua/repositories/repository_implementation.lua Program: log unsaved files content check restore save save_parts has_lines lines take_in undo names branches sources
-lua/repositories/repository_implementation.lua Options: folder is_seen_by_others
+lua/repositories/repository_implementation.lua Options: folder is_seen_by_others runner
 lua/repositories/pijul.lua Options: tools program place folder identity environment
 lua/repositories/pijul.lua Entry: discriminator content
 lua/repositories/pijul.lua Logged: hash state found is_first
@@ -3493,7 +3491,7 @@ lua/results.lua WithDataLosses: value data_losses
 lua/results.lua Credentials: user_name password
 lua/results.lua ListPage: items data_losses list_more
 lua/results.lua ContentWriter: write finish cancel
-lua/results.lua EventListener: on_event
+lua/results.lua EventListener: on_event on_interrupted
 lua/results.lua EventLoop: now_ms schedule
 lua/results.lua OperationSequence: is_canceled
 lua/results.lua SubscriptionStarted: discriminator
@@ -3502,7 +3500,7 @@ lua/results.lua EventLoopWithRandom: random_bytes
 lua/processes/podman.lua Options: tools program place environment
 lua/processes/podman.lua Known: id started
 lua/processes/process_rows.lua Options: event_loop numbers read_file program user_name interval_ms
-lua/processes/process_rows.lua Known: pid began key name command parent state at_ms user memory read written share row pass is_measured started
+lua/processes/process_rows.lua Known: pid began key name command parent state user memory read written share row pass is_measured started
 lua/processes/processes.lua Machine: process
 lua/processes/processes.lua Options: event_loop machine read_file watch signal user_id
 lua/processes/processes.lua Known: pid began
@@ -3635,9 +3633,7 @@ lua/software/software_source.lua Update: key version
 lua/software/software_source.lua Source: id name list install remove update
 lua/software/software_source.lua Disk: read_file read_beginning list find_file_type size real origin
 lua/audio_analysis/bars.lua Shown: levels peaks
-lua/audio_io/pulse_sound_output.lua Options: connect key watch schedule now_ms memory log name id
-lua/audio_io/pulse_protocol.lua -: key text
-lua/audio_io/pulse_protocol.lua Options: socket watch memory key name id named
+lua/audio_io/pulse_sound_output.lua Options: connect read_cookie watch schedule now_ms memory log app_name app_id
 lua/audio_analysis/spectrogram.lua Strip: columns levels clipped is_complete
 lua/audio_analysis/spectrogram.lua Reader: measure
 lua/audio_analysis/spectrogram.lua Row: first last share
@@ -3645,85 +3641,54 @@ lua/audio_analysis/spectrograms.lua SpectrogramInfo: width height seconds rate s
 lua/audio_analysis/spectrograms.lua Spectrograms: read_info read
 lua/audio_analysis/waveforms.lua Waveform: levels seconds
 lua/audio_analysis/waveforms.lua Waveforms: read
-lua/audio_io/alsa_devices.lua Options: alsa files tools recordings
-lua/audio_io/alsa_devices.lua User: process place name
-lua/audio_io/alsa_process.lua Entry: name
-lua/audio_io/alsa_process.lua Files: stat list read_file
-lua/audio_io/alsa_process.lua Server: socket read write plugins environment semaphores may_be_open
-lua/audio_io/alsa_process.lua Options: start path files tools home
-lua/audio_io/alsa_process.lua Alsa: ask forget close
-lua/audio_io/alsa_card_streams.lua Options: alsa card device is_recording tools memory recordings
-lua/audio_io/alsa_pcm_streams.lua Stream: name ports
-lua/audio_io/alsa_pcm_streams.lua Options: alsa name is_recording tools memory recordings
-lua/audio_io/alsa_pcm_streams.lua Hearing: follower is_begun
-lua/audio_io/alsa_pcm_streams.lua State: hearing is_over why sent room at_ms knows_delay
-lua/audio_io/port_connections_from_snapshots.lua End: key number owner_name name kind direction
-lua/audio_io/port_connections_from_snapshots.lua Link: from to
-lua/audio_io/port_connections_from_snapshots.lua Graph: ports links
-lua/audio_io/connection_keeper.lua Identity: is_source endpoint_type stream_description program_file icon_name
-lua/audio_io/connection_keeper.lua SavedConnection: source destination
-lua/audio_io/connection_keeper.lua MatchedConnection: source destination
-lua/audio_io/connection_keeper.lua Looked: remembered
-lua/audio_io/connection_keeper.lua Remembering: kept is_new
-lua/audio_io/connection_keeper.lua ConnectionStore: graph follow remember forget
-lua/audio_io/port_connections.lua Port: owner_name name kind direction connect disconnect
-lua/audio_io/port_connections.lua Connections: follow
-lua/audio_io/jack_alsa_plugin_streams.lua Options: alsa name ports is_recording tools memory
-lua/audio_io/mixed_sound_output.lua Piece: frame at ends
-lua/audio_io/mixed_sound_output.lua Timing: frame at_ms before_ms
-lua/audio_io/mixed_sound_output.lua Left: samples count
-lua/audio_io/mixed_sound_output.lua Options: lines event_loop memory log channels delay_ms
-lua/audio_io/app_recordings.lua Own: process place end_it
-lua/audio_io/app_recordings.lua Recordings: find
-lua/audio_io/wireplumber_sound_devices.lua Options: dump metadata
-lua/audio_io/wireplumber_sound_devices.lua Node: number serial class properties params
-lua/audio_io/wireplumber_sound_devices.lua Route: index name is_plugged_in direction
-lua/audio_io/wireplumber_sound_devices.lua Link: from to
-lua/audio_io/wireplumber_sound_devices.lua State: nodes usual devices links
-lua/audio_io/pipewire_tools_port_connections.lua Options: dump link
-lua/audio_io/pipewire_sound_graph.lua Options: connect watch memory close event_loop name listen
+lua/audio_io/alsa_devices.lua Options: files recordings process event_loop
+lua/audio_io/alsa_devices.lua DeviceUser: process_id device_name program_name
+lua/audio_io/connection_store.lua EndpointIdentity: is_source endpoint_type executable_name icon_name
+lua/audio_io/connection_store.lua SavedConnection: source
+lua/audio_io/connection_store.lua StoredConnections: connections
+lua/audio_io/connection_store.lua RememberedConnection: connection is_new
+lua/audio_io/connection_store.lua ConnectionStore: graph subscribe_to_changes
+lua/audio_io/port_connections.lua Port: owner_name name direction connect disconnect port_type
+lua/audio_io/port_connections.lua PortConnections: subscribe_to_changes
+lua/audio_io/mixed_sound_output.lua Options: event_loop memory log channels max_delay_ms
+lua/audio_io/mixed_sound_output.lua SoundSegment: stream_position
+lua/audio_io/mixed_sound_output.lua PendingSamples: samples sample_count
+lua/audio_io/mixed_sound_output.lua DelayMeasurement: stream_position
+lua/audio_io/wireplumber_sound_devices.lua Node: serial properties id parameters
+lua/audio_io/wireplumber_sound_devices.lua Options: pw_dump
+lua/audio_io/wireplumber_sound_devices.lua ActiveLink: output_node_id input_node_id
+lua/audio_io/wireplumber_sound_devices.lua PipewireServerState: nodes
+lua/audio_io/pipewire_sound_graph.lua Options: connect watch memory event_loop app_name close_descriptor
 lua/audio_io/pipewire_sound_graph.lua Node: id serial properties state
-lua/audio_io/pipewire_sound_graph.lua Port: node gives channel order
-lua/audio_io/pipewire_sound_graph.lua Link: from_port to_port
-lua/audio_io/pipewire_sound_graph.lua Client: name process_number
-lua/audio_io/pipewire_sound_graph.lua Seen: nodes ports links
-lua/audio_io/pipewire_sound_graph.lua -: from to
-lua/audio_io/pipewire_alsa_plugin_streams.lua ServerOptions: directory name plugins settings home may_be_open
-lua/audio_io/pipewire_alsa_plugin_streams.lua Options: alsa name node is_recording tools memory
-lua/audio_io/pipewire_protocol.lua Options: socket watch memory close properties lost
-lua/audio_io/pactl_sound_devices.lua Words: list one
-lua/audio_io/pulse_kill_source_output.lua Options: connect key memory watch tools name id
-lua/audio_io/pulse_peak_meters.lua Tap: key serial of
-lua/audio_io/pulse_peak_meters.lua Options: connect key watch memory name id
-lua/audio_io/pulse_peak_meters.lua Listening: follower taps channels is_stopped
-lua/audio_io/pulse_peak_meters.lua Known: key of
-lua/audio_io/remembered_connections.lua Options: graph event_loop read write
-lua/audio_io/sound_devices.lua Level: volume is_muted
-lua/audio_io/sound_devices.lua Plug: name is_plugged_in is_used choose
-lua/audio_io/sound_devices.lua Levels: change_volume
-lua/audio_io/sound_devices.lua SoundDevice: name is_usual levels
-lua/audio_io/sound_devices.lua Playing: program_name about levels move_to
-lua/audio_io/sound_devices.lua Recording: program_name about from_name stop
-lua/audio_io/sound_devices.lua SoundDevices: follow
-lua/audio_io/sound_graph.lua Thing: key is_source endpoint_type name stream_description icon_name process_number application_id program_file other_side is_active
-lua/audio_io/sound_graph.lua Line: source_key destination_key is_active
-lua/audio_io/sound_graph.lua Graph: lines
-lua/audio_io/sound_graph.lua Level: key
-lua/audio_io/sound_graph.lua Heard: levels
-lua/audio_io/sound_graph.lua Pair: source_key destination_key
-lua/audio_io/sound_graph.lua Keys: keys
-lua/audio_io/sound_graph.lua Levels: follow
-lua/audio_io/sound_graph.lua SoundGraph: follow connect disconnect levels
-lua/audio_io/pcm_stream.lua SoundLineOptions: channels delay_ms
-lua/audio_io/pcm_stream.lua Room: discriminator samples
-lua/audio_io/pcm_stream.lua Missed: discriminator
-lua/audio_io/pcm_stream.lua Recorded: discriminator samples count
-lua/audio_io/pcm_stream.lua Line: samples_per_second channels follow write knows_delay close
-lua/audio_io/pcm_stream.lua SoundLines: name open
-lua/audio_io/sound_output.lua Sound: rate channels count read
+lua/audio_io/pipewire_sound_graph.lua Port: order is_monitor
+lua/audio_io/pipewire_sound_graph.lua Client: name process_id
+lua/audio_io/pipewire_sound_graph.lua Link: output_node_id output_port_id input_node_id input_port_id
+lua/audio_io/pipewire_sound_graph.lua GraphObjects: nodes links ports
+lua/audio_io/pipewire_sound_graph.lua PortPair: output_port_id input_port_id
+lua/audio_io/pulse_kill_source_output.lua Options: connect memory watch read_cookie event_loop app_id app_name
+lua/audio_io/pulse_peak_meters.lua Options: connect watch memory app_name read_cookie app_id
+lua/audio_io/pulse_peak_meters.lua MeterTarget: endpoint_key serial node_name
+lua/audio_io/pulse_peak_meters.lua MeterSubscription: targets channels is_ended listener
+lua/audio_io/pulse_peak_meters.lua MeterStream: endpoint_key
+lua/audio_io/reconnecting_connection_store.lua Options: graph event_loop
+lua/audio_io/sound_devices.lua VolumeState: volume is_muted
+lua/audio_io/sound_devices.lua DevicePort: name is_active activate
+lua/audio_io/sound_devices.lua VolumeControl: set_volume
+lua/audio_io/sound_devices.lua SoundDevice: name volume_control ports
+lua/audio_io/sound_devices.lua ProgramPlaybackStream: program_name stream_description volume_control move_to
+lua/audio_io/sound_devices.lua ProgramCaptureStream: program_name stream_description device_name stop is_monitor
+lua/audio_io/sound_devices.lua SoundDevices: subscribe_to_changes
+lua/audio_io/sound_graph.lua Connection: source_key destination_key is_active
+lua/audio_io/sound_graph.lua Graph: connections
+lua/audio_io/sound_graph.lua PeakLevel: endpoint_key
+lua/audio_io/sound_graph.lua LevelsMeasured: levels
+lua/audio_io/sound_graph.lua ConnectionKeys: source_key destination_key
+lua/audio_io/sound_graph.lua SoundGraph: subscribe_to_changes connect disconnect
+lua/audio_io/sound_graph.lua SoundEndpoint: key is_source endpoint_type name stream_description icon_name process_id app_id executable_name is_active
+lua/audio_io/sound_output.lua Sound: samples_per_second channels sample_count
 lua/audio_io/sound_output.lua PlaybackOptions: volume
-lua/audio_io/sound_output.lua Playing: set_volume stop has_playback_ended problem
-lua/audio_io/sound_output.lua SoundOutput: problem play set_master close
+lua/audio_io/sound_output.lua Playback: set_volume stop has_ended error_message
+lua/audio_io/sound_output.lua SoundOutput: error_message play close
 lua/app_stores/itch.lua Options: tools connection
 lua/app_stores/schema_org_products.lua Options: tools web name
 lua/app_stores/steam.lua Options: tools connection read_html language country
@@ -4818,7 +4783,7 @@ lua/writing/in_documents.lua ProblemInDocument: problem
 lua/writing/in_documents.lua Laid: block from_byte
 lua/writing/languages.lua Grammar: file symbol queries first_wins inner within is_shipped short_strings outline
 lua/writing/languages.lua Language: name label endings files programs also line block_comment_markers grammar is_hidden is_template blocks
-lua/writing/lsp.lua Options: event_loop program call folder work languages
+lua/writing/lsp.lua Options: event_loop program call folder work languages server_name
 lua/writing/lsp.lua Server: peer stop
 lua/writing/lsp.lua Session: peer stop can texts versions stops
 lua/writing/lsp.lua Text: uri language version content problems waiting look
@@ -4838,7 +4803,7 @@ lua/writing/unclosed_strings.lua Patch: at was is from to
 lua/writing/unpacking.lua Options: start files folder log
 lua/writing/unpacking.lua Question: words told
 lua/x11/clipboard.lua Stream: read write watch close
-lua/x11/clipboard.lua Options: stream schedule now_ms log
+lua/x11/clipboard.lua Options: stream schedule now_ms log cookie
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
 lua/x11/clipboard.lua Client: o input had output written state count waiting most window atoms names events changed hear ours queue
@@ -4862,7 +4827,7 @@ lua/pdog_tests/handed.lua Request: payload
 lua/pdog_tests/handed.lua Size: width height read_keymap
 lua/pdog_tests/handed.lua Compositor: waiting now surface open event id find frame release
 lua/pdog_tests/handed.lua Directory: path write read remove
-lua/pdog_tests/handed.lua Support: root read directory run program setting memory libc png glyphs style compositor new
+lua/pdog_tests/handed.lua Support: root read directory run program setting memory libc png glyphs style compositor new connections
 lua/pdog_tests/noted.lua Noted: records out
 lua/pdog_tests/page/plane.lua Model: area list plane turned turn w h
 lua/pdog_tests/page/things.lua Song: id title seconds
@@ -4917,3 +4882,44 @@ lua/image/metadata/remove_metadata.lua ImageWithoutMetadata: bytes is_png
 lua/image/image_reader.lua ImageReader: open_image read_image
 lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg
 lua/image/metadata/ai_generator_metadata.lua GeneratorMetadata: entries model_name
+lua/audio_io/alsa_card_streams.lua CardPlaybackDeviceOptions: process device event_loop memory
+lua/audio_io/alsa_card_streams.lua CardCaptureDeviceOptions: event_loop recordings process device memory
+lua/audio_io/alsa_pcm_streams.lua PlaybackDeviceOptions: process name event_loop memory
+lua/audio_io/alsa_pcm_streams.lua CaptureDeviceOptions: recordings
+lua/audio_io/alsa_pcm_streams.lua AlsaStream: id samples_per_second is_ended end_reason is_delay_complete on_interrupted process_id
+lua/audio_io/alsa_pcm_streams.lua StreamOpener: open close
+lua/audio_io/alsa_pcm_streams.lua StreamSubscription: listener is_canceled
+lua/audio_io/alsa_process.lua FileReader: stat list read_file
+lua/audio_io/alsa_process.lua SoundServer: plugin_directory environment allows_unrestricted_sockets
+lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory
+lua/audio_io/alsa_process.lua AlsaProcess: read change close
+lua/audio_io/app_recordings.lua AppRecording: process_id stop device_name
+lua/audio_io/app_recordings.lua AppRecordings: add find
+lua/audio_io/jack_alsa_plugin_streams.lua JackServerOptions: server_name user_id plugin_directory allows_unrestricted_sockets
+lua/audio_io/jack_alsa_plugin_streams.lua JackDeviceOptions: process client_name ports event_loop memory
+lua/audio_io/pactl_sound_devices.lua ObjectType: command_name
+lua/audio_io/pcm_stream.lua PcmStreamOptions: channels max_delay_ms
+lua/audio_io/pcm_stream.lua PcmStream: channels close samples_per_second is_delay_complete
+lua/audio_io/pcm_stream.lua Writable: discriminator
+lua/audio_io/pcm_stream.lua Underrun: discriminator lost_samples
+lua/audio_io/pcm_stream.lua PlaybackStream: subscribe write
+lua/audio_io/pcm_stream.lua CapturedSamples: discriminator samples sample_count
+lua/audio_io/pcm_stream.lua Overrun: discriminator lost_samples
+lua/audio_io/pcm_stream.lua PlaybackDevice: name open_stream
+lua/audio_io/pcm_stream.lua CaptureDevice: name open_stream
+lua/audio_io/pcm_stream.lua CaptureStream: subscribe
+lua/audio_io/pipewire_alsa_plugin_streams.lua PipeWireServerOptions: plugin_directory allows_unrestricted_sockets client_name home_directory
+lua/audio_io/pipewire_alsa_plugin_streams.lua PipewireDeviceOptions: process name node_name event_loop memory
+lua/audio_io/pipewire_protocol.lua PipewireConnectionOptions: socket watch memory close_descriptor on_disconnected
+lua/audio_io/pipewire_tools_port_connections.lua Options: pw_dump
+lua/audio_io/port_connections_from_snapshots.lua PortSnapshot: key id owner_name name direction port_type
+lua/audio_io/port_connections_from_snapshots.lua PortConnectionSnapshot: output_port_id input_port_id
+lua/audio_io/port_connections_from_snapshots.lua ServerSnapshot: ports connections
+lua/audio_io/port_connections_from_snapshots.lua PortConnectionsOptions: event_loop subscribe_to_changes
+lua/audio_io/pulse_protocol.lua PropertyListEntry: key text
+lua/audio_io/pulse_protocol.lua PulseConnectionOptions: watch memory cookie app_name app_id socket on_disconnected
+lua/audio_io/sound_server_commands.lua ChangeMonitorOptions: runner
+lua/extensions/extensible.lua ExtensibleProgram: app_name
+lua/key_sounds/decoded_sounds.lua DecodedSound: sample_count
+lua/persistent_processes/message_client.lua TalkBasics: has_ended
+lua/extensions/vscode_relatives.lua Relative: command_name

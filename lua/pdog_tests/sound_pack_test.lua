@@ -13,9 +13,9 @@ local CONFIG = [=[{"config_version":2,"name":"Clicks","author":"Me","definition_
 -- Opens a folder with these files. Returns the view, or nil if it isn't shown as a sound pack, and what happened: played: the number of sounds
 local function open(files, output_error_message)
 	local events = { played = 0 }
-	local output = { problem = output_error_message, keep_ready = function() end, play = function()
+	local output = { error_message = output_error_message, set_kept_ready = function() end, play = function()
 		events.played = events.played + 1
-		return { has_playback_ended = false, stop = function() end }
+		return { has_ended = false, stop = function() end }
 	end }
 	local function floats(count) return { size = function() return count end, get = function() return 0 end, set = function() end, copy = function() end, subarray = function() end } end
 	local viewers = sound_pack.new({ sound_output = output, generate_random_bytes = function(count) return ("\0"):rep(count) end, decode_pack_icon = function(_, _, callback) callback(nil) end, default_folder_viewer = {},

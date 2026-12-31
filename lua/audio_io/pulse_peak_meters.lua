@@ -1,157 +1,170 @@
--- How loud things on a sound server are, heard as a volume meter hears them: one stream that records for each, which asks the server for the largest sample of
--- each 1/RATE s and nothing else (PulseAudio's PA_STREAM_PEAK_DETECT, as pavucontrol uses it; PipeWire's server for that protocol has it too).
+-- Measures the peak levels of streams and devices, through PulseAudio's protocol. The server sends only the largest sample of each interval (PA_STREAM_PEAK_DETECT), like for pavucontrol.
 --
---   levels(opts) -> listen. opts: connect, key, watch, memory, name, id: as audio_io.pulse_sound_output has them
---   listen(taps, follower) -> a Running; the streams exist until it's stopped. heard: a list with one Level. interrupted: the server went away or refused all of
---     them, and nothing comes until it's asked anew
---   Tap: key: what the Level is told with. serial: of the node (PipeWire's object.serial, which its PulseAudio server uses as index). node_name: its node.name.
---     of: "program": what a program plays; "device": a microphone; "monitor": what a device plays
---
--- The streams don't keep a device awake (PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND, "node.passive" in PipeWire), and are marked with MARK so that they can be told
--- from what a person started.
+-- Each meter is a record stream. It doesn't keep devices awake (PA_STREAM_DONT_INHIBIT_AUTO_SUSPEND, "node.passive" in PipeWire), and has the property PEAK_METER_PROPERTY, so that it can be told from recordings that a user started.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local pulse = require("audio_io.pulse_protocol")
+local pulse_protocol = require("audio_io.pulse_protocol")
 local results = require("results")
 local sockets = require("linux.sockets")
 local sound_graph = require("audio_io.sound_graph")
 
---: Tap = {
---:   key = String,
+-- endpoint_key: for the reported PeakLevel.
+-- serial: PipeWire's "object.serial" of the node, which its PulseAudio server uses as the index. node_name: its "node.name".
+-- source_type: "program" for what a program plays, "device" for a microphone, "monitor" for what a device plays.
+--: MeterTarget = {
+--:   endpoint_key = String,
 --:   serial = Number,
 --:   node_name = String,
---:   of = OneOf("program", "device", "monitor"),
+--:   source_type = OneOf("program", "device", "monitor"),
 --: }
+-- As in audio_io.pulse_sound_output.
 --: Options = {
 --:   connect = Function({}, { Optional(sockets.Socket), Optional(String) }),
---:   key = Function({}, { Optional(String) }),
+--:   read_cookie = Function({}, { Optional(String) }),
 --:   watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}),
 --:   memory = memories.Memory,
---:   name = String,
---:   id = String,
+--:   app_name = String,
+--:   app_id = String,
 --: }
--- channels: the server's numbers of its streams, by the taps' keys, once it has made them.
---: Listening = {
---:   follower = results.EventListener(List(sound_graph.Level)),
---:   taps = List(Tap),
+-- channels: by endpoint key, for the record streams that the server has created.
+--: MeterSubscription = {
+--:   listener = results.EventListener(List(sound_graph.PeakLevel)),
+--:   targets = List(MeterTarget),
 --:   channels = Map(String, Number),
---:   is_stopped = Boolean,
+--:   is_ended = Boolean,
 --: }
--- Whose a stream of the server is.
---: Known = {
---:   key = String,
---:   of = Listening,
+--: MeterStream = {
+--:   endpoint_key = String,
+--:   subscription = MeterSubscription,
 --: }
 
 local M = {}
 
-M.MARK = "pdog.level_meter"
-local RATE = 25
-local ANY = pulse.ANY
+M.PEAK_METER_PROPERTY = "pdog.level_meter"
+local LEVELS_PER_SECOND = 25
+local BYTES_PER_SAMPLE = 4
 
--- The number in four bytes of a float, the lowest first.
-local function float_at(s, pos)
-	--: is(s, String); is(pos, Number)
+-- Decodes a little-endian 32-bit float. Infinity, NaN and subnormal numbers become 0.
+local function decode_float32(bytes, position)
+	--: is(bytes, String); is(position, Number)
 	--: returns(Number)
-	local a, b, c, d = s:byte(pos, pos + 3)
+	local a, b, c, d = bytes:byte(position, position + 3)
 	if not (a and b and c and d) then return 0 end
 	local exponent, fraction = (d % 128) * 2 + math.floor(c / 128), (c % 128) * 65536 + b * 256 + a
 	if exponent == 0 or exponent == 255 then return 0 end
 	return (1 + fraction / 8388608) * 2 ^ (exponent - 127)
 end
 
-function M.levels(opts)
-	--: is(opts, Options)
-	--: returns(Function({ List(Tap), results.EventListener(List(sound_graph.Level)) }, { results.Operation }))
-	local conn = nil --: is(conn, Optional(pulse.Connection))
-	local is_in, generation = false, 0
-	local all = {} --: is(all, Set(Listening))
-	local keys = {} --: is(keys, Map(Number, Known))
+-- The arguments of PA_COMMAND_CREATE_RECORD_STREAM in the version that audio_io.pulse_protocol uses (command_create_record_stream in protocol-native.c).
+local function encode_record_stream_arguments(target)
+	--: is(target, MeterTarget)
+	--: returns(String)
+	local encode_boolean, encode_number, any = pulse_protocol.encode_boolean, pulse_protocol.encode_number, pulse_protocol.INVALID_INDEX
+	return pulse_protocol.encode_sample_spec(LEVELS_PER_SECOND, 1) .. pulse_protocol.encode_channel_map({ 0 })
+		.. encode_number(target.source_type == "device" and target.serial or any) .. pulse_protocol.encode_text(target.source_type == "monitor" and target.node_name .. ".monitor" or nil) -- source index, source name
+		.. encode_number(any) .. encode_boolean(false) .. encode_number(BYTES_PER_SAMPLE) -- maximum buffer length, corked, fragment size
+		.. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(true) .. encode_boolean(false) -- the 6th: don't move
+		.. encode_boolean(true) .. encode_boolean(true) -- peak detection, adjust latency
+		.. pulse_protocol.encode_property_list({ { key = "media.name", text = "Level meter" }, { key = M.PEAK_METER_PROPERTY, text = "true" } })
+		.. encode_number(target.source_type == "program" and target.serial or any) -- direct on input
+		.. encode_boolean(false) .. encode_boolean(true) .. encode_boolean(false) -- the 2nd: don't inhibit auto suspend
+		.. "B\0" .. pulse_protocol.encode_full_volume(1) .. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(false) .. encode_boolean(false)
+end
 
-	local function create(own, listening)
-		--: is(own, pulse.Connection); is(listening, Listening)
+-- Returns subscribe_to_peak_levels(targets, listener). Each event is a list with one level. on_interrupted means that the server is gone or refused all targets. Then nothing follows until the next subscription.
+function M.create_peak_meters(options)
+	--: is(options, Options)
+	--: returns(Function({ List(MeterTarget), results.EventListener(List(sound_graph.PeakLevel)) }, { results.Operation }))
+	local connection = nil --: is(connection, Optional(pulse_protocol.Connection))
+	-- connection_generation: increases with each connection, so that callbacks of an earlier one are recognized.
+	local is_authenticated, connection_generation = false, 0
+	local subscriptions = {} --: is(subscriptions, Set(MeterSubscription))
+	local stream_by_channel = {} --: is(stream_by_channel, Map(Number, MeterStream))
+
+	local function ignore_reply() end --: is(ignore_reply, pulse_protocol.ReplyCallback)
+	local function delete_record_stream(open_connection, channel)
+		--: is(open_connection, pulse_protocol.Connection); is(channel, Number)
 		--: returns()
-		local left = #listening.taps
-		for _, tap in ipairs(listening.taps) do
-			local flag, number = pulse.flag, pulse.number
-			-- protocol-native.c, command_create_record_stream, for the version that audio_io.pulse_protocol asks for.
-			local arguments = pulse.format(RATE, 1) .. pulse.encode_channel_map({ 0 }) .. number(tap.of == "device" and tap.serial or ANY) .. pulse.text(tap.of == "monitor" and tap.node_name .. ".monitor" or nil)
-				.. number(ANY) .. flag(false) .. number(4)
-				.. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(true) .. flag(false)
-				.. flag(true) .. flag(true) .. pulse.properties({ { key = "media.name", text = "Level meter" }, { key = M.MARK, text = "true" } }) .. number(tap.of == "program" and tap.serial or ANY)
-				.. flag(false) .. flag(true) .. flag(false)
-				.. "B\0" .. pulse.volume(1) .. flag(false) .. flag(false) .. flag(false) .. flag(false) .. flag(false)
-			own:ask(pulse.COMMANDS.create_recording, arguments, function(answer)
-				left = left - 1
-				if answer then
-					local channel = answer:number()
-					if listening.is_stopped then own:ask(pulse.COMMANDS.delete_recording, number(channel), function() end) else
-						local known = { key = tap.key, of = listening } --: is(known, Known)
-						listening.channels[tap.key] = channel
-						keys[channel] = known
+		open_connection:send_command(pulse_protocol.COMMANDS.delete_record_stream, pulse_protocol.encode_number(channel), ignore_reply)
+	end
+
+	local function create_record_streams(open_connection, subscription)
+		--: is(open_connection, pulse_protocol.Connection); is(subscription, MeterSubscription)
+		--: returns()
+		local remaining_reply_count = #subscription.targets
+		for _, target in ipairs(subscription.targets) do
+			open_connection:send_command(pulse_protocol.COMMANDS.create_record_stream, encode_record_stream_arguments(target), function(reply)
+				remaining_reply_count = remaining_reply_count - 1
+				if reply then
+					local channel = reply:read_number()
+					if subscription.is_ended then delete_record_stream(open_connection, channel) else
+						local meter_stream = { endpoint_key = target.endpoint_key, subscription = subscription } --: is(meter_stream, MeterStream)
+						subscription.channels[target.endpoint_key] = channel
+						stream_by_channel[channel] = meter_stream
 					end
 				end
-				if left == 0 and not next(listening.channels) and not listening.is_stopped and #listening.taps > 0 then listening.follower.on_interrupted("the sound server has no level for these") end
+				if remaining_reply_count == 0 and not next(subscription.channels) and not subscription.is_ended then subscription.listener.on_interrupted("the sound server has no level for these") end
 			end)
 		end
 	end
 
-	local function lose(why)
-		--: is(why, String)
+	local function on_disconnected(reason)
+		--: is(reason, String)
 		--: returns()
-		conn, is_in, keys, generation = nil, false, {}, generation + 1
-		local were = all
-		all = {}
-		for listening in pairs(were) do
-			listening.is_stopped = true
-			listening.follower.on_interrupted(why)
+		connection, is_authenticated, stream_by_channel, connection_generation = nil, false, {}, connection_generation + 1
+		local interrupted_subscriptions = subscriptions
+		subscriptions = {}
+		for subscription in pairs(interrupted_subscriptions) do
+			subscription.is_ended = true
+			subscription.listener.on_interrupted(reason)
 		end
 	end
 
-	local function begin()
-		local socket, why = opts.connect()
-		if not socket then return lose(why or "no sound server") end
-		generation = generation + 1
-		local mine = generation
-		local own = pulse.connection({ socket = socket, watch = opts.watch, memory = opts.memory, key = opts.key(), name = opts.name, id = opts.id, on_server_message = function() end, on_authenticated = function()
-			local now = conn
-			if not now or mine ~= generation then return end
-			is_in = true
-			for listening in pairs(all) do
-				listening.follower.on_started({ can_have_missed_events = false })
-				create(now, listening)
+	local function connect()
+		local socket, error_message = options.connect()
+		if not socket then return on_disconnected(error_message or "no sound server") end
+		connection_generation = connection_generation + 1
+		local own_generation = connection_generation
+		local new_connection = pulse_protocol.connect({ socket = socket, watch = options.watch, memory = options.memory, cookie = options.read_cookie(), app_name = options.app_name, app_id = options.app_id, on_server_message = function() end, on_authenticated = function()
+			local open_connection = connection
+			if not open_connection or own_generation ~= connection_generation then return end
+			is_authenticated = true
+			for subscription in pairs(subscriptions) do
+				subscription.listener.on_started({ can_have_missed_events = false })
+				create_record_streams(open_connection, subscription)
 			end
-		end, on_disconnected = function(reason) if mine == generation then lose(reason) end end, recorded = function(channel, samples)
-			local known = keys[channel]
-			if not known or #samples < 4 then return end
+		end, on_client_name_set = nil, on_disconnected = function(reason) if own_generation == connection_generation then on_disconnected(reason) end end, on_captured_bytes = function(channel, bytes)
+			local meter_stream = stream_by_channel[channel]
+			if not meter_stream or #bytes < BYTES_PER_SAMPLE then return end
 			local peak = 0
-			for at = 1, #samples - 3, 4 do peak = math.max(peak, float_at(samples, at)) end
-			known.of.follower.on_event({ { key = known.key, peak = math.min(peak, 1) } })
+			for position = 1, #bytes - BYTES_PER_SAMPLE + 1, BYTES_PER_SAMPLE do peak = math.max(peak, decode_float32(bytes, position)) end
+			meter_stream.subscription.listener.on_event({ { endpoint_key = meter_stream.endpoint_key, peak = math.min(peak, 1) } })
 		end })
-		if not own.dead then conn = own end
+		if not new_connection.end_reason then connection = new_connection end
 	end
 
-	return function(taps, follower)
-		--: is(taps, List(Tap)); is(follower, results.EventListener(List(sound_graph.Level)))
-		local listening = { follower = follower, taps = taps, channels = {}, is_stopped = false } --: is(listening, Listening)
-		all[listening] = true
-		local own = conn
-		if own and is_in then
-			follower.on_started({ can_have_missed_events = false })
-			create(own, listening)
-		elseif not own then begin() end
+	return function(targets, listener)
+		--: is(targets, List(MeterTarget)); is(listener, results.EventListener(List(sound_graph.PeakLevel)))
+		--: returns(results.Operation)
+		local subscription = { listener = listener, targets = targets, channels = {}, is_ended = false } --: is(subscription, MeterSubscription)
+		subscriptions[subscription] = true
+		local open_connection = connection
+		if open_connection and is_authenticated then
+			listener.on_started({ can_have_missed_events = false })
+			create_record_streams(open_connection, subscription)
+		elseif not open_connection then connect() end
 		return { cancel = function()
-			if listening.is_stopped then return end
-			listening.is_stopped, all[listening] = true, nil
-			local now = conn
-			if not now then return end
-			for _, channel in pairs(listening.channels) do
-				keys[channel] = nil
-				now:ask(pulse.COMMANDS.delete_recording, pulse.number(channel), function() end)
+			if subscription.is_ended then return end
+			subscription.is_ended, subscriptions[subscription] = true, nil
+			local current_connection = connection
+			if not current_connection then return end
+			for _, channel in pairs(subscription.channels) do
+				stream_by_channel[channel] = nil
+				delete_record_stream(current_connection, channel)
 			end
-			if not next(all) then
-				now:close()
-				conn, is_in, keys, generation = nil, false, {}, generation + 1
+			if not next(subscriptions) then
+				current_connection:close()
+				connection, is_authenticated, stream_by_channel, connection_generation = nil, false, {}, connection_generation + 1
 			end
 		end, subscribe_to_progress = nil }
 	end
