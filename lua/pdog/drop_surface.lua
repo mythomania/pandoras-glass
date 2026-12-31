@@ -20,13 +20,13 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { windows = ui_windows.Windows, person = elements.Person, stands = Function({}, { Optional(stands.DesktopWindowService) }), seen = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer, Optional(presentations.Spot) }, {}), problem = Function({ String }, {}), log = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { windows = ui_windows.Windows, person = elements.UserPreferences, stands = Function({}, { Optional(stands.DesktopWindowService) }), seen = Function({}, { seens.Theme }), takes = Function({ selections.DataOffer }, { Optional(String) }), take = Function({ selections.DataOffer, Optional(presentations.Spot) }, {}), problem = Function({ String }, {}), log = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: DropSurface = { open = Function({}, {}), close = Function({}, {}) }
 
 -- How often it's checked whether a screen was added (ms).
 local AGAIN_MS = 10000
 
-local EMPTY = { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} } --: is(EMPTY, elements.Element)
+local EMPTY = { discriminator = "drawing", width = 0, height = 0, draw = function() end, draw_arguments = {} } --: is(EMPTY, elements.Element)
 
 function M.new(o)
 	--: is(o, Options)

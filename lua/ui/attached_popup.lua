@@ -49,7 +49,7 @@ local UNANSWERED_MS = 300
 --: Pointer = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
 --: Options = {
 --:   backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window,
---:   person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.UiState,
+--:   person = elements.UserPreferences, now_ms = Function({}, { Number }), ui_state = keeping.UiState,
 --:   root = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, cursor = Function({ String }, {}),
 --:   pointer = Optional(Pointer),
 --: }
@@ -92,32 +92,32 @@ function M.open(o)
 		return child:measure_intrinsic_widths()
 	end, place_children = function(children, room)
 		local child = children.get_child(1)
-		local _, wide = child:measure_intrinsic_widths()
-		local _, h = child:measure(wide, nil)
+		local _, width = child:measure_intrinsic_widths()
+		local _, h = child:measure(width, nil)
 		child:set_position(0, 0)
-		return room.w, room.h or h
+		return room.width, room.height or h
 	end } --: is(arrange, elements.LayoutManager)
 	-- Saves the content's preferred size for the popup. What a held one has beyond its width would lie in the room after it, which belongs to what follows.
 	local cut = { measure_intrinsic_widths = function(children) return children.get_child(1):measure_intrinsic_widths() end, place_children = function(children, room)
 		local child = children.get_child(1)
-		local narrow, wide = child:measure_intrinsic_widths()
+		local narrow, width = child:measure_intrinsic_widths()
 		-- Logical pixels of the window, which are the popup's.
 		local most_w, most_h = win:get_available_size()
-		if most_w then wide = max(narrow, min(wide, most_w)) end
-		local w, h = child:measure(wide, nil)
+		if most_w then width = max(narrow, min(width, most_w)) end
+		local w, h = child:measure(width, nil)
 		child:set_position(0, 0)
-		wants.w, wants.h = min(max(w, wide), most_w or math.huge), min(h, most_h or math.huge)
-		return held.w or room.w, room.h or h
+		wants.w, wants.h = min(max(w, width), most_w or math.huge), min(h, most_h or math.huge)
+		return held.w or room.width, room.height or h
 	end } --: is(cut, elements.LayoutManager)
-	local inner = { discriminator = "group", arrange = cut, clip = { border = 0, corner_radius = 0 }, children = { elements.create_part("near", o.root) } } --: is(inner, elements.Element)
+	local inner = { discriminator = "group", layout_manager = cut, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { elements.create_part("near", o.root) } } --: is(inner, elements.Element)
 	local ui = tree.new({ opens = false, person = o.person, kept = o.ui_state, w = ROOM, h = ROOM, scale = win.scale,
-		root = function() return { discriminator = "group", arrange = arrange, children = { inner } } end })
+		root = function() return { discriminator = "group", layout_manager = arrange, children = { inner } } end })
 	ui:update()
-	local popup, why = win:open_popup(whole_place(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
+	local popup, error_message = win:open_popup(whole_place(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
 	if not popup then
 		-- What it has read would go on telling it, and keep the whole window.
 		ui:close()
-		return nil, why
+		return nil, error_message
 	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:read_clipboard_text(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)

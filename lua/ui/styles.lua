@@ -574,10 +574,10 @@ local function stops_of(on, stops)
 	--: is(on, Sheet)
 	--: is(stops, List(looks.Stop))
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	for i, stop in ipairs(stops) do out[i] = color(on, stop.color) .. " " .. percent(stop.at) end
-	return table.concat(out, ", ")
+	local parts = {}
+	--: is(parts, List(String))
+	for i, stop in ipairs(stops) do parts[i] = color(on, stop.color) .. " " .. percent(stop.at) end
+	return table.concat(parts, ", ")
 end
 
 -- A layer, as image, position, size and repeat.
@@ -666,15 +666,15 @@ local function shadows_of(on, shadows)
 	--: is(on, Sheet)
 	--: is(shadows, List(looks.Shadow))
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
+	local parts = {}
+	--: is(parts, List(String))
 	for i = #shadows, 1, -1 do
 		local s = shadows[i]
 		if s then
-			out[#out + 1] = (s.inside and "inset " or "") .. rem(s.x) .. " " .. rem(s.y) .. " " .. rem(s.blur) .. (s.spread and " " .. rem(s.spread) or "") .. " " .. color(on, s.color)
+			parts[#parts + 1] = (s.inside and "inset " or "") .. rem(s.x) .. " " .. rem(s.y) .. " " .. rem(s.blur) .. (s.spread and " " .. rem(s.spread) or "") .. " " .. color(on, s.color)
 		end
 	end
-	return #out > 0 and table.concat(out, ", ") or "none"
+	return #parts > 0 and table.concat(parts, ", ") or "none"
 end
 
 local function cut_of(cut)
@@ -682,10 +682,10 @@ local function cut_of(cut)
 	--: returns(String)
 	if cut.discriminator == "round" then return ("inset(0 round %s)"):format(rem(cut.corner_radius_rem))
 	elseif cut.discriminator == "ellipse" then return "ellipse(50% 50%)" end
-	local out = {}
-	--: is(out, List(String))
-	for i, p in ipairs(cut.points) do out[i] = percent(p[1]) .. " " .. percent(p[2]) end
-	return "polygon(" .. table.concat(out, ", ") .. ")"
+	local parts = {}
+	--: is(parts, List(String))
+	for i, p in ipairs(cut.points) do parts[i] = percent(p[1]) .. " " .. percent(p[2]) end
+	return "polygon(" .. table.concat(parts, ", ") .. ")"
 end
 
 -- The room at the sides. The arrow of what opens a list stands in it.
@@ -945,8 +945,8 @@ local function uses_of(page)
 					if inside then walk(inside) end
 				end
 			end
-			for i = 1, math.min(ROWS, source.count()) do
-				local id = source.key_at(i)
+			for i = 1, math.min(ROWS, source.count_items()) do
+				local id = source.find_key_at(i)
 				if id then use_cells(el.row(id, false)) end
 			end
 			use_cells(el.like or {})

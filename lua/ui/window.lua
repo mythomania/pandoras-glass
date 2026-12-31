@@ -104,7 +104,7 @@ local M = {}
 --:   wrap = Function({ display.DisplayList, List(regions.PixelBounds) }, { display.DisplayList, List(regions.PixelBounds) }),
 --:   is_stale = Function({}, { Boolean }),
 --: }
---: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Box = { x = Number, y = Number, width = Number, height = Number }
 --: Heard = Function({ selections.DataSource }, { selections.DataSource })
 --: Uses = { next = List(Function({ windows.Window }, {})) }
 --   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
@@ -134,7 +134,7 @@ local M = {}
 --:   min_h = Optional(Number), bare = Optional(Boolean),
 --:   wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })),
 --:   get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean),
---:   menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.UiState,
+--:   menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.UserPreferences, ui_state = keeping.UiState,
 --:   root = Function({ String }, { elements.Element }),
 --:   frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}),
 --:   on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}),
@@ -352,8 +352,8 @@ local function open_one(system, o, where, heard, uses, native)
 	-- over_is_new: it's another overlay than when the window was drawn last, or there is none any more
 	local overlay, over_is_new = nil, false --: is(overlay, Optional(Overlay)); is(over_is_new, Boolean)
 	-- What was shown last, without the overlay
-	local seen = nil
-	--: is(seen, Optional(display.DisplayList))
+	local display_list = nil
+	--: is(display_list, Optional(display.DisplayList))
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) offer_from(win, heard, which, selections.create_text_source(text)) end,
 		get = function(which, fn) win:read_clipboard_text(which, fn) end,
@@ -367,7 +367,7 @@ local function open_one(system, o, where, heard, uses, native)
 		local node = path and path ~= "" and ui.hub.by_path[path]
 		local x, y, w, h = 0, 0, ui.w, ui.h
 		if node then x, y, w, h = tree.box_of(node) end
-		return win:start_drag(offered, seen and along_of(seen, x, y, w, h) or nil)
+		return win:start_drag(offered, display_list and along_of(display_list, x, y, w, h) or nil)
 	end or nil)
 	local function paths_at(x, y)
 		--: is(x, Number)
@@ -403,11 +403,11 @@ local function open_one(system, o, where, heard, uses, native)
 		wanted_w, wanted_h = size(room_w, room_h)
 	end
 	local has_keyboard, waiting = false, {} --: is(waiting, List(Waiting))
-	local function copied(hear)
-		--: is(hear, selections.DataOfferCallback)
+	local function copied(callback)
+		--: is(callback, selections.DataOfferCallback)
 		--: returns()
-		if has_keyboard then return hear(win:get_data_offer("clipboard")) end
-		local one = { hear = hear, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
+		if has_keyboard then return callback(win:get_data_offer("clipboard")) end
+		local one = { hear = callback, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
 		waiting[#waiting + 1] = one
 	end
 	-- Where the window is isn't known, only that a new one is usually put in the middle; and it grows to the right and down. So it only grows by itself as far as what began there stays on the screen.
@@ -504,7 +504,7 @@ local function open_one(system, o, where, heard, uses, native)
 				return win:begin_resize(edge, o.shape and o.shape() or nil)
 			end
 			local under = input:list_nodes_at(x, y)[1]
-			local is = under and under.el.is
+			local is = under and under.el.control
 			if is and is.role == "title bar" then
 				local before = title_pressed
 				title_pressed = nil
@@ -586,7 +586,7 @@ local function open_one(system, o, where, heard, uses, native)
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.discriminator == "key" then
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms }
+			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
 			--: is(key, controls.Key)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
@@ -607,7 +607,7 @@ local function open_one(system, o, where, heard, uses, native)
 	local function is_stale()
 		--: returns(Boolean)
 		local over = overlay
-		return ui.hub.stale or seen ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
+		return ui.hub.stale or display_list ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
 	end
 	local function show()
 		if menu and menu.gone then close_menu() end
@@ -628,14 +628,14 @@ local function open_one(system, o, where, heard, uses, native)
 		local holes = with and with.holes
 		if holes and fainter:put(holes()) then backs_are_new = true end
 		if is_stale() and win:can_draw_frame() then
-			local list, changed = seen, {}
+			local list, changed = display_list, {}
 			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.PixelBounds))
 			if ui.hub.stale then
 				local new, where = ui:frame()
 				if new then list, changed = new, where end
 			end
 			if list then
-				seen = list
+				display_list = list
 				local over = overlay
 				if over_is_new then changed, over_is_new = { { 0, 0, win.w, win.h } }, false end
 				if over then list, changed = over.wrap(list, changed) end
@@ -653,8 +653,8 @@ local function open_one(system, o, where, heard, uses, native)
 		local field, x, y = input:field()
 		local popup = nil --: is(popup, Optional(popups.Popup))
 		if with then
-			local other, left, top, on = with.field()
-			if other then field, x, y, popup = other, left, top, on end
+			local other_field, left, top, on = with.field()
+			if other_field then field, x, y, popup = other_field, left, top, on end
 		end
 		local told = field and field.edited_text.can_change and field_of(typing.get_editor(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
 		if told then told.popup = popup end
@@ -686,8 +686,8 @@ local function open_one(system, o, where, heard, uses, native)
 	--: is(shown, Shown)
 	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, list_element_paths_at = paths_at, scale_at = function(x, y)
 			for _, node in ipairs(input:list_nodes_at(x, y)) do
-				local is = node.el.is
-				if is and is.scale then return is.scale() end
+				local is = node.el.control
+				if is and is.get_pixels_per_unit then return is.get_pixels_per_unit() end
 			end
 			return nil
 		end, box = function(is_it)
@@ -696,21 +696,21 @@ local function open_one(system, o, where, heard, uses, native)
 			local node = best and ui.hub.by_path[best]
 			if not node then return nil end
 			local x, y, w, h = tree.box_of(node)
-			return { x = x, y = y, w = w, h = h }
+			return { x = x, y = y, width = w, height = h }
 		end, boxes = function(is_it)
-			local out = {} --: is(out, List(Box))
+			local boxes = {} --: is(boxes, List(Box))
 			for path, node in pairs(ui.hub.by_path) do
 				if not is_it(path) then continue end
 				local x, y, w, h = tree.box_of(node)
-				out[#out + 1] = { x = x, y = y, w = w, h = h }
+				boxes[#boxes + 1] = { x = x, y = y, width = w, height = h }
 			end
-			return out
+			return boxes
 		end, copy_text = function(which, text) offer_from(win, heard, which, selections.create_text_source(text)) end, cursor = function(wanted)
 			if wanted == shape then return end
 			shape = wanted
 			win:set_cursor(wanted)
-		end, get_draw_count = function() return drawn end, list = function() return seen end, drag = function(offered, popup)
-			return win:start_drag(offered, seen and along_of(seen, 0, 0, ui.w, ui.h) or nil, popup)
+		end, get_draw_count = function() return drawn end, list = function() return display_list end, drag = function(offered, popup)
+			return win:start_drag(offered, display_list and along_of(display_list, 0, 0, ui.w, ui.h) or nil, popup)
 		end, set_overlay = function(new) overlay, over_is_new = new, true end, has_pointer_overlay = function() return overlay ~= nil and overlay.uses_pointer end, paste = function(given)
 			if input:paste(given) then return true end
 			if not passing or not passing.find_accepted_media_type(given, false) then return false end
@@ -832,9 +832,9 @@ local function opened_of(self, shown, title, of)
 				if one.ui == ui then
 					local native = shown.native
 					native.opens_behind = true
-					local new, why = open_one(self.system, o, nil, self.heard, self.uses, native)
+					local new, error_message = open_one(self.system, o, nil, self.heard, self.uses, native)
 					native.opens_behind = nil
-					if not new then return nil, why end
+					if not new then return nil, error_message end
 					new.rest()
 					local behind = shown.behind
 					if behind then behind[i] = new end
@@ -854,8 +854,8 @@ local function opened_of(self, shown, title, of)
 		end
 		shown.native.stands = shown.stands()
 		local closed = shown.closed
-		local new, why = open_one(self.system, o, nil, self.heard, self.uses, shown.native)
-		if not new then return nil, why end
+		local new, error_message = open_one(self.system, o, nil, self.heard, self.uses, shown.native)
+		if not new then return nil, error_message end
 		if self.reader then self.reader:remove(ui) end
 		put_in(shown, new)
 		if self.reader then self.reader:add(new.ui, o.title) end
@@ -876,10 +876,10 @@ local function opened_of(self, shown, title, of)
 		local stands = shown.stands()
 		shown.native.stands = stands
 		local front = content_of(shown)
-		local new, why = open_one(self.system, o, nil, self.heard, self.uses, shown.native)
+		local new, error_message = open_one(self.system, o, nil, self.heard, self.uses, shown.native)
 		if not new then
 			shown.native.o = front.o
-			return nil, why
+			return nil, error_message
 		end
 		-- After the new one has taken the place, so that the window never stands without the keyboard.
 		front.rest()
@@ -913,8 +913,8 @@ function Windows:open(o, where)
 	--: is(where, Optional(places.WindowRole))
 	--: returns(Optional(WindowContentHandle), Optional(String))
 	if self.are_all_closed then return nil, "the app is ending" end
-	local shown, why = open_one(self.system, o, where, self.heard, self.uses, nil)
-	if not shown then return nil, why end
+	local shown, error_message = open_one(self.system, o, where, self.heard, self.uses, nil)
+	if not shown then return nil, error_message end
 	self.all[#self.all + 1] = shown
 	if o.takes_keys then self.heir = { shown = shown, until_ms = self.system.now_ms() + HEIR_MS } end
 	if self.reader then self.reader:add(shown.ui, o.title) end

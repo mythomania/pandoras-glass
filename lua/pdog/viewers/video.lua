@@ -372,7 +372,7 @@ return function(o)
 				--: is(w, Number); is(h, Number); is(seen, controls.Box); is(scale, Number)
 				--: returns()
 				local to_w, to_h = max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
-				local is_part = seen.w < w - 1 or seen.h < h - 1
+				local is_part = seen.width < w - 1 or seen.height < h - 1
 				if to_w * to_h > (is_part and wide * high or MOST) then to_w, to_h = wide, high end
 				local own = film and film.pictures
 				if own and own.rotation_degrees_clockwise % 180 ~= 0 then to_w, to_h = to_h, to_w end
@@ -417,7 +417,7 @@ return function(o)
 					list:fill(0, top, w, h - top, colors.fill)
 					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().visualization_type, colors.ink, colors.line, moving.values(), 0)
 				end
-				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
+				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.width), h = min(h, seen.height), style = function(letters) return around.person.get_text_style(letters) end }) end
 			end
 			--: is(paint, Paint)
 			local large = setmetatable({ changes = seen_changes, paint = paint }, Large)

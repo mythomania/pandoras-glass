@@ -32,7 +32,7 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 -- How long the pointer has to be away from a row before its controls move again: longer than crossing the gap between two of them takes.
 local THAW_MS = 400
 
---: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Box = { x = Number, y = Number, width = Number, height = Number }
 --: Control = {
 --:   key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }),
 --:   raw = Boolean, is_kept = Boolean,
@@ -163,18 +163,18 @@ local function hold_row(self)
 			if frozen.was[control.key] then last = i end
 		end
 	end
-	local out = {} --: is(out, List(Control))
+	local controls = {} --: is(controls, List(Control))
 	for _, key in ipairs(frozen.keys) do
 		local control = now[key] or frozen.was[key]
-		if control then frozen.was[key], out[#out + 1] = control, control end
+		if control then frozen.was[key], controls[#controls + 1] = control, control end
 	end
 	for i, control in ipairs(self.controls) do
-		if row_of(control) ~= frozen.row then out[#out + 1] = control
+		if row_of(control) ~= frozen.row then controls[#controls + 1] = control
 		elseif i > last and not frozen.was[control.key] then
-			frozen.keys[#frozen.keys + 1], frozen.was[control.key], out[#out + 1] = control.key, control, control
+			frozen.keys[#frozen.keys + 1], frozen.was[control.key], controls[#controls + 1] = control.key, control, control
 		end
 	end
-	return out
+	return controls
 end
 
 local function wants(self)
@@ -222,7 +222,7 @@ local function pointer_of(self, key)
 			self.o.on_pointer_event(what, key, x, y)
 		end
 		local is_raw = false
-		for _, one in ipairs(self.o.controls()) do if one.key == key then is_raw = one.raw end end
+		for _, control in ipairs(self.o.controls()) do if control.key == key then is_raw = control.raw end end
 		if not is_raw then
 			if what == "move" then self.o.on_pointer_event("over", key, x, y) end
 			return false
@@ -361,20 +361,20 @@ function Beside:run()
 			local is_other = there ~= nil and differs(there, place)
 			if there and at then there.is_fit = true
 			elseif there and not is_other and not moves[row] and there.near:is_placed() then
-				local own = there.near:box()
+				local rect = there.near:box()
 				-- One that was drawn stays in its line while the pointer is in the row.
-				if own and not (frozen and frozen.row == row and there.is_seen) then
+				if rect and not (frozen and frozen.row == row and there.is_seen) then
 					local against = how and span or line
-					local is_on_above = above ~= nil and not no_room and covers(own, above)
+					local is_on_above = above ~= nil and not no_room and covers(rect, above)
 					-- What begins its row or a line goes to the other side of the rows between it and the window; another one begins a line first.
 					if is_on_above and (how or not box) then no_room = true
-					elseif how ~= "back" and (is_on_above or against and covers(own, against)) then how = how and "back" or "after" end
+					elseif how ~= "back" and (is_on_above or against and covers(rect, against)) then how = how and "back" or "after" end
 				end
 				if no_room ~= there.no_room or how ~= there.line then
 					there.no_room, there.line = no_room, how
 					place = place_of(self, control, box, above, span, how, no_room)
 					is_other = differs(there, place)
-				elseif own then there.is_fit = true end
+				elseif rect then there.is_fit = true end
 			end
 			if there and is_other then
 				moves[row] = true
@@ -400,13 +400,13 @@ function Beside:run()
 			if not (there and there.is_seen) then waits[row] = true end
 			if there then
 				last[row] = there
-				local own = there.near:box()
+				local rect = there.near:box()
 				if not there.is_fit or not there.near:is_placed() then moves[row] = true end
 				-- While its size changes it has no box, and what stands beyond its row keeps its place.
-				if not own then waits[row] = true end
-				if own and not at then
-					spans[row] = joined(span, own)
-					lines[row] = how and own or joined(line, own)
+				if not rect then waits[row] = true end
+				if rect and not at then
+					spans[row] = joined(span, rect)
+					lines[row] = how and rect or joined(line, rect)
 				end
 			end
 		end

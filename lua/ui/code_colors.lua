@@ -14,7 +14,7 @@ local function named(colors)
 	--: is(colors, List(Group))
 	--: returns(Map(String, Number))
 	local out = {} --: is(out, Map(String, Number))
-	for _, one in ipairs(colors) do for name in one.names:gmatch("%S+") do out[name] = one.color end end
+	for _, color in ipairs(colors) do for name in color.names:gmatch("%S+") do out[name] = color.color end end
 	return out
 end
 

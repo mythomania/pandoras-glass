@@ -69,7 +69,7 @@ local floor, max, min = math.floor, math.max, math.min
 --: ToolbarItem = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), list_items = Function({}, { List(ToolbarItem) }) }
 --: Options = {
---:   person = elements.Person, colors = markings.Colors, width_px = Number, run = Function({ String }, {}),
+--:   person = elements.UserPreferences, colors = markings.Colors, width_px = Number, run = Function({ String }, {}),
 --:   on_hovered_tip_changed = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})),
 --:   wheel = Function({ String }, {}),
 --: }
@@ -78,11 +78,11 @@ local floor, max, min = math.floor, math.max, math.min
 local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, control_height.HEIGHT, signs.SIDE, 60, 6, 4
 
 local function plate(list, w, h, args) list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2]) end
---: is(plate, elements.Draw)
+--: is(plate, elements.DrawFunction)
 local function back(list, w, h, args, status)
-	if status.hovered then list:round_rect(0, 0, w, h, args[1] or 0, args[2]) end
+	if status.is_hovered then list:round_rect(0, 0, w, h, args[1] or 0, args[2]) end
 end
---: is(back, elements.Draw)
+--: is(back, elements.DrawFunction)
 
 -- args: the value, its color, that of the rest, and that of the outline or 0.
 local function groove(list, w, h, args, status)
@@ -92,11 +92,11 @@ local function groove(list, w, h, args, status)
 	if outline ~= 0 then list:round_rect(KNOB - 1.5, y - 1.5, long + 3, GROOVE + 3, GROOVE / 2 + 1.5, outline) end
 	list:round_rect(KNOB, y, long, GROOVE, GROOVE / 2, line)
 	list:round_rect(KNOB, y, max(GROOVE, at - KNOB), GROOVE, GROOVE / 2, color)
-	local r = (status.hovered or status.pressed) and KNOB or KNOB - 1.5
+	local r = (status.is_hovered or status.is_pressed) and KNOB or KNOB - 1.5
 	if outline ~= 0 then list:round_rect(at - r - 1.5, h / 2 - r - 1.5, 2 * r + 3, 2 * r + 3, r + 1.5, outline) end
 	list:round_rect(at - r, h / 2 - r, 2 * r, 2 * r, r, color)
 end
---: is(groove, elements.Draw)
+--: is(groove, elements.DrawFunction)
 M.groove = groove
 
 -- A waveform is drawn where the groove is at least so long; where it isn't known yet there are dashes, DASH wide and GAP apart (logical pixels).
@@ -123,13 +123,13 @@ end
 -- The last waves and what draws them, the newest last.
 --: Groove = {
 --:   wave = Wave,
---:   draw = elements.Draw,
+--:   draw = elements.DrawFunction,
 --: }
 local wave_grooves, MOST_GROOVES = {}, 8 --: is(wave_grooves, List(Groove))
 -- The same function for the same wave, so that a drawing with it only counts as another one when the wave is.
 function M.wave_groove(wave)
 	--: is(wave, Wave)
-	--: returns(elements.Draw)
+	--: returns(elements.DrawFunction)
 	for _, one in ipairs(wave_grooves) do
 		if one.wave == wave then return one.draw end
 	end
@@ -174,30 +174,30 @@ function M.wave_groove(wave)
 	local function outline_of(long, h)
 		--: is(long, Number); is(h, Number)
 		--: returns(Outline)
-		for _, one in ipairs(outlines) do
-			if one.long == long and one.h == h then return one end
+		for _, outline in ipairs(outlines) do
+			if outline.long == long and outline.h == h then return outline end
 		end
 		local columns = max(1, floor(long))
 		local levels, middle, half = levels_of(columns), h / 2, h / 2 - 1
 		local known, each = #levels / 2, long / columns
-		local made = { long = long, h = h, count = 0, xs = {}, tops = {}, bottoms = {}, above = {}, below = {}, ends = KNOB + known * each } --: is(made, Outline)
+		local outline = { long = long, h = h, count = 0, xs = {}, tops = {}, bottoms = {}, above = {}, below = {}, ends = KNOB + known * each } --: is(outline, Outline)
 		local function add(x, low, high)
 			--: is(x, Number); is(low, Number); is(high, Number)
 			--: returns()
-			local n = made.count + 1
+			local n = outline.count + 1
 			-- At least a pixel high, so that silence is a line.
 			local top, bottom = min(middle - high * half / 127, middle - 0.5), max(middle - low * half / 127, middle + 0.5)
-			made.count, made.xs[n], made.tops[n], made.bottoms[n] = n, x, top, bottom
-			made.above[n], made.below[n] = { x, top, 1 }, { x, bottom, 1 }
+			outline.count, outline.xs[n], outline.tops[n], outline.bottoms[n] = n, x, top, bottom
+			outline.above[n], outline.below[n] = { x, top, 1 }, { x, bottom, 1 }
 		end
 		if known > 0 then
 			add(KNOB, levels[1] or 0, levels[2] or 0)
 			for i = 1, known do add(KNOB + (i - 0.5) * each, levels[2 * i - 1] or 0, levels[2 * i] or 0) end
-			add(made.ends, levels[2 * known - 1] or 0, levels[2 * known] or 0)
+			add(outline.ends, levels[2 * known - 1] or 0, levels[2 * known] or 0)
 		end
 		if #outlines >= MOST_OUTLINES then table.remove(outlines, 1) end
-		outlines[#outlines + 1] = made
-		return made
+		outlines[#outlines + 1] = outline
+		return outline
 	end
 	local function draw(list, w, h, args, status)
 		local long = max(0, w - 2 * KNOB)
@@ -238,13 +238,13 @@ function M.wave_groove(wave)
 		-- What isn't known yet: dashes.
 		local x = outline.ends
 		while x < KNOB + long do
-			local wide = min(DASH, KNOB + long - x)
-			list:fill(x, middle - 0.5, wide, 1, x + wide / 2 <= at and color or line)
+			local width = min(DASH, KNOB + long - x)
+			list:fill(x, middle - 0.5, width, 1, x + width / 2 <= at and color or line)
 			x = x + DASH + GAP
 		end
 		list:fill(at - 1, 0, 2, h, color)
 	end
-	--: is(draw, elements.Draw)
+	--: is(draw, elements.DrawFunction)
 	if #wave_grooves >= MOST_GROOVES then table.remove(wave_grooves, 1) end
 	wave_grooves[#wave_grooves + 1] = { wave = wave, draw = draw }
 	return draw
@@ -269,7 +269,7 @@ function M.live_groove(live, wave, colors)
 		--: is(colors_given, String)
 		--: returns(elements.Element)
 		local ink, line, halo = colors_given:match("^(%d+) (%d+) (%d+)$")
-		local drawing = { discriminator = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
+		local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and M.wave_groove(wave) or groove, draw_arguments = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
 		return drawing
 	end
 	if #lives >= MOST_LIVES then table.remove(lives, 1) end
@@ -299,11 +299,11 @@ elseif kind == "smooth" then
 		-- A bar's height is where its middle would be; the curve goes on flat to both edges.
 		local each, heights, peaks = w / bars, curves.interpolate_catmull_rom(values, from, bars), curves.interpolate_catmull_rom(values, from + bars, bars)
 		local places = #heights
-		local first, wide = x + each / 2, (w - each) / max(1, places - 1)
+		local first, width = x + each / 2, (w - each) / max(1, places - 1)
 		-- Filled as a column for each pixel: a path of this size takes twice as long to fill for each frame (43 % of a core instead of 26 % in a file's own
 		-- window of 760 px, drawn on the processor).
 		for column = 0, max(1, floor(w)) - 1 do
-			local place = min(places - 1, max(0, (x + column + 0.5 - first) / max(1e-9, wide)))
+			local place = min(places - 1, max(0, (x + column + 0.5 - first) / max(1e-9, width)))
 			local before = floor(place)
 			local low, high = heights[before + 1] or 0, heights[min(places, before + 2)] or 0
 			local tall = max(1, (low + (high - low) * (place - before)) * h)
@@ -311,7 +311,7 @@ elseif kind == "smooth" then
 		end
 		local above, is_held = { x, y + h - max(1, (peaks[1] or 0) * h) }, false --: is(above, List(Number))
 		for i, peak in ipairs(peaks) do
-			above[#above + 1], above[#above + 2] = first + (i - 1) * wide, y + h - max(1, peak * h)
+			above[#above + 1], above[#above + 2] = first + (i - 1) * width, y + h - max(1, peak * h)
 			is_held = is_held or (peak - (heights[i] or 0)) * h > 1
 		end
 		above[#above + 1], above[#above + 2] = x + w, y + h - max(1, (peaks[#peaks] or 0) * h)
@@ -328,7 +328,7 @@ elseif kind == "smooth" then
 end
 -- args: 1 for a spectrum, 2 for a smooth one and 0 for an oscilloscope, the color, that of the peaks, then the values.
 local function levels(list, w, h, args) M.draw_levels(list, 0, 0, w, h, args[1] == 1 and "spectrum" or args[1] == 2 and "smooth" or "oscilloscope", args[2] or 0, args[3] or 0, args, 3) end
---: is(levels, elements.Draw)
+--: is(levels, elements.DrawFunction)
 
 -- Makes the drawing of a `levels` part from "kind ink line wide". The same function for the same values, so that the part is only made anew when they say so.
 --: Moving = {
@@ -348,7 +348,7 @@ local function moving(values)
 		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
 		local args = { kind == "spectrum" and 1 or kind == "smooth" and 2 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
 		for _, value in ipairs(values()) do args[#args + 1] = value end
-		local drawing = { discriminator = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
+		local drawing = { discriminator = "drawing", width = tonumber(wide) or 0, height = HIGH - 10, draw = levels, draw_arguments = args } --: is(drawing, elements.Element)
 		return drawing
 	end
 	if #movings >= MOST_MOVINGS then table.remove(movings, 1) end
@@ -360,13 +360,13 @@ local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
 	--: returns(elements.LayoutManager)
 	return { measure_intrinsic_widths = function() return w, w end, place_children = function(children, room)
-		local wide = most and max(w, room.w) or w
+		local width = most and max(w, room.width) or w
 		for i = 1, children.count do
 			local child = children.get_child(i)
-			local own_w, own_h = child:measure(wide, h)
-			child:set_position((wide - own_w) / 2, (h - own_h) / 2)
+			local own_w, own_h = child:measure(width, h)
+			child:set_position((width - own_w) / 2, (h - own_h) / 2)
 		end
-		return wide, h
+		return width, h
 	end }
 end
 local BUTTON, FLEXIBLE = fixed(28, HIGH - 4, false), fixed(LEAST, HIGH - 4, true)
@@ -374,38 +374,38 @@ local slid = {} --: is(slid, Map(Number, elements.LayoutManager))
 local rows = {} --: is(rows, Map(Number, elements.LayoutManager))
 -- As wide as the second child, which isn't drawn.
 local WIDEST = { measure_intrinsic_widths = function(children) return children.get_child(2):measure_intrinsic_widths() end, place_children = function(children)
-	local _, wide = children.get_child(2):measure_intrinsic_widths()
-	local w, h = children.get_child(1):measure(wide, nil)
-	children.get_child(1):set_position(wide - w, 0)
-	return wide, h
+	local _, width = children.get_child(2):measure_intrinsic_widths()
+	local w, h = children.get_child(1):measure(width, nil)
+	children.get_child(1):set_position(width - w, 0)
+	return width, h
 end } --: is(WIDEST, elements.LayoutManager)
 
-local function whole(wide)
-	--: is(wide, Number)
+local function whole(width)
+	--: is(width, Number)
 	--: returns(elements.LayoutManager)
-	return { measure_intrinsic_widths = function() return wide, wide end, place_children = function(children)
-		children.get_child(1):measure(wide, HIGH)
+	return { measure_intrinsic_widths = function() return width, width end, place_children = function(children)
+		children.get_child(1):measure(width, HIGH)
 		children.get_child(1):set_position(0, 0)
-		local _, h = children.get_child(2):measure(wide - 12, HIGH)
+		local _, h = children.get_child(2):measure(width - 12, HIGH)
 		children.get_child(2):set_position(6, (HIGH - h) / 2)
-		return wide, HIGH
+		return width, HIGH
 	end }
 end
 local wholes = {} --: is(wholes, Map(Number, elements.LayoutManager))
 
 -- Which value is under the pointer.
 function M.value_at(p)
-	--: is(p, controls.Pointing)
+	--: is(p, controls.PointerInput)
 	--: returns(Number)
-	return max(0, min(1, (p.x - KNOB) / max(1, p.w - 2 * KNOB)))
+	return max(0, min(1, (p.x - KNOB) / max(1, p.element_width - 2 * KNOB)))
 end
 
 local function slider(part, o)
 	--: is(part, Slider); is(o, Options)
 	--: returns(elements.Element)
-	local colors, wide = o.colors, part.width_px
+	local colors, width = o.colors, part.width_px
 	local tip, left = part.tip, part.on_pointer_leave
-	local is = { role = "slider", name = part.label, value = part.text(), cursor = "pointer", on_pointer_input = function(p)
+	local is = { role = "slider", name = part.label, value_text = part.text(), cursor_shape = "pointer", on_pointer_input = function(p)
 		if p.discriminator == "wheel" then
 			o.wheel(part.id)
 			return true
@@ -420,14 +420,14 @@ local function slider(part, o)
 		if left then left() end
 	end or nil } --: is(is, controls.ControlProperties)
 	local arrange = FLEXIBLE --: is(arrange, elements.LayoutManager)
-	if wide then
-		arrange = slid[wide] or fixed(wide, HIGH - 4, false)
-		slid[wide] = arrange
+	if width then
+		arrange = slid[width] or fixed(width, HIGH - 4, false)
+		slid[width] = arrange
 	end
 	local wave, live = part.peaks and part.peaks(), part.live
-	local drawing = { discriminator = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { part.value(), colors.ink, colors.line, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
+	local drawing = { discriminator = "drawing", width = 0, height = 0, draw = wave and M.wave_groove(wave) or groove, draw_arguments = { part.value(), colors.ink, colors.line, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
 	if live then drawing = M.live_groove(live, wave, { colors.ink, colors.line, colors.text_halo and colors.text_halo.color or 0 }) end
-	return { discriminator = "group", key = part.id, is = is, arrange = arrange, children = { drawing } }
+	return { discriminator = "group", key = part.id, control = is, layout_manager = arrange, children = { drawing } }
 end
 
 function M.create_toolbar_element(bar, o)
@@ -437,40 +437,40 @@ function M.create_toolbar_element(bar, o)
 	local function text(which)
 		--: is(which, String)
 		--: returns(elements.Element)
-		return { discriminator = "text", text = which, style = o.person.style(LETTERS), color = colors.ink, halo = colors.text_halo, is_single_line = true }
+		return { discriminator = "text", text = which, style = o.person.get_text_style(LETTERS), color = colors.ink, text_halo = colors.text_halo, is_single_line = true }
 	end
 	for _, part in ipairs(bar.list_items()) do
 		if part.min_toolbar_width_px and o.width_px < part.min_toolbar_width_px then continue end
 		if part.discriminator == "button" then
 			local id, label, hint = part.id, part.label, o.hint
-			local is = behaviors.button({ name = label, press = function() o.run(id) end }) --: is(is, controls.ControlProperties)
-			is.cursor = "pointer"
+			local is = behaviors.create_button_control({ name = label, press = function() o.run(id) end }) --: is(is, controls.ControlProperties)
+			is.cursor_shape = "pointer"
 			if hint then
-				is.entered = function() hint(label) end
+				is.on_pointer_enter = function() hint(label) end
 				is.on_pointer_leave = function() hint(nil) end
 			end
-			children[#children + 1] = { discriminator = "group", key = id, is = is, arrange = BUTTON, children = { { discriminator = "drawing", w = 0, h = 0, draw = back, args = { colors.corner_radius_px, colors.active } },
-				signs.create_icon_element(part.sign, colors.ink, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", w = SIGN, h = SIGN, draw = plate, args = { colors.ink, colors.text_halo and colors.text_halo.color or 0 } } } }
+			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = BUTTON, children = { { discriminator = "drawing", width = 0, height = 0, draw = back, draw_arguments = { colors.corner_radius_px, colors.active } },
+				signs.create_icon_element(part.sign, colors.ink, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", width = SIGN, height = SIGN, draw = plate, draw_arguments = { colors.ink, colors.text_halo and colors.text_halo.color or 0 } } } }
 		elseif part.discriminator == "slider" then
 			children[#children + 1] = slider(part, o)
 			if not part.width_px then flexible = #children end
 		elseif part.discriminator == "levels" then
-			local id, wide, action = part.id, part.width_px, part.action or part.id
-			local is = behaviors.button({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.ControlProperties)
-			is.cursor = "pointer"
-			local arrange = slid[wide] or fixed(wide, HIGH - 4, false)
-			slid[wide] = arrange
+			local id, width, action = part.id, part.width_px, part.action or part.id
+			local is = behaviors.create_button_control({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.ControlProperties)
+			is.cursor_shape = "pointer"
+			local arrange = slid[width] or fixed(width, HIGH - 4, false)
+			slid[width] = arrange
 			-- A part of its own: what moves is made anew many times a second, and nothing else of the toolbar is.
-			children[#children + 1] = { discriminator = "group", key = id, is = is, arrange = arrange, children = { elements.create_part("levels", moving(part.values), ("%s %d %d %d"):format(part.visualization_type, colors.ink, colors.line, wide)) } }
+			children[#children + 1] = { discriminator = "group", key = id, control = is, layout_manager = arrange, children = { elements.create_part("levels", moving(part.values), ("%s %d %d %d"):format(part.visualization_type, colors.ink, colors.line, width)) } }
 		else
-			children[#children + 1] = { discriminator = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
+			children[#children + 1] = { discriminator = "group", key = part.id, layout_manager = WIDEST, children = { text(part.text), text(part.widest) } }
 		end
 	end
 	local row = rows[flexible] or arranges.row(4, { [flexible] = 1 })
 	rows[flexible] = row
 	local arrange = wholes[o.width_px] or whole(o.width_px)
 	wholes = { [o.width_px] = arrange }
-	return { discriminator = "group", key = bar.id, is = { role = "toolbar", name = bar.label }, arrange = arrange, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", arrange = row, children = children } } }
+	return { discriminator = "group", key = bar.id, control = { role = "toolbar", name = bar.label }, layout_manager = arrange, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", layout_manager = row, children = children } } }
 end
 
 M.HIGH = HIGH

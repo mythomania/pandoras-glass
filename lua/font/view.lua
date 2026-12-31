@@ -33,7 +33,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   face = faces.Face,
 --:   names = names.Names,
 --:   timers = timers.TimerQueue,
---:   person = elements.Person,
+--:   person = elements.UserPreferences,
 --:   colors = Function({}, { Colors }),
 --:   copy = Function({ String }, {}),
 --:   show_message = Function({ String }, {}),
@@ -41,7 +41,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   set_axis = Function({ String, Number }, {}),
 --: }
 -- w, epoch: for which width and which axes, features and text. tries: how often it was asked for in this epoch.
---: Size = { size = Number, laid = Optional(readings.Laid), stamp = Number, w = Number, epoch = Number, tries = Number, draw = elements.Draw }
+--: Size = { size = Number, laid = Optional(readings.Laid), stamp = Number, w = Number, epoch = Number, tries = Number, draw = elements.DrawFunction }
 -- CHUNK characters from place first on.
 --: Chunk = { first = Number, stamp = Number, epoch = Number, tries = Number, glyphs = List(Number) }
 --: Drawn = { list = display.DisplayList, ink = Number, x0 = Number, x1 = Number }
@@ -65,13 +65,13 @@ local ON = arrange.padded_with_background(0, 0)
 local ROWS = arrange.grid(nil, 0, MARGIN, MARGIN)
 
 local function back(list, w, h, args, status)
-	if status.hovered then list:round_rect(1, 1, w - 2, h - 2, 6, args[1] or 0) end
+	if status.is_hovered then list:round_rect(1, 1, w - 2, h - 2, 6, args[1] or 0) end
 end
---: is(back, elements.Draw)
+--: is(back, elements.DrawFunction)
 local function plate(list, w, h, args) list:round_rect(0, 0, w, h, 6, args[1] or 0, 1, args[2]) end
---: is(plate, elements.Draw)
+--: is(plate, elements.DrawFunction)
 local function space() end
---: is(space, elements.Draw)
+--: is(space, elements.DrawFunction)
 
 local request
 
@@ -200,7 +200,7 @@ local function new_size(self, size)
 		local laid, is_whole = one.laid, true
 		local glyphs = laid and laid.glyphs or {} --: is(glyphs, List(Number))
 		for i = 1, #glyphs, 3 do
-			if not draw_glyph(self, list, glyphs[i] or 0, glyphs[i + 1] or 0, glyphs[i + 2] or 0, size, nil, status.scale or 1) then is_whole = false end
+			if not draw_glyph(self, list, glyphs[i] or 0, glyphs[i + 1] or 0, glyphs[i + 2] or 0, size, nil, status.pixels_per_unit or 1) then is_whole = false end
 		end
 		if one.w ~= w or one.epoch ~= self.epoch or not is_whole and one.tries < TRIES then
 			self.wanted_sizes[size] = w
@@ -225,14 +225,14 @@ end
 -- args: the place of the character, then what has to be drawn again when it changes.
 local function new_cell(self)
 	--: is(self, View)
-	--: returns(elements.Draw)
+	--: returns(elements.DrawFunction)
 	return function(list, w, h, args, status)
 		local place = args[1] or 1
 		local chunk = chunk_at(self, place)
 		local id, is_there = chunk.glyphs[place - chunk.first + 1], false
 		if id then
 			local face, scale = self.face, GLYPH / self.face.units
-			is_there = draw_glyph(self, list, id, 0, (h + (face.ascender + face.descender) * scale) / 2, GLYPH, w, status.scale or 1)
+			is_there = draw_glyph(self, list, id, 0, (h + (face.ascender + face.descender) * scale) / 2, GLYPH, w, status.pixels_per_unit or 1)
 		end
 		if chunk.epoch ~= self.epoch or not is_there and chunk.tries < TRIES then
 			self.wanted_chunks[chunk.first] = chunk
@@ -266,7 +266,7 @@ end
 local function text(self, key, words, size, color)
 	--: is(self, View); is(key, String); is(words, String); is(size, Number); is(color, Number)
 	--: returns(elements.Element)
-	return { discriminator = "text", key = key, text = words, style = self.options.person.style(size), color = color, is_single_line = true }
+	return { discriminator = "text", key = key, text = words, style = self.options.person.get_text_style(size), color = color, is_single_line = true }
 end
 
 local function said(known, code)
@@ -288,9 +288,9 @@ local function cell(self, place)
 		self.changes:read("chunk " .. chunk.first)
 		self.changes:read("epoch")
 		self.changes:read("painted " .. glyph)
-		local children = { { discriminator = "drawing", key = "back", w = 0, h = 0, draw = back, args = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", w = CELL, h = CELL, draw = self.draw_cell, args = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
+		local children = { { discriminator = "drawing", key = "back", width = 0, height = 0, draw = back, draw_arguments = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", width = CELL, height = CELL, draw = self.draw_cell, draw_arguments = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, needs_visible_box = true } } --: is(children, List(elements.Element))
 		if self.over == place then
-			children[3] = { discriminator = "group", key = "hint", arrange = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
+			children[3] = { discriminator = "group", key = "hint", layout_manager = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
 		end
 		local function set_over(new)
 			--: is(new, Optional(Number))
@@ -304,8 +304,8 @@ local function cell(self, place)
 		local is = { role = "button", name = words, press = function()
 			self.options.copy(utf8.char(code))
 			self.options.show_message("Copied " .. ("U+%04X"):format(code) .. ".")
-		end, entered = function() set_over(place) end, on_pointer_leave = function() if self.over == place then set_over(nil) end end } --: is(is, controls.ControlProperties)
-		return { discriminator = "group", key = "cell", is_merged_with_inner_control = true, arrange = ON, is = is, children = children }
+		end, on_pointer_enter = function() set_over(place) end, on_pointer_leave = function() if self.over == place then set_over(nil) end end } --: is(is, controls.ControlProperties)
+		return { discriminator = "group", key = "cell", is_merged_with_inner_control = true, layout_manager = ON, control = is, children = children }
 	end)
 end
 
@@ -339,34 +339,34 @@ local function item(self, key)
 	return elements.create_part(key, function()
 		self.changes:read("rows")
 		local row, colors = self.rows[key], self.options.colors()
-		if not row then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
+		if not row then return { discriminator = "drawing", width = 0, height = 0, draw = space, draw_arguments = {} } end
 		local section = row.section
 		if row.discriminator == "axis" then
 			local axis = self.face.axes[row.first]
-			if not axis then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, children = { axis_row(self, axis), { discriminator = "drawing", key = "below", w = 0, h = 4, draw = space, args = {} } } } } }
+			if not axis then return { discriminator = "drawing", width = 0, height = 0, draw = space, draw_arguments = {} } end
+			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, children = { axis_row(self, axis), { discriminator = "drawing", key = "below", width = 0, height = 4, draw = space, draw_arguments = {} } } } } }
 		elseif row.discriminator == "size" then
 			self.changes:read("size " .. row.size)
 			self.changes:read("epoch")
 			self.changes:read("painted")
 			local one = nil --: is(one, Optional(Size))
 			for _, each in ipairs(self.sizes) do if each.size == row.size then one = each end end
-			if not one then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
+			if not one then return { discriminator = "drawing", width = 0, height = 0, draw = space, draw_arguments = {} } end
 			local laid = one.laid
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "img", name = ("%s, %d px"):format(self.text, row.size) }, children = {
+			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, control = { role = "img", name = ("%s, %d px"):format(self.text, row.size) }, children = {
 				text(self, "label", ("%d px"):format(row.size), LABEL, colors.secondary_text_color),
-				{ discriminator = "drawing", key = "sample", w = 0, h = ceil(laid and laid.height or row.size * HIGH), draw = one.draw, args = { colors.ink, one.stamp, self.epoch, self.paintings }, parted = true },
-				{ discriminator = "drawing", key = "below", w = 0, h = BETWEEN, draw = space, args = {} },
+				{ discriminator = "drawing", key = "sample", width = 0, height = ceil(laid and laid.height or row.size * HIGH), draw = one.draw, draw_arguments = { colors.ink, one.stamp, self.epoch, self.paintings }, needs_visible_box = true },
+				{ discriminator = "drawing", key = "below", width = 0, height = BETWEEN, draw = space, draw_arguments = {} },
 			} } } }
 		elseif row.discriminator == "section" and section then
-			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.name }, children = {
-				{ discriminator = "drawing", key = "above", w = 0, h = BETWEEN, draw = space, args = {} },
+			return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = COLUMN, control = { role = "heading", name = section.name }, children = {
+				{ discriminator = "drawing", key = "above", width = 0, height = BETWEEN, draw = space, draw_arguments = {} },
 				text(self, "name", section.name, HINT + 1, colors.ink), text(self, "count", section.count == 1 and "1 character" or ("%d characters"):format(section.count), LABEL, colors.secondary_text_color),
 			} } } }
 		end
 		local cells = {} --: is(cells, List(elements.Element))
 		for i = 1, row.count do cells[i] = cell(self, row.first + i - 1) end
-		return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = ROW, children = cells } } }
+		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "group", key = "in", layout_manager = ROW, children = cells } } }
 	end)
 end
 
@@ -375,15 +375,15 @@ function View:element(key)
 	--: returns(elements.Element)
 	local known = self.own
 	if known then return known end
-	local source = { count = function()
+	local source = { count_items = function()
 		self.changes:read("rows")
 		return #self.keys
-	end, key_at = function(index) return self.keys[index] end, index_of = function(name) return self.places[name], self.places[name] ~= nil end, name = function(name) return name end }
-	--: is(source, controls.Source)
-	local own = { discriminator = "view", key = key, bar = self.bar, source = source, item = function(name) return item(self, name) end, is = { role = "document", name = self.face.family, focusable = true },
-		fill = { leading_space_px = MARGIN, tail = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, fill = function(items, room, index, offset)
-			self.w = room.w
-			local columns = max(1, floor((room.w - 2 * MARGIN) / CELL))
+	end, find_key_at = function(index) return self.keys[index] end, find_index_of = function(name) return self.places[name], self.places[name] ~= nil end, get_name = function(name) return name end }
+	--: is(source, controls.ItemSource)
+	local own = { discriminator = "view", key = key, scroll_bar_state = self.bar, item_source = source, create_item_element = function(name) return item(self, name) end, control = { role = "document", name = self.face.family, is_focusable = true },
+		scrolling_layout = { leading_space_px = MARGIN, trailing_space_px = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, place_visible_items = function(items, room, index, offset)
+			self.w = room.width
+			local columns = max(1, floor((room.width - 2 * MARGIN) / CELL))
 			if columns ~= self.columns then
 				self.columns = columns
 				self.options.timers:schedule_after(0, function()
@@ -391,9 +391,9 @@ function View:element(key)
 					self.changes:record_change("rows")
 				end)
 			end
-			return ROWS.fill(items, room, index, offset)
+			return ROWS.place_visible_items(items, room, index, offset)
 		end } }
-	--: is(own, elements.View)
+	--: is(own, elements.ViewElement)
 	self.own = own
 	return own
 end
@@ -454,7 +454,7 @@ function M.new(o)
 	--: is(self.wanted_colors, Map(String, { glyph = Number, size = Number, color = Number })); is(self.colored, Map(String, { picture = Optional(readings.Colored) }))
 	--: is(self.painted, Map(Number, Number))
 	--: is(self.drawn, Map(readings.Glyph, Drawn)); is(self.keys, List(String)); is(self.rows, Map(String, Row)); is(self.places, Map(String, Number))
-	--: is(self.over, Optional(Number)); is(self.why, Optional(String)); is(self.own, Optional(elements.Element)); is(self.draw_cell, elements.Draw)
+	--: is(self.over, Optional(Number)); is(self.why, Optional(String)); is(self.own, Optional(elements.Element)); is(self.draw_cell, elements.DrawFunction)
 	for i, size in ipairs(SIZES) do self.sizes[i] = new_size(self, size) end
 	self.draw_cell = new_cell(self)
 	rows_of(self)

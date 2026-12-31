@@ -48,19 +48,19 @@ function M.get_symbol(name, rtl)
 		--: is(corner, Corner)
 		points[i] = corner
 	end
-	local other = { size = mark.size, points = points }
-	--: is(other, Mark)
-	back[name] = other
-	return other
+	local other_mark = { size = mark.size, points = points }
+	--: is(other_mark, Mark)
+	back[name] = other_mark
+	return other_mark
 end
 
 function M.polygon(mark)
 	--: is(mark, Mark)
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	for i, p in ipairs(mark.points) do out[i] = types.percent(p[1]) .. " " .. types.percent(p[2]) end
-	return "polygon(" .. table.concat(out, ", ") .. ")"
+	local parts = {}
+	--: is(parts, List(String))
+	for i, p in ipairs(mark.points) do parts[i] = types.percent(p[1]) .. " " .. types.percent(p[2]) end
+	return "polygon(" .. table.concat(parts, ", ") .. ")"
 end
 
 return M

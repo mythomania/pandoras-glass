@@ -166,13 +166,13 @@ function M.new(o)
 		local short = texts.first_characters((text:gsub("[%c ]+", " "):gsub("^ ", "")), EXCERPT)
 		return text_files.label(one) .. (short == "" and "" or " · " .. short)
 	end
-	local source = { count = function() return #text_files.encodings end, key_at = function(i)
+	local source = { count_items = function() return #text_files.encodings end, find_key_at = function(i)
 		local one = text_files.encodings[i]
 		return one and one.id
-	end, index_of = function(key)
+	end, find_index_of = function(key)
 		for i, one in ipairs(text_files.encodings) do if one.id == key then return i, true end end
 		return 1, false
-	end, name = name_of } --: is(source, controls.Source)
+	end, get_name = name_of } --: is(source, controls.ItemSource)
 
 	return { use = function(now) around = now end, read = read_text, replace = function(content, ends, told)
 			local replace_parts = around.replace_parts

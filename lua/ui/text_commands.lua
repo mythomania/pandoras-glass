@@ -186,8 +186,8 @@ local function to_change(ed, one, dir)
 	--: returns()
 	local comparison, on = one.comparison, ed.edited_text
 	-- Wraps around at both ends.
-	local found = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
-	if found then on:select(found.from_after, found.from_after) end
+	local region = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
+	if region then on:select(region.from_after, region.from_after) end
 end
 
 add("next_change", "Next change", { "f7" }, { compares = true }, function(ed, one)

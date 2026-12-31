@@ -406,21 +406,21 @@ function M.new(o)
 	end
 
 	local last_index = 1
-	local source = { count = function() return up_to_date().root.size end, key_at = key_at, index_of = function(key)
+	local source = { count_items = function() return up_to_date().root.size end, find_key_at = key_at, find_index_of = function(key)
 		local index = index_in(up_to_date(), key)
 		if index then
 			last_index = index
 			return index, true
 		end
 		return last_index, false
-	end, name = function(key)
+	end, get_name = function(key)
 		local line = line_of(key)
 		if not line then return "" end
 		local one = line.entry
 		if one.name then return one.name end
 		if one.node_type == "comment" or not holds_others(one) then return (o.language.typed_of(doc, one)) end
 		return tostring(one.index - 1)
-	end } --: is(source, controls.Source)
+	end } --: is(source, controls.ItemSource)
 
 	local function title(one)
 		--: is(one, Entry)
@@ -442,7 +442,7 @@ function M.new(o)
 		local key = choice.active_key
 		local line = key and line_of(key) or nil
 		if line then return line end
-		local there = key and key_at(math.min((source.index_of(key)) or 1, source.count()))
+		local there = key and key_at(math.min((source.find_index_of(key)) or 1, source.count_items()))
 		return there and line_of(there) or nil
 	end
 	local function chosen()
@@ -667,7 +667,7 @@ function M.new(o)
 		local new, text = now.new, now.field:text()
 		if how == "escape" then
 			stop_typing()
-			if new then choice:set_active_key(key_at(math.min(last_index, source.count()))) end
+			if new then choice:set_active_key(key_at(math.min(last_index, source.count_items()))) end
 			return ask_list()
 		end
 		if new and now.edited_part == "name" then
@@ -796,10 +796,10 @@ function M.new(o)
 		--: is(e, controls.Key)
 		--: returns(Boolean)
 		-- What a field has no use for is for nobody else either, but for going to the next.
-		if typing then return e.key ~= "tab" and not (e.ctrl or e.super) end
-		if e.ctrl or e.super or e.shift then return false end
-		local key, line = e.key, active()
-		if e.alt then
+		if typing then return e.key_name ~= "tab" and not (e.is_ctrl_pressed or e.is_super_pressed) end
+		if e.is_ctrl_pressed or e.is_super_pressed or e.is_shift_pressed then return false end
+		local key, line = e.key_name, active()
+		if e.is_alt_pressed then
 			if key ~= "up" and key ~= "down" then return false end
 			move(key == "up" and -1 or 1)
 			return true
@@ -809,7 +809,7 @@ function M.new(o)
 		elseif not line then return false
 		elseif key == "right" then
 			if line.is_expanded == false and (line.unset or line.entry.count > 0) then toggle(line, true)
-			elseif line.is_expanded then choose(key_at((source.index_of(line.entry.key) or 0) + 1)) end
+			elseif line.is_expanded then choose(key_at((source.find_index_of(line.entry.key) or 0) + 1)) end
 		elseif key == "left" then
 			if line.is_expanded then toggle(line, false) else choose(key_at(line.over)) end
 		elseif key == "f2" or key == "enter" then
@@ -827,9 +827,9 @@ function M.new(o)
 		if not line then return end
 		if holds_others(line.entry) then toggle(line, not line.is_expanded) else change("value") end
 	end, on_key_before_list = first_key, should_capture_key = function(e)
-		if e.ctrl or e.super or e.shift then return false end
-		if e.alt then return e.key == "up" or e.key == "down" end
-		return KEPT[e.key or ""] == true
+		if e.is_ctrl_pressed or e.is_super_pressed or e.is_shift_pressed then return false end
+		if e.is_alt_pressed then return e.key_name == "up" or e.key_name == "down" end
+		return KEPT[e.key_name or ""] == true
 	end, copy = function(cut)
 		local all = {} --: is(all, List(Entry))
 		for _, one in ipairs(chosen()) do if one.node_type ~= "comment" then all[#all + 1] = one end end
@@ -851,7 +851,7 @@ function M.new(o)
 	end, paste = paste, level = function(key)
 		local line = line_of(key)
 		if not line then return nil, nil end
-		local level, is_open = { level = line.level, index = math.max(1, line.entry.index), count = line.count }, line.is_expanded --: is(level, controls.Level)
+		local level, is_open = { depth = line.level, sibling_index = math.max(1, line.entry.index), sibling_count = line.count }, line.is_expanded --: is(level, controls.TreePosition)
 		if line.entry.count == 0 and not line.unset then is_open = nil end
 		return level, is_open
 	end, on_press_before_list = nil })

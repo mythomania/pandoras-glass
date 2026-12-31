@@ -53,7 +53,7 @@ function M.highlight_from_colors(ink, paper, accent)
 		--: is(fill, Number)
 		--: returns(Boolean)
 		if M.contrast(ink, fill) < M.CONTRAST then return false end
-		for _, one in pairs(colors) do if M.contrast(one, fill) < M.COLORED then return false end end
+		for _, color in pairs(colors) do if M.contrast(color, fill) < M.COLORED then return false end end
 		return true
 	end
 	while part > LEAST and not is_readable(mixed(accent, paper, part)) do part = part - 0.01 end

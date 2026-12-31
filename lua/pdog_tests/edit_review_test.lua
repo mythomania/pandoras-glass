@@ -22,7 +22,7 @@ end
 local function start(set)
 	local kept, clock = keeping.new(nil), { now = 0 } --: is(clock, trials.Clock)
 	local own = reviews.new({ set = set, now_ms = function() return clock.now end, ui_state = kept, name = function(address) return address end, colors = function() return nil end, code = function() return nil end })
-	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
+	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
 	local sheet = looks.sheet({ page = { fill = looks.color("paper", 0xffffffff), color = looks.color("ink", 0xff000000) } })
 	local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, clock = clock, w = 1200, h = 600,
 		root = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, top = { { discriminator = "text", key = "status", text = own:status() } }, main = own:main(), sidebar = own:create_side_panel() } end }) })

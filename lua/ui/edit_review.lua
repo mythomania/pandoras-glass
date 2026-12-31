@@ -87,7 +87,7 @@ local function index_rows(self)
 			end
 		end
 	end
-	for _, one in ipairs(heads) do one.count = texts end
+	for _, row in ipairs(heads) do row.count = texts end
 	for i, key in ipairs(keys) do index_of[key] = i end
 	self.keys, self.rows, self.index_of, self.by_text = keys, rows, index_of, by_text
 end
@@ -112,16 +112,16 @@ function M.new(o)
 	local self = setmetatable({ o = o, set = o.set, picked = chosen, closed = closed, keys = keys, rows = rows, index_of = index_of, by_text = by_text, proposes = o.proposes ~= false, given = "", noted = noted, choice = choice, field = field, shown = shown, reader = reader, previewed = previewed, wrong = wrong }, Review)
 	index_rows(self)
 	local source = {
-		count = function() noted:read("rows") return #self.keys end,
-		key_at = function(index) noted:read("rows") return self.keys[index] end,
-		index_of = function(key)
+		count_items = function() noted:read("rows") return #self.keys end,
+		find_key_at = function(index) noted:read("rows") return self.keys[index] end,
+		find_index_of = function(key)
 			noted:read("rows")
 			local index = self.index_of[key]
 			return index or 1, index ~= nil
 		end,
-		name = function(key) return self:label(key) end,
+		get_name = function(key) return self:label(key) end,
 	}
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	local list = nil --: is(list, Optional(lists.ListBox))
 	list = lists.new({ name = o.set.title, source = source, source_queries = o.ui_state:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function(open)
 		for _, key in ipairs(open) do
@@ -130,7 +130,7 @@ function M.new(o)
 			if entry and open_one then open_one(entry) else self:fold(key) end
 		end
 	end, on_key_before_list = function(e)
-		if self.proposes and (e.key == "space" or e.text == " ") and not e.ctrl and not e.alt then
+		if self.proposes and (e.key_name == "space" or e.text == " ") and not e.is_ctrl_pressed and not e.is_alt_pressed then
 			local all = list and list:list_selected_keys() or {}
 			if #all == 0 then return false end
 			-- What the first one becomes, all of them do.
@@ -143,7 +143,7 @@ function M.new(o)
 		noted:read("rows")
 		local row = self.rows[key]
 		if not row then return nil, nil end
-		local level = { level = row.entry and 2 or 1, index = row.at, count = row.count } --: is(level, controls.Level)
+		local level = { depth = row.entry and 2 or 1, sibling_index = row.at, sibling_count = row.count } --: is(level, controls.TreePosition)
 		if row.entry then return level, nil end
 		return level, not self.closed[row.text]
 	end })
@@ -306,12 +306,12 @@ function Review:preview(key)
 	local all, why = nil, nil --: is(all, Optional(List(List(edits.TextReplacement)))); is(why, Optional(String))
 	if self.proposes then all, why = edit_set.compute_replacements_by_text(self.set, self.picked) end
 	local parts = all and all[index] or {}
-	local content, at = {}, 0 --: is(content, List(String))
-	for _, one in ipairs(parts) do
-		content[#content + 1], content[#content + 2] = text.content:sub(at + 1, one.pos), one.inserted
-		at = one.pos + #one.removed
+	local content, position = {}, 0 --: is(content, List(String))
+	for _, part in ipairs(parts) do
+		content[#content + 1], content[#content + 2] = text.content:sub(position + 1, part.pos), part.inserted
+		position = part.pos + #part.removed
 	end
-	content[#content + 1] = text.content:sub(at + 1)
+	content[#content + 1] = text.content:sub(position + 1)
 	local whole = table.concat(content)
 	local check = self.set.validate_content
 	self.wrong = why or #parts > 0 and check and check(index, whole) or nil
@@ -343,9 +343,9 @@ function Review:add_entries(texts, entries)
 	--: is(texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry))
 	--: returns()
 	local set = self.set
-	for _, one in ipairs(texts) do set.texts[#set.texts + 1] = one end
-	for _, one in ipairs(entries) do
-		set.entries[#set.entries + 1] = one
+	for _, text in ipairs(texts) do set.texts[#set.texts + 1] = text end
+	for _, entry in ipairs(entries) do
+		set.entries[#set.entries + 1] = entry
 		self.picked[#set.entries] = true
 	end
 	index_rows(self)

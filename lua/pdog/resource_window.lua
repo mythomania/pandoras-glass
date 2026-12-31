@@ -320,7 +320,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   usage = usages.UsageTracker,
 --:   slots = slots.SlotAssigner,
 --:   windows = presentations.Presentation,
---:   person_of = Function({ Function({}, { seens.Theme }) }, { elements.Person }),
+--:   person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }),
 --:   now_ms = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --:   save = Function({}, {}),
@@ -2892,12 +2892,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if waiting then all:cancel_timer(waiting) end
 			click_timer = nil
 			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil } --: is(event, bindings.Event)
-			if p.count == 2 and press("content:double", false, event) then return end
+			if p.press_count == 2 and press("content:double", false, event) then return end
 			local by_press = program.bindings.bindings_by_input
 			if not by_press["thing content:click"] then return end
 			if not by_press["thing content:double"] then
 				press("content:click", false, event)
-			elseif p.count == 1 then
+			elseif p.press_count == 1 then
 				click_timer = all:schedule_after(DOUBLE_MS, function()
 					click_timer = nil
 					press("content:click", false, event)
@@ -2907,7 +2907,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local follow_link = program.follow_link
 		local compared_at, against = against_at, nil --: is(against, Optional(way.Against))
 		if compared_at then against = { name = against_name, follow = function(hear) return follow_text(compared_at, against_name, hear) end } end
-		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
+		by.open({ against = against, is_draft = program.is_draft(mine.address), follow_link = follow_link and function(address) follow_link(mine.address, address, say) end or nil, color_dialog = program.color_dialog, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, width = at.width, height = at.height } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:get_timer_queue(), click = click, press = function(input) return press(input, false, { x = nil, y = nil, is_button_pressed = false, control_id = nil }) end, refuse = function(why)
 			refused = why
 			noted:record_change("refused")
 		end, drag_of = function(input, among)

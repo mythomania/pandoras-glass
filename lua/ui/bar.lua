@@ -60,6 +60,6 @@ function M.compute_thumb_extent(visible_start, visible_end, track_length_px, min
 	return visible_start / (1 - visible_fraction) * (track_length_px - thumb_length_px), thumb_length_px
 end
 
-M.Bar = ScrollBarState
+M.ScrollBarState = ScrollBarState
 
 return M

@@ -155,29 +155,29 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				return { style_rule = look, page_element = { discriminator = "field", key = "typed", label = now.edited_part == "name" and "Name" or "Value", field = now.field, on_editing_ended = structure.done } }
 			end
 
-			local sources = {} --: is(sources, Map(String, controls.Source))
+			local sources = {} --: is(sources, Map(String, controls.ItemSource))
 			-- other: the current value, if it isn't one of them.
 			local function options_of(all, other)
 				--: is(all, List(String)); is(other, Optional(String))
-				--: returns(controls.Source)
+				--: returns(controls.ItemSource)
 				local texts = { unpack(all) } --: is(texts, List(String))
 				if other then table.insert(texts, 1, other) end
 				local name = table.concat(texts, "\0")
 				local known = sources[name]
 				if known then return known end
-				local new = { count = function() return #texts end, key_at = function(i) return texts[i] end, index_of = function(key)
+				local new = { count_items = function() return #texts end, find_key_at = function(i) return texts[i] end, find_index_of = function(key)
 					for i, one in ipairs(texts) do if one == key then return i, true end end
 					return 1, false
-				end, name = function(key) return key end } --: is(new, controls.Source)
+				end, get_name = function(key) return key end } --: is(new, controls.ItemSource)
 				sources[name] = new
 				return new
 			end
 			local fixed_only = false
-			local font_sources = {} --: is(font_sources, Map(String, controls.Source))
+			local font_sources = {} --: is(font_sources, Map(String, controls.ItemSource))
 			-- The fonts, each written in itself. Those for code begin with the fixed-width ones, after the general ones. value: the current one, which is there in any case
 			local function fonts_of(is_code, value)
 				--: is(is_code, Boolean); is(value, Optional(String))
-				--: returns(controls.Source)
+				--: returns(controls.ItemSource)
 				local name = (is_code and "code " or "") .. (fixed_only and "fixed " or "") .. (value or "")
 				local known = font_sources[name]
 				if known then return known end
@@ -193,8 +193,8 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				for _, one in ipairs(families) do if one.is_general and (one.is_fixed or not fixed_only or one.name == value) then add(one.name) end end
 				for _, one in ipairs(families) do if is_code and one.is_fixed then add(one.name) end end
 				for _, one in ipairs(families) do if one.is_fixed or not fixed_only or one.name == value then add(one.name) end end
-				local new = { count = function() return #all end, key_at = function(i) return all[i] end, index_of = function(key) return places[key] or 1, places[key] ~= nil end,
-					name = function(key) return labels[key] or key end, letters = function(key) return installed[key] and key or nil end } --: is(new, controls.Source)
+				local new = { count_items = function() return #all end, find_key_at = function(i) return all[i] end, find_index_of = function(key) return places[key] or 1, places[key] ~= nil end,
+					get_name = function(key) return labels[key] or key end, get_font_family = function(key) return installed[key] and key or nil end } --: is(new, controls.ItemSource)
 				font_sources[name] = new
 				return new
 			end
@@ -333,10 +333,10 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			-- Clicking the arrow expands or collapses the entry.
 			list.list_options.on_press_before_list = function(key, p)
 				local line = structure.line(key)
-				if not line or p.shift or p.ctrl then return false end
+				if not line or p.is_shift_pressed or p.is_ctrl_pressed then return false end
 				local folds = rendered_of(line) ~= nil
 				if not folds and (line.is_expanded == nil or line.entry.count == 0 and not line.unset) then return false end
-				local em = around.person.style(16).size * scale
+				local em = around.person.get_text_style(16).size * scale
 				if p.x > (BEFORE + (line.level - 1) * LEVEL + MARK) * em then return false end
 				if folds then fold(key, not unfolded[key]) else structure.toggle(key) end
 				return true
@@ -345,9 +345,9 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local first_key = list.list_options.on_key_before_list
 			list.list_options.on_key_before_list = function(e)
 				local meant = structure.active()
-				local key = meant and not e.ctrl and not e.alt and not e.shift and (e.key == "enter" or e.key == "right" or e.key == "left") and meant.key
+				local key = meant and not e.is_ctrl_pressed and not e.is_alt_pressed and not e.is_shift_pressed and (e.key_name == "enter" or e.key_name == "right" or e.key_name == "left") and meant.key
 				local line = key and structure.line(key)
-				if key and line and rendered_of(line) and (e.key == "enter" or (e.key == "right") ~= (unfolded[key] == true)) then
+				if key and line and rendered_of(line) and (e.key_name == "enter" or (e.key_name == "right") ~= (unfolded[key] == true)) then
 					if not e.is_repeat then fold(key, not unfolded[key]) end
 					return true
 				end
@@ -713,7 +713,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				return now.shown
 			end, point = function(box_of, x, y)
 				local now, box = seen, box_of(function(path) return path:find("/grid$") ~= nil end)
-				if not now or not box or x < box.x or y < box.y or x >= box.x + box.w or y >= box.y + box.h then return end
+				if not now or not box or x < box.x or y < box.y or x >= box.x + box.width or y >= box.y + box.height then return end
 				now.shown:end_typing()
 				now.shown:point_at(x - box.x, y - box.y)
 			end, size = function()
@@ -724,13 +724,13 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				end
 				if graph then return GRAPH_WIDE, MOST_HIGH end
 				local lines, source = 1, list.list_options.source
-				for i = 1, math.min(source.count(), 40) do
-					local key = source.key_at(i)
+				for i = 1, math.min(source.count_items(), 40) do
+					local key = source.find_key_at(i)
 					local line = key and structure.line(key)
 					lines = lines + (line and (line.entry.error_message or line.entry.trailing_comment or line.entry.info_message) and 1.75 or 1)
 				end
 				if structure.mistakes() ~= 0 then lines = lines + 2 end
-				local high = lines * around.person.style(16).size * 1.75 + AROUND
+				local high = lines * around.person.get_text_style(16).size * 1.75 + AROUND
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = function(tell)
 				local now = seen

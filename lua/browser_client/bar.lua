@@ -140,21 +140,21 @@ end
 -- Exactly one of these, as a list's source.
 local function source_of(all)
 	--: is(all, List(choosers.Choice))
-	--: returns(controls.Source)
+	--: returns(controls.ItemSource)
 	local function find(id)
 		--: is(id, String)
 		--: returns(Optional(Number))
 		for i, one in ipairs(all) do if one.id == id then return i end end
 		return nil
 	end
-	return { count = function() return #all end, key_at = function(i)
+	return { count_items = function() return #all end, find_key_at = function(i)
 		local one = all[i]
 		return one and one.id or nil
-	end, name = function(id)
+	end, get_name = function(id)
 		local i = find(id)
 		local one = i and all[i]
 		return one and one.label or id
-	end, index_of = function(id)
+	end, find_index_of = function(id)
 		local i = find(id)
 		return i, i ~= nil
 	end }

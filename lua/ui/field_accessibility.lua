@@ -18,45 +18,45 @@ end
 
 function M.list_inner_elements(ed, width)
 	--: is(ed, editor.Editor); is(width, Number)
-	--: returns(List(controls.Inner))
+	--: returns(List(controls.InnerControl))
 	local out, comparison, parts = {}, ed.comparison, ed.virtualized_layout
-	--: is(out, List(controls.Inner))
+	--: is(out, List(controls.InnerControl))
 	if not parts then return out end
 	if not comparison then
 		local folding = ed.folding
-		for _, one in ipairs(folding and folding:folds() or {}) do
-			local is = { role = "button", name = (one.lines == 1 and "1 folded line" or ("%d folded lines"):format(one.lines)) .. ", " .. lines_said(parts:line_number(one.start_byte), one.lines),
-				press = function() if folding then folding:unfold(one.start_byte - 1) end end } --: is(is, controls.ControlProperties)
-			out[#out + 1] = { key = ("fold %d"):format(one.start_byte), is = is, box = nil }
+		for _, fold in ipairs(folding and folding:folds() or {}) do
+			local is = { role = "button", name = (fold.lines == 1 and "1 folded line" or ("%d folded lines"):format(fold.lines)) .. ", " .. lines_said(parts:line_number(fold.start_byte), fold.lines),
+				press = function() if folding then folding:unfold(fold.start_byte - 1) end end } --: is(is, controls.ControlProperties)
+			out[#out + 1] = { key = ("fold %d"):format(fold.start_byte), control = is, box = nil }
 		end
 		return out
 	end
-	local boxes, seen = {}, parts.viewport_layout
+	local boxes, layout = {}, parts.viewport_layout
 	--: is(boxes, Map(String, controls.InnerBox))
-	local top, bottom = seen.from_y, seen.from_y + seen.height
-	for _, placed in ipairs(parts:rows_between(top, bottom)) do boxes[placed.row.name] = { x = 0, y = placed.y, w = width, h = placed.row.height } end
-	for _, one in ipairs(ed:removed_between(top, bottom)) do boxes[("%d %d"):format(one.region.from_before, one.region.before_end_byte)] = { x = 0, y = one.y, w = width, h = one.h } end
+	local top, bottom = layout.from_y, layout.from_y + layout.height
+	for _, placed in ipairs(parts:rows_between(top, bottom)) do boxes[placed.row.name] = { x = 0, y = placed.y, width = width, height = placed.row.height } end
+	for _, block in ipairs(ed:removed_between(top, bottom)) do boxes[("%d %d"):format(block.region.from_before, block.region.before_end_byte)] = { x = 0, y = block.y, width = width, height = block.h } end
 	local content, regions, next_region = comparison.compared_content, comparison.regions, 1
 	local function add_regions(upto)
 		--: is(upto, Number)
 		--: returns()
-		local one = regions[next_region]
-		while one and one.from_after < upto do
-			local line = parts:line_number(one.from_after)
-			local key = ("%d %d"):format(one.from_before, one.before_end_byte)
-			if one.before_end_byte > one.from_before then
-				local text = comparison:base_text(one)
+		local region = regions[next_region]
+		while region and region.from_after < upto do
+			local line = parts:line_number(region.from_after)
+			local key = ("%d %d"):format(region.from_before, region.before_end_byte)
+			if region.before_end_byte > region.from_before then
+				local text = comparison:base_text(region)
 				if #text > MOST then text = text:sub(1, MOST):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
 				local is = { role = "deletion", name = ("Removed before line %d: %s"):format(line, text) } --: is(is, controls.ControlProperties)
-				out[#out + 1] = { key = "removed " .. key, is = is, box = boxes[key] }
+				out[#out + 1] = { key = "removed " .. key, control = is, box = boxes[key] }
 			end
-			if one.after_end_byte > one.from_after then
-				local last = pieces.get_text_range(content, one.after_end_byte - 1, one.after_end_byte) == "\n" and one.after_end_byte - 1 or one.after_end_byte
+			if region.after_end_byte > region.from_after then
+				local last = pieces.get_text_range(content, region.after_end_byte - 1, region.after_end_byte) == "\n" and region.after_end_byte - 1 or region.after_end_byte
 				local is = { role = "insertion", name = "Added " .. lines_said(line, parts:line_number(last) - line + 1) } --: is(is, controls.ControlProperties)
-				out[#out + 1] = { key = "added " .. key, is = is, box = nil }
+				out[#out + 1] = { key = "added " .. key, control = is, box = nil }
 			end
 			next_region = next_region + 1
-			one = regions[next_region]
+			region = regions[next_region]
 		end
 	end
 	for _, row in ipairs(parts.rows) do
@@ -66,7 +66,7 @@ function M.list_inner_elements(ed, width)
 			local is = { role = "button", name = (count == 1 and "1 unchanged line" or ("%d unchanged lines"):format(count)) .. ", " .. lines_said(parts:line_number(row.start_byte), count),
 				press = function() comparison:unfold(row.start_byte) end }
 			--: is(is, controls.ControlProperties)
-			out[#out + 1] = { key = row.name, is = is, box = boxes[row.name] }
+			out[#out + 1] = { key = row.name, control = is, box = boxes[row.name] }
 		end
 	end
 	add_regions(math.huge)

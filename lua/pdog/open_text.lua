@@ -463,9 +463,9 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if place == nil then place = is_code end
 		follow_commit(set.change_markers.value and not around.is_derived and around.get_address() or "")
 		-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
-		local now = { wraps = set.wrap_lines.value, guides = guides, spaces = set.visible_whitespace.value, has_selection_match_highlights = set.selection_match_highlights.value, is_cursor_position_visible = place, place_stays = set.cursor_position_always_visible.value } --: is(now, elements.TextFieldDisplayOptions)
+		local now = { should_wrap_lines = set.wrap_lines.value, has_indentation_guides = guides, has_visible_whitespace = set.visible_whitespace.value, has_selection_match_highlights = set.selection_match_highlights.value, is_cursor_position_visible = place, is_cursor_position_always_visible = set.cursor_position_always_visible.value } --: is(now, elements.TextFieldDisplayOptions)
 		local old = shows
-		if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.has_selection_match_highlights ~= now.has_selection_match_highlights or old.is_cursor_position_visible ~= now.is_cursor_position_visible or old.place_stays ~= now.place_stays then shows = now end
+		if not old or old.should_wrap_lines ~= now.should_wrap_lines or old.has_indentation_guides ~= now.has_indentation_guides or old.has_visible_whitespace ~= now.has_visible_whitespace or old.has_selection_match_highlights ~= now.has_selection_match_highlights or old.is_cursor_position_visible ~= now.is_cursor_position_visible or old.is_cursor_position_always_visible ~= now.is_cursor_position_always_visible then shows = now end
 		return { title = around.resource.name, style_sheet = sheet, top = above, main = { discriminator = "field", key = "text", label = around.resource.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, should_indent_wrapped_lines = is_code, numbers = numbers, display_options = shows } }
 	end, is_troubled = function()
 		noted:read("trouble")

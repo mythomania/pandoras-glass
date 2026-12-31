@@ -82,9 +82,9 @@ function M.new(options)
 	end
 	local function draw_overlay(list, width, height, _, status)
 		local visible_box = status.visible_box
-		draw_visible_part(list, width, height, visible_box and { x = visible_box.x, y = visible_box.y, w = visible_box.w, h = visible_box.h } or nil)
+		draw_visible_part(list, width, height, visible_box and { x = visible_box.x, y = visible_box.y, w = visible_box.width, h = visible_box.height } or nil)
 	end
-	--: is(draw_overlay, elements.Draw)
+	--: is(draw_overlay, elements.DrawFunction)
 	local clipboard = clipboards.new({ get_board = get_board, get_visible_box = function() return last_visible_box end, copy_selected_items = board_tools.selection_tool.lift, remove_selection = board_tools.selection_tool.remove, paste_board = board_tools.paste, create_text_item = board_tools.create_text_item, measure_text = function(text, size) return board_renderer.measure(text, size) end,
 		write_clipboard = options.write_clipboard, read_clipboard = options.read_clipboard, show_message = options.show_message, read_pasted_items = nil, find_board_address = nil })
 	return { clipboard = clipboard, tools = board_tools.tools, change_line_width_by_steps = board_tools.change_line_width_by_steps, list_choosers = board_tools.list_choosers, serialize_state = board_tools.serialize_state, create_overlay = function(width)

@@ -181,13 +181,13 @@ function M.new(browser, bridge, shared)
 		local function press(name, is_in_text, text, is_unused, key)
 			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean)); is(key, Optional(controls.Key))
 			--: returns(Boolean)
-			return options.press(name, is_in_text, { is_button_pressed = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key, is_repeat = key and key.is_repeat })
+			return options.press(name, is_in_text, { is_button_pressed = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key_name, is_repeat = key and key.is_repeat })
 		end
 		-- The release comes to the document, also when the focus has left this view meanwhile.
 		-- settled: what was set going by a key that is held or let go begins, as browser_client.dom_renderer has had its turn before.
 		local settled = function() end --: is(settled, Function({}, {}))
 		document.listen.keyup(function(e)
-			bindings.release(holding, keys.key_from_event(e).key)
+			bindings.release(holding, keys.key_from_event(e).key_name)
 			settled()
 		end, { capture = true, signal = signal })
 		browser.listen.blur(function()
@@ -446,7 +446,7 @@ function M.new(browser, bridge, shared)
 			--: is(e, browsers.KeyboardEvent); is(key, controls.Key)
 			--: returns(Boolean)
 			if not bridge.is_text(e.target) then return false end
-			return not bridge.is_read_only(e.target) or key.key == "delete" or key.key == "backspace" or keys.is_typing(key, true, false)
+			return not bridge.is_read_only(e.target) or key.key_name == "delete" or key.key_name == "backspace" or keys.is_typing(key, true, false)
 		end
 		-- After what has the focus had its turn, as browser_client.dom_renderer listens first.
 		root.listen.keydown(function(e)
@@ -454,12 +454,12 @@ function M.new(browser, bridge, shared)
 			local key = keys.key_from_event(e)
 			local name = bindings.of_key(key)
 			-- It closes the dialog, which the browser does.
-			if key.key == "escape" and root.querySelector("dialog:modal") then return end
+			if key.key_name == "escape" and root.querySelector("dialog:modal") then return end
 			local is_in_text, selected = types(e, key), browser.getSelection()
 			-- What is selected is the browser's to copy, and it says itself what is pasted.
 			if name == "ctrl+v" or name == "ctrl+c" and not (selected and selected.isCollapsed) then return end
 			-- Only a held binding can have a key that changes others.
-			local own = key.key
+			local own = key.key_name
 			if bindings.is_modifier(key) and own then
 				if not key.is_repeat then press(own, is_in_text, nil, nil, key) end
 				return settled()
@@ -618,7 +618,7 @@ function M.new(browser, bridge, shared)
 					if node and path and is_it(path) then
 						local box = node.getBoundingClientRect()
 						local x, y = inside(box.left, box.top)
-						return { x = x, y = y, w = box.width, h = box.height }
+						return { x = x, y = y, width = box.width, height = box.height }
 					end
 				end
 				return nil

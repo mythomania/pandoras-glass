@@ -17,16 +17,16 @@ local KEYS = { "a", "b", "c", "d", "e" }
 local function late()
 	--: returns(Late)
 	local source = {
-		count = function() return #KEYS end, key_at = function(i) return KEYS[i] end,
-		index_of = function(key)
+		count_items = function() return #KEYS end, find_key_at = function(i) return KEYS[i] end,
+		find_index_of = function(key)
 			for i, one in ipairs(KEYS) do
 				if one == key then return i, true end
 			end
 			return 1, false
 		end,
-		name = function(key) return key end,
+		get_name = function(key) return key end,
 	}
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	local now, held, asking = askings.create_immediate_queries(source), {}, askings.new()
 	--: is(held, List(Function({}, {})))
 	local asked = asking:create_queries({

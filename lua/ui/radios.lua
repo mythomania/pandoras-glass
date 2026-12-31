@@ -6,7 +6,7 @@ local controls = require("ui.control")
 local M = {}
 
 --: RadioGroupOptions = {
---:   name = String, source = controls.Source, selected_key = Optional(String), on_value_changed = Function({ String }, {}), disabled = Optional(Boolean),
+--:   name = String, source = controls.ItemSource, selected_key = Optional(String), on_value_changed = Function({ String }, {}), disabled = Optional(Boolean),
 --:   is_right_to_left = Boolean,
 --: }
 
@@ -26,7 +26,7 @@ local ITEM_DELTA_BY_KEY = { up = -1, down = 1, left = -1, right = 1 }
 function RadioGroup:get_group_control(options)
 	--: is(options, RadioGroupOptions)
 	--: returns(controls.ControlProperties)
-	return { role = "radiogroup", name = options.name, disabled = options.disabled }
+	return { role = "radiogroup", name = options.name, is_disabled = options.disabled }
 end
 
 function RadioGroup:get_radio_control(options, key)
@@ -36,8 +36,8 @@ function RadioGroup:get_radio_control(options, key)
 	self.changes:read("")
 	local source, is_checked = options.source, options.selected_key == key
 	return {
-		role = "radio", name = source.name(key), checked = is_checked and "true" or "false", disabled = options.disabled,
-		focusable = is_checked or not options.selected_key and source.key_at(1) == key, is_focus_requested = self.focus_requested_key == key,
+		role = "radio", name = source.get_name(key), checked_state = is_checked and "true" or "false", is_disabled = options.disabled,
+		is_focusable = is_checked or not options.selected_key and source.find_key_at(1) == key, is_focus_requested = self.focus_requested_key == key,
 		press = function()
 			if not is_checked then
 				self.focus_requested_key = key
@@ -45,13 +45,13 @@ function RadioGroup:get_radio_control(options, key)
 				options.on_value_changed(key)
 			end
 		end,
-		focused = function(has_focus)
+		on_focus_change = function(has_focus)
 			if has_focus then self.focus_requested_key = nil end
 		end,
-		key = function(key_event)
-			local item_delta = ITEM_DELTA_BY_KEY[key_event.key or ""]
-			if item_delta and options.is_right_to_left and (key_event.key == "left" or key_event.key == "right") then item_delta = -item_delta end
-			local new_key = item_delta and source.key_at(((source.index_of(key) or 1) + item_delta - 1) % source.count() + 1) or key_event.text == " " and key or nil
+		on_key = function(key_event)
+			local item_delta = ITEM_DELTA_BY_KEY[key_event.key_name or ""]
+			if item_delta and options.is_right_to_left and (key_event.key_name == "left" or key_event.key_name == "right") then item_delta = -item_delta end
+			local new_key = item_delta and source.find_key_at(((source.find_index_of(key) or 1) + item_delta - 1) % source.count_items() + 1) or key_event.text == " " and key or nil
 			if not new_key then return false end
 			if new_key ~= options.selected_key then
 				self.focus_requested_key = new_key
@@ -63,6 +63,6 @@ function RadioGroup:get_radio_control(options, key)
 	}
 end
 
-M.Radios = RadioGroup
+M.RadioGroup = RadioGroup
 
 return M

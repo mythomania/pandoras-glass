@@ -201,19 +201,19 @@ local function words(rule)
 end
 M.get_declarations = words
 
-function M.merge_rules(rule, other)
+function M.merge_rules(rule, other_rule)
 	--: is(rule, Optional(Rule))
-	--: is(other, Optional(Rule))
+	--: is(other_rule, Optional(Rule))
 	--: returns(Rule)
-	local out, all, parts = { name = other and other.name, element_kind = other and other.element_kind }, {}, {}
+	local out, all, parts = { name = other_rule and other_rule.name, element_kind = other_rule and other_rule.element_kind }, {}, {}
 	--: is(out, Rule)
 	--: is(all, List(ConditionalStyle)); is(parts, List(Rule))
 	if rule then parts[1] = rule end
-	if other then parts[#parts + 1] = other end
-	for _, one in ipairs(parts) do
-		put(out, words(one))
-		out.spread = one.spread or out.spread
-		for _, w in ipairs(one.conditional_styles or {}) do all[#all + 1] = w end
+	if other_rule then parts[#parts + 1] = other_rule end
+	for _, part in ipairs(parts) do
+		put(out, words(part))
+		out.spread = part.spread or out.spread
+		for _, w in ipairs(part.conditional_styles or {}) do all[#all + 1] = w end
 	end
 	if #all > 0 then out.conditional_styles = all end
 	return out

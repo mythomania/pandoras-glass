@@ -18,7 +18,7 @@ local huge = math.huge
 
 -- asked: ui.item_queries for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
 --: Options = {
---:   disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.ItemQueries,
+--:   disabled = Optional(Function({}, { Boolean })), name = String, source = controls.ItemSource, asked = asking.ItemQueries,
 --:   value = Function({}, { Optional(String) }), set = Function({ String }, {}),
 --: }
 
@@ -57,7 +57,7 @@ local function show(self)
 	--: is(self, Select)
 	--: returns()
 	self.open, self.asks = true, true
-	go(self, self.o.value() or self.source.key_at(1))
+	go(self, self.o.value() or self.source.find_key_at(1))
 	self.changes:record_change("open")
 end
 
@@ -80,8 +80,8 @@ local function jump(self, e)
 	--: is(self, Select)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	local asked, key, typed = self.o.asked, e.key, type_ahead.typed_text_from_key_event(e)
-	if typed == " " and not self.ahead:is_typing(e.time) then typed = nil end
+	local asked, key, typed = self.o.asked, e.key_name, type_ahead.typed_text_from_key_event(e)
+	if typed == " " and not self.ahead:is_typing(e.time_ms) then typed = nil end
 	if key ~= "home" and key ~= "end" and not typed then return false end
 	if not self.open then show(self) end
 	local function to(found)
@@ -92,7 +92,7 @@ local function jump(self, e)
 	if key == "home" then asked.find_key_at_delta(nil, 1, to)
 	elseif key == "end" then asked.find_key_at_delta(nil, huge, to)
 	elseif typed then
-		local text, later = self.ahead:add_typed_text(typed, e.time)
+		local text, later = self.ahead:add_typed_text(typed, e.time_ms)
 		asked.find_next_by_name_prefix(text, self.active, later, to)
 	end
 	return true
@@ -102,15 +102,15 @@ function Select:is()
 	--: returns(controls.ControlProperties)
 	local open, value, disabled = self:opened(), self.o.value(), self.o.disabled
 	return {
-		disabled = disabled and disabled() or nil, role = "combobox", name = self.o.name, value = value and self.source.name(value) or "", focusable = true, popup = "listbox",
-		expanded = open,
+		is_disabled = disabled and disabled() or nil, role = "combobox", name = self.o.name, value_text = value and self.source.get_name(value) or "", is_focusable = true, popup_role = "listbox",
+		is_expanded = open,
 		press = function() show(self) end,
-		key = function(e)
+		on_key = function(e)
 			if jump(self, e) then return true end
-			if e.key ~= "enter" and e.text ~= " " and e.key ~= "down" and e.key ~= "up" then return false end
+			if e.key_name ~= "enter" and e.text ~= " " and e.key_name ~= "down" and e.key_name ~= "up" then return false end
 			if e.is_repeat then return true end
 			show(self)
-			if e.key == "up" then self.o.asked.find_key_at_delta(nil, 1, function(found) go(self, found) end) end
+			if e.key_name == "up" then self.o.asked.find_key_at_delta(nil, 1, function(found) go(self, found) end) end
 			return true
 		end,
 	}
@@ -121,24 +121,24 @@ function Select:list()
 	self.changes:read("active")
 	local o = self.o
 	return {
-		role = "listbox", name = o.name, focusable = true, active = self.active, scroll_request_id = self.asked, is_focus_requested = self.asks,
+		role = "listbox", name = o.name, is_focusable = true, active_item_key = self.active, scroll_request_id = self.asked, is_focus_requested = self.asks,
 		-- While the list is open, these keys go to it, even if they have another function in the window.
-		should_capture_key = function(e) return e.key == "escape" or e.key == "enter" end,
-		choice = { many = false, keys = function()
+		should_capture_key = function(e) return e.key_name == "escape" or e.key_name == "enter" end,
+		item_selection = { is_multiple = false, list_selected_keys = function()
 			local value = o.value()
 			return value and { value } or {}
-		end, choose = function(keys) take(self, keys[1]) end },
-		focused = function(got)
+		end, set_selected_keys = function(keys) take(self, keys[1]) end },
+		on_focus_change = function(got)
 			if got then self.asks = false end
 		end,
-		key = function(e)
+		on_key = function(e)
 			local active, by = self.active, e.item_delta
 			if jump(self, e) then return true
-			elseif e.key == "tab" then
+			elseif e.key_name == "tab" then
 				take(self, active)
 				return false
-			elseif e.key == "escape" then self:hide()
-			elseif e.key == "enter" or e.text == " " or e.key == "up" and e.alt then
+			elseif e.key_name == "escape" then self:hide()
+			elseif e.key_name == "enter" or e.text == " " or e.key_name == "up" and e.is_alt_pressed then
 				if not e.is_repeat then take(self, active) end
 			elseif by then
 				o.asked.find_key_at_delta(active, by, function(found) go(self, found) end)
@@ -152,9 +152,9 @@ function Select:option(key)
 	--: is(key, String)
 	--: returns(controls.ControlProperties)
 	return {
-		role = "option", name = self.source.name(key), selected = self.o.value() == key,
+		role = "option", name = self.source.get_name(key), is_selected = self.o.value() == key,
 		press = function() take(self, key) end,
-		entered = function()
+		on_pointer_enter = function()
 			if self.active == key then return end
 			-- Sets it directly, because the item is already visible and doesn't have to be scrolled into view.
 			self.active = key

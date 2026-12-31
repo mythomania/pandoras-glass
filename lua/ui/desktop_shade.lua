@@ -18,20 +18,20 @@ local function number_in(value)
 	return values.as_number(value)
 end
 
-return function(service, told)
+return function(service, callback)
 	--: is(service, services.Service)
-	--: is(told, Function({ Boolean }, {}))
+	--: is(callback, Function({ Boolean }, {}))
 	local object, is_over = service.object(PATH), false
 	local function tell(value)
 		--: is(value, values.Value)
 		--: returns()
 		local number = number_in(value)
-		if number and not is_over then told(number == DARK) end
+		if number and not is_over then callback(number == DARK) end
 	end
-	local stop = made.hear.SettingChanged(object, function(got)
-		if got and got.namespace == NAMESPACE and got.key == KEY then tell(got.value) end
+	local stop = made.hear.SettingChanged(object, function(setting_changed_signal)
+		if setting_changed_signal and setting_changed_signal.namespace == NAMESPACE and setting_changed_signal.key == KEY then tell(setting_changed_signal.value) end
 	end)
-	made.call.Read(object, NAMESPACE, KEY, OPTIONS, function(got) if got then tell(got.value) end end)
+	made.call.Read(object, NAMESPACE, KEY, OPTIONS, function(read_answer) if read_answer then tell(read_answer.value) end end)
 	return function()
 		is_over = true
 		stop()

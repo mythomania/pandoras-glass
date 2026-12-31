@@ -63,7 +63,7 @@ local M = {}
 --: local Thing = thing.Resource
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = {
---:   person = elements.Person,
+--:   person = elements.UserPreferences,
 --:   kept = keeping.UiState,
 --:   key = String,
 --:   size = Number,
@@ -228,17 +228,17 @@ function M.new(o, around, feed)
 		local ask = around.is_cut
 		return ask ~= nil and is_there(key) and ask(feed.at_of(key))
 	end
-	local source = { count = function()
+	local source = { count_items = function()
 		noted:read("all")
 		return order.count()
-	end, key_at = function(i) return order.key_at(i) end, index_of = function(key) return order.index_of(key) end, name = function(key) return has.supply.name(key) .. (is_cut(key) and ", cut" or "") end, find_scroll_anchor = function(key)
+	end, find_key_at = function(i) return order.key_at(i) end, find_index_of = function(key) return order.index_of(key) end, get_name = function(key) return has.supply.name(key) .. (is_cut(key) and ", cut" or "") end, find_scroll_anchor = function(key)
 		if not stays_due then return nil, false end
 		stays_due = false
 		-- Sorted by what is read from the files, rows come before the first as they are read, as in a list that changes by itself.
 		local is_read = false
 		for _, one in ipairs(kind.parts) do if one.id == sort.by and one.of then is_read = true end end
 		return order.stays(key, feed.stays_at_beginning == true or is_read)
-	end } --: is(source, controls.Source)
+	end } --: is(source, controls.ItemSource)
 	local choice = kept:get_list_selection("all")
 	local list = nil --: is(list, Optional(lists.ListBox))
 	-- From so many on, a few stand for all of them (way.Many). Making that many takes about 40 ms.
@@ -369,7 +369,7 @@ function M.new(o, around, feed)
 		local root, written, name = type(saved) == "table" and saved.discriminator == "object" and saved.fields.squares_root or nil, around.written, by.name
 		local new = nil --: is(new, Optional(squares.Squares))
 		new = squares.new({ areas = areas, plane = kept:get_plane_view("squares"), choice = choice, list = made, rule = rule, label = around.resource.name, root = type(root) == "string" and root or nil,
-			written = function(size) return written and written(name, size) or tostring(size) end, letter = SQUARE_LETTER * around.person.style(16).size,
+			written = function(size) return written and written(name, size) or tostring(size) end, letter = SQUARE_LETTER * around.person.get_text_style(16).size,
 			changed = function()
 				local at = new and new.pointed()
 				if at then find_deep(at, nil) end
@@ -391,7 +391,7 @@ function M.new(o, around, feed)
 		--: returns(Optional(shown.DocumentView))
 		local known, first, draw, draw_itself = drawn[key], small.table, o.draw_table, small.create_renderer
 		if known and known.small == small and known.size == scale then return known.shown end
-		local own = { person = around.person, kept = kept, key = key, size = CELLS * scale, height_px = seens.SIDE * scale * around.person.style(16).size - 2, get_theme = function() return around.get_theme(first and "table" or "document", around.resource) end } --: is(own, Small)
+		local own = { person = around.person, kept = kept, key = key, size = CELLS * scale, height_px = seens.SIDE * scale * around.person.get_text_style(16).size - 2, get_theme = function() return around.get_theme(first and "table" or "document", around.resource) end } --: is(own, Small)
 		local new = first and draw and draw(first, own) or draw_itself and draw_itself(own) or nil
 		if not new then return nil end
 		drawn[key] = { small = small, size = scale, shown = new }
@@ -1089,7 +1089,7 @@ function M.new(o, around, feed)
 		return { seen_of(key, small, beside_rule, BESIDE) }
 	end
 	-- The chosen keys that the tiles beside the list were last made for, and their source: another one for other keys, as a source says by what it reads when it's different.
-	local beside_keys, beside_source = {}, nil --: is(beside_keys, List(String)); is(beside_source, Optional(controls.Source))
+	local beside_keys, beside_source = {}, nil --: is(beside_keys, List(String)); is(beside_source, Optional(controls.ItemSource))
 	local function several()
 		--: returns(Optional(way.Several))
 		noted:read("page")
@@ -1103,10 +1103,10 @@ function M.new(o, around, feed)
 		if not is_same or not tiled then
 			local index = {} --: is(index, Map(String, Number))
 			for i, key in ipairs(keys) do index[key] = i end
-			local new = { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function(key)
+			local new = { count_items = function() return #keys end, find_key_at = function(i) return keys[i] end, find_index_of = function(key)
 				local i = index[key]
 				return i or #keys + 1, i ~= nil
-			end, name = function(key) return has.supply.name(key) end } --: is(new, controls.Source)
+			end, get_name = function(key) return has.supply.name(key) end } --: is(new, controls.ItemSource)
 			beside_keys, beside_source, tiled = keys, new, new
 		end
 		local supply, source = has.supply, tiled

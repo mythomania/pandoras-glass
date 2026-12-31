@@ -51,7 +51,7 @@ lua/boards/excalidraw.lua: Element Words Read
 lua/boards/json_items.lua: Fields Wanted
 lua/boards/json_places.lua: Place Changes Pending
 lua/boards/item_renderer.lua: Box Words Part Colors Sources Block
-lua/boards/selection_tool.lua: Options Plan Handle Drag
+lua/boards/selection_tool.lua: Options Plan Handle
 lua/bookmarks/firefox.lua: Folder
 lua/bookmarks/bookmark_import.lua: Options Step Seen
 lua/bookmarks/bookmark_source.lua: Bookmark Source
@@ -183,7 +183,7 @@ lua/pdog/checking_backgrounds.lua: Options Checking
 lua/pdog/confirmation_dialog.lua: Field Options Other Asked
 lua/pdog/clipboard_history.lua: Tool Others Options Copies
 lua/pdog/settings_schema.lua: Lists
-lua/pdog/permanent_deletion.lua: Item From Options As Counted Now
+lua/pdog/permanent_deletion.lua: Item From Options Counted Now
 lua/pdog/desktop_palette.lua: Options
 lua/pdog/desktop_presentation.lua: Tool Options Fitting
 lua/pdog/device_helpers.lua: Options
@@ -857,7 +857,6 @@ lua/svg/css_cascade.lua: Style Said Rule Sheets
 lua/svg/text_layout.lua: Glyph Shaped Box Piece Size Place Run Lists Placed Paragraph
 lua/svg/sandboxed_svg_renderer.lua: System
 lua/tables/table_edits.lua: Options Entry New Group Part Step Names
-lua/tables/html_cells.lua: Cells
 lua/tables/csv.lua: Options Field Line Reading Texts Held Said Seen Work
 lua/tables/number_format.lua: Part Section
 lua/tables/sqlite.lua: Answer Lane Options Shape Doing Own Found
@@ -930,12 +929,12 @@ lua/ui/chooser.lua: Choice Group Options
 lua/ui/code_colors.lua: Group Changed Marks
 lua/ui/color_chooser.lua: Dialog Options
 lua/ui/compared.lua: Colors
-lua/ui/control.lua: Box Key Pointer Drag Chosen Level Cells Inner Frame Source
+lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
 lua/ui/window_styles.lua: Options Condition Box Now Rules Worn Size Across Shape Pictured
 lua/ui/window_border.lua: Of
 lua/ui/edit_review.lua: Options Row
-lua/ui/elements.lua: Person Items Status Above Text Draw Drawing Under As Clip Group View Part Element
+lua/ui/elements.lua: Element
 lua/ui/window_fade.lua: Hole
 lua/ui/text_field.lua: Options Code Worn Spot Outline
 lua/ui/field_help.lua: Wants Options Said Item Popup Key
@@ -958,7 +957,7 @@ lua/ui/control_symbols.lua: Corner Mark
 lua/ui/markup.lua: Attribute Element Words Writing Outline
 lua/ui/meaning.lua: Box About Drawn Within
 lua/ui/menu.lua: Item Options
-lua/ui/attached_popup.lua: Pointer Options
+lua/ui/attached_popup.lua: Options
 lua/ui/page.lua: Options
 lua/ui/palette.lua: Item SearchFunction Options
 lua/ui/user_preferences.lua: Chosen
@@ -966,7 +965,7 @@ lua/ui/zoomable_plane.lua: Saved Point Area Step Grid On WindowRectCallback Fram
 lua/ui/menu_popup.lua: Options
 lua/ui/search.lua: State
 lua/ui/select.lua: Options
-lua/ui/window_renderer.lua: Options Around Table Menu Image Under Plane Pressed Checking
+lua/ui/window_renderer.lua: Options Around Table Menu Image Plane Pressed Checking
 lua/ui/icons.lua: Sign
 lua/ui/styles.lua: Has Condition Sheet Use
 lua/ui/tab_strip.lua: Tab Options

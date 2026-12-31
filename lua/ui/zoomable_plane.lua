@@ -99,7 +99,7 @@ local PATIENCE_MS = 200
 --: }
 -- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
 -- parted: it's told in status.visible_box which part of that is visible, and called again when that changes.
---: PlaneOverlay = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
+--: PlaneOverlay = { draw = elements.DrawFunction, version = Number, parted = Optional(Boolean) }
 -- An element at a place on the plane, above what is drawn over it and below the marks. x, y, w, h: in units of the plane; the element gets that room at the current scale, and what doesn't fit is cut off.
 -- takes_pointer: false: the pointer and the wheel mean the plane there, as if the element weren't there. Only windows show them (ui.window_renderer).
 --: PlacedElement = { key = String, x = Number, y = Number, w = Number, h = Number, element = elements.Element, takes_pointer = Boolean }
@@ -205,14 +205,14 @@ end
 local function within_room(self, zooming, room)
 	--: is(self, Plane); is(zooming, Zooming); is(room, popups.Rect)
 	--: returns(Next, popups.Rect)
-	local scale, own = self.displayed_scale or 1, self.room
+	local scale, view_size = self.displayed_scale or 1, self.room
 	-- What is shown fits a window of whole pixels. Without the scale that was asked for, zooming in and out again would make it a little smaller each time.
 	if abs(self.scale - scale) * min(self.w, self.h) <= 1 then scale = self.scale end
 	local new = zooming.fits and min(1, room.w / self.w, room.h / self.h) or max(LEAST, min(MOST, scale * zooming.factor))
-	local by, wide, high = new / scale, self.w * new, self.h * new
-	local x, w, left = along(zooming.x or own.w / 2, self.left, by, wide, own.w, self.w * scale, room.x, room.x + room.w, not zooming.fits)
-	local y, h, top = along(zooming.y or own.h / 2, self.top, by, high, own.h, self.h * scale, room.y, room.y + room.h, not zooming.fits)
-	local wanted = { scale = new, left = left, top = top, w = w, h = h, is_whole = wide <= w + 1 and high <= h + 1 } --: is(wanted, Next)
+	local by, width, height = new / scale, self.w * new, self.h * new
+	local x, w, left = along(zooming.x or view_size.w / 2, self.left, by, width, view_size.w, self.w * scale, room.x, room.x + room.w, not zooming.fits)
+	local y, h, top = along(zooming.y or view_size.h / 2, self.top, by, height, view_size.h, self.h * scale, room.y, room.y + room.h, not zooming.fits)
+	local wanted = { scale = new, left = left, top = top, w = w, h = h, is_whole = width <= w + 1 and height <= h + 1 } --: is(wanted, Next)
 	local box = { x = x, y = y, w = w, h = h } --: is(box, popups.Rect)
 	return wanted, box
 end
@@ -410,10 +410,10 @@ function Plane:cancel_area_selection()
 	if self.giving then finish(self, nil) end
 end
 
-function Plane:set_pointer_move_callback(told)
-	--: is(told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
+function Plane:set_pointer_move_callback(callback)
+	--: is(callback, Optional(Function({ Optional(Number), Optional(Number) }, {})))
 	--: returns()
-	self.told = told
+	self.told = callback
 	self.changes:record_change("asks")
 end
 
@@ -540,10 +540,10 @@ end
 local function drag_area(self, giving, d)
 	--: is(self, Plane)
 	--: is(giving, Giving)
-	--: is(d, controls.Drag)
+	--: is(d, controls.DragEvent)
 	--: returns(Boolean)
 	local at = place_on(self, d.x, d.y)
-	if d.start then
+	if d.is_start then
 		-- An area that only has its first corner can't be grabbed.
 		local area = not giving.corner and giving.area or nil
 		local near, each = d.device == "touch" and NEAR_FINGER or NEAR, giving.each
@@ -557,7 +557,7 @@ local function drag_area(self, giving, d)
 	if was and grip then giving.area = pulled(self, was, grip, at.x - from.x, at.y - from.y)
 	else giving.area = between(self, from, at) or giving.each and was or nil end
 	local area, grid = giving.area, giving.grid
-	if area and area ~= was and grid and d.ctrl then giving.area = on_grid(area, grid, self.w, self.h) end
+	if area and area ~= was and grid and d.is_ctrl_pressed then giving.area = on_grid(area, grid, self.w, self.h) end
 	self.changes:record_change("area")
 	if d.is_end then
 		giving.from = nil
@@ -597,29 +597,29 @@ local function key_area(self, giving, e)
 	--: is(giving, Giving)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	local arrow, area, scale, room = ARROWS[e.key or ""], giving.area, self.displayed_scale or 1, self.room
+	local arrow, area, scale, room = ARROWS[e.key_name or ""], giving.area, self.displayed_scale or 1, self.room
 	local each = giving.each
-	if e.key == "escape" then
+	if e.key_name == "escape" then
 		if each then return false end
 		self:cancel_area_selection()
 		return true
 	end
-	if not arrow and e.key ~= "enter" then return false end
+	if not arrow and e.key_name ~= "enter" then return false end
 	if area and not arrow then
 		if each then return false end
 		if not e.is_repeat then self:keep() end
 		return true
 	end
 	if area and arrow then
-		local way, grid = max(1, floor(WAY / scale + 0.5)), e.ctrl and giving.grid or nil
+		local way, grid = max(1, floor(WAY / scale + 0.5)), e.is_ctrl_pressed and giving.grid or nil
 		-- At least one step, or it would stay where it is.
-		area = pulled(self, area, e.shift and CORNER_GRIP or ALL, arrow.x * max(way, grid and grid.x.block_size_px or 0), arrow.y * max(way, grid and grid.y.block_size_px or 0))
+		area = pulled(self, area, e.is_shift_pressed and CORNER_GRIP or ALL, arrow.x * max(way, grid and grid.x.block_size_px or 0), arrow.y * max(way, grid and grid.y.block_size_px or 0))
 		if grid then area = on_grid(area, grid, self.w, self.h) end
 	else
 		-- Start with a third of the visible part.
 		local left, top = max(0, self.left), max(0, self.top)
-		local wide, high = min(room.w, self.left + self.w * scale) - left, min(room.h, self.top + self.h * scale) - top
-		local a, b = place_on(self, left + wide / 3, top + high / 3), place_on(self, left + wide * 2 / 3, top + high * 2 / 3)
+		local width, height = min(room.w, self.left + self.w * scale) - left, min(room.h, self.top + self.h * scale) - top
+		local a, b = place_on(self, left + width / 3, top + height / 3), place_on(self, left + width * 2 / 3, top + height * 2 / 3)
 		local smallest = { x = min(a.x, self.w - 1), y = min(a.y, self.h - 1), w = 1, h = 1 }
 		--: is(smallest, Area)
 		area = between(self, a, b) or smallest
@@ -633,10 +633,10 @@ end
 
 -- What the tool gets of raw pointer input; whether it used it.
 local function hand_points(self, hand, p)
-	--: is(self, Plane); is(hand, PlaneTool); is(p, controls.Pointing)
+	--: is(self, Plane); is(hand, PlaneTool); is(p, controls.PointerInput)
 	--: returns(Boolean)
 	local scale = self.displayed_scale or 1
-	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, PlanePointerEvent)
+	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.press_count, shift = p.is_shift_pressed, ctrl = p.is_ctrl_pressed, button = p.button or "", device = p.device } --: is(at, PlanePointerEvent)
 	local was_held, is_used = self.is_held, false
 	if p.discriminator == "press" and (p.button == "left" or p.button == "middle" and hand.takes_middle) then
 		self.is_held, is_used = true, true
@@ -743,7 +743,7 @@ function Plane:update_layout(w, h, room, rtl, x, y)
 	-- Scrolling by a browser is in whole pixels.
 	if self.moved or self.sight or not self.fits or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.centers = false end
 	local scale, was, at, moved = scale_in(self, w, h, room), self.displayed_scale, self.at, self.moved
-	local wide, high = w * scale, h * scale
+	local width, height = w * scale, h * scale
 	if was and was ~= scale and not has_come then
 		local stays_x, stays_y = at and at.x or room.w / 2, at and at.y or room.h / 2
 		if rtl then stays_x = room.w - stays_x end
@@ -766,11 +766,11 @@ function Plane:update_layout(w, h, room, rtl, x, y)
 		local middle_x, middle_y = inner and inner.x + inner.w / 2 or w / 2, inner and inner.y + inner.h / 2 or h / 2
 		x, y = room.w / 2 - (rtl and w - middle_x or middle_x) * scale, room.h / 2 - middle_y * scale
 	end
-	x, y = within(x, wide, room.w), within(y, high, room.h)
+	x, y = within(x, width, room.w), within(y, height, room.h)
 	local now_at = { x = x, y = y } --: is(now_at, Point)
 	self.put_at = now_at
-	self.left, self.top = rtl and room.w - x - wide or x, y
-	local pans = wide > room.w + 0.5 or high > room.h + 0.5
+	self.left, self.top = rtl and room.w - x - width or x, y
+	local pans = width > room.w + 0.5 or height > room.h + 0.5
 	if pans ~= self.pans then
 		self.pans = pans
 		self.changes:record_change("pans")
@@ -801,21 +801,21 @@ function Plane:is(on)
 	self.changes:read("asks")
 	self.changes:read("pans")
 	return {
-		role = "group", name = on.label, focusable = true, is_focus_requested = self.is_focus_requested, scale = function() return self.w > 1 and self.displayed_scale or nil end,
-		focused = function(got) if got then self.is_focus_requested = false end end,
-		key = function(e)
+		role = "group", name = on.label, is_focusable = true, is_focus_requested = self.is_focus_requested, get_pixels_per_unit = function() return self.w > 1 and self.displayed_scale or nil end,
+		on_focus_change = function(got) if got then self.is_focus_requested = false end end,
+		on_key = function(e)
 			local giving = self.giving
-			if e.alt or e.super then return false end
-			if giving and (not e.ctrl or giving.grid) and key_area(self, giving, e) then return true end
-			if e.ctrl then return false end
+			if e.is_alt_pressed or e.is_super_pressed then return false end
+			if giving and (not e.is_ctrl_pressed or giving.grid) and key_area(self, giving, e) then return true end
+			if e.is_ctrl_pressed then return false end
 			local hand = self.hand
-			local of_hand, name = hand and hand.key, e.key
-			if of_hand and name and of_hand((e.shift and "shift+" or "") .. name) then return true end
+			local of_hand, name = hand and hand.key, e.key_name
+			if of_hand and name and of_hand((e.is_shift_pressed and "shift+" or "") .. name) then return true end
 			if e.text == "+" then self:zoom_by(STEP) elseif e.text == "-" then self:zoom_by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
 			return true
 		end,
 		-- One step of a mouse wheel is similar to a key press. Touchpads send many small steps.
-		zoom = function(dy, x, y) self:zoom_by(1.01 ^ -max(-20, min(20, dy)), x, y) end,
+		zoom_at = function(dy, x, y) self:zoom_by(1.01 ^ -max(-20, min(20, dy)), x, y) end,
 		press = function(p)
 			local giving = self.giving
 			if giving then return press_area(self, giving, p.x, p.y) end
@@ -851,21 +851,21 @@ function Plane:is(on)
 			end
 			return false
 		end,
-		cursor = self.hand and (self.pointer or self.hand.cursor(nil)) or self.giving and self.edge or self.giving and "crosshair" or self.pans and "grab" or nil,
+		cursor_shape = self.hand and (self.pointer or self.hand.cursor(nil)) or self.giving and self.edge or self.giving and "crosshair" or self.pans and "grab" or nil,
 		can_drag = function()
 			local scale, room = self.displayed_scale or 1, self.room
 			-- Everything is visible, so there's nothing to scroll.
 			return self.giving ~= nil or self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
-		pan = function(dx, dy) self:move(-dx, -dy) end,
+		pan_by = function(dx, dy) self:move(-dx, -dy) end,
 		can_pan = function()
 			local scale, room = self.displayed_scale or 1, self.room
 			return self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
-		drag = function(d)
-			local held, giving = self.held, self.giving
+		on_drag = function(d)
+			local point, giving = self.held, self.giving
 			if giving and drag_area(self, giving, d) then return end
-			if held and not d.start then self:move(held.x - d.x, held.y - d.y) end
+			if point and not d.is_start then self:move(point.x - d.x, point.y - d.y) end
 			local at = { x = d.x, y = d.y }
 			--: is(at, Point)
 			self.held = at

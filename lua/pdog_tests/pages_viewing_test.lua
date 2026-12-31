@@ -178,7 +178,7 @@ function CHECKS.searching(world, source, eq)
 	own.trial:settle()
 	local found = false
 	local function look(node)
-		if node.sy > -20 and node.sy < 150 and node.el.is and (node.el.is.name or ""):find("The note says", 1, true) then found = true end
+		if node.sy > -20 and node.sy < 150 and node.el.control and (node.el.control.name or ""):find("The note says", 1, true) then found = true end
 		for _, one in ipairs(node.nodes) do look(one) end
 	end
 	look(own.trial.ui.root)
@@ -321,7 +321,7 @@ function CHECKS.searched(world, source, eq)
 	local function status()
 		local found = nil
 		local function look(node)
-			if node.el.is and node.el.is.role == "status" then found = node.el.is.name end
+			if node.el.control and node.el.control.role == "status" then found = node.el.control.name end
 			for _, one in ipairs(node.nodes) do look(one) end
 		end
 		look(trial.ui.root)

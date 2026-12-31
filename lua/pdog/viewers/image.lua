@@ -112,7 +112,7 @@ return function(o)
 				local function style(size)
 					--: is(size, Number)
 					--: returns(layouts.TextStyle)
-					return { fonts = around.person.style(16).fonts, size = size }
+					return { fonts = around.person.get_text_style(16).fonts, size = size }
 				end
 				local painter = drawn.new(style, around.now_ms)
 				local function measure(text, size) return painter.measure(text, size) end
@@ -413,7 +413,7 @@ return function(o)
 					around.did(change_of(text, part, part, { redo_edits = edits, undo_edits = put(edits) }))
 				end, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, initial_line_width = drawings.choose_line_width(whole.width, whole.height), show_message = around.show_message, ask_for_text = function(label, text, area, got)
 					local scale = plane:get_scale()
-					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
+					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, width = area.w * scale, height = area.h * scale } or nil, got) end
 				end, color_dialog = around.color_dialog, pick_color = around.pick_color, write_clipboard = around.copy, read_clipboard = around.copied, saved_state = drawn }) or nil --: is(drawing, Optional(drawings.ImageDrawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing()

@@ -19,7 +19,7 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), has_home = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), has_home = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.UserPreferences, log = Function({ String }, {}) }
 
 local WIDE, HIGH = 520, 680
 local OTHER = "other"
@@ -28,11 +28,11 @@ local VIEW, CHANGE = "view", "change"
 --: Names = Map(String, String)
 local function source(keys, names)
 	--: is(keys, List(String)); is(names, Names)
-	--: returns(controls.Source)
-	return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function(key)
+	--: returns(controls.ItemSource)
+	return { count_items = function() return #keys end, find_key_at = function(i) return keys[i] end, find_index_of = function(key)
 		for i, one in ipairs(keys) do if one == key then return i, true end end
 		return nil, false
-	end, name = function(key) return names[key] or key end }
+	end, get_name = function(key) return names[key] or key end }
 end
 
 local function place_of(settings)
@@ -172,7 +172,7 @@ function M.open(o, path)
 		create_extension = function()
 			return { event = function(e)
 				if e.discriminator ~= "key" then return false end
-				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms })
+				local pressed = bindings.of_key({ key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms })
 				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
 			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
 		end, on_closed = function() is_over = true end })

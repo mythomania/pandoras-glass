@@ -38,9 +38,9 @@ return function(o)
 				local line = floor((i - 1) / n) + 1
 				lines[line] = max(lines[line] or 0, kids.height(i, w))
 			end
-			local high, y = max(0, count - 1) * gap, 0
-			for line = 1, count do high = high + (lines[line] or 0) end
-			local more = max(0, (room.h or 0) - high) / max(1, count)
+			local height, y = max(0, count - 1) * gap, 0
+			for line = 1, count do height = height + (lines[line] or 0) end
+			local more = max(0, (room.h or 0) - height) / max(1, count)
 			for line = 1, count do
 				local h = (lines[line] or 0) + more
 				for column = 1, min(n, kids.count - (line - 1) * n) do
@@ -48,7 +48,7 @@ return function(o)
 				end
 				y = y + h + gap
 			end
-			return high + more * count
+			return height + more * count
 		end,
 		css = function()
 			local css = { "display: grid", ("grid-template-columns: repeat(auto-fill, minmax(min(%s, 100%%), 1fr))"):format(types.rem(least)) }

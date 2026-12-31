@@ -165,11 +165,11 @@ function M.run(seed, count, line)
 		return function() return all end
 	end
 	local function source()
-		--: returns(controls.Source)
+		--: returns(controls.ItemSource)
 		local keys, taken = {}, nobody()
 		--: is(keys, List(String))
 		for i = 1, roll(4) - 1 do keys[i] = name(taken) end
-		return { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function() return 1, false end, name = function(key) return key .. "!" end }
+		return { count_items = function() return #keys end, find_key_at = function(i) return keys[i] end, find_index_of = function() return 1, false end, get_name = function(key) return key .. "!" end }
 	end
 
 	local function thing(deep, taken)
@@ -196,7 +196,7 @@ function M.run(seed, count, line)
 			return { discriminator = "check", key = key, style_rule = look(), states = states(), text = text(), checked_state = checked, set = nothing, off = roll(3) == 1 }
 		elseif kind == 7 then
 			local all = source()
-			return { discriminator = "one_of", key = key, style_rule = look(), label = text(), source = all, value = all.key_at(roll(3)), set = nothing, off = roll(3) == 1 }
+			return { discriminator = "one_of", key = key, style_rule = look(), label = text(), source = all, value = all.find_key_at(roll(3)), set = nothing, off = roll(3) == 1 }
 		elseif kind == 8 then return { discriminator = "unfold", key = key, style_rule = look(), text = text(), open = roll(2) == 1, set = nothing, inside = thing(deep + 1, own) }
 		elseif kind == 9 then
 			local children = {}

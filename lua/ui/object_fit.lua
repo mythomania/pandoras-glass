@@ -45,8 +45,8 @@ function M.compute_image_rect(mode, w, h, box_w, box_h, scale)
 	if mode == "stretch" or M.is_nine(mode) then return 0, 0, box_w, box_h end
 	if M.is_tiled(mode) then return 0, 0, w * scale, h * scale end
 	local by = mode == "fit" and min(box_w / w, box_h / h) or mode == "cover" and max(box_w / w, box_h / h) or scale
-	local wide, high = w * by, h * by
-	return (box_w - wide) / 2, (box_h - high) / 2, wide, high
+	local width, height = w * by, h * by
+	return (box_w - width) / 2, (box_h - height) / 2, width, height
 end
 
 function M.css(mode, wide)

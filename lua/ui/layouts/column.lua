@@ -22,20 +22,20 @@ return function(o)
 		place = function(room, kids)
 			--: is(room, types.Room)
 			--: is(kids, types.Kids)
-			local w, high, heights = room.w, max(0, kids.count - 1) * gap, {}
+			local w, height, heights = room.w, max(0, kids.count - 1) * gap, {}
 			--: is(heights, List(Number))
 			for i = 1, kids.count do
 				local h = kids.height(i, w)
-				heights[i], high = h, high + h
+				heights[i], height = h, height + h
 			end
-			local left = max(0, (room.h or 0) - high)
+			local left = max(0, (room.h or 0) - height)
 			local more, y = o.to_start and 0 or left / max(1, kids.count), 0
 			for i = 1, kids.count do
 				local h = (heights[i] or 0) + more
 				kids.put(i, 0, y, w, more > 0 and h or nil)
 				y = y + h + gap
 			end
-			return high + left
+			return height + left
 		end,
 		css = function()
 			local css = { "display: grid", "grid-template-columns: 100%" }

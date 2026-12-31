@@ -76,7 +76,7 @@ function M.new(viewing, options)
 	local spoken = {}
 	--: is(spoken, List(engines.Spoken))
 	local self = setmetatable({ viewing = viewing, options = options, changes = changes.new(), bar = bars.new(), view = nil, image = nil, running = nil, shown = nil, trouble = nil, copied = "", spoken = spoken, list = nil, arranged = nil, fill = nil, stamp = 0, w = 0, h = 0, density = 1, dark = false, searched = nil }, Borrowed)
-	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.Draw)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
+	--: is(self.arranged, Optional(elements.LayoutManager)); is(self.fill, Optional(elements.ScrollingLayout)); is(self.list, Optional(elements.DrawFunction)); is(self.view, Optional(engines.View)); is(self.image, Optional(pixel_images.PixelImage)); is(self.running, Optional(results.Operation)); is(self.shown, Optional(viewings.Source)); is(self.trouble, Optional(String)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched(self)
 	return self
 end
@@ -203,7 +203,7 @@ local function point(self, does, x, y, count, how)
 	--: is(self, Borrowed); is(does, OneOf("down", "up", "move")); is(x, Number); is(y, Number); is(count, Number); is(how, Optional(controls.PressEvent))
 	--: returns()
 	local view = self.view
-	if view then view.point({ does = does, x = x, y = y, button = "left", count = count, by_x = 0, by_y = 0, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, alt = false }) end
+	if view then view.point({ does = does, x = x, y = y, button = "left", count = count, by_x = 0, by_y = 0, shift = how ~= nil and how.is_shift_pressed, ctrl = how ~= nil and how.is_ctrl_pressed, alt = false }) end
 end
 
 local function press(self, x, y, p)
@@ -211,26 +211,26 @@ local function press(self, x, y, p)
 	--: returns()
 	point(self, "move", x, y, 0, p)
 	-- A second press counts on from the first, which was told already.
-	point(self, "down", x, y, p.count, p)
-	point(self, "up", x, y, p.count, p)
+	point(self, "down", x, y, p.press_count, p)
+	point(self, "up", x, y, p.press_count, p)
 end
 
 local function drag(self, x, y, d)
-	--: is(self, Borrowed); is(x, Number); is(y, Number); is(d, controls.Drag)
+	--: is(self, Borrowed); is(x, Number); is(y, Number); is(d, controls.DragEvent)
 	--: returns()
-	point(self, d.start and "down" or d.is_end and "up" or "move", x, y, 1, nil)
+	point(self, d.is_start and "down" or d.is_end and "up" or "move", x, y, 1, nil)
 end
 
 local function nothing() end
---: is(nothing, elements.Draw)
+--: is(nothing, elements.DrawFunction)
 
 local BEHIND = arrange.padded_with_background(0, 0)
 local function nobody()
 	--: returns(elements.Element)
-	return { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {} }
+	return { discriminator = "drawing", width = 0, height = 0, draw = nothing, draw_arguments = {} }
 end
-local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function() return "" end }
---: is(ONE, controls.Source)
+local ONE = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function() return 1, true end, get_name = function() return "" end }
+--: is(ONE, controls.ItemSource)
 
 function Borrowed:element()
 	--: returns(Optional(elements.Element))
@@ -259,19 +259,19 @@ function Borrowed:element()
 			local now = self.image
 			if now then list:image(now, 0, 0, w, h) end
 		end
-		--: is(drawer, elements.Draw)
+		--: is(drawer, elements.DrawFunction)
 		self.list = drawer
 	end
-	children[1] = { discriminator = "drawing", w = 0, h = 0, draw = drawer, args = { self.stamp } }
+	children[1] = { discriminator = "drawing", width = 0, height = 0, draw = drawer, draw_arguments = { self.stamp } }
 	local spoken = self.spoken
 	for i, one in ipairs(spoken) do
 		local box = one.box
-		children[i + 1] = { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = one.role, name = one.name, press = function(p)
+		children[i + 1] = { discriminator = "drawing", width = 0, height = 0, draw = nothing, draw_arguments = {}, control = { role = one.role, name = one.name, press = function(p)
 			--: is(p, controls.PressEvent)
 			if p.device == "reader" then return view.press(one) end
 			if box then press(self, box.x + p.x, box.y + p.y, p) end
-		end, drag = function(d)
-			--: is(d, controls.Drag)
+		end, on_drag = function(d)
+			--: is(d, controls.DragEvent)
 			if box then drag(self, box.x + d.x, box.y + d.y, d) end
 		end } }
 	end
@@ -279,49 +279,49 @@ function Borrowed:element()
 	if not arranged or not fill then
 		-- One over the other, each where it is in the picture.
 		arranged = { measure_intrinsic_widths = function() return 0, 0 end, place_children = function(items, room)
-			--: is(items, elements.Items); is(room, elements.AvailableSpace)
+			--: is(items, elements.LayoutChildren); is(room, elements.AvailableSpace)
 			for k = 1, items.count do
 				local child, one = items.get_child(k), self.spoken[k - 1]
 				local box = one and one.box
-				child:measure(box and box.w or room.w, box and box.h or room.h)
+				child:measure(box and box.w or room.width, box and box.h or room.height)
 				child:set_position(box and box.x or 0, box and box.y or 0)
 			end
-			return room.w, room.h or 0
+			return room.width, room.height or 0
 		end }
 		--: is(arranged, elements.LayoutManager)
 		-- A view that never goes anywhere: how far somebody wants it to is told to the engine, which scrolls what is in the middle.
-		fill = { fill = function(items, room, _, offset)
-			--: is(items, elements.Items); is(room, elements.AvailableSpace); is(offset, Number)
-			local child, x, h, now = items.get_child(1), room.x or 0, room.h or 0, self.view
-			child:measure(room.w, h)
+		fill = { place_visible_items = function(items, room, _, offset)
+			--: is(items, elements.LayoutChildren); is(room, elements.AvailableSpace); is(offset, Number)
+			local child, x, h, now = items.get_child(1), room.horizontal_scroll_position or 0, room.height or 0, self.view
+			child:measure(room.width, h)
 			child:set_position(0, 0)
-			room.x = 0
+			room.horizontal_scroll_position = 0
 			if now and (offset ~= 0 or x ~= 0) and math.abs(offset) < math.huge then
-				now.point({ does = "wheel", x = room.w / 2, y = h / 2, button = "none", count = 0, by_x = -x, by_y = -offset, shift = false, ctrl = false, alt = false })
+				now.point({ does = "wheel", x = room.width / 2, y = h / 2, button = "none", count = 0, by_x = -x, by_y = -offset, shift = false, ctrl = false, alt = false })
 			end
 			return 1, 0
 		end, find_item_delta_for_key = function() return nil end }
 		--: is(fill, elements.ScrollingLayout)
 		self.arranged, self.fill = arranged, fill
 	end
-	local inside = { discriminator = "group", children = children, arrange = arranged }
-	--: is(inside, elements.Group)
-	local surface = { discriminator = "view", key = "engine", single_element = inside, source = ONE, item = nobody, fill = fill }
-	--: is(surface, elements.View)
-	return { discriminator = "group", children = { surface }, arrange = BEHIND, is = {role = "document", name = self.options.name(), focusable = true,
-		press = function(p) press(self, p.x, p.y, p) end, drag = function(d) drag(self, d.x, d.y, d) end,
-		copy = function() return self.copied ~= "" and self.copied or nil end,
-		key = function(e)
+	local inside = { discriminator = "group", children = children, layout_manager = arranged }
+	--: is(inside, elements.GroupElement)
+	local surface = { discriminator = "view", key = "engine", single_element = inside, item_source = ONE, create_item_element = nobody, scrolling_layout = fill }
+	--: is(surface, elements.ViewElement)
+	return { discriminator = "group", children = { surface }, layout_manager = BEHIND, control = {role = "document", name = self.options.name(), is_focusable = true,
+		press = function(p) press(self, p.x, p.y, p) end, on_drag = function(d) drag(self, d.x, d.y, d) end,
+		get_copied_text = function() return self.copied ~= "" and self.copied or nil end,
+		on_key = function(e)
 			--: is(e, controls.Key)
-			local key = e.key
+			local key = e.key_name
 			-- Tab goes on to what is beside the document.
-			if not key or key == "tab" or e.super or e.alt then return false end
-			if e.ctrl then
+			if not key or key == "tab" or e.is_super_pressed or e.is_alt_pressed then return false end
+			if e.is_ctrl_pressed then
 				if key ~= "a" then return false end
 				view.select_all()
 				return true
 			end
-			view.key({ key = key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt })
+			view.key({ key = key, text = e.text, shift = e.is_shift_pressed, ctrl = e.is_ctrl_pressed, alt = e.is_alt_pressed })
 			return true
 		end } }
 end

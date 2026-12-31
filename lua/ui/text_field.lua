@@ -98,9 +98,9 @@ function M.new(o, saved, beside)
 	if saved then
 		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack }
 	end
-	local other = beside
-	local on = other and other.edited_text:twin() or edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved_state = before })
-	local together = other and other.together or {} --: is(together, List(Field))
+	local other_field = beside
+	local on = other_field and other_field.edited_text:twin() or edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved_state = before })
+	local together = other_field and other_field.together or {} --: is(together, List(Field))
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
 	local code = nil
@@ -122,14 +122,14 @@ function M.new(o, saved, beside)
 	local new = setmetatable({ edited_text = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.on_text_changed, before = on.content,
 		is_focus_requested = false, sought = false, worn = worn, finds = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
 	together = new.together
-	if other and #together == 0 then together[1] = other end
-	if other then together[#together + 1] = new end
+	if other_field and #together == 0 then together[1] = other_field end
+	if other_field then together[#together + 1] = new end
 	return new
 end
 
 function Field:detach()
 	self.edited_text:detach()
-	for i, one in ipairs(self.together) do if one == self then table.remove(self.together, i) break end end
+	for i, field in ipairs(self.together) do if field == self then table.remove(self.together, i) break end end
 	local alone = {} --: is(alone, List(Field))
 	self.together = alone
 end
@@ -153,11 +153,11 @@ function Field:text() return self.edited_text:text() end
 function Field:size() return self.edited_text.content.bytes end
 function Field:has_lines() return self.edited_text.multiline end
 
-local function is_middle(text, at)
+local function is_middle(text, position)
 	--: is(text, String)
-	--: is(at, Number)
+	--: is(position, Number)
 	--: returns(Boolean)
-	local byte = text:byte(at + 1)
+	local byte = text:byte(position + 1)
 	return byte ~= nil and byte >= 128 and byte < 192
 end
 
@@ -190,7 +190,7 @@ local function by_lines(from, old, new)
 	while not work:run_next_step(MANY) do end
 	if #work.regions > MOST_PARTS then return nil end
 	local out = {} --: is(out, List(edits.TextReplacement))
-	for i, one in ipairs(work.regions) do out[i] = { pos = from + one.from_before, removed = old:sub(one.from_before + 1, one.before_end_byte), inserted = new:sub(one.from_after + 1, one.after_end_byte) } end
+	for i, region in ipairs(work.regions) do out[i] = { pos = from + region.from_before, removed = old:sub(region.from_before + 1, region.before_end_byte), inserted = new:sub(region.from_after + 1, region.after_end_byte) } end
 	return out
 end
 
@@ -226,10 +226,10 @@ function Field:become(version)
 		--: is(at, Number)
 		--: returns(Number)
 		local by = 0
-		for _, one in ipairs(parts) do
-			if at <= one.pos then break end
-			if at < one.pos + #one.removed then return one.pos + by end
-			by = by + #one.inserted - #one.removed
+		for _, part in ipairs(parts) do
+			if at <= part.pos then break end
+			if at < part.pos + #part.removed then return part.pos + by end
+			by = by + #part.inserted - #part.removed
 		end
 		return at + by
 	end
@@ -363,7 +363,7 @@ function Field:share(version)
 	local shared = pieces.sharing(self.edited_text.content, version)
 	self.edited_text:set_content(shared)
 	self.before = shared
-	for _, one in ipairs(self.together) do one.before = shared end
+	for _, field in ipairs(self.together) do field.before = shared end
 	self:know(version)
 end
 
@@ -385,10 +385,10 @@ function Field:list_mark_locations(marks, most)
 	--: is(marks, List(colorers.HighlightedRange)); is(most, Number)
 	--: returns(List(Spot))
 	local content, out = self.edited_text.content, {} --: is(out, List(Spot))
-	for i, one in ipairs(marks) do
-		local text = pieces.get_text_range(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
-		local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, QuotedTextRange)
-		out[i] = { text_range = place, line = (pieces.measure_before(content, one.from_byte, pieces.lines)[1] or 0) + 1 }
+	for i, mark in ipairs(marks) do
+		local text = pieces.get_text_range(content, mark.from_byte, math.min(mark.to_byte, mark.from_byte + most)):gsub("%s+$", "")
+		local place = { from_byte = mark.from_byte, to_byte = mark.from_byte + #text, text = text } --: is(place, QuotedTextRange)
+		out[i] = { text_range = place, line = (pieces.measure_before(content, mark.from_byte, pieces.lines)[1] or 0) + 1 }
 	end
 	return out
 end
@@ -400,10 +400,10 @@ function Field:show_place(place)
 	if pieces.get_text_range(on.content, from, to) ~= place.text then
 		local text = on:text()
 		local after, before = text:find(place.text, math.min(from, #text) + 1, true), nil --: is(before, Optional(Number))
-		local at = text:find(place.text, 1, true)
-		while at and at <= from do
-			before = at
-			at = text:find(place.text, at + 1, true)
+		local position = text:find(place.text, 1, true)
+		while position and position <= from do
+			before = position
+			position = text:find(place.text, position + 1, true)
 		end
 		local nearest = before and (not after or from + 1 - before <= after - from - 1) and before or after
 		-- The place can also be in the middle of a character now.
@@ -450,7 +450,7 @@ function Field:mark_tokens(read)
 			local now = self.edited_text.content
 			if now ~= content then content, known = now, read(self.edited_text:text()) end
 			local out = {} --: is(out, List(editors.Token))
-			for _, one in ipairs(known) do if one.start_byte <= to and one.end_byte >= from then out[#out + 1] = one end end
+			for _, token in ipairs(known) do if token.start_byte <= to and token.end_byte >= from then out[#out + 1] = token end end
 			return out
 		end }
 	end
@@ -485,8 +485,8 @@ end
 function Field:touched()
 	touched(self)
 	local others = {} --: is(others, List(Field))
-	for _, one in ipairs(self.together) do if one ~= self and one.edited_text.content ~= one.before then others[#others + 1] = one end end
-	for _, one in ipairs(others) do touched(one) end
+	for _, field in ipairs(self.together) do if field ~= self and field.edited_text.content ~= field.before then others[#others + 1] = field end end
+	for _, field in ipairs(others) do touched(field) end
 end
 
 function Field:color(colored)

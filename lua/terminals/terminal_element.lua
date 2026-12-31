@@ -60,7 +60,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 -- What a row was drawn with. stamp: another number whenever that is another
 --: Seen = { row = Optional(Row), shown = drawing.Shown, stamp = Number, version = Number }
 --: Image = { x = Number, y = Number, w = Number, h = Number, own_x = Number, own_y = Number, own_w = Number, own_h = Number, image = pixel_images.PixelImage }
---: Layer = { boxes = List(Image), draw = elements.Draw }
+--: Layer = { boxes = List(Image), draw = elements.DrawFunction }
 --: Known = { image = pixel_images.PixelImage, number = Number }
 
 -- How far a wheel scrolls for each time that a program is told of it, logical pixels.
@@ -610,7 +610,7 @@ local function link_at(self, place)
 end
 
 local function tell_point(self, what, p)
-	--: is(self, Part); is(what, terminals.PointKind); is(p, controls.Pointing)
+	--: is(self, Part); is(what, terminals.PointKind); is(p, controls.PointerInput)
 	--: returns()
 	local point, screen = self.terminal.point, self.shown
 	if not point or not screen then return end
@@ -623,18 +623,18 @@ local function tell_point(self, what, p)
 		if self.last_row == row and self.last_column == column then return end
 	end
 	self.last_row, self.last_column = row, column
-	local own = { discriminator = what, button = BUTTONS[p.button or ""], column = column, row = row, x = own_x, y = own_y, has_shift = p.shift, has_ctrl = p.ctrl, has_alt = false }
+	local own = { discriminator = what, button = BUTTONS[p.button or ""], column = column, row = row, x = own_x, y = own_y, has_shift = p.is_shift_pressed, has_ctrl = p.is_ctrl_pressed, has_alt = false }
 	--: is(own, terminals.Point)
 	point(own, nothing)
 end
 
 local function wheel(self, p)
-	--: is(self, Part); is(p, controls.Pointing)
+	--: is(self, Part); is(p, controls.PointerInput)
 	--: returns(Boolean)
 	local screen = self.shown
 	if not screen then return false end
 	if screen.takes_wheel and self.up == 0 and self.terminal.point and not screen.ending then
-		self.wheel_y, self.wheel_x = self.wheel_y + p.dy, self.wheel_x + p.dx
+		self.wheel_y, self.wheel_x = self.wheel_y + p.scroll_dy, self.wheel_x + p.scroll_dx
 		while abs(self.wheel_y) >= WHEEL do
 			tell_point(self, self.wheel_y < 0 and "wheel_up" or "wheel_down", p)
 			self.wheel_y = self.wheel_y + (self.wheel_y < 0 and WHEEL or -WHEEL)
@@ -645,8 +645,8 @@ local function wheel(self, p)
 		end
 		return true
 	end
-	if p.dy == 0 or p.dy > 0 and self.up == 0 or p.dy < 0 and not self.terminal.history and first_live(self) == 1 then return false end
-	self.wheel_y = self.wheel_y + p.dy
+	if p.scroll_dy == 0 or p.scroll_dy > 0 and self.up == 0 or p.scroll_dy < 0 and not self.terminal.history and first_live(self) == 1 then return false end
+	self.wheel_y = self.wheel_y + p.scroll_dy
 	local by = self.wheel_y < 0 and ceil(self.wheel_y / self.drawn.cell_height) or floor(self.wheel_y / self.drawn.cell_height)
 	if by == 0 then return true end
 	self.wheel_y = self.wheel_y - by * self.drawn.cell_height
@@ -655,7 +655,7 @@ end
 
 -- A finger scrolls, and is a press if it hasn't moved.
 local function touch(self, p)
-	--: is(self, Part); is(p, controls.Pointing)
+	--: is(self, Part); is(p, controls.PointerInput)
 	--: returns(Boolean)
 	if p.discriminator == "press" then
 		self.finger_y, self.has_moved, self.wheel_y = p.y, false, 0
@@ -666,7 +666,7 @@ local function touch(self, p)
 	if p.discriminator == "move" then
 		if abs(p.y - from) < 10 and not self.has_moved then return true end
 		self.has_moved, self.finger_y = true, p.y
-		p.dy, p.dx = from - p.y, 0
+		p.scroll_dy, p.scroll_dx = from - p.y, 0
 		wheel(self, p)
 	elseif p.discriminator == "release" then
 		self.finger_y = nil
@@ -680,17 +680,17 @@ local function touch(self, p)
 end
 
 local function point(self, p)
-	--: is(self, Part); is(p, controls.Pointing)
+	--: is(self, Part); is(p, controls.PointerInput)
 	--: returns(Boolean)
 	local screen = self.shown
 	if not screen then return false end
 	if p.discriminator == "wheel" then return wheel(self, p) end
 	if p.device == "touch" then return touch(self, p) end
-	local is_theirs = screen.takes_pointer and self.up == 0 and not p.shift and self.terminal.point ~= nil and not screen.ending
+	local is_theirs = screen.takes_pointer and self.up == 0 and not p.is_shift_pressed and self.terminal.point ~= nil and not screen.ending
 	if p.discriminator == "press" then
 		ask_size(self)
 		local place = place_at(self, p.x, p.y)
-		if p.ctrl and p.button == "left" then
+		if p.is_ctrl_pressed and p.button == "left" then
 			local address = link_at(self, place)
 			if address then
 				local wanted = { discriminator = "wants to open", address = address }
@@ -708,9 +708,9 @@ local function point(self, p)
 		if p.button ~= "left" then return false end
 		local from, to = edge_at(self, place), nil
 		--: is(to, Optional(Place))
-		if p.count == 2 then from, to = word_at(self, place) elseif p.count > 2 then from, to = line_at(self, place) end
+		if p.press_count == 2 then from, to = word_at(self, place) elseif p.press_count > 2 then from, to = line_at(self, place) end
 		local before = self.selection
-		if p.shift and before and p.count == 1 then from, to = before.from, from end
+		if p.is_shift_pressed and before and p.press_count == 1 then from, to = before.from, from end
 		self.start = from
 		if to then select(self, from, to) else unselect(self) end
 		return true
@@ -733,21 +733,21 @@ end
 local function keeps(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	if e.super or e.key == "menu" or e.key == "tab" and e.ctrl then return false end
-	if e.key == "insert" and (e.ctrl or e.shift) then return false end
-	return not (e.ctrl and e.shift and (e.key == "c" or e.key == "v"))
+	if e.is_super_pressed or e.key_name == "menu" or e.key_name == "tab" and e.is_ctrl_pressed then return false end
+	if e.key_name == "insert" and (e.is_ctrl_pressed or e.is_shift_pressed) then return false end
+	return not (e.is_ctrl_pressed and e.is_shift_pressed and (e.key_name == "c" or e.key_name == "v"))
 end
 
 local function key_of(e)
 	--: is(e, controls.Key)
 	--: returns(Optional(terminals.Key))
-	local name, text = NAMED[e.key or ""], e.text
+	local name, text = NAMED[e.key_name or ""], e.text
 	if name then return { discriminator = "named", name = name } end
-	if e.key == "space" then return { discriminator = "character", text = " " } end
-	if text and text ~= "" and not e.ctrl and not text:find("%c") then return { discriminator = "character", text = text } end
-	local key = e.key
+	if e.key_name == "space" then return { discriminator = "character", text = " " } end
+	if text and text ~= "" and not e.is_ctrl_pressed and not text:find("%c") then return { discriminator = "character", text = text } end
+	local key = e.key_name
 	if not key or not key:find("^[%z\1-\127\192-\255][\128-\191]*$") then return nil end
-	return { discriminator = "character", text = e.shift and key:upper() or key }
+	return { discriminator = "character", text = e.is_shift_pressed and key:upper() or key }
 end
 
 local LOOKS = { page_up = 1, page_down = -1, home = math.huge, ["end"] = -math.huge }
@@ -757,13 +757,13 @@ local function key(self, e)
 	--: is(self, Part); is(e, controls.Key)
 	--: returns(Boolean)
 	local screen = self.shown
-	if not screen or e.super or e.ctrl and e.key == "tab" then return false end
-	local way = LOOKS[e.key or ""]
-	if way and e.shift and not e.ctrl and not e.alt and not screen.is_whole_page then
+	if not screen or e.is_super_pressed or e.is_ctrl_pressed and e.key_name == "tab" then return false end
+	local way = LOOKS[e.key_name or ""]
+	if way and e.is_shift_pressed and not e.is_ctrl_pressed and not e.is_alt_pressed and not screen.is_whole_page then
 		if way == -math.huge then scroll_to(self, 0) else scroll(self, way == math.huge and 1e6 or way * max(1, self.room_rows - 1)) end
 		return true
 	end
-	if screen.ending or e.key == "f" and e.ctrl and not e.shift and not e.alt and not screen.is_whole_page then return false end
+	if screen.ending or e.key_name == "f" and e.is_ctrl_pressed and not e.is_shift_pressed and not e.is_alt_pressed and not screen.is_whole_page then return false end
 	local own = key_of(e)
 	if not own then return false end
 	ask_size(self)
@@ -776,7 +776,7 @@ local function key(self, e)
 		--: is(typed, terminals.Typed)
 		self.terminal.type_text(typed, sent(self))
 	else
-		local press = { key = own, has_shift = e.shift, has_ctrl = e.ctrl, has_alt = e.alt, has_super = false }
+		local press = { key = own, has_shift = e.is_shift_pressed, has_ctrl = e.is_ctrl_pressed, has_alt = e.is_alt_pressed, has_super = false }
 		--: is(press, terminals.Press)
 		self.terminal.press(press, sent(self))
 	end
@@ -825,7 +825,7 @@ function M.new(terminal, options)
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
 	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.ResultCallback(results.ListPage(terminals.Line)) }, { results.Operation })))
 	--: is(self.fetching, Optional(results.Operation)); is(self.sizing, Optional(timers.Timer)); is(self.dragging, Optional(timers.Timer)); is(self.selection, Optional(Selection)); is(self.start, Optional(Place)); is(self.finger_y, Optional(Number))
-	--: is(self.seen, List(Seen)); is(self.draws, List(elements.Draw)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.ControlProperties))
+	--: is(self.seen, List(Seen)); is(self.draws, List(elements.DrawFunction)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.ControlProperties))
 	--: is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.following, Optional(results.Operation)); is(self.arrange, Optional(elements.LayoutManager))
 	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched_of(self)
@@ -873,23 +873,23 @@ function Part:state()
 end
 
 local function draw_back(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
---: is(draw_back, elements.Draw)
+--: is(draw_back, elements.DrawFunction)
 
 -- Always the same function for the same row of the room, as one that is another is drawn anew.
 local function draw_of(self, number)
 	--: is(self, Part); is(number, Number)
-	--: returns(elements.Draw)
+	--: returns(elements.DrawFunction)
 	local known = self.draws[number]
 	if known then return known end
 	local function draw(list, _, _, _, status)
-		--: is(list, display.DisplayList); is(status, elements.Status)
+		--: is(list, display.DisplayList); is(status, elements.DrawingStatus)
 		local seen = self.seen[number]
 		local row = seen and seen.row
 		if not seen or not row then return end
-		seen.shown.is_used = status.focused
+		seen.shown.is_used = status.is_focused
 		self.drawn:row(list, row, seen.shown)
 	end
-	--: is(draw, elements.Draw)
+	--: is(draw, elements.DrawFunction)
 	self.draws[number] = draw
 	return draw
 end
@@ -929,7 +929,7 @@ local function add_pictures(self, children, is_below)
 			end
 		end
 	end
-	if #own.boxes > 0 then children[#children + 1] = { discriminator = "drawing", w = 0, h = 0, args = args, draw = own.draw } end
+	if #own.boxes > 0 then children[#children + 1] = { discriminator = "drawing", width = 0, height = 0, draw_arguments = args, draw = own.draw } end
 end
 
 -- The first and the last child fill it, and so do pictures; rows stand below each other.
@@ -942,20 +942,20 @@ local function arranged(self)
 			return 2 * self.drawn.cell_width, (screen and screen.columns or 80) * self.drawn.cell_width
 		end,
 		place_children = function(children, room)
-			--: is(children, elements.Items); is(room, elements.AvailableSpace)
+			--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
 			local screen, high = self.latest, self.drawn.cell_height
 			local own = (screen and #screen.rows or 24) * high
-			local h = self.grows and min(own, room.h or own) or room.h or own
-			has_room(self, room.w, h)
+			local h = self.grows and min(own, room.height or own) or room.height or own
+			has_room(self, room.width, h)
 			local number = 0
 			for i = 1, children.count do
 				local child = children.get_child(i)
 				local is_row = i > self.under and i <= self.under + self.room_rows
-				child:measure(room.w, is_row and high or h)
+				child:measure(room.width, is_row and high or h)
 				child:set_position(0, is_row and number * high or 0)
 				if is_row then number = number + 1 end
 			end
-			return room.w, h
+			return room.width, h
 		end,
 	}
 end
@@ -970,13 +970,13 @@ end
 local function is_of(self)
 	--: is(self, Part)
 	--: returns(controls.ControlProperties)
-	return { role = "terminal", name = self.terminal.name, focusable = true, is_focus_requested = self.asks, cursor = "text", should_capture_key = function(e)
+	return { role = "terminal", name = self.terminal.name, is_focusable = true, is_focus_requested = self.asks, cursor_shape = "text", should_capture_key = function(e)
 		-- Once the program has ended, nobody is there to take a key, so the keys are those of whatever shows this.
 		local latest = self.latest
 		return not (latest and latest.ending) and keeps(e)
-	end, key = function(e) return key(self, e) end, on_pointer_input = function(p) return point(self, p) end,
-		copy = function() return self:selected_text() end, paste = function(text) paste(self, text) end,
-		focused = function(got)
+	end, on_key = function(e) return key(self, e) end, on_pointer_input = function(p) return point(self, p) end,
+		get_copied_text = function() return self:selected_text() end, paste_text = function(text) paste(self, text) end,
+		on_focus_change = function(got)
 			self.is_used = got
 			if got then self.asks = false end
 			local tell = self.terminal.tell_focus
@@ -1007,7 +1007,7 @@ local function make(self)
 	local colors = screen and screen.colors or AS_THEY_ARE
 	local children = {}
 	--: is(children, List(elements.Element))
-	children[1] = { discriminator = "drawing", w = 0, h = 0, draw = draw_back, args = { drawing.get_background_color(self.options.colors, colors) } }
+	children[1] = { discriminator = "drawing", width = 0, height = 0, draw = draw_back, draw_arguments = { drawing.get_background_color(self.options.colors, colors) } }
 	add_pictures(self, children, true)
 	self.under = #children
 	local spans, last_index = {}, self.first + self.room_rows - 1
@@ -1039,16 +1039,16 @@ local function make(self)
 			--: is(seen, Seen)
 			self.seen[number] = seen
 		end
-		children[#children + 1] = { discriminator = "drawing", w = 0, h = drawn.cell_height, draw = draw_of(self, number), args = { seen.stamp, self.left } }
+		children[#children + 1] = { discriminator = "drawing", width = 0, height = drawn.cell_height, draw = draw_of(self, number), draw_arguments = { seen.stamp, self.left } }
 	end
 	add_pictures(self, children, false)
 	local is, arrange = self.is or is_of(self), self.arrange or arranged(self)
 	self.is, self.arrange = is, arrange
 	-- Only the row with the cursor is told to who can't see it.
 	local at = cursor and row_at(self, cursor.row)
-	is.value = at and rows.text_from_runs(at.stretches) or ""
+	is.value_text = at and rows.text_from_runs(at.stretches) or ""
 	-- What is drawn right in a group isn't cut off by it.
-	return { discriminator = "group", key = "screen", is = is, arrange = WHOLE, clip = { border = 0, corner_radius = 0 }, children = { { discriminator = "group", key = "rows", arrange = arrange, children = children } } }
+	return { discriminator = "group", key = "screen", control = is, layout_manager = WHOLE, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { { discriminator = "group", key = "rows", layout_manager = arrange, children = children } } }
 end
 
 function Part:element(own_key, grows)

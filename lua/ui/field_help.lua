@@ -56,7 +56,7 @@ local LONGEST = 200
 --:   is_called = Boolean, by_pointer = Boolean, to = Number,
 --: }
 -- As ui.control's Key.
---: Key = { key = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
+--: Key = { key_name = Optional(String), is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Boolean, is_super_pressed = Boolean }
 
 -- Not only the color says what kind of problem it is.
 local KINDS = { mistake = "Error", doubt = "Warning", hint = "Hint" } --: is(KINDS, Map(String, String))
@@ -100,10 +100,10 @@ function M.new(o)
 		-- What is suggested stays right while the word is typed on, until the Helpers have said what fits now.
 		local by, is_lost = #text - (to - from), false
 		for _, item in ipairs(open.items) do
-			for _, one in ipairs(item.changes) do
-				if one.name ~= o.name or one.to_byte < from then continue end
-				if one.from_byte >= to and one.from_byte > from then one.from_byte, one.to_byte = one.from_byte + by, one.to_byte + by
-				elseif one.from_byte <= from and one.to_byte >= to then one.to_byte = one.to_byte + by
+			for _, change in ipairs(item.changes) do
+				if change.name ~= o.name or change.to_byte < from then continue end
+				if change.from_byte >= to and change.from_byte > from then change.from_byte, change.to_byte = change.from_byte + by, change.to_byte + by
+				elseif change.from_byte <= from and change.to_byte >= to then change.to_byte = change.to_byte + by
 				else is_lost = true end
 			end
 		end
@@ -135,11 +135,11 @@ function Help:edits() self.helped:need() end
 local function renamed(self, all, by)
 	--: is(self, Help); is(all, List(helpers.TextChange)); is(by, helped.Line)
 	--: returns(List(helpers.TextChange))
-	local out = {} --: is(out, List(helpers.TextChange))
-	for i, one in ipairs(all) do
-		out[i] = { name = one.name == by.name and self.o.name or (by.helper_folder or "") .. "/" .. one.name, from_byte = one.from_byte, to_byte = one.to_byte, text = one.text }
+	local text_changes = {} --: is(text_changes, List(helpers.TextChange))
+	for i, text_change in ipairs(all) do
+		text_changes[i] = { name = text_change.name == by.name and self.o.name or (by.helper_folder or "") .. "/" .. text_change.name, from_byte = text_change.from_byte, to_byte = text_change.to_byte, text = text_change.text }
 	end
-	return out
+	return text_changes
 end
 
 function Help:marks(from, to)
@@ -180,11 +180,11 @@ end
 
 -- Problems -----------------------------------------------------------------------------------
 
-local function said_of(found)
-	--: is(found, List(helped.LocatedProblem))
+local function said_of(located_problems)
+	--: is(located_problems, List(helped.LocatedProblem))
 	--: returns(List(Said))
 	local out = {} --: is(out, List(Said))
-	for i, one in ipairs(found) do out[i] = { kind = one.problem.diagnostic_severity, text = one.problem.message } end
+	for i, located_problem in ipairs(located_problems) do out[i] = { kind = located_problem.problem.diagnostic_severity, text = located_problem.problem.message } end
 	return out
 end
 
@@ -193,27 +193,27 @@ local function can_make(self, all)
 	--: is(self, Help); is(all, List(helpers.TextChange))
 	--: returns(Boolean)
 	if self.o.review_multi_file_changes then return true end
-	for _, one in ipairs(all) do if one.name ~= self.o.name then return false end end
+	for _, text_change in ipairs(all) do if text_change.name ~= self.o.name then return false end end
 	return true
 end
 
 -- told: the fixes for what is wrong at this place, once they are known.
-local function find_fixes(self, at, told)
-	--: is(self, Help); is(at, Number); is(told, Function({ List(helped.LocatedProblem), List(Item) }, {}))
+local function find_fixes(self, at, callback)
+	--: is(self, Help); is(at, Number); is(callback, Function({ List(helped.LocatedProblem), List(Item) }, {}))
 	--: returns(Function({}, {}))
 	local is_over = false
 	local running = {} --: is(running, List(results.Operation))
 	local stop = self.helped:ask_problems(function()
-		local found = self.helped:problems_at(at)
-		local left, items = #found, {} --: is(items, List(List(Item)))
-		if left == 0 then return told(found, {}) end
-		for i, one in ipairs(found) do
+		local located_problems = self.helped:problems_at(at)
+		local left, items = #located_problems, {} --: is(items, List(List(Item)))
+		if left == 0 then return callback(located_problems, {}) end
+		for i, located_problem in ipairs(located_problems) do
 			items[i] = {}
-			running[#running + 1] = one.problem.list_fixes(function(listed)
-				--: is(listed, results.Result(List(helpers.Fix)))
+			running[#running + 1] = located_problem.problem.list_fixes(function(result)
+				--: is(result, results.Result(List(helpers.Fix)))
 				local own = {} --: is(own, List(Item))
-				for _, fix in ipairs(listed.discriminator == "done" and listed.value or {}) do
-					local all = renamed(self, fix.changes, one.line)
+				for _, fix in ipairs(result.discriminator == "done" and result.value or {}) do
+					local all = renamed(self, fix.changes, located_problem.line)
 					if can_make(self, all) then own[#own + 1] = { label = fix.title, about = nil, changes = all } end
 				end
 				items[i], left = own, left - 1
@@ -221,14 +221,14 @@ local function find_fixes(self, at, told)
 				is_over = true
 				local all = {} --: is(all, List(Item))
 				for _, these in ipairs(items) do for _, item in ipairs(these) do all[#all + 1] = item end end
-				told(found, all)
+				callback(located_problems, all)
 			end)
 		end
 	end)
 	return function()
 		is_over = true
 		stop()
-		for _, one in ipairs(running) do one.cancel() end
+		for _, operation in ipairs(running) do operation.cancel() end
 	end
 end
 
@@ -246,14 +246,14 @@ local function show_about(self, at, by_pointer, with_explanation)
 	--: is(self, Help); is(at, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
 	--: returns()
 	self:close_popup()
-	local found = self:marks(at, at)
-	local first, explained, fixes = found[1], {}, {} --: is(explained, List(Said)); is(fixes, List(Item))
+	local located_problems = self:marks(at, at)
+	local first, explained, fixes = located_problems[1], {}, {} --: is(explained, List(Said)); is(fixes, List(Item))
 	local from, to = self:word_at(at)
-	local popup = { kind = "about", at = first and first.from_byte or from, to = first and first.to_byte or to, texts = said_of(found), items = {}, active = 0, has_keys = false, caret = self.on.caret, is_called = not by_pointer, by_pointer = by_pointer } --: is(popup, Popup)
+	local popup = { kind = "about", at = first and first.from_byte or from, to = first and first.to_byte or to, texts = said_of(located_problems), items = {}, active = 0, has_keys = false, caret = self.on.caret, is_called = not by_pointer, by_pointer = by_pointer } --: is(popup, Popup)
 	local function shown_now()
 		-- It was closed meanwhile.
 		if self.popup ~= popup and #popup.texts > 0 then return end
-		local texts = said_of(found)
+		local texts = said_of(located_problems)
 		for _, one in ipairs(explained) do texts[#texts + 1] = one end
 		popup.texts, popup.items = texts, fixes
 		if #texts > 0 then show(self, popup) end
@@ -273,7 +273,7 @@ local function show_about(self, at, by_pointer, with_explanation)
 			return explain and explain(at, told_one)
 		end, function(all, troubles)
 			--: is(all, List(helped.HelperAnswer(String))); is(troubles, List(String))
-			for _, one in ipairs(all) do if one.answer_value:find("%S") then explained[#explained + 1] = { kind = nil, text = one.answer_value } end end
+			for _, helper_answer in ipairs(all) do if helper_answer.answer_value:find("%S") then explained[#explained + 1] = { kind = nil, text = helper_answer.answer_value } end end
 			shown_now()
 			if not by_pointer and #popup.texts == 0 then self.o.show_message(troubles[1] or "No information") end
 		end, by_pointer)
@@ -293,11 +293,11 @@ function Help:next_problem(by)
 		local all = self.helped.problems
 		local first, last, best = all[1], all[#all], nil --: is(best, Optional(helped.LocatedProblem))
 		if not first or not last then return self.o.show_message(self.helped:troubles()[1] or is_whole and "No errors" or "Still checking for errors") end
-		for _, one in ipairs(all) do
-			if by > 0 and one.from_byte > on.caret then
-				best = one
+		for _, located_problem in ipairs(all) do
+			if by > 0 and located_problem.from_byte > on.caret then
+				best = located_problem
 				break
-			elseif by < 0 and one.from_byte < on.caret then best = one end
+			elseif by < 0 and located_problem.from_byte < on.caret then best = located_problem end
 		end
 		best = best or by > 0 and first or last
 		on:select(best.from_byte, best.from_byte)
@@ -311,12 +311,12 @@ function Help:explain() show_about(self, self.on.caret, false, true) end
 function Help:fix()
 	self:close_popup()
 	local at, on = self.on.caret, self.on
-	self.stop = find_fixes(self, at, function(found, items)
-		--: is(found, List(helped.LocatedProblem)); is(items, List(Item))
-		local first = found[1]
+	self.stop = find_fixes(self, at, function(located_problems, items)
+		--: is(located_problems, List(helped.LocatedProblem)); is(items, List(Item))
+		local first = located_problems[1]
 		if not first then return self.o.show_message("No error here") end
 		if #items == 0 then return self.o.show_message("No fixes available") end
-		show(self, { kind = "fixes", at = first.from_byte, to = first.to_byte, texts = said_of(found), items = items, active = 1, has_keys = true, caret = on.caret, is_called = true, by_pointer = false })
+		show(self, { kind = "fixes", at = first.from_byte, to = first.to_byte, texts = said_of(located_problems), items = items, active = 1, has_keys = true, caret = on.caret, is_called = true, by_pointer = false })
 	end)
 end
 
@@ -337,10 +337,10 @@ local function look_for(self, title, none, find)
 		--: is(all, List(helped.HelperAnswer(List(helpers.TextPlace)))); is(troubles, List(String))
 		is_over = true
 		local spots, known = {}, {} --: is(spots, List(TextSpot)); is(known, Set(String))
-		for _, one in ipairs(all) do
-			for _, place in ipairs(one.answer_value) do
-				local folder, path = one.by_line.helper_folder, nil --: is(path, Optional(String))
-				if place.name ~= one.by_line.name then
+		for _, helper_answer in ipairs(all) do
+			for _, place in ipairs(helper_answer.answer_value) do
+				local folder, path = helper_answer.by_line.helper_folder, nil --: is(path, Optional(String))
+				if place.name ~= helper_answer.by_line.name then
 					if not folder then continue end
 					path = folder .. "/" .. place.name
 				end
@@ -372,16 +372,16 @@ local function look_for(self, title, none, find)
 end
 
 function Help:go_to_definition()
-	look_for(self, "Definitions", "No definition found", function(text, at, told)
+	look_for(self, "Definitions", "No definition found", function(text, at, callback)
 		local find = text.find_definitions
-		return find and find(at, told)
+		return find and find(at, callback)
 	end)
 end
 
 function Help:list_uses()
-	look_for(self, "Uses", "No uses found", function(text, at, told)
+	look_for(self, "Uses", "No uses found", function(text, at, callback)
 		local find = text.find_uses
-		return find and find(at, told)
+		return find and find(at, callback)
 	end)
 end
 
@@ -402,14 +402,14 @@ local function suggest(self, is_called)
 		if on.caret ~= at then return end
 		local items, begins, known = {}, at, {} --: is(items, List(Item)); is(known, Set(String))
 		for _, all in ipairs(lists) do
-			for _, one in ipairs(all.answer_value) do
-				local own = renamed(self, one.changes, all.by_line)
-				if known[one.label] or not can_make(self, own) then continue end
-				known[one.label] = true
-				for _, change in ipairs(own) do
+			for _, completion in ipairs(all.answer_value) do
+				local text_changes = renamed(self, completion.changes, all.by_line)
+				if known[completion.label] or not can_make(self, text_changes) then continue end
+				known[completion.label] = true
+				for _, change in ipairs(text_changes) do
 					if change.name == self.o.name and change.from_byte <= at and at <= change.to_byte then begins = min(begins, change.from_byte) end
 				end
-				items[#items + 1] = { label = one.label, about = one.explanation, changes = own }
+				items[#items + 1] = { label = completion.label, about = completion.explanation, changes = text_changes }
 			end
 		end
 		-- What is there already isn't suggested, unless the user asks.
@@ -447,10 +447,10 @@ end
 local function narrowed(self, popup)
 	--: is(self, Help); is(popup, Popup)
 	--: returns(List(Item))
-	local out, on = {}, self.on --: is(out, List(Item))
+	local items, on = {}, self.on --: is(items, List(Item))
 	local word = pieces.get_text_range(on.content, popup.at, min(on.caret, popup.at + LONGEST)):gsub("^[\"']", ""):lower()
-	for _, item in ipairs(popup.items) do if item.label:sub(1, #word):lower() == word then out[#out + 1] = item end end
-	return out
+	for _, item in ipairs(popup.items) do if item.label:sub(1, #word):lower() == word then items[#items + 1] = item end end
+	return items
 end
 
 function Help:touched()
@@ -472,9 +472,9 @@ function Help:choose(index)
 	local item = popup and popup.items[index]
 	if not popup or not item then return end
 	local all, own = {}, true --: is(all, List(helpers.TextChange))
-	for i, one in ipairs(item.changes) do
-		all[i] = one
-		own = own and one.name == name
+	for i, change in ipairs(item.changes) do
+		all[i] = change
+		own = own and change.name == name
 	end
 	self:close_popup()
 	if not on.can_change then return end
@@ -486,13 +486,13 @@ function Help:choose(index)
 	table.sort(all, function(a, b) return a.from_byte < b.from_byte end)
 	local parts, caret, by, ends = {}, on.caret, 0, 0 --: is(parts, List(edits.TextReplacement))
 	local at = caret
-	for i, one in ipairs(all) do
-		if one.from_byte < ends or one.to_byte > on:length() then return end
-		parts[i] = { pos = one.from_byte, removed = on:get_text_range(one.from_byte, one.to_byte), inserted = one.text }
-		ends = one.to_byte
+	for i, text_change in ipairs(all) do
+		if text_change.from_byte < ends or text_change.to_byte > on:length() then return end
+		parts[i] = { pos = text_change.from_byte, removed = on:get_text_range(text_change.from_byte, text_change.to_byte), inserted = text_change.text }
+		ends = text_change.to_byte
 		-- Behind what was put in where the caret is.
-		if one.from_byte <= at and at <= one.to_byte then caret = one.from_byte + by + #one.text elseif one.to_byte < at then caret = caret + #one.text - (one.to_byte - one.from_byte) end
-		by = by + #one.text - (one.to_byte - one.from_byte)
+		if text_change.from_byte <= at and at <= text_change.to_byte then caret = text_change.from_byte + by + #text_change.text elseif text_change.to_byte < at then caret = caret + #text_change.text - (text_change.to_byte - text_change.from_byte) end
+		by = by + #text_change.text - (text_change.to_byte - text_change.from_byte)
 	end
 	local after = { anchor = caret, caret = caret } --: is(after, edits.Selection)
 	if #parts > 0 then on:change(parts, popup.kind == "completion" and "completion" or "fix", { after }) end
@@ -504,11 +504,11 @@ function Help:says()
 	self.changes:read("")
 	local popup = self.popup
 	if not popup then return "" end
-	local active, count, out = popup.items[popup.active], #popup.items, {} --: is(out, List(String))
+	local active, count, parts = popup.items[popup.active], #popup.items, {} --: is(parts, List(String))
 	if active then return active.label .. ", " .. popup.active .. " of " .. count .. (active.about and ". " .. plain(active.about) or "") end
-	for i, one in ipairs(popup.texts) do out[i] = said(one) end
-	if popup.kind == "completion" then out[#out + 1] = count == 1 and "1 suggestion" or count .. " suggestions" end
-	return table.concat(out, ". ")
+	for i, text in ipairs(popup.texts) do parts[i] = said(text) end
+	if popup.kind == "completion" then parts[#parts + 1] = count == 1 and "1 suggestion" or count .. " suggestions" end
+	return table.concat(parts, ". ")
 end
 
 -- Keys and the pointer -----------------------------------------------------------------------
@@ -517,11 +517,11 @@ function Help:takes(e)
 	--: is(e, Key)
 	--: returns(Boolean)
 	local popup = self.popup
-	if not popup or e.ctrl or e.alt or e.super or e.shift then return false end
-	if e.key == "escape" then return true end
+	if not popup or e.is_ctrl_pressed or e.is_alt_pressed or e.is_super_pressed or e.is_shift_pressed then return false end
+	if e.key_name == "escape" then return true end
 	if not popup.has_keys or #popup.items == 0 then return false end
-	if e.key == "enter" or e.key == "tab" then return popup.active > 0 end
-	return e.key == "up" or e.key == "down" or e.key == "page_up" or e.key == "page_down"
+	if e.key_name == "enter" or e.key_name == "tab" then return popup.active > 0 end
+	return e.key_name == "up" or e.key_name == "down" or e.key_name == "page_up" or e.key_name == "page_down"
 end
 
 function Help:key(e)
@@ -529,7 +529,7 @@ function Help:key(e)
 	--: returns(Boolean)
 	local popup = self.popup
 	if not popup or not self:takes(e) then return false end
-	local count, active, key = #popup.items, popup.active, e.key
+	local count, active, key = #popup.items, popup.active, e.key_name
 	if key == "escape" then self:close_popup()
 	elseif key == "enter" or key == "tab" then self:choose(active)
 	else

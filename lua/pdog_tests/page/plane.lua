@@ -53,16 +53,16 @@ end
 function M.list(kept)
 	--: is(kept, keeping.UiState)
 	--: returns(lists.ListBox)
-	local source = { count = function() return #M.MARKS end, key_at = function(i)
+	local source = { count_items = function() return #M.MARKS end, find_key_at = function(i)
 		local mark = M.MARKS[i]
 		return mark and mark.key
-	end, index_of = function(key)
+	end, find_index_of = function(key)
 		for i, mark in ipairs(M.MARKS) do
 			if mark.key == key then return i, true end
 		end
 		return nil, false
-	end, name = function(key) return key end }
-	--: is(source, controls.Source)
+	end, get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
 	return lists.new({ name = "Marks", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = kept:get_list_selection("marks"), open = function() end })
 end
 

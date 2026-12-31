@@ -31,17 +31,17 @@ local function parts_of(holes, w, h, scale)
 			--: returns()
 			if x0 < x1 and y0 < y1 and fade < 1 then left[#left + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0, fade = fade } end
 		end
-		for _, one in ipairs(parts) do
-			local right, bottom = one.x + one.w, one.y + one.h
-			local x0, y0, x1, y1 = max(one.x, whole(hole.x)), max(one.y, whole(hole.y)), min(right, whole(hole.x + hole.w)), min(bottom, whole(hole.y + hole.h))
+		for _, part in ipairs(parts) do
+			local right, bottom = part.x + part.w, part.y + part.h
+			local x0, y0, x1, y1 = max(part.x, whole(hole.x)), max(part.y, whole(hole.y)), min(right, whole(hole.x + hole.w)), min(bottom, whole(hole.y + hole.h))
 			if x0 < x1 and y0 < y1 then
-				add(one.x, one.y, right, y0, one.fade)
-				add(one.x, y0, x0, y1, one.fade)
-				add(x0, y0, x1, y1, 1 - (1 - one.fade) * (1 - hole.fade))
-				add(x1, y0, right, y1, one.fade)
-				add(one.x, y1, right, bottom, one.fade)
+				add(part.x, part.y, right, y0, part.fade)
+				add(part.x, y0, x0, y1, part.fade)
+				add(x0, y0, x1, y1, 1 - (1 - part.fade) * (1 - hole.fade))
+				add(x1, y0, right, y1, part.fade)
+				add(part.x, y1, right, bottom, part.fade)
 			else
-				left[#left + 1] = one
+				left[#left + 1] = part
 			end
 		end
 		parts = left

@@ -55,9 +55,9 @@ local function write_selections(all)
 	--: is(all, List(edits.Selection))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, one in ipairs(all) do
-		out[#out + 1] = one.anchor
-		out[#out + 1] = one.caret
+	for _, selection in ipairs(all) do
+		out[#out + 1] = selection.anchor
+		out[#out + 1] = selection.caret
 	end
 	return list(out)
 end
@@ -65,41 +65,41 @@ end
 local function is_there(edit)
 	--: is(edit, edits.Edit)
 	--: returns(Boolean)
-	local function can(own)
-		--: is(own, Optional(edits.TextSource))
+	local function can(text_source)
+		--: is(text_source, Optional(edits.TextSource))
 		--: returns(Boolean)
-		return not own or own.read_text_range(own.bytes - 1, own.bytes) ~= nil
+		return not text_source or text_source.read_text_range(text_source.bytes - 1, text_source.bytes) ~= nil
 	end
 	for _, part in ipairs(edit.replacements) do if not can(part.removed_held) or not can(part.inserted_held) then return false end end
 	return true
 end
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
 -- held: gets the long texts that only undo needs, and there is the number of bytes in place of each. Without it, they are written like the others.
-local function write_edits(all, held)
-	--: is(all, List(edits.Edit)); is(held, Optional(List(edits.TextSource)))
+local function write_edits(all, text_sources)
+	--: is(all, List(edits.Edit)); is(text_sources, Optional(List(edits.TextSource)))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	local function written(text, own)
-		--: is(text, String); is(own, Optional(edits.TextSource))
+	local function written(text, text_source)
+		--: is(text, String); is(text_source, Optional(edits.TextSource))
 		--: returns(Json)
-		if not own then return text end
-		if not held then return own.read_text_range(0, own.bytes) or "" end
-		held[#held + 1] = own
-		return own.bytes
+		if not text_source then return text end
+		if not text_sources then return text_source.read_text_range(0, text_source.bytes) or "" end
+		text_sources[#text_sources + 1] = text_source
+		return text_source.bytes
 	end
 	-- Those before one that can't be undone or redone any more can't be either.
 	local first = 1
-	for i, one in ipairs(all) do if not is_there(one) then first = i + 1 end end
+	for i, edit in ipairs(all) do if not is_there(edit) then first = i + 1 end end
 	for i = first, #all do
-		local one = all[i]
-		if not one then break end
+		local edit = all[i]
+		if not edit then break end
 		local parts = {} --: is(parts, List(Json))
-		for _, part in ipairs(one.replacements) do
+		for _, part in ipairs(edit.replacements) do
 			parts[#parts + 1] = part.pos
 			parts[#parts + 1] = written(part.removed, part.removed_held)
 			parts[#parts + 1] = written(part.inserted, part.inserted_held)
 		end
-		out[#out + 1] = list({ one.edit_category, one.edited_at_ms, list(parts), write_selections(one.selections_before), write_selections(one.selections_after) })
+		out[#out + 1] = list({ edit.edit_category, edit.edited_at_ms, list(parts), write_selections(edit.selections_before), write_selections(edit.selections_after) })
 	end
 	return list(out)
 end
@@ -107,10 +107,10 @@ M.write_edits = write_edits
 local function read_selections(value)
 	--: is(value, Optional(Json))
 	--: returns(List(edits.Selection))
-	local v, out = values.expect_items(value), {} --: is(out, List(edits.Selection))
-	for i = 1, #v, 2 do out[#out + 1] = { anchor = values.expect_number(v[i]), caret = values.expect_number(v[i + 1]) } end
-	if #out == 0 then error("an edit without a selection", 0) end
-	return out
+	local v, selections = values.expect_items(value), {} --: is(selections, List(edits.Selection))
+	for i = 1, #v, 2 do selections[#selections + 1] = { anchor = values.expect_number(v[i]), caret = values.expect_number(v[i + 1]) } end
+	if #selections == 0 then error("an edit without a selection", 0) end
+	return selections
 end
 -- take(bytes): the next of the texts that write_edits put in `held`.
 local function read_edits(value, take)
@@ -149,20 +149,20 @@ function M.write(saved)
 	--: returns(Json)
 	local by_choice, by_place, by_field, by_focus, by_plane = {}, {}, {}, {}, {}
 	--: is(by_choice, Fields); is(by_place, Fields); is(by_field, Fields); is(by_focus, Fields); is(by_plane, Fields)
-	for name, one in pairs(saved.list_selections) do
-		local own = { keys = texts(one.selected_keys) } --: is(own, Fields)
-		if one.active_key then own.active = one.active_key end
-		if one.range_start_key then own.from = one.range_start_key end
+	for name, list_selection in pairs(saved.list_selections) do
+		local own = { keys = texts(list_selection.selected_keys) } --: is(own, Fields)
+		if list_selection.active_key then own.active = list_selection.active_key end
+		if list_selection.range_start_key then own.from = list_selection.range_start_key end
 		by_choice[name] = object(own)
 	end
-	for name, one in pairs(saved.scroll_positions) do
-		local own = { index = one.item_index, offset = one.item_offset_px } --: is(own, Fields)
-		if one.item_key then own.key = one.item_key end
-		if one.horizontal_offset_px then own.x = one.horizontal_offset_px end
+	for name, scroll_position in pairs(saved.scroll_positions) do
+		local own = { index = scroll_position.item_index, offset = scroll_position.item_offset_px } --: is(own, Fields)
+		if scroll_position.item_key then own.key = scroll_position.item_key end
+		if scroll_position.horizontal_offset_px then own.x = scroll_position.horizontal_offset_px end
 		by_place[name] = object(own)
 	end
-	for name, one in pairs(saved.text_fields) do
-		by_field[name] = object({ text = fields.get_version_text(one.content), anchor = one.anchor, caret = one.caret, affinity = one.affinity, done = write_edits(one.undo_stack), undone = write_edits(one.redo_stack) })
+	for name, text_field in pairs(saved.text_fields) do
+		by_field[name] = object({ text = fields.get_version_text(text_field.content), anchor = text_field.anchor, caret = text_field.caret, affinity = text_field.affinity, done = write_edits(text_field.undo_stack), undone = write_edits(text_field.redo_stack) })
 	end
 	for name, one in pairs(saved.focus_by_scope) do by_focus[name] = object({ path = one.path, by_key = one.is_focused_by_keyboard }) end
 	for name, one in pairs(saved.plane_views or {}) do
@@ -196,8 +196,8 @@ function M.read(value)
 	--: returns(keeping.SavedUiState)
 	return {
 		list_selections = each(value, "choices", function(own)
-			local one = { selected_keys = read_texts(own.keys), active_key = text_or_nil(own.active), range_start_key = text_or_nil(own.from) } --: is(one, choices.SavedListSelection)
-			return one
+			local saved_list_selection = { selected_keys = read_texts(own.keys), active_key = text_or_nil(own.active), range_start_key = text_or_nil(own.from) } --: is(saved_list_selection, choices.SavedListSelection)
+			return saved_list_selection
 		end),
 		scroll_positions = each(value, "places", function(own)
 			local one = { item_key = text_or_nil(own.key), item_index = values.expect_number(own.index), item_offset_px = values.expect_number(own.offset), horizontal_offset_px = number_or_nil(own.x) } --: is(one, places.ScrollAnchor)

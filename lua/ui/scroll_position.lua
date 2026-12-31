@@ -37,6 +37,6 @@ function ScrollPosition:is_at_start()
 	return self.item_index <= 1 and self.item_offset_px >= 0 and (self.horizontal_offset_px or 0) >= 0
 end
 
-M.Place = ScrollPosition
+M.ScrollPosition = ScrollPosition
 
 return M

@@ -58,7 +58,7 @@ return function(coloring, help, place)
 				noted:read("scale")
 				return text.page(around.get_theme("text", around.resource).text(scale), {})
 			end, size = function()
-				local size = around.person.style(16).size
+				local size = around.person.get_text_style(16).size
 				local high = lines * size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return field.code and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code and CODE_HIGH or MOST_HIGH, high)))
 			end, close = text.close, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, tools = text.tools, begins_editing = around.is_draft, notes = place and function()

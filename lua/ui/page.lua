@@ -97,12 +97,12 @@ function M.html(page, o)
 	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
 	if o.initial_data_json then head[#head + 1] = element("script", { { "type", "application/json" } }, { { discriminator = "words", text = o.initial_data_json } }) end
-	local body, out = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
-	--: is(out, List(String))
+	local body, parts = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
+	--: is(parts, List(String))
 	local ids = {}
 	--: is(ids, Map(String, Boolean))
-	write(element("html", o.rtl and { { "lang", o.language }, { "dir", "rtl" } } or { { "lang", o.language } }, { element("head", {}, head), element("body", {}, body) }), out, ids, "\n")
-	return table.concat(out) .. "\n"
+	write(element("html", o.rtl and { { "lang", o.language }, { "dir", "rtl" } } or { { "lang", o.language } }, { element("head", {}, head), element("body", {}, body) }), parts, ids, "\n")
+	return table.concat(parts) .. "\n"
 end
 
 return M

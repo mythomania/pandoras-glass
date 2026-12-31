@@ -27,9 +27,9 @@ local function inside(value)
 	return value
 end
 
-return function(service, told)
+return function(service, callback)
 	--: is(service, services.Service)
-	--: is(told, Function({ Boolean }, {}))
+	--: is(callback, Function({ Boolean }, {}))
 	local object, is_over, was, said = service.object(PATH), false, false, {}
 	--: is(said, Map(Number, Boolean))
 	local function take(index, source, value)
@@ -41,15 +41,15 @@ return function(service, told)
 		for _, one in pairs(said) do now = now or one end
 		if now == was then return end
 		was = now
-		told(now)
+		callback(now)
 	end
-	local stop = made.hear.SettingChanged(object, function(got)
+	local stop = made.hear.SettingChanged(object, function(setting_changed_signal)
 		for index, source in ipairs(SOURCES) do
-			if got and got.namespace == source.namespace and got.key == source.key then take(index, source, got.value) end
+			if setting_changed_signal and setting_changed_signal.namespace == source.namespace and setting_changed_signal.key == source.key then take(index, source, setting_changed_signal.value) end
 		end
 	end)
 	for index, source in ipairs(SOURCES) do
-		made.call.Read(object, source.namespace, source.key, OPTIONS, function(got) if got then take(index, source, got.value) end end)
+		made.call.Read(object, source.namespace, source.key, OPTIONS, function(read_answer) if read_answer then take(index, source, read_answer.value) end end)
 	end
 	return function()
 		is_over = true

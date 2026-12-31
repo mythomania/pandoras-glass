@@ -95,8 +95,8 @@ return function(o)
 		local function style_of(letters)
 			--: is(letters, String)
 			--: returns(layouts.TextStyle)
-			local lettered = person.lettered
-			return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.style(TEXT)
+			local lettered = person.find_text_style_in_font
+			return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.get_text_style(TEXT)
 		end
 		local worn, scale = nil, 1 --: is(worn, Optional(seens.Document))
 		local is_closed, code_count, coloring = false, 0, {} --: is(coloring, List(colorers.HighlightingSession))

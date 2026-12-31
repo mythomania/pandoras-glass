@@ -300,10 +300,10 @@ return function(o)
 				ws[i], hs[i], high_needs[i] = w, h, { first = s.top, last = s.bottom, a = h, b = h }
 			end
 			local highs = sized(rows, gap, high_needs)
-			local high = max(0, #lines - 1) * gap
-			for l = 1, #lines do high = high + (highs[l] or 0) end
-			local more, ys, y = max(0, (room.h or 0) - high) / max(1, #lines), {}, 0
-			if o.to_end then more, y = 0, max(0, (room.h or 0) - high) end
+			local height = max(0, #lines - 1) * gap
+			for l = 1, #lines do height = height + (highs[l] or 0) end
+			local more, ys, y = max(0, (room.h or 0) - height) / max(1, #lines), {}, 0
+			if o.to_end then more, y = 0, max(0, (room.h or 0) - height) end
 			--: is(ys, List(Number))
 			for l = 1, #lines do
 				local h = (highs[l] or 0) + more
@@ -314,7 +314,7 @@ return function(o)
 				local top = ys[s.top] or 0
 				kids.put(i, xs[s.from] or 0, top + ((ys[s.bottom] or 0) + (highs[s.bottom] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
 			end
-			return o.to_end and max(high, room.h or 0) or high + more * #lines
+			return o.to_end and max(height, room.h or 0) or height + more * #lines
 		end,
 		css = function()
 			local names, tracks = {}, {}

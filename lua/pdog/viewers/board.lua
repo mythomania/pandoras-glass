@@ -158,7 +158,7 @@ function M.new(o)
 		end
 		-- What undoes each step.
 		local undoes = weak.create() --: is(undoes, weak.WeakTable(List(Edit), List(Edit)))
-		local plane, painter = around.kept:get_plane_view("board"), drawn.new(function(size) return around.person.style(size) end, around.now_ms)
+		local plane, painter = around.kept:get_plane_view("board"), drawn.new(function(size) return around.person.get_text_style(size) end, around.now_ms)
 		local pictures, there = o.opener.pictures(changed), board_files.new(around, o.find_parent_folder_address, changed)
 		-- worn, on: what `look` was made for: the look of the window, and the background of the board.
 		local look, worn, on = nil, nil, nil --: is(look, Optional(drawn.BoardRenderOptions)); is(worn, Optional(seens.Document)); is(on, Optional(String))
@@ -322,7 +322,7 @@ function M.new(o)
 		end, apply_edits = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open_item = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
 			measure_text = function(words, size) return painter.measure(words, size) end, initial_color = INK, initial_line_width = LINE, text_size_per_line_width = LETTERS, has_freehand_strokes = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask_for_text = function(label, words, area, got)
 				local ask, scale = around.ask_text, plane:get_scale()
-				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
+				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, width = max(120, area.w * scale), height = max(24, area.h * scale) } or nil, got) end
 			end })
 		local hands, tools = all.selection_tool, {} --: is(tools, List(way.Tool))
 		-- The part of the board that was drawn last.
@@ -370,7 +370,7 @@ function M.new(o)
 			local shown_at, seen = frame, status.visible_box
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
-			local part = { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale } --: is(part, painting.Box)
+			local part = { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.width / scale, h = seen.height / scale } --: is(part, painting.Box)
 			seen_last = part
 			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, part, look_now(), moved)
 			local document = around.get_theme("board", around.resource).document

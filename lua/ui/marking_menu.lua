@@ -34,8 +34,8 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 --: }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: ItemActionCallback = Function({ String, String, Number }, {})
---: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
---: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Options = { person = elements.UserPreferences, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
+--: Box = { x = Number, y = Number, width = Number, height = Number }
 --: Shown = {
 --:   x = Number, y = Number, is_held = Boolean, slots = Map(Number, Item), chosen = ItemActionCallback, active = Optional(Number),
 --:   since = Number, boxes = Map(Number, Box), w = Number, h = Number, from = Optional(Number),
@@ -64,48 +64,48 @@ end
 local function back(list, w, h, args)
 	list:round_rect(0, 0, w, h, min(h / 2, (args[3] or 0) * 3), args[1], 1, args[2])
 end
---: is(back, elements.Draw)
+--: is(back, elements.DrawFunction)
 
 local function dot(list, w, h, args)
 	list:round_rect(w / 2 - 4, h / 2 - 4, 8, 8, 4, args[1], 1, args[2])
 end
---: is(dot, elements.Draw)
+--: is(dot, elements.DrawFunction)
 
 local PADDED = { measure_intrinsic_widths = function(children)
-	local _, wide = children.get_child(2):measure_intrinsic_widths()
-	return wide + 28, wide + 28
+	local _, width = children.get_child(2):measure_intrinsic_widths()
+	return width + 28, width + 28
 end, place_children = function(children, room)
 	local text = children.get_child(2)
-	local _, wide = text:measure_intrinsic_widths()
-	local _, h = text:measure(wide, nil)
+	local _, width = text:measure_intrinsic_widths()
+	local _, h = text:measure(width, nil)
 	text:set_position(14, 7)
-	children.get_child(1):measure(wide + 28, h + 14)
+	children.get_child(1):measure(width + 28, h + 14)
 	children.get_child(1):set_position(0, 0)
-	return room.w, h + 14
+	return room.width, h + 14
 end } --: is(PADDED, elements.LayoutManager)
 local BESIDE = { measure_intrinsic_widths = function(children)
 	local w = 0
 	for i = 1, children.count do
-		local _, wide = children.get_child(i):measure_intrinsic_widths()
-		w = w + wide + (i > 1 and 12 or 0)
+		local _, width = children.get_child(i):measure_intrinsic_widths()
+		w = w + width + (i > 1 and 12 or 0)
 	end
 	return w, w
 end, place_children = function(children, room)
 	local x, h, highs = 0, 0, {} --: is(highs, List(Number))
 	for i = 1, children.count do
 		local child = children.get_child(i)
-		local _, wide = child:measure_intrinsic_widths()
-		local _, high = child:measure(wide, nil)
-		highs[i], h = high, max(h, high)
+		local _, width = child:measure_intrinsic_widths()
+		local _, height = child:measure(width, nil)
+		highs[i], h = height, max(h, height)
 	end
 	-- A sign is lower than the letters beside it: each stands in the middle of the line.
 	for i = 1, children.count do
 		local child = children.get_child(i)
-		local _, wide = child:measure_intrinsic_widths()
+		local _, width = child:measure_intrinsic_widths()
 		child:set_position(x, (h - (highs[i] or h)) / 2)
-		x = x + wide + 12
+		x = x + width + 12
 	end
-	return room.w, h
+	return room.width, h
 end } --: is(BESIDE, elements.LayoutManager)
 
 local function element(self)
@@ -113,8 +113,8 @@ local function element(self)
 	--: returns(elements.Element)
 	self.changes:read("")
 	local shown, colors, person = self.shown, self.o.colors(), self.o.person
-	if not shown then return { discriminator = "drawing", w = 1, h = 1, draw = dot, args = { colors.fill, colors.line } } end
-	local children, numbers = { { discriminator = "drawing", key = "middle", w = 0, h = 0, draw = dot, args = { colors.fill, colors.line } } }, {}
+	if not shown then return { discriminator = "drawing", width = 1, height = 1, draw = dot, draw_arguments = { colors.fill, colors.line } } end
+	local children, numbers = { { discriminator = "drawing", key = "middle", width = 0, height = 0, draw = dot, draw_arguments = { colors.fill, colors.line } } }, {}
 	--: is(children, List(elements.Element)); is(numbers, List(Number))
 	for slot = 1, SLOTS do
 		local item = shown.slots[slot]
@@ -125,48 +125,48 @@ local function element(self)
 			local texts = {} --: is(texts, List(elements.Element))
 			local sign = item.sign and signs.create_icon_element(item.sign, ink, halo and halo.color or 0)
 			if sign then texts[1] = sign end
-			texts[#texts + 1] = { discriminator = "text", key = "label", text = item.label, style = person.style(15), color = ink, halo = halo, is_single_line = true }
-			if hint then texts[#texts + 1] = { discriminator = "text", key = "hint", text = hint, style = person.style(13), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true } end
+			texts[#texts + 1] = { discriminator = "text", key = "label", text = item.label, style = person.get_text_style(15), color = ink, text_halo = halo, is_single_line = true }
+			if hint then texts[#texts + 1] = { discriminator = "text", key = "hint", text = hint, style = person.get_text_style(13), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true } end
 			numbers[#numbers + 1] = slot
-			children[#children + 1] = { discriminator = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
-				{ discriminator = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
-				{ discriminator = "group", arrange = BESIDE, children = texts } } }
+			children[#children + 1] = { discriminator = "group", key = tostring(slot), layout_manager = PADDED, control = { role = "menuitem", name = item.label, is_selected = is_active }, children = {
+				{ discriminator = "drawing", width = 0, height = 0, draw = back, draw_arguments = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
+				{ discriminator = "group", layout_manager = BESIDE, children = texts } } }
 		end
 	end
 	local function measured(items)
-		--: is(items, elements.Items)
+		--: is(items, elements.LayoutChildren)
 		--: returns(Number, Number, List(Box))
-		local half, high, sizes = FAR, FAR, {}
+		local half, height, sizes = FAR, FAR, {}
 		--: is(sizes, List(Box))
 		for i, slot in ipairs(numbers) do
 			local child = items.get_child(i + 1)
-			local _, wide = child:measure_intrinsic_widths()
-			local w, h = child:measure(wide, nil)
+			local _, width = child:measure_intrinsic_widths()
+			local w, h = child:measure(width, nil)
 			local a = angle_of(slot)
 			local x, y = sin(a) * FAR * 0.75, -cos(a) * FAR - h / 2
 			-- Entries to the side are aligned to the circle; entries above and below are centered.
 			x = abs(x) < 1 and -w / 2 or x > 0 and x or x - w
-			sizes[i] = { x = x, y = y, w = w, h = h }
-			half, high = max(half, abs(x), abs(x + w)), max(high, abs(y), abs(y + h))
+			sizes[i] = { x = x, y = y, width = w, height = h }
+			half, height = max(half, abs(x), abs(x + w)), max(height, abs(y), abs(y + h))
 		end
-		return half + 1, high + 1, sizes
+		return half + 1, height + 1, sizes
 	end
 	local around = { measure_intrinsic_widths = function(items)
 		local half = measured(items)
 		return half * 2, half * 2
 	end, place_children = function(items)
-		local half, high, sizes = measured(items)
+		local half, height, sizes = measured(items)
 		local middle = items.get_child(1)
-		middle:measure(half * 2, high * 2)
+		middle:measure(half * 2, height * 2)
 		middle:set_position(0, 0)
-		shown.w, shown.h = half * 2, high * 2
+		shown.w, shown.h = half * 2, height * 2
 		for i, box in ipairs(sizes) do
-			items.get_child(i + 1):set_position(half + box.x, high + box.y)
-			shown.boxes[numbers[i] or 0] = { x = half + box.x, y = high + box.y, w = box.w, h = box.h }
+			items.get_child(i + 1):set_position(half + box.x, height + box.y)
+			shown.boxes[numbers[i] or 0] = { x = half + box.x, y = height + box.y, width = box.width, height = box.height }
 		end
-		return half * 2, high * 2
+		return half * 2, height * 2
 	end } --: is(around, elements.LayoutManager)
-	return { discriminator = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
+	return { discriminator = "group", key = "menu", layout_manager = around, control = { role = "menu", name = "Actions" }, children = children }
 end
 
 local function activate(self, slot)
@@ -224,7 +224,7 @@ local function under(self, x, y)
 	local left, top = near.popup:get_position()
 	x, y = x - left / near.win.scale, y - top / near.win.scale
 	for slot, box in pairs(shown.boxes) do
-		if x >= box.x and x < box.x + box.w and y >= box.y and y < box.y + box.h then return slot end
+		if x >= box.x and x < box.x + box.width and y >= box.y and y < box.y + box.height then return slot end
 	end
 	return nil
 end

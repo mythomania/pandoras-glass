@@ -23,7 +23,7 @@ local ROOM = 4000
 --: local Popup = popups.Popup
 -- place: where in the window it opens, in device pixels.
 --: Options = {
---:   win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), look = looks.Sheet, name = String,
+--:   win = windows.Window, person = elements.UserPreferences, now_ms = Function({}, { Number }), look = looks.Sheet, name = String,
 --:   items = Function({}, { List(things.Item) }), place = popups.Rect,
 --: }
 
@@ -34,7 +34,7 @@ Popped.__index = Popped
 local function menu_in(node)
 	--: is(node, tree.Node)
 	--: returns(Optional(tree.Node))
-	local is = node.el.is
+	local is = node.el.control
 	if is and is.role == "menu" then return node end
 	for _, child in ipairs(node.nodes) do
 		local found = menu_in(child)
@@ -70,7 +70,7 @@ local function open(o)
 	ui:update()
 	local input = inputs.new(ui, o.now_ms, { set = function() end, get = function(_, fn) fn(nil) end })
 	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.
-	input:key({ key = "menu", text = nil, shift = false, ctrl = false, alt = false, super = false, is_repeat = false, time = o.now_ms() })
+	input:key({ key_name = "menu", text = nil, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = o.now_ms() })
 	ui:update()
 	local menu = menu_in(ui.root)
 	if not menu then
@@ -78,11 +78,11 @@ local function open(o)
 		return nil, "there is nothing in the menu"
 	end
 	local _, _, w, h = tree.box_of(menu)
-	local popup, why = win:open_popup({ rect = o.place, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
+	local popup, error_message = win:open_popup({ rect = o.place, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
 		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, is_translucent = true })
 	if not popup then
 		ui:close()
-		return nil, why
+		return nil, error_message
 	end
 	ui:resize(ceil(w), ceil(h), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, kept = kept, now_ms = o.now_ms, gone = false }, Popped)
@@ -96,7 +96,7 @@ function Popped:event(e)
 	if e.discriminator == "popup_done" and e.popup == popup then
 		self.gone = true
 	elseif e.discriminator == "key" then
-		local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms }
+		local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
 		--: is(key, controls.Key)
 		input:key(key)
 	elseif e.discriminator == "resize" and e.popup == popup then

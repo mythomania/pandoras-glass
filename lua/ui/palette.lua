@@ -72,22 +72,22 @@ function M.new(o)
 	local function item_of(key)
 		--: is(key, Optional(String))
 		--: returns(Optional(Item))
-		local at = by_key[key or ""]
-		return at and order[at] or nil
+		local index = by_key[key or ""]
+		return index and order[index] or nil
 	end
-	local source = { count = function()
+	local source = { count_items = function()
 		noted:read("all")
 		return #order
-	end, key_at = function(i)
+	end, find_key_at = function(i)
 		local item = order[i]
 		return item and item.key
-	end, index_of = function(key)
+	end, find_index_of = function(key)
 		local at = by_key[key]
 		return at or #order + 1, at ~= nil
-	end, name = function(key)
+	end, get_name = function(key)
 		local item = item_of(key)
 		return item and item.label or key
-	end } --: is(source, controls.Source)
+	end } --: is(source, controls.ItemSource)
 	local choice = kept:get_list_selection("all")
 	local function active()
 		--: returns(Optional(Item))
@@ -142,12 +142,12 @@ function M.new(o)
 					rank = math.min(rank, rank_of(before))
 					item.is_first, item.rank = before.is_first or item.is_first, rank < math.huge and rank or nil
 				end
-				local at = #order + 1
-				while at > 1 and rank_of(order[at - 1] or item) > rank do at = at - 1 end
+				local index = #order + 1
+				while index > 1 and rank_of(order[index - 1] or item) > rank do index = index - 1 end
 				-- Among equal ranks, it stays where the one before it was.
-				if known_at and at > known_at and rank_of(order[known_at] or item) >= rank then at = known_at end
-				table.insert(order, at, item)
-				for i = math.min(at, known_at or at), #order do by_key[(order[i] or item).key] = i end
+				if known_at and index > known_at and rank_of(order[known_at] or item) >= rank then index = known_at end
+				table.insert(order, index, item)
+				for i = math.min(index, known_at or index), #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
 			if first and not has_moved then choice:set_selected_keys_and_activate_first({ first.key }) end
@@ -205,8 +205,8 @@ function M.new(o)
 		noted:read("all")
 		local item, small = item_of(key), small_of(key)
 		local look = o.get_style_sheet()
-		local seen = { style_rule = look.small or NONE, text = small and small.symbol_text or "" } --: is(seen, things.Cell)
-		if small and small.picture then seen = { style_rule = look.small or NONE, page_element = { discriminator = "picture", key = "picture", style_rule = look.seen, picture = key, label = "" } } end
+		local cell = { style_rule = look.small or NONE, text = small and small.symbol_text or "" } --: is(cell, things.Cell)
+		if small and small.picture then cell = { style_rule = look.small or NONE, page_element = { discriminator = "picture", key = "picture", style_rule = look.seen, picture = key, label = "" } } end
 		local note = item and item.secondary_text or small and small.text and small.text:gsub("%s+", " ") or ""
 		local beside, says = { style_rule = look.note or NONE, text = note }, item and o.get_details_override and o.get_details_override(item) --: is(beside, things.Cell)
 		if says then beside = { style_rule = look.note or NONE, page_element = { discriminator = "text", key = "says", style_rule = look.says, text = says, live = "status" } } end
@@ -219,7 +219,7 @@ function M.new(o)
 			-- The keyboard stays with the text.
 			field:ask()
 		end } } end
-		return { seen, { style_rule = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
+		return { cell, { style_rule = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
 	end
 	return { active = active, items = function() return order end, cancel_search = stop, text = function() return field:text() end, set_text = function(text)
 		field.edited_text:set_text(text)

@@ -42,15 +42,15 @@ return function(o)
 				xs[i], ws[i], hs[i], x = x, w, h, x + w + gap
 			end
 			if line then lines[#lines + 1] = line end
-			local high = max(0, #lines - 1) * gap
-			for _, line in ipairs(lines) do high = high + line.high end
-			local more, y = max(0, (room.h or 0) - high) / max(1, #lines), 0
+			local height = max(0, #lines - 1) * gap
+			for _, line in ipairs(lines) do height = height + line.high end
+			local more, y = max(0, (room.h or 0) - height) / max(1, #lines), 0
 			for _, line in ipairs(lines) do
 				local h = line.high + more
 				for i = line.first, line.last do kids.put(i, xs[i] or 0, y + (h - (hs[i] or 0)) / 2, ws[i] or 0, nil) end
 				y = y + h + gap
 			end
-			return high + more * #lines
+			return height + more * #lines
 		end,
 		css = function()
 			local css = { "display: flex", "flex-wrap: wrap", "align-items: center" }

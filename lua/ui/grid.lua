@@ -130,30 +130,30 @@ local function number_or(value, other)
 	--: returns(Number)
 	return type(value) == "number" and value or other
 end
-local function condition_to_json(one)
-	--: is(one, property.Condition)
+local function condition_to_json(condition)
+	--: is(condition, property.Condition)
 	--: returns(json.Json)
-	if one.discriminator == "not" then return { discriminator = "object", fields = { is = one.discriminator, condition = condition_to_json(one.condition) } } end
-	if one.discriminator == "any of" then
+	if condition.discriminator == "not" then return { discriminator = "object", fields = { is = condition.discriminator, condition = condition_to_json(condition.condition) } } end
+	if condition.discriminator == "any of" then
 		local all = {}
 		--: is(all, List(json.Json))
-		for i, each in ipairs(one.conditions) do all[i] = condition_to_json(each) end
-		return { discriminator = "object", fields = { is = one.discriminator, conditions = { discriminator = "list", items = all } } }
+		for i, each in ipairs(condition.conditions) do all[i] = condition_to_json(each) end
+		return { discriminator = "object", fields = { is = condition.discriminator, conditions = { discriminator = "list", items = all } } }
 	end
-	local out = { is = one.discriminator }
+	local out = { is = condition.discriminator }
 	--: is(out, Map(String, json.Json))
-	local name = one.name
+	local name = condition.name
 	if name then out.name = name end
-	if one.discriminator == "text has" or one.discriminator == "text is" then out.text = one.text
-	elseif one.discriminator == "number from to" then
-		local from, to = one.min_number, one.max_number
+	if condition.discriminator == "text has" or condition.discriminator == "text is" then out.text = condition.text
+	elseif condition.discriminator == "number from to" then
+		local from, to = condition.min_number, condition.max_number
 		if from then out.from = from end
 		if to then out.to = to end
-	elseif one.discriminator == "time from before" then
-		local from, before = one.from_unix_seconds, one.before_unix_seconds
+	elseif condition.discriminator == "time from before" then
+		local from, before = condition.from_unix_seconds, condition.before_unix_seconds
 		if from then out.from = from end
 		if before then out.to = before end
-	elseif one.discriminator == "is so" then out.is_so = one.is_true else return { discriminator = "object", fields = out } end
+	elseif condition.discriminator == "is so" then out.is_so = condition.is_true else return { discriminator = "object", fields = out } end
 	return { discriminator = "object", fields = out }
 end
 local function condition_from_json(value)
@@ -246,15 +246,15 @@ local function area_of(from, to, is_rows, is_columns)
 	return { from = from, to = to, is_rows = is_rows, is_columns = is_columns }
 end
 
-local function read_rows(table_, asked, told)
-	--: is(table_, tables.Table); is(asked, tables.RowsRequest); is(told, results.ResultCallback(tables.RowPage))
+local function read_rows(table_, rows_request, callback)
+	--: is(table_, tables.Table); is(rows_request, tables.RowsRequest); is(callback, results.ResultCallback(tables.RowPage))
 	--: returns(results.Operation)
-	return table_.read_rows(asked, told)
+	return table_.read_rows(rows_request, callback)
 end
-local function hear_count(table_, conditions, told)
-	--: is(table_, tables.Table); is(conditions, List(property.Condition)); is(told, results.ResultCallback(Number))
+local function hear_count(table_, conditions, callback)
+	--: is(table_, tables.Table); is(conditions, List(property.Condition)); is(callback, results.ResultCallback(Number))
 	--: returns(results.Operation)
-	return table_.count_rows(conditions, told)
+	return table_.count_rows(conditions, callback)
 end
 
 local function place_at(line, column)
@@ -365,7 +365,7 @@ end
 local function order_of(self, column)
 	--: is(self, Grid); is(column, tables.Column)
 	--: returns(Optional(tables.Order))
-	for _, one in ipairs(self.order) do if one.column == column.id then return one end end
+	for _, order in ipairs(self.order) do if order.column == column.id then return order end end
 	return nil
 end
 
@@ -506,17 +506,17 @@ local function ask(self, place, count, next_, done)
 		end
 		next_(rows, lines)
 	end
-	local function read(at, how_many, from, to, heard)
-		--: is(at, tables.RowPosition); is(how_many, Number); is(from, Number); is(to, Number); is(heard, Function({ tables.RowPage }, {}))
+	local function read(at, how_many, from, to, callback)
+		--: is(at, tables.RowPosition); is(how_many, Number); is(from, Number); is(to, Number); is(callback, Function({ tables.RowPage }, {}))
 		--: returns()
-		local asked = { conditions = self.conditions, order = self.order, row_position = at, count = how_many, from_column = from, to_column = to } --: is(asked, tables.RowsRequest)
-		self.running = read_rows(self.table, asked, function(result)
+		local rows_request = { conditions = self.conditions, order = self.order, row_position = at, count = how_many, from_column = from, to_column = to } --: is(rows_request, tables.RowsRequest)
+		self.running = read_rows(self.table, rows_request, function(result)
 			--: is(result, results.Result(tables.RowPage))
 			if turn ~= self.turn then return end
 			self.running = nil
 			if result.discriminator ~= "done" then return fail(result) end
 			self.trouble = nil
-			heard(result.value)
+			callback(result.value)
 		end)
 	end
 	read(place, count, first, last, function(rows)
@@ -692,8 +692,8 @@ local function begin(self, place, next_)
 			tell(self)
 			done()
 		end)
-		local own = self.running
-		if own and own.subscribe_to_progress and turn == self.turn then own.subscribe_to_progress(function(progress)
+		local operation = self.running
+		if operation and operation.subscribe_to_progress and turn == self.turn then operation.subscribe_to_progress(function(progress)
 			local total = progress.total_count
 			local part = total and total > 0 and floor(progress.completed_count / total * 100) or nil
 			if self.waits ~= waits or part == waits.part then return end
@@ -747,10 +747,10 @@ local function read_extras(self)
 	local table_ = self.table
 	local read = table_.read_extras
 	if not read or self.grid_options.is_small then return end
-	read(function(told)
-		--: is(told, results.Result(tables.TableLayoutDetails))
-		if told.discriminator ~= "done" or self.table ~= table_ then return end
-		self.extras = told.value
+	read(function(result)
+		--: is(result, results.Result(tables.TableLayoutDetails))
+		if result.discriminator ~= "done" or self.table ~= table_ then return end
+		self.extras = result.value
 		self:stack()
 		tell(self)
 	end)
@@ -763,13 +763,13 @@ local function read_shape(self, next_)
 	local table_ = self.table
 	local read = table_.read_shape
 	if not read then return next_() end
-	read(function(told)
-		--: is(told, results.Result(tables.Shape))
+	read(function(result)
+		--: is(result, results.Result(tables.Shape))
 		if self.table ~= table_ then return end
-		if told.discriminator ~= "done" then return next_() end
-		self.shape = told.value
+		if result.discriminator ~= "done" then return next_() end
+		self.shape = result.value
 		self:measure()
-		local count = told.value.frozen_row_count - (table_.is_first_row_names and 1 or 0)
+		local count = result.value.frozen_row_count - (table_.is_first_row_names and 1 or 0)
 		if count <= 0 or count > 50 or self.grid_options.is_small then
 			self.fixed = {}
 			return next_()
@@ -823,15 +823,15 @@ local function begin_all(self)
 end
 
 -- Whether all columns of a condition still exist. Their ids change when the first row is used as their names.
-local function fits_columns(one, is_there)
-	--: is(one, property.Condition); is(is_there, Set(String))
+local function fits_columns(condition, is_there)
+	--: is(condition, property.Condition); is(is_there, Set(String))
 	--: returns(Boolean)
-	if one.discriminator == "not" then return fits_columns(one.condition, is_there) end
-	if one.discriminator == "any of" then
-		for _, each in ipairs(one.conditions) do if not fits_columns(each, is_there) then return false end end
+	if condition.discriminator == "not" then return fits_columns(condition.condition, is_there) end
+	if condition.discriminator == "any of" then
+		for _, each in ipairs(condition.conditions) do if not fits_columns(each, is_there) then return false end end
 		return true
 	end
-	local name = one.name
+	local name = condition.name
 	return name == nil or is_there[name] == true
 end
 
@@ -841,11 +841,11 @@ local function moved_columns(before, now)
 	--: returns(Map(Number, Number))
 	local places, was, out = {}, {}, {}
 	--: is(places, Map(String, Number)); is(was, Set(String)); is(out, Map(Number, Number))
-	for i, one in ipairs(now) do places[one.id] = i end
-	for _, one in ipairs(before) do was[one.id] = true end
-	for i, one in ipairs(before) do
+	for i, column in ipairs(now) do places[column.id] = i end
+	for _, column in ipairs(before) do was[column.id] = true end
+	for i, column in ipairs(before) do
 		local same = now[i]
-		out[i] = places[one.id] or same and not was[same.id] and i or nil
+		out[i] = places[column.id] or same and not was[same.id] and i or nil
 	end
 	return out
 end
@@ -872,7 +872,7 @@ function Grid:show(table_)
 	self.order = order
 	local conditions = {}
 	--: is(conditions, List(property.Condition))
-	for _, one in ipairs(self.conditions) do if fits_columns(one, is_there) then conditions[#conditions + 1] = one end end
+	for _, condition in ipairs(self.conditions) do if fits_columns(condition, is_there) then conditions[#conditions + 1] = condition end end
 	if #conditions ~= #self.conditions then self.conditions = conditions end
 	self:measure()
 	local writes = self.grid_options.table_writer
@@ -928,8 +928,8 @@ function Grid:serialize_state()
 	local order, conditions, widths, active, top = {}, {}, {}, self.active, self.lines[index_at(self, self.top)]
 	--: is(order, List(json.Json)); is(conditions, List(json.Json)); is(widths, Map(String, json.Json))
 	for i, one in ipairs(self.order) do order[i] = { discriminator = "object", fields = { column = one.column, is_descending = one.is_descending } } end
-	for i, one in ipairs(self.conditions) do conditions[i] = condition_to_json(one) end
-	for index, wide in pairs(self.by_hand) do widths[("%d"):format(index)] = wide end
+	for i, condition in ipairs(self.conditions) do conditions[i] = condition_to_json(condition) end
+	for index, width in pairs(self.by_hand) do widths[("%d"):format(index)] = width end
 	local out = { order = { discriminator = "list", items = order }, conditions = { discriminator = "list", items = conditions }, widths = { discriminator = "object", fields = widths }, left = self.left }
 	--: is(out, Map(String, json.Json))
 	if top then out.top, out.below = top.row.key, self.top - (self.tops[index_at(self, self.top)] or 0) end
@@ -1189,13 +1189,13 @@ local function leap(self, rows, columns, how)
 					--: returns()
 					local line = self.lines[here]
 					while line do
-						local other = self.lines[here + rows]
-						if not other then break end
-						if is_run and not is_filled(other, column) or not is_run and is_filled(line, column) then
+						local other_line = self.lines[here + rows]
+						if not other_line then break end
+						if is_run and not is_filled(other_line, column) or not is_run and is_filled(line, column) then
 							activate(self, here, column, how)
 							return done()
 						end
-						here, line = here + rows, other
+						here, line = here + rows, other_line
 					end
 					if rows > 0 and self.is_last or rows < 0 and self.is_first then
 						activate(self, here, column, how)
@@ -1324,37 +1324,37 @@ end
 function Grid:takes(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	if e.alt or e.super then return false end
-	local key, is_plain = e.key or "", not e.ctrl and not e.shift
+	if e.is_alt_pressed or e.is_super_pressed then return false end
+	local key, is_plain = e.key_name or "", not e.is_ctrl_pressed and not e.is_shift_pressed
 	if key == "up" or key == "down" or key == "left" or key == "right" or key == "home" or key == "end" then return true end
 	if key == "escape" and (self:waiting() or self.cut) then return true end
-	if key == "page_up" or key == "page_down" then return not e.ctrl end
-	if key == "space" or e.text == " " then return e.shift ~= e.ctrl or not e.ctrl end
+	if key == "page_up" or key == "page_down" then return not e.is_ctrl_pressed end
+	if key == "space" or e.text == " " then return e.is_shift_pressed ~= e.is_ctrl_pressed or not e.is_ctrl_pressed end
 	if key == "enter" then return is_plain and (self.can_change or self.grid_options.open ~= nil and self.active ~= nil) end
 	-- In a table, these keys apply to its cells and never to the file.
 	if key == "delete" or key == "backspace" then return true end
 	if key == "f2" or key == "insert" then return self.can_change end
-	if e.ctrl then return key == "a" end
+	if e.is_ctrl_pressed then return key == "a" end
 	return e.text ~= nil and key ~= "tab" and key ~= "escape"
 end
 
 function Grid:key(e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	if e.alt or e.super then return false end
+	if e.is_alt_pressed or e.is_super_pressed then return false end
 	self.hint, self.hint_told = nil, nil
-	local how = { is_more = e.shift, is_further = false } --: is(how, How)
+	local how = { is_more = e.is_shift_pressed, is_further = false } --: is(how, How)
 	local _, held = fixed_rows(self)
-	local key, page = e.key or "", max(1, index_at(self, self.top + self.rows) - index_at(self, self.top + held) - 1)
-	local go = e.ctrl and leap or step
+	local key, page = e.key_name or "", max(1, index_at(self, self.top + self.rows) - index_at(self, self.top + held) - 1)
+	local go = e.is_ctrl_pressed and leap or step
 	if key == "up" then go(self, -1, 0, how) elseif key == "down" then go(self, 1, 0, how) elseif key == "left" then go(self, 0, -1, how) elseif key == "right" then go(self, 0, 1, how)
-	elseif key == "page_up" and not e.ctrl then step(self, -page, 0, how) elseif key == "page_down" and not e.ctrl then step(self, page, 0, how)
-	elseif key == "home" then if e.ctrl then to_end(self, false, 1, how) else step(self, 0, -huge, how) end
-	elseif key == "end" then if e.ctrl then to_end(self, true, #self.table.columns, how) else step(self, 0, huge, how) end
-	elseif e.ctrl and key == "a" then
+	elseif key == "page_up" and not e.is_ctrl_pressed then step(self, -page, 0, how) elseif key == "page_down" and not e.is_ctrl_pressed then step(self, page, 0, how)
+	elseif key == "home" then if e.is_ctrl_pressed then to_end(self, false, 1, how) else step(self, 0, -huge, how) end
+	elseif key == "end" then if e.is_ctrl_pressed then to_end(self, true, #self.table.columns, how) else step(self, 0, huge, how) end
+	elseif e.is_ctrl_pressed and key == "a" then
 		if not self.active then step(self, 0, 0, how) end
 		self:press(0, 0, { is_more = false, is_further = false })
-	elseif (key == "space" or e.text == " ") and e.shift ~= e.ctrl then whole(self, e.shift, e.ctrl)
+	elseif (key == "space" or e.text == " ") and e.is_shift_pressed ~= e.is_ctrl_pressed then whole(self, e.is_shift_pressed, e.is_ctrl_pressed)
 	elseif key == "escape" and self:waiting() then self:cancel()
 	elseif key == "escape" and self.cut then
 		self:end_cut(nil)
@@ -1364,7 +1364,7 @@ function Grid:key(e)
 		self.areas = active and { area_of(active, active, false, false) } or {}
 		tell(self)
 		return false
-	elseif key == "enter" and not e.ctrl and not e.shift then
+	elseif key == "enter" and not e.is_ctrl_pressed and not e.is_shift_pressed then
 		local open, active = self.grid_options.open, self.active
 		if self.can_change then
 			if not e.is_repeat then self:begin_cell_edit(nil) end
@@ -1376,7 +1376,7 @@ function Grid:key(e)
 	elseif key == "f2" then self:begin_cell_edit(nil)
 	elseif key == "delete" or key == "backspace" then self:empty("clear cells")
 	elseif key == "insert" then self:add_row()
-	elseif e.text and not e.ctrl and key ~= "tab" and key ~= "enter" and key ~= "escape" and not e.text:find("[%z\1-\31\127]") then self:begin_cell_edit(e.text)
+	elseif e.text and not e.is_ctrl_pressed and key ~= "tab" and key ~= "enter" and key ~= "escape" and not e.text:find("[%z\1-\31\127]") then self:begin_cell_edit(e.text)
 	else return false end
 	return true
 end
@@ -1482,8 +1482,8 @@ function Grid:common(index, most)
 	--: returns(List(property.Condition))
 	local column, by, all = self.table.columns[index], {}, {}
 	--: is(by, Map(String, Frequent)); is(all, List(Frequent))
-	local out = {} --: is(out, List(property.Condition))
-	if not column then return out end
+	local conditions = {} --: is(conditions, List(property.Condition))
+	if not column then return conditions end
 	for i, line in ipairs(self.lines) do
 		local condition = condition_of(column, value_in(line, index))
 		if condition then
@@ -1503,9 +1503,9 @@ function Grid:common(index, most)
 	end)
 	for i = 1, min(most, #all) do
 		local one = all[i]
-		if one then out[i] = one.condition end
+		if one then conditions[i] = one.condition end
 	end
-	return out
+	return conditions
 end
 
 function M.containing(column, text)
@@ -1526,29 +1526,29 @@ local function day_of(seconds)
 	return rest == 0 and text or text .. (" %02d:%02d"):format(floor(rest / 3600), floor(rest / 60) % 60)
 end
 
-function Grid:describe_condition(one)
-	--: is(one, property.Condition)
+function Grid:describe_condition(condition)
+	--: is(condition, property.Condition)
 	--: returns(String)
-	if one.discriminator == "not" then return "not: " .. self:describe_condition(one.condition) end
-	if one.discriminator == "any of" then
+	if condition.discriminator == "not" then return "not: " .. self:describe_condition(condition.condition) end
+	if condition.discriminator == "any of" then
 		local all = {}
 		--: is(all, List(String))
-		for i, each in ipairs(one.conditions) do all[i] = self:describe_condition(each) end
+		for i, each in ipairs(condition.conditions) do all[i] = self:describe_condition(each) end
 		return table.concat(all, " or ")
 	end
-	local name = one.name or "anything"
+	local name = condition.name or "anything"
 	for _, column in ipairs(self.table.columns) do if column.id == name then name = name_of(column) break end end
-	if one.discriminator == "has" then return name .. " isn't empty"
-	elseif one.discriminator == "text has" then return name .. " contains “" .. one.text .. "”"
-	elseif one.discriminator == "text is" then return name .. " is “" .. one.text .. "”"
-	elseif one.discriminator == "is so" then return name .. " is " .. tostring(one.is_true) end
+	if condition.discriminator == "has" then return name .. " isn't empty"
+	elseif condition.discriminator == "text has" then return name .. " contains “" .. condition.text .. "”"
+	elseif condition.discriminator == "text is" then return name .. " is “" .. condition.text .. "”"
+	elseif condition.discriminator == "is so" then return name .. " is " .. tostring(condition.is_true) end
 	local from, to, between = nil, nil, " to "
 	--: is(from, Optional(String)); is(to, Optional(String))
-	if one.discriminator == "number from to" then
-		local low, high = one.min_number, one.max_number
+	if condition.discriminator == "number from to" then
+		local low, high = condition.min_number, condition.max_number
 		from, to = low and tables.text(low), high and tables.text(high)
-	elseif one.discriminator == "time from before" then
-		local low, high = one.from_unix_seconds, one.before_unix_seconds
+	elseif condition.discriminator == "time from before" then
+		local low, high = condition.from_unix_seconds, condition.before_unix_seconds
 		from, to, between = low and day_of(low), high and day_of(high), " to before "
 	end
 	if from and from == to then return name .. " is " .. from end
@@ -1601,29 +1601,29 @@ end
 local function text_of_values(rows)
 	--: is(rows, List(List(tables.Value)))
 	--: returns(String)
-	local out, first = {}, rows[1]
-	--: is(out, List(String))
+	local parts, first = {}, rows[1]
+	--: is(parts, List(String))
 	local only = first and first[1]
 	if #rows == 1 and first and #first == 1 and only ~= nil then return tables.text(only) end
 	for _, row in ipairs(rows) do
 		local cells = {}
 		--: is(cells, List(String))
 		for i, value in ipairs(row) do cells[i] = pasted.quoted(tables.text(value)) end
-		out[#out + 1] = table.concat(cells, "\t") .. "\r\n"
+		parts[#parts + 1] = table.concat(cells, "\t") .. "\r\n"
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
-function Grid:values(told)
-	--: is(told, results.ResultCallback(List(List(tables.Value))))
+function Grid:values(callback)
+	--: is(callback, results.ResultCallback(List(List(tables.Value))))
 	--: returns(results.Operation)
 	local known = values_here(self)
 	if known then
-		told(results.success(known))
+		callback(results.success(known))
 		return results.create_operation_sequence().operation
 	end
 	local area = self.areas[#self.areas]
-	if not area then return results.deliver_later(self.grid_options.event_loop, told, results.failed("nothing is selected")) end
+	if not area then return results.deliver_later(self.grid_options.event_loop, callback, results.failed("nothing is selected")) end
 	local from, to, first, last = bounds(self, area)
 	local steps, out, size = results.create_operation_sequence(), {}, 0
 	--: is(out, List(List(tables.Value)))
@@ -1633,7 +1633,7 @@ function Grid:values(told)
 		--: is(place, tables.RowPosition)
 		--: returns()
 		steps.set_current_operation(read_rows(table_, { conditions = conditions, order = order, row_position = place, count = 1000, from_column = first, to_column = last }, function(read)
-			if read.discriminator ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return callback(read) end
 			local final = read.value.rows[#read.value.rows]
 			for _, row in ipairs(read.value.rows) do
 				if (row.sort_position or 0) <= to then
@@ -1642,8 +1642,8 @@ function Grid:values(told)
 					out[#out + 1] = own
 				end
 			end
-			if size > MOST_TEXT then return told(results.failed("the selection is too large to copy")) end
-			if read.value.is_last or not final or (final.sort_position or 0) >= to then return told(results.success(out)) end
+			if size > MOST_TEXT then return callback(results.failed("the selection is too large to copy")) end
+			if read.value.is_last or not final or (final.sort_position or 0) >= to then return callback(results.success(out)) end
 			go({ discriminator = "after", key = final.key })
 		end))
 	end
@@ -1651,12 +1651,12 @@ function Grid:values(told)
 	return steps.operation
 end
 
-function Grid:text(told)
-	--: is(told, results.ResultCallback(String))
+function Grid:text(callback)
+	--: is(callback, results.ResultCallback(String))
 	--: returns(results.Operation)
 	return self:values(function(read)
-		if read.discriminator ~= "done" then return told(read) end
-		told(results.success(text_of_values(read.value)))
+		if read.discriminator ~= "done" then return callback(read) end
+		callback(results.success(text_of_values(read.value)))
 	end)
 end
 
@@ -1785,16 +1785,16 @@ function Grid:finish(text, how)
 	local typed, writes = self.edited_cell, self.grid_options.table_writer
 	if not typed or not writes then return end
 	if typed.is_new_text or text ~= typed.text then
-		local value, why = tables.parse_input(text, typed.column_shown, self.table.kinds, typed.before)
+		local value, error_message = tables.parse_input(text, typed.column_shown, self.table.kinds, typed.before)
 		if value ~= nil then
 			local put = { row = typed.row, first_value_column = typed.first, column = typed.column, value = value, text = text } --: is(put, tables.CellEdit)
 			local _, problem = writes.set("typing", { put }, {})
-			why = problem
+			error_message = problem
 		end
-		if why then
+		if error_message then
 			-- If the user has moved on, don't take them back to the cell, only show the message.
-			if how == "away" then self.edited_cell = nil hint(self, "“" .. text .. "” wasn't entered: " .. why) return end
-			typed.problem = why
+			if how == "away" then self.edited_cell = nil hint(self, "“" .. text .. "” wasn't entered: " .. error_message) return end
+			typed.problem = error_message
 			return tell(self)
 		end
 	end
@@ -1805,9 +1805,9 @@ function Grid:finish(text, how)
 end
 
 -- told(rows, first, next_key): all rows of a range, including those that aren't loaded. first: the column that their values begin with
-local function gather(self, area, from_column, to_column, most, told)
+local function gather(self, area, from_column, to_column, most, callback)
 	--: is(self, Grid); is(area, Area); is(from_column, Number); is(to_column, Number); is(most, Number)
-	--: is(told, Function({ List(tables.Row), Optional(String) }, {}))
+	--: is(callback, Function({ List(tables.Row), Optional(String) }, {}))
 	--: returns()
 	local from, to = bounds(self, area)
 	local begins, all, table_ = area.from.at <= area.to.at and area.from or area.to, {}, self.table
@@ -1830,15 +1830,15 @@ local function gather(self, area, from_column, to_column, most, told)
 			if read.discriminator ~= "done" then return hint(self, "Can't read these rows") end
 			if self.table ~= table_ then return hint(self, "Not done: the table changed") end
 			if #all > most then return hint(self, "Too many cells to change at once") end
-			told(all, following)
+			callback(all, following)
 		end)
 	end
 	go(from == -huge and { discriminator = "first" } or { discriminator = "from", key = begins.key })
 end
 
 -- told(puts, refused): what empties these areas, or why that isn't possible.
-local function emptied(self, areas, told)
-	--: is(self, Grid); is(areas, List(Area)); is(told, Function({ List(tables.CellEdit), Optional(String) }, {}))
+local function emptied(self, areas, callback)
+	--: is(self, Grid); is(areas, List(Area)); is(callback, Function({ List(tables.CellEdit), Optional(String) }, {}))
 	--: returns()
 	local puts = {} --: is(puts, List(tables.CellEdit))
 	local refused = nil --: is(refused, Optional(String))
@@ -1846,15 +1846,15 @@ local function emptied(self, areas, told)
 		--: is(i, Number)
 		--: returns()
 		local area = areas[i]
-		if not area then return told(puts, refused) end
+		if not area then return callback(puts, refused) end
 		local _, _, first, last = bounds(self, area)
 		gather(self, area, first, last, floor(MOST_CELLS / (last - first + 1)), function(rows)
 			for _, row in ipairs(rows) do
 				for index = first, last do
 					local column, before = self.table.columns[index], tables.value_or_nothing(row.values[index - first + 1])
 					if column and not column.is_fixed and tables.text(before) ~= "" and not (row.unsaved and row.unsaved.discriminator == "removed") then
-						local value, why = tables.parse_input("", column, self.table.kinds, before)
-						if value == nil then refused = why else puts[#puts + 1] = { row = row, first_value_column = first, column = index, value = value } end
+						local value, error_message = tables.parse_input("", column, self.table.kinds, before)
+						if value == nil then refused = error_message else puts[#puts + 1] = { row = row, first_value_column = first, column = index, value = value } end
 					end
 				end
 			end
@@ -1872,8 +1872,8 @@ function Grid:empty(what)
 	emptied(self, self.areas, function(puts, refused)
 		-- All or nothing, as with pasting.
 		if refused then return hint(self, "Can't clear these cells: " .. refused) end
-		local _, why = writes.set(what, puts, {})
-		hint(self, why)
+		local _, error_message = writes.set(what, puts, {})
+		hint(self, error_message)
 	end)
 end
 
@@ -1915,16 +1915,16 @@ local function paste(self, given, values, as_typed, moved)
 	local writes = writer(self)
 	if not writes then return end
 	local area, columns, kinds = self.areas[#self.areas], self.table.columns, self.table.kinds
-	local high, wide = #given, 0
-	for _, row in ipairs(given) do wide = max(wide, #row) end
-	if values then high, wide = #values, #(values[1] or {}) end
+	local high, width = #given, 0
+	for _, row in ipairs(given) do width = max(width, #row) end
+	if values then high, width = #values, #(values[1] or {}) end
 	if not area then
 		if #self.lines > 0 or not self.table.adds then return hint(self, "No cell is selected") end
 	end
 	local _, _, first, last = 0, 0, 1, 1
 	if area then _, _, first, last = bounds(self, area) end
 	-- If the pasted cells fit evenly into the selection, repeat them to fill it.
-	local across = (last - first + 1) % wide == 0 and last - first + 1 or wide
+	local across = (last - first + 1) % width == 0 and last - first + 1 or width
 	last = first + across - 1
 	if last > #columns then return hint(self, ("Can't paste here: too few columns (%d)"):format(#columns)) end
 	if high * across > MOST_CELLS then return hint(self, "Too many cells to change at once") end
@@ -1932,7 +1932,7 @@ local function paste(self, given, values, as_typed, moved)
 	local function meant(row, index, before)
 		--: is(row, Number); is(index, Number); is(before, tables.Value)
 		--: returns(Optional(tables.Value), Optional(String))
-		local column, i, k = columns[index], (row - 1) % high + 1, (index - first) % wide + 1
+		local column, i, k = columns[index], (row - 1) % high + 1, (index - first) % width + 1
 		if not column then return nil, nil end
 		if values then
 			local own = values[i]
@@ -1962,8 +1962,8 @@ local function paste(self, given, values, as_typed, moved)
 			--: is(own, List(tables.Value))
 			if not row then for index = 1, first - 1 do own[index] = tables.NOTHING end end
 			for index = first, last do
-				local value, why = meant(i, index, row and tables.value_or_nothing(row.values[index - first + 1]) or tables.NOTHING)
-				if value == nil then return hint(self, "Can't paste: " .. (why or "")) end
+				local value, error_message = meant(i, index, row and tables.value_or_nothing(row.values[index - first + 1]) or tables.NOTHING)
+				if value == nil then return hint(self, "Can't paste: " .. (error_message or "")) end
 				if row then puts[#puts + 1] = { row = row, first_value_column = first, column = index, value = value } else own[index] = value end
 			end
 			if not row then added[#added + 1] = own end
@@ -1972,11 +1972,11 @@ local function paste(self, given, values, as_typed, moved)
 		if moved and moved.from == self then
 			-- One step to undo. The two areas can overlap.
 			local is_target = {} --: is(is_target, Set(String))
-			for _, one in ipairs(puts) do is_target[one.column .. " " .. one.row.key] = true end
-			for _, one in ipairs(moved.puts) do if not is_target[one.column .. " " .. one.row.key] then puts[#puts + 1] = one end end
+			for _, cell_edit in ipairs(puts) do is_target[cell_edit.column .. " " .. cell_edit.row.key] = true end
+			for _, cell_edit in ipairs(moved.puts) do if not is_target[cell_edit.column .. " " .. cell_edit.row.key] then puts[#puts + 1] = cell_edit end end
 		end
-		local _, why = writes.set(moved and "move cells" or "paste", puts, added)
-		if moved and not why then
+		local _, error_message = writes.set(moved and "move cells" or "paste", puts, added)
+		if moved and not error_message then
 			local from = moved.from
 			local others = from.grid_options.table_writer
 			from:end_cut(nil)
@@ -1985,11 +1985,11 @@ local function paste(self, given, values, as_typed, moved)
 				hint(from, problem)
 			end
 		end
-		if area and not why then
+		if area and not error_message then
 			local begins, final = area.from.at <= area.to.at and area.from or area.to, rows[min(count, #rows)]
 			if final then self.areas = { area_of({ key = begins.key, at = begins.at, number = begins.number, column = first }, { key = final.key, at = final.sort_position or 0, number = final.number, column = last }, false, false) } end
 		end
-		hint(self, why)
+		hint(self, error_message)
 	end
 	if not area then return put({}, high) end
 	-- This includes cells below the selection.
@@ -2053,9 +2053,9 @@ function Grid:add_row()
 	if not self.table.adds then return hint(self, "Rows can't be added to this table") end
 	local index = index_of(self, active)
 	local line = index and self.lines[index]
-	local keys, why = writes.insert_rows("add row", line and line.row or nil, { {} })
+	local keys, error_message = writes.insert_rows("add row", line and line.row or nil, { {} })
 	local key = keys and keys[1]
-	if not key then return hint(self, why) end
+	if not key then return hint(self, error_message) end
 	self:activate_cell(key, 1)
 end
 
@@ -2064,8 +2064,8 @@ function Grid:remove_rows()
 	local writes, area = writer(self), self.areas[#self.areas]
 	if not writes or not area then return end
 	gather(self, area, 1, #self.table.columns, 10000, function(rows, next_key)
-		local _, why = writes.remove(#rows == 1 and "delete row" or "delete rows", rows, next_key)
-		hint(self, why)
+		local _, error_message = writes.remove(#rows == 1 and "delete row" or "delete rows", rows, next_key)
+		hint(self, error_message)
 	end)
 end
 
@@ -2078,14 +2078,14 @@ local function seek(self, by)
 	if wanted == "" then return end
 	local conditions = {}
 	--: is(conditions, List(property.Condition))
-	for i, one in ipairs(self.conditions) do conditions[i] = one end
+	for i, condition in ipairs(self.conditions) do conditions[i] = condition end
 	conditions[#conditions + 1] = { discriminator = "text has", name = nil, text = wanted }
 	local active = self.active
 	local function fits(row, place)
 		--: is(row, tables.Row); is(place, Number)
 		--: returns(Boolean)
-		local own, value = self.table.columns[1], row.values[place]
-		return own ~= nil and value ~= nil and tables.fits({ own }, { value }, { { discriminator = "text has", name = nil, text = wanted } })
+		local column, value = self.table.columns[1], row.values[place]
+		return column ~= nil and value ~= nil and tables.fits({ column }, { value }, { { discriminator = "text has", name = nil, text = wanted } })
 	end
 	later(self, function(done)
 		local function ask_for(place, is_around)
@@ -2143,7 +2143,7 @@ function Grid:search()
 		if text == "" then return end
 		local conditions = {}
 		--: is(conditions, List(property.Condition))
-		for i, one in ipairs(self.conditions) do conditions[i] = one end
+		for i, condition in ipairs(self.conditions) do conditions[i] = condition end
 		conditions[#conditions + 1] = { discriminator = "text has", name = nil, text = text }
 		seek(self, 0)
 		hear_count(self.table, conditions, function(counted)

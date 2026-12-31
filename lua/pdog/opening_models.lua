@@ -87,7 +87,7 @@ return function(o)
 				local wanted_w, wanted_h = 0, 0
 				local draw = function(list, w, h, _, status)
 					noted:read("frame")
-					local scale = status.scale or 1
+					local scale = status.pixels_per_unit or 1
 					local device_w, device_h = min(LARGEST, max(1, floor(w * scale + 0.5))), min(LARGEST, max(1, floor(h * scale + 0.5)))
 					if device_w ~= wanted_w or device_h ~= wanted_h then
 						wanted_w, wanted_h = device_w, device_h
@@ -104,10 +104,10 @@ return function(o)
 						list:group(smaller, { transform = { a = device_w / last.width, b = 0, c = 0, d = device_h / last.height, e = 0, f = 0 } })
 					end
 				end
-				--: is(draw, elements.Draw)
+				--: is(draw, elements.DrawFunction)
 				local document = setmetatable({ bar = bars.new(), has_fixed_size = true, searched = nil, make = function(key)
 					noted:read("frame")
-					local one = { discriminator = "drawing", key = key, draw = draw, args = { frame }, w = 0, h = 0, is = is() }
+					local one = { discriminator = "drawing", key = key, draw = draw, draw_arguments = { frame }, width = 0, height = 0, control = is() }
 					--: is(one, elements.Element)
 					return one
 				end }, Document)

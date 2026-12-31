@@ -839,15 +839,15 @@ return function(o, of)
 			return was
 		end, cursor = function() return nil end } --: is(hand, planes.PlaneTool)
 
-		local source = { count = function()
+		local source = { count_items = function()
 			noted:read("")
 			return #order
-		end, key_at = function(i) return order[i] end, index_of = function(key) return places[key], false end, name = function(key)
+		end, find_key_at = function(i) return order[i] end, find_index_of = function(key) return places[key], false end, get_name = function(key)
 			local line = laid.line_by_key[key]
 			if line then return name_of(line.from) .. " to " .. name_of(line.to) .. (#line.pairs == 0 and ", not connected" or "") end
 			local tile = laid.by_key[key]
 			return tile and tile.title or key
-		end } --: is(source, controls.Source)
+		end } --: is(source, controls.ItemSource)
 		local list = lists.new({ name = "Sound connections", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice, open = function() end })
 
 		local function rules_now()

@@ -53,7 +53,7 @@ local windows = require("window.window")
 --: extends(presentations.Spot, placed.ScreenPosition)
 --: extends(ui_windows.Box, presentations.Box)
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
---: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.Bound, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
@@ -77,11 +77,11 @@ local HOVER_MS, HOVER_BYTES, HOVER_LINES, HOVER_GAP = 500, 700, 14, 14
 local function plate(list, w, h, args)
 	list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2])
 end
---: is(plate, elements.Draw)
+--: is(plate, elements.DrawFunction)
 
 -- Six dots, the usual sign for something that can be dragged.
 local function dots(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[5] or 0, status.hovered and args[4] or args[1], 1, args[2])
+	list:round_rect(0, 0, w, h, args[5] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
 	for i = 0, 2 do
 		for k = 0, 1 do
 			if (args[6] or 0) > 0 then list:round_rect(w / 2 - 6 + k * 7, h / 2 - 9 + i * 6, 5, 5, 2.5, args[6]) end
@@ -89,19 +89,19 @@ local function dots(list, w, h, args, status)
 		end
 	end
 end
---: is(dots, elements.Draw)
+--: is(dots, elements.DrawFunction)
 
 local PADDED = { measure_intrinsic_widths = function(children)
 	local narrow, wide = children.get_child(2):measure_intrinsic_widths()
 	return narrow + 20, wide + 20
 end, place_children = function(children, room)
 	local inner = children.get_child(2)
-	local _, h = inner:measure(room.w - 20, nil)
+	local _, h = inner:measure(room.width - 20, nil)
 	local high, top = control_height.get_height_and_content_top(h)
 	inner:set_position(10, top)
-	children.get_child(1):measure(room.w, high)
+	children.get_child(1):measure(room.width, high)
 	children.get_child(1):set_position(0, 0)
-	return room.w, high
+	return room.width, high
 end } --: is(PADDED, elements.LayoutManager)
 
 -- Longer notes are wrapped at this width (logical pixels).
@@ -110,7 +110,7 @@ local WRAPPED = { measure_intrinsic_widths = function(children)
 	local narrow, whole = children.get_child(1):measure_intrinsic_widths()
 	return math.min(NOTE, narrow), math.min(NOTE, whole)
 end, place_children = function(children, room)
-	local w, h = children.get_child(1):measure(math.min(NOTE, room.w), nil)
+	local w, h = children.get_child(1):measure(math.min(NOTE, room.width), nil)
 	children.get_child(1):set_position(0, 0)
 	return w, h
 end } --: is(WRAPPED, elements.LayoutManager)
@@ -124,7 +124,7 @@ local function wide(least)
 	--: is(least, Number)
 	--: returns(elements.LayoutManager)
 	return { measure_intrinsic_widths = function() return least, least end, place_children = function(children, room)
-		local w, h = children.get_child(1):measure(room.w, nil)
+		local w, h = children.get_child(1):measure(room.width, nil)
 		children.get_child(1):set_position(0, 0)
 		return w, h
 	end }
@@ -134,7 +134,7 @@ local WIDE, WIDE_PATH = wide(260), wide(560)
 
 -- In a square of 16: two sheets, one behind the other, or a tick.
 local function copy_sign(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
+	list:round_rect(0, 0, w, h, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
 	local x, y, color, outline = w / 2 - 8, h / 2 - 8, args[5] or 0, args[6] or 0
 	if (args[7] or 0) == 1 then
 		local tick = { x + 3, y + 8.5, x + 6.5, y + 12, x + 13, y + 4 }
@@ -149,11 +149,11 @@ local function copy_sign(list, w, h, args, status)
 	list:stroke(behind, 1.5, color)
 	list:round_rect(x + 5, y + 5, 9, 9, 1.5, nil, 1.5, color)
 end
---: is(copy_sign, elements.Draw)
+--: is(copy_sign, elements.DrawFunction)
 
 -- In a square of 16: an i in a circle.
 local function info_sign(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
+	list:round_rect(0, 0, w, h, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
 	local x, y, color, outline = w / 2 - 8, h / 2 - 8, args[5] or 0, args[6] or 0
 	local stem, dot = { x + 8, y + 7.25, x + 8, y + 11.25 }, { x + 8, y + 4.75, x + 8, y + 5.25 }
 	if outline ~= 0 then
@@ -164,7 +164,7 @@ local function info_sign(list, w, h, args, status)
 	list:stroke(stem, 1.6, color)
 	list:stroke(dot, 1.8, color)
 end
---: is(info_sign, elements.Draw)
+--: is(info_sign, elements.DrawFunction)
 
 -- As in ui.adjacent_controls. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
@@ -247,7 +247,7 @@ local function open_window(o, options, over, is_added)
 	end
 	local function nothing()
 		--: returns(elements.Element)
-		return { discriminator = "drawing", w = 1, h = 1, draw = function() end, args = {} }
+		return { discriminator = "drawing", width = 1, height = 1, draw = function() end, draw_arguments = {} }
 	end
 
 	-- Beside the window ---------------------------------------------------------------------------------------------
@@ -268,27 +268,27 @@ local function open_window(o, options, over, is_added)
 		--: is(is_role, controls.ControlProperties)
 		--: returns(elements.Element)
 		local colors = colors_now()
-		return { discriminator = "group", arrange = PADDED, is = is_role, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.text_halo, is_single_line = true } } }
+		return { discriminator = "group", layout_manager = PADDED, control = is_role, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "text", text = text, style = person.get_text_style(14), color = colors.ink, text_halo = colors.text_halo, is_single_line = true } } }
 	end
 	local function handle()
 		--: returns(elements.Element)
 		local now, colors = control("handle"), colors_now()
 		if not now then return nothing() end
-		return { discriminator = "drawing", w = 26, h = control_height.HEIGHT, draw = dots, args = { colors.fill, colors.line, colors.secondary_text_color, colors.active, colors.corner_radius_px, colors.text_halo and colors.text_halo.color or 0 }, background_corner_radius = colors.corner_radius_px, is = { role = "button", name = now.label, cursor = "grab" } }
+		return { discriminator = "drawing", width = 26, height = control_height.HEIGHT, draw = dots, draw_arguments = { colors.fill, colors.line, colors.secondary_text_color, colors.active, colors.corner_radius_px, colors.text_halo and colors.text_halo.color or 0 }, background_corner_radius = colors.corner_radius_px, control = { role = "button", name = now.label, cursor_shape = "grab" } }
 	end
 	local function name_near()
 		--: returns(elements.Element)
 		local now, colors = control("name"), colors_now()
 		if not now then return nothing() end
-		local lines = { { discriminator = "text", text = now.label, style = person.style(14), color = colors.ink, halo = colors.text_halo, is_single_line = true } } --: is(lines, List(elements.Element))
+		local lines = { { discriminator = "text", text = now.label, style = person.get_text_style(14), color = colors.ink, text_halo = colors.text_halo, is_single_line = true } } --: is(lines, List(elements.Element))
 		local function line(text)
 			--: is(text, String)
 			--: returns()
-			lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(12), color = colors.secondary_text_color, halo = colors.text_halo } } }
+			lines[#lines + 1] = { discriminator = "group", layout_manager = WRAPPED, children = { { discriminator = "text", text = text, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo } } }
 		end
 		for _, text in ipairs(now.lines) do line(text) end
 		if now.about then line(now.about) end
-		return { discriminator = "group", arrange = PADDED, is = { role = "button", name = now.label, cursor = "text" }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(2), children = lines } } }
+		return { discriminator = "group", layout_manager = PADDED, control = { role = "button", name = now.label, cursor_shape = "text" }, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", layout_manager = arranges.column(2), children = lines } } }
 	end
 	local function said_near()
 		--: returns(elements.Element)
@@ -302,28 +302,28 @@ local function open_window(o, options, over, is_added)
 		local on, done = now and now.field, now and now.on_editing_finished
 		if not now or not on or not done then return nothing() end
 		-- At an item it covers the name that it has now.
-		local style, colors = person.style(15), now.at and options.get_theme().opaque or colors_now()
+		local style, colors = person.get_text_style(15), now.at and options.get_theme().opaque or colors_now()
 		local ed = typing.wear(on, style)
-		local field = { discriminator = "text", key = "field", text = on.edited_text:text(), style = style, color = colors.ink, halo = colors.text_halo, editor = ed, stamp = on:get_edit_revision(), selection = colors.selected_text_background_color, selection_line = colors.marked_line, caret = colors.ink,
-			is = typing.edit({ name = now.label, field = on, on_editing_ended = function(how)
+		local field = { discriminator = "text", key = "field", text = on.edited_text:text(), style = style, color = colors.ink, text_halo = colors.text_halo, editor = ed, editor_revision = on:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.marked_line, caret_color = colors.ink,
+			control = typing.edit({ name = now.label, field = on, on_editing_ended = function(how)
 				if how == "left" then return end
 				local text = on:text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
-		return { discriminator = "group", arrange = PADDED, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
-			{ discriminator = "group", arrange = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", arrange = arranges.column(4), children = { { discriminator = "text", text = now.label, style = person.style(12), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true }, field } } } } } }
+		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
+			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.column(4), children = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } } } } } }
 	end
 	local function copy_near()
 		--: returns(elements.Element)
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
-		return { discriminator = "drawing", w = 26, h = control_height.HEIGHT, draw = copy_sign, args = { colors.fill, colors.line, colors.corner_radius_px, colors.active, colors.ink, colors.text_halo and colors.text_halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { discriminator = "drawing", width = 26, height = control_height.HEIGHT, draw = copy_sign, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px, colors.active, colors.ink, colors.text_halo and colors.text_halo.color or 0, now.is_done and 1 or 0 }, control = { role = "button", name = now.label, cursor_shape = "pointer" } }
 	end
 	local function info_near()
 		--: returns(elements.Element)
 		local now, colors = control("info"), colors_now()
 		if not now then return nothing() end
-		return { discriminator = "drawing", w = 26, h = control_height.HEIGHT, draw = info_sign, args = { colors.fill, colors.line, colors.corner_radius_px, colors.active, colors.ink, colors.text_halo and colors.text_halo.color or 0 }, background_corner_radius = colors.corner_radius_px, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { discriminator = "drawing", width = 26, height = control_height.HEIGHT, draw = info_sign, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px, colors.active, colors.ink, colors.text_halo and colors.text_halo.color or 0 }, background_corner_radius = colors.corner_radius_px, control = { role = "button", name = now.label, cursor_shape = "pointer" } }
 	end
 	local STANDS = { info = { raw = true, make = info_near }, name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
 		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near } } --: is(STANDS, Map(String, Stand))
@@ -418,7 +418,7 @@ local function open_window(o, options, over, is_added)
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
 			local at = now and now.at
-			return toolbars.create_toolbar_element(bar, { person = person, colors = colors_now(), width_px = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, on_hovered_tip_changed = function(new)
+			return toolbars.create_toolbar_element(bar, { person = person, colors = colors_now(), width_px = at and math.floor(at.width) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, on_hovered_tip_changed = function(new)
 				tip_of, tip_on, tip_ms = new, id, 0
 				noted:record_change("tip")
 			end, hint = hint_for(id), wheel = function(part) if turn_wheel then turn_wheel(part) end end })
@@ -477,12 +477,12 @@ local function open_window(o, options, over, is_added)
 		--: returns(elements.Element)
 		local now, colors = control("ask"), colors_now()
 		if not now then return nothing() end
-		local lines = { { discriminator = "text", text = now.label, style = person.style(12), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true } } --: is(lines, List(elements.Element))
-		for _, text in ipairs(now.lines) do lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.text_halo } } } end
-		local all = { { discriminator = "group", arrange = PADDED, is = { role = "status", name = now.label .. (now.lines[1] and ": " .. now.lines[1] or "") }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(2), children = lines } } } } --: is(all, List(elements.Element))
+		local lines = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true } } --: is(lines, List(elements.Element))
+		for _, text in ipairs(now.lines) do lines[#lines + 1] = { discriminator = "group", layout_manager = WRAPPED, children = { { discriminator = "text", text = text, style = person.get_text_style(14), color = colors.ink, text_halo = colors.text_halo } } } end
+		local all = { { discriminator = "group", layout_manager = PADDED, control = { role = "status", name = now.label .. (now.lines[1] and ": " .. now.lines[1] or "") }, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", layout_manager = arranges.column(2), children = lines } } } } --: is(all, List(elements.Element))
 		local list = now.buttons
 		if list and #list() > 0 then all[2] = buttons_near("ask")("ask") end
-		return { discriminator = "group", arrange = arranges.row(GAP), children = all }
+		return { discriminator = "group", layout_manager = arranges.row(GAP), children = all }
 	end
 	STANDS.ask = { raw = false, make = ask_near }
 	STANDS.loses = { raw = false, make = function()
@@ -523,10 +523,10 @@ local function open_window(o, options, over, is_added)
 		local picture = tip.picture
 		if picture and inside then
 			local w, h = picture.width / inside.win.scale, picture.height / inside.win.scale
-			lines[1] = { discriminator = "group", arrange = arranges.row(0), children = { { discriminator = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = picture, x = 0, y = 0, width = w, height = h }) end, args = {} } } }
+			lines[1] = { discriminator = "group", layout_manager = arranges.row(0), children = { { discriminator = "drawing", width = w, height = h, draw = function(list) list:shape({ x = 0, y = 0, width = w, height = h }, { discriminator = "image", image = picture, x = 0, y = 0, width = w, height = h }) end, draw_arguments = {} } } }
 		end
-		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.text_halo } } } end
-		return { discriminator = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(4), children = lines } } }
+		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { discriminator = "group", layout_manager = WRAPPED, children = { { discriminator = "text", text = text, style = person.get_text_style(13), color = colors.ink, text_halo = colors.text_halo } } } end
+		return { discriminator = "group", layout_manager = PADDED, control = { role = "tooltip", name = tip.text }, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", layout_manager = arranges.column(4), children = lines } } }
 	end
 	local function tip_near()
 		--: returns(elements.Element)
@@ -607,7 +607,7 @@ local function open_window(o, options, over, is_added)
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
 			if before and box then
 				-- Away from that edge of the box.
-				dy = (control.placement == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.h) * scale
+				dy = (control.placement == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.height) * scale
 			elseif before then
 				-- An offset from the same corner of the window that the one before has.
 				local gap = GAP * scale
@@ -659,7 +659,7 @@ local function open_window(o, options, over, is_added)
 					return { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = 0, dy = above.y + above.h - win.h + gap, constraint_adjustments = { "slide_x", "slide_y" } }
 				end
 			end
-			return { rect = box and { x = box.x * scale, y = box.y * scale, w = box.w * scale, h = box.h * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = dx, dy = dy, constraint_adjustments = { "slide_x", "slide_y" } }
+			return { rect = box and { x = box.x * scale, y = box.y * scale, w = box.width * scale, h = box.height * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = dx, dy = dy, constraint_adjustments = { "slide_x", "slide_y" } }
 		end, open = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
@@ -804,7 +804,7 @@ local function open_window(o, options, over, is_added)
 					local all = {} --: is(all, List(popups.Rect))
 					local is_part, around = where.is_part, options.around
 					for _, one in ipairs(given.boxes(function(path) return is_part(path) or around ~= nil and around.is_part(path) end)) do
-						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.w)), math.min(h, math.ceil(one.y + one.h))
+						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.width)), math.min(h, math.ceil(one.y + one.height))
 						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } end
 					end
 					places = all
@@ -874,12 +874,12 @@ local function open_window(o, options, over, is_added)
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms }
+			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
 			--: is(key, controls.Key)
 			local name = bindings.of_key(key)
-			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = key.text, holding = holding, key = key.key, is_repeat = key.is_repeat } --: is(event, bindings.Event)
+			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = key.text, holding = holding, key = key.key_name, is_repeat = key.is_repeat } --: is(event, bindings.Event)
 			local over = panel
-			if key.key == "escape" and (given.input:cancel_selection_frame_or_painting() or over ~= nil and over:cancel_selection_frame_or_painting()) then return true end
+			if key.key_name == "escape" and (given.input:cancel_selection_frame_or_painting() or over ~= nil and over:cancel_selection_frame_or_painting()) then return true end
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
@@ -890,8 +890,8 @@ local function open_window(o, options, over, is_added)
 					open_chooser(nil)
 					return true
 				end
-				if not key.ctrl and not key.alt and (key.key == "down" or key.key == "up") then
-					key.key, key.shift = "tab", key.key == "up"
+				if not key.is_ctrl_pressed and not key.is_alt_pressed and (key.key_name == "down" or key.key_name == "up") then
+					key.key_name, key.is_shift_pressed = "tab", key.key_name == "up"
 				end
 				if not open_panel:key(key) and name then options.press(name, true, event) end
 				return true
@@ -908,7 +908,7 @@ local function open_window(o, options, over, is_added)
 			if typed_in and typing.is_field_help_key(typed_in, key) then return false end
 			if not typed_in and given.input:can_focused_element_handle_key(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
-			if key.text and not key.ctrl and not bar_now() then shown_now:hide_until_pointer_moves() end
+			if key.text and not key.is_ctrl_pressed and not bar_now() then shown_now:hide_until_pointer_moves() end
 			local is_in_text, uses_key = given.input:types(key), options.view.uses_key
 			if uses_key and not is_in_text and uses_key(key, not win.lacks_key_release_events) then return true end
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
@@ -930,7 +930,7 @@ local function open_window(o, options, over, is_added)
 			local by = steps or e.dy / win.scale / WHEEL_STEP
 			if turned_on ~= (on or "") or turned * by < 0 then turned, turned_on = 0, on or "" end
 			turned = turned + by
-			local name = bindings.of_key({ key = (on and on .. ":" or "") .. (turned < 0 and "wheel:up" or "wheel:down"), text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, is_repeat = false, time = 0 })
+			local name = bindings.of_key({ key_name = (on and on .. ":" or "") .. (turned < 0 and "wheel:up" or "wheel:down"), text = nil, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = super, is_repeat = false, time_ms = 0 })
 			if not name or #(o.bindings.bindings_by_input["thing " .. name] or {}) == 0 then
 				turned = 0
 				return false
@@ -1066,7 +1066,7 @@ local function open_window(o, options, over, is_added)
 			return shown_now:event(e)
 		end, on_unhandled_event = function(e)
 			if e.discriminator ~= "key" then return end
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms } --: is(key, controls.Key)
+			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.presses(key)) do
 				if options.press(press, given.input:types(key), { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = e.text, is_unused = true }) then return end
 			end

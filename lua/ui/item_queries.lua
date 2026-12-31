@@ -43,14 +43,14 @@ local huge, max, min = math.huge, math.max, math.min
 --:   list_existing_keys = Function({ List(String) }, { List(String) }),
 --: }
 local function create_immediate_queries(source)
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	--: returns(ImmediateItemQueries)
 	-- Returns 0 for the place before the first item.
 	local function get_index(key)
 		--: is(key, Optional(String))
 		--: returns(Number)
 		if not key then return 0 end
-		return (source.index_of(key)) or 0
+		return (source.find_index_of(key)) or 0
 	end
 	local function list_keys_in_range(first_index, last_index)
 		--: is(first_index, Number)
@@ -59,28 +59,28 @@ local function create_immediate_queries(source)
 		local keys = {}
 		--: is(keys, List(String))
 		for index = first_index, last_index do
-			local key = source.key_at(index)
+			local key = source.find_key_at(index)
 			if key then keys[#keys + 1] = key end
 		end
 		return keys
 	end
 	local immediate_queries = {
 		find_key_at_delta = function(start_key, item_delta)
-			local index = max(1, min(get_index(start_key) + item_delta, source.count()))
-			return source.key_at(index), index
+			local index = max(1, min(get_index(start_key) + item_delta, source.count_items()))
+			return source.find_key_at(index), index
 		end,
 		list_keys_between = function(first_key, last_key)
 			local first_index, last_index = get_index(first_key), get_index(last_key)
 			return list_keys_in_range(min(first_index, last_index), max(first_index, last_index))
 		end,
-		list_all_keys = function() return list_keys_in_range(1, source.count()) end,
+		list_all_keys = function() return list_keys_in_range(1, source.count_items()) end,
 		find_next_by_name_prefix = function(prefix, start_key, is_start_last)
-			local count, start_index = source.count(), get_index(start_key)
+			local count, start_index = source.count_items(), get_index(start_key)
 			if not is_start_last then start_index = start_index - 1 end
 			for i = 1, count do
 				local index = (start_index + i - 1) % count + 1
-				local key = source.key_at(index)
-				if key and text_operations.starts(text_operations.fold(source.name(key)), prefix) then return key, index end
+				local key = source.find_key_at(index)
+				if key and text_operations.starts(text_operations.fold(source.get_name(key)), prefix) then return key, index end
 			end
 			return nil, 0
 		end,
@@ -89,7 +89,7 @@ local function create_immediate_queries(source)
 			--: is(existing_keys, List(String))
 			--: is(index_by_key, Map(String, Number))
 			for _, key in ipairs(keys) do
-				local index, does_exist = source.index_of(key)
+				local index, does_exist = source.find_index_of(key)
 				if does_exist then existing_keys[#existing_keys + 1], index_by_key[key] = key, index or huge end
 			end
 			table.sort(existing_keys, function(key, other_key)
@@ -258,7 +258,7 @@ end
 
 -- Creates the queries for a source whose items are all loaded.
 function ItemQueryQueue:create_queries_for_source(source)
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	--: returns(ItemQueries)
 	local immediate_queries = create_immediate_queries(source)
 	local functions = {
@@ -278,6 +278,6 @@ function ItemQueryQueue:create_queries_for_source(source)
 	return self:create_queries(functions)
 end
 
-M.Asking = ItemQueryQueue
+M.ItemQueryQueue = ItemQueryQueue
 
 return M

@@ -28,11 +28,11 @@ local huge = math.huge
 --: Options = {
 --:   frames = Optional(Function({ String }, { Boolean })), should_open_on_press = Optional(Function({ controls.PressEvent }, { Boolean })),
 --:   opens_at_once = Optional(Boolean), on_modified_press = Optional(Function({ String, controls.PressEvent }, { Boolean })),
---:   name = String, source = controls.Source, source_queries = asking.ItemQueries, choice = choices.ListSelection,
+--:   name = String, source = controls.ItemSource, source_queries = asking.ItemQueries, choice = choices.ListSelection,
 --:   open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })),
 --:   on_key_before_list = Optional(Function({ controls.Key }, { Boolean })),
 --:   should_capture_key = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })),
---:   paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })),
+--:   paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.TreePosition), Optional(Boolean) })),
 --:   on_press_before_list = Optional(Function({ String, controls.PressEvent }, { Boolean })),
 --: }
 
@@ -50,9 +50,9 @@ local function active_now(self)
 	--: returns(Optional(String))
 	local source, active = self.list_options.source, self.list_options.choice.active_key
 	if not active then return nil end
-	local index, there = source.index_of(active)
+	local index, there = source.find_index_of(active)
 	-- Assumes that it exists until that is known.
-	return (there or not index) and active or source.key_at(math.min(index or 1, source.count()))
+	return (there or not index) and active or source.find_key_at(math.min(index or 1, source.count_items()))
 end
 
 -- The selected keys, without order, including those that aren't in the list.
@@ -90,7 +90,7 @@ local function go(self, e, is_from_start, by)
 	if not is_from_start then from = active_now(self) end
 	self.list_options.source_queries.find_key_at_delta(from, by, function(key)
 		if not key then return end
-		if e.shift then up_to(self, key) elseif e.ctrl then choice:set_active_key(key) else choice:set_selected_keys_and_activate_first({ key }) end
+		if e.is_shift_pressed then up_to(self, key) elseif e.is_ctrl_pressed then choice:set_active_key(key) else choice:set_selected_keys_and_activate_first({ key }) end
 	end)
 end
 
@@ -111,34 +111,34 @@ local function key_down(self, e)
 	local first = self.list_options.on_key_before_list
 	if first and first(e) then return true end
 	-- Lists don't use Alt, so those keys go to the elements around it, such as Alt+Up for the parent.
-	if e.alt then return false end
+	if e.is_alt_pressed then return false end
 	local o = self.list_options
 	local choice, turn, by, other, typed = o.choice, o.source_queries.run_after_pending_queries, e.item_delta, o.key, type_ahead.typed_text_from_key_event(e)
 	if by then
 		turn(function()
-			local now = e.by_then and e.by_then(active_now(self)) or by
+			local now = e.compute_item_delta_from and e.compute_item_delta_from(active_now(self)) or by
 			if now ~= 0 then go(self, e, false, now) end
 		end)
-	elseif e.key == "home" then turn(function() go(self, e, true, 1) end)
-	elseif e.key == "end" then turn(function() go(self, e, true, huge) end)
-	elseif e.ctrl and e.key == "a" then
+	elseif e.key_name == "home" then turn(function() go(self, e, true, 1) end)
+	elseif e.key_name == "end" then turn(function() go(self, e, true, huge) end)
+	elseif e.is_ctrl_pressed and e.key_name == "a" then
 		o.source_queries.list_all_keys(function(keys) choice:set_selected_keys(keys) end)
-	elseif e.key == "enter" and not e.is_repeat then
+	elseif e.key_name == "enter" and not e.is_repeat then
 		turn(function()
 			o.source_queries.list_existing_keys(all_chosen(self), function(keys)
 				if #keys > 0 then o.open(keys) end
 			end)
 		end)
-	elseif e.text == " " and (e.ctrl or e.shift or not self.ahead:is_typing(e.time)) then
+	elseif e.text == " " and (e.is_ctrl_pressed or e.is_shift_pressed or not self.ahead:is_typing(e.time_ms)) then
 		turn(function()
 			local active = active_now(self)
 			if not active then return end
-			if e.shift then up_to(self, active) elseif e.ctrl then choice:toggle_key(active) else choice:set_selected_keys_and_activate_first({ active }) end
+			if e.is_shift_pressed then up_to(self, active) elseif e.is_ctrl_pressed then choice:toggle_key(active) else choice:set_selected_keys_and_activate_first({ active }) end
 		end)
-	elseif e.key == "escape" and not o.opens_at_once and choice.selected_count > 0 then turn(function() choice:set_selected_keys({}) end)
+	elseif e.key_name == "escape" and not o.opens_at_once and choice.selected_count > 0 then turn(function() choice:set_selected_keys({}) end)
 	elseif other and other(e) then return true
 	elseif typed then
-		local text, later = self.ahead:add_typed_text(typed, e.time)
+		local text, later = self.ahead:add_typed_text(typed, e.time_ms)
 		turn(function()
 			o.source_queries.find_next_by_name_prefix(text, active_now(self), later, function(found)
 				if found then choice:set_selected_keys_and_activate_first({ found }) end
@@ -156,20 +156,20 @@ function ListBox:is()
 	local active = active_now(self)
 	local press = nil --: is(press, Optional(Function({ controls.PressEvent }, {})))
 	-- With Shift or Ctrl, the user wanted to extend the selection and missed the item, so it's kept.
-	if not o.opens_at_once then press = function(p) if not p.shift and not p.ctrl then o.source_queries.run_after_pending_queries(function() choice:set_selected_keys({}) end) end end end
+	if not o.opens_at_once then press = function(p) if not p.is_shift_pressed and not p.is_ctrl_pressed then o.source_queries.run_after_pending_queries(function() choice:set_selected_keys({}) end) end end end
 	return {
-		press = press, role = "listbox", name = o.name, focusable = true, active = active, scroll_request_id = asked, is_focus_requested = self.is_focus_requested, should_capture_key = o.should_capture_key, copy = o.copy, paste = o.paste,
-		choice = { many = true, keys = function() return self:list_selected_keys() end, choose = function(keys) choice:set_selected_keys(keys) end },
+		press = press, role = "listbox", name = o.name, is_focusable = true, active_item_key = active, scroll_request_id = asked, is_focus_requested = self.is_focus_requested, should_capture_key = o.should_capture_key, get_copied_text = o.copy, paste_text = o.paste,
+		item_selection = { is_multiple = true, list_selected_keys = function() return self:list_selected_keys() end, set_selected_keys = function(keys) choice:set_selected_keys(keys) end },
 		-- Only if the focus came by key: a press on an item already determines the start, and the list must not scroll under the pointer.
-		focused = function(got, by_key)
+		on_focus_change = function(got, by_key)
 			if got then self.is_focus_requested = false end
 			if not got or not by_key or choice.active_key then return end
 			o.source_queries.list_existing_keys(all_chosen(self), function(keys)
 				--: is(keys, List(String))
-				if not choice.active_key then choice:set_active_key(keys[1] or source.key_at(1)) end
+				if not choice.active_key then choice:set_active_key(keys[1] or source.find_key_at(1)) end
 			end)
 		end,
-		key = function(e) return key_down(self, e) end,
+		on_key = function(e) return key_down(self, e) end,
 	}
 end
 
@@ -179,22 +179,22 @@ function ListBox:option(key)
 	local o = self.list_options
 	local source, choice = o.source, o.choice
 	return {
-		role = "option", name = source.name(key), selected = choice:is_key_selected(key),
+		role = "option", name = source.get_name(key), is_selected = choice:is_key_selected(key),
 		press = function(p)
 			local pressed = o.on_press_before_list
 			if pressed and pressed(key, p) then return end
 			o.source_queries.run_after_pending_queries(function()
 				local opens, does = o.should_open_on_press, o.on_modified_press
-				if (p.shift or p.ctrl) and does then
+				if (p.is_shift_pressed or p.is_ctrl_pressed) and does then
 					-- The first click of a double click with Ctrl has toggled it: what the double click does leaves the choice as it was.
-					local toggled = p.ctrl and not p.shift and p.count == 2
+					local toggled = p.is_ctrl_pressed and not p.is_shift_pressed and p.press_count == 2
 					if toggled then choice:toggle_key(key) end
 					if does(key, p) then return end
 					if toggled then choice:toggle_key(key) end
 				end
-				if (o.opens_at_once or opens and opens(p) or not opens and p.count == 2) and not p.shift and not p.ctrl then o.open({ key })
-				elseif p.shift then up_to(self, key)
-				elseif p.ctrl then choice:toggle_key(key)
+				if (o.opens_at_once or opens and opens(p) or not opens and p.press_count == 2) and not p.is_shift_pressed and not p.is_ctrl_pressed then o.open({ key })
+				elseif p.is_shift_pressed then up_to(self, key)
+				elseif p.is_ctrl_pressed then choice:toggle_key(key)
 				else choice:set_selected_keys_and_activate_first({ key }) end
 			end)
 		end,
@@ -204,15 +204,15 @@ end
 -- For the view, in these colors, or nil.
 function ListBox:frame(fill, line, halo)
 	--: is(fill, Number); is(line, Number); is(halo, Optional(Number))
-	--: returns(Optional(controls.Frame))
+	--: returns(Optional(controls.SelectionFrame))
 	local choice, frames, stays = self.list_options.choice, self.list_options.frames, false
 	if not frames then return nil end
 	-- What was chosen before the frame began, for when it's canceled.
 	local before = {} --: is(before, List(String))
-	return { fill = fill, line = line, halo = halo, begins = function(how)
+	return { fill_color = fill, line_color = line, inner_line_color = halo, should_start = function(how)
 		stays = how ~= ""
 		return frames(how)
-	end, chosen = function(keys, is_start)
+	end, on_keys_changed = function(keys, is_start)
 		if is_start then
 			before = all_chosen(self)
 			self.framed_with = stays and before or {}
@@ -222,7 +222,7 @@ function ListBox:frame(fill, line, halo)
 			for _, key in ipairs(some) do if not has[key] then all[#all + 1], has[key] = key, true end end
 		end
 		choice:set_selected_keys(all)
-	end, canceled = function() choice:set_selected_keys(before) end }
+	end, on_cancel = function() choice:set_selected_keys(before) end }
 end
 
 function ListBox:grid()
@@ -238,7 +238,7 @@ function ListBox:row(key)
 	local is = self:option(key)
 	is.role = "row"
 	local level = self.list_options.level
-	if level then is.level, is.expanded = level(key) end
+	if level then is.tree_position, is.is_expanded = level(key) end
 	return is
 end
 

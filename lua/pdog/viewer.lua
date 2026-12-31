@@ -120,7 +120,7 @@ M.STOPPED = "It was stopped."
 --: Change = { offers_name = Optional(Boolean), text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
 -- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
---: Drawing = { person = elements.Person, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
+--: Drawing = { person = elements.UserPreferences, size = Number, height_px = Number, get_theme = Function({}, { seens.Theme }) }
 -- count: of a folder, how many items it has that aren't hidden.
 --: Thumbnail = { count = Optional(Number), table = Optional(tables.Table), create_renderer = Optional(Function({ Drawing }, { shown.DocumentView })), picture = Optional(pixel_images.PixelImage), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
 --: ThumbnailRequest = { at = String, name = String, reach = reaching.ResourceClient, types = described.TypeDescriptions, viewed_part = thing.Resource }
@@ -268,7 +268,7 @@ M.STOPPED = "It was stopped."
 --:   saved_state = Optional(Json),
 --:   resource_client = reaching.ResourceClient,
 --:   types = described.TypeDescriptions,
---:   person = elements.Person,
+--:   person = elements.UserPreferences,
 --:   kept = keeping.UiState,
 --:   now_ms = Function({}, { Number }),
 --:   log = Function({ String }, {}),

@@ -127,6 +127,6 @@ function ListSelection:toggle_key(key)
 	self:set_active_key(key)
 end
 
-M.Choice = ListSelection
+M.ListSelection = ListSelection
 
 return M

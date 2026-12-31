@@ -77,7 +77,7 @@ local function has_all(self)
 	--: is(self, Rows)
 	--: returns(Boolean)
 	local source = self.el.source
-	return not source.is_partially_loaded and source.count() <= MOST_LINES
+	return not source.is_partially_loaded and source.count_items() <= MOST_LINES
 end
 
 -- Has the browser lay it out only while it's near. count: of its lines.
@@ -111,10 +111,10 @@ local function show(self, group, at)
 	local node, from, el = group.node, (at - 1) * self.size + 1, self.el
 	local source = el.source
 	local ids, wrong = changes.track_reads(group.reader, function()
-		local to = min(from + self.size - 1, source.count())
+		local to = min(from + self.size - 1, source.count_items())
 		local all = {} --: is(all, List(String))
 		for index = from, to do
-			local id = source.key_at(index)
+			local id = source.find_key_at(index)
 			if id then all[#all + 1] = id end
 		end
 		local found = { all = all, is_here = #all == max(0, to - from + 1) } --: is(found, Ids)
@@ -166,7 +166,7 @@ local function show(self, group, at)
 	self.shown()
 	for _, line in ipairs(before or {}) do
 		if self.lines[line.id] == line and not is_in[line.id] then
-			local index, is_there = source.index_of(line.id)
+			local index, is_there = source.find_index_of(line.id)
 			if not (is_there and index == line.index) then
 				changes.forget(line.reader)
 				self.lines[line.id] = nil
@@ -221,7 +221,7 @@ local function measure(self)
 	end
 	-- Tiles beside each other share their height, and all are equally high.
 	if measured > 0 then self.each = self.wide > 1 and height / measured or math.exp(logs / measured) end
-	local all, total = has_all(self), self.el.source.count()
+	local all, total = has_all(self), self.el.source.count_items()
 	for at, group in ipairs(self.groups) do
 		local count = max(0, min(self.size, total - (at - 1) * self.size))
 		if group.lines and (group.is_near or all) then stand(self, group, count) else empty(self, group, count * self.each) end
@@ -245,13 +245,13 @@ local function fill_some(self)
 		self.later = at + 1
 		if group.is_near then continue end
 		if all then
-			stand(self, group, min(self.size, source.count() - (at - 1) * self.size))
+			stand(self, group, min(self.size, source.count_items() - (at - 1) * self.size))
 			show(self, group, at)
 		elseif not group.lines then
 			local names = {} --: is(names, List(String))
 			for index = (at - 1) * self.size + 1, at * self.size do
-				local id = source.key_at(index)
-				if id then names[#names + 1] = source.name(id) end
+				local id = source.find_key_at(index)
+				if id then names[#names + 1] = source.get_name(id) end
 			end
 			local text = table.concat(names, "\n")
 			if group.names ~= text then
@@ -394,7 +394,7 @@ function Rows:update(el)
 	self.wide = max(1, across)
 	-- Whole lines of tiles in each group.
 	self.size = self.wide * max(1, floor(SIZE / self.wide + 0.5))
-	local count = max(1, math.ceil(el.source.count() / self.size))
+	local count = max(1, math.ceil(el.source.count_items() / self.size))
 	while #self.groups < count do
 		local one = document.createElement("tbody")
 		self.table.append(one)
@@ -481,8 +481,8 @@ function Rows:go(place)
 	if not place then return end
 	local source = self.el.source
 	local index = changes.track_reads(self.going, function()
-		local at = source.index_of(place.id)
-		return at and max(1, min(at, source.count())) or 0
+		local at = source.find_index_of(place.id)
+		return at and max(1, min(at, source.count_items())) or 0
 	end) --: is(index, Optional(Number))
 	-- It is told when that is known.
 	if not index or index == 0 then
@@ -496,7 +496,7 @@ function Rows:go(place)
 		self.held = place
 		return
 	end
-	local id = source.key_at(index)
+	local id = source.find_key_at(index)
 	local node = id and self:node(id)
 	local by = node and node.getBoundingClientRect().top - self.port.below_header() - place.top or 0
 	-- Parts of pixels would add up.
@@ -506,7 +506,7 @@ end
 function Rows:reveal(id, first)
 	--: is(id, String); is(first, Optional(Number))
 	--: returns(Optional(Element))
-	local index, is_there = self.el.source.index_of(id)
+	local index, is_there = self.el.source.find_index_of(id)
 	local group = index and group_at(self, index)
 	if not index or not is_there or not group then return nil end
 	self.held = nil

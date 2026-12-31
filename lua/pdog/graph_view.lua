@@ -199,23 +199,23 @@ function M.new(o)
 		return #node.values + #node.inputs + #node.outputs > 0
 	end
 
-	local source = { count = function()
+	local source = { count_items = function()
 		noted:read("lines")
 		return #lines
-	end, key_at = function(i)
+	end, find_key_at = function(i)
 		noted:read("lines")
 		local line = lines[i]
 		return line and line.key
-	end, index_of = function(key)
+	end, find_index_of = function(key)
 		noted:read("lines")
 		local at = index_of[key]
 		if at then return at, true end
 		-- That of the node, if it was closed.
 		return index_of[key:match("^n%d+") or ""] or 1, false
-	end, name = function(key)
+	end, get_name = function(key)
 		local line = lines[index_of[key] or 0]
 		return line and line.node.title or ""
-	end } --: is(source, controls.Source)
+	end } --: is(source, controls.ItemSource)
 
 	local function copied()
 		--: returns(Optional(String), String)
@@ -251,13 +251,13 @@ function M.new(o)
 		if link then go_to(line.part == "input" and link.source_node or link.target_node, nil) end
 	end, on_key_before_list = function(e)
 		local line = line_of(choice.active_key)
-		if not line or e.ctrl or e.shift or e.alt then return false end
-		if e.key == "right" and not line.part and has_more(line.node) then
+		if not line or e.is_ctrl_pressed or e.is_shift_pressed or e.is_alt_pressed then return false end
+		if e.key_name == "right" and not line.part and has_more(line.node) then
 			if not open[line.node] then open_whole(line.node) else
 				local below = lines[(index_of[line.key] or 0) + 1]
 				if below then choice:set_selected_keys_and_activate_first({ below.key }) end
 			end
-		elseif e.key == "left" then
+		elseif e.key_name == "left" then
 			if line.part then go_to(line.node, nil) else toggle(line.node, false) end
 		else return false end
 		return true
@@ -268,11 +268,11 @@ function M.new(o)
 	end, level = function(key)
 		local line = line_of(key)
 		if not line then return nil, nil end
-		local level = { level = line.part and 2 or 1, index = line.index, count = line.part and #line.node.values + #line.node.inputs + #line.node.outputs or #graph.nodes } --: is(level, controls.Level)
+		local level = { depth = line.part and 2 or 1, sibling_index = line.index, sibling_count = line.part and #line.node.values + #line.node.inputs + #line.node.outputs or #graph.nodes } --: is(level, controls.TreePosition)
 		return level, not line.part and has_more(line.node) and open[line.node] == true or nil
 	end, on_press_before_list = function(key, p)
 		local line = line_of(key)
-		if not line or line.part or p.shift or p.ctrl then return false end
+		if not line or line.part or p.is_shift_pressed or p.is_ctrl_pressed then return false end
 		if plane.pressed_mark_key == key then
 			-- Pressed in the graph: show what is in it.
 			around.timers:schedule_after(0, function() open_whole(line.node) end)
@@ -280,7 +280,7 @@ function M.new(o)
 			ask()
 			return false
 		end
-		if p.x > ARROW * around.person.style(16).size or not has_more(line.node) then return false end
+		if p.x > ARROW * around.person.get_text_style(16).size or not has_more(line.node) then return false end
 		if open[line.node] then toggle(line.node, false) else open_whole(line.node) end
 		return true
 	end })
@@ -382,7 +382,7 @@ function M.new(o)
 	end, large = function()
 		local colors = drawn_with
 		if not colors then return nil end
-		local own = drawing or drawings.new(graph, { style = function(size) return around.person.style(size) end, colors = colors })
+		local own = drawing or drawings.new(graph, { style = function(size) return around.person.get_text_style(size) end, colors = colors })
 		drawing = own
 		choice:get_active_key()
 		local key = choice.active_key

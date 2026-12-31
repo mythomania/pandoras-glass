@@ -838,10 +838,10 @@ return function(o)
 				--: is(out, List(things.PageElement))
 				local names, at = names_now()
 				if one and #names > 1 then
-					local source = { count = function() return #names end, key_at = function(i) return names[i] end, index_of = function(key)
+					local source = { count_items = function() return #names end, find_key_at = function(i) return names[i] end, find_index_of = function(key)
 						for i, name in ipairs(names) do if name == key then return i, true end end
 						return 1, false
-					end, name = function(key) return key end } --: is(source, controls.Source)
+					end, get_name = function(key) return key end } --: is(source, controls.ItemSource)
 					out[1] = { discriminator = "one_of", key = "table", label = "Table", source = source, value = names[at], set = go_to }
 				end
 				if kind == "csv" then for _, each_ in ipairs(encoding.top(sheet.note)) do out[#out + 1] = each_ end end
@@ -1025,7 +1025,7 @@ return function(o)
 					return now
 				end, point = function(box_of, x, y)
 					local now, box = current and current.shown or list_shown, box_of(function(path) return path:find("/grid$") ~= nil end)
-					if not now or not box or x < box.x or y < box.y or x >= box.x + box.w or y >= box.y + box.h then return end
+					if not now or not box or x < box.x or y < box.y or x >= box.x + box.width or y >= box.y + box.height then return end
 					now:end_typing()
 					now:point_at(x - box.x, y - box.y)
 				end, close = function(tell)

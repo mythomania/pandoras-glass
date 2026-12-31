@@ -63,7 +63,7 @@ local function mirrored(lines)
 	local out = {} --: is(out, List(List(Number)))
 	for i, line in ipairs(lines) do
 		local new = {} --: is(new, List(Number))
-		for at, v in ipairs(line) do new[at] = at % 2 == 1 and SIDE - v or v end
+		for index, v in ipairs(line) do new[index] = index % 2 == 1 and SIDE - v or v end
 		out[i] = new
 	end
 	return out
@@ -165,11 +165,11 @@ local function filling(shape)
 	return out
 end
 
-local draws = {} --: is(draws, Map(String, elements.Draw))
+local draws = {} --: is(draws, Map(String, elements.DrawFunction))
 -- args: the color, and that of the outline or 0.
 local function draw_of(name)
 	--: is(name, String)
-	--: returns(Optional(elements.Draw))
+	--: returns(Optional(elements.DrawFunction))
 	local known, one = draws[name], M.SIGNS[name]
 	if known or not one then return known end
 	local strokes, fills = one.strokes, {} --: is(fills, List(List(Number)))
@@ -185,7 +185,7 @@ local function draw_of(name)
 		for _, line in ipairs(strokes) do list:stroke(line, WIDE, color) end
 		for _, line in ipairs(fills) do list:stroke(line, FILL, color) end
 	end
-	--: is(draw, elements.Draw)
+	--: is(draw, elements.DrawFunction)
 	draws[name] = draw
 	return draw
 end
@@ -195,18 +195,18 @@ function M.create_icon_element(name, color, outline)
 	--: returns(Optional(elements.Element))
 	local draw = draw_of(name)
 	if not draw then return nil end
-	return { discriminator = "drawing", w = SIDE, h = SIDE, draw = draw, args = { color, outline } }
+	return { discriminator = "drawing", width = SIDE, height = SIDE, draw = draw, draw_arguments = { color, outline } }
 end
 
 local function path_of(lines, closes)
 	--: is(lines, List(List(Number))); is(closes, Boolean)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
+	local parts = {} --: is(parts, List(String))
 	for _, line in ipairs(lines) do
-		for i = 1, #line, 2 do out[#out + 1] = (i == 1 and "M" or "L") .. tostring(line[i] or 0) .. " " .. tostring(line[i + 1] or 0) end
-		if closes then out[#out + 1] = "Z" end
+		for i = 1, #line, 2 do parts[#parts + 1] = (i == 1 and "M" or "L") .. tostring(line[i] or 0) .. " " .. tostring(line[i + 1] or 0) end
+		if closes then parts[#parts + 1] = "Z" end
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 function M.path(name)

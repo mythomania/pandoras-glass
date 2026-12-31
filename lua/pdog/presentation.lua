@@ -59,7 +59,7 @@ local window_states = require("pdog.window_states")
 local M = {}
 
 --: local Json = json.Json
---: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Box = { x = Number, y = Number, width = Number, height = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
 -- offer_ends: of a field that is only offered: it doesn't have the keyboard until ui.input_bindings' "begin rename" was run. Called for whatever else the user does.
@@ -88,7 +88,7 @@ local M = {}
 --: Passing = { on_drag_moved = Optional(Function({ List(String), Number, Number }, {})), find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }), copied = Function({}, { Optional(selections.DataSource) }), find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }), on_drag_over_changed = Function({ Boolean }, {}), on_drop_or_paste = Function({ selections.DataOffer, Optional(Spot) }, {}) }
 -- spot: where a new window should be.
 --: Around = { root = Function({ Function({ String }, { elements.Element }) }, { Function({ String }, { elements.Element }) }), is_part = Function({ String }, { Boolean }) }
---: WindowOptions = { drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.Person), title = String, ui_state = keeping.UiState, view = way.View, initial_size = Optional(Size), page = Function({}, { things.Page }), get_theme = Function({}, { seens.Theme }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), handle_pick_click = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
+--: WindowOptions = { drop_beside = Optional(DropBeside), around = Optional(Around), spot = Optional(Spot), person = Optional(elements.UserPreferences), title = String, ui_state = keeping.UiState, view = way.View, initial_size = Optional(Size), page = Function({}, { things.Page }), get_theme = Function({}, { seens.Theme }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), handle_pick_click = Function({ List(String) }, { Boolean }), hover = Optional(Function({ List(String) }, { Optional(way.Hovered) })),
 --:   saved_presentation_state = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), on_focused = Function({}, {}), move_refused = Function({}, {}), on_user_interaction = Function({}, {}), passing = Passing, on_closed = Function({ Boolean }, {}) }
 --     replace(options): shows something else in the same window, which closes what was in it (options.closed); nil: not here
 -- state(): pdog.window_states' State of the window, where windows have states.
@@ -102,10 +102,10 @@ local M = {}
 --:   label = String,
 --:   is_destructive = Boolean,
 --: }
---: SidePreviewContext = { actions = Function({}, { List(Offer) }), run = Function({ String }, {}), main_window_options = WindowOptions, preview_panel = way.SidePreview, contained_items = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Resource, Presentation, Function({ Boolean, String }, {}) }, {}) }
+--: SidePreviewContext = { actions = Function({}, { List(Offer) }), run = Function({ String }, {}), main_window_options = WindowOptions, preview_panel = way.SidePreview, contained_items = way.Things, window = Function({}, { Optional(Window) }), person = elements.UserPreferences, close = Function({}, {}), open = Function({ thing.Resource, Presentation, Function({ Boolean, String }, {}) }, {}) }
 --: NestIn = {
 --:   options = WindowOptions,
---:   person = elements.Person,
+--:   person = elements.UserPreferences,
 --:   window = Function({}, { Optional(Window) }),
 --:   close = Function({}, {}),
 --:   open = Function({ thing.Resource, Presentation, Function({ Boolean, String, Optional(Function({}, {})) }, {}) }, {}),

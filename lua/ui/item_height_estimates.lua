@@ -85,6 +85,6 @@ function ItemHeightEstimates:find_item_at_height(distance)
 	return low, max(0, distance - (self:estimate_height_before(low) or 0))
 end
 
-M.Heights = ItemHeightEstimates
+M.ItemHeightEstimates = ItemHeightEstimates
 
 return M

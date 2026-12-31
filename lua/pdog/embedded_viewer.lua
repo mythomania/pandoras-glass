@@ -21,7 +21,7 @@ local bindings = require("ui.input_bindings")
 local M = {}
 
 --: local Control = presentations.Control
---: Options = { person = elements.Person, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
+--: Options = { person = elements.UserPreferences, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
 -- within(path): the path in it, "" for all of it, or nil if that is outside. box(): in the window.
 --: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(presentations.Box) }), controls = Function({}, { List(Control) }) }
 
@@ -62,7 +62,7 @@ function M.new(o)
 		local view = options.view
 		local new = elements.create_part(key, shown.new({ person = options.person or o.person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents }))
 		local own = options.ui_state:create_nested_ui_context(o.is_quiet)
-		new.guest = own
+		new.nested_ui_context = own
 		given, guest, element = options, own, new
 		noted:record_change("element")
 		return { close = o.close, forget = way.do_nothing, switch_to_window = function()
@@ -74,7 +74,7 @@ function M.new(o)
 		end, set_title = way.do_nothing, size = function()
 			local now = box()
 			if not now then return 0, 0 end
-			return now.w, now.h
+			return now.width, now.height
 		end, move_and_resize = function(_, cannot) cannot() end, copy = function(offered)
 			local window = o.window()
 			if window then window.copy(offered) end
@@ -117,7 +117,7 @@ function M.new(o)
 		noted:read("element")
 		return element
 	end, has_focus = function()
-		local is_in = guest ~= nil and guest.state.focused_path ~= nil
+		local is_in = guest ~= nil and guest.interaction_state.focused_path ~= nil
 		if is_in and guest then guest.is_quiet = o.is_quiet end
 		return is_in
 	end, use = function() if guest then guest.is_quiet = false end end, close = function(is_lost)
@@ -212,7 +212,7 @@ function M.route(options, all)
 				if event.control_id then
 					if is_on then return there.press(name, is_in_text, event) end
 				elseif x and y then
-					if x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h then return there.press(name, is_in_text, event) end
+					if x >= box.x and y >= box.y and x < box.x + box.width and y < box.y + box.height then return there.press(name, is_in_text, event) end
 				else
 					if (is_asking or one.has_focus()) and there.press(name, is_in_text, event) then return true end
 					is_inside = is_inside or one.has_focus()

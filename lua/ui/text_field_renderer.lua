@@ -63,7 +63,7 @@ end
 
 local by_id = {}
 --: is(by_id, Map(String, text_commands.Command))
-for _, one in ipairs(text_commands.list) do by_id[one.id] = one end
+for _, command in ipairs(text_commands.list) do by_id[command.id] = command end
 local bound = bindings.bind(text_commands.bindings, {})
 
 function M.bind(own)
@@ -91,8 +91,8 @@ local function command_key(ed, of, e)
 	--: is(ed, editor.Editor); is(of, field.Field); is(e, controls.Key)
 	--: returns(Boolean)
 	local press = bindings.of_key(e)
-	for _, one in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
-		local command = by_id[one.id]
+	for _, binding in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
+		local command = by_id[binding.id]
 		if command and applies(command, of) and command.run(ed, of, e) then return true end
 	end
 	return false
@@ -104,8 +104,8 @@ function M.is_field_help_key(of, e)
 	local help, press = of.help, bindings.of_key(e)
 	if not help then return false end
 	if help:takes(e) then return true end
-	for _, one in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
-		local command = by_id[one.id]
+	for _, binding in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
+		local command = by_id[binding.id]
 		if command and command.helps and applies(command, of) then return true end
 	end
 	return false
@@ -115,18 +115,18 @@ end
 function M.actions(of)
 	--: is(of, field.Field)
 	--: returns(List(Action))
-	local out = {}
-	--: is(out, List(Action))
+	local actions = {}
+	--: is(actions, List(Action))
 	for _, command in ipairs(text_commands.list) do
 		local label = command.label
 		if label and applies(command, of) then
-			out[#out + 1] = { id = command.id, label = label, run = function()
+			actions[#actions + 1] = { id = command.id, label = label, run = function()
 				local known = of.worn
 				if known and applies(command, of) and command.run(known.editor, of, nil) then of:touched() end
 			end }
 		end
 	end
-	return out
+	return actions
 end
 
 -- The behavior of a text field with one or several lines. done(how): called once, with "enter" (only with one line), "escape", or "left" when it loses the focus.
@@ -137,7 +137,7 @@ local function type_key(on, e)
 	--: is(on, edits.Text)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
-	if not on.can_change or not e.text or e.key == "enter" or e.key == "tab" or e.key == "escape" or e.ctrl or e.alt or e.super then return false end
+	if not on.can_change or not e.text or e.key_name == "enter" or e.key_name == "tab" or e.key_name == "escape" or e.is_ctrl_pressed or e.is_alt_pressed or e.is_super_pressed then return false end
 	on:type_text(e.text)
 	return true
 end
@@ -174,8 +174,8 @@ function M.edit(o)
 		end
 	end
 	return {
-		role = "textbox", name = o.name, value = (on.password or on.multiline) and "" or on:text(), focusable = true, edit = of, is_focus_requested = of.is_focus_requested,
-		focused = function(got)
+		role = "textbox", name = o.name, value_text = (on.password or on.multiline) and "" or on:text(), is_focusable = true, text_field = of, is_focus_requested = of.is_focus_requested,
+		on_focus_change = function(got)
 			of.is_focus_requested = false
 			local help = of.help
 			if not got and help then help:close_popup() end
@@ -185,12 +185,12 @@ function M.edit(o)
 			end
 			of:touched()
 		end,
-		key = function(e)
+		on_key = function(e)
 			local help = of.help
 			if help and help:key(e) then return true end
 			if command_key(ed, of, e) then of:touched() return true end
-			if done and e.key == "enter" and not on.multiline and not e.is_repeat then finish("enter")
-			elseif done and e.key == "escape" then finish("escape")
+			if done and e.key_name == "enter" and not on.multiline and not e.is_repeat then finish("enter")
+			elseif done and e.key_name == "escape" then finish("escape")
 			elseif not type_key(on, e) then return false end
 			local typed = e.text
 			if typed then text_commands.format_on_type(ed, of, typed) end
@@ -198,26 +198,26 @@ function M.edit(o)
 			if help and typed then help:typed(typed) end
 			return true
 		end,
-		inner = (of.comparison or of.folding) and function() return changes_said.list_inner_elements(ed, ed.width or 0) end or nil,
-		cursor_at = (of.comparison or of.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
+		list_inner_controls = (of.comparison or of.folding) and function() return changes_said.list_inner_elements(ed, ed.width or 0) end or nil,
+		find_cursor_shape_at = (of.comparison or of.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
 		should_capture_key = (of.code or of.help) and function(e)
 			local help = of.help
-			return help ~= nil and help:takes(e) or of.code ~= nil and e.key == "tab" and not e.ctrl and on.can_change
+			return help ~= nil and help:takes(e) or of.code ~= nil and e.key_name == "tab" and not e.is_ctrl_pressed and on.can_change
 		end or nil,
-		says = of.help and of.help:says() or nil,
-		entered = (of.help or of.folding) and function(at)
-			local help, is_new, fold = of.help, ed:set_pointer_position(at.in_x, at.in_y)
+		announcement = of.help and of.help:says() or nil,
+		on_pointer_enter = (of.help or of.folding) and function(at)
+			local help, is_new, fold = of.help, ed:set_pointer_position(at.element_x, at.element_y)
 			if is_new then of:touched() end
 			-- What is hidden has no place, so it is told of the end of the line above.
 			if help and fold then help:hover(fold.start_byte - (on:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), hidden_text(on, fold))
-			elseif help then help:hover(ed:byte_under(at.in_x, at.in_y), nil) end
+			elseif help then help:hover(ed:byte_under(at.element_x, at.element_y), nil) end
 		end or nil,
 		on_pointer_leave = (of.help or of.folding) and function()
 			local help = of.help
 			if ed:set_pointer_position(nil, nil) then of:touched() end
 			if help then help:hover(nil, nil) end
 		end or nil,
-		copy = function(cut)
+		get_copied_text = function(cut)
 			if cut and not on.can_change then return nil end
 			local text, is_in_base = ed:selected_text()
 			if text and cut and not is_in_base then
@@ -226,7 +226,7 @@ function M.edit(o)
 			end
 			return text
 		end,
-		paste = function(text)
+		paste_text = function(text)
 			on:paste(text)
 			of:touched()
 		end,

@@ -114,9 +114,9 @@ function Attributes:add(name, value)
 	--: is(value, Optional(String))
 	--: returns(Attributes)
 	if value then
-		local one = { name, value }
-		--: is(one, Attribute)
-		self.list[#self.list + 1] = one
+		local attribute = { name, value }
+		--: is(attribute, Attribute)
+		self.list[#self.list + 1] = attribute
 	end
 	return self
 end
@@ -196,25 +196,25 @@ local function menu_of(on, items, name, id, top)
 	--: is(id, String)
 	--: is(top, String)
 	--: returns(HtmlNode)
-	local out, first = {}, true
-	--: is(out, List(HtmlNode))
-	for _, one in ipairs(items) do
-		if one.line then out[#out + 1] = element("li", { { "role", "separator" } }, {}) end
-		local all, more, opens, inner = attributes():add("class", class(nil, one.states)):add("role", one.checked_state and "menuitemcheckbox" or "menuitem"):add("type", "button"), one.items, one.opens, id .. "//" .. id_of(one.key)
-		if one.checked_state then all:add("aria-checked", one.checked_state) end
-		if one.is_disabled then all:add("aria-disabled", "true")
+	local html_nodes, first = {}, true
+	--: is(html_nodes, List(HtmlNode))
+	for _, item in ipairs(items) do
+		if item.line then html_nodes[#html_nodes + 1] = element("li", { { "role", "separator" } }, {}) end
+		local all, more, opens, inner = attributes():add("class", class(nil, item.states)):add("role", item.checked_state and "menuitemcheckbox" or "menuitem"):add("type", "button"), item.items, item.opens, id .. "//" .. id_of(item.key)
+		if item.checked_state then all:add("aria-checked", item.checked_state) end
+		if item.is_disabled then all:add("aria-disabled", "true")
 		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
 		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		else all:add("popovertarget", top):add("popovertargetaction", "hide") end
 		-- The first item gets the focus when the menu opens, as in a window.
 		all:on("autofocus", first)
 		first = false
-		local children = { element("button", all.list, written_on(on, one.text, nil, (more or one.checked_state) ~= nil), { discriminator = "item", item = one }) }
+		local children = { element("button", all.list, written_on(on, item.text, nil, (more or item.checked_state) ~= nil), { discriminator = "item", item = item }) }
 		--: is(children, List(HtmlNode))
-		if more and not one.is_disabled then children[2] = menu_of(on, more(), one.text, inner, top) end
-		out[#out + 1] = element("li", { { "role", "none" } }, children)
+		if more and not item.is_disabled then children[2] = menu_of(on, more(), item.text, inner, top) end
+		html_nodes[#html_nodes + 1] = element("li", { { "role", "none" } }, children)
 	end
-	return element("menu", { { "id", id }, { "role", "menu" }, { "aria-label", name }, { "popover", "" } }, out)
+	return element("menu", { { "id", id }, { "role", "menu" }, { "aria-label", name }, { "popover", "" } }, html_nodes)
 end
 
 -- The elements of a menu, next to the one it belongs to.
@@ -242,8 +242,8 @@ local outlines = {} --: is(outlines, List(Outline))
 function M.wave_shape(wave)
 	--: is(wave, toolbars.Wave)
 	--: returns(String)
-	for _, one in ipairs(outlines) do
-		if one.wave == wave then return one.shape end
+	for _, outline in ipairs(outlines) do
+		if outline.wave == wave then return outline.shape end
 	end
 	local columns, above, below = wave.columns or {}, {}, {} --: is(above, List(String)); is(below, List(String))
 	local count = math.floor(#columns / 2)
@@ -357,7 +357,7 @@ local function row_of(on, el, id, index)
 		local level = list.list_options.level
 		if level then
 			local at, is_open = level(id)
-			if at then all:add("aria-level", ("%d"):format(at.level)):add("aria-posinset", ("%d"):format(at.index)):add("aria-setsize", ("%d"):format(at.count)) end
+			if at then all:add("aria-level", ("%d"):format(at.depth)):add("aria-posinset", ("%d"):format(at.sibling_index)):add("aria-setsize", ("%d"):format(at.sibling_count)) end
 			if is_open ~= nil then all:add("aria-expanded", is_open and "true" or "false") end
 		end
 		all:add("aria-selected", list.list_options.choice:is_key_selected(id) and "true" or "false"):add("tabindex", list.list_options.choice.active_key == id and "0" or "-1")
@@ -369,13 +369,13 @@ local function table_of(on, el)
 	--: is(on, Writing)
 	--: is(el, things.Table)
 	--: returns(List(HtmlNode))
-	local heads, rows, count, list = {}, {}, el.source.count(), el.list
+	local heads, rows, count, list = {}, {}, el.source.count_items(), el.list
 	--: is(heads, List(HtmlNode))
 	--: is(rows, List(HtmlNode))
 	for i, column in ipairs(el.columns) do heads[i] = element("th", { { "scope", "col" } }, { words(column.name) }) end
 	local own, reached, from, to = on.before .. id_of(el.key), false, on.options.rows(el)
 	for i = from, math.min(count, to) do
-		local id = el.source.key_at(i)
+		local id = el.source.find_key_at(i)
 		if id then
 			rows[#rows + 1] = row_of(on, el, id, i)
 			reached = reached or list ~= nil and list.list_options.choice.active_key == id
@@ -396,14 +396,14 @@ local function all_of(on, children, before)
 	--: is(children, List(things.PageElement))
 	--: is(before, String)
 	--: returns(List(HtmlNode))
-	local out, outer = {}, on.before
-	--: is(out, List(HtmlNode))
+	local html_nodes, outer = {}, on.before
+	--: is(html_nodes, List(HtmlNode))
 	on.before = before
 	for _, child in ipairs(children) do
-		for _, piece in ipairs(on.thing(on, child)) do out[#out + 1] = piece end
+		for _, piece in ipairs(on.thing(on, child)) do html_nodes[#html_nodes + 1] = piece end
 	end
 	on.before = outer
-	return out
+	return html_nodes
 end
 
 -- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it. label: its name if it isn't the text.
@@ -429,20 +429,20 @@ local function choose_of(on, el, id)
 	local source, children, all = el.source, {}, attributes():add("id", id):add("class", class(el.style_rule, el.states))
 	--: is(children, List(HtmlNode))
 	if things.is_spread(el, on.look) then
-		for i = 1, source.count() do
-			local key = source.key_at(i)
-			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { discriminator = "one", choice_element = el, key = key }, nil) end
+		for i = 1, source.count_items() do
+			local key = source.find_key_at(i)
+			if key then children[#children + 1] = check_of(attributes(), nil, source.get_name(key), key == el.value, el.off, id, key, { discriminator = "one", choice_element = el, key = key }, nil) end
 		end
 		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { discriminator = "thing", page_element = el, id_prefix = on.before })
 	end
 	-- Otherwise, the browser would select the first option.
 	if not el.value then children[1] = element("option", { { "value", "" }, { "hidden", "" }, { "selected", "" } }, {}) end
-	for i = 1, source.count() do
-		local key = source.key_at(i)
+	for i = 1, source.count_items() do
+		local key = source.find_key_at(i)
 		if key then
 			local value = { "value", key }
 			--: is(value, Attribute)
-			children[#children + 1] = element("option", key == el.value and { value, { "selected", "" } } or { value }, { words(source.name(key)) })
+			children[#children + 1] = element("option", key == el.value and { value, { "selected", "" } } or { value }, { words(source.get_name(key)) })
 		end
 	end
 	return element("select", all:add("aria-label", el.label):on("disabled", el.off).list, children, { discriminator = "thing", page_element = el, id_prefix = on.before })
@@ -560,17 +560,17 @@ function M.page(page, o)
 	--: returns(List(HtmlNode))
 	local on, before = writing(page, o, ""), o.prefix or ""
 	-- A document has one main at most.
-	local out = { element("header", {}, all_of(on, page.top, before)), element(before == "" and "main" or "section", {}, all_of(on, { page.main }, before .. "main:")) }
-	--: is(out, List(HtmlNode))
+	local html_nodes = { element("header", {}, all_of(on, page.top, before)), element(before == "" and "main" or "section", {}, all_of(on, { page.main }, before .. "main:")) }
+	--: is(html_nodes, List(HtmlNode))
 	local side = things.side_of(page)
-	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, before .. "side:")) end
-	for _, one in ipairs(page.dialogs or {}) do
-		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(o, one.key)):add("class", class(one.style_rule, one.states)):add("aria-label", one.name):on("open", one.open).list,
-			all_of(on, one.children, dialog_id(o, one.key) .. "/"), { discriminator = "dialog", dialog = one })
+	if side then html_nodes[#html_nodes + 1] = element("aside", {}, all_of(on, { side }, before .. "side:")) end
+	for _, dialog in ipairs(page.dialogs or {}) do
+		html_nodes[#html_nodes + 1] = element("dialog", attributes():add("id", dialog_id(o, dialog.key)):add("class", class(dialog.style_rule, dialog.states)):add("aria-label", dialog.name):on("open", dialog.open).list,
+			all_of(on, dialog.children, dialog_id(o, dialog.key) .. "/"), { discriminator = "dialog", dialog = dialog })
 	end
 	local asks = on.asks
 	if asks then asks:add("autofocus", "") end
-	return out
+	return html_nodes
 end
 
 return M

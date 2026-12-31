@@ -137,6 +137,6 @@ function TimerQueue:run_due_timers(now_ms)
 	return next_timer and max(0, next_timer.due_at_ms - now_ms)
 end
 
-M.Timers = TimerQueue
+M.TimerQueue = TimerQueue
 
 return M

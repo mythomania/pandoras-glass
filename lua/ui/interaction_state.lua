@@ -141,6 +141,6 @@ function InteractionState:set_width(width)
 	end
 end
 
-M.State = InteractionState
+M.InteractionState = InteractionState
 
 return M

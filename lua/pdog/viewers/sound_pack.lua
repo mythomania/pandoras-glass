@@ -371,9 +371,9 @@ function M.new(dependencies)
 				if not key then return end
 				if is_down then press_key(key.w3c_code) else release_key(key.w3c_code) end
 			end, uses_key = function(key_event, has_key_events)
-				local key_name = key_event.key
+				local key_name = key_event.key_name
 				-- Keys for navigation, the menu and closing keep their function.
-				if key_event.ctrl or key_event.alt or key_event.super or key_name == "tab" or key_name == "escape" or key_name == "menu" or key_name == "f10" and key_event.shift then return false end
+				if key_event.is_ctrl_pressed or key_event.is_alt_pressed or key_event.is_super_pressed or key_name == "tab" or key_name == "escape" or key_name == "menu" or key_name == "f10" and key_event.is_shift_pressed then return false end
 				local pressed_key = not has_key_events and not key_event.is_repeat and key_name and key_places.find_by_key_name(key_name)
 				if pressed_key then
 					press_key(pressed_key.w3c_code)

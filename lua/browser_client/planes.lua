@@ -47,7 +47,7 @@ local abs, max = math.abs, math.max
 local function holds(a, b)
 	--: is(a, controls.Box); is(b, controls.Box)
 	--: returns(Boolean)
-	return a.x <= b.x and a.y <= b.y and a.x + a.w >= b.x + b.w and a.y + a.h >= b.y + b.h
+	return a.x <= b.x and a.y <= b.y and a.x + a.width >= b.x + b.width and a.y + a.height >= b.y + b.height
 end
 
 -- Where a pointer is in what is seen of the plane.
@@ -131,11 +131,11 @@ function M.new(o)
 		local visible, was, wide = nil, one.seen, nil --: is(visible, Optional(controls.Box)); is(wide, Optional(controls.Box))
 		if over.parted then
 			local around = node.getBoundingClientRect()
-			visible = { x = around.left + node.clientLeft - box.left, y = around.top + node.clientTop - box.top, w = node.clientWidth, h = node.clientHeight }
+			visible = { x = around.left + node.clientLeft - box.left, y = around.top + node.clientTop - box.top, width = node.clientWidth, height = node.clientHeight }
 		end
 		if w == 0 or one.drawn == key() and (not visible or was and holds(was, visible)) then return end
 		-- Half as much again on each side, so that it isn't drawn for every step while it's scrolled.
-		if visible then wide = { x = visible.x - visible.w / 2, y = visible.y - visible.h / 2, w = 2 * visible.w, h = 2 * visible.h } end
+		if visible then wide = { x = visible.x - visible.width / 2, y = visible.y - visible.height / 2, width = 2 * visible.width, height = 2 * visible.height } end
 		one.seen = wide
 		svg.setAttribute("viewBox", "0 0 " .. w .. " " .. h)
 		o.native.draw_over(svg, over, w, h, wide)
@@ -214,14 +214,14 @@ function M.new(o)
 	local held, last = nil, { time = 0, x = 0, y = 0, count = 0 } --: is(held, Optional(Held)); is(last, Last)
 	-- Tells the tool in use what the pointer does. Whether it took it.
 	local function hand_on(at, is, e)
-		--: is(at, At); is(is, controls.PointingKind); is(e, PointerEvent)
+		--: is(at, At); is(is, controls.PointerInputType); is(e, PointerEvent)
 		--: returns(Boolean)
 		local node = at.node
 		local x, y = inside(node, e.clientX, e.clientY)
 		stand(at)
 		local point, button = at.el.plane:is(at.el).on_pointer_input, nil --: is(button, Optional(String))
 		if is == "press" then button = "left" end
-		return point ~= nil and point({ discriminator = is, button = button, x = x, y = y, w = node.clientWidth, h = node.clientHeight, dx = 0, dy = 0, count = last.count, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = e.pointerType })
+		return point ~= nil and point({ discriminator = is, button = button, x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, scroll_dx = 0, scroll_dy = 0, press_count = last.count, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.ctrlKey or e.metaKey, device = e.pointerType })
 	end
 	local function drag(node, e, starts, ends)
 		--: is(node, Element); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)
@@ -230,8 +230,8 @@ function M.new(o)
 		if not at then return end
 		local x, y = inside(node, e.clientX, e.clientY)
 		stand(at)
-		local by = at.el.plane:is(at.el).drag
-		if by then by({ x = x, y = y, w = node.clientWidth, h = node.clientHeight, start = starts, is_end = ends, ctrl = e.ctrlKey, device = e.pointerType }) end
+		local by = at.el.plane:is(at.el).on_drag
+		if by then by({ x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, is_start = starts, is_end = ends, is_ctrl_pressed = e.ctrlKey, device = e.pointerType }) end
 		settle()
 	end
 	-- A second finger came, or the browser took the pointer away.
@@ -247,7 +247,7 @@ function M.new(o)
 		local at = e.ctrlKey and plane_at(e.target) or nil
 		if not at then return end
 		e.preventDefault()
-		local zoom, x, y = at.el.plane:is(at.el).zoom, inside(at.node, e.clientX, e.clientY)
+		local zoom, x, y = at.el.plane:is(at.el).zoom_at, inside(at.node, e.clientX, e.clientY)
 		if zoom then zoom(e.deltaY, x, y) end
 		settle()
 	end, { capture = true, passive = false, signal = signal })
@@ -357,7 +357,7 @@ function M.new(o)
 		return false
 	end, key = function(at, key)
 		stand(at)
-		local hear = at.el.plane:is(at.el).key
+		local hear = at.el.plane:is(at.el).on_key
 		return hear ~= nil and hear(key)
 	end, press = function(at, e, press)
 		local node, own = at.node, held
@@ -365,7 +365,7 @@ function M.new(o)
 		if own and (own.moved or own.is_hand) or x >= node.clientWidth or y >= node.clientHeight then return end
 		stand(at)
 		local hear = at.el.plane:is(at.el).press
-		if hear then hear({ x = x, y = y, w = node.clientWidth, h = node.clientHeight, count = press.count, shift = press.shift, ctrl = press.ctrl, device = press.device }) end
+		if hear then hear({ x = x, y = y, element_width = node.clientWidth, element_height = node.clientHeight, press_count = press.press_count, is_shift_pressed = press.is_shift_pressed, is_ctrl_pressed = press.is_ctrl_pressed, device = press.device }) end
 	end, update = function()
 		for i = #all, 1, -1 do
 			local one = all[i]

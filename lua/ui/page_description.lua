@@ -61,7 +61,7 @@ local M = {}
 -- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
 --: Choose = {
 --:   discriminator = "one_of", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String,
---:   source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean),
+--:   source = controls.ItemSource, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean),
 --: }
 -- A slider for a value from 0 to 1. text: the value in words, such as "1:02 of 3:40". set(value, is_dragged): is_dragged while the pointer moves it, and at the end false.
 -- wave: the waveform of what it goes through, drawn in a window where the slider is long enough. live: as ui.toolbar's Slider has it: the value at this moment, which
@@ -97,7 +97,7 @@ local M = {}
 -- list: selection and keyboard handling; without it nothing can be selected. keys: shortcuts beyond those of every list. menu(): actions for the selection.
 --: Table = {
 --:   like = Optional(List(Cell)), discriminator = "table", key = String, style_rule = Optional(looks.Rule),
---:   states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source,
+--:   states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.ItemSource,
 --:   content_key = Optional(String), row = Function({ String, Boolean }, { List(Cell) }), can_drag = Optional(Boolean),
 --:   row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)),
 --:   menu = Optional(Function({}, { List(Item) })),
@@ -163,8 +163,8 @@ function M.is_spread(el, sheet)
 	--: is(el, Choose)
 	--: is(sheet, looks.Sheet)
 	--: returns(Boolean)
-	local own, all = el.style_rule, sheet.one_of
-	return own ~= nil and own.spread == true or all ~= nil and all.spread == true
+	local rule, all = el.style_rule, sheet.one_of
+	return rule ~= nil and rule.spread == true or all ~= nil and all.spread == true
 end
 
 return M

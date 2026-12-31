@@ -29,7 +29,7 @@ end
 local function text_of(is)
 	--: is(is, controls.ControlProperties)
 	--: returns(String)
-	return is.role .. "/" .. (is.name or "-") .. "/" .. (is.value or "-") .. "/" .. (is.active or "-") .. "/" .. (is.selected and "yes" or "no")
+	return is.role .. "/" .. (is.name or "-") .. "/" .. (is.value_text or "-") .. "/" .. (is.active_item_key or "-") .. "/" .. (is.is_selected and "yes" or "no")
 end
 
 local function sorted(keys)
@@ -59,15 +59,15 @@ function M.run(seed, count, line)
 	local gone = {}
 	--: is(gone, List(String))
 	local source = {
-		count = function() return #ids end,
-		key_at = function(i) return ids[i] end,
-		index_of = function(id)
+		count_items = function() return #ids end,
+		find_key_at = function(i) return ids[i] end,
+		find_index_of = function(id)
 			for i, other in ipairs(ids) do if other == id then return i, true end end
 			return 1, false
 		end,
-		name = function(id) return name_of[id] or "" end,
+		get_name = function(id) return name_of[id] or "" end,
 	}
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	local now = 0
 	local said, asks = "-", asking.new()
 	local choice, asked = choices.new(nil), asks:create_queries_for_source(source)
@@ -100,17 +100,17 @@ function M.run(seed, count, line)
 		--: is(by, Optional(Number))
 		if roll(2) == 1 then text = TEXTS[roll(#TEXTS)] else key = KEYS[roll(#KEYS)] end
 		if key == "down" then by = 1 elseif key == "up" then by = -1 elseif roll(12) == 1 then by = roll(9) - 5 end
-		local e = { item_delta = by, key = key, text = text, shift = roll(4) == 1, ctrl = roll(5) == 1, alt = roll(12) == 1, super = false,
-			is_repeat = roll(8) == 1, time = now }
+		local e = { item_delta = by, key_name = key, text = text, is_shift_pressed = roll(4) == 1, is_ctrl_pressed = roll(5) == 1, is_alt_pressed = roll(12) == 1, is_super_pressed = false,
+			is_repeat = roll(8) == 1, time_ms = now }
 		--: is(e, controls.Key)
 		local one = ids[roll(20)] or "nothing"
 		if what <= 4 then
 			local is = list:is()
-			taken = is.key and is.key(e) and "taken" or "left"
+			taken = is.on_key and is.on_key(e) and "taken" or "left"
 		elseif what == 5 then
 			local press = list:option(one).press
 			if press then
-				press({ x = 1, y = 1, w = 9, h = 9, count = roll(2), shift = roll(3) == 1, ctrl = roll(3) == 1, device = "mouse" })
+				press({ x = 1, y = 1, element_width = 9, element_height = 9, press_count = roll(2), is_shift_pressed = roll(3) == 1, is_ctrl_pressed = roll(3) == 1, device = "mouse" })
 			end
 		elseif what == 6 and #ids > 1 then
 			local at = roll(#ids)
@@ -121,11 +121,11 @@ function M.run(seed, count, line)
 			if back then table.insert(ids, roll(#ids + 1), back) end
 		elseif what <= 9 then
 			local is = select:opened() and select:list() or select:is()
-			taken = is.key and is.key(e) and "taken" or "left"
+			taken = is.on_key and is.on_key(e) and "taken" or "left"
 		elseif what == 10 then
 			local press = select:option(one).press
 			if press and select:opened() then
-				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = "mouse" })
+				press({ x = 1, y = 1, element_width = 9, element_height = 9, press_count = 1, is_shift_pressed = false, is_ctrl_pressed = false, device = "mouse" })
 			end
 		elseif what >= 13 and menu:opened() then
 			-- The innermost that is open, or the one around it.
@@ -133,16 +133,16 @@ function M.run(seed, count, line)
 			while sub and roll(3) > 1 and at:get_submenu(sub):opened() do at = at:get_submenu(sub) end
 			local item = items[roll(#items)]
 			local is = item and at:item(item)
-			local entered, left, press = is and is.entered, is and is.on_pointer_leave, is and is.press
+			local entered, left, press = is and is.on_pointer_enter, is and is.on_pointer_leave, is and is.press
 			if what <= 14 and entered then
-				entered({ x = roll(100), y = roll(100), in_x = 0, in_y = 0, open_overlay_boxes = { { x = 100, y = roll(100), w = 50, h = roll(90) }, { x = -50, y = 0, w = 50 - roll(9), h = 60 } }, was_over_element = roll(2) == 1 })
+				entered({ x = roll(100), y = roll(100), element_x = 0, element_y = 0, open_overlay_boxes = { { x = 100, y = roll(100), width = 50, height = roll(90) }, { x = -50, y = 0, width = 50 - roll(9), height = 60 } }, was_over_element = roll(2) == 1 })
 			elseif what == 15 and left then left()
 			elseif press then
-				press({ x = 1, y = 1, w = 9, h = 9, count = 1, shift = false, ctrl = false, device = ({ "mouse", "touch", "reader" })[roll(3)] or "pen" })
+				press({ x = 1, y = 1, element_width = 9, element_height = 9, press_count = 1, is_shift_pressed = false, is_ctrl_pressed = false, device = ({ "mouse", "touch", "reader" })[roll(3)] or "pen" })
 			end
 		else
 			local is = menu:is()
-			if menu:opened() then taken = is.key and is.key(e) and "taken" or "left"
+			if menu:opened() then taken = is.on_key and is.on_key(e) and "taken" or "left"
 			else menu:show_menu(roll(2) == 1) end
 		end
 		asks:process_queries()

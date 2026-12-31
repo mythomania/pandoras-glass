@@ -235,7 +235,7 @@ end
 local function draw(self, list, active, seen, scale)
 	--: is(self, Drawing); is(list, display.DisplayList); is(active, Optional(graphs.Node)); is(seen, controls.Box); is(scale, Number)
 	--: returns()
-	local x0, y0, x1, y1 = seen.x / scale, seen.y / scale, (seen.x + seen.w) / scale, (seen.y + seen.h) / scale
+	local x0, y0, x1, y1 = seen.x / scale, seen.y / scale, (seen.x + seen.width) / scale, (seen.y + seen.height) / scale
 	local inner = display.new()
 	for _, group in ipairs(self.graph.groups) do
 		if group.x < x1 and group.x + group.w > x0 and group.y < y1 and group.y + group.h > y0 then draw_group(self, inner, group, group.size * scale >= LEAST_LETTERS) end

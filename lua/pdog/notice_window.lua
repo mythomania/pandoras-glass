@@ -11,7 +11,7 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
+--: Options = { seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.UserPreferences, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
 
 -- The assumed maximum average width of a letter, the padding, and the height with one line and of each further line, in logical pixels.
 local LETTER, AROUND, MOST_WIDE, HIGH, LINE = 10, 64, 720, 72, 26
@@ -49,7 +49,7 @@ function M.open(o, text, clicked)
 		create_extension = function()
 			return { event = function(e)
 				if e.discriminator ~= "key" then return false end
-				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms })
+				local name = bindings.of_key({ key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms })
 				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
 			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
 		end, on_closed = function() is_over = true end })

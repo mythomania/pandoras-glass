@@ -135,9 +135,9 @@ function M.new(o)
 				local person = around.person
 				terminal = own
 				part = parts.new(own, { style = function(weight)
-					local lettered = person.lettered
-					return lettered and lettered(LETTERS, "fixed") or person.style(LETTERS, weight)
-				end, colors = drawing.colors(person.dark == true), ui_state = around.kept, picture = nil, on_event = function(what)
+					local lettered = person.find_text_style_in_font
+					return lettered and lettered(LETTERS, "fixed") or person.get_text_style(LETTERS, weight)
+				end, colors = drawing.colors(person.prefers_dark_colors == true), ui_state = around.kept, picture = nil, on_event = function(what)
 					if what.discriminator == "ended" and terminal == own then
 						ending = what.exit_result
 						changed()

@@ -28,11 +28,11 @@ local function begin(self)
 	self.unfollow = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
 end
 
-function M.new(one, other, how, colors, told)
-	--: is(one, fields.Field); is(other, fields.Field); is(how, difference.DifferenceOptions); is(colors, Colors)
-	--: is(told, Function({}, {}))
+function M.new(field, other_field, how, colors, callback)
+	--: is(field, fields.Field); is(other_field, fields.Field); is(how, difference.DifferenceOptions); is(colors, Colors)
+	--: is(callback, Function({}, {}))
 	--: returns(Compared)
-	local self = setmetatable({ field = one, base = other, how = how, colors = colors, told = told, unfollow = function() end }, Compared)
+	local self = setmetatable({ field = field, base = other_field, how = how, colors = colors, told = callback, unfollow = function() end }, Compared)
 	begin(self)
 	return self
 end

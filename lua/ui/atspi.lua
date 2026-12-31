@@ -121,7 +121,7 @@ end
 local function role_of(is)
 	--: is(is, controls.ControlProperties)
 	--: returns(Role)
-	if is.edit and is.edit.edited_text.password then return ROLES.password or UNKNOWN end
+	if is.text_field and is.text_field.edited_text.password then return ROLES.password or UNKNOWN end
 	return ROLES[is.role] or UNKNOWN
 end
 
@@ -157,23 +157,23 @@ local function states_of(object)
 	local about, states = object.about, { [VISIBLE] = true }
 	--: is(states, States)
 	local is = about.is
-	if not is.disabled then states[ENABLED], states[SENSITIVE] = true, true end
+	if not is.is_disabled then states[ENABLED], states[SENSITIVE] = true, true end
 	if about.box then states[SHOWING] = true end
-	if is.focusable or is_item(is) then states[FOCUSABLE] = true end
+	if is.is_focusable or is_item(is) then states[FOCUSABLE] = true end
 	if about.focused then states[FOCUSED] = true end
 	if is_item(is) then states[SELECTABLE] = true end
-	if is.selected then states[SELECTED] = true end
-	if is.checked then states[CHECKABLE] = true end
-	if is.checked == "true" then states[CHECKED] = true elseif is.checked == "mixed" then states[INDETERMINATE] = true end
-	if is.expanded ~= nil then states[EXPANDABLE], states[is.expanded and EXPANDED or COLLAPSED] = true, true end
-	if is.popup then states[HAS_POPUP] = true end
-	if is.modal then states[MODAL] = true end
-	if is.edit then
-		states[is.edit.edited_text.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[is.edit.edited_text.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
+	if is.is_selected then states[SELECTED] = true end
+	if is.checked_state then states[CHECKABLE] = true end
+	if is.checked_state == "true" then states[CHECKED] = true elseif is.checked_state == "mixed" then states[INDETERMINATE] = true end
+	if is.is_expanded ~= nil then states[EXPANDABLE], states[is.is_expanded and EXPANDED or COLLAPSED] = true, true end
+	if is.popup_role then states[HAS_POPUP] = true end
+	if is.is_modal then states[MODAL] = true end
+	if is.text_field then
+		states[is.text_field.edited_text.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[is.text_field.edited_text.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
 	end
 	if about.many then states[MANAGES] = true end
-	if is.choice and is.choice.many then states[MULTISELECTABLE] = true end
-	if is.role == "scrollbar" then states[is.across and HORIZONTAL or VERTICAL] = true end
+	if is.item_selection and is.item_selection.is_multiple then states[MULTISELECTABLE] = true end
+	if is.role == "scrollbar" then states[is.is_horizontal and HORIZONTAL or VERTICAL] = true end
 	if object.id == "" and object.window.ui.hub.active then states[ACTIVE] = true end
 	return states
 end
@@ -186,7 +186,7 @@ end
 local function shown_of(object)
 	--: is(object, Object)
 	--: returns(Optional(Shown))
-	local field = object.about.is.edit
+	local field = object.about.is.text_field
 	if not field then return nil end
 	local ed = typing.get_editor(field)
 	local content = ed.edited_text.content
@@ -372,12 +372,12 @@ local function interfaces_of(object)
 	--: returns(List(String))
 	local is, list = object.about.is, { SPI .. "Accessible", SPI .. "Component" }
 	if is.press then list[#list + 1] = SPI .. "Action" end
-	if is.edit then
+	if is.text_field then
 		list[#list + 1] = SPI .. "Text"
-		if is.edit.edited_text.can_change then list[#list + 1] = SPI .. "EditableText" end
+		if is.text_field.edited_text.can_change then list[#list + 1] = SPI .. "EditableText" end
 	end
-	if is.bar or VALUED[is.role] then list[#list + 1] = SPI .. "Value" end
-	if is.choice then list[#list + 1] = SPI .. "Selection" end
+	if is.wheel_scroll_bar or VALUED[is.role] then list[#list + 1] = SPI .. "Value" end
+	if is.item_selection then list[#list + 1] = SPI .. "Selection" end
 	if is_table(is) then list[#list + 1] = SPI .. "Table" end
 	if is_cell(is) then list[#list + 1] = SPI .. "TableCell" end
 	return list
@@ -390,7 +390,7 @@ local function know(object)
 	local window, id = object.window, object.id
 	local known = window.known[id]
 	if known or id ~= "" and not window.ui.hub.by_path[id] then return known end
-	known = { name = name_of(object), value = VALUED[object.about.is.role] and object.about.is.value or nil, states = states_of(object), children = nil, count = 0 }
+	known = { name = name_of(object), value = VALUED[object.about.is.role] and object.about.is.value_text or nil, states = states_of(object), children = nil, count = 0 }
 	--: is(known, Known)
 	window.known[id] = known
 	return known
@@ -424,13 +424,13 @@ local ACCESSIBLE = {
 		local attributes = { toolkit = "pdog" }
 		--: is(attributes, Map(String, String))
 		if o.about.is.role == "combobox" then
-			attributes.valuetext = o.about.is.value or ""
+			attributes.valuetext = o.about.is.value_text or ""
 		elseif is_item(o.about.is) then
 			local above, index = o.window.meaning:parent(o.id)
 			local about = above and o.window.meaning:about(above)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.count or 0)
-			local level = o.about.is.level
-			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.level), tostring(level.index), tostring(level.count) end
+			local level = o.about.is.tree_position
+			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.depth), tostring(level.sibling_index), tostring(level.sibling_count) end
 		-- Without this, Orca reads every item of a list to count them.
 		elseif o.about.many then attributes.setsize = tostring(o.about.count) end
 		return answered("a{ss}", { pairs_of(attributes) })
@@ -474,7 +474,7 @@ local function extents(o, kind)
 	--: returns(List(Number))
 	local box, x, y = o.about.box, origin(o, kind)
 	if not box then return { 0, 0, 0, 0 } end
-	return { box.x - x, box.y - y, box.w, box.h }
+	return { box.x - x, box.y - y, box.width, box.height }
 end
 
 local COMPONENT = {
@@ -619,13 +619,13 @@ local EDITABLE_TEXT = {
 local function chosen_in(o)
 	--: is(o, Object)
 	--: returns(List(String))
-	local window, choice = o.window, o.about.is.choice
+	local window, choice = o.window, o.about.is.item_selection
 	if not choice then return {} end
 	local known = window.chosen
 	if known and known.id == o.id and not known.reader.is_invalidated then return known.keys end
 	if known then changes.forget(known.reader) end
 	local reader = changes.reader(function() end)
-	local keys = changes.track_reads(reader, function() return choice.keys() end) or {}
+	local keys = changes.track_reads(reader, function() return choice.list_selected_keys() end) or {}
 	window.chosen = { id = o.id, keys = keys, reader = reader, told = false }
 	return keys
 end
@@ -636,15 +636,15 @@ local function choose_child(o, at, on)
 	--: is(at, Number)
 	--: is(on, Boolean)
 	--: returns(Answered)
-	local choice, id = o.about.is.choice, o.window.meaning:child(o.id, at + 1)
+	local choice, id = o.about.is.item_selection, o.window.meaning:child(o.id, at + 1)
 	if not choice or not id then return flag(false) end
 	local key, keys = tree.key_from_path_component(id:match("[^/]*$") or ""), {}
 	--: is(keys, List(String))
-	for _, one in ipairs((choice.many or not on) and choice.keys() or {}) do
+	for _, one in ipairs((choice.is_multiple or not on) and choice.list_selected_keys() or {}) do
 		if one ~= key then keys[#keys + 1] = one end
 	end
 	if on then keys[#keys + 1] = key end
-	choice.choose(keys)
+	choice.set_selected_keys(keys)
 	return flag(true)
 end
 
@@ -670,22 +670,22 @@ local SELECTION = {
 	IsChildSelected = function(_, o, args)
 		local id = o.window.meaning:child(o.id, number_at(args, 1) + 1)
 		local about = id and o.window.meaning:about(id)
-		return flag(about ~= nil and about.is.selected == true)
+		return flag(about ~= nil and about.is.is_selected == true)
 	end,
 	SelectAll = function(_, o)
-		local choice, keys = o.about.is.choice, {}
+		local choice, keys = o.about.is.item_selection, {}
 		--: is(keys, List(String))
-		if not choice or not choice.many then return flag(false) end
+		if not choice or not choice.is_multiple then return flag(false) end
 		for i = 1, o.about.count do
 			local id = o.window.meaning:child(o.id, i)
 			if id then keys[#keys + 1] = tree.key_from_path_component(id:match("[^/]*$") or "") end
 		end
-		choice.choose(keys)
+		choice.set_selected_keys(keys)
 		return flag(true)
 	end,
 	ClearSelection = function(_, o)
-		local choice = o.about.is.choice
-		if choice then choice.choose({}) end
+		local choice = o.about.is.item_selection
+		if choice then choice.set_selected_keys({}) end
 		return flag(choice ~= nil)
 	end,
 }
@@ -713,7 +713,7 @@ end
 local function columns_of(o)
 	--: is(o, Object)
 	--: returns(Number)
-	local columns = o.about.is.columns
+	local columns = o.about.is.column_names
 	if columns and #columns > 0 then return #columns end
 	local node = o.window.ui.hub.by_path[o.id]
 	local row = node and node.nodes[1]
@@ -727,7 +727,7 @@ local function cell_at(o, row, column)
 	--: is(column, Number)
 	--: returns(Optional(String))
 	-- Cells that the table draws itself are its direct children.
-	if o.about.is.cells then
+	if o.about.is.table_cells then
 		local count = columns_of(o)
 		if row < 0 or column < 0 or column >= count then return nil end
 		return (o.window.meaning:child(o.id, row * count + column + 1))
@@ -744,8 +744,8 @@ local function place_in_table(o)
 	local row = meaning:parent(o.id)
 	if not row then return nil, -1, -1 end
 	local own, place = o.window.meaning:about(row)
-	if own and own.is.cells then
-		local count = #(own.is.columns or {})
+	if own and own.is.table_cells then
+		local count = #(own.is.column_names or {})
 		local _, place = meaning:parent(o.id)
 		return row, floor((place - 1) / max(1, count)), (place - 1) % max(1, count)
 	end
@@ -775,7 +775,7 @@ local function header_of(o, id, column)
 	--: is(column, Number)
 	--: returns(Optional(String))
 	local about = id and o.window.meaning:about(id)
-	local columns = about and about.is.columns
+	local columns = about and about.is.column_names
 	return id and columns and columns[column + 1] and path_of(o.window, id .. "#" .. ("%d"):format(column + 1)) or nil
 end
 
@@ -807,7 +807,7 @@ local TABLE = {
 		return numbers("i", { n > 0 and number_at(args, 1) % n or -1 })
 	end,
 	GetColumnDescription = function(_, o, args)
-		local columns = o.about.is.columns
+		local columns = o.about.is.column_names
 		return text(columns and columns[number_at(args, 1) + 1] or "")
 	end,
 	GetRowDescription = none, GetRowExtentAt = one, GetColumnExtentAt = one,
@@ -845,8 +845,8 @@ local CELL = {
 local function bar_value(is)
 	--: is(is, controls.ControlProperties)
 	--: returns(Number)
-	local bar = is.bar
-	if not bar then return tonumber(is.value or "") or 0 end
+	local bar = is.wheel_scroll_bar
+	if not bar then return tonumber(is.value_text or "") or 0 end
 	local free = 1 - (bar.visible_end - bar.visible_start)
 	return free > 0 and bar.visible_start / free or 0
 end
@@ -881,14 +881,14 @@ local function property(self, o, interface, name)
 		elseif name == "CaretOffset" then return { "i", v.number(point_of(shown, shown.on.caret)) } end
 	elseif interface == "Action" and name == "NActions" then
 		return { "i", v.number(is.press and 1 or 0) }
-	elseif interface == "Selection" and is.choice then
+	elseif interface == "Selection" and is.item_selection then
 		if name == "NSelectedChildren" then return { "i", v.number(#chosen_in(o)) } end
 	elseif interface == "Table" and is_table(is) then
 		if name == "NRows" then
-			local cells = is.cells
+			local cells = is.table_cells
 			return { "i", v.number(cells and (cells.count_rows() or -1) or o.about.count) }
 		elseif name == "NColumns" then return { "i", v.number(columns_of(o)) }
-		elseif name == "NSelectedRows" then return { "i", v.number(is.choice and #chosen_in(o) or 0) }
+		elseif name == "NSelectedRows" then return { "i", v.number(is.item_selection and #chosen_in(o) or 0) }
 		elseif name == "NSelectedColumns" then return { "i", v.number(0) }
 		elseif name == "Caption" or name == "Summary" then return { "(so)", reference(self, nil) } end
 	elseif interface == "TableCell" and is_cell(is) then
@@ -896,7 +896,7 @@ local function property(self, o, interface, name)
 		if name == "Position" then return { "(ii)", v.items({ v.number(row), v.number(column) }) }
 		elseif name == "RowSpan" or name == "ColumnSpan" then return { "i", v.number(1) }
 		elseif name == "Table" then return { "(so)", reference(self, above and path_of(o.window, above)) } end
-	elseif interface == "Value" and (is.bar or VALUED[is.role]) then
+	elseif interface == "Value" and (is.wheel_scroll_bar or VALUED[is.role]) then
 		if name == "MinimumValue" or name == "MinimumIncrement" then return { "d", v.number(0) }
 		elseif name == "MaximumValue" then return { "d", v.number(1) }
 		elseif name == "CurrentValue" then return { "d", v.number(bar_value(is)) }
@@ -970,11 +970,11 @@ local function root_method(self, member, args)
 	return nil
 end
 
-local function error_answer(name, why)
+local function error_answer(name, error_message)
 	--: is(name, String)
-	--: is(why, String)
+	--: is(error_message, String)
 	--: returns(dbus.MethodReply)
-	return { signature = "s", body = { v.text(why) }, error = "org.freedesktop.DBus.Error." .. name }
+	return { signature = "s", body = { v.text(error_message) }, error = "org.freedesktop.DBus.Error." .. name }
 end
 
 local function method(self, o, interface, member, args)
@@ -986,7 +986,7 @@ local function method(self, o, interface, member, args)
 	--: returns(Optional(Answered))
 	local plain = interface == "Accessible" and ACCESSIBLE[member] or interface == "Component" and COMPONENT[member]
 		or interface == "Action" and o.about.is.press and ACTION[member]
-		or interface == "Selection" and o.about.is.choice and SELECTION[member]
+		or interface == "Selection" and o.about.is.item_selection and SELECTION[member]
 		or interface == "Table" and is_table(o.about.is) and TABLE[member]
 		or interface == "TableCell" and is_cell(o.about.is) and CELL[member] or nil
 	if plain then return plain(self, o, args) end
@@ -1032,7 +1032,7 @@ local function serve(self, call)
 			answered = variants(NAMES[interface:gsub("^org%.a11y%.atspi%.", "")] or {}, function(one) return get(interface, one) end)
 		elseif member == "Set" then
 			local value = v.as_number(v.as_variant(args[3]))
-			local bar = o and o.about.is.bar
+			local bar = o and o.about.is.wheel_scroll_bar
 			if is_root and name == "Id" and value then
 				self.number = value
 				answered = { "", {} }
@@ -1099,7 +1099,7 @@ local function tell(self, window, id, known)
 		known.name = name
 		object_event(self, window, id, "PropertyChange", "accessible-name", 0, v.variant("s", v.text(name)))
 	end
-	local value = VALUED[about.is.role] and about.is.value or nil
+	local value = VALUED[about.is.role] and about.is.value_text or nil
 	if value ~= known.value then
 		known.value = value
 		object_event(self, window, id, "PropertyChange", "accessible-value", 0, v.variant("d", v.number(tonumber(value or "") or 0)))
@@ -1180,8 +1180,8 @@ local function announce(self, window)
 	local said = {}
 	--: is(said, Map(String, String))
 	for path, node in pairs(window.ui.hub.by_path) do
-		local is = node.el.is
-		local soon, words = is and (SOON[is.role] or is.says and 1), is and (is.says or is.name) or ""
+		local is = node.el.control
+		local soon, words = is and (SOON[is.role] or is.announcement and 1), is and (is.announcement or is.name) or ""
 		if soon then
 			said[path] = words
 			if words ~= "" and words ~= window.said[path] then object_event(self, window, path, "Announcement", "", soon, v.variant("s", v.text(words))) end
@@ -1250,8 +1250,8 @@ function M.new(conn, name)
 		if list then self.listeners = self.listeners + #list end
 	end)
 	conn:call(REGISTRY, ROOT, SPI .. "Socket", "Embed", "(so)", { reference(self, ROOT) }, function(reply)
-		local got = v.as_items(reply.body[1])
-		if reply.ok and got then self.desktop = v.items(got) end
+		local values = v.as_items(reply.body[1])
+		if reply.ok and values then self.desktop = v.items(values) end
 	end)
 	return self
 end

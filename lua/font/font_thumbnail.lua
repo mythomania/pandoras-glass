@@ -39,10 +39,10 @@ local function new(placed, bounds, face, o)
 			end
 		end
 	end
-	--: is(draw, elements.Draw)
+	--: is(draw, elements.DrawFunction)
 	local function make()
 		--: returns(elements.Element)
-		return { discriminator = "drawing", key = "letters", w = 0, h = o.height_px, draw = draw, args = { o.get_theme().document.ink } }
+		return { discriminator = "drawing", key = "letters", width = 0, height = o.height_px, draw = draw, draw_arguments = { o.get_theme().document.ink } }
 	end
 	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Letters)
 end

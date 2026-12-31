@@ -41,14 +41,14 @@ local styles = {}
 --: is(styles, Map(Number, layouts.TextStyle))
 local function person(rtl)
 	--: is(rtl, Boolean)
-	--: returns(elements.Person)
-	return { rtl = rtl, style = function(size)
+	--: returns(elements.UserPreferences)
+	return { is_right_to_left = rtl, get_text_style = function(size)
 		local style = styles[size] or support.style(size)
 		styles[size] = style
 		return style
 	end }
 end
-local body = person(false).style(16)
+local body = person(false).get_text_style(16)
 
 --: Root = Function({ String }, { elements.Element })
 local function start(root, kept, w, h, rtl)
@@ -69,22 +69,22 @@ local function words(text)
 end
 
 local function box(list, w, h, _, status)
-	list:fill(0, 0, w, h, status.pressed and 0xff0000ff or status.focused and 0xff00ff00 or status.hovered and 0xffff0000 or 0xffcccccc)
+	list:fill(0, 0, w, h, status.is_pressed and 0xff0000ff or status.is_focused and 0xff00ff00 or status.is_hovered and 0xffff0000 or 0xffcccccc)
 end
---: is(box, elements.Draw)
+--: is(box, elements.DrawFunction)
 
 local COLUMN = arrange.column(4)
 local function column(children)
 	--: is(children, List(elements.Element))
 	--: returns(elements.Element)
-	return { discriminator = "group", arrange = COLUMN, children = children }
+	return { discriminator = "group", layout_manager = COLUMN, children = children }
 end
 
 local function control(key, is)
 	--: is(key, String)
 	--: is(is, controls.ControlProperties)
 	--: returns(elements.Element)
-	return { discriminator = "drawing", key = key, draw = box, args = {}, w = 80, h = 20, is = is }
+	return { discriminator = "drawing", key = key, draw = box, draw_arguments = {}, width = 80, height = 20, control = is }
 end
 
 local function field_element(key, field, done)
@@ -93,8 +93,8 @@ local function field_element(key, field, done)
 	--: is(done, Optional(Function({ String }, {})))
 	--: returns(elements.Element)
 	return { discriminator = "text", key = key, text = field.edited_text:text(), style = body, color = INK, editor = typing.wear(field, body),
-		stamp = field:get_edit_revision(), selection = 0xff8888ff, caret = 0xffff0000,
-		is = typing.edit({ name = key, field = field, on_editing_ended = done }) }
+		editor_revision = field:get_edit_revision(), selection_color = 0xff8888ff, caret_color = 0xffff0000,
+		control = typing.edit({ name = key, field = field, on_editing_ended = done }) }
 end
 
 local function zero()
@@ -112,22 +112,22 @@ local function boxes(count, kept, place)
 	local heights, noted = {}, changes.new()
 	--: is(heights, Map(String, Number))
 	local source = {
-		count = function() return count end,
-		key_at = function(i) return "b" .. i end,
-		index_of = function(key) return tonumber(key:sub(2)) or 1, true end,
-		name = function(key) return key end,
+		count_items = function() return count end,
+		find_key_at = function(i) return "b" .. i end,
+		find_index_of = function(key) return tonumber(key:sub(2)) or 1, true end,
+		get_name = function(key) return key end,
 	}
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
 		noted:read(key)
 		if heights[key] == -1 then error("broken", 0) end
-		return { discriminator = "drawing", draw = box, args = {}, w = 0, h = heights[key] or 40 }
+		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = heights[key] or 40 }
 	end
-	local view = { discriminator = "view", key = "v", source = source, item = item, fill = arrange.lines,
+	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines,
 		scroll_position = place and kept:get_scroll_position(place) }
-	--: is(view, elements.View)
+	--: is(view, elements.ViewElement)
 	local made = { root = function() return view end, set = function(key, height)
 		heights[key] = height
 		noted:record_change(key)
@@ -153,11 +153,11 @@ function T.a_button_by_mouse_and_keyboard()
 	local noted = changes.new()
 	local t = start(function()
 		noted:read("off")
-		return column({ control("b", behaviors.button({ name = "Go", disabled = off, press = function() pressed = pressed + 1 end })) })
+		return column({ control("b", behaviors.create_button_control({ name = "Go", is_disabled = off, press = function() pressed = pressed + 1 end })) })
 	end)
 	t:press("button", "Go") eq(pressed, 1, "mouse")
 	eq(t.ui.hub.focus, "/b") t:key("space") t:key("enter") eq(pressed, 3, "keys")
-	t.input:key({ key = "enter", shift = false, ctrl = false, alt = false, super = false, is_repeat = true, time = 0 })
+	t.input:key({ key_name = "enter", is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = true, time_ms = 0 })
 	eq(pressed, 3, "a held key")
 	t.input:down(10, 10, "left", { device = "mouse", shift = false, ctrl = false, time = t.clock.now })
 	eq(t.ui.hub.pressed, "/b")
@@ -173,8 +173,8 @@ function T.a_text_drawn_larger_covers_a_button()
 	local pressed, larger, noted = 0, 1.5, changes.new()
 	local t = start(function()
 		noted:read("larger")
-		return column({ control("b", behaviors.button({ name = "Go", press = function() pressed = pressed + 1 end })),
-			{ discriminator = "group", key = "over", arrange = COLUMN, as = { scaled = larger }, children = { words("Some words") } } })
+		return column({ control("b", behaviors.create_button_control({ name = "Go", press = function() pressed = pressed + 1 end })),
+			{ discriminator = "group", key = "over", layout_manager = COLUMN, effects = { scale = larger }, children = { words("Some words") } } })
 	end)
 	local function press()
 		--: returns()
@@ -197,10 +197,10 @@ function T.tab_goes_through_what_can_be_used()
 	end
 	local t = start(function()
 		return column({
-			control("a", behaviors.button({ name = "a", press = none })),
-			control("off", behaviors.button({ name = "off", press = none, disabled = true })),
+			control("a", behaviors.create_button_control({ name = "a", press = none })),
+			control("off", behaviors.create_button_control({ name = "off", press = none, is_disabled = true })),
 			field_element("f", field),
-			control("c", behaviors.checkbox({ name = "c", checked = "true", set = none })),
+			control("c", behaviors.create_checkbox_control({ name = "c", checked_state = "true", set_checked = none })),
 		})
 	end, kept)
 	local seen = {}
@@ -225,7 +225,7 @@ function T.tab_goes_on_from_what_was_disabled()
 		local all = {}
 		--: is(all, List(elements.Element))
 		for i, name in ipairs({ "a", "b", "c" }) do
-			all[i] = control(name, behaviors.button({ name = name, disabled = off and name == "b", press = function()
+			all[i] = control(name, behaviors.create_button_control({ name = name, is_disabled = off and name == "b", press = function()
 				off = true
 				noted:record_change("off")
 			end }))
@@ -317,8 +317,8 @@ function T.a_password_is_kept_from_everybody()
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:key("tab") t:type("secret") t:key("a", "ctrl") t:key("c", "ctrl")
 	eq(field.edited_text:text(), "secret") eq(t.copied.clipboard, "")
-	local is = t:need("textbox", "f").el.is
-	eq(is and is.value, "")
+	local is = t:need("textbox", "f").el.control
+	eq(is and is.value_text, "")
 	eq(kept:create_saved_state().text_fields.f, nil)
 end
 
@@ -330,7 +330,7 @@ function T.a_text_of_code()
 	field:write_as({ line = "--", block_comment_markers = nil, indent = nil })
 	local t = start(function()
 		local el = field_element("f", field)
-		if el.discriminator == "text" then el.numbers = INK else error("a field is a text", 0) end
+		if el.discriminator == "text" then el.line_number_color = INK else error("a field is a text", 0) end
 		return column({ el, field_element("g", kept:get_text_field("g", { now_ms = zero })) })
 	end, kept)
 	t:key("tab")
@@ -540,9 +540,9 @@ function T.copying_from_the_base()
 	local parts = typing.get_editor(field).virtualized_layout
 	local high = parts and parts.line_height or 0
 	t:drag(node.sx + 15, node.sy + high * 1.5, node.sx + 400, node.sy + high * 1.5)
-	local is = node.el.is
-	eq(is and is.copy and is.copy(false), "old")
-	eq(is and is.copy and is.copy(true), "old") eq(field.edited_text:text(), "one\nnew\nthree\n")
+	local is = node.el.control
+	eq(is and is.get_copied_text and is.get_copied_text(false), "old")
+	eq(is and is.get_copied_text and is.get_copied_text(true), "old") eq(field.edited_text:text(), "one\nnew\nthree\n")
 end
 
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
@@ -550,16 +550,16 @@ function T.a_text_of_several_lines()
 	--: returns()
 	local kept = keeping.new(nil)
 	local field = kept:get_text_field("f", { text = ("a line\n"):rep(5000), multiline = true, now_ms = zero })
-	local source = { count = function() return 1 end, key_at = function() return "text" end,
-		index_of = function() return 1, true end, name = function() return "" end }
-	--: is(source, controls.Source)
+	local source = { count_items = function() return 1 end, find_key_at = function() return "text" end,
+		find_index_of = function() return 1, true end, get_name = function() return "" end }
+	--: is(source, controls.ItemSource)
 	local bar = bars.new()
 	local function item()
 		--: returns(elements.Element)
 		return field_element("f", field)
 	end
-	local view = { discriminator = "view", key = "v", source = source, item = item, fill = arrange.single_item_layout, bar = bar }
-	--: is(view, elements.View)
+	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.single_item_layout, scroll_bar_state = bar }
+	--: is(view, elements.ViewElement)
 	local t = start(function() return view end, kept)
 	t:key("tab")
 	local node = t:need("textbox", "f")
@@ -589,24 +589,24 @@ function T.items_that_are_not_here_yet()
 	--: returns()
 	local here, noted, asked = 100, changes.new(), {}
 	--: is(asked, Map(Number, Boolean))
-	local source = { count = function() return 1000 end, key_at = function(i)
+	local source = { count_items = function() return 1000 end, find_key_at = function(i)
 		noted:read("")
 		if i <= here then return "k" .. i end
 		asked[i] = true
 		return nil
-	end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
-	--: is(source, controls.Source)
+	end, find_index_of = function(key) return tonumber(key:sub(2)) or 1, true end, get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
 	local function item()
 		--: returns(elements.Element)
-		return { discriminator = "drawing", draw = box, args = {}, w = 0, h = 40 }
+		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = 40 }
 	end
 	local function waiting(index)
 		--: is(index, String)
 		--: returns(elements.Element)
 		return words("item " .. index .. " is on its way")
 	end
-	local view = { discriminator = "view", key = "v", source = source, item = item, waiting = waiting, fill = arrange.lines }
-	--: is(view, elements.View)
+	local view = { discriminator = "view", key = "v", item_source = source, create_item_element = item, create_placeholder = waiting, scrolling_layout = arrange.lines }
+	--: is(view, elements.ViewElement)
 	local t = start(function() return view end)
 	eq(next(asked), nil)
 	t:wheel(100, 100, 39 * 100) t:wheel(100, 100, 95)
@@ -698,9 +698,9 @@ end
 function T.what_is_chosen_shared_or_not()
 	--: returns()
 	local kept = keeping.new(nil)
-	local source = { count = function() return 5 end, key_at = function(i) return "k" .. i end,
-		index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
-	--: is(source, controls.Source)
+	local source = { count_items = function() return 5 end, find_key_at = function(i) return "k" .. i end,
+		find_index_of = function(key) return tonumber(key:sub(2)) or 1, true end, get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
 	local function ui(in_kept, name)
 		--: is(in_kept, keeping.UiState)
 		--: is(name, String)
@@ -710,11 +710,11 @@ function T.what_is_chosen_shared_or_not()
 		local function row(key)
 			--: is(key, String)
 			--: returns(elements.Element)
-			return { discriminator = "drawing", key = "row", draw = box, args = { choice:is_key_selected(key) and 1 or 0 },
-				w = 0, h = 20, is = list:option(key) }
+			return { discriminator = "drawing", key = "row", draw = box, draw_arguments = { choice:is_key_selected(key) and 1 or 0 },
+				width = 0, height = 20, control = list:option(key) }
 		end
 		return start(function()
-			return { discriminator = "view", key = "v", source = source, item = row, fill = arrange.lines, is = list:is() }
+			return { discriminator = "view", key = "v", item_source = source, create_item_element = row, scrolling_layout = arrange.lines, control = list:is() }
 		end, kept:get_scoped_state(name)), choice
 	end
 	local one, choice = ui(kept, "one")
@@ -732,9 +732,9 @@ end
 -- What a view makes while it is measured must not make those around it forget that they are.
 function T.beside_a_view_as_high_as_its_items()
 	--: returns()
-	local source = { count = function() return 2 end, key_at = function(i) return ({ "a", "b" })[i] end, index_of = function(key) return key == "b" and 2 or 1, true end,
-		name = function(key) return key end }
-	--: is(source, controls.Source)
+	local source = { count_items = function() return 2 end, find_key_at = function(i) return ({ "a", "b" })[i] end, find_index_of = function(key) return key == "b" and 2 or 1, true end,
+		get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
 	local high, told = 20, changes.new()
 	local function item()
 		--: returns(elements.Element)
@@ -744,12 +744,12 @@ function T.beside_a_view_as_high_as_its_items()
 	local function grower()
 		--: returns(elements.Element)
 		told:read("high")
-		return { discriminator = "drawing", draw = box, args = {}, w = 0, h = high }
+		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = high }
 	end
 	local column = arrange.column(0)
 	local t = start(function()
-		return elements.create_single_element_view({ discriminator = "group", arrange = column, children = { elements.create_part("grower", grower, ""),
-			{ discriminator = "view", key = "v", source = source, item = item, fill = arrange.lines, bar = inner_bar, grows = true } } }, arrange.lines, bar, false)
+		return elements.create_single_element_view({ discriminator = "group", layout_manager = column, children = { elements.create_part("grower", grower, ""),
+			{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines, scroll_bar_state = inner_bar, should_fit_content = true } } }, arrange.lines, bar, false)
 	end)
 	local below = t.ui.hub.by_path["/all/all/v"] or error("no view", 0)
 	eq(below.y, 20)
@@ -766,7 +766,7 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 	local function above()
 		--: returns(elements.Element)
 		told:read("high")
-		return { discriminator = "drawing", draw = box, args = {}, w = 0, h = high }
+		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = high }
 	end
 	for _, most in ipairs({ 100, 1000 }) do
 		high = 20
@@ -774,15 +774,15 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		local function item()
 			--: returns(elements.Element)
 			told:read("item")
-			return { discriminator = "drawing", draw = box, args = {}, w = 0, h = most + more }
+			return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = most + more }
 		end
-		local source = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function(key) return key end }
-		--: is(source, controls.Source)
+		local source = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function() return 1, true end, get_name = function(key) return key end }
+		--: is(source, controls.ItemSource)
 		local column = arrange.column(0, { 0, 1 })
 		local t = start(function()
 			told:read("all")
-			return { discriminator = "group", arrange = column, children = { elements.create_part("above", above, ""),
-				{ discriminator = "view", key = "v", source = source, item = item, fill = arrange.lines, holds = sheet } } }
+			return { discriminator = "group", layout_manager = column, children = { elements.create_part("above", above, ""),
+				{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines, anchored_style_sheet = sheet } } }
 		end)
 		local function y_of()
 			--: returns(Number)
@@ -829,20 +829,20 @@ end
 function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 	--: returns()
 	local change, count, is_asked, bar, inner_bar = changes.new(), 0, false, bars.new(), bars.new()
-	local source = { count = function()
+	local source = { count_items = function()
 		change:read("")
 		if is_asked then
 			is_asked, count = false, 1
 			change:record_change("")
 		end
 		return count
-	end, key_at = function(i) return ("k%d"):format(i) end, index_of = function(key) return tonumber(key:sub(2)) or 1, true end, name = function(key) return key end }
-	--: is(source, controls.Source)
+	end, find_key_at = function(i) return ("k%d"):format(i) end, find_index_of = function(key) return tonumber(key:sub(2)) or 1, true end, get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
 	local function item()
 		--: returns(elements.Element)
-		return { discriminator = "drawing", w = 0, h = 20, draw = box, args = {} }
+		return { discriminator = "drawing", width = 0, height = 20, draw = box, draw_arguments = {} }
 	end
-	local inner = { discriminator = "view", key = "v", source = source, item = item, fill = arrange.lines, bar = inner_bar, grows = true }
+	local inner = { discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.lines, scroll_bar_state = inner_bar, should_fit_content = true }
 	--: is(inner, elements.Element)
 	local t = start(function() return elements.create_single_element_view(column({ column({ inner }) }), arrange.lines, bar, true) end)
 	local function high()
@@ -866,11 +866,11 @@ function T.what_is_held_down()
 	local function felt(key, text)
 		--: is(key, String); is(text, String)
 		--: returns(elements.Element)
-		return { discriminator = "group", key = key, felt = true, arrange = COLUMN, children = { words(text) } }
+		return { discriminator = "group", key = key, is_hover_tracked = true, layout_manager = COLUMN, children = { words(text) } }
 	end
 	local t = start(function()
-		return { discriminator = "group", key = "all", felt = true, arrange = COLUMN, children = { felt("title", "Title"),
-			{ discriminator = "group", key = "row", is = { role = "button", name = "Row", press = function() end }, arrange = COLUMN, children = { felt("first", "First"), felt("second", "Second") } } } }
+		return { discriminator = "group", key = "all", is_hover_tracked = true, layout_manager = COLUMN, children = { felt("title", "Title"),
+			{ discriminator = "group", key = "row", control = { role = "button", name = "Row", press = function() end }, layout_manager = COLUMN, children = { felt("first", "First"), felt("second", "Second") } } } }
 	end)
 	local state = t.ui.hub.state
 	local function so(want, what)

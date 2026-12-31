@@ -19,7 +19,7 @@ function M.new(list, scale, rtl, weighted, lettered, chosen)
 	--: is(rtl, Boolean)
 	--: is(weighted, Optional(Function({ Number }, { layouts.Fonts })))
 	--: is(lettered, Optional(Function({ String }, { Optional(layouts.Fonts) })))
-	--: returns(elements.Person)
+	--: returns(elements.UserPreferences)
 	-- Text is laid out again if it gets another style object.
 	local styles = {} --: is(styles, Map(layouts.Fonts, Map(Number, layouts.TextStyle)))
 	local function style_of(fonts, size)
@@ -31,13 +31,13 @@ function M.new(list, scale, rtl, weighted, lettered, chosen)
 		styles[fonts] = by
 		return style
 	end
-	return { rtl = rtl, em = 16 * scale, has_weights = weighted ~= nil, lettered = lettered and function(size, letters)
+	return { is_right_to_left = rtl, em_px = 16 * scale, has_font_weights = weighted ~= nil, find_text_style_in_font = lettered and function(size, letters)
 		--: is(size, Number)
 		--: is(letters, String)
 		local own = letters == "fixed" and chosen and chosen(letters) or nil
 		local fonts = own and own.fonts or lettered(letters)
 		return fonts and style_of(fonts, size * (own and own.size or 1))
-	end or nil, style = function(size, weight)
+	end or nil, get_text_style = function(size, weight)
 		local wanted, own = weight or 400, chosen and chosen(nil)
 		local fonts = own and own.fonts or list
 		if wanted ~= 400 then

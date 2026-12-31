@@ -63,7 +63,7 @@ local function press_of(e)
 	--: returns(controls.PressEvent)
 	local device = e.pointerType or "mouse"
 	if device == "" then device = e.detail == 0 and "reader" or "mouse" end
-	return { x = 0, y = 0, w = 0, h = 0, count = e.detail, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = device }
+	return { x = 0, y = 0, element_width = 0, element_height = 0, press_count = e.detail, is_shift_pressed = e.shiftKey, is_ctrl_pressed = e.ctrlKey or e.metaKey, device = device }
 end
 
 -- The active line, and how often it was asked to be in view.
@@ -72,7 +72,7 @@ local function asked_of(el)
 	--: returns(Optional(String), Number)
 	local list = el.list
 	local is = list and list:grid()
-	return is and is.active, is and is.scroll_request_id or 0
+	return is and is.active_item_key, is and is.scroll_request_id or 0
 end
 
 local function shows_of(page)
@@ -89,7 +89,7 @@ local function is_other_page(was, now)
 	if not was or was.style_sheet ~= now.style_sheet or was.main.discriminator ~= now.main.discriminator or was.main.key ~= now.main.key or shows_of(was) ~= shows_of(now) then return true end
 	local main = now.main
 	-- Nothing is there that could stay where it is.
-	if main.discriminator == "table" then return main.source.count() == 0 end
+	if main.discriminator == "table" then return main.source.count_items() == 0 end
 	return false
 end
 
@@ -234,7 +234,7 @@ function M.new(browser, native, o)
 		local is, why = changes.track_reads(own.reader, function() return list:grid() end)
 		--: is(is, Optional(controls.ControlProperties))
 		if not is then error(why or "", 0) end
-		local active, asked, node = is.active, is.scroll_request_id or 0, nil --: is(node, Optional(Element))
+		local active, asked, node = is.active_item_key, is.scroll_request_id or 0, nil --: is(node, Optional(Element))
 		local wants_view = asked ~= own.asked or active ~= own.active
 		if active and wants_view then node = own.rows:reveal(active, own.first) elseif active then node = own.rows:node(active) end
 		-- It's brought into view once it's here.
@@ -580,7 +580,7 @@ function M.new(browser, native, o)
 		local item = all_menus.item_at(node)
 		if item then heard[#heard + 1] = item end
 		for _, is in ipairs(heard) do
-			local tell = is.focused
+			local tell = is.on_focus_change
 			if tell then tell(true, is_by_key) end
 		end
 		settle()
@@ -652,15 +652,15 @@ function M.new(browser, native, o)
 		--: returns(Optional(Number))
 		local own, list = tables[id], el.list
 		if not own or not list or not MOVES[name] then return nil end
-		local active, index = list:grid().active, 0
-		if active then index = el.source.index_of(active) or 0 end
-		return steps(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.source.count())
+		local active, index = list:grid().active_item_key, 0
+		if active then index = el.source.find_index_of(active) or 0 end
+		return steps(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.source.count_items())
 	end
 	-- Whether it was taken here; and if not, whether nothing around it is asked any more, either.
 	local function press_on(node, thing, before, key)
 		--: is(node, Element); is(thing, things.PageElement); is(before, String); is(key, controls.Key)
 		--: returns(Boolean, Boolean)
-		local name = key.key or ""
+		local name = key.key_name or ""
 		if thing.discriminator == "field" then
 			local tell, field = thing.on_editing_ended, thing.field
 			if tell and (name == "escape" or name == "enter" and not field:has_lines() and not key.is_repeat) then
@@ -671,18 +671,18 @@ function M.new(browser, native, o)
 		elseif thing.discriminator == "table" then
 			local list, by = thing.list, steps_of(node.id, thing, name)
 			local is = list and list:grid()
-			local hear = is and is.key
+			local hear = is and is.on_key
 			if not is or not hear then return false, false end
 			-- A key that types and that an action is bound to is the action's, as in a window: Space plays the chosen audio file instead of choosing it again. Not in a table of cells, which keeps its keys, nor in a dialog.
 			local keeps, bound = is.should_capture_key, o.bound
-			if bound and key.text and not key.ctrl and not key.alt and not key.super and not (keeps and keeps(key)) and not node.closest("dialog") and bound(key) then return true, true end
+			if bound and key.text and not key.is_ctrl_pressed and not key.is_alt_pressed and not key.is_super_pressed and not (keeps and keeps(key)) and not node.closest("dialog") and bound(key) then return true, true end
 			-- Enter with Shift or Ctrl opens what is chosen elsewhere, if an action is bound to that; the list itself only knows Enter.
-			if bound and name == "enter" and (key.shift or key.ctrl) and not key.is_repeat and not node.closest("dialog") and bound(key) then return true, true end
+			if bound and name == "enter" and (key.is_shift_pressed or key.is_ctrl_pressed) and not key.is_repeat and not node.closest("dialog") and bound(key) then return true, true end
 			if not by then return hear(key), false end
-			return hear({ item_delta = by, by_then = function() return steps_of(node.id, thing, name) end, key = key.key, text = key.text, shift = key.shift, ctrl = key.ctrl, alt = key.alt, super = key.super, is_repeat = key.is_repeat, time = key.time }), false
+			return hear({ item_delta = by, compute_item_delta_from = function() return steps_of(node.id, thing, name) end, key_name = key.key_name, text = key.text, is_shift_pressed = key.is_shift_pressed, is_ctrl_pressed = key.is_ctrl_pressed, is_alt_pressed = key.is_alt_pressed, is_super_pressed = key.is_super_pressed, is_repeat = key.is_repeat, time_ms = key.time_ms }), false
 		elseif thing.discriminator == "plane" then
 			if all_planes.key({ node = node, el = thing }, key) then return true, true end
-			return false, not key.ctrl and not key.alt and not key.super and all_planes.has_way(node, name)
+			return false, not key.is_ctrl_pressed and not key.is_alt_pressed and not key.is_super_pressed and all_planes.has_way(node, name)
 		elseif thing.discriminator == "range" then
 			return false, MOVES[name] or name == "home" or name == "end"
 		elseif thing.discriminator == "button" then
@@ -695,7 +695,7 @@ function M.new(browser, native, o)
 	local function shortcut(key)
 		--: is(key, controls.Key)
 		--: returns(Boolean)
-		local name, is_known = (key.ctrl and "ctrl+" or "") .. (key.alt and "alt+" or "") .. (key.shift and "shift+" or "") .. (key.super and "super+" or "") .. (key.key or ""), false
+		local name, is_known = (key.is_ctrl_pressed and "ctrl+" or "") .. (key.is_alt_pressed and "alt+" or "") .. (key.is_shift_pressed and "shift+" or "") .. (key.is_super_pressed and "super+" or "") .. (key.key_name or ""), false
 		local all = (root.querySelector("dialog:modal") or root).querySelectorAll("[aria-keyshortcuts]")
 		for i = 0, all.length - 1 do
 			local thing = thing_at(all.item(i)) --: is(thing, Optional(things.PageElement))
@@ -719,7 +719,7 @@ function M.new(browser, native, o)
 		local inside = node and node.closest("menu")
 		if inside then
 			local menu = all_menus.menu_at(inside)
-			local hear = menu and menu:is().key
+			local hear = menu and menu:is().on_key
 			return hear ~= nil and hear(key)
 		end
 		local at = origin(target)

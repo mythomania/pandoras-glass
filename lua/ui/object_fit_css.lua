@@ -33,9 +33,9 @@ end
 function M.filled_with(pictures, layer)
 	--: is(pictures, Pictures); is(layer, looks.Picture)
 	--: returns(String, String, String, String)
-	local wide, scale, size = layer.image_width_rem, layer.scale, layer.size
+	local width, scale, size = layer.image_width_rem, layer.scale, layer.size
 	local own = size and size[1] or picture_of(pictures, layer.picture).w
-	local place, large, repeated = filling.css(layer.mode, wide and rem(wide) or (scale or size) and plain_number(own * (scale or 1)) .. "px" or nil)
+	local place, large, repeated = filling.css(layer.mode, width and rem(width) or (scale or size) and plain_number(own * (scale or 1)) .. "px" or nil)
 	return address_of(pictures, layer.picture), place, large, repeated
 end
 
@@ -43,10 +43,10 @@ local function sides_of(numbers, unit)
 	--: is(numbers, List(Number))
 	--: is(unit, Function({ Number }, { String }))
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	for i, n in ipairs(numbers) do out[i] = unit(n) end
-	return table.concat(out, " ")
+	local parts = {}
+	--: is(parts, List(String))
+	for i, n in ipairs(numbers) do parts[i] = unit(n) end
+	return table.concat(parts, " ")
 end
 
 -- One in nine parts.

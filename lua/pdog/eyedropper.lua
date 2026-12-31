@@ -31,7 +31,7 @@ local M = {}
 --: extends(layouts.Layout, display.RecordableTextLayout)
 --: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})
---: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
+--: Options = { windows = shows.Windows, person = elements.UserPreferences, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
 --:   pick_elsewhere = Optional(Function({ Told }, {})), picture_of = Function({ display.DisplayList, Number, Number, Number }, { raster.Surface }), style = Function({ Number }, { layouts.TextStyle }),
 --:   colors = Function({}, { markings.Colors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
 -- What a window of the program showed when the picking began, by its tag.
@@ -137,7 +137,7 @@ local function none(_, _)
 end
 local function empty()
 	--: returns(elements.Element)
-	return { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+	return { discriminator = "drawing", width = 0, height = 0, draw = function() end, draw_arguments = {} }
 end
 
 local function snapshot_of(inside)

@@ -42,10 +42,10 @@ function M.typed_text_from_key_event(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Optional(String))
 	local text = key_event.text
-	if not text or not text:find("^[^%c]") or key_event.ctrl or key_event.alt or key_event.super then return nil end
+	if not text or not text:find("^[^%c]") or key_event.is_ctrl_pressed or key_event.is_alt_pressed or key_event.is_super_pressed then return nil end
 	return text
 end
 
-M.Ahead = TypeAhead
+M.TypeAhead = TypeAhead
 
 return M

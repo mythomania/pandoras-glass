@@ -194,17 +194,17 @@ local function walk(node, seen, last)
 	--: is(last, List(Seen))
 	--: returns()
 	local el = node.el
-	if node.y == -math.huge or el.is and el.is.role == "scrollbar" then return end
-	if el.is and el.is.role == "dialog" and seen ~= last then return walk(node, last, last) end
+	if node.y == -math.huge or el.control and el.control.role == "scrollbar" then return end
+	if el.control and el.control.role == "dialog" and seen ~= last then return walk(node, last, last) end
 
 	if el.discriminator == "drawing" then box_in(node, seen, #seen + 1) elseif el.discriminator == "text" then
 		if not el.editor then lines_in(node, el.text, el.color, seen) end
 	else
 		local before = #seen + 1
 		for _, child in ipairs(node.nodes) do
-			if child.el.discriminator == "drawing" and not child.el.is then box_in(child, seen, before)
+			if child.el.discriminator == "drawing" and not child.el.control then box_in(child, seen, before)
 			-- Browsers don't say where they write what is chosen.
-			elseif not (el.is and el.is.role == "combobox") then walk(child, seen, last) end
+			elseif not (el.control and el.control.role == "combobox") then walk(child, seen, last) end
 		end
 	end
 end
@@ -244,7 +244,7 @@ local function window(case, page, kept, w, rtl, scale)
 	--: is(rtl, Boolean)
 	--: returns(List(Seen), raster.Surface, Number, Number, Boolean, tree.UI)
 	local person, clock, so = persons.new(case.weighted and weighing(400) or fonts, scale, rtl, case.weighted and weighing or nil), { now = 0 }, case.so or ""
-	person.dark, person.prefers_reduced_motion, person.no_hover = so == "dark", so == "still", so == "no_hover"
+	person.prefers_dark_colors, person.prefers_reduced_motion, person.has_no_hover = so == "dark", so == "still", so == "no_hover"
 	--: is(clock, trials.Clock)
 	local t = trials.new({ person = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, kept = kept, w = w, h = case.high or HIGH, clock = clock,
 		root = shown.new({ person = person, ui_state = kept, page = function()
@@ -300,7 +300,7 @@ local function window(case, page, kept, w, rtl, scale)
 	-- A browser opens its list as the button goes down on a select, which may be what lies over the thing that was meant.
 	local held = t.ui.hub.pressed
 	local under = held and t.ui.hub.by_path[held]
-	if case.painted and under and under.el.is and under.el.is.role == "combobox" then return seen, t.surface, x, y, false, t.ui end
+	if case.painted and under and under.el.control and under.el.control.role == "combobox" then return seen, t.surface, x, y, false, t.ui end
 	return seen, t.surface, x, y, clear and (not act or node ~= nil and x >= 0 and x < w and y >= 0 and y < (case.high or HIGH)), t.ui
 end
 
@@ -548,11 +548,11 @@ local function said_in(ui)
 		if not about then return true end
 		local is = about.is
 		-- Nothing else can be used then, and browsers say nothing of it.
-		if is.modal then for i = #out, 1, -1 do out[i] = nil end end
+		if is.is_modal then for i = #out, 1, -1 do out[i] = nil end end
 		if not UNSAID[is.role] then
-			out[#out + 1] = table.concat({ is.role, is.name or "", is.value or "", is.checked or "", is.expanded == nil and "" or tostring(is.expanded), is.selected and "selected" or "",
-				is.disabled and "disabled" or "", about.focused and "focused" or "" }, "\t"):gsub("%s*\n%s*", " ")
-			for i in ipairs(is.columns or {}) do
+			out[#out + 1] = table.concat({ is.role, is.name or "", is.value_text or "", is.checked_state or "", is.is_expanded == nil and "" or tostring(is.is_expanded), is.is_selected and "selected" or "",
+				is.is_disabled and "disabled" or "", about.focused and "focused" or "" }, "\t"):gsub("%s*\n%s*", " ")
+			for i in ipairs(is.column_names or {}) do
 				local column = meaning:about(id .. "#" .. i)
 				out[#out + 1] = column and column.is.role .. "\t" .. (column.is.name or "") or "nothing"
 			end
@@ -561,7 +561,7 @@ local function said_in(ui)
 			local child = meaning:child(id, i)
 			if child and not go(child) then return false end
 		end
-		return not is.modal
+		return not is.is_modal
 	end
 	go("")
 	-- The first is what holds all, with the title.
@@ -795,15 +795,15 @@ end
 
 local function count_source(names)
 	--: is(names, List(String))
-	--: returns(controls.Source)
-	local source = { count = function() return #names end, key_at = function(i) return names[i] end,
-		index_of = function(key)
+	--: returns(controls.ItemSource)
+	local source = { count_items = function() return #names end, find_key_at = function(i) return names[i] end,
+		find_index_of = function(key)
 			for i, name in ipairs(names) do
 				if name == key then return i, true end
 			end
 			return 1, false
-		end, name = function(key) return key end }
-	--: is(source, controls.Source)
+		end, get_name = function(key) return key end }
+	--: is(source, controls.ItemSource)
 	return source
 end
 

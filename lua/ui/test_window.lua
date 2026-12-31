@@ -27,7 +27,7 @@ local M = {}
 -- clock: { now }, for programs that need a clock before the trial exists; their now_ms reads it.
 --: Clock = { now = Number }
 --: Options = {
---:   person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.UiState,
+--:   person = elements.UserPreferences, glyphs = images.M, memory = memory.Memory, kept = keeping.UiState,
 --:   root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock,
 --:   came = Optional(Function({}, { Boolean })), opens = Optional(Boolean),
 --: }
@@ -98,7 +98,7 @@ local function search(node, role, name, seen)
 	--: is(seen, List(String))
 	--: returns(Optional(tree.Node))
 	if node.y == -math.huge then return nil end
-	local is = node.el.is
+	local is = node.el.control
 	if is then
 		if is.role == role and is.name == name then return node end
 		seen[#seen + 1] = is.role .. " " .. (is.name or "")
@@ -187,7 +187,7 @@ local function send(self, key, text, shift, ctrl, alt)
 	--: is(ctrl, Boolean)
 	--: is(alt, Boolean)
 	--: returns(Boolean)
-	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = false, is_repeat = false, time = self.clock.now }
+	local e = { key_name = key, text = text, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = false, is_repeat = false, time_ms = self.clock.now }
 	--: is(e, controls.Key)
 	local took = self.input:key(e)
 	self:settle()

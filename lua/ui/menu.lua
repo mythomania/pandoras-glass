@@ -160,17 +160,17 @@ end
 -- Whether the pointer moves toward a box beside it, that is, within the triangle between the first point
 -- and the near edge of the box.
 local function goes_to(from, to, box)
-	--: is(from, controls.Pointer)
-	--: is(to, controls.Pointer)
+	--: is(from, controls.PointerPosition)
+	--: is(to, controls.PointerPosition)
 	--: is(box, controls.Box)
 	--: returns(Boolean)
 	local edge = nil
 	--: is(edge, Optional(Number))
-	if box.x >= from.x then edge = box.x elseif box.x + box.w <= from.x then edge = box.x + box.w end
+	if box.x >= from.x then edge = box.x elseif box.x + box.width <= from.x then edge = box.x + box.width end
 	if not edge or edge == from.x then return false end
 	local part = (to.x - from.x) / (edge - from.x)
 	if part <= 0 or part > 1 then return false end
-	return to.y >= from.y + (box.y - from.y) * part and to.y <= from.y + (box.y + box.h - from.y) * part
+	return to.y >= from.y + (box.y - from.y) * part and to.y <= from.y + (box.y + box.height - from.y) * part
 end
 
 -- After the delay, makes the item active and opens its submenu.
@@ -202,7 +202,7 @@ end
 local function pointed(self, item, at)
 	--: is(self, Menu)
 	--: is(item, Item)
-	--: is(at, controls.Pointer)
+	--: is(at, controls.PointerPosition)
 	--: returns()
 	local key, from, opened, on_way = item.key, self.from, nil, false
 	--: is(opened, Optional(String))
@@ -247,8 +247,8 @@ local function key_down(self, e)
 	--: is(e, controls.Key)
 	--: returns(Boolean)
 	local items = self.items()
-	local at, count, key, typed = index_of(items, self.active), #items, e.key, type_ahead.typed_text_from_key_event(e)
-	local item = items[at]
+	local index, count, key, typed = index_of(items, self.active), #items, e.key_name, type_ahead.typed_text_from_key_event(e)
+	local item = items[index]
 	local into, out = self.o.rtl and "left" or "right", self.o.rtl and "right" or "left"
 	local opened = item and item.items and self:get_submenu(item).open
 	stop(self)
@@ -265,27 +265,27 @@ local function key_down(self, e)
 		if above then above.closed = self.of end
 	elseif count == 0 then return true
 	elseif key == "down" or key == "up" then
-		local to = items[key == "down" and at % count + 1 or (at - 2) % count + 1]
+		local to = items[key == "down" and index % count + 1 or (index - 2) % count + 1]
 		go(self, to and to.key)
 	elseif key == "home" or key == "end" then
 		local to = items[key == "home" and 1 or count]
 		go(self, to and to.key)
-	elseif item and (key == "enter" or e.text == " " and not self.ahead:is_typing(e.time)) then
+	elseif item and (key == "enter" or e.text == " " and not self.ahead:is_typing(e.time_ms)) then
 		if not e.is_repeat then choose(self, item, e.text == " " and item.checked_state ~= nil, "keyboard") end
 	elseif item and key == into and item.items then choose(self, item, false, "keyboard")
 	elseif typed then
-		local source = { count = function() return count end,
-			key_at = function(i)
+		local source = { count_items = function() return count end,
+			find_key_at = function(i)
 				local one = items[i]
 				return one and one.key
 			end,
-			index_of = function(one) return index_of(items, one), true end,
-			name = function(one)
+			find_index_of = function(one) return index_of(items, one), true end,
+			get_name = function(one)
 				local found = items[index_of(items, one)]
 				return found and found.name or ""
 			end }
-		--: is(source, controls.Source)
-		local text, later = self.ahead:add_typed_text(typed, e.time)
+		--: is(source, controls.ItemSource)
+		local text, later = self.ahead:add_typed_text(typed, e.time_ms)
 		self.o.item_queries:create_queries_for_source(source).find_next_by_name_prefix(text, self.active, later, function(found)
 			if found and self.open then go(self, found) end
 		end)
@@ -297,11 +297,11 @@ function Menu:button()
 	--: returns(controls.ControlProperties)
 	local open = self:opened()
 	return {
-		role = "button", name = self.o.name, focusable = true, popup = "menu", expanded = open,
+		role = "button", name = self.o.name, is_focusable = true, popup_role = "menu", is_expanded = open,
 		press = function() self:show_menu() end,
-		key = function(e)
-			if e.key ~= "enter" and e.text ~= " " and e.key ~= "down" and e.key ~= "up" then return false end
-			if not e.is_repeat then self:show_menu(e.key == "up") end
+		on_key = function(e)
+			if e.key_name ~= "enter" and e.text ~= " " and e.key_name ~= "down" and e.key_name ~= "up" then return false end
+			if not e.is_repeat then self:show_menu(e.key_name == "up") end
 			return true
 		end,
 	}
@@ -309,7 +309,7 @@ end
 
 function Menu:is()
 	--: returns(controls.ControlProperties)
-	return { role = "menu", name = self.o.name, key = function(e) return key_down(self, e) end }
+	return { role = "menu", name = self.o.name, on_key = function(e) return key_down(self, e) end }
 end
 
 function Menu:item(item)
@@ -321,15 +321,15 @@ function Menu:item(item)
 	--: is(open, Optional(Boolean))
 	if sub then open = sub:opened() end
 	return {
-		role = item.checked_state and "menuitemcheckbox" or "menuitem", name = item.name, disabled = item.disabled, checked = item.checked_state, focusable = true,
-		popup = sub and "menu" or nil, expanded = open,
+		role = item.checked_state and "menuitemcheckbox" or "menuitem", name = item.name, is_disabled = item.disabled, checked_state = item.checked_state, is_focusable = true,
+		popup_role = sub and "menu" or nil, is_expanded = open,
 		is_focus_requested = self.is_focus_requested and self.active == key,
-		focused = function(got)
+		on_focus_change = function(got)
 			if not got then return end
 			self.is_focus_requested = false
 			if self.active ~= key then go(self, key) end
 		end,
-		entered = function(at) pointed(self, item, at) end,
+		on_pointer_enter = function(at) pointed(self, item, at) end,
 		on_pointer_leave = function()
 			stop(self)
 			self.rested = nil

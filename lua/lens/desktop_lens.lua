@@ -23,7 +23,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: local Screen = standings.DesktopScreen
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
---: Options = { windows = shows.Windows, get_desktop_window_service = Function({}, { Optional(standings.DesktopWindowService) }), person = elements.Person, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}), get_lens_options = Function({}, { lenses.LensOptions }) }
+--: Options = { windows = shows.Windows, get_desktop_window_service = Function({}, { Optional(standings.DesktopWindowService) }), person = elements.UserPreferences, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}), get_lens_options = Function({}, { lenses.LensOptions }) }
 -- Its window on one screen. x, y: where the top left of that is. at_x, at_y: of the lens's box, as it was drawn last. dirty: what of the lens is to be drawn again. count: of the lens, as it was drawn last. taken: where it gets the pointer, as text
 --: Pane = { screen = Screen, opened = Optional(shows.WindowContentHandle), inside = Optional(shows.WindowContext), x = Number, y = Number, at_x = Number, at_y = Number, dirty = List(standings.DesktopWindow), count = Number, taken = String, is_stale = Boolean }
 -- What a window leaves out: a circle around x, y in it, as it's to be and as it was drawn last. is_in: whether that reaches into it. stand: nil: it isn't visible
@@ -91,7 +91,7 @@ end
 
 local function empty()
 	--: returns(elements.Element)
-	return { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+	return { discriminator = "drawing", width = 0, height = 0, draw = function() end, draw_arguments = {} }
 end
 
 -- closed(): it's gone. failed(why, inside): it can't go on, and is gone; inside: the window that it was over, if there is one. -> close

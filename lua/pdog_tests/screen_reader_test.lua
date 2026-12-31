@@ -83,16 +83,16 @@ local function start(listening, password, as_table, says)
 	local kept, choice, pressed = keeping.new(nil), choices.new(nil), {}
 	--: is(pressed, List(String))
 	local source = {
-		count = function() return #NAMES end, key_at = function(i) return NAMES[i] end,
-		index_of = function(key)
+		count_items = function() return #NAMES end, find_key_at = function(i) return NAMES[i] end,
+		find_index_of = function(key)
 			for i, name in ipairs(NAMES) do
 				if name == key then return i, true end
 			end
 			return 1, false
 		end,
-		name = function(key) return key .. " Lind" end,
+		get_name = function(key) return key .. " Lind" end,
 	}
-	--: is(source, controls.Source)
+	--: is(source, controls.ItemSource)
 	local clock = { now = 0 }
 	--: is(clock, trials.Clock)
 	local list = lists.new({ name = "People", source = source, source_queries = kept:get_item_query_queue():create_queries_for_source(source), choice = choice,
@@ -104,43 +104,43 @@ local function start(listening, password, as_table, says)
 		--: is(name, String)
 		--: is(disabled, Boolean)
 		--: returns(elements.Element)
-		return { discriminator = "group", key = name, arrange = ROW,
-			is = { role = "button", name = name, disabled = disabled, focusable = true, press = function() pressed[#pressed + 1] = name end },
+		return { discriminator = "group", key = name, layout_manager = ROW,
+			control = { role = "button", name = name, is_disabled = disabled, is_focusable = true, press = function() pressed[#pressed + 1] = name end },
 			children = { { discriminator = "text", text = name, style = style, color = 0xff000000 } } }
 	end
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
-		return { discriminator = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
-			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
+		return { discriminator = "group", layout_manager = ROW, control = as_table and list:row(key) or list:option(key),
+			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, control = as_table and { role = "gridcell", name = key } or nil } } }
 	end
 	local function root()
 		--: returns(elements.Element)
 		local is = as_table and list:grid() or list:is()
-		if as_table then is.columns = { "First name" } end
+		if as_table then is.column_names = { "First name" } end
 		local children = {
 			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
-				stamp = field:get_edit_revision(), selection = 0xff8888ff, caret = 0xffff0000,
-				is = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
+				editor_revision = field:get_edit_revision(), selection_color = 0xff8888ff, caret_color = 0xffff0000,
+				control = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
 			button("Go", false), button("Stop", true),
-			{ discriminator = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
+			{ discriminator = "view", key = "people", scrolling_layout = arrange.lines, item_source = source, create_item_element = item, control = is },
 		}
 		--: is(children, List(elements.Element))
 		if says then
 			said:read("texts")
 			for i, role in ipairs({ "status", "alert" }) do
 				local text = role == "status" and texts.status or texts.alert
-				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
+				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, control = { role = role, name = text } })
 			end
 			if texts.done ~= "" then
 				children[#children + 1] = { discriminator = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
-					is = { role = "progressbar", name = "Being stored", value = texts.done } }
+					control = { role = "progressbar", name = "Being stored", value_text = texts.done } }
 			end
 		end
-		return { discriminator = "group", arrange = COLUMN, children = children }
+		return { discriminator = "group", layout_manager = COLUMN, children = children }
 	end
-	local person = { rtl = false, style = function() return style end }
-	--: is(person, elements.Person)
+	local person = { is_right_to_left = false, get_text_style = function() return style end }
+	--: is(person, elements.UserPreferences)
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root,
 		w = 200, h = 160, clock = clock })
 	local l, heard = loop(), {}
@@ -461,7 +461,7 @@ function T.cells_that_are_only_drawn()
 	local own = { name = "Fruit", columns = columns, kinds = {}, removes = false, read_rows = read_rows, count_rows = count_rows }
 	--: is(own, tables.Table)
 	local grid, kept = grids.new({ event_loop = tools, table = own }), keeping.new(nil)
-	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
+	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
 	local part = shown_grids.new(grid, { person = person, ui_state = kept, name = "Fruit", colors = function() return { ink = 0xff000000, background_color = 0xffffffff, solid = 0xffffffff, accent = 0xff0000ff } end })
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = function() return part:element("table") end, w = 400, h = 200, clock = { now = 0 } })
 	for _ = 1, 5 do trial:wait(20) end
@@ -472,7 +472,7 @@ function T.cells_that_are_only_drawn()
 	local about = meaning:about(id)
 	local above, index = meaning:parent(id)
 	eq(about and about.is.name, "300", "the active cell")
-	eq(about and about.is.selected, true, "it's chosen")
+	eq(about and about.is.is_selected, true, "it's chosen")
 	eq(index, 600, "the last of all")
 	eq(meaning:child(above or "", 599), (id:gsub("##2#", "##1#")), "the one before it")
 	eq(meaning:child(above or "", 1), nil, "the first isn't here")

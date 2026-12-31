@@ -294,7 +294,7 @@ function M.new(o)
 			for i = 0, all.length - 1 do
 				local one = all.item(i)
 				local box = one and one.getBoundingClientRect()
-				if box then above[#above + 1] = { x = box.left, y = box.top, w = box.width, h = box.height } end
+				if box then above[#above + 1] = { x = box.left, y = box.top, width = box.width, height = box.height } end
 			end
 		end
 		if #above == 0 and not over.is then return end
@@ -307,11 +307,11 @@ function M.new(o)
 			if left then left() end
 		end
 		over.node, over.is = node, is
-		local entered = is and is.entered
+		local entered = is and is.on_pointer_enter
 		if node and entered then
 			-- What was moved by something else may lie there without having been entered.
 			local before, box = origin(document.elementFromPoint(from_x, from_y)), node.getBoundingClientRect()
-			entered({ x = e.clientX, y = e.clientY, in_x = e.clientX - box.left, in_y = e.clientY - box.top, open_overlay_boxes = above, was_over_element = before ~= nil and before.node == node })
+			entered({ x = e.clientX, y = e.clientY, element_x = e.clientX - box.left, element_y = e.clientY - box.top, open_overlay_boxes = above, was_over_element = before ~= nil and before.node == node })
 		end
 		settle()
 	end, {})
@@ -333,7 +333,7 @@ function M.new(o)
 		for _, one in pairs(opened) do if one.menu.open then return true end end
 		return false
 	end, menu_at = menu_at, item_at = item_at, open = open, button_key = function(owner, id, before, key)
-		local hear = menu_of("menu:" .. id, owner, before):button().key
+		local hear = menu_of("menu:" .. id, owner, before):button().on_key
 		return hear ~= nil and hear(key)
 	end, left_from = function(node)
 		for id, one in pairs(opened) do

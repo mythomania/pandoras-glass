@@ -24,23 +24,23 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 local u32 = wire.u32
 
 local function box(list, w, h) list:fill(0, 0, w, h, 0xff336699) end
---: is(box, elements.Draw)
+--: is(box, elements.DrawFunction)
 
 local T = {}
 
 local function plain(list, w, h) list:fill(0, 0, w, h, 0xffdddddd) end
---: is(plain, elements.Draw)
+--: is(plain, elements.DrawFunction)
 
 -- 34 px high, with a button at its end.
 local down, across = arrange.column(0, { 0, 1 }), arrange.row(0, { 1 })
 local function frame(program, close)
 	--: is(program, elements.Element); is(close, Function({}, {}))
 	--: returns(elements.Element)
-	return { discriminator = "group", arrange = down, children = {
-		{ discriminator = "group", arrange = across, is = { role = "title bar" }, children = {
-			{ discriminator = "drawing", draw = plain, args = {}, w = 0, h = 34 },
-			{ discriminator = "drawing", key = "close", draw = box, args = {}, w = 34, h = 34,
-				is = behaviors.button({ name = "Close", press = close, stays = true }) },
+	return { discriminator = "group", layout_manager = down, children = {
+		{ discriminator = "group", layout_manager = across, control = { role = "title bar" }, children = {
+			{ discriminator = "drawing", draw = plain, draw_arguments = {}, width = 0, height = 34 },
+			{ discriminator = "drawing", key = "close", draw = box, draw_arguments = {}, width = 34, height = 34,
+				control = behaviors.create_button_control({ name = "Close", press = close, should_preserve_focus = true }) },
 		} },
 		program,
 	} }
@@ -50,8 +50,8 @@ function T.a_title_bar_where_the_compositor_draws_none()
 	--: returns()
 	local comp = support.compositor.new({ globals = { wl_seat = 8 } })
 	local pressed, paused = 0, 0
-	local button = { discriminator = "drawing", key = "b", draw = box, args = {}, w = 0, h = 0,
-		is = behaviors.button({ name = "Go", press = function() pressed = pressed + 1 end }) }
+	local button = { discriminator = "drawing", key = "b", draw = box, draw_arguments = {}, width = 0, height = 0,
+		control = behaviors.create_button_control({ name = "Go", press = function() pressed = pressed + 1 end }) }
 	--: is(button, elements.Element)
 	local function point(x, y)
 		--: is(x, Number)
@@ -264,7 +264,7 @@ function T.a_window_that_comes_after_all_were_closed_does_not_open()
 	local shown = shows.new(system)
 	shown:close_all()
 	local ok, why = shown:open({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), ui_state = keeping.new(nil),
-		root = function() return { discriminator = "drawing", draw = box, args = {}, w = 0, h = 0 } end, frame = frame, paused = function() end, on_closed = function() end, log = function(message) error(message, 0) end })
+		root = function() return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = 0 } end, frame = frame, paused = function() end, on_closed = function() end, log = function(message) error(message, 0) end })
 	assert(not ok and why == "the app is ending" and opened == 0 and not shown:has_open_windows())
 end
 
