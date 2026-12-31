@@ -4524,25 +4524,26 @@ lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua Options: label tabs person colors close drag hovered
 lua/ui/text_commands.lua Command: id label keys changes moves lines code compares swaps helps run
 lua/ui/text_commands.lua Needs: changes moves lines code compares swaps helps
-lua/ui/page_description.lua Heading: discriminator key style_rule states text
-lua/ui/page_description.lua Text: discriminator key style_rule states text letters live label done
-lua/ui/page_description.lua Picture: discriminator key style_rule states picture label
-lua/ui/page_description.lua Link: discriminator key style_rule states text label picture target_url
+lua/ui/page_description.lua StyledElement: key style_rule states
+lua/ui/page_description.lua Heading: discriminator text
+lua/ui/page_description.lua Text: discriminator text letters live label done
+lua/ui/page_description.lua Picture: discriminator picture label
+lua/ui/page_description.lua Link: discriminator text label picture target_url
 lua/ui/page_description.lua Item: states keys key text press is_disabled checked_state line items opens
-lua/ui/page_description.lua Button: discriminator key style_rule states text label picture press is_disabled keys menu opens closes
-lua/ui/page_description.lua Field: discriminator key style_rule states label field letters tab should_indent_wrapped_lines numbers colors search on_editing_ended
-lua/ui/page_description.lua Check: discriminator key style_rule states text label checked_state set off
-lua/ui/page_description.lua Choose: discriminator key style_rule states label source value set off
-lua/ui/page_description.lua Range: discriminator key style_rule states label value text set off live
-lua/ui/page_description.lua Meter: discriminator key style_rule states label value text
-lua/ui/page_description.lua Unfold: discriminator key style_rule states text open set inside
-lua/ui/page_description.lua Group: discriminator key style_rule states label children menu
+lua/ui/page_description.lua Button: discriminator text label picture press is_disabled keys menu opens closes
+lua/ui/page_description.lua Field: discriminator label field letters tab should_indent_wrapped_lines numbers colors search on_editing_ended
+lua/ui/page_description.lua Check: discriminator text label checked_state set off
+lua/ui/page_description.lua Choose: discriminator label source value set off
+lua/ui/page_description.lua Range: discriminator label value text set off live
+lua/ui/page_description.lua Meter: discriminator label value text
+lua/ui/page_description.lua Unfold: discriminator text open set inside
+lua/ui/page_description.lua Group: discriminator label children menu
 lua/ui/page_description.lua Cell: style_rule states text page_element
 lua/ui/page_description.lua Column: name
-lua/ui/page_description.lua Table: discriminator key style_rule states name columns source row can_drag list keys menu
-lua/ui/page_description.lua Plane: discriminator key style_rule states w h picture plane overlay
-lua/ui/page_description.lua Document: discriminator key style_rule states document label
-lua/ui/page_description.lua Dialog: discriminator key style_rule states name open close children
+lua/ui/page_description.lua Table: discriminator name columns source row can_drag list keys menu
+lua/ui/page_description.lua Plane: discriminator w h picture plane overlay
+lua/ui/page_description.lua Document: discriminator document label
+lua/ui/page_description.lua Dialog: discriminator name open close children
 lua/ui/page_description.lua Page: menu title top main
 lua/ui/timer.lua Timer: due at order place is_over run
 lua/ui/toolbar.lua Tip: text picture
