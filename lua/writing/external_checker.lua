@@ -55,7 +55,7 @@ local M = {}
 --:     limits = Function({}, { CheckerLimits }),
 --: }
 
-function M.create_line_index(text)
+local function create_line_index(text)
 	--: is(text, String)
 	--: returns(LineIndex)
 	local line_starts = nil --: is(line_starts, Optional(List(Number)))
@@ -124,7 +124,7 @@ function M.create_assistant(options)
 					if exit_status.was_stopped and not was_stopped_by_limit then return callback({ discriminator = "stopped" }) end
 					local exit_code = exit_status.process_exit_code
 					if was_stopped_by_limit or not exit_code then return callback(results.success({})) end
-					local checker_problems, error_message = checker.read({ stdout_text = table.concat(stdout_parts), stderr_text = table.concat(stderr_parts), exit_code = exit_code }, M.create_line_index(text_to_open.content))
+					local checker_problems, error_message = checker.read({ stdout_text = table.concat(stdout_parts), stderr_text = table.concat(stderr_parts), exit_code = exit_code }, create_line_index(text_to_open.content))
 					if not checker_problems then return callback(results.failed(checker.name .. ": " .. (error_message or "its output isn't understood"))) end
 					local problems = {} --: is(problems, List(language_assistants.TextProblem))
 					for i, checker_problem in ipairs(checker_problems) do
