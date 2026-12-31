@@ -14,7 +14,7 @@
 --         own that is made anew alone: live notes what it reads (object_store.change_tracking) and sees to it that this is written when the next frame should show another value.
 --         The same function for as long as it's the same slider. A page doesn't call it
 --       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
---   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (video.video_reader's Peaks). share: how much of the slider's range they cover:
+--   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (WaveformPeaks in video.video_reader). share: how much of the slider's range they cover:
 --     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
 --     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes

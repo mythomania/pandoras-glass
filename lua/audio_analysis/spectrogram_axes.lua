@@ -91,7 +91,8 @@ function M.format_frequency(frequency_hz)
 	local whole_kilohertz, remaining_parts = floor(rounded_parts / parts_per_kilohertz), rounded_parts % parts_per_kilohertz
 	if remaining_parts == 0 then return ("%d kHz"):format(whole_kilohertz) end
 	if parts_per_kilohertz == 10 or remaining_parts % 10 == 0 then return ("%d.%d kHz"):format(whole_kilohertz, parts_per_kilohertz == 10 and remaining_parts or remaining_parts / 10) end
-	return ("%d.%02d kHz"):format(whole_kilohertz, remaining_parts)
+	-- The compiler for pages only accepts %02d if the value is the remainder of a literal.
+	return ("%d.%02d kHz"):format(whole_kilohertz, rounded_parts % 100)
 end
 
 -- Returns for example "1:30" or "1:02:03", or "1:30.5" with tenths of a second.
