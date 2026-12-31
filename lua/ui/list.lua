@@ -25,7 +25,16 @@ local huge = math.huge
 -- does(key, press) -> whether a press with Ctrl or Shift on this item did something else than choosing, such as opening it elsewhere; nil: none does.
 -- opens(press): whether this press on an item opens it; nil: a double press does. opens_at_once: a single press opens, too, as in what is only there for something to be picked from.
 -- frames(how): whether a drag from between the items chooses with a frame, as controls.Frame's begins; nil: it doesn't. With "ctrl+" or "shift+", what is chosen already stays so.
---: Options = { frames = Optional(Function({ String }, { Boolean })), should_open_on_press = Optional(Function({ controls.PressEvent }, { Boolean })), opens_at_once = Optional(Boolean), on_modified_press = Optional(Function({ String, controls.PressEvent }, { Boolean })), name = String, source = controls.Source, source_queries = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })), on_key_before_list = Optional(Function({ controls.Key }, { Boolean })), should_capture_key = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })), on_press_before_list = Optional(Function({ String, controls.PressEvent }, { Boolean })) }
+--: Options = {
+--:   frames = Optional(Function({ String }, { Boolean })), should_open_on_press = Optional(Function({ controls.PressEvent }, { Boolean })),
+--:   opens_at_once = Optional(Boolean), on_modified_press = Optional(Function({ String, controls.PressEvent }, { Boolean })),
+--:   name = String, source = controls.Source, source_queries = asking.Asked, choice = choices.Choice,
+--:   open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })),
+--:   on_key_before_list = Optional(Function({ controls.Key }, { Boolean })),
+--:   should_capture_key = Optional(Function({ controls.Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })),
+--:   paste = Optional(Function({ String }, {})), level = Optional(Function({ String }, { Optional(controls.Level), Optional(Boolean) })),
+--:   on_press_before_list = Optional(Function({ String, controls.PressEvent }, { Boolean })),
+--: }
 
 local ListBox = {}
 ListBox.__index = ListBox

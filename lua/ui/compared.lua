@@ -29,7 +29,8 @@ local function begin(self)
 end
 
 function M.new(one, other, how, colors, told)
-	--: is(one, fields.Field); is(other, fields.Field); is(how, difference.DifferenceOptions); is(colors, Colors); is(told, Function({}, {}))
+	--: is(one, fields.Field); is(other, fields.Field); is(how, difference.DifferenceOptions); is(colors, Colors)
+	--: is(told, Function({}, {}))
 	--: returns(Compared)
 	local self = setmetatable({ field = one, base = other, how = how, colors = colors, told = told, unfollow = function() end }, Compared)
 	begin(self)

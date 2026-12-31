@@ -44,8 +44,19 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 
 local M = {}
 
---: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.WindowSession), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ windows.WindowOptions, Optional(places.WindowRole) }, { Optional(windows.Window), Optional(String) }), find_window_role_error = Optional(Function({ places.WindowRole }, { Optional(String) })), create_idle_garbage_collector = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })), collect_garbage_for_ms = Optional(Function({ Number }, { Boolean })) }
+--: Wanted = {
+--:   title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number),
+--:   size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })),
+--:   fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.WindowSession), bare = Optional(Boolean),
+--:   floats = Optional(Boolean),
+--: }
+--: System = {
+--:   now_ms = Function({}, { Number }),
+--:   open_window = Function({ windows.WindowOptions, Optional(places.WindowRole) }, { Optional(windows.Window), Optional(String) }),
+--:   find_window_role_error = Optional(Function({ places.WindowRole }, { Optional(String) })),
+--:   create_idle_garbage_collector = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })),
+--:   collect_garbage_for_ms = Optional(Function({ Number }, { Boolean })),
+--: }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.window_border), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -66,7 +77,14 @@ local M = {}
 -- copied(): what Ctrl+C copies where no text is selected, or nil. takes(given, is_dragged): as which type it would take that, or nil. Of what is dragged it's asked
 --   again whenever that moves. over(is_over): something that it takes is held over it. take(given, x, y): it was dropped there, or pasted, then without a point, and given.done() is
 --   to be called once it's read.
---: DataTransferCallbacks = { on_drag_moved = Optional(Function({ List(String), Number, Number }, {})), find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }), create_clipboard_data_source = Function({}, { Optional(selections.DataSource) }), find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }), on_drag_over_changed = Function({ Boolean }, {}), on_drop_or_paste = Function({ selections.DataOffer, Optional(Number), Optional(Number) }, {}) }
+--: DataTransferCallbacks = {
+--:   on_drag_moved = Optional(Function({ List(String), Number, Number }, {})),
+--:   find_draggable_content = Function({ List(String) }, { Optional(selections.DataSource), Optional(String) }),
+--:   create_clipboard_data_source = Function({}, { Optional(selections.DataSource) }),
+--:   find_accepted_media_type = Function({ selections.DataOffer, Boolean }, { Optional(String) }),
+--:   on_drag_over_changed = Function({ Boolean }, {}),
+--:   on_drop_or_paste = Function({ selections.DataOffer, Optional(Number), Optional(Number) }, {}),
+--: }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. copy_text(which, text): to the "clipboard" or the "primary" selection, so that the clipboard history hears of it. at(x, y): the paths of what lies there, from the inside out, in logical pixels. box(is_it), boxes(is_it): where that lies; the outermost one, or all of them. field(): whether a text is being typed.
 --   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
@@ -80,16 +98,47 @@ local M = {}
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
 -- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }), wrap = Function({ display.DisplayList, List(regions.PixelBounds) }, { display.DisplayList, List(regions.PixelBounds) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = {
+--:   uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }),
+--:   cursor = Function({ String }, { String }), event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }),
+--:   wrap = Function({ display.DisplayList, List(regions.PixelBounds) }, { display.DisplayList, List(regions.PixelBounds) }),
+--:   is_stale = Function({}, { Boolean }),
+--: }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Heard = Function({ selections.DataSource }, { selections.DataSource })
 --: Uses = { next = List(Function({ windows.Window }, {})) }
 --   scale_at(x, y): Is.scale of what is at that point, in device pixels; nil: nothing there has one
---: WindowContext = { scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), list_element_paths_at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), get_draw_count = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.DataSource, Optional(popups.Popup) }, { Boolean }), set_overlay = Function({ Optional(Overlay) }, {}), has_pointer_overlay = Function({}, { Boolean }), paste = Function({ selections.DataOffer }, { Boolean }), wanted_cursor = Function({}, { String }), dispatch_event = Function({ windows.WindowEvent }, {}) }
+--: WindowContext = {
+--:   scale_at = Function({ Number, Number }, { Optional(Number) }), win = windows.Window, ui = tree.UI, input = inputs.Input,
+--:   now_ms = Function({}, { Number }), list_element_paths_at = Function({ Number, Number }, { List(String) }),
+--:   box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }),
+--:   boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}),
+--:   cursor = Function({ String }, {}), get_draw_count = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }),
+--:   drag = Function({ selections.DataSource, Optional(popups.Popup) }, { Boolean }), set_overlay = Function({ Optional(Overlay) }, {}),
+--:   has_pointer_overlay = Function({}, { Boolean }), paste = Function({ selections.DataOffer }, { Boolean }),
+--:   wanted_cursor = Function({}, { String }), dispatch_event = Function({ windows.WindowEvent }, {}),
+--: }
 -- holes(): where the content is fainter (ui.window_fade).
---: WindowExtension = { holes = Optional(Function({}, { List(faded.Hole) })), hide = Optional(Function({}, {})), event = Function({ windows.WindowEvent }, { Boolean }), on_unhandled_event = Function({ windows.WindowEvent }, {}), draw_if_changed = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.BackdropArea) })) }
+--: WindowExtension = {
+--:   holes = Optional(Function({}, { List(faded.Hole) })), hide = Optional(Function({}, {})),
+--:   event = Function({ windows.WindowEvent }, { Boolean }), on_unhandled_event = Function({ windows.WindowEvent }, {}),
+--:   draw_if_changed = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }),
+--:   close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }),
+--:   backs = Optional(Function({}, { List(behinds.BackdropArea) })),
+--: }
 --: Size = { w = Number, h = Number }
---: UiWindowOptions = { takes_keys = Optional(Boolean), create_extension = Optional(Function({ WindowContext }, { WindowExtension })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), initial_size = Optional(Size), session = Optional(windows.WindowSession), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
+--: UiWindowOptions = {
+--:   takes_keys = Optional(Boolean), create_extension = Optional(Function({ WindowContext }, { WindowExtension })),
+--:   size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), initial_size = Optional(Size),
+--:   session = Optional(windows.WindowSession), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number),
+--:   min_h = Optional(Number), bare = Optional(Boolean),
+--:   wrap_in_border = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })),
+--:   get_blur_corner_radius_px = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean),
+--:   menu = Optional(Menu), passing = Optional(DataTransferCallbacks), title = String, person = elements.Person, ui_state = keeping.Kept,
+--:   root = Function({ String }, { elements.Element }),
+--:   frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}),
+--:   on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}),
+--: }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
@@ -173,13 +222,29 @@ end
 --: Heir = { shown = Shown, until_ms = Number }
 -- behind: the other contents of the window, which aren't shown: each is what open_one gave for it. o: the options of the one that is shown.
 -- rest(): something else is shown in its window from now on. wake(stands): it's shown again.
---: Shown = { behind = Optional(List(Shown)), o = UiWindowOptions, rest = Function({}, {}), wake = Function({ Stands }, {}), is_over = Boolean, native = Native, stands = Function({}, { Stands }), inside = Optional(WindowContext), ui = tree.UI, win = windows.Window, copied = Function({ selections.DataOfferCallback }, {}), show = Function({}, {}), handle = Function({ List(windows.WindowEvent), Function({ windows.WindowEvent }, { Boolean }) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
+--: Shown = {
+--:   behind = Optional(List(Shown)), o = UiWindowOptions, rest = Function({}, {}), wake = Function({ Stands }, {}), is_over = Boolean,
+--:   native = Native, stands = Function({}, { Stands }), inside = Optional(WindowContext), ui = tree.UI, win = windows.Window,
+--:   copied = Function({ selections.DataOfferCallback }, {}), show = Function({}, {}),
+--:   handle = Function({ List(windows.WindowEvent), Function({ windows.WindowEvent }, { Boolean }) }, { Boolean }),
+--:   waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}),
+--:   next_ms = Function({}, { Optional(Number) }),
+--: }
 -- What whoever opened it has of it.
 -- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
 -- add(options): something else is in the same window as well, and is what the window shows; what was shown stays, behind it. come(): the window shows this one of its contents. is_front(): whether it does. Closing one of several leaves the window open,
 --   and when it was the one shown, another one is.
 -- replace(options): something else is in the same window from now on, which takes the size that options.first or else options.size asks for if it holds nothing else. What was in it is closed (options.closed), and its Opened does nothing to the window any more. One that isn't shown is replaced where it is, and the window goes on showing what it shows. nil and why: the window was closed, or something else has replaced this already
---: WindowContentHandle = { add_content = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), come = Function({}, {}), is_content_shown = Function({}, { Boolean }), replace = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), close = Function({}, {}), switch_to_window = Function({}, {}), move_and_resize = Function({ windows.WindowRectCallback, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), request_activation = Function({}, {}), allow_next_window_activation = Function({}, {}), put = Function({ places.WindowRole }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), read_clipboard = Function({ selections.DataOfferCallback }, {}) }
+--: WindowContentHandle = {
+--:   add_content = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), come = Function({}, {}),
+--:   is_content_shown = Function({}, { Boolean }),
+--:   replace = Function({ UiWindowOptions }, { Optional(WindowContentHandle), Optional(String) }), close = Function({}, {}),
+--:   switch_to_window = Function({}, {}), move_and_resize = Function({ windows.WindowRectCallback, Function({}, {}) }, {}),
+--:   size = Function({}, { Number, Number }), forget = Function({}, {}), request_activation = Function({}, {}),
+--:   allow_next_window_activation = Function({}, {}), put = Function({ places.WindowRole }, { Boolean, Optional(String) }),
+--:   set_title = Function({ String }, {}), copy = Function({ selections.DataSource }, {}),
+--:   read_clipboard = Function({ selections.DataOfferCallback }, {}),
+--: }
 
 -- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
 local function offer_from(win, heard, which, offered)

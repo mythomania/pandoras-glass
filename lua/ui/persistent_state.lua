@@ -34,11 +34,18 @@ local M = {}
 
 -- The path of the focused element; by_key: it got the focus by Tab, so a focus indicator is shown.
 --: Focus = { path = String, is_focused_by_keyboard = Boolean }
---: UiStateSnapshot = { choices = Map(String, choices.Saved), scroll_positions = Map(String, spots.ScrollAnchor), fields = Map(String, fields.SavedFieldState), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)) }
+--: UiStateSnapshot = {
+--:   choices = Map(String, choices.Saved), scroll_positions = Map(String, spots.ScrollAnchor),
+--:   fields = Map(String, fields.SavedFieldState), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)),
+--: }
 
 -- saved: loaded state that hasn't been used yet.
 -- waiting: the same for planes.
---: Store = { planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers, saved = UiStateSnapshot, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard) }
+--: Store = {
+--:   planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers,
+--:   saved = UiStateSnapshot, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field),
+--:   focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard),
+--: }
 --: Heard = Function({ String, String, edits.Edit, fields.Field }, {})
 
 local Kept = {}

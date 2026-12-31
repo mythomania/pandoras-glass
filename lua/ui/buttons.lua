@@ -17,8 +17,15 @@ local M = {}
 
 local max = math.max
 
---: Button = { description = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), is_checked = Optional(Boolean), sign = Optional(String) }
---: Options = { label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}), on_hint_changed = Function({ Optional(String) }, {}), room = Optional(Number), fits = Optional(Function({ Number }, {})), button_content = Optional(String) }
+--: Button = {
+--:   description = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String),
+--:   is_checked = Optional(Boolean), sign = Optional(String),
+--: }
+--: Options = {
+--:   label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}),
+--:   on_hint_changed = Function({ Optional(String) }, {}), room = Optional(Number), fits = Optional(Function({ Number }, {})),
+--:   button_content = Optional(String),
+--: }
 --: extends(Options, markings.ButtonAppearance)
 
 -- Logical pixels: the size of the letters, and the space beside them; the space beside a sign that stands alone.

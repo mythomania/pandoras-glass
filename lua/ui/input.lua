@@ -35,7 +35,11 @@ local SLOP = { mouse = 4, pen = 6, touch = 10 }
 local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 
 -- which: "clipboard" or "primary", the selection that a middle click pastes.
---: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}), offer = Optional(Function({ String, selections.DataSource }, {})), given = Optional(Function({ String }, { Optional(selections.DataOffer) })) }
+--: Clipboard = {
+--:   set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}),
+--:   offer = Optional(Function({ String, selections.DataSource }, {})),
+--:   given = Optional(Function({ String }, { Optional(selections.DataOffer) })),
+--: }
 -- time: as for keys.
 --: How = { device = String, shift = Boolean, ctrl = Boolean, alt = Optional(Boolean), time = Number }
 -- paths: from the inside out.
@@ -55,11 +59,20 @@ Input.__index = Input
 -- the press then only counts while the element is at `at`, the position after the press took effect.
 -- lifting: the field whose selected text was pressed. The selection is only changed on release if the pointer hasn't moved.
 -- Items are being chosen with a frame. x, y: where it began, which moves along with the items. boxes: where they were the last time. has: those that it touches; one that has been scrolled out of sight stays as it was.
---: Framing = { path = String, x = Number, y = Number, boxes = Map(String, controls.Box), has = Map(String, Boolean), timer = Optional(timers.Timer) }
+--: Framing = {
+--:   path = String, x = Number, y = Number, boxes = Map(String, controls.Box), has = Map(String, Boolean), timer = Optional(timers.Timer),
+--: }
 -- A value is being painted (below, "Painting a value"). path: the element that was pressed; so: the value. within: the element whose rows it goes by, once the pointer has reached one, and rest: the path of the pressed element
 -- from its row on. x, y: where the pointer was last. was: what those that were changed had, by path, and order: these in the order of their change. stroke: ui.persistent_state's, of where it's made.
---: Painting = { path = String, so = Boolean, within = Optional(String), rest = String, x = Number, y = Number, was = Map(String, String), order = List(String), stroke = Function({ String }, {}) }
---: Gesture = { painting = Optional(Painting), framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
+--: Painting = {
+--:   path = String, so = Boolean, within = Optional(String), rest = String, x = Number, y = Number, was = Map(String, String),
+--:   order = List(String), stroke = Function({ String }, {}),
+--: }
+--: Gesture = {
+--:   painting = Optional(Painting), framing = Optional(Framing), lifting = Optional(String), how = How, x = Number, y = Number,
+--:   last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String),
+--:   over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean,
+--: }
 
 function M.new(ui, now_ms, clipboard, dragged)
 	--: is(ui, tree.UI)
@@ -252,7 +265,8 @@ local function point_at(node, p)
 end
 
 local function pointing_of(what, x, y, button, how, count, dx, dy)
-	--: is(what, controls.PointingKind); is(x, Number); is(y, Number); is(button, Optional(String)); is(how, Optional(How)); is(count, Number); is(dx, Number); is(dy, Number)
+	--: is(what, controls.PointingKind); is(x, Number); is(y, Number); is(button, Optional(String)); is(how, Optional(How))
+	--: is(count, Number); is(dx, Number); is(dy, Number)
 	--: returns(controls.Pointing)
 	return { discriminator = what, button = button, x = x, y = y, w = 0, h = 0, dx = dx, dy = dy, count = count, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, device = how and how.device or "mouse" }
 end
@@ -573,7 +587,8 @@ end
 
 -- The elements like the pressed one in the siblings of `row` in `within` that the pointer has crossed on its way from x0, y0 to x1, y1. rest: the path of the pressed one from its row on.
 local function crossed(self, within, row, rest, x0, y0, x1, y1)
-	--: is(self, Input); is(within, tree.Node); is(row, tree.Node); is(rest, String); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(self, Input); is(within, tree.Node); is(row, tree.Node); is(rest, String); is(x0, Number); is(y0, Number); is(x1, Number)
+	--: is(y1, Number)
 	--: returns(List(String))
 	local rows, siblings, out = {}, {}, {} --: is(rows, List(Row)); is(siblings, List(tree.Node)); is(out, List(String))
 	add_named(within, siblings)

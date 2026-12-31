@@ -75,7 +75,10 @@ local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expan
 -- The cached selection of the view id, because clients request the selected items one by one, and there can be 100,000.
 -- told: whether it has changed since.
 --: Chosen = { id = String, keys = List(String), reader = changes.ChangeReader, told = Boolean }
---: Window = { number = Number, ui = tree.UI, title = String, meaning = meanings.Meaning, known = Map(String, Known), focus = Optional(String), active = Boolean, typed = Optional(Typed), chosen = Optional(Chosen), said = Map(String, String) }
+--: Window = {
+--:   number = Number, ui = tree.UI, title = String, meaning = meanings.Meaning, known = Map(String, Known), focus = Optional(String),
+--:   active = Boolean, typed = Optional(Typed), chosen = Optional(Chosen), said = Map(String, String),
+--: }
 --: Object = { window = Window, id = String, about = meanings.About }
 --: Values = List(v.Value)
 --: Answered = { String, Values }

@@ -60,12 +60,22 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.DifferenceOptio
 --: local Version = pieces.PieceTree
 
 -- The saved state, as in text.edit.
---: SavedFieldState = { content = pieces.PieceTree, anchor = Number, caret = Number, affinity = String, undo_stack = List(edits.Edit), redo_stack = List(edits.Edit) }
+--: SavedFieldState = {
+--:   content = pieces.PieceTree, anchor = Number, caret = Number, affinity = String, undo_stack = List(edits.Edit),
+--:   redo_stack = List(edits.Edit),
+--: }
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
---: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), on_text_changed = Optional(Function({ Function({}, { String }) }, {})) }
+--: Options = {
+--:   text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean),
+--:   can_change = Optional(Boolean), now_ms = Function({}, { Number }),
+--:   on_text_changed = Optional(Function({ Function({}, { String }) }, {})),
+--: }
 
 -- line: the marker for line comments. around: the markers for block comments (as in writing.languages). blocks: as in text.line_edits. indent: one level of indentation if the text has none yet; a tab by default.
---: Code = { line = Optional(String), block_comment_markers = Optional(List(String)), indent = Optional(String), blocks = Optional(line_edits.Blocks) }
+--: Code = {
+--:   line = Optional(String), block_comment_markers = Optional(List(String)), indent = Optional(String),
+--:   blocks = Optional(line_edits.Blocks),
+--: }
 
 -- How ui.text_field_renderer shows a field.
 --: Worn = { style = layouts.TextStyle, editor = editors.Editor }

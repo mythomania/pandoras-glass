@@ -53,7 +53,11 @@ local M = {}
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 
---: Options = { event_loop = results.EventLoop, table = tables.Table, copy = Optional(Function({ String }, {})), open = Optional(Function({ String, Number }, {})), table_writer = Optional(tables.TableEditor), is_small = Optional(Boolean), view_only = Optional(String), show_message = Optional(Function({ String }, {})), saved_state = Optional(json.Json) }
+--: Options = {
+--:   event_loop = results.EventLoop, table = tables.Table, copy = Optional(Function({ String }, {})),
+--:   open = Optional(Function({ String, Number }, {})), table_writer = Optional(tables.TableEditor), is_small = Optional(Boolean),
+--:   view_only = Optional(String), show_message = Optional(Function({ String }, {})), saved_state = Optional(json.Json),
+--: }
 -- A loaded row. first: the column that its values begin with. fixed: the values of frozen columns, if they aren't included in these. is_after_hidden: the file hides rows directly before it
 --: Line = { row = tables.Row, first = Number, fixed = Optional(tables.Row), is_after_hidden = Boolean }
 -- The position of a cell. at: of the row, for comparing the order of rows. column: 0: the whole row
@@ -61,14 +65,26 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 -- A range between two cells. is_rows: whole rows. is_columns: whole columns
 --: Area = { from = Place, to = Place, is_rows = Boolean, is_columns = Boolean }
 -- A cell that is at least partly visible. x, w: in letters from the left edge of the visible area. y: in rows from its top, below the headers. is_fixed: it doesn't scroll
---: SeenColumn = { index = Number, x = Number, w = Number, is_fixed = Boolean, column = tables.Column, is_chosen = Boolean, order = Optional(tables.Order) }
+--: SeenColumn = {
+--:   index = Number, x = Number, w = Number, is_fixed = Boolean, column = tables.Column, is_chosen = Boolean,
+--:   order = Optional(tables.Order),
+--: }
 --: SeenRow = { index = Number, y = Number, h = Number, is_fixed = Boolean, line = Line }
 -- fixed_high, fixed_letters: the size of the frozen part. merged: the merged cells of the table, if the rows are in their original order
---: Seen = { columns = List(SeenColumn), rows = List(SeenRow), fixed_high = Number, fixed_letters = Number, digits = Number, active = Optional(Place), merged = List(tables.MergedCellRange), trouble = Optional(String), is_empty = Boolean }
+--: Seen = {
+--:   columns = List(SeenColumn), rows = List(SeenRow), fixed_high = Number, fixed_letters = Number, digits = Number,
+--:   active = Optional(Place), merged = List(tables.MergedCellRange), trouble = Optional(String), is_empty = Boolean,
+--: }
 --: How = { is_more = Boolean, is_further = Boolean }
---: About = { name = String, column = String, number = Optional(Number), text = String, count = Optional(Number), trouble = Optional(String), hint = Optional(String), omitted_content_labels = List(String) }
+--: About = {
+--:   name = String, column = String, number = Optional(Number), text = String, count = Optional(Number), trouble = Optional(String),
+--:   hint = Optional(String), omitted_content_labels = List(String),
+--: }
 -- The cell being edited. text: the initial text. column_shown: of the table. problem: why the entered value isn't valid
---: Typed = { key = String, at = Number, column = Number, column_shown = tables.Column, text = String, row = tables.Row, first = Number, before = tables.Value, is_new_text = Boolean, problem = Optional(String) }
+--: Typed = {
+--:   key = String, at = Number, column = Number, column_shown = tables.Column, text = String, row = tables.Row, first = Number,
+--:   before = tables.Value, is_new_text = Boolean, problem = Optional(String),
+--: }
 -- How often a value occurs among the loaded rows, and in which of them first.
 --: Frequent = { condition = property.Condition, count = Number, at = Number }
 -- The last copied values, so that pasting them here keeps their types.
@@ -190,8 +206,15 @@ function M.new(o)
 	--: returns(Grid)
 	local self = setmetatable({ grid_options = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
 		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, edited_cell = nil, copied_last = nil, cut = nil, hint = nil, is_focus_requested = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
-	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.TableLayoutDetails); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
-	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Operation)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.edited_cell, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.cut, Optional(Cut)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
+	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition))
+	--: is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.TableLayoutDetails)
+	--: is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
+	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command))
+	--: is(self.running, Optional(results.Operation)); is(self.trouble, Optional(String)); is(self.count, Optional(Number))
+	--: is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched))
+	--: is(self.edited_cell, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.cut, Optional(Cut))
+	--: is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number))
+	--: is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
 	--: is(self.from_saved, Optional(Saved)); is(self.hint_told, Optional(String))
 	local saved = o.saved_state
 	if saved then take_back(self, saved) end
@@ -455,7 +478,8 @@ end
 
 -- next_(the result, as lines without hidden ones). Not called if there has been another query since.
 local function ask(self, place, count, next_, done)
-	--: is(self, Grid); is(place, tables.RowPosition); is(count, Number); is(next_, Function({ tables.RowPage, List(Line) }, {})); is(done, Function({}, {}))
+	--: is(self, Grid); is(place, tables.RowPosition); is(count, Number); is(next_, Function({ tables.RowPage, List(Line) }, {}))
+	--: is(done, Function({}, {}))
 	--: returns()
 	local turn, first, last, held = self.turn, self.first_column, self.last_column, self.shape.columns_in_sight
 	local function fail(result)
@@ -1782,7 +1806,8 @@ end
 
 -- told(rows, first, next_key): all rows of a range, including those that aren't loaded. first: the column that their values begin with
 local function gather(self, area, from_column, to_column, most, told)
-	--: is(self, Grid); is(area, Area); is(from_column, Number); is(to_column, Number); is(most, Number); is(told, Function({ List(tables.Row), Optional(String) }, {}))
+	--: is(self, Grid); is(area, Area); is(from_column, Number); is(to_column, Number); is(most, Number)
+	--: is(told, Function({ List(tables.Row), Optional(String) }, {}))
 	--: returns()
 	local from, to = bounds(self, area)
 	local begins, all, table_ = area.from.at <= area.to.at and area.from or area.to, {}, self.table
@@ -1884,7 +1909,8 @@ end
 --: Moved = { puts = List(tables.CellEdit), from = Grid }
 -- moved: what is to be emptied once that has worked.
 local function paste(self, given, values, as_typed, moved)
-	--: is(moved, Optional(Moved)); is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value)))); is(as_typed, List(Map(Number, Boolean)))
+	--: is(moved, Optional(Moved)); is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value))))
+	--: is(as_typed, List(Map(Number, Boolean)))
 	--: returns()
 	local writes = writer(self)
 	if not writes then return end

@@ -16,7 +16,10 @@ local M = {}
 
 local max, min = math.max, math.min
 
---: Options = { person = elements.Person, size = Number, ink = Number, line = Number, halo = Optional(display.Halo), wide = Boolean, most_bytes = Number }
+--: Options = {
+--:   person = elements.Person, size = Number, ink = Number, line = Number, halo = Optional(display.Halo), wide = Boolean,
+--:   most_bytes = Number,
+--: }
 --: Budget = { left = Number }
 
 -- How the marks are called in code_colors.

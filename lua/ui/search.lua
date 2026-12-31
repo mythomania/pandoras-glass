@@ -21,13 +21,18 @@ local things = require("ui.page_description")
 local M = {}
 
 -- wrong: why the text can't be searched for, such as a mistake in a regular expression
---: State = { count = Number, current_match_index = Optional(Number), is_complete = Boolean, current_match_text = String, wrong = Optional(String) }
+--: State = {
+--:   count = Number, current_match_index = Optional(Number), is_complete = Boolean, current_match_text = String, wrong = Optional(String),
+--: }
 -- options: whether each check is on, by "case", "word" and "pattern"
 -- What only a text has that can be edited. begins(): the search starts at the caret. leaves() -> a function that goes back to where the caret is now. selected(): what is selected, if it can be searched for
 -- replace(by): replaces the current match and goes to the next. replace_all(by) -> how many. go_to_line(text) -> whether it is one: "12", or with a column "12:5"
 --: Editing = { options = Map(String, Boolean), check = Function({ String, Boolean }, {}), begins = Function({}, {}), leaves = Function({}, { Function({}, {}) }), selected = Function({}, { Optional(String) }),
 --:   can_replace = Function({}, { Boolean }), replace = Function({ String }, {}), replace_all = Function({ String }, { Number }), go_to_line = Function({ String }, { Boolean }), count_lines = Function({}, { Number }) }
---: Searched = { set_search_text = Function({ String }, {}), move_by_matches = Function({ Number }, {}), state = Function({}, { State }), editing = Optional(Editing) }
+--: Searched = {
+--:   set_search_text = Function({ String }, {}), move_by_matches = Function({ Number }, {}), state = Function({}, { State }),
+--:   editing = Optional(Editing),
+--: }
 
 local Search = {}
 Search.__index = Search

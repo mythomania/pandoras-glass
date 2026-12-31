@@ -9,7 +9,10 @@ local M = {}
 
 -- by: how many items this key moves in the view that receives it, if any; only the arrangement knows. by_then(active): the same, computed from another active item once pending
 -- changes are applied. again: a key repeat. time: when it was pressed, in ms. It can be earlier than now, only differences are meaningful, and the clock can restart at 0.
---: Key = { item_delta = Optional(Number), by_then = Optional(Function({ Optional(String) }, { Optional(Number) })), key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, is_repeat = Boolean, time = Number }
+--: Key = {
+--:   item_delta = Optional(Number), by_then = Optional(Function({ Optional(String) }, { Optional(Number) })), key = Optional(String),
+--:   text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, is_repeat = Boolean, time = Number,
+--: }
 -- x, y: in the element's coordinates. device: "mouse", "touch", "pen", "keyboard", or "reader" for a screen reader.
 --: PressEvent = { x = Number, y = Number, w = Number, h = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
 
@@ -22,7 +25,10 @@ local M = {}
 -- Raw pointer input for an element with input handling of its own, such as a terminal. x, y: in the element's coordinates, also outside it while a button is held. button: "left",
 -- "middle" or "right"; nil for wheels and for moves without a button. dx, dy: the distance that a wheel would scroll, else 0. count: consecutive presses including this one.
 --: PointingKind = OneOf("press", "release", "move", "wheel")
---: Pointing = { discriminator = PointingKind, button = Optional(String), x = Number, y = Number, w = Number, h = Number, dx = Number, dy = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
+--: Pointing = {
+--:   discriminator = PointingKind, button = Optional(String), x = Number, y = Number, w = Number, h = Number, dx = Number, dy = Number,
+--:   count = Number, shift = Boolean, ctrl = Boolean, device = String,
+--: }
 
 -- The selection of a view, for screen readers. many: multiple selection is possible. keys(): in the order of the view.
 --: Chosen = { many = Boolean, keys = Function({}, { List(String) }), choose = Function({ List(String) }, {}) }
@@ -33,7 +39,12 @@ local M = {}
 -- The cells of a table that draws them itself, for screen readers. Rows are numbered from 1 in the whole table and identified by key; most aren't loaded. count_rows(): nil if unknown.
 -- row(key), key_at(row): nil if that row isn't loaded. active(): row and column. at(x, y): the cell there, in the table's coordinates.
 --: CellSaid = { name = String, is_chosen = Boolean, box = Optional(Box) }
---: Cells = { count_rows = Function({}, { Optional(Number) }), row = Function({ String }, { Optional(Number) }), key_at = Function({ Number }, { Optional(String) }), cell = Function({ String, Number }, { Optional(CellSaid) }), active = Function({}, { Optional(String), Optional(Number) }), at = Function({ Number, Number }, { Optional(String), Optional(Number) }) }
+--: Cells = {
+--:   count_rows = Function({}, { Optional(Number) }), row = Function({ String }, { Optional(Number) }),
+--:   key_at = Function({ Number }, { Optional(String) }), cell = Function({ String, Number }, { Optional(CellSaid) }),
+--:   active = Function({}, { Optional(String), Optional(Number) }),
+--:   at = Function({ Number, Number }, { Optional(String), Optional(Number) }),
+--: }
 
 -- What an element is to the user, and the input that it accepts.
 --   role: an ARIA role. checked: "true", "false" or "mixed". choice: the selection of the items inside. columns: the headings of a table. cells: for a table that draws its own.
@@ -62,8 +73,29 @@ local M = {}
 --   says: announced to screen readers when it changes, whoever has the focus.
 --: InnerBox = { x = Number, y = Number, w = Number, h = Number }
 --: Inner = { key = String, is = ControlProperties, box = Optional(InnerBox) }
---: Frame = { in_items = Optional(Boolean), canceled = Optional(Function({}, {})), begins = Function({ String }, { Boolean }), chosen = Function({ List(String), Boolean }, {}), fill = Number, line = Number, halo = Optional(Number) }
---: ControlProperties = { set = Optional(Function({ Boolean }, {})), frame = Optional(Frame), pan = Optional(Function({ Number, Number }, {})), can_pan = Optional(Function({}, { Boolean })), scale = Optional(Function({}, { Optional(Number) })), says = Optional(String), inner = Optional(Function({}, { List(Inner) })), on_pointer_input = Optional(Function({ Pointing }, { Boolean })), should_capture_key = Optional(Function({ Key }, { Boolean })), cursor = Optional(String), cursor_at = Optional(Function({ Number, Number }, { Optional(String) })), zoom = Optional(Function({ Number, Number, Number }, {})), across = Optional(Boolean), role = String, name = Optional(String), level = Optional(Level), cells = Optional(Cells), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), scroll_request_id = Optional(Number), focusable = Optional(Boolean), is_focus_requested = Optional(Boolean), reveals = Optional(Boolean), should_preserve_focus = Optional(Boolean), press = Optional(Function({ PressEvent }, {})), context = Optional(Function({ PressEvent }, {})), entered = Optional(Function({ Pointer }, {})), on_pointer_leave = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), offers = Optional(Function({ Boolean }, { Optional(selections.DataSource) })), takes = Optional(Function({ selections.DataOffer }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
+--: Frame = {
+--:   in_items = Optional(Boolean), canceled = Optional(Function({}, {})), begins = Function({ String }, { Boolean }),
+--:   chosen = Function({ List(String), Boolean }, {}), fill = Number, line = Number, halo = Optional(Number),
+--: }
+--: ControlProperties = {
+--:   set = Optional(Function({ Boolean }, {})), frame = Optional(Frame), pan = Optional(Function({ Number, Number }, {})),
+--:   can_pan = Optional(Function({}, { Boolean })), scale = Optional(Function({}, { Optional(Number) })), says = Optional(String),
+--:   inner = Optional(Function({}, { List(Inner) })), on_pointer_input = Optional(Function({ Pointing }, { Boolean })),
+--:   should_capture_key = Optional(Function({ Key }, { Boolean })), cursor = Optional(String),
+--:   cursor_at = Optional(Function({ Number, Number }, { Optional(String) })), zoom = Optional(Function({ Number, Number, Number }, {})),
+--:   across = Optional(Boolean), role = String, name = Optional(String), level = Optional(Level), cells = Optional(Cells),
+--:   value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean),
+--:   choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String),
+--:   modal = Optional(Boolean), active = Optional(String), scroll_request_id = Optional(Number), focusable = Optional(Boolean),
+--:   is_focus_requested = Optional(Boolean), reveals = Optional(Boolean), should_preserve_focus = Optional(Boolean),
+--:   press = Optional(Function({ PressEvent }, {})), context = Optional(Function({ PressEvent }, {})),
+--:   entered = Optional(Function({ Pointer }, {})), on_pointer_leave = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})),
+--:   can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar),
+--:   key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })),
+--:   paste = Optional(Function({ String }, {})), offers = Optional(Function({ Boolean }, { Optional(selections.DataSource) })),
+--:   takes = Optional(Function({ selections.DataOffer }, {})), edit = Optional(field.Field),
+--:   focused = Optional(Function({ Boolean, Boolean }, {})),
+--: }
 
 -- The items of a view, ordered and identified by key.
 --   key_at(index): nil if the item exists but isn't loaded. This call should start loading it, and once loaded the source must notify through what count or key_at reads.
@@ -71,6 +103,11 @@ local M = {}
 --   stays(key): asked once after the order has changed, with the item whose position in the view was going to be kept: the item to keep instead, because `key` itself has moved, or nil for `key`; and whether to
 --     start at the first item instead
 --   is_far: not everything is loaded, so callers shouldn't request more than they show. name(key): for type-ahead, without creating the element. letters(key): the family of fonts its name is written in; nil: that of everything else.
---: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), letters = Optional(Function({ String }, { Optional(String) })), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
+--: Source = {
+--:   count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }),
+--:   index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }),
+--:   letters = Optional(Function({ String }, { Optional(String) })), is_partially_loaded = Optional(Boolean),
+--:   find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })),
+--: }
 
 return M

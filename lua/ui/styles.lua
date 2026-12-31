@@ -390,7 +390,11 @@ end
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
 -- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
---: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, String), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.LayoutStyle)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
+--: Sheet = {
+--:   look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, String), fits = Map(String, Boolean),
+--:   nested = Map(String, Boolean), lays = Map(String, List(lays.LayoutStyle)), kinds = Map(String, String),
+--:   elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean,
+--: }
 
 local function selector_of(on, name)
 	--: is(on, Sheet)

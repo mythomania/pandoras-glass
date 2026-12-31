@@ -36,7 +36,10 @@ local M = {}
 -- wide: how wide it is at its own size; or scale: how many logical pixels one of its own is, 1 if nothing is said. size: how many of its own it has, width and height, if that isn't how many the program hands over.
 -- insets: only in nine parts, and then always: how many of its own pixels belong to its edges at the top, right, bottom and left; sides: how wide those are here, else as many at that scale.
 -- One in nine parts takes the place of `line`, has no round corners, and is the last of what is behind.
---: Picture = { discriminator = "picture", picture = String, mode = String, image_width_rem = Optional(Number), scale = Optional(Number), size = Optional(List(Number)), insets = Optional(List(Number)), sides = Optional(List(Number)) }
+--: Picture = {
+--:   discriminator = "picture", picture = String, mode = String, image_width_rem = Optional(Number), scale = Optional(Number),
+--:   size = Optional(List(Number)), insets = Optional(List(Number)), sides = Optional(List(Number)),
+--: }
 --: Layer = OneOf(Linear, Radial, Conic, Picture)
 -- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box, below a
 -- frame.
@@ -64,7 +67,18 @@ local M = {}
 -- draw.display_list has it. cut: only what lies in this shape is seen, with shadows and border.
 -- Any of these, and front, make it a group of its own: what blends in there sees only what is in there, and it lies over
 -- what stands beside it.
---: Rule = { name = Optional(String), element_kind = Optional(String), spread = Optional(Boolean), layout = Optional(lays.LayoutStyle), padding_inline_rem = Optional(Number), padding_block_rem = Optional(Number), padding_inline_start_rem = Optional(Number), padding_inline_end_rem = Optional(Number), top = Optional(Number), bottom = Optional(Number), min_width_rem = Optional(Number), max_width_rem = Optional(Number), min_height_rem = Optional(Number), max_height_rem = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), text_halo = Optional(Halo), selected = Optional(Color), selected_line = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), corner_radius_rem = Optional(Number), ring = Optional(Color), background_layers = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(blends.BlendMode), clip_shape = Optional(Cut), conditional_styles = Optional(List(ConditionalStyle)) }
+--: Rule = {
+--:   name = Optional(String), element_kind = Optional(String), spread = Optional(Boolean), layout = Optional(lays.LayoutStyle),
+--:   padding_inline_rem = Optional(Number), padding_block_rem = Optional(Number), padding_inline_start_rem = Optional(Number),
+--:   padding_inline_end_rem = Optional(Number), top = Optional(Number), bottom = Optional(Number), min_width_rem = Optional(Number),
+--:   max_width_rem = Optional(Number), min_height_rem = Optional(Number), max_height_rem = Optional(Number), size = Optional(Number),
+--:   weight = Optional(Number), color = Optional(Color), text_halo = Optional(Halo), selected = Optional(Color),
+--:   selected_line = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color),
+--:   corner_radius_rem = Optional(Number), ring = Optional(Color), background_layers = Optional(List(Layer)),
+--:   front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number),
+--:   scaled = Optional(Number), blend = Optional(blends.BlendMode), clip_shape = Optional(Cut),
+--:   conditional_styles = Optional(List(ConditionalStyle)),
+--: }
 
 -- What a rule says while something is so; all that is named has to be. Of several that are met, a later one wins.
 --   hovered, pressed, chosen: also if that is something inside of it. chosen: also that a check is on. active: the keys go
@@ -79,7 +93,20 @@ local M = {}
 --   colors, or less movement; there is no pointer that can be over something without pressing.
 --   What the pointer and the keys do can't be asked of page and top, which are always there.
 -- usual: not said by the look, but by M.focus.
---: ConditionalStyle = { hovered = Optional(Boolean), pressed = Optional(Boolean), is_selected_or_checked = Optional(Boolean), active = Optional(Boolean), open = Optional(Boolean), is_disabled = Optional(Boolean), state = Optional(String), ancestor_style_name = Optional(String), page_width_below_rem = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), layout = Optional(lays.LayoutStyle), padding_inline_rem = Optional(Number), padding_block_rem = Optional(Number), padding_inline_start_rem = Optional(Number), padding_inline_end_rem = Optional(Number), top = Optional(Number), bottom = Optional(Number), min_width_rem = Optional(Number), max_width_rem = Optional(Number), min_height_rem = Optional(Number), max_height_rem = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), text_halo = Optional(Halo), selected = Optional(Color), selected_line = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), corner_radius_rem = Optional(Number), ring = Optional(Color), background_layers = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(blends.BlendMode), clip_shape = Optional(Cut) }
+--: ConditionalStyle = {
+--:   hovered = Optional(Boolean), pressed = Optional(Boolean), is_selected_or_checked = Optional(Boolean), active = Optional(Boolean),
+--:   open = Optional(Boolean), is_disabled = Optional(Boolean), state = Optional(String), ancestor_style_name = Optional(String),
+--:   page_width_below_rem = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean),
+--:   no_hover = Optional(Boolean), usual = Optional(Boolean), layout = Optional(lays.LayoutStyle), padding_inline_rem = Optional(Number),
+--:   padding_block_rem = Optional(Number), padding_inline_start_rem = Optional(Number), padding_inline_end_rem = Optional(Number),
+--:   top = Optional(Number), bottom = Optional(Number), min_width_rem = Optional(Number), max_width_rem = Optional(Number),
+--:   min_height_rem = Optional(Number), max_height_rem = Optional(Number), size = Optional(Number), weight = Optional(Number),
+--:   color = Optional(Color), text_halo = Optional(Halo), selected = Optional(Color), selected_line = Optional(Color),
+--:   align = Optional(String), fill = Optional(Color), line = Optional(Color), corner_radius_rem = Optional(Number),
+--:   ring = Optional(Color), background_layers = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)),
+--:   solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(blends.BlendMode),
+--:   clip_shape = Optional(Cut),
+--: }
 
 -- All rules of a look by name. Those named like a kind of ui.page_description (page, top, heading, text, link, button, field, check,
 -- one_of, range, meter, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the

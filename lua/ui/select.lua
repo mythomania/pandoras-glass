@@ -17,7 +17,10 @@ local M = {}
 local huge = math.huge
 
 -- asked: ui.item_queries for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
---: Options = { disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.Asked, value = Function({}, { Optional(String) }), set = Function({ String }, {}) }
+--: Options = {
+--:   disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.Asked,
+--:   value = Function({}, { Optional(String) }), set = Function({ String }, {}),
+--: }
 
 local Select = {}
 Select.__index = Select

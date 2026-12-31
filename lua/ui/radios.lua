@@ -8,7 +8,10 @@ local controls = require("ui.control")
 
 local M = {}
 
---: Options = { name = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), disabled = Optional(Boolean), rtl = Boolean }
+--: Options = {
+--:   name = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), disabled = Optional(Boolean),
+--:   rtl = Boolean,
+--: }
 
 local Radios = {}
 Radios.__index = Radios

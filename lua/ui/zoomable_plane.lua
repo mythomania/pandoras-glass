@@ -71,16 +71,32 @@ local PATIENCE_MS = 200
 -- The lines are at first, first + every and so on.
 --: Step = { block_size_px = Number, start_offset_px = Number }
 --: Grid = { x = Step, y = Step }
---: Giving = { each = Optional(Function({ Area }, {})), grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
+--: Giving = {
+--:   each = Optional(Function({ Area }, {})), grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean,
+--:   area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip),
+--: }
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.page_description.
 -- text: written in it on one line, from its start, as far as it has room; nil: nothing is.
---: PlaneMark = { key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number, text = Optional(String) }
+--: PlaneMark = {
+--:   key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number,
+--:   text = Optional(String),
+--: }
 -- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
 -- press: where there is no mark that does something.
---: On = { label = String, marks = Optional(List(PlaneMark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.PressEvent }, {})) }
+--: On = {
+--:   label = String, marks = Optional(List(PlaneMark)), list = Optional(lists.ListBox),
+--:   press = Optional(Function({ controls.PressEvent }, {})),
+--: }
 
---: PlanePointerEvent = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean, button = String, device = String }
---: PlaneTool = { takes_middle = Optional(Boolean), key = Optional(Function({ String }, { Boolean })), on_pointer_down = Function({ PlanePointerEvent }, {}), move = Function({ PlanePointerEvent }, {}), on_pointer_up = Function({ PlanePointerEvent }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(PlanePointerEvent) }, { Optional(String) }) }
+--: PlanePointerEvent = {
+--:   x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean, button = String, device = String,
+--: }
+--: PlaneTool = {
+--:   takes_middle = Optional(Boolean), key = Optional(Function({ String }, { Boolean })),
+--:   on_pointer_down = Function({ PlanePointerEvent }, {}), move = Function({ PlanePointerEvent }, {}),
+--:   on_pointer_up = Function({ PlanePointerEvent }, {}), cancel = Function({}, { Boolean }),
+--:   cursor = Function({ Optional(PlanePointerEvent) }, { Optional(String) }),
+--: }
 -- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
 -- parted: it's told in status.visible_box which part of that is visible, and called again when that changes.
 --: PlaneOverlay = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
@@ -89,7 +105,9 @@ local PATIENCE_MS = 200
 --: PlacedElement = { key = String, x = Number, y = Number, w = Number, h = Number, element = elements.Element, takes_pointer = Boolean }
 
 --: WindowRectCallback = Function({ popups.Rect }, { Optional(popups.Rect) })
---: Frame = { move_and_resize = Function({ WindowRectCallback, Function({}, {}) }, {}), schedule_after = Function({ Number, Function({}, {}) }, {}) }
+--: Frame = {
+--:   move_and_resize = Function({ WindowRectCallback, Function({}, {}) }, {}), schedule_after = Function({ Number, Function({}, {}) }, {}),
+--: }
 -- The view after the window has the size w, h: all of it, or this scale and position.
 --: Next = { scale = Number, left = Number, top = Number, w = Number, h = Number, is_whole = Boolean }
 -- A zoom that waits for the window to be resized.
@@ -170,7 +188,8 @@ end
 -- One axis of within_room. at: the pointer. from: where the image begins. image: its new size. own: the window. room_from and room_to: from within_room's room.
 -- Returns the start and size of the window, and where the image begins in it.
 local function along(at, from, by, image, own, was, room_from, room_to, keeps)
-	--: is(at, Number); is(from, Number); is(by, Number); is(image, Number); is(own, Number); is(was, Number); is(room_from, Number); is(room_to, Number); is(keeps, Boolean)
+	--: is(at, Number); is(from, Number); is(by, Number); is(image, Number); is(own, Number); is(was, Number); is(room_from, Number)
+	--: is(room_to, Number); is(keeps, Boolean)
 	--: returns(Number, Number, Number)
 	local start = at + (from - at) * by
 	-- If the user made the window smaller than the image although there was space, it stays that way until the whole image fits.

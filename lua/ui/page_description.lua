@@ -16,35 +16,77 @@ local M = {}
 --: Heading = { discriminator = "heading", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String }
 -- live: announced to screen readers when it changes: "status" when convenient, "alert" immediately, for errors. A status must already exist, with the text "", before it has a message.
 -- done: progress from 0 to 1. The text is then a progress bar with the name `label` and the value `text`. letters: as those of a Field.
---: Text = { discriminator = "text", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, letters = Optional(String), live = Optional(String), label = Optional(String), done = Optional(Number) }
+--: Text = {
+--:   discriminator = "text", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String,
+--:   letters = Optional(String), live = Optional(String), label = Optional(String), done = Optional(Number),
+--: }
 -- label: the alternative text; "" if it adds nothing to the surrounding text.
---: Picture = { discriminator = "picture", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), picture = String, label = String }
+--: Picture = {
+--:   discriminator = "picture", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), picture = String,
+--:   label = String,
+--: }
 -- to: an address starting with http:, https:, mailto:, /, # or ?. picture: shown before the text; `lay` in the rule can arrange them as "picture" and "text".
---: Link = { discriminator = "link", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), target_url = String }
+--: Link = {
+--:   discriminator = "link", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String,
+--:   label = Optional(String), picture = Optional(String), target_url = String,
+--: }
 -- An item of a menu. checked: "true" or "false" for toggles. line: a separator above it. items: a submenu. opens, keys: as for buttons; keys only work in the menu of a page.
---: Item = { states = Optional(List(String)), keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), is_disabled = Optional(Boolean), checked_state = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
+--: Item = {
+--:   states = Optional(List(String)), keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})),
+--:   is_disabled = Optional(Boolean), checked_state = Optional(String), line = Optional(Boolean),
+--:   items = Optional(Function({}, { List(Item) })), opens = Optional(String),
+--: }
 -- label: its name, if it isn't the text. off: disabled. keys: shortcuts such as "ctrl+shift+z" that work regardless of focus, unless a text field uses them.
 -- menu: opens a menu instead of calling press. opens, closes: the key of the dialog that `press` opens or closes, so that a page can do it without the program. The dialog belongs to the
 -- first button that opens it, and returns the focus there.
---: Button = { discriminator = "button", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), press = Optional(Function({}, {})), is_disabled = Optional(Boolean), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })), opens = Optional(String), closes = Optional(String) }
+--: Button = {
+--:   discriminator = "button", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String,
+--:   label = Optional(String), picture = Optional(String), press = Optional(Function({}, {})), is_disabled = Optional(Boolean),
+--:   keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })), opens = Optional(String), closes = Optional(String),
+--: }
 -- Its editor says whether it is of one line or several. done(how): "enter" (only of one line), "escape", or "left" when the
 -- focus goes elsewhere. letters: "fixed", or the name of a family of fonts, if it isn't written in those of everything else (ui.elements' Person);
 -- tab: how many spaces a tab goes at most, 8 if nothing is said; hangs: whether wrapped lines are indented like the line they belong to; numbers: whether line numbers are beside it; colors: for what its coloring finds, if not ui.code_colors'.
---: Field = { discriminator = "field", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, letters = Optional(String), tab = Optional(Number), should_indent_wrapped_lines = Optional(Boolean), numbers = Optional(Boolean), display_options = Optional(elements.TextFieldDisplayOptions), colors = Optional(Map(String, Number)), search = Optional(Boolean), on_editing_ended = Optional(Function({ String }, {})) }
+--: Field = {
+--:   discriminator = "field", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String,
+--:   field = fields.Field, letters = Optional(String), tab = Optional(Number), should_indent_wrapped_lines = Optional(Boolean),
+--:   numbers = Optional(Boolean), display_options = Optional(elements.TextFieldDisplayOptions), colors = Optional(Map(String, Number)),
+--:   search = Optional(Boolean), on_editing_ended = Optional(Function({ String }, {})),
+--: }
 -- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be. label: its name if it isn't the text.
---: Check = { discriminator = "check", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), checked_state = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
+--: Check = {
+--:   discriminator = "check", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String,
+--:   label = Optional(String), checked_state = String, set = Function({ Boolean }, {}), off = Optional(Boolean),
+--: }
 -- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
---: Choose = { discriminator = "one_of", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
+--: Choose = {
+--:   discriminator = "one_of", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String,
+--:   source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean),
+--: }
 -- A slider for a value from 0 to 1. text: the value in words, such as "1:02 of 3:40". set(value, is_dragged): is_dragged while the pointer moves it, and at the end false.
 -- wave: the waveform of what it goes through, drawn in a window where the slider is long enough. live: as ui.toolbar's Slider has it: the value at this moment, which
 -- a window draws instead of `value`, anew by itself.
---: Range = { discriminator = "range", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String, set = Function({ Number, Boolean }, {}), off = Optional(Boolean), waveform = Optional(toolbars.Wave), live = Optional(Function({}, { Number })) }
+--: Range = {
+--:   discriminator = "range", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String,
+--:   value = Number, text = String, set = Function({ Number, Boolean }, {}), off = Optional(Boolean), waveform = Optional(toolbars.Wave),
+--:   live = Optional(Function({}, { Number })),
+--: }
 -- A share from 0 to 1 that is shown as a bar and can't be changed, such as how full a disk is: ARIA's meter. text: the value in words, such as "62%".
---: Meter = { discriminator = "meter", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String }
+--: Meter = {
+--:   discriminator = "meter", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String,
+--:   value = Number, text = String,
+--: }
 -- A collapsible section. The content only exists while it's open.
---: Unfold = { discriminator = "unfold", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = PageElement }
+--: Unfold = {
+--:   discriminator = "unfold", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String,
+--:   open = Boolean, set = Function({ Boolean }, {}), inside = PageElement,
+--: }
 -- is_navigation: links to elsewhere, a landmark for screen readers. menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.
---: Group = { discriminator = "group", is_navigation = Optional(Boolean), key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(PageElement), menu = Optional(Function({}, { List(Item) })) }
+--: Group = {
+--:   discriminator = "group", is_navigation = Optional(Boolean), key = String, style_rule = Optional(looks.Rule),
+--:   states = Optional(List(String)), label = Optional(String), children = List(PageElement),
+--:   menu = Optional(Function({}, { List(Item) })),
+--: }
 
 -- A table cell: a text, or anything else but another table. look: its name is that of the cell's place in the arrangement of the row.
 --: Cell = { style_rule = looks.Rule, states = Optional(List(String)), text = Optional(String), page_element = Optional(PageElement) }
@@ -53,7 +95,13 @@ local M = {}
 -- like: cells with every look that one in a row can have. A page needs it where the rows aren't known when its style is made (browser_client.sheets); nil: they have no look of their own.
 -- row(key, is_unseen): the cells. is_unseen: nobody can see it yet, so what costs something to get can be left out; it's asked for again later. can_drag: in a page, all of a row can be dragged, not only a link or picture in it. shows: identifies the current content if that can change; each has its own scroll position.
 -- list: selection and keyboard handling; without it nothing can be selected. keys: shortcuts beyond those of every list. menu(): actions for the selection.
---: Table = { like = Optional(List(Cell)), discriminator = "table", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, content_key = Optional(String), row = Function({ String, Boolean }, { List(Cell) }), can_drag = Optional(Boolean), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
+--: Table = {
+--:   like = Optional(List(Cell)), discriminator = "table", key = String, style_rule = Optional(looks.Rule),
+--:   states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source,
+--:   content_key = Optional(String), row = Function({ String, Boolean }, { List(Cell) }), can_drag = Optional(Boolean),
+--:   row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)),
+--:   menu = Optional(Function({}, { List(Item) })),
+--: }
 -- A zoomable surface that scrolls both ways. w, h: its size in whole units, one of which is a logical pixel at 100 %. picture: stretched to fill it. plane: the zoom state, from ui.persistent_state.
 -- Its look can't have padding.
 -- fills: pictures behind it that fill what is seen of it, however it's scrolled; another list whenever anything of them has changed, also what a name stands for.
@@ -62,20 +110,34 @@ local M = {}
 -- mark, because the marks themselves are only accessible with a pointer. Selecting a row scrolls its mark into view, and the other way round.
 -- What the user is drawing (plane:give()) is on top of the marks.
 -- held: elements of a window at places on the surface (ui.zoomable_plane's Held). A page doesn't show them.
---: Plane = { discriminator = "plane", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), background_images = Optional(List(looks.Picture)), plane = planes.Plane, overlay = Optional(planes.PlaneOverlay), placed_elements = Optional(List(planes.PlacedElement)), marks = Optional(List(planes.PlaneMark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.PressEvent }, {})) }
+--: Plane = {
+--:   discriminator = "plane", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number,
+--:   h = Number, picture = Optional(String), background_images = Optional(List(looks.Picture)), plane = planes.Plane,
+--:   overlay = Optional(planes.PlaneOverlay), placed_elements = Optional(List(planes.PlacedElement)),
+--:   marks = Optional(List(planes.PlaneMark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.PressEvent }, {})),
+--: }
 --: extends(Plane, planes.On)
 -- A document from elsewhere, such as HTML, with its own styles and scrolling. As the page's main it fills the page; elsewhere it's as high as its content, up to 20.
 -- document: a name that the program resolves for ui.window_renderer (pages.document_element) and ui.page (a frame address, pages.sandboxed_iframe).
---: Document = { discriminator = "document", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
+--: Document = {
+--:   discriminator = "document", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), document = String,
+--:   label = String,
+--: }
 --: PageElement = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Range, Meter, Unfold, Group, Table, Plane, Document)
 
 -- A modal dialog. close(): called for Escape.
---: Dialog = { discriminator = "dialog", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(PageElement) }
+--: Dialog = {
+--:   discriminator = "dialog", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), name = String,
+--:   open = Boolean, close = Function({}, {}), children = List(PageElement),
+--: }
 
 -- look: all rules, by name. top: always visible. main: scrolls if it's longer than the page; a multi-line field, a plane or a document fills the page. side: beside such a main, or below it
 -- if the page is narrower than 48 text heights; it scrolls separately. If it only has a table, that fills it and scrolls by itself. menu(): actions for the whole page. Their shortcuts always work. The program that shows the page decides how the menu
 -- is opened.
---: Page = { menu = Optional(Function({}, { List(Item) })), title = String, style_sheet = looks.Sheet, top = List(PageElement), main = PageElement, sidebar = Optional(Group), dialogs = Optional(List(Dialog)) }
+--: Page = {
+--:   menu = Optional(Function({}, { List(Item) })), title = String, style_sheet = looks.Sheet, top = List(PageElement), main = PageElement,
+--:   sidebar = Optional(Group), dialogs = Optional(List(Dialog)),
+--: }
 
 
 -- page.side, or nil. An error if main can't have one.

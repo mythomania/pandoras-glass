@@ -38,12 +38,19 @@ local huge, max, min = math.huge, math.max, math.min
 --: Next = Function({ String, Optional(String), Boolean, Function({ Optional(String) }, {}) }, {})
 --: Among = Function({ List(String), Function({ List(String) }, {}) }, {})
 --: Answers = { step = Step, between = Between, all = All, next = Next, among = Among }
---: Asked = { step = Step, between = Between, all = All, next = Next, among = Among, turn = Function({ Function({}, {}) }, {}), act = Function({ Function({ Function({}, {}) }, {}) }, {}) }
+--: Asked = {
+--:   step = Step, between = Between, all = All, next = Next, among = Among, turn = Function({ Function({}, {}) }, {}),
+--:   act = Function({ Function({ Function({}, {}) }, {}) }, {}),
+--: }
 
 -- Calls the function it's given, once, with a function that processes the result.
 --: Question = Function({ Function({ Function({}, {}) }, {}) }, {})
 
---: Now = { step = Function({ Optional(String), Number }, { Optional(String), Number }), between = Function({ String, String }, { List(String) }), all = Function({}, { List(String) }), next = Function({ String, Optional(String), Boolean }, { Optional(String), Number }), among = Function({ List(String) }, { List(String) }) }
+--: Now = {
+--:   step = Function({ Optional(String), Number }, { Optional(String), Number }), between = Function({ String, String }, { List(String) }),
+--:   all = Function({}, { List(String) }), next = Function({ String, Optional(String), Boolean }, { Optional(String), Number }),
+--:   among = Function({ List(String) }, { List(String) }),
+--: }
 local function answers_of(source)
 	--: is(source, controls.Source)
 	--: returns(Now)

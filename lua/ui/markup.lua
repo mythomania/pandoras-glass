@@ -25,15 +25,26 @@ local M = {}
 
 -- Attributes without a value have "".
 --: Attribute = { String, String }
---: ElementOrigin = OneOf({ discriminator = "thing", page_element = things.PageElement, id_prefix = String }, { discriminator = "item", item = things.Item }, { discriminator = "row", table = things.Table, id = String, id_prefix = String }, { discriminator = "one", choice_element = things.Choose, key = String }, { discriminator = "dialog", dialog = things.Dialog })
---: Element = { discriminator = "element", tag = String, attributes = List(Attribute), children = List(HtmlNode), element_origin = Optional(ElementOrigin) }
+--: ElementOrigin = OneOf(
+--:   { discriminator = "thing", page_element = things.PageElement, id_prefix = String }, { discriminator = "item", item = things.Item },
+--:   { discriminator = "row", table = things.Table, id = String, id_prefix = String },
+--:   { discriminator = "one", choice_element = things.Choose, key = String }, { discriminator = "dialog", dialog = things.Dialog })
+--: Element = {
+--:   discriminator = "element", tag = String, attributes = List(Attribute), children = List(HtmlNode),
+--:   element_origin = Optional(ElementOrigin),
+--: }
 --: Words = { discriminator = "words", text = String }
 --: HtmlNode = OneOf(Element, Words)
 
 -- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.sandboxed_iframe). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
 -- states the total. is_unseen: as for the rows of ui.page_description' Table.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
---: MarkupOptions = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }), is_unseen = Optional(Boolean) }
+--: MarkupOptions = {
+--:   prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })),
+--:   documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })),
+--:   is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }),
+--:   is_unseen = Optional(Boolean),
+--: }
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -132,7 +143,10 @@ end
 
 -- look: all rules. asks: the attributes of the last field that requests the focus. before: the prefix of the ids that are being
 -- written. thing: creates the elements of a thing; here because things can be nested in each other.
---: Writing = { look = looks.Sheet, options = MarkupOptions, asks = Optional(Attributes), before = String, is_in_list = Boolean, thing = Function({ Writing, things.PageElement }, { List(HtmlNode) }) }
+--: Writing = {
+--:   look = looks.Sheet, options = MarkupOptions, asks = Optional(Attributes), before = String, is_in_list = Boolean,
+--:   thing = Function({ Writing, things.PageElement }, { List(HtmlNode) }),
+--: }
 
 local function field_of(on, el, id)
 	--: is(on, Writing)

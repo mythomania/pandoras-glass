@@ -19,7 +19,11 @@ M.BASE, M.css = styles.BASE, styles.css
 -- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
 -- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
 -- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
+--: Options = {
+--:   language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)),
+--:   initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures),
+--:   documents = Optional(Function({ String }, { String })),
+--: }
 
 local function escape(text)
 	--: is(text, String)

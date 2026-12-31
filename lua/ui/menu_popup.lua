@@ -22,7 +22,10 @@ local ROOM = 4000
 
 --: local Popup = popups.Popup
 -- place: where in the window it opens, in device pixels.
---: Options = { win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), look = looks.Sheet, name = String, items = Function({}, { List(things.Item) }), place = popups.Rect }
+--: Options = {
+--:   win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), look = looks.Sheet, name = String,
+--:   items = Function({}, { List(things.Item) }), place = popups.Rect,
+--: }
 
 local Popped = {}
 Popped.__index = Popped

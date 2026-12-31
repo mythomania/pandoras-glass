@@ -45,8 +45,15 @@ local max, min, huge = math.max, math.min, math.huge
 --: LargeImage = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
---: DocumentView = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean) }
---: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
+--: DocumentView = {
+--:   element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched),
+--:   has_fixed_size = Optional(Boolean),
+--: }
+--: Options = {
+--:   find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept,
+--:   page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
+--:   documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})),
+--: }
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -56,18 +63,28 @@ local max, min, huge = math.max, math.min, math.huge
 
 -- What is kept of a table from one description to the next. sign: what else its rows were made with. shown: how often something was to be brought into view
 -- when it was described last.
---: Table = { el = things.Table, columns = String, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String, bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }), menu = menus.Menu, sheet = elements.Element, asked = Optional(String), shown = Optional(Number) }
+--: Table = {
+--:   el = things.Table, columns = String, rule = looks.Rule, dress = Dress, ink = Ink, near = Optional(Near), sign = String,
+--:   bar = bars.Bar, view = Function({ String }, { elements.Element }), thumb = Function({ String }, { elements.Element }),
+--:   menu = menus.Menu, sheet = elements.Element, asked = Optional(String), shown = Optional(Number),
+--: }
 -- And of a menu, by the place of what it belongs to; items: as they are now.
 --: Menu = { menu = menus.Menu, items = Function({}, { List(things.Item) }) }
 -- option: makes the element of one that can be chosen; it is another function if anything that it says may be different.
---: Choosing = { el = things.Choose, select = selects.Select, radios = radios.Radios, bar = bars.Bar, option = Function({ String }, { elements.Element }), dress = Dress, ink = Ink, near = Near, value = Optional(String) }
+--: Choosing = {
+--:   el = things.Choose, select = selects.Select, radios = radios.Radios, bar = bars.Bar,
+--:   option = Function({ String }, { elements.Element }), dress = Dress, ink = Ink, near = Near, value = Optional(String),
+--: }
 
 -- A picture as it was handed over last; it can be another one under the same name.
 --: Image = { image = pixel_images.PixelImage, draw = elements.Draw }
 --: Under = { large = Optional(LargeImage), image = Optional(pixel_images.PixelImage), draw = elements.Draw }
 
 -- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
---: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.LayoutManager, across = bars.Bar, fill = elements.ScrollingLayout, size = dresses.Size, make = Function({ String }, { elements.Element }) }
+--: Plane = {
+--:   el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.LayoutManager,
+--:   across = bars.Bar, fill = elements.ScrollingLayout, size = dresses.Size, make = Function({ String }, { elements.Element }),
+--: }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
 local THUMB, BAR = 28, dresses.BAR
@@ -417,7 +434,10 @@ function M.new(o)
 	end
 
 	-- What can be pressed and is called something, with a picture before that and a mark after it. above: what it opens.
-	--: Pressed = { key = Optional(String), text = String, picture = Optional(String), mark = Optional(String), is = controls.ControlProperties, above = Optional(elements.Element) }
+	--: Pressed = {
+	--:   key = Optional(String), text = String, picture = Optional(String), mark = Optional(String), is = controls.ControlProperties,
+	--:   above = Optional(elements.Element),
+	--: }
 	local function pressed_of(dress, inside, worn, mask, may, d)
 		--: is(dress, Dress)
 		--: is(inside, Around)
@@ -674,7 +694,10 @@ function M.new(o)
 	end
 
 	-- A box and what it means.
-	--: Checking = { key = String, text = String, look = Optional(looks.Rule), states = List(String), mark = Optional(String), chosen = Boolean, off = Boolean, is = controls.ControlProperties }
+	--: Checking = {
+	--:   key = String, text = String, look = Optional(looks.Rule), states = List(String), mark = Optional(String), chosen = Boolean,
+	--:   off = Boolean, is = controls.ControlProperties,
+	--: }
 	local function check_of(dress, around, d)
 		--: is(dress, Dress)
 		--: is(around, Around)

@@ -37,11 +37,23 @@ local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
---: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, secondary_text = Optional(String), is_checked = Boolean, sign = Optional(String), hint = Optional(String) }
+--: Choice = {
+--:   is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, secondary_text = Optional(String),
+--:   is_checked = Boolean, sign = Optional(String), hint = Optional(String),
+--: }
 --: Group = { label = String, discriminator = OneOf("one", "any", "do"), choices = List(Choice), is_segmented = Optional(Boolean) }
---: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, get_value_text = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), list_completions = Optional(Function({}, { List(Choice) })), fill = Optional(Function({ String }, {})), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
+--: Chooser = {
+--:   color = Optional(Function({}, { Number })), id = String, label = String, get_value_text = Function({}, { Optional(String) }),
+--:   is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field),
+--:   list_completions = Optional(Function({}, { List(Choice) })), fill = Optional(Function({ String }, {})),
+--:   groups = Function({}, { List(Group) }), pick = Function({ String }, {}),
+--: }
 --: Most = { w = Number, h = Number }
---: Options = { person = elements.Person, colors = markings.Colors, is_panel_open = Boolean, press = Function({}, {}), sign = Optional(String), button_content = Optional(String), on_hint_changed = Optional(Function({ Optional(String) }, {})), room = Optional(Number), max_panel_size = Optional(Most), bar = Optional(bars.Bar) }
+--: Options = {
+--:   person = elements.Person, colors = markings.Colors, is_panel_open = Boolean, press = Function({}, {}), sign = Optional(String),
+--:   button_content = Optional(String), on_hint_changed = Optional(Function({ Optional(String) }, {})), room = Optional(Number),
+--:   max_panel_size = Optional(Most), bar = Optional(bars.Bar),
+--: }
 --: extends(Options, markings.ButtonAppearance)
 
 -- Logical pixels: the size of the letters, the space beside what is in a control, and the size of the signs.

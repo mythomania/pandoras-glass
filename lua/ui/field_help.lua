@@ -38,7 +38,12 @@ local LONGEST = 200
 
 -- problems: marked, and explained under the pointer. completion: suggestions appear while typing. explanations: what is under the pointer is explained. The commands work without these, except that nothing is marked without problems.
 --: Wants = { problems = Boolean, completion = Boolean, explanations = Boolean }
---: Options = { edited_text = edits.Text, event_loop = results.EventLoop, name = String, get_help_settings = Function({}, { Wants }), show_message = Function({ String }, {}), on_help_changed = Function({}, {}), review_multi_file_changes = Optional(Function({ List(helpers.TextChange) }, {})), visit = Optional(Function({ List(TextSpot), String }, {})) }
+--: Options = {
+--:   edited_text = edits.Text, event_loop = results.EventLoop, name = String, get_help_settings = Function({}, { Wants }),
+--:   show_message = Function({ String }, {}), on_help_changed = Function({}, {}),
+--:   review_multi_file_changes = Optional(Function({ List(helpers.TextChange) }, {})),
+--:   visit = Optional(Function({ List(TextSpot), String }, {})),
+--: }
 -- A place that somebody can go to. spot_path: of its file; nil: it's in this text
 --: TextSpot = { spot_path = Optional(String), spot_place = helpers.TextPlace }
 -- kind: of a problem, else nil.
@@ -46,7 +51,10 @@ local LONGEST = 200
 --: Item = { label = String, about = Optional(String), changes = List(helpers.TextChange) }
 --: PopupKind = OneOf("completion", "fixes", "about")
 -- to: the end of what it's about. caret: where the caret was when it was opened, or after the last typed letter. is_called: the user asked for it with a command. by_pointer: it belongs to the pointer and not to the caret.
---: Popup = { kind = PopupKind, at = Number, texts = List(Said), items = List(Item), active = Number, has_keys = Boolean, caret = Number, is_called = Boolean, by_pointer = Boolean, to = Number }
+--: Popup = {
+--:   kind = PopupKind, at = Number, texts = List(Said), items = List(Item), active = Number, has_keys = Boolean, caret = Number,
+--:   is_called = Boolean, by_pointer = Boolean, to = Number,
+--: }
 -- As ui.control's Key.
 --: Key = { key = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
 
@@ -316,7 +324,8 @@ end
 
 -- find(text, at, told): asks one Helper for places, or nil if it can't. none: said if there are none. title: of the list of several.
 local function look_for(self, title, none, find)
-	--: is(self, Help); is(title, String); is(none, String); is(find, Function({ helpers.OpenText, Number, results.ResultCallback(List(helpers.TextPlace)) }, { Optional(results.Operation) }))
+	--: is(self, Help); is(title, String); is(none, String)
+	--: is(find, Function({ helpers.OpenText, Number, results.ResultCallback(List(helpers.TextPlace)) }, { Optional(results.Operation) }))
 	--: returns()
 	self:close_popup()
 	local on, o, is_over = self.on, self.o, false

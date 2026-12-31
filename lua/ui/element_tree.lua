@@ -46,7 +46,10 @@ Node.__index = Node
 -- pixels per logical pixel.
 -- opens: the window has just been opened, so an element in it gets the focus, and shows it, as if the user had pressed Tab.
 -- clear: the window is transparent where nothing is drawn.
---: Options = { opens = Optional(Boolean), person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
+--: Options = {
+--:   opens = Optional(Boolean), person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }),
+--:   w = Number, h = Number, scale = Number,
+--: }
 
 --: Twins = { one = Node, other = Node }
 -- State shared by all nodes of a UI.
@@ -59,7 +62,14 @@ Node.__index = Node
 --   guests: the parts with a ui.persistent_state of their own, by path.
 --   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
 --   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
---: Hub = { page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.PixelBounds), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
+--: Hub = {
+--:   page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number,
+--:   wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node),
+--:   unfilled = List(Node), by_path = Map(String, Node), damage = List(region.PixelBounds), spoiled = Number, stale = Boolean,
+--:   scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String),
+--:   came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String),
+--:   made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State,
+--: }
 
 -- State of views.
 --   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
@@ -67,7 +77,12 @@ Node.__index = Node
 --   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
 --   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
---: Seen = { framed = Optional(Framed), high = heights.Heights, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.ScrollAnchor, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--: Seen = {
+--:   framed = Optional(Framed), high = heights.Heights, wide = Number, past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number,
+--:   over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.ScrollAnchor,
+--:   place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number,
+--:   due = Boolean, filling = Boolean, reveal = Optional(String),
+--: }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -104,7 +119,10 @@ end
 --: Aside = { left = Number, finish = Number, other = Number }
 -- across: how far a text whose lines aren't wrapped is scrolled sideways; nil: they are.
 -- drop: where in the text something that is held over it would be inserted.
---: Typing = { drop = Optional(Number), slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
+--: Typing = {
+--:   drop = Optional(Number), slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number,
+--:   stamp = Optional(Number),
+--: }
 
 local function typing_of(node)
 	--: is(node, Node)
@@ -1868,7 +1886,8 @@ end
 
 -- top, ascent: of the line that it belongs to.
 local function draw_number(list, el, number, left, top, ascent, color)
-	--: is(list, display.DisplayList); is(el, elements.Text); is(number, Number); is(left, Number); is(top, Number); is(ascent, Number); is(color, Number)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(number, Number); is(left, Number); is(top, Number); is(ascent, Number)
+	--: is(color, Number)
 	--: returns()
 	local digits = number_layout(el.style, number)
 	local there = digits.lines[1]
@@ -1942,7 +1961,8 @@ end
 -- What is folded, and, while the pointer is over the text, what can be. inside: for what is within the lines; list: for the signs beside them.
 local function draw_folds(list, inside, node, el, on, first, last, left, gutter)
 	--: is(inside, display.DisplayList); is(gutter, Number)
-	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(left, Number)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number)
+	--: is(left, Number)
 	--: returns()
 	local folding, is_over = on.folding, node.hub.hovered == node.path
 	if not folding or not is_over and #folding.folded == 0 then return end
@@ -2178,7 +2198,10 @@ local function hide(hub, node)
 end
 
 -- Something that is drawn after its siblings.
---: Later = { node = Node, owner = Optional(Node), corners = Optional(Corners), x = Number, y = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+--: Later = {
+--:   node = Node, owner = Optional(Node), corners = Optional(Corners), x = Number, y = Number, x0 = Number, y0 = Number, x1 = Number,
+--:   y1 = Number,
+--: }
 -- Collects the drawings (leaves). later: groups with `as`, and those with `last`. whole: they are all combined into one picture, so
 -- they don't mark areas to draw again themselves.
 -- corners: the rounded corners that currently clip.

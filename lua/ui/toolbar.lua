@@ -49,7 +49,12 @@ local floor, max, min = math.floor, math.max, math.min
 --:   columns = Optional(List(Number)),
 --: }
 --: Button = { discriminator = "button", id = String, sign = String, label = String, min_toolbar_width_px = Optional(Number) }
---: Slider = { discriminator = "slider", id = String, label = String, width_px = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), on_pointer_leave = Optional(Function({}, {})), min_toolbar_width_px = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })), live = Optional(Function({}, { Number })) }
+--: Slider = {
+--:   discriminator = "slider", id = String, label = String, width_px = Optional(Number), value = Function({}, { Number }),
+--:   text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })),
+--:   on_pointer_leave = Optional(Function({}, {})), min_toolbar_width_px = Optional(Number),
+--:   peaks = Optional(Function({}, { Optional(Wave) })), live = Optional(Function({}, { Number })),
+--: }
 --: Text = { discriminator = "text", id = String, text = String, widest = String, min_toolbar_width_px = Optional(Number) }
 --: Levels = {
 --:   discriminator = "levels",
@@ -63,7 +68,11 @@ local floor, max, min = math.floor, math.max, math.min
 --: }
 --: ToolbarItem = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), list_items = Function({}, { List(ToolbarItem) }) }
---: Options = { person = elements.Person, colors = markings.Colors, width_px = Number, run = Function({ String }, {}), on_hovered_tip_changed = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})), wheel = Function({ String }, {}) }
+--: Options = {
+--:   person = elements.Person, colors = markings.Colors, width_px = Number, run = Function({ String }, {}),
+--:   on_hovered_tip_changed = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})),
+--:   wheel = Function({ String }, {}),
+--: }
 
 -- Logical pixels. LEAST: the slider that gets the remaining space. KNOB: the radius of what is dragged; the ends of the groove are that far from the ends of the slider.
 local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, control_height.HEIGHT, signs.SIDE, 60, 6, 4
@@ -271,7 +280,8 @@ end
 -- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; "smooth": the same values as one
 -- filled curve through the bars' heights, with a line through their peaks above it; else: the samples of a line. The values begin after values[from].
 function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
-	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number); is(peak_color, Number); is(values, List(Number)); is(from, Number)
+	--: is(list, display_lists.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(kind, String); is(color, Number)
+	--: is(peak_color, Number); is(values, List(Number)); is(from, Number)
 	--: returns()
 	local count = #values - from
 	if kind == "spectrum" then

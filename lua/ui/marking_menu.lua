@@ -27,12 +27,19 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 --: Item = { is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), sign = Optional(String) }
 -- What a button with a sign shows: "icon", "label" or "icon_and_label"; nil: "icon"
 --: ButtonAppearance = { button_content = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, danger = Number, danger_halo = Optional(display.Halo), secondary_text_color = Number, active = Number, active_line = Optional(Number), selected_text_background_color = Number, marked_line = Optional(Number), corner_radius_px = Number, text_halo = Optional(display.Halo) }
+--: Colors = {
+--:   fill = Number, line = Number, ink = Number, danger = Number, danger_halo = Optional(display.Halo), secondary_text_color = Number,
+--:   active = Number, active_line = Optional(Number), selected_text_background_color = Number, marked_line = Optional(Number),
+--:   corner_radius_px = Number, text_halo = Optional(display.Halo),
+--: }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: ItemActionCallback = Function({ String, String, Number }, {})
 --: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Shown = { x = Number, y = Number, is_held = Boolean, slots = Map(Number, Item), chosen = ItemActionCallback, active = Optional(Number), since = Number, boxes = Map(Number, Box), w = Number, h = Number, from = Optional(Number) }
+--: Shown = {
+--:   x = Number, y = Number, is_held = Boolean, slots = Map(Number, Item), chosen = ItemActionCallback, active = Optional(Number),
+--:   since = Number, boxes = Map(Number, Box), w = Number, h = Number, from = Optional(Number),
+--: }
 
 local Menu = {}
 Menu.__index = Menu

@@ -33,14 +33,24 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 local THAW_MS = 400
 
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Control = { key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
+--: Control = {
+--:   key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }),
+--:   raw = Boolean, is_kept = Boolean,
+--: }
 --: Told = Function({ String, String, Number, Number }, {})
 --: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean, Optional(popups.Rect), Boolean }, { nears.AttachedPopupPlacement })
 --: Open = Function({ Control, nears.AttachedPopupPlacement, nears.Pointer }, { Optional(nears.Near) })
---: Options = { gap_px = Number, controls = Function({}, { List(Control) }), compute_popup_placement = PlaceOf, find_inner_row = Function({ Control }, { Optional(String) }), open = Open, on_pointer_event = Told, now_ms = Function({}, { Number }), has_open_popup = Function({}, { Boolean }) }
+--: Options = {
+--:   gap_px = Number, controls = Function({}, { List(Control) }), compute_popup_placement = PlaceOf,
+--:   find_inner_row = Function({ Control }, { Optional(String) }), open = Open, on_pointer_event = Told, now_ms = Function({}, { Number }),
+--:   has_open_popup = Function({}, { Boolean }),
+--: }
 -- no_room: those that it stands below leave no room for it; above_y, above_h: where they were then. line: it begins a line: "after" those before it, or "back" on their other side.
 -- is_fit: it's where it can stay, so it's drawn. is_seen: it has been drawn.
---: One = { above_y = Optional(Number), above_h = Optional(Number), no_room = Boolean, line = Optional(String), is_fit = Boolean, is_seen = Boolean, near = nears.Near, side = String, dx = Number, dy = Number, gravity = String }
+--: One = {
+--:   above_y = Optional(Number), above_h = Optional(Number), no_room = Boolean, line = Optional(String), is_fit = Boolean,
+--:   is_seen = Boolean, near = nears.Near, side = String, dx = Number, dy = Number, gravity = String,
+--: }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
 -- The row that the pointer is in. keys: its controls in their order, with those that are no longer asked for. was: each as it was asked for last. away_ms: since when the pointer isn't in it.
 --: Frozen = { row = String, keys = List(String), was = Map(String, Control), away_ms = Optional(Number) }
@@ -75,7 +85,8 @@ end
 
 -- how: as One's line. span: the box around those before it on its side.
 local function place_of(self, control, before, above, span, how, no_room)
-	--: is(self, Beside); is(control, Control); is(before, Optional(popups.Rect)); is(above, Optional(popups.Rect)); is(span, Optional(popups.Rect)); is(how, Optional(String)); is(no_room, Boolean)
+	--: is(self, Beside); is(control, Control); is(before, Optional(popups.Rect)); is(above, Optional(popups.Rect))
+	--: is(span, Optional(popups.Rect)); is(how, Optional(String)); is(no_room, Boolean)
 	--: returns(nears.AttachedPopupPlacement)
 	if not how or not span then return self.o.compute_popup_placement(control, before, above, no_room, nil, false) end
 	-- Back from all that is on that side of the window.
@@ -95,7 +106,8 @@ function M.new(o)
 	-- spans, waited: as run() left its `spans` and `waits`.
 	--: is(self.spans, Map(String, popups.Rect)); is(self.waited, Set(String))
 	--: is(self.controls, List(Control)); is(self.placed, List(Control)); is(self.frozen, Optional(Frozen)); is(self.fresh_until, Number)
-	--: is(self.all, Map(String, One)); is(self.hovered_control_key, Optional(String)); is(self.since, Number); is(self.pressed_control, Optional(Pressed))
+	--: is(self.all, Map(String, One)); is(self.hovered_control_key, Optional(String)); is(self.since, Number)
+	--: is(self.pressed_control, Optional(Pressed))
 	return self
 end
 

@@ -29,13 +29,18 @@ local M = {}
 
 local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, math.rad
 
---: Options = { person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })) }
+--: Options = {
+--:   person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
+--: }
 
 -- What is passed on to what is inside.
 --: Ink = { size = Number, color = looks.Color, weight = Number, align = String, halo = Optional(display.Halo) }
 -- What conditions ask about a thing, and about those around it. name: of the rule that it names itself. path: its name for
 -- ui.interaction_state.
---: Near = { kind = String, name = Optional(String), path = String, chosen = Boolean, open = Boolean, off = Boolean, states = Optional(List(String)), above = Optional(Near) }
+--: Near = {
+--:   kind = String, name = Optional(String), path = String, chosen = Boolean, open = Boolean, off = Boolean,
+--:   states = Optional(List(String)), above = Optional(Near),
+--: }
 
 -- A condition of a rule. fluid: it is only about the pointer and the focus and changes no size, so that the drawing can
 -- see to it by itself, and nothing is described anew when the pointer moves.
@@ -44,13 +49,18 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --: Box = { names = List(String), more = String, bar = Optional(bars.Bar), size = Optional(Size), arrange = elements.LayoutManager }
 -- A rule with the conditions that are met. boxes: its arrangements, one for each row of names. bare: how wide it is with nothing in
 -- it, logical pixels; least: how narrow it can be, if it says so.
---: Now = { rule = looks.Rule, boxes = List(Box), as = Optional(elements.As), clip = elements.Clip, bare = Number, least = Optional(Number) }
+--: Now = {
+--:   rule = looks.Rule, boxes = List(Box), as = Optional(elements.As), clip = elements.Clip, bare = Number, least = Optional(Number),
+--: }
 -- nows: by the numbers of the conditions that are met, as bits.
 --: Rules = { rule = looks.Rule, conditions = List(Condition), nows = Map(Number, Now) }
 -- A rule as things of one kind wear it. plate: whether it can have anything behind it; front: or in front; boxed: whether it has any use for
 -- a box; felt: whether it asks for the pointer. rings: whether it can have a ring; full: which always lies over what is inside.
 -- shows: whether it says itself that the keys go there.
---: Worn = { rules = Rules, name = Optional(String), plate = Boolean, front = Boolean, rings = Boolean, full = Boolean, boxed = Boolean, felt = Boolean, shows = Boolean, draw = elements.Draw, ring = elements.Draw, over = elements.Draw }
+--: Worn = {
+--:   rules = Rules, name = Optional(String), plate = Boolean, front = Boolean, rings = Boolean, full = Boolean, boxed = Boolean,
+--:   felt = Boolean, shows = Boolean, draw = elements.Draw, ring = elements.Draw, over = elements.Draw,
+--: }
 -- A look, prepared. watched: the names of rules around that something inside asks about, and whether for the pointer. blends:
 -- something can blend with what is behind it.
 --: Dress = { sheet = looks.Sheet, worn = Map(String, Map(looks.Rule, Worn)), watched = Map(String, Boolean), blends = Boolean }
@@ -59,7 +69,12 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- its height. start: what is in it stays as high as it is where there is more room. least: how narrow it can be made, if that isn't as its rule says. ring: it can have the focus itself, though
 -- its kind usually doesn't. full: something in it would hide a ring that it has. names: of the rules of the children, for arrangements that go by them; none: only the first
 -- child counts.
---: Dressed = { key = Optional(String), is = Optional(controls.ControlProperties), names = List(String), children = List(elements.Element), middle = Optional(Boolean), start = Optional(Boolean), one = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number), least = Optional(Number), above = Optional(elements.Above), ring = Optional(Boolean), full = Optional(Boolean), last = Optional(Boolean), alone = Optional(Boolean), behind = Optional(elements.Under) }
+--: Dressed = {
+--:   key = Optional(String), is = Optional(controls.ControlProperties), names = List(String), children = List(elements.Element),
+--:   middle = Optional(Boolean), start = Optional(Boolean), one = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number),
+--:   least = Optional(Number), above = Optional(elements.Above), ring = Optional(Boolean), full = Optional(Boolean),
+--:   last = Optional(Boolean), alone = Optional(Boolean), behind = Optional(elements.Under),
+--: }
 -- alone: what blends in it sees nothing of what is behind it, as in a page, but for `behind` if its rule has no fill.
 -- view: what scrolls; its rule's room around is seen to: at the sides by this, above and below by what is in it.
 -- most: how high it gets if the rule doesn't say it, logical pixels. sides: whether there is room at the sides.
@@ -70,7 +85,12 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --: Size = Function({ Number, Number }, { Number, Number })
 -- lies_over: the bars are drawn over what is seen instead of beside it, so that its room is always the same.
 --: Across = { thumb = elements.Element, size = Size, lies_over = Optional(Boolean) }
---: Scrolled = { across = Optional(Across), below = Optional(elements.Element), key = Optional(String), is = Optional(controls.ControlProperties), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
+--: Scrolled = {
+--:   across = Optional(Across), below = Optional(elements.Element), key = Optional(String), is = Optional(controls.ControlProperties),
+--:   view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)),
+--:   most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean),
+--:   above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean),
+--: }
 
 -- How wide the scroll bar of a window is.
 M.BAR = 14
@@ -188,7 +208,10 @@ end
 -- Sizes -------------------------------------------------------------------------------------------
 
 -- What a rule says about the size of a box, in logical pixels.
---: Sizes = { border = Number, before = Number, after = Number, top = Number, bottom = Number, least_w = Number, most_w = Number, least_h = Number, most_h = Number }
+--: Sizes = {
+--:   border = Number, before = Number, after = Number, top = Number, bottom = Number, least_w = Number, most_w = Number, least_h = Number,
+--:   most_h = Number,
+--: }
 local function sizes_of(rule, em, own)
 	--: is(rule, looks.Rule)
 	--: is(em, Number)
@@ -202,7 +225,10 @@ local function sizes_of(rule, em, own)
 end
 
 -- plate: whether the first child is drawn behind the others. overs: how many of the last ones are drawn over them.
---: Shape = { em = Number, rtl = Boolean, plate = Boolean, overs = Number, middle = Boolean, start = Optional(Boolean), own = Optional(List(Number)), mark = Optional(Number) }
+--: Shape = {
+--:   em = Number, rtl = Boolean, plate = Boolean, overs = Number, middle = Boolean, start = Optional(Boolean),
+--:   own = Optional(List(Number)), mark = Optional(Number),
+--: }
 
 -- The drawings before and after the others.
 local function put_drawings(children, w, h, o)

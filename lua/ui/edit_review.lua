@@ -39,7 +39,11 @@ local M = {}
 -- How much of a line is shown in the list, and how much of it before the edit, in bytes.
 local MOST, MOST_BEFORE = 200, 60
 
---: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), ui_state = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.HighlightingSession) }), code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})) }
+--: Options = {
+--:   set = edit_set.EditSet, now_ms = Function({}, { Number }), ui_state = keeping.Kept, name = Function({ String }, { String }),
+--:   colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.HighlightingSession) }),
+--:   code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})),
+--: }
 -- text: its index. at, count: which one it is of how many on its level. entry: nil for the row of the text itself. part: the first one of the entry in that text.
 --: Row = { text = Number, entry = Optional(Number), part = Optional(edit_set.EditPart), at = Number, count = Number }
 
@@ -99,10 +103,12 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Review)
 	local chosen, closed, keys, rows, index_of, by_text = {}, {}, {}, {}, {}, {}
-	--: is(chosen, edit_set.SelectedEntryIndices); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, Row)); is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
+	--: is(chosen, edit_set.SelectedEntryIndices); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, Row))
+	--: is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
 	for i in ipairs(o.set.entries) do chosen[i] = true end
 	local noted, choice, field, shown, reader, previewed, wrong = changes.new(), choices.new(nil), nil, nil, nil, nil, nil
-	--: is(field, Optional(fields.Field)); is(shown, Optional(Number)); is(reader, Optional(changes.ChangeReader)); is(previewed, Optional(String)); is(wrong, Optional(String))
+	--: is(field, Optional(fields.Field)); is(shown, Optional(Number)); is(reader, Optional(changes.ChangeReader))
+	--: is(previewed, Optional(String)); is(wrong, Optional(String))
 	local self = setmetatable({ o = o, set = o.set, picked = chosen, closed = closed, keys = keys, rows = rows, index_of = index_of, by_text = by_text, proposes = o.proposes ~= false, given = "", noted = noted, choice = choice, field = field, shown = shown, reader = reader, previewed = previewed, wrong = wrong }, Review)
 	index_rows(self)
 	local source = {

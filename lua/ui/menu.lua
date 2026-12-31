@@ -24,7 +24,11 @@ local REST_MS = 250
 
 -- run(): called when it's chosen. items: opens a submenu with these. checked: "true" or "false" for a toggle. line: shows a separator
 -- above it, which isn't part of any item.
---: Item = { states = Optional(List(String)), key = String, name = String, run = Optional(Function({}, {})), items = Optional(Function({}, { List(Item) })), checked_state = Optional(String), disabled = Optional(Boolean), line = Optional(Boolean) }
+--: Item = {
+--:   states = Optional(List(String)), key = String, name = String, run = Optional(Function({}, {})),
+--:   items = Optional(Function({}, { List(Item) })), checked_state = Optional(String), disabled = Optional(Boolean),
+--:   line = Optional(Boolean),
+--: }
 -- asking, timers: the ones of the UI.
 --: Options = { name = String, items = Function({}, { List(Item) }), item_queries = asking.Asking, timers = timers.Timers, rtl = Boolean }
 

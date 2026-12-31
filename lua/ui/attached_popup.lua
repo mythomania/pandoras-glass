@@ -42,9 +42,17 @@ local BUTTONS = { "left", "middle", "right" }
 local UNANSWERED_MS = 300
 --: is(BUTTONS, List(String))
 
---: AttachedPopupPlacement = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean) }
+--: AttachedPopupPlacement = {
+--:   rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number),
+--:   constraint_adjustments = Optional(List(String)), is_pointer_transparent = Optional(Boolean),
+--: }
 --: Pointer = Function({ String, Number, Number, windows.WindowEvent }, { Boolean })
---: Options = { backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.Kept, root = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
+--: Options = {
+--:   backdrop = Function({}, { List(kinds.Effect) }), copy_text = Function({ String, String }, {}), win = windows.Window,
+--:   person = elements.Person, now_ms = Function({}, { Number }), ui_state = keeping.Kept,
+--:   root = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, cursor = Function({ String }, {}),
+--:   pointer = Optional(Pointer),
+--: }
 
 -- How far one step of a wheel scrolls (logical pixels), as in ui.window.
 local STEP = 108

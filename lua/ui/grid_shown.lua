@@ -40,16 +40,28 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local abs = math.abs
 
 -- chosen: for selected cells where nobody knows what is behind them; nil: the accent, seen through.
---: Colors = { selection_highlight = Optional(highlights.Highlight), ink = Number, background_color = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
+--: Colors = {
+--:   selection_highlight = Optional(highlights.Highlight), ink = Number, background_color = Number, solid = Number, accent = Number,
+--:   halo = Optional(display.Halo),
+--: }
 -- size: of its letters. high: of all of it, round: its corners; logical pixels
 --: Small = { size = Number, height_px = Number, corner_radius_px = Number }
---: Options = { person = elements.Person, ui_state = keeping.Kept, colors = Function({}, { Colors }), name = String, thumbnail_options = Optional(Small), size = Optional(Number) }
+--: Options = {
+--:   person = elements.Person, ui_state = keeping.Kept, colors = Function({}, { Colors }), name = String,
+--:   thumbnail_options = Optional(Small), size = Optional(Number),
+--: }
 -- A part of the grid that is drawn at once: some of the columns and rows. what: "names", "numbers", "corner" or "cells". dx, dy: the position of its content in the grid's scrolling area, from the first column and below the names
---: Region = { what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow), dx = Number, dy = Number }
+--: Region = {
+--:   what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow),
+--:   dx = Number, dy = Number,
+--: }
 --: extends(layouts.Layout, display.RecordableTextLayout)
 -- letter: the width of a digit, line: the height of a row, pad: the space above the text in it, head: the height of the column names, base: the distance from its middle down to the baseline
 -- again: the offset at which text is drawn a second time as a substitute for a missing bold font
---: Measures = { style = layouts.TextStyle, bold = layouts.TextStyle, again = Number, letter = Number, base = Number, line = Number, head = Number, gap = Number, pad = Number }
+--: Measures = {
+--:   style = layouts.TextStyle, bold = layouts.TextStyle, again = Number, letter = Number, base = Number, line = Number, head = Number,
+--:   gap = Number, pad = Number,
+--: }
 -- Cached text layouts, by style and text.
 --: Box = { x = Number, y = Number, w = Number, h = Number, wanted = Number, most = Number }
 --: Laid = { by = Map(String, layouts.Layout), count = Number }
@@ -230,7 +242,8 @@ local function side_of(value, look, column)
 end
 
 local function draw_text(list, layout, x, y, color, is_slanted, again, halo)
-	--: is(list, display.DisplayList); is(layout, layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean); is(again, Number); is(halo, Optional(display.Halo))
+	--: is(list, display.DisplayList); is(layout, layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean)
+	--: is(again, Number); is(halo, Optional(display.Halo))
 	--: returns()
 	-- The original goes last, because its halo would cover the copy.
 	if not is_slanted then
@@ -246,7 +259,8 @@ end
 
 -- The layout of a number or date. If it's wider than its cell, it has fewer decimals if the file doesn't specify a format, or else it's "####", as in spreadsheets.
 local function fitted(known, m, value, look, text, is_bold, most)
-	--: is(known, Laid); is(m, Measures); is(value, Optional(tables.Value)); is(look, Optional(tables.CellStyle)); is(text, String); is(is_bold, Boolean); is(most, Number)
+	--: is(known, Laid); is(m, Measures); is(value, Optional(tables.Value)); is(look, Optional(tables.CellStyle)); is(text, String)
+	--: is(is_bold, Boolean); is(most, Number)
 	--: returns(layouts.Layout)
 	local whole, own = laid_in(known, m, text, is_bold, nil), result_of(value)
 	if whole.width <= most then return whole end
@@ -274,7 +288,9 @@ local function down_in(m, look, h, high)
 end
 
 local function draw_value(list, known, m, colors, value, look, column, text, x, y, w, h, room)
-	--: is(list, display.DisplayList); is(known, Laid); is(m, Measures); is(colors, Colors); is(value, Optional(tables.Value)); is(look, Optional(tables.CellStyle)); is(column, tables.Column); is(text, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(room, Number)
+	--: is(list, display.DisplayList); is(known, Laid); is(m, Measures); is(colors, Colors); is(value, Optional(tables.Value))
+	--: is(look, Optional(tables.CellStyle)); is(column, tables.Column); is(text, String); is(x, Number); is(y, Number); is(w, Number)
+	--: is(h, Number); is(room, Number)
 	--: returns()
 	local side, is_bold = side_of(value, look, column), look ~= nil and look.is_bold == true
 	local most, line = max(0, (side == "start" and room or w) - 2 * m.gap), one_line(text)
@@ -623,9 +639,13 @@ function M.new(grid, options)
 	local bar, across = bars.new(), bars.new()
 	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.rtl, bar = bar, across = across, has_fixed_size = options.thumbnail_options ~= nil, searched = not options.thumbnail_options and grid:search() or nil, regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
 		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, sorts = nil, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.padded_with_background(own.gap, floor(own.pad + 0.5)) }, Shown)
-	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.LayoutManager))
-	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid); is(self.is, Optional(controls.ControlProperties)); is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.arrange, Optional(elements.LayoutManager)); is(self.menu, Optional(Function({ controls.PressEvent }, {})))
-	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))
+	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box))
+	--: is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.LayoutManager))
+	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid)
+	--: is(self.is, Optional(controls.ControlProperties)); is(self.make, Optional(Function({ String }, { elements.Element })))
+	--: is(self.arrange, Optional(elements.LayoutManager)); is(self.menu, Optional(Function({ controls.PressEvent }, {})))
+	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing))
+	--: is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched)); is(self.has_fixed_size, Optional(Boolean))
 	grid.high = function(line) return high_of(self, line) end
 	grid:stack()
 	return self
@@ -662,13 +682,15 @@ local function lay_out(self)
 	local w, h = room_of(self)
 	local held_w, held_h = min(w, pixels(m, seen.fixed_letters)), min(h, seen.fixed_high * m.line)
 	local fixed, moving, held, others = {}, {}, {}, {}
-	--: is(fixed, List(grids.SeenColumn)); is(moving, List(grids.SeenColumn)); is(held, List(grids.SeenRow)); is(others, List(grids.SeenRow))
+	--: is(fixed, List(grids.SeenColumn)); is(moving, List(grids.SeenColumn)); is(held, List(grids.SeenRow))
+	--: is(others, List(grids.SeenRow))
 	for _, one in ipairs(seen.columns) do if one.is_fixed then fixed[#fixed + 1] = one else moving[#moving + 1] = one end end
 	for _, one in ipairs(seen.rows) do if one.is_fixed then held[#held + 1] = one else others[#others + 1] = one end end
 	local regions = {}
 	--: is(regions, List(Region))
 	local function add(what, x, y, wide, high, columns, rows)
-		--: is(what, String); is(x, Number); is(y, Number); is(wide, Number); is(high, Number); is(columns, List(grids.SeenColumn)); is(rows, List(grids.SeenRow))
+		--: is(what, String); is(x, Number); is(y, Number); is(wide, Number); is(high, Number); is(columns, List(grids.SeenColumn))
+		--: is(rows, List(grids.SeenRow))
 		--: returns()
 		if wide <= 0 or high <= 0 then return end
 		regions[#regions + 1] = { what = what, x = x, y = y, w = wide, h = high, columns = columns, rows = rows, dx = max(0, x - gutter), dy = max(0, y - m.head) }

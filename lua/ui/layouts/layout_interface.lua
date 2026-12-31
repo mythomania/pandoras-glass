@@ -14,11 +14,18 @@ local M = {}
 -- The children, by number. names: of their rules. widths(i) -> the minimum and the preferred width.
 -- least(i): the minimum width set by its rule, or nil. As in CSS, the child can then be that narrow even if its content
 -- needs more. Also returns its width without content. height(i, w). put(i, x, y, w, h): h: nil for its natural height at this width.
---: Kids = { count = Number, names = List(String), widths = Function({ Number }, { Number, Number }), least = Function({ Number }, { Optional(Number), Number }), height = Function({ Number, Number }, { Number }), put = Function({ Number, Number, Number, Number, Optional(Number) }, {}) }
+--: Kids = {
+--:   count = Number, names = List(String), widths = Function({ Number }, { Number, Number }),
+--:   least = Function({ Number }, { Optional(Number), Number }), height = Function({ Number, Number }, { Number }),
+--:   put = Function({ Number, Number, Number, Number, Optional(Number) }, {}),
+--: }
 -- The minimum and maximum width of the container.
 --: Limits = { least = Optional(Number), most = Optional(Number) }
 -- place -> the total height. css: equivalent declarations for a page.
---: Arrangement = { widths = Function({ Kids, Limits }, { Number, Number }), place = Function({ Room, Kids }, { Number }), css = Function({}, { List(String) }) }
+--: Arrangement = {
+--:   widths = Function({ Kids, Limits }, { Number, Number }), place = Function({ Room, Kids }, { Number }),
+--:   css = Function({}, { List(String) }),
+--: }
 
 -- Formats a number for a style sheet, with at most four digits after the point.
 function M.number(x)

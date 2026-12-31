@@ -91,7 +91,9 @@ end
 -- called when the track beside the thumb is pressed, since desktops differ in what this does. from: the scroll position that would center the
 -- thumb there; before: whether that is before the thumb. Returns whether the pointer holds the center of the thumb
 -- from now on. across: it's horizontal.
---: BarOptions = { across = Optional(Boolean), name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }) }
+--: BarOptions = {
+--:   across = Optional(Boolean), name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }),
+--: }
 
 function M.scroll_bar(o)
 	--: is(o, BarOptions)

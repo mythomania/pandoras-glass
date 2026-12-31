@@ -37,7 +37,11 @@ local json = require("web.json")
 
 local M = {}
 
---: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean), is_active_while_pressed = Optional(Boolean), command_id = Optional(String), args = Optional(Map(String, json.Json)) }
+--: Binding = {
+--:   id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean),
+--:   if_unused = Optional(Boolean), is_active_while_pressed = Optional(Boolean), command_id = Optional(String),
+--:   args = Optional(Map(String, json.Json)),
+--: }
 -- key: without modifiers, as the release names it. again: a repeat. is_down: only for a held binding. input: only for the key of a pointer input: that input.
 --: Event = { x = Optional(Number), y = Optional(Number), is_button_pressed = Boolean, control_id = Optional(String), text = Optional(String), press = Optional(String), is_unused = Optional(Boolean),
 --:     holding = Optional(Holding), key = Optional(String), is_repeat = Optional(Boolean), is_down = Optional(Boolean), input = Optional(String) }
@@ -48,7 +52,10 @@ local M = {}
 --: Commands = Map(String, Command)
 -- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text. held: the ids of held bindings, also of those that
 -- hold a key for a pointer input. with_key: by scope and key, the pointer inputs that the key is held for.
---: Bound = { bindings_by_input = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean), active_while_pressed_command_ids = Set(String), with_key = Map(String, List(Keyed)) }
+--: Bound = {
+--:   bindings_by_input = Map(String, List(Binding)), by_id = Map(String, String), in_text = Map(String, Boolean),
+--:   active_while_pressed_command_ids = Set(String), with_key = Map(String, List(Keyed)),
+--: }
 
 -- A command that always handles its input.
 function M.command_from_function(run)
@@ -119,7 +126,8 @@ function M.bind(list, own, own_pointer)
 	--: is(own_pointer, Optional(Map(String, List(String))))
 	--: returns(Bound)
 	local by_press, by_id, in_text, held, with_key = {}, {}, {}, {}, {}
-	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String)); is(in_text, Map(String, Boolean)); is(held, Set(String)); is(with_key, Map(String, List(Keyed)))
+	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String)); is(in_text, Map(String, Boolean)); is(held, Set(String))
+	--: is(with_key, Map(String, List(Keyed)))
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}

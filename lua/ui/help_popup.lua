@@ -21,7 +21,10 @@ local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
---: Options = { person = elements.Person, colors = Function({}, { markings.Colors }), scale = Function({}, { Number }), open = Function({ Function({ String }, { elements.Element }), nears.AttachedPopupPlacement, Optional(nears.Pointer) }, { Optional(nears.Near) }) }
+--: Options = {
+--:   person = elements.Person, colors = Function({}, { markings.Colors }), scale = Function({}, { Number }),
+--:   open = Function({ Function({ String }, { elements.Element }), nears.AttachedPopupPlacement, Optional(nears.Pointer) }, { Optional(nears.Near) }),
+--: }
 
 -- Logical pixels: the letters, the width of a list and the most of a text, the height that the items get at most, and the room around everything.
 local LETTERS, WIDE, MOST_WIDE, MOST_HIGH, AROUND = 14, 340, 460, 260, 8
