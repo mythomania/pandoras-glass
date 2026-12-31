@@ -17,10 +17,10 @@ local utf8 = require("unicode.utf8")
 --: local DisplayList = display.DisplayList
 --: local Element = trees.Element
 --: local Face = fonts.Face
---: local Fonts = layouts.Fonts
+--: local Fonts = layouts.LayoutFonts
 --: local Metrics = font.Metrics
 --: local Contour = harfbuzz.GlyphContour
---: extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 
 local M = {}
 
@@ -34,7 +34,7 @@ local max, min, huge = math.max, math.min, math.huge
 --: Laid = { w = Number, ascent = Number, descent = Number, draw = Function({ DisplayList, Number, Number, Number }, {}), text = String, places = List(Placed) }
 
 -- What is drawn, from the beginning of a baseline, y down. color: nil: that of the formula.
---: Word = { discriminator = "word", layout = layouts.Layout, x = Number, y = Number, color = Optional(Number) }
+--: Word = { discriminator = "word", layout = layouts.TextLayout, x = Number, y = Number, color = Optional(Number) }
 --: Bar = { discriminator = "bar", x = Number, y = Number, w = Number, h = Number, color = Optional(Number) }
 -- A glyph: across, down: pixels per font unit.
 --: Glyph = { gid = Number, x = Number, y = Number, across = Number, down = Number }
@@ -242,7 +242,7 @@ local function assembled(work, gid, unit, target, is_across)
 	--: is(out, List(Glyph))
 	local low, high = huge, -huge
 	for _, part in ipairs(list) do
-		local box = layouts.glyph_ink(work.face, part.gid)
+		local box = layouts.get_glyph_ink_box(work.face, part.gid)
 		if is_across then low, high = min(low, box.y0), max(high, box.y1) else low, high = min(low, box.x0), max(high, box.x1) end
 		for _ = 1, part.is_extender and times or 1 do
 			if is_across then out[#out + 1] = { gid = part.gid, x = (at - box.x0) * unit, y = 0, across = unit, down = unit }
@@ -268,7 +268,7 @@ local function stretched(work, gid, size, target, is_across)
 	local unit, metrics, last = size / work.units, work.metrics, nil
 	--: is(last, Optional(Stretched))
 	for _, one in ipairs(metrics:variants(gid, is_across)) do
-		local box = layouts.glyph_ink(work.face, one)
+		local box = layouts.get_glyph_ink_box(work.face, one)
 		if box.x0 <= box.x1 then
 			last = { list = { { gid = one, x = 0, y = 0, across = unit, down = unit } }, advance = metrics:advance(one) * unit, ascent = box.y1 * unit, descent = -box.y0 * unit, italics = metrics:italics(one) * unit }
 			if (is_across and box.x1 - box.x0 or box.y1 - box.y0) * unit >= target - 1 / 64 then return last end
@@ -281,7 +281,7 @@ local function stretched(work, gid, size, target, is_across)
 	if not metrics.has_table then
 		-- Drawn larger in this direction, as nothing else can be.
 		if is_across then
-			local box = layouts.glyph_ink(work.face, gid)
+			local box = layouts.get_glyph_ink_box(work.face, gid)
 			local by = target / ((box.x1 - box.x0) * unit)
 			only.across, only.x = unit * by, -box.x0 * unit * by
 			last.advance = target
@@ -491,12 +491,12 @@ end
 
 -- Whether no font has one of its letters.
 local function lacks(layout)
-	--: is(layout, layouts.Layout)
+	--: is(layout, layouts.TextLayout)
 	--: returns(Boolean)
 	for _, line in ipairs(layout.lines) do
 		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
-				if glyph.gid == 0 then return true end
+				if glyph.glyph_id == 0 then return true end
 			end
 		end
 	end
@@ -535,11 +535,11 @@ local function lay_text(work, element, style)
 		if kind ~= "italic" then weight = max(weight, 700) end
 		if kind ~= "bold" then is_italic = true end
 	end
-	local layout = layouts.new(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
+	local layout = layouts.create_layout(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
 	-- All others may be in any font; if they are in none, how they are written is lost.
 	if is_missing and not is_face and lacks(layout) then
 		without_style()
-		layout = layouts.new(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
+		layout = layouts.create_layout(table.concat(out), { fonts = fonts_for(work, weight, is_italic), size = style.size, direction = nil, language = nil })
 	end
 	local line = layout.lines[1]
 	if not line then return box end
@@ -547,14 +547,14 @@ local function lay_text(work, element, style)
 	for _, run in ipairs(line.glyph_runs) do
 		local unit = style.size / run.face.units_per_em
 		for _, glyph in ipairs(run.glyphs) do
-			local ink, shift = layouts.glyph_ink(run.face, glyph.gid), glyph.shift
+			local ink, shift = layouts.get_glyph_ink_box(run.face, glyph.glyph_id), glyph.drawing_offset
 			if ink.x0 <= ink.x1 then
 				local down = shift and shift.y or 0
 				ascent, descent = max(ascent, ink.y1 * unit - down), max(descent, -ink.y0 * unit + down)
 			end
 		end
 	end
-	box.w = layout:intrinsic_width()
+	box.w = layout:get_max_content_width()
 	if ascent > -huge then box.ascent, box.descent = ascent, descent end
 	piece(box, style, { discriminator = "word", layout = layout, x = 0, y = -line.baseline })
 	return box
@@ -583,7 +583,7 @@ local function lay_operator(work, element, style, target)
 			local half = max(up - middle, down + middle)
 			up, down = half + middle, half - middle
 		end
-		local ink = layouts.glyph_ink(work.face, gid)
+		local ink = layouts.get_glyph_ink_box(work.face, gid)
 		local own = ink.x0 <= ink.x1 and (ink.y1 - ink.y0) * style.size / work.units or 0
 		local least = max(0, length_of(work, style, element, "minsize", own) or own)
 		local most = max(least, length_of(work, style, element, "maxsize", own) or huge)

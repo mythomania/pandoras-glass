@@ -141,7 +141,7 @@ function Popup:update_popup(field, x, y, w, h)
 		return
 	end
 	if not field or not help or not now then return near and self:close() end
-	local left, top, high = typing.get_editor(field):find_caret_position(now.at)
+	local left, top, high = typing.get_editor(field):get_laid_out_caret(now.at)
 	if not left or not top or not high or x + left < 0 or x + left > w or y + top + high < 0 or y + top > h then
 		-- It was scrolled away, or is folded.
 		if near then self:close() end

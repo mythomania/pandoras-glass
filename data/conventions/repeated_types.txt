@@ -141,7 +141,7 @@ lua/documents/html.lua: Flow
 lua/documents/text_merge.lua: Conflict
 lua/documents/libreoffice.lua: Options
 lua/documents/lua_syntax.lua: Mistake Token Parser
-lua/documents/markdown.lua: Line Inside Parts Marker Marked
+lua/documents/markdown.lua: Line Inside Parts Marker
 lua/documents/nested_markup.lua: Written
 lua/documents/odt.lua: Style Level Changed Parts Kind
 lua/documents/pandoc.lua: Options Known Beside
@@ -377,7 +377,7 @@ lua/pdog/web_scopes.lua: Scope Done
 lua/pdog/window_history.lua: Options Stamp
 lua/pdog/window_states.lua: Rect Member State Options States
 lua/pdog/display_text.lua: Options Words
-lua/pdog/edited_texts.lua: Entry Begun Live Options
+lua/pdog/edited_texts.lua: Entry Live Options
 lua/executable_files/elf.lua: Section Found Load
 lua/executable_files/pe.lua: Pair Version Section Found Element Mapped Entry
 lua/executable_files/executable_metadata.lua: Options Found
@@ -499,7 +499,7 @@ lua/input/dbus.lua: Options Reply Match Listener Call Server Message
 lua/input/dbus_value.lua: Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Deletion Update Rect Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
-lua/input/xkb.lua: Modifier Entry Type Group Key Tokens Level Levels Call Pair Named Mapped Types
+lua/input/xkb.lua: Modifier Entry Type Group Key Level Levels Call Pair Named Mapped Types
 lua/kernel/sysfs_documentation.lua: Fact Pattern
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
@@ -674,7 +674,7 @@ lua/notes/notebook_migration.lua: Plan LinkThere Moving Showing
 lua/notes/notebook.lua: NewFile Note Page Target Link Spot Reference Goal NewLink Removal Edit Changed Happening
 lua/notes/notion.lua: Options Columns
 lua/notes/obsidian.lua: Settings Options
-lua/notes/org.lua: Options Line Drawer Top Files
+lua/notes/org.lua: Options Line Drawer Files
 lua/notes/store_notebook.lua: Options Texts
 lua/notifications/desktop_notices.lua: Tools Shown
 lua/notifications/notices.lua: Urgency Notice Came TakenBack Happening Notices
@@ -877,13 +877,12 @@ lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
 lua/text/difference.lua: Region Range
 lua/text/edit.lua: Selection Edit Options
-lua/text/editor.lua: Token Tokens Shown Preedit Deletion Update Pressed Block Across Changes Marked Rect Input
+lua/text/editor.lua: Preedit
 lua/text/folding.lua: Fold
 lua/text/fontconfig.lua: TextValue NumberValue Value Rule FileAccess Options
-lua/text/fonts.lua: Face FileAccess Options Cluster Fonts
+lua/text/fonts.lua: Face FileAccess Options Fonts
 lua/text/harfbuzz.lua: Color Variations
-lua/text/layout.lua: Fonts Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
-lua/text/virtualized_layout.lua: Top Row
+lua/text/layout.lua: Line
 lua/text/regular_expression.lua: Span Match Group Sequence Node
 lua/text/source_edits.lua: Edit
 lua/text/system_fonts.lua: FileAccess Options

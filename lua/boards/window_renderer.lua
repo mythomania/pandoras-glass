@@ -20,7 +20,7 @@ local M = {}
 -- For what is new in one drawing. 20,000 new items would take 120 ms.
 local MOST_MS = 6
 
---: extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 --: local Item = boards.Item
 --: local Box = painting.Box
 -- halo: around letters, where what is behind them isn't known. sources, colors, halo: the same ones as long as nothing about them has changed.
@@ -57,9 +57,9 @@ function M.new(font, now_ms)
 	local by_what = weak_map() --: is(by_what, Map(boards.ItemContent, Kept))
 	local function laid(words, width)
 		--: is(words, painting.Words); is(width, Number)
-		--: returns(layouts.Layout)
+		--: returns(layouts.TextLayout)
 		local style = font(words.size)
-		local layout = layouts.new(words.text, { fonts = style.fonts, size = words.size, align = words.align })
+		local layout = layouts.create_layout(words.text, { fonts = style.fonts, size = words.size, alignment = words.align })
 		if words.is_wrapped then layout:set_width(width) end
 		return layout
 	end

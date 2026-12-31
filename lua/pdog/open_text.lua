@@ -386,7 +386,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
 	local top, over = own.top, own.top_over
 	if type(top) == "number" and type(over) == "number" and top > 0 then
-		local begins = { line_start_byte = top, offset_from_viewport_top_px = over } --: is(begins, long.Top)
+		local begins = { line_start_byte = top, offset_from_viewport_top_px = over } --: is(begins, long.ScrollPosition)
 		on.initial_scroll_position = begins
 	end
 	-- What differs from the file, shown in the text itself.

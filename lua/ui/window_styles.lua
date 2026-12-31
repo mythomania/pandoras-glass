@@ -792,7 +792,7 @@ function M.new(o)
 		local base = letters and lettered and lettered(ink.size * 16, letters) or person.style(ink.size * 16, ink.weight)
 		local known = styles[name]
 		if known and known.base == base then return known.style end
-		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, should_indent_wrapped_lines = hangs }
+		local style = { fonts = base.fonts, size = base.size, alignment = align, direction = base.direction, language = base.language, tab_spaces = tab, should_indent_wrapped_lines = hangs }
 		--: is(style, layouts.TextStyle)
 		styles[name] = { base = base, style = style }
 		return style

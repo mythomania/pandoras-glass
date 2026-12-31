@@ -340,10 +340,10 @@ local function press_field(node, field, x, y, count, extend, adds)
 	x, y = tree.place_in(node, x, y)
 	local opens = count == 2 and not extend and not field.edited_text.can_change and field.try_begin_editing
 	if opens then
-		typing.get_editor(field):press(x - node.sx + tree.slide_of(node), y - node.sy, "char", false, false)
+		typing.get_editor(field):start_pointer_selection(x - node.sx + tree.slide_of(node), y - node.sy, "char", false, false)
 		if opens() then return field:touched() end
 	end
-	typing.get_editor(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
+	typing.get_editor(field):start_pointer_selection(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
 	field:touched()
 end
 
@@ -358,8 +358,8 @@ local function is_on_selected(node, field, x, y)
 	if from == to or field.edited_text.password then return false end
 	x, y = tree.place_in(node, x, y)
 	local own = x - node.sx + tree.slide_of(node)
-	if typing.get_editor(field):is_in_base(own) then return false end
-	local at = typing.get_editor(field):position_at(own, y - node.sy)
+	if typing.get_editor(field):is_in_base_column(own) then return false end
+	local at = typing.get_editor(field):get_position_at(own, y - node.sy)
 	return at >= from and at < to
 end
 
@@ -859,7 +859,7 @@ function Input:move(x, y)
 		self.ui:scroll(scrolling, gesture.last_y - y)
 	elseif node and field then
 		local at_x, at_y = tree.place_in(node, x, y)
-		typing.get_editor(field):drag(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
+		typing.get_editor(field):extend_pointer_selection(at_x - node.sx + tree.slide_of(node), at_y - node.sy)
 		field:touched()
 	elseif gesture.selecting then
 		gesture.over = true
@@ -1094,8 +1094,8 @@ local function drop_spot(self, x, y)
 	if not node or not is or not field or not is.paste or not field.edited_text.can_change then return nil, nil, 0 end
 	local at_x, at_y = tree.place_in(node, x, y)
 	local own = at_x - node.sx + tree.slide_of(node)
-	if typing.get_editor(field):is_in_base(own) then return nil, nil, 0 end
-	return node, field, (typing.get_editor(field):position_at(own, at_y - node.sy))
+	if typing.get_editor(field):is_in_base_column(own) then return nil, nil, 0 end
+	return node, field, (typing.get_editor(field):get_position_at(own, at_y - node.sy))
 end
 
 -- Something is held over what is here: shows where it would be inserted, if that is a text and it has a text. Returns as which type.

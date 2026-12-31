@@ -21,7 +21,7 @@ local floor, max, min = math.floor, math.max, math.min
 --: local Image = images.Image
 --: local Floats = memories.Floats
 
---: extends(fonts_of.FontList, layouts.Fonts)
+--: extends(fonts_of.FontList, layouts.LayoutFonts)
 -- A font that is in memory already.
 local Held = {}
 Held.__index = Held
@@ -307,7 +307,7 @@ return function(tools, memory, hb)
 		local fonts = fonts_of({ harfbuzz = letters, locale = "C", system_fonts = nil, files = { open = function() return file, nil end } })
 		local face, why = fonts.load_face("the font")
 		if not face then error(why or "this isn't a font", 0) end
-		local line = layouts.new(step.text, { fonts = fonts.create_font_list({ face }), size = step.size_px }).lines[1]
+		local line = layouts.create_layout(step.text, { fonts = fonts.create_font_list({ face }), size = step.size_px }).lines[1]
 		local frame, out, cover = step.frame, images.new(memory, step.frame), covers.new(memory, step.frame.width_px)
 		local row = memory.Doubles(max(1, frame.width_px))
 		if not line then return out end
@@ -315,7 +315,7 @@ return function(tools, memory, hb)
 		for _, run in ipairs(line.glyph_runs) do
 			local scale, x = step.size_px / run.face.units_per_em, step.left_px + run.x - frame.left_px
 			for _, glyph in ipairs(run.glyphs) do
-				local shift, contours = glyph.shift, run.face.harfbuzz_font:get_outline(glyph.gid)
+				local shift, contours = glyph.drawing_offset, run.face.harfbuzz_font:get_outline(glyph.glyph_id)
 				if contours then
 					local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
 					local left, base = x + (shift and shift.x or 0), step.baseline_px - frame.top_px + (shift and shift.y or 0)
@@ -343,7 +343,7 @@ return function(tools, memory, hb)
 						end
 					end
 				end
-				x = x + glyph.adv
+				x = x + glyph.advance
 				pause()
 			end
 		end

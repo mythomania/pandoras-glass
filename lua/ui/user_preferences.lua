@@ -6,7 +6,7 @@ local layouts = require("text.layout")
 local M = {}
 
 -- What the user has chosen for a text: fonts, or nil for those that there would be, and a factor for the size.
---: Chosen = { fonts = Optional(layouts.Fonts), size = Number }
+--: Chosen = { fonts = Optional(layouts.LayoutFonts), size = Number }
 
 -- list: from text.fonts; scale: the user's text scale. weighted(weight): the same fonts in a
 -- weight other than 400 (100 to 900). Without it, looks can't use weights, because they would only be visible in a page.
@@ -14,16 +14,16 @@ local M = {}
 -- chosen(letters): asked each time, since it can change while the person is used. letters: "fixed", or nil for other text
 function M.new(list, scale, rtl, weighted, lettered, chosen)
 	--: is(chosen, Optional(Function({ Optional(String) }, { Optional(Chosen) })))
-	--: is(list, layouts.Fonts)
+	--: is(list, layouts.LayoutFonts)
 	--: is(scale, Number)
 	--: is(rtl, Boolean)
-	--: is(weighted, Optional(Function({ Number }, { layouts.Fonts })))
-	--: is(lettered, Optional(Function({ String }, { Optional(layouts.Fonts) })))
+	--: is(weighted, Optional(Function({ Number }, { layouts.LayoutFonts })))
+	--: is(lettered, Optional(Function({ String }, { Optional(layouts.LayoutFonts) })))
 	--: returns(elements.Person)
 	-- Text is laid out again if it gets another style object.
-	local styles = {} --: is(styles, Map(layouts.Fonts, Map(Number, layouts.TextStyle)))
+	local styles = {} --: is(styles, Map(layouts.LayoutFonts, Map(Number, layouts.TextStyle)))
 	local function style_of(fonts, size)
-		--: is(fonts, layouts.Fonts); is(size, Number)
+		--: is(fonts, layouts.LayoutFonts); is(size, Number)
 		--: returns(layouts.TextStyle)
 		local by = styles[fonts] or {} --: is(by, Map(Number, layouts.TextStyle))
 		local style = by[size] or { fonts = fonts, size = size * scale } --: is(style, layouts.TextStyle)

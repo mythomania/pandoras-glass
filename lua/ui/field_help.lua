@@ -7,7 +7,7 @@
 --     visit(spots, title): goes to the only TextSpot, or lets the user choose one of several; nil: only what is in this text can be gone to
 --   help:add(helper, name, folder, waits) -> remove(). name: what this Helper calls the text; nil: as all do. The rest is as writing.assisted_text's, as is help:ask_again(helper)
 --   help:edits(): the text is going to be edited
---   help:marks(from, to) -> the problems to mark in these bytes, sorted. {}: the user doesn't want any
+--   help:list_problems_in_range(from, to) -> the problems to mark in these bytes, sorted. {}: the user doesn't want any
 --   help:can(what) -> whether this command makes sense now: "problems", "complete", "explain", "fix", "definitions", "uses"
 --   help:next_problem(by), help:complete(), help:explain(), help:fix(), help:go_to_definition(), help:list_uses(): the commands
 --   help.popup: the Popup, or nil. at: the byte that it's about. texts: what it says. items: what can be chosen, active: the index of the current one, 0: none
@@ -134,7 +134,7 @@ local function renamed(self, all, by)
 	return out
 end
 
-function Help:marks(from, to)
+function Help:list_problems_in_range(from, to)
 	--: is(from, Number); is(to, Number)
 	--: returns(List(helped.LocatedProblem))
 	if not self.o.get_help_settings().problems then return {} end
@@ -238,7 +238,7 @@ local function show_about(self, at, by_pointer, with_explanation)
 	--: is(self, Help); is(at, Number); is(by_pointer, Boolean); is(with_explanation, Boolean)
 	--: returns()
 	self:close_popup()
-	local found = self:marks(at, at)
+	local found = self:list_problems_in_range(at, at)
 	local first, explained, fixes = found[1], {}, {} --: is(explained, List(Said)); is(fixes, List(Item))
 	local from, to = self:word_at(at)
 	local popup = { kind = "about", at = first and first.from_byte or from, to = first and first.to_byte or to, texts = said_of(found), items = {}, active = 0, has_keys = false, caret = self.on.caret, is_called = not by_pointer, by_pointer = by_pointer } --: is(popup, Popup)
@@ -556,7 +556,7 @@ function Help:hover(at, text)
 			local own = { kind = "about", at = at, to = at, texts = { { kind = nil, text = text } }, items = {}, active = 0, has_keys = false, caret = self.on.caret, is_called = false, by_pointer = true } --: is(own, Popup)
 			return show(self, own)
 		end
-		if wants.explanations or #self:marks(at, at) > 0 then show_about(self, at, true, wants.explanations) end
+		if wants.explanations or #self:list_problems_in_range(at, at) > 0 then show_about(self, at, true, wants.explanations) end
 	end)
 end
 

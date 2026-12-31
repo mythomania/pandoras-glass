@@ -18,7 +18,7 @@ local line_edits = require("text.line_edits")
 
 local M = {}
 
---: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
+--: Run = Function({ editor.TextEditor, field.Field, Optional(controls.Key) }, { Boolean })
 --: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, moves = Optional(Boolean), lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, helps = Optional(String), run = Run }
 --: Needs = { changes = Optional(Boolean), moves = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean), helps = Optional(String) }
 
@@ -35,7 +35,7 @@ end
 
 -- Moving the carets --------------------------------------------------------------------------
 
---: Move = Function({ editor.Editor, Boolean, Optional(controls.Key) }, { Boolean })
+--: Move = Function({ editor.TextEditor, Boolean, Optional(controls.Key) }, { Boolean })
 -- in_all: also where no caret is seen.
 local function moves(name, key, move, in_all)
 	--: is(in_all, Optional(Boolean))
@@ -47,7 +47,7 @@ local function moves(name, key, move, in_all)
 end
 
 local function always(run)
-	--: is(run, Function({ editor.Editor, Boolean }, {}))
+	--: is(run, Function({ editor.TextEditor, Boolean }, {}))
 	--: returns(Move)
 	return function(ed, extend)
 		run(ed, extend)
@@ -61,17 +61,17 @@ moves("word_left", "ctrl+left", always(function(ed, extend) ed:move_word_left(ex
 moves("word_right", "ctrl+right", always(function(ed, extend) ed:move_word_right(extend) end))
 -- Without a caret, Home and End go to the ends of the text, as in documents.
 local function is_read(ed, extend)
-	--: is(ed, editor.Editor); is(extend, Boolean)
+	--: is(ed, editor.TextEditor); is(extend, Boolean)
 	--: returns(Boolean)
 	return ed.edited_text.multiline and not ed.edited_text.can_change and not extend
 end
-moves("line_start", "home", always(function(ed, extend) if is_read(ed, extend) then ed:move_start(false) else ed:move_line_start(extend) end end), true)
-moves("line_end", "end", always(function(ed, extend) if is_read(ed, extend) then ed:move_end(false) else ed:move_line_end(extend) end end), true)
-moves("start", "ctrl+home", always(function(ed, extend) ed:move_start(extend) end), true)
-moves("end", "ctrl+end", always(function(ed, extend) ed:move_end(extend) end), true)
+moves("line_start", "home", always(function(ed, extend) if is_read(ed, extend) then ed:move_text_start(false) else ed:move_line_start(extend) end end), true)
+moves("line_end", "end", always(function(ed, extend) if is_read(ed, extend) then ed:move_text_end(false) else ed:move_line_end(extend) end end), true)
+moves("start", "ctrl+home", always(function(ed, extend) ed:move_text_start(extend) end), true)
+moves("end", "ctrl+end", always(function(ed, extend) ed:move_text_end(extend) end), true)
 -- e.by: the number of lines for page up and down, which only the view around it knows.
 local function by_lines(ed, extend, e)
-	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
+	--: is(ed, editor.TextEditor); is(extend, Boolean); is(e, Optional(controls.Key))
 	local by = e and e.item_delta
 	if not by or not ed.edited_text.multiline then return false end
 	ed:move_lines(by, extend)
@@ -87,11 +87,11 @@ add("select_text", nil, { "ctrl+a" }, {}, function(ed)
 	return true
 end)
 add("select_match", "Select next match", { "ctrl+d" }, { lines = true }, function(ed)
-	ed:select_same()
+	ed:add_next_occurrence()
 	return true
 end)
 add("select_matches", "Select all matches", { "ctrl+shift+l" }, { lines = true }, function(ed)
-	ed:select_all_same()
+	ed:select_all_occurrences()
 	return true
 end)
 add("cursor_above", "Add cursor above", { "ctrl+alt+up" }, { lines = true }, function(ed)
@@ -176,7 +176,7 @@ helps("find_uses", "Find uses", "shift+f12", "uses", function(help) help:list_us
 -- Comparing ----------------------------------------------------------------------------------
 
 local function to_change(ed, one, dir)
-	--: is(ed, editor.Editor); is(one, field.Field); is(dir, Number)
+	--: is(ed, editor.TextEditor); is(one, field.Field); is(dir, Number)
 	--: returns()
 	local comparison, on = one.comparison, ed.edited_text
 	-- Wraps around at both ends.
@@ -229,7 +229,7 @@ local function deletes(id, keys, direction, unit)
 	--: is(id, String); is(keys, List(String)); is(direction, Number); is(unit, String)
 	--: returns()
 	add(id, nil, keys, { changes = true }, function(ed)
-		ed:delete(direction, unit)
+		ed:delete_text(direction, unit)
 		return true
 	end)
 end
@@ -240,14 +240,14 @@ deletes("delete_word_after", { "ctrl+delete" }, 1, "word")
 
 -- One level of indentation: detected from the text, or else the default for its language.
 local function unit_of(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
+	--: is(ed, editor.TextEditor); is(one, field.Field)
 	--: returns(String)
 	local code = one.code
 	return line_edits.detect_indentation_unit(ed.edited_text.content) or code and code.indent or "\t"
 end
 
 local function code_of(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
+	--: is(ed, editor.TextEditor); is(one, field.Field)
 	--: returns(Optional(line_edits.CodeLines))
 	local code = one.code
 	return code and { indentation_unit = unit_of(ed, one), line_comment_marker = code.line, block_words = code.blocks } or nil
@@ -255,7 +255,7 @@ end
 
 -- After a letter was typed.
 function M.format_on_type(ed, one, text)
-	--: is(ed, editor.Editor); is(one, field.Field); is(text, String)
+	--: is(ed, editor.TextEditor); is(one, field.Field); is(text, String)
 	--: returns()
 	if not text:find("^[%]%)}]$") then return end
 	local code = code_of(ed, one)
@@ -268,7 +268,7 @@ add("new_line", nil, { "enter", "shift+enter" }, { changes = true, lines = true 
 end)
 
 local function on_lines(id, label, keys, needs, run)
-	--: is(id, String); is(label, String); is(keys, List(String)); is(needs, Needs); is(run, Function({ editor.Editor, field.Field }, {}))
+	--: is(id, String); is(label, String); is(keys, List(String)); is(needs, Needs); is(run, Function({ editor.TextEditor, field.Field }, {}))
 	--: returns()
 	needs.changes, needs.lines = true, true
 	add(id, label, keys, needs, function(ed, one)
@@ -285,7 +285,7 @@ on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) li
 on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join_lines(ed.edited_text) end)
 
 local function outdent(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
+	--: is(ed, editor.TextEditor); is(one, field.Field)
 	--: returns()
 	local unit = unit_of(ed, one)
 	line_edits.outdent_lines(ed.edited_text, unit == "\t" and 4 or #unit)

@@ -21,7 +21,7 @@ local FAR = "This font can't be read here."
 
 -- The outlines as an SVG path, with one digit after the point: a hundredth of the size at which they're seen in a preview.
 local function path_of_letters(placed, scale)
-	--: is(placed, List(letters.PositionedGlyph)); is(scale, Number)
+	--: is(placed, List(letters.PlacedGlyphOutline)); is(scale, Number)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(placed) do

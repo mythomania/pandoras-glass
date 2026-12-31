@@ -133,24 +133,24 @@ end
 -- The editor's own tables for what an input method says.
 local function update_of(e)
 	--: is(e, text_input.InputMethodEvent)
-	--: returns(editor.Update)
+	--: returns(editor.InputMethodUpdate)
 	local composed, deleted, clauses = e.preedit, e.delete, {}
-	--: is(clauses, List(editor.Clause))
+	--: is(clauses, List(editor.PreeditSegment))
 	for _, part in ipairs(composed and composed.segments or {}) do
-		clauses[#clauses + 1] = { start = part.start, finish = part.finish, style = part.style }
+		clauses[#clauses + 1] = { start_byte = part.start, end_byte = part.finish, style = part.style }
 	end
 	local update = { commit = e.commit, delete = deleted and { before_length = deleted.before_length_bytes, after_length = deleted.after_length_bytes },
 		preedit = composed and { text = composed.text, cursor_begin = composed.cursor_begin, segments = clauses } }
-	--: is(update, editor.Update)
+	--: is(update, editor.InputMethodUpdate)
 	return update
 end
 
 -- And the window's own for where text is typed.
 local function field_of(on)
-	--: is(on, editor.Input)
+	--: is(on, editor.InputMethodContext)
 	--: returns(windows.FocusedTextField)
-	local r = on.rect
-	return { text = on.text, cursor = on.cursor, anchor = on.anchor, rect = { x = r.x, y = r.y, w = r.w, h = r.h },
+	local r = on.caret_rectangle
+	return { text = on.text, cursor = on.cursor_byte, anchor = on.anchor_byte, rect = { x = r.x, y = r.y, w = r.width, h = r.height },
 		multiline = on.multiline, purpose = on.purpose }
 end
 
@@ -531,7 +531,7 @@ local function open_one(system, o, where, heard, uses, native)
 		elseif e.discriminator == "ime" then
 			local field = input:field()
 			if field then
-				typing.get_editor(field):ime(update_of(e))
+				typing.get_editor(field):handle_input_method_update(update_of(e))
 				field:touched()
 			end
 		else
@@ -591,7 +591,7 @@ local function open_one(system, o, where, heard, uses, native)
 			local other, left, top, on = with.field()
 			if other then field, x, y, popup = other, left, top, on end
 		end
-		local told = field and field.edited_text.can_change and field_of(typing.get_editor(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
+		local told = field and field.edited_text.can_change and field_of(typing.get_editor(field):get_text_input_state(x * win.scale, y * win.scale, win.scale)) or nil
 		if told then told.popup = popup end
 		-- A field that was just made has no place until it's drawn, and is told then.
 		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then win:set_text_input(told) end

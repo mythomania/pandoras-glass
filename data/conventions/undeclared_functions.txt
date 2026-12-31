@@ -430,10 +430,7 @@ lua/terminals/protocol.lua: From.is_at_end
 lua/terminals/screen.lua: Screen.is_alternate Screen.is_drawing Screen.end_drawing Screen.touch Screen.index Screen.wrap Screen.line_feed Screen.keep_all Screen.is_inside Screen.rectangle Screen.save Screen.restore Screen.soft_reset Screen.reset Screen.clear_other Screen.tell_size Screen.place Screen.let_go
 lua/terminals/server.lua: return
 lua/terminals/terminal_element.lua: Part.ask Part.close
-lua/text/editor.lua: named M.new Editor.follow_marks parts.emphasis Editor.set_visible_range Editor.height Editor.shown_text Editor.sees_caret Editor.visible Editor.caret_rect Editor.position_at Editor.press Editor.drag Editor.move_left Editor.move_right Editor.move_word_left Editor.move_word_right Editor.move_lines Editor.move_line_start Editor.move_line_end Editor.move_start Editor.move_end Editor.add_caret Editor.select_same Editor.select_all_same Editor.delete Editor.drop_preedit Editor.ime
 lua/text/harfbuzz.lua: return
-lua/text/layout.lua: break_end Para.offset Para.unchanged Para.cp_index Para.reused_glyphs Para.add_item Para.add_items Para.after_tab Para.reuses Para.shape_piece Para.piece Para.piece_width Para.line_width Para.break_word Para.line_end Para.reused_line Para.intrinsic_width Para.min_width Para.segments Layout.assemble Layout.align_lines Layout.replace Layout.intrinsic_width Layout.min_width Layout.line_direction M.metrics Layout.caret_rect Layout.selection_rects Layout.move_logical Layout.move_visual Layout.line_bounds
-lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction Long.caret_rect Long.hit_line Long.hit_test Long.line_bounds Long.word_at
 lua/ui/adjacent_controls.lua: Beside.hide Beside.hide_until_pointer_moves Beside.call Beside.cancel_press Beside.close_all_popups Beside.run Beside.show_popups Beside.is_drawn Beside.close
 lua/ui/atspi.lua: Reader.sync Reader.close
 lua/ui/attached_popup.lua: Near.key Near.draw_if_changed Near.is_drawn Near.next_ms Near.close

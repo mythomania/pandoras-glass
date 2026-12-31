@@ -46,7 +46,7 @@ local woff2 = require("font.woff2")
 -- ranges: The first and last code point of each range. count: The number of characters. sent_glyphs: The glyphs whose outlines were sent.
 --: SelectedFace = { index = Number, tables = font_file.FontTablesByTag, face = fonts.Face, list = Optional(fonts.FontList), ranges = List(Number), count = Number, sent_glyphs = Set(Number) }
 --: local Json = json.Json
---: extends(fonts.FontList, layouts.Fonts)
+--: extends(fonts.FontList, layouts.LayoutFonts)
 
 local NO_FONT, FAILED = 1, 2
 local COLORED = -1
@@ -341,18 +341,18 @@ local function create_request_preparer(platform)
 	asked.lay = function(numbers)
 		local selected, size, width = expect_selected_face(), (numbers[1] or 0) / 64, (numbers[2] or 0) / 64
 		if not (size > 0 and width > 0) then error("nobody asks that", 0) end
-		local layout = layouts.new(text_to_lay_out, { fonts = get_font_list(selected), size = size, align = "start" })
+		local layout = layouts.create_layout(text_to_lay_out, { fonts = get_font_list(selected), size = size, alignment = "start" })
 		layout:set_width(width)
 		local answer_numbers, glyph_ids, glyph_count = {}, {}, 0 --: is(answer_numbers, List(Number)); is(glyph_ids, List(Number))
 		for _, line in ipairs(layout.lines) do
 			for _, run in ipairs(line.glyph_runs) do
 				local pen = line.x + run.x
 				for _, glyph in ipairs(run.glyphs) do
-					local shift = glyph.shift
+					local shift = glyph.drawing_offset
 					glyph_count = glyph_count + 1
-					glyph_ids[glyph_count] = glyph.gid
-					answer_numbers[#answer_numbers + 1], answer_numbers[#answer_numbers + 2], answer_numbers[#answer_numbers + 3] = glyph.gid, pen + (shift and shift.x or 0), line.baseline + (shift and shift.y or 0)
-					pen = pen + glyph.adv
+					glyph_ids[glyph_count] = glyph.glyph_id
+					answer_numbers[#answer_numbers + 1], answer_numbers[#answer_numbers + 2], answer_numbers[#answer_numbers + 3] = glyph.glyph_id, pen + (shift and shift.x or 0), line.baseline + (shift and shift.y or 0)
+					pen = pen + glyph.advance
 				end
 			end
 		end

@@ -7,9 +7,9 @@ local layout = require("text.layout")
 
 local M = {}
 
---: extends(layout.Layout, display_list.RecordableTextLayout)
+--: extends(layout.TextLayout, display_list.RecordableTextLayout)
 --: Options = { x = Number, y = Number, w = Number, h = Number, style = Function({ Number }, { layout.TextStyle }) }
---: Row = { block = layout.Layout, line = films.Line }
+--: Row = { block = layout.TextLayout, line = films.Line }
 
 -- The size of the letters: this part of the height, the minimum and the maximum. WIDEST: how much of the width a line can take. SHADE: behind the text.
 local SHARE, SMALLEST, LARGEST, WIDEST = 1 / 20, 13, 44, 0.9
@@ -31,7 +31,7 @@ function M.draw(list, lines, o)
 		local row = rows[floor((line.place - 1) / 3) + 1]
 		if line.text ~= "" and row then
 			local wanted, column = o.style(size), (line.place - 1) % 3
-			local block = layout.new(line.text, { fonts = wanted.fonts, size = wanted.size, align = column == 0 and "left" or column == 1 and "center" or "right" })
+			local block = layout.create_layout(line.text, { fonts = wanted.fonts, size = wanted.size, alignment = column == 0 and "left" or column == 1 and "center" or "right" })
 			block:set_width(o.w * WIDEST)
 			row[#row + 1] = { block = block, line = line }
 		end

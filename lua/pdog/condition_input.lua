@@ -40,9 +40,9 @@ local MOST_NAMES, MOST_VALUES, LEAST = 5, 8, 2
 
 function M.tokens(text)
 	--: is(text, String)
-	--: returns(List(editors.Token))
-	local out = {} --: is(out, List(editors.Token))
-	for _, piece in ipairs(typed_names.tokenize(text)) do if piece.typed then out[#out + 1] = { start_byte = piece.from - 1, colon = piece.value_from - 1, end_byte = piece.to - 1 } end end
+	--: returns(List(editors.TextToken))
+	local out = {} --: is(out, List(editors.TextToken))
+	for _, piece in ipairs(typed_names.tokenize(text)) do if piece.typed then out[#out + 1] = { start_byte = piece.from - 1, name_end_byte = piece.value_from - 1, end_byte = piece.to - 1 } end end
 	return out
 end
 

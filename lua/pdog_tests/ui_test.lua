@@ -288,7 +288,7 @@ function T.selecting_with_the_mouse_is_shown()
 	t.input:up(60, 10) t:settle()
 	assert(((field.edited_text:selected_text() or ""):find("^some")))
 	-- The middle button puts it where one presses.
-	typing.get_editor(field):move_end(false)
+	typing.get_editor(field):move_text_end(false)
 	t.input:down(290, 10, "middle", mouse) t:settle()
 	eq(field.edited_text:text(), "some words" .. (t.copied.primary or "nothing"))
 end
@@ -301,7 +301,7 @@ function T.a_long_text_slides()
 		local field = kept:field("f", { text = ("long "):rep(30), now_ms = zero })
 		local t = start(function() return column({ field_element("f", field) }) end, kept, 200, 60, rtl)
 		t:key("tab")
-		local node, x = t:need("textbox", "f"), typing.get_editor(field):caret_rect()
+		local node, x = t:need("textbox", "f"), typing.get_editor(field):get_caret_rectangle()
 		assert(x and x - tree.slide_of(node) <= 200 and x - tree.slide_of(node) >= 0, "the caret is seen")
 		assert(tree.slide_of(node) > 100)
 		t:press_at(node.sx + 198, node.sy + 8)
@@ -344,7 +344,7 @@ function T.a_text_of_code()
 	t:key("escape") eq(#field.edited_text.selected, 1)
 	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
 	field.edited_text:select(3, 3) field:touched() t:settle()
-	eq(#typing.get_editor(field):visible(0, 100).pair, 2)
+	eq(#typing.get_editor(field):get_visible_content(0, 100).bracket_rectangles, 2)
 	for _, action in ipairs(typing.actions(field)) do
 		if action.id == "go_to_bracket" then action.run() eq(field.edited_text.caret, 9) end
 		if action.id == "move_lines_up" then
@@ -444,7 +444,7 @@ function T.folds_change_no_edit()
 	places = { { first.end_byte }, { second.start_byte - 1 }, { second.start_byte - 5 }, { first.end_byte, second.start_byte - 1 }, { first.end_byte + 3, first.end_byte + 20, second.start_byte - 3 } }
 	local function run(command, at, is_wide, is_compared)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_compared, Boolean)
-		--: returns(fields.Field, editors.Editor)
+		--: returns(fields.Field, editors.TextEditor)
 		local one = kept:field("g" .. edits_of, { text = text, multiline = true, now_ms = zero })
 		edits_of = edits_of + 1
 		one:write_as({ line = "--", block_comment_markers = nil, indent = nil })
@@ -492,7 +492,7 @@ function T.code_folds_change_no_edit()
 	local text = "if a then\n\tb()\n\tif c then\n\t\td(1)\n\tend\nend\n\nfor i do\n\te()\nend\nf()\n"
 	local function run(command, at, is_wide, is_folded)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_folded, Boolean)
-		--: returns(fields.Field, editors.Editor)
+		--: returns(fields.Field, editors.TextEditor)
 		count = count + 1
 		local one = kept:field("c" .. count, { text = text, multiline = true, now_ms = zero })
 		one:write_as({ line = "--", block_comment_markers = nil, indent = nil })
@@ -566,7 +566,7 @@ function T.a_text_of_several_lines()
 	eq(bar.to, 1, "the caret is at the end, and seen")
 	assert(node.list and #node.list.operations < 100, "drawn: " .. (node.list and #node.list.operations or 0))
 	t:key("page_up") t:key("page_up")
-	local _, y = typing.get_editor(field):caret_rect()
+	local _, y = typing.get_editor(field):get_caret_rectangle()
 	assert(y and node.sy + y >= 0 and node.sy + y < 400, "it is seen")
 	assert(bar.to < 1)
 	t:wheel(100, 100, -1e6) eq(bar.from, 0, "a wheel leaves the caret behind")
@@ -576,7 +576,7 @@ function T.a_text_of_several_lines()
 	-- Down to the last line, seen all the way.
 	for _ = 1, 40 do
 		t:key("down")
-		_, y = typing.get_editor(field):caret_rect()
+		_, y = typing.get_editor(field):get_caret_rectangle()
 		assert(y and node.sy + y >= 0 and node.sy + y <= 400 - 16)
 	end
 	-- With less text than room, a press below it still goes to it.

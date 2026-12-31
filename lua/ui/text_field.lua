@@ -68,7 +68,7 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.DifferenceOptio
 --: Code = { line = Optional(String), block_comment_markers = Optional(List(String)), indent = Optional(String), blocks = Optional(line_edits.BlockWords) }
 
 -- How ui.text_field_renderer shows a field.
---: Worn = { style = layouts.TextStyle, editor = editors.Editor }
+--: Worn = { style = layouts.TextStyle, editor = editors.TextEditor }
 -- text: what was between these bytes when somebody saw it.
 --: QuotedTextRange = { from_byte = Number, to_byte = Number, text = String }
 --: Spot = { text_range = QuotedTextRange, line = Number }
@@ -101,14 +101,14 @@ function M.new(o, saved, beside)
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
 	local opens = nil --: is(opens, Optional(Function({}, { Boolean })))
-	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.Top)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
+	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.ScrollPosition)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
 	local outline = nil
 	--: is(outline, Optional(Outline))
-	local tokens = nil --: is(tokens, Optional(editors.Tokens))
+	local tokens = nil --: is(tokens, Optional(editors.TokenProvider))
 	local new = setmetatable({ edited_text = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.on_text_changed, before = on.content,
 		is_focus_requested = false, sought = false, worn = worn, finds = finds, try_begin_editing = opens, initial_scroll_position = begins }, Field)
 	together = new.together
@@ -132,9 +132,9 @@ function Field:out()
 end
 
 function Field:top()
-	--: returns(Optional(long.Top))
+	--: returns(Optional(long.ScrollPosition))
 	local parts = self.worn and self.worn.editor.virtualized_layout
-	if parts then return parts:top() end
+	if parts then return parts:get_scroll_position() end
 	return self.initial_scroll_position
 end
 
@@ -163,7 +163,7 @@ end
 function Field:show_caret()
 	--: returns()
 	local worn = self.worn
-	if worn then worn.editor.wants_sight = true else self.sought = true end
+	if worn then worn.editor.should_scroll_to_caret = true else self.sought = true end
 	self:touched()
 end
 
@@ -269,8 +269,8 @@ function Field:let_change(so)
 	if so and help then help:edits() end
 	-- While it was read, no caret was seen, and scrolling didn't move it.
 	local parts = worn and worn.editor.virtualized_layout
-	if so and parts and #parts.viewport_layout.pars > 0 then
-		local at = parts:top().line_start_byte
+	if so and parts and #parts.viewport_layout.paragraphs > 0 then
+		local at = parts:get_scroll_position().line_start_byte
 		if on.caret < at or not parts:is_laid_out(on.caret) then on:select(at, at) end
 	end
 	-- Not `touched`, which would scroll to the caret.
@@ -431,15 +431,15 @@ function Field:replace(from, to, text)
 end
 
 function Field:mark_tokens(read)
-	--: is(read, Optional(Function({ String }, { List(editors.Token) })))
+	--: is(read, Optional(Function({ String }, { List(editors.TextToken) })))
 	--: returns()
-	local content, known = nil, {} --: is(content, Optional(Version)); is(known, List(editors.Token))
-	local tokens = nil --: is(tokens, Optional(editors.Tokens))
+	local content, known = nil, {} --: is(content, Optional(Version)); is(known, List(editors.TextToken))
+	local tokens = nil --: is(tokens, Optional(editors.TokenProvider))
 	if read then
 		tokens = { list_tokens_in_range = function(from, to)
 			local now = self.edited_text.content
 			if now ~= content then content, known = now, read(self.edited_text:text()) end
-			local out = {} --: is(out, List(editors.Token))
+			local out = {} --: is(out, List(editors.TextToken))
 			for _, one in ipairs(known) do if one.start_byte <= to and one.end_byte >= from then out[#out + 1] = one end end
 			return out
 		end }

@@ -13,7 +13,7 @@ local texts = require("svg.text_layout")
 --: local Path = paths.Path
 --: Listed = Function({ List(Face), Optional(fonts.FontListOptions) }, { fonts.FontList })
 --: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), list = Listed }
---: extends(fonts.FontList, layouts.Fonts)
+--: extends(fonts.FontList, layouts.LayoutFonts)
 
 local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
 -- What letters are laid out at. Nothing is rounded to it.
@@ -68,10 +68,10 @@ end
 
 return function(all)
 	--: is(all, FontProvider)
-	local lists, outlines = {}, {} --: is(lists, Map(String, layouts.Fonts)); is(outlines, Map(String, Path))
+	local lists, outlines = {}, {} --: is(lists, Map(String, layouts.LayoutFonts)); is(outlines, Map(String, Path))
 	local function fonts_of(families, weight, is_italic)
 		--: is(families, String); is(weight, Number); is(is_italic, Boolean)
-		--: returns(Optional(layouts.Fonts))
+		--: returns(Optional(layouts.LayoutFonts))
 		local key = weight .. (is_italic and "i " or " ") .. families
 		local known = lists[key]
 		if known then return known end
@@ -103,9 +103,9 @@ return function(all)
 		if not list or text == "" then return nil end
 		local primary = list.primary
 		local by, x = 1 / primary.units_per_em, primary.harfbuzz_font:find_glyph(0x78)
-		local box = x and layouts.glyph_ink(primary, x)
+		local box = x and layouts.get_glyph_ink_box(primary, x)
 		local out = { glyphs = {}, ascent = primary.ascender * by, descent = -primary.descender * by, x_height = box and box.y1 > 0 and box.y1 * by or 0.5 } --: is(out, texts.Shaped)
-		local layout = layouts.new(text, { fonts = list, size = SIZE, language = language ~= "" and language or nil })
+		local layout = layouts.create_layout(text, { fonts = list, size = SIZE, language = language ~= "" and language or nil })
 		local line = layout.lines[1]
 		if not line then return out end
 		-- Where each character begins.
@@ -116,14 +116,14 @@ return function(all)
 		end
 		for _, run in ipairs(line.glyph_runs) do
 			for _, glyph in ipairs(run.glyphs) do
-				local name = run.face.id .. " " .. glyph.gid
+				local name = run.face.id .. " " .. glyph.glyph_id
 				local path = outlines[name]
 				if not path then
-					path = path_of(run.face, glyph.gid)
+					path = path_of(run.face, glyph.glyph_id)
 					outlines[name] = path
 				end
-				local shift = glyph.shift
-				out.glyphs[#out.glyphs + 1] = { at = at[run.base + glyph.cp + 1] or 1, advance = glyph.adv / SIZE, x = shift and shift.x / SIZE or 0, y = shift and shift.y / SIZE or 0, path = path }
+				local shift = glyph.drawing_offset
+				out.glyphs[#out.glyphs + 1] = { at = at[run.cluster_base_offset + glyph.cluster_offset + 1] or 1, advance = glyph.advance / SIZE, x = shift and shift.x / SIZE or 0, y = shift and shift.y / SIZE or 0, path = path }
 			end
 		end
 		return out

@@ -5,7 +5,7 @@ local fonts = require("text.fonts")
 local layouts = require("text.layout")
 
 -- fonts, language: those of the text that contains the character.
---: DrawnCharacter = { code_point = Number, face = fonts.Face, fonts = layouts.Fonts, language = Optional(String) }
+--: DrawnCharacter = { code_point = Number, face = fonts.Face, fonts = layouts.LayoutFonts, language = Optional(String) }
 
 local M = {}
 
@@ -16,9 +16,9 @@ local function find_character_in_line(line, x)
 	for _, run in ipairs(line.glyph_runs) do
 		local pen_x = run.x
 		for _, glyph in ipairs(run.glyphs) do
-			local code_point = line.cps[line.line_start_index + run.base + glyph.cp]
-			if code_point and x >= pen_x and x < pen_x + glyph.adv then return { code_point = code_point, face = run.face, fonts = line.fonts, language = line.language } end
-			pen_x = pen_x + glyph.adv
+			local code_point = line.code_points[line.first_code_point_index + run.cluster_base_offset + glyph.cluster_offset]
+			if code_point and x >= pen_x and x < pen_x + glyph.advance then return { code_point = code_point, face = run.face, fonts = line.fonts, language = line.language } end
+			pen_x = pen_x + glyph.advance
 		end
 	end
 	return nil

@@ -46,13 +46,13 @@ local abs = math.abs
 --: Options = { person = elements.Person, ui_state = keeping.Kept, colors = Function({}, { Colors }), name = String, thumbnail_options = Optional(Small), size = Optional(Number) }
 -- A part of the grid that is drawn at once: some of the columns and rows. what: "names", "numbers", "corner" or "cells". dx, dy: the position of its content in the grid's scrolling area, from the first column and below the names
 --: Region = { what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow), dx = Number, dy = Number }
---: extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 -- letter: the width of a digit, line: the height of a row, pad: the space above the text in it, head: the height of the column names, base: the distance from its middle down to the baseline
 -- again: the offset at which text is drawn a second time as a substitute for a missing bold font
 --: Measures = { style = layouts.TextStyle, bold = layouts.TextStyle, again = Number, letter = Number, base = Number, line = Number, head = Number, gap = Number, pad = Number }
 -- Cached text layouts, by style and text.
 --: Box = { x = Number, y = Number, w = Number, h = Number, wanted = Number, most = Number }
---: Laid = { by = Map(String, layouts.Layout), count = Number }
+--: Laid = { by = Map(String, layouts.TextLayout), count = Number }
 
 local SIZE, THUMB = 14, 28
 -- The distance from the edge of a column's name at which it can be dragged, and the interval for scrolling while dragging beyond the grid's edge.
@@ -128,7 +128,7 @@ end
 -- Text ------------------------------------------------------------------------------------------------------------------------------
 
 local function base_of(layout)
-	--: is(layout, layouts.Layout)
+	--: is(layout, layouts.TextLayout)
 	--: returns(Number)
 	local line = layout.lines[1]
 	return line and line.baseline or 0
@@ -138,7 +138,7 @@ local function measures(person, size, is_small)
 	--: is(person, elements.Person); is(size, Number); is(is_small, Boolean)
 	--: returns(Measures)
 	local style, bold = person.style(size), person.style(size, person.has_weights and 600 or nil)
-	local zeros = layouts.new(("0"):rep(100), style)
+	local zeros = layouts.create_layout(("0"):rep(100), style)
 	local line = ceil(zeros.height * (is_small and 1.15 or 1.35))
 	return { style = style, bold = bold, again = person.has_weights and 0 or size / 22, letter = zeros.width / 100, base = base_of(zeros) - zeros.height / 2, line = line, head = line + 2, gap = floor(size * 0.4 + 0.5), pad = (line - zeros.height) / 2 }
 end
@@ -146,25 +146,25 @@ end
 -- The layout of a text on one line, shortened with an ellipsis if it's wider than this many pixels. nil: no limit
 local function laid_in(known, m, text, is_bold, most)
 	--: is(known, Laid); is(m, Measures); is(text, String); is(is_bold, Boolean); is(most, Optional(Number))
-	--: returns(layouts.Layout)
+	--: returns(layouts.TextLayout)
 	local style = is_bold and m.bold or m.style
 	local first = (is_bold and "b" or "r") .. text
 	local layout = known.by[first]
 	if not layout then
 		if known.count > MOST_LAID then known.by, known.count = {}, 0 end
-		layout = layouts.new(text, style)
+		layout = layouts.create_layout(text, style)
 		known.by[first], known.count = layout, known.count + 1
 	end
 	if not most or layout.width <= most then return layout end
 	local second = first .. "\0" .. floor(most)
 	local cut = known.by[second]
 	if not cut then
-		local at = layout:hit_test(max(0, most - m.letter), 0)
-		cut = layouts.new(text:sub(1, at):gsub("%s+$", "") .. "…", style)
+		local at = layout:find_caret_position(max(0, most - m.letter), 0)
+		cut = layouts.create_layout(text:sub(1, at):gsub("%s+$", "") .. "…", style)
 		-- hit_test returns the nearest edge of a letter, which can be the one after it.
 		while cut.width > most and at > 0 do
-			at = layout:move_logical(at, -1)
-			cut = layouts.new(text:sub(1, at) .. "…", style)
+			at = layout:find_next_grapheme_offset(at, -1)
+			cut = layouts.create_layout(text:sub(1, at) .. "…", style)
 		end
 		known.by[second], known.count = cut, known.count + 1
 	end
@@ -174,14 +174,14 @@ end
 -- The layout of a text that is wrapped to this width.
 local function wrapped_in(known, m, text, is_bold, side, width)
 	--: is(known, Laid); is(m, Measures); is(text, String); is(is_bold, Boolean); is(side, String); is(width, Number)
-	--: returns(layouts.Layout)
+	--: returns(layouts.TextLayout)
 	width = max(1, floor(width))
 	local name = ("w%s %s %d "):format(is_bold and "b" or "r", side, width) .. text
 	local layout = known.by[name]
 	if not layout then
 		if known.count > MOST_LAID then known.by, known.count = {}, 0 end
 		local own = is_bold and m.bold or m.style
-		layout = layouts.new(text, { fonts = own.fonts, size = own.size, align = side == "middle" and "center" or side == "end" and "right" or nil })
+		layout = layouts.create_layout(text, { fonts = own.fonts, size = own.size, alignment = side == "middle" and "center" or side == "end" and "right" or nil })
 		layout:set_width(width, width)
 		known.by[name], known.count = layout, known.count + 1
 	end
@@ -230,7 +230,7 @@ local function side_of(value, look, column)
 end
 
 local function draw_text(list, layout, x, y, color, is_slanted, again, halo)
-	--: is(list, display.DisplayList); is(layout, layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean); is(again, Number); is(halo, Optional(display.Halo))
+	--: is(list, display.DisplayList); is(layout, layouts.TextLayout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean); is(again, Number); is(halo, Optional(display.Halo))
 	--: returns()
 	-- The original goes last, because its halo would cover the copy.
 	if not is_slanted then
@@ -247,7 +247,7 @@ end
 -- The layout of a number or date. If it's wider than its cell, it has fewer decimals if the file doesn't specify a format, or else it's "####", as in spreadsheets.
 local function fitted(known, m, value, look, text, is_bold, most)
 	--: is(known, Laid); is(m, Measures); is(value, Optional(tables.Value)); is(look, Optional(tables.CellStyle)); is(text, String); is(is_bold, Boolean); is(most, Number)
-	--: returns(layouts.Layout)
+	--: returns(layouts.TextLayout)
 	local whole, own = laid_in(known, m, text, is_bold, nil), result_of(value)
 	if whole.width <= most then return whole end
 	if look and not look.text and type(own) == "number" and abs(own) < 1e9 then
@@ -546,7 +546,7 @@ local function draw_cells(self, list, region, is_focused)
 					local wide, high = w, h
 					if is_cut then
 						-- The whole text, above the neighboring cells.
-						local layout = layouts.new(#whole > 4000 and whole:sub(1, 4000):gsub("[\192-\255][\128-\191]*$", "") .. "…" or whole, m.style)
+						local layout = layouts.create_layout(#whole > 4000 and whole:sub(1, 4000):gsub("[\192-\255][\128-\191]*$", "") .. "…" or whole, m.style)
 						layout:set_width(max(w, min(region.w * 0.7, 60 * m.letter)) - 2 * m.gap)
 						wide, high = max(w, layout.width + 2 * m.gap), max(h, min(layout.height + m.line * 0.35, region.h))
 						local left, up = max(0, min(place(x, wide), region.w - wide)), max(0, min(top, region.h - high))

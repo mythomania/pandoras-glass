@@ -8,7 +8,7 @@ local font_file = require("text.fonts")
 local seens = require("pdog.theme")
 local layouts = require("text.layout")
 
---: extends(font_file.FontList, layouts.Fonts)
+--: extends(font_file.FontList, layouts.LayoutFonts)
 --: Options = { sys = abilities.Computer, root = String }
 
 return function(o)

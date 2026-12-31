@@ -12,7 +12,7 @@ local raster = require("draw.raster")
 local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
---: extends(fonts.FontList, layouts.Fonts)
+--: extends(fonts.FontList, layouts.LayoutFonts)
 
 local M = {}
 local eq = support.eq

@@ -178,7 +178,7 @@ end
 -- Text ----------------------------------------------------------------------------------------
 
 -- The displayed text of a field. AT-SPI counts in code points; count: how many it has.
---: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, content = pieces.PieceTree, count = Number }
+--: Shown = { on = edits.Text, ed = editor.TextEditor, field = fields.Field, content = pieces.PieceTree, count = Number }
 
 local function shown_of(object)
 	--: is(object, Object)
@@ -278,9 +278,9 @@ local function unit_at(shown, at, unit)
 	if unit == "char" then return at, min(count, at + 1) end
 	if shown.on.password then return 0, count end
 	if unit == "line" then
-		local tl, byte = shown.ed.tl, byte_of(shown, at)
-		local line, after = tl:line_of(byte, "down"), tl:line_from(byte, "down", 1)
-		return point_of(shown, line.start), after and point_of(shown, after.start) or count
+		local tl, byte = shown.ed.displayed_text, byte_of(shown, at)
+		local line, after = tl:get_line_at(byte, "down"), tl:get_line_relative_to(byte, "down", 1)
+		return point_of(shown, line.start_byte), after and point_of(shown, after.start_byte) or count
 	end
 	local from, to = paragraph_at(shown, byte_of(shown, at))
 	local first, last = point_of(shown, from), point_of(shown, to)
@@ -528,8 +528,8 @@ local function range_box(o, shown, first, last)
 	--: returns(List(Number))
 	local node = o.window.ui.hub.by_path[o.id]
 	if not node or not o.about.box then return { 0, 0, 0, 0 } end
-	local x0, y0, _, h0 = shown.ed.tl:caret_rect(byte_of(shown, first), "down")
-	local x1, y1, _, h1 = shown.ed.tl:caret_rect(byte_of(shown, last), "up")
+	local x0, y0, _, h0 = shown.ed.displayed_text:get_caret_rectangle(byte_of(shown, first), "down")
+	local x1, y1, _, h1 = shown.ed.displayed_text:get_caret_rectangle(byte_of(shown, last), "up")
 	if y1 ~= y0 then x0, x1 = 0, node.w end
 	return { node.sx - tree.slide_of(node) + min(x0, x1), node.sy + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
@@ -579,7 +579,7 @@ local TEXT = {
 	GetOffsetAtPoint = function(o, s, args)
 		local node = o.window.ui.hub.by_path[o.id]
 		if not node then return numbers("i", { -1 }) end
-		return numbers("i", { point_of(s, (s.ed:position_at(number_at(args, 1) - node.sx + tree.slide_of(node), number_at(args, 2) - node.sy))) })
+		return numbers("i", { point_of(s, (s.ed:get_position_at(number_at(args, 1) - node.sx + tree.slide_of(node), number_at(args, 2) - node.sy))) })
 	end,
 	ScrollSubstringTo = function(o) return flag(o.window.meaning:show(o.id)) end,
 }
@@ -607,7 +607,7 @@ local EDITABLE_TEXT = {
 	DeleteText = function(_, s, args)
 		if not s.on.can_change then return flag(false) end
 		select(s, number_at(args, 1), number_at(args, 2))
-		if s.on.anchor ~= s.on.caret then s.ed:delete(-1, "char") end
+		if s.on.anchor ~= s.on.caret then s.ed:delete_text(-1, "char") end
 		return edited(s)
 	end,
 }

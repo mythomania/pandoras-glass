@@ -10,7 +10,7 @@ local way = require("pdog.viewer")
 
 local M = {}
 
---: PositionedGlyph = { glyph = readings.GlyphOutline, x = Number, y = Number }
+--: PlacedGlyphOutline = { glyph = readings.GlyphOutline, x = Number, y = Number }
 --: Bounds = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 
 local Letters = {}
@@ -23,7 +23,7 @@ M.PIXELS_PER_EM = SIZE
 local LINE_WIDTH_PX = 2 ^ 14
 
 local function new(positioned_glyphs, bounds, face, drawing_options)
-	--: is(positioned_glyphs, List(PositionedGlyph)); is(bounds, Bounds); is(face, faces.FaceDescription); is(drawing_options, way.Drawing)
+	--: is(positioned_glyphs, List(PlacedGlyphOutline)); is(bounds, Bounds); is(face, faces.FaceDescription); is(drawing_options, way.Drawing)
 	--: returns(Letters)
 	local function draw(list, w, h, args)
 		local bounds_width, bounds_height = bounds.x1 - bounds.x0, bounds.y1 - bounds.y0
@@ -56,12 +56,12 @@ end
 -- Calls callback(glyphs, bounds) with positions in pixels at PIXELS_PER_EM and y pointing down. If a glyph has colors, calls
 -- callback(nil, nil, glyph_id) instead, and callback(nil, nil, nil) if there is nothing to draw.
 function M.lay_out_sample_letters(font, face, callback)
-	--: is(font, readings.OpenedFont); is(face, faces.FaceDescription); is(callback, Function({ Optional(List(PositionedGlyph)), Optional(Bounds), Optional(Number) }, {}))
+	--: is(font, readings.OpenedFont); is(face, faces.FaceDescription); is(callback, Function({ Optional(List(PlacedGlyphOutline)), Optional(Bounds), Optional(Number) }, {}))
 	--: returns()
 	if face.sample_letters == "" then return callback(nil, nil, nil) end
 	font.lay_out_text(face.sample_letters, SIZE, LINE_WIDTH_PX, function(laid_out_text)
 		if not laid_out_text then return callback(nil, nil, nil) end
-		local positioned_glyphs, bounds, scale = {}, { x0 = math.huge, y0 = math.huge, x1 = -math.huge, y1 = -math.huge }, SIZE / face.units_per_em --: is(positioned_glyphs, List(PositionedGlyph)); is(bounds, Bounds)
+		local positioned_glyphs, bounds, scale = {}, { x0 = math.huge, y0 = math.huge, x1 = -math.huge, y1 = -math.huge }, SIZE / face.units_per_em --: is(positioned_glyphs, List(PlacedGlyphOutline)); is(bounds, Bounds)
 		for i = 1, #laid_out_text.glyph_positions, 3 do
 			local glyph_id, x, y = laid_out_text.glyph_positions[i] or 0, laid_out_text.glyph_positions[i + 1] or 0, laid_out_text.glyph_positions[i + 2] or 0
 			local glyph = font.get_glyph_outline(glyph_id)

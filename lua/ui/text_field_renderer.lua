@@ -26,7 +26,7 @@ local M = {}
 
 function M.get_editor(one)
 	--: is(one, field.Field)
-	--: returns(editor.Editor)
+	--: returns(editor.TextEditor)
 	local known = one.worn
 	if not known then error("nobody has said yet what this field looks like", 0) end
 	return known.editor
@@ -35,27 +35,27 @@ end
 function M.wear(one, style)
 	--: is(one, field.Field)
 	--: is(style, layouts.TextStyle)
-	--: returns(editor.Editor)
+	--: returns(editor.TextEditor)
 	local known = one.worn
 	if not known then
-		local ed = editor.new(one.edited_text, style)
-		ed:compare(one.comparison)
-		ed.differs = one.marks
-		ed:fold_with(one.folding)
-		ed.help, ed.coloring, ed.emphasis, ed.pairs, ed.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.edited_text.can_change, one.tokens
-		one.worn, ed.wants_sight, one.sought = { style = style, editor = ed }, one.sought, false
+		local ed = editor.create_editor(one.edited_text, style)
+		ed:set_comparison(one.comparison)
+		ed.marked_comparison = one.marks
+		ed:set_folding(one.folding)
+		ed.problem_provider, ed.highlighting, ed.font_style_by_mark_name, ed.highlights_brackets, ed.token_provider = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.edited_text.can_change, one.tokens
+		one.worn, ed.should_scroll_to_caret, one.sought = { style = style, editor = ed }, one.sought, false
 		local begins, parts = one.initial_scroll_position, ed.virtualized_layout
-		if begins and parts then parts:begin_at(begins) end
+		if begins and parts then parts:request_scroll_position(begins) end
 		return ed
 	elseif known.style ~= style then
 		known.style = style
-		known.editor:restyle(style)
+		known.editor:set_style(style)
 		one:touched()
 	end
-	known.editor:compare(one.comparison)
-	known.editor.differs = one.marks
-	known.editor:fold_with(one.folding)
-	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs, known.editor.tokens = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.edited_text.can_change, one.tokens
+	known.editor:set_comparison(one.comparison)
+	known.editor.marked_comparison = one.marks
+	known.editor:set_folding(one.folding)
+	known.editor.problem_provider, known.editor.highlighting, known.editor.font_style_by_mark_name, known.editor.highlights_brackets, known.editor.token_provider = one.help, one.coloring, code_colors.emphasis, one.code ~= nil and one.edited_text.can_change, one.tokens
 	return known.editor
 end
 
@@ -88,7 +88,7 @@ local function applies(command, of)
 end
 
 local function command_key(ed, of, e)
-	--: is(ed, editor.Editor); is(of, field.Field); is(e, controls.Key)
+	--: is(ed, editor.TextEditor); is(of, field.Field); is(e, controls.Key)
 	--: returns(Boolean)
 	local press = bindings.of_key(e)
 	for _, one in ipairs(press and bound.bindings_by_input["text " .. press] or {}) do
@@ -199,7 +199,7 @@ function M.edit(o)
 			return true
 		end,
 		inner = (of.comparison or of.folding) and function() return changes_said.list_inner_elements(ed, ed.width or 0) end or nil,
-		cursor_at = (of.comparison or of.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
+		cursor_at = (of.comparison or of.folding) and function(x, y) return ed:is_control_at(x, y) and "pointer" or nil end or nil,
 		should_capture_key = (of.code or of.help) and function(e)
 			local help = of.help
 			return help ~= nil and help:takes(e) or of.code ~= nil and e.key == "tab" and not e.ctrl and on.can_change
@@ -210,7 +210,7 @@ function M.edit(o)
 			if is_new then of:touched() end
 			-- What is hidden has no place, so it is told of the end of the line above.
 			if help and fold then help:hover(fold.start_byte - (on:get_text_range(fold.start_byte - 2, fold.start_byte) == "\r\n" and 2 or 1), hidden_text(on, fold))
-			elseif help then help:hover(ed:byte_under(at.in_x, at.in_y), nil) end
+			elseif help then help:hover(ed:get_character_offset_at(at.in_x, at.in_y), nil) end
 		end or nil,
 		on_pointer_leave = (of.help or of.folding) and function()
 			local help = of.help
@@ -219,7 +219,7 @@ function M.edit(o)
 		end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end
-			local text, is_in_base = ed:selected_text()
+			local text, is_in_base = ed:get_selected_text()
 			if text and cut and not is_in_base then
 				on:replace_selections({ "" }, "delete")
 				of:touched()

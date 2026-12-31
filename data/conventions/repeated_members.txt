@@ -801,7 +801,7 @@ lua/draw/filter.lua FilterImageArea: x y width height
 lua/draw/filter.lua FilterPass: samples source_pixels_per_pixel
 lua/draw/filter.lua FilterPlan: passes color
 lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
-lua/draw/display_list.lua RecordableTextLayout: size lines ink
+lua/draw/display_list.lua RecordableTextLayout: size lines
 lua/draw/display_list.lua WithFontSize: size
 lua/draw/display_list.lua LogicalRect: x y width height
 lua/draw/display_list.lua TextColorOverride: color
@@ -887,7 +887,7 @@ lua/pdog/list_sorting.lua Part: id name label wide of with measured bar summed w
 lua/pdog/list_sorting.lua Choice: id label days from to has one many
 lua/pdog/list_sorting.lua Group: id label name discriminator choices of
 lua/pdog/list_sorting.lua Kind: id label parts groups sort layout has_folders
-lua/pdog/list_sorting.lua TypedPiece: from to colon conditions word
+lua/pdog/list_sorting.lua TypedPiece: from to conditions word
 lua/pdog/list_sorting.lua Suggestion: label note from_byte to_byte text
 lua/pdog/list_sorting.lua Reading: left all stop
 lua/pdog/list_sorting.lua Read: known want stop
@@ -1912,7 +1912,7 @@ lua/folders/webdav_folder.lua WebdavItem: path is_folder size_bytes changed_at_u
 lua/font/characters.lua BlockSection: character_count
 lua/font/font_face.lua VariationAxis: is_hidden
 lua/font/font_face.lua FaceDescription: version description character_count ascender descender family_name style_name units_per_em
-lua/font/font_thumbnail.lua PositionedGlyph: glyph x y
+lua/font/font_thumbnail.lua PlacedGlyphOutline: glyph x y
 lua/font/font_thumbnail.lua Bounds: x0 y0 x1 y1
 lua/font/font_metadata.lua FontMetadataOptions: reader path_from_address
 lua/font/properties.lua Tools: memory
@@ -3037,8 +3037,8 @@ lua/pages/inline_formatting.lua InlineBox: id style element outer is_start is_en
 lua/pages/inline_formatting.lua Span: style box atom element font size meets is_mark is_opaque language
 lua/pages/inline_formatting.lua Shaped: glyphs unsafe width
 lua/pages/inline_formatting.lua Item: first last span face level script glyphs
-lua/pages/inline_formatting.lua Para: cps text spans items item_at adv unsafe levels opens closes start is_ended
-lua/pages/inline_formatting.lua TextBit: x y w style element font size drawn rtl para first last from to
+lua/pages/inline_formatting.lua Para: text spans items item_at unsafe levels opens closes start is_ended
+lua/pages/inline_formatting.lua TextBit: x y w style element font size drawn rtl first last from to
 lua/pages/inline_formatting.lua AtomBit: x y w h atom element from
 lua/pages/inline_formatting.lua BoxBit: x y w h style element has_left has_right depth
 lua/pages/inline_formatting.lua Line: top h baseline x w texts atoms boxes from to is_rtl
@@ -3977,33 +3977,29 @@ lua/text/edit_set.lua EditEntry: label
 lua/text/edit_set.lua EditSet: title texts entries
 lua/text/edit_set.lua OrderedEditPart: part order
 lua/text/edit_set.lua AppliedEditSet: undo
-lua/text/editor.lua ProblemProvider: marks
-lua/text/editor.lua Token: start_byte colon end_byte
-lua/text/editor.lua Shown: replace
-lua/text/editor.lua Clause: start finish style
-lua/text/editor.lua Preedit: text cursor segments
-lua/text/editor.lua Composed: text cursor_begin segments
-lua/text/editor.lua Update: preedit commit delete
-lua/text/editor.lua BaseChosen: from to first last unit selected stamp
-lua/text/editor.lua Pressed: unit first last others
-lua/text/editor.lua FoldMark: x y w h ascent at top
-lua/text/editor.lua Block: region sub y h
-lua/text/editor.lua RemovedLines: discriminator base number y h
-lua/text/editor.lua FoldedLines: discriminator y h lines from
-lua/text/editor.lua Across: y h
-lua/text/editor.lua SameLine: number
-lua/text/editor.lua Changes: rows added
-lua/text/editor.lua ChangeMark: y h
-lua/text/editor.lua Blank: x y w h is_tab
-lua/text/editor.lua MarkBox: x y w h
-lua/text/editor.lua Marked: problem_severity
+lua/text/editor.lua TextToken: start_byte end_byte
+lua/text/editor.lua PreeditSegment: start_byte end_byte style
+lua/text/editor.lua Preedit: text cursor_byte segments
+lua/text/editor.lua InputMethodPreedit: text cursor_begin segments
+lua/text/editor.lua InputMethodUpdate: preedit commit delete
+lua/text/editor.lua BaseSelection: start_byte end_byte pressed_start_byte pressed_end_byte selection_unit
+lua/text/editor.lua PointerSelection: selection_unit pressed_start_byte pressed_end_byte
+lua/text/editor.lua FoldMark: x y width height ascent line_start_byte
+lua/text/editor.lua RemovedBlock: region removed_text_layout y height
+lua/text/editor.lua RemovedLines: discriminator line_number y height removed_text_layout first_line_index last_line_index
+lua/text/editor.lua FoldedLines: discriminator y height start_byte
+lua/text/editor.lua VerticalRange: y height
+lua/text/editor.lua ChangeMark: y height
+lua/text/editor.lua WhitespaceMark: x y width height is_tab
+lua/text/editor.lua TextRectangle: x y width height
+lua/text/editor.lua ProblemMark: problem_severity
 lua/text/editor.lua FoldedProblem: problem_severity
-lua/text/editor.lua Caret: x y h
-lua/text/editor.lua Rect: x y w h
-lua/text/editor.lua Input: text cursor anchor rect multiline purpose
+lua/text/editor.lua CaretRectangle: x y height
+lua/text/editor.lua DeviceRectangle: x y width height
+lua/text/editor.lua InputMethodContext: text cursor_byte multiline purpose
 lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
 lua/text/folding.lua SelectedRange: start_byte end_byte
-lua/text/folding.lua OpenBlock: line_index
+lua/text/folding.lua OpenBlock: line_index indentation_width
 lua/text/font_choice.lua FontChoice: family weight axes
 lua/text/font_file.lua FontFile: bytes size close
 lua/text/font_names.lua NameRecord: name_id language text
@@ -4051,7 +4047,7 @@ lua/text/harfbuzz.lua ColorLine: color_stops extend_mode
 lua/text/harfbuzz.lua AffineTransform: a b c d e f
 lua/text/harfbuzz.lua PushTransform: discriminator transform
 lua/text/harfbuzz.lua PopTransform: discriminator
-lua/text/harfbuzz.lua PushClipGlyph: discriminator
+lua/text/harfbuzz.lua PushClipGlyph: discriminator glyph_id
 lua/text/harfbuzz.lua PushClipBox: discriminator x0 y0 x1 y1
 lua/text/harfbuzz.lua PopClip: discriminator
 lua/text/harfbuzz.lua SolidColor: discriminator color
@@ -4062,36 +4058,35 @@ lua/text/harfbuzz.lua PaintSweepGradient: discriminator color_line
 lua/text/harfbuzz.lua PushGroup: discriminator
 lua/text/harfbuzz.lua PopGroup: discriminator
 lua/text/language.lua LanguageTag: language script region extensions
-lua/text/layout.lua Fonts: primary
+lua/text/layout.lua LayoutFonts: primary
 lua/text/layout.lua Emphasis: start_byte end_byte
-lua/text/layout.lua Stops: step near space
-lua/text/layout.lua Style: fonts size direction language tab stops
-lua/text/layout.lua Begun: rtl indent
-lua/text/layout.lua Shift: x y
-lua/text/layout.lua Glyph: gid cp adv shift
-lua/text/layout.lua Shaped: glyphs unsafe width
-lua/text/layout.lua Item: first last face level rtl script shaped is_tab
-lua/text/layout.lua GlyphRun: face glyphs rtl x base
-lua/text/layout.lua Grapheme: index start finish left right rtl
-lua/text/layout.lua Graphemes: list leading
-lua/text/layout.lua DrawableLine: ascent ink cps fonts language
-lua/text/layout.lua Line: last width descent height index start finish top baseline x
+lua/text/layout.lua TabStops: interval
+lua/text/layout.lua ParagraphStyle: fonts size direction language tab_spaces should_indent_wrapped_lines
+lua/text/layout.lua ParagraphStart: is_right_to_left indentation_width
+lua/text/layout.lua GlyphOffset: x y
+lua/text/layout.lua PositionedGlyph: glyph_id advance
+lua/text/layout.lua ShapedText: glyphs width
+lua/text/layout.lua ShapingItem: first_code_point_index last_code_point_index face embedding_level is_right_to_left script_tag shaped_text is_tab
+lua/text/layout.lua GlyphRun: face glyphs is_right_to_left x
+lua/text/layout.lua Grapheme: index start_byte end_byte left right is_right_to_left
+lua/text/layout.lua DrawableLine: ascent fonts language first_code_point_index
+lua/text/layout.lua Line: last_code_point_index width descent height index start_byte end_byte top baseline x indentation_width paragraph
 lua/text/layout.lua ColoredRange: color
-lua/text/layout.lua Origin: para head tail
-lua/text/layout.lua Piece: last item shaped
-lua/text/layout.lua Segment: first last
-lua/text/layout.lua Scripted: first last level script
-lua/text/layout.lua Cluster: cp last left right
-lua/text/layout.lua TextStyle: fonts size align direction language tab should_indent_wrapped_lines
-lua/text/layout.lua Rect: x y w h line
+lua/text/layout.lua EditedParagraph: paragraph
+lua/text/layout.lua ShapedPiece: last_code_point_index item shaped_text
+lua/text/layout.lua WordSegment: first_code_point_index last_code_point_index
+lua/text/layout.lua ScriptAndLevelRun: first_code_point_index last_code_point_index embedding_level script_tag
+lua/text/layout.lua GlyphCluster: first_code_point_offset last_code_point_offset left right
+lua/text/layout.lua TextStyle: fonts size direction language tab_spaces should_indent_wrapped_lines
+lua/text/layout.lua LineRectangle: x y width height line_index
 lua/text/line_edits.lua LineBlock: start_byte end_byte
 lua/text/line_edits.lua CommentMarkers: line_comment_marker block_comment_markers
 lua/text/line_edits.lua CodeLines: indentation_unit line_comment_marker
 lua/text/line_edits.lua LineToComment: start_byte text
-lua/text/virtualized_layout.lua Anchor: at y
-lua/text/virtualized_layout.lua Row: start_byte to height name
+lua/text/virtualized_layout.lua AnchorLine: start_byte y
+lua/text/virtualized_layout.lua BlockRow: start_byte end_byte height name
 lua/text/virtualized_layout.lua PlacedRow: row y
-lua/text/virtualized_layout.lua KnownRow: y shift
+lua/text/virtualized_layout.lua EstimatedRow: y
 lua/text/find_and_replace.lua SearchQuery: text
 lua/text/find_and_replace.lua TextMatcher: conditions find
 lua/text/one_glyph.lua CFFIndex: item_count end_offset
@@ -4195,7 +4190,7 @@ lua/object_store/store.lua There: value when wanted
 lua/object_store/store.lua -: step done
 lua/times/days.lua Day: year month day
 lua/times/recurrence.lua RecurrenceWeekday: weekday nth
-lua/times/recurrence.lua RecurrenceRule: unit months weekdays hours minutes seconds
+lua/times/recurrence.lua RecurrenceRule: unit months weekdays hours minutes seconds interval
 lua/times/time_zones.lua TimeZone: name
 lua/times/time_zones.lua TransitionRule: month nth weekday
 lua/times/time_zones.lua Observance: offset_seconds
@@ -4885,3 +4880,10 @@ lua/writing/language_server.lua Lined: line_starts
 lua/extensions/extensible.lua InstalledThere: extensions
 lua/text/fonts.lua FamilyPreference: family_name
 lua/pages/inline_formatting.lua Late: is_top
+lua/text/virtualized_layout.lua ScrollPosition: line_start_byte
+lua/unicode/bidi.lua LevelRun: embedding_level
+lua/unicode/scripts.lua ScriptRun: script_tag
+lua/unicode/utf8.lua CodePointRange: first_code_point_index last_code_point_index
+lua/writing/language_assistant.lua SeenPlace: line_number
+lua/text/layout.lua LineRange: first_code_point_offset last_code_point_offset
+lua/text/editor.lua VisibleContent: first_line_index last_line_index

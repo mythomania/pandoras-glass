@@ -18,9 +18,9 @@ local floor = math.floor
 -- ascent and descent are whole pixels, as browsers have them. zero, space: how wide these are.
 --: Metrics = { ascent = Number, descent = Number, gap = Number, x_height = Number, zero = Number, space = Number }
 -- is_slanted, is_thickened: its first face has neither, and has to be drawn so.
---: Font = { id = Number, list = layouts.Fonts, primary = Face, is_slanted = Boolean, is_thickened = Boolean, metrics = Function({ Number }, { Metrics }) }
+--: Font = { id = Number, list = layouts.LayoutFonts, primary = Face, is_slanted = Boolean, is_thickened = Boolean, metrics = Function({ Number }, { Metrics }) }
 --: Fonts = { of = Function({ List(String), Number, Boolean }, { Font }) }
---: extends(fonts.FontList, layouts.Fonts)
+--: extends(fonts.FontList, layouts.LayoutFonts)
 --: Options = { system = Optional(fonts.SystemFonts), generic = Map(String, List(String)), last = Face }
 
 local function round(value) return floor(value + 0.5) end
@@ -63,7 +63,7 @@ local function metrics_of(primary)
 		if own then return own end
 		local scale = size / primary.units_per_em
 		local x = primary.harfbuzz_font:find_glyph(0x78)
-		local box = x and layouts.glyph_ink(primary, x) or nil
+		local box = x and layouts.get_glyph_ink_box(primary, x) or nil
 		own = { ascent = round(primary.ascender * scale), descent = round(-primary.descender * scale), gap = primary.line_gap * scale, x_height = box and box.y1 > 0 and box.y1 * scale or size / 2,
 			zero = width_of(0x30, size) or size / 2, space = width_of(0x20, size) or size / 4 }
 		--: is(own, Metrics)
@@ -75,9 +75,9 @@ local function metrics_of(primary)
 end
 
 function M.of_lists(list_of)
-	--: is(list_of, Function({ List(String) }, { layouts.Fonts }))
+	--: is(list_of, Function({ List(String) }, { layouts.LayoutFonts }))
 	--: returns(Fonts)
-	local known, count = {}, 0 --: is(known, Map(layouts.Fonts, Font))
+	local known, count = {}, 0 --: is(known, Map(layouts.LayoutFonts, Font))
 	return { of = function(families, weight, is_italic)
 		local list, is_bold = list_of(families), weight >= 600
 		if is_bold or is_italic then list = list:get_emphasized_list(is_bold and (is_italic and "bold italic" or "bold") or "italic") end

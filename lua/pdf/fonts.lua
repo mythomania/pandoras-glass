@@ -14,9 +14,9 @@ local SAMPLES = {
 } --: is(SAMPLES, List(Sample))
 
 return function()
-	local known, found = nil, {} --: is(known, Optional(layouts.Fonts)); is(found, List(pdfs.Font))
+	local known, found = nil, {} --: is(known, Optional(layouts.LayoutFonts)); is(found, List(pdfs.Font))
 	local function of(list)
-		--: is(list, layouts.Fonts)
+		--: is(list, layouts.LayoutFonts)
 		--: returns(List(pdfs.Font))
 		if known == list then return found end
 		local out = {} --: is(out, List(pdfs.Font))

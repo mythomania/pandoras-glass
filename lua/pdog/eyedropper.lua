@@ -28,7 +28,7 @@ local M = {}
 --: local Stand = standings.DesktopWindow
 --: local Standing = standings.DesktopSnapshot
 --: Pictures = Map(String, pixel_images.PixelImage)
---: extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 --: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})
 --: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
@@ -110,10 +110,10 @@ local function draw_view(o, list, view)
 		text, note = o.write(read.color), read.is_mixed and "Mixed color" or nil
 	end
 	local size = (read and #text <= 12) and LETTERS or SMALL
-	local laid, room = layouts.new(text, o.style(size)), left + PAD + SIDE - x
-	if laid.width > room then laid = layouts.new(text, o.style(size * room / laid.width)) end
+	local laid, room = layouts.create_layout(text, o.style(size)), left + PAD + SIDE - x
+	if laid.width > room then laid = layouts.create_layout(text, o.style(size * room / laid.width)) end
 	list:text(laid, x, y + (note and -2 or 4), colors.ink, nil, colors.text_halo)
-	if note then list:text(layouts.new(note, o.style(SMALL)), x, y + SWATCH / 2, colors.secondary_text_color, nil, colors.text_halo) end
+	if note then list:text(layouts.create_layout(note, o.style(SMALL)), x, y + SWATCH / 2, colors.secondary_text_color, nil, colors.text_halo) end
 end
 
 -- The premultiplied colors around a place of a list: x, y: in logical pixels.
