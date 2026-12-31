@@ -216,7 +216,7 @@ end
 function M.read(source)
 	--: is(source, String)
 	--: returns(Optional(Element), Optional(String))
-	local root, why = tags.parse(source, false, false)
+	local root, why = tags.parse(source, "XML")
 	if not root then return nil, why end
 	local reader = { source = source, problem = nil, content = content }
 	--: is(reader, Reader)

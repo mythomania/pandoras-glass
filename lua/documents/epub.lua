@@ -33,7 +33,7 @@ end
 local function parse_root_element(text)
 	--: is(text, String)
 	--: returns(Optional(source_mapped_xml.SourceElement))
-	local document_node = source_mapped_xml.parse(text, false, false)
+	local document_node = source_mapped_xml.parse(text, "XML")
 	return document_node and list_child_elements(document_node, nil)[1]
 end
 

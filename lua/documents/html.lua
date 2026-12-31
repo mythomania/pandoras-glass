@@ -59,11 +59,11 @@ local function has_role(element, name)
 end
 
 -- Adds the content of a page to a ParsedDocument. Returns the reason if the page can't be parsed, otherwise nil.
--- is_xhtml: As in source_mapped_xml.parse().
+-- is_xhtml: Whether the text is XHTML, as in source_mapped_xml.parse().
 function M.add_page(parsed_document, part_index, text, is_xhtml)
 	--: is(parsed_document, ParsedDocument); is(part_index, Number); is(text, String); is(is_xhtml, Boolean)
 	--: returns(Optional(String))
-	local root, error_message = source_mapped_xml.parse(text, true, is_xhtml)
+	local root, error_message = source_mapped_xml.parse(text, is_xhtml and "XHTML" or "HTML")
 	if not root then return error_message end
 	local element_by_id, footnote_elements, read_footnote_elements = {}, {}, {}
 	--: is(element_by_id, Map(String, Element)); is(footnote_elements, Set(Element)); is(read_footnote_elements, Set(Element))

@@ -57,7 +57,7 @@ end
 local function parse_root_element(text, name)
 	--: is(text, String); is(name, String)
 	--: returns(Optional(Element), Optional(String))
-	local document_node, error_message = source_mapped_xml.parse(text, false, false)
+	local document_node, error_message = source_mapped_xml.parse(text, "XML")
 	local root_element = document_node and find_child_element(document_node, name)
 	return root_element, error_message or not root_element and "there is no " .. name .. " in it" or nil
 end

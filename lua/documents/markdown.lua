@@ -780,7 +780,7 @@ local function parse_raw_html(text, position, inline_parser)
 		local lowercase_name = name:lower()
 		local start_tag = text:sub(position, next_position - 1)
 		local end_tag_position = text:lower():find("</" .. lowercase_name .. ">", next_position, true)
-		local root = source_mapped_xml.parse(start_tag, true, false)
+		local root = source_mapped_xml.parse(start_tag, "HTML")
 		local element = root and source_mapped_xml.list_child_elements(root, nil)[1]
 		if lowercase_name == "br" then
 			local line_end_position = text:match("^\n()", next_position) or next_position

@@ -77,7 +77,7 @@ end
 local function top_of(text)
 	--: is(text, String)
 	--: returns(Optional(Element))
-	local tree = tags.parse(text, false, false)
+	local tree = tags.parse(text, "XML")
 	return tree and tags.list_child_elements(tree, nil)[1]
 end
 -- 22.9.2.19: signs that XML can't have are written as "_x000D_".

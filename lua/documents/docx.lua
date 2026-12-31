@@ -94,7 +94,7 @@ local function parse_parts(part_texts)
 	local root_elements = {}
 	--: is(root_elements, List(Element))
 	for part_index, text in ipairs(part_texts) do
-		local document_node, error_message = source_mapped_xml.parse(text, false, false)
+		local document_node, error_message = source_mapped_xml.parse(text, "XML")
 		if not document_node then return nil, error_message end
 		root_elements[part_index] = list_child_elements(document_node, nil)[1] or document_node
 	end
@@ -566,7 +566,7 @@ end
 local function change_run_properties(run_properties, inline_style, is_wanted)
 	--: is(run_properties, String); is(inline_style, String); is(is_wanted, Boolean)
 	--: returns(String)
-	local document_node = run_properties ~= "" and source_mapped_xml.parse(run_properties, false, false) or nil
+	local document_node = run_properties ~= "" and source_mapped_xml.parse(run_properties, "XML") or nil
 	local properties_element = document_node and list_child_elements(document_node, nil)[1]
 	local ordered_properties, replaced_names = {}, " " .. (PROPERTY_NAMES_BY_STYLE[inline_style] or "") .. " "
 	--: is(ordered_properties, List({ order = Number, text = String }))
@@ -661,7 +661,7 @@ end
 local function find_style_id(part_texts, lowercase_name)
 	--: is(part_texts, List(String)); is(lowercase_name, String)
 	--: returns(Optional(String))
-	local document_node = source_mapped_xml.parse(part_texts[STYLES_PART] or "", false, false)
+	local document_node = source_mapped_xml.parse(part_texts[STYLES_PART] or "", "XML")
 	local styles_element = document_node and list_child_elements(document_node, nil)[1]
 	for _, style_element in ipairs(styles_element and list_child_elements(styles_element, "style") or {}) do
 		if (find_child_value(style_element, "name") or ""):lower() == lowercase_name then return source_mapped_xml.find_attribute_by_local_name(style_element, "styleId") end
@@ -751,7 +751,7 @@ local function serialize_blocks(part_texts, blocks, paragraph_properties)
 			serialized_blocks[#serialized_blocks + 1] = "</w:tbl>"
 		elseif block.discriminator == "list" then
 			-- Uses a numbering that the document has already.
-			local document_node, numbering_id = source_mapped_xml.parse(part_texts[NUMBERING_PART] or "", false, false), nil
+			local document_node, numbering_id = source_mapped_xml.parse(part_texts[NUMBERING_PART] or "", "XML"), nil
 			--: is(numbering_id, Optional(String))
 			local numbering_element = document_node and list_child_elements(document_node, nil)[1]
 			for _, numbering in ipairs(numbering_element and list_child_elements(numbering_element, "num") or {}) do
@@ -981,7 +981,7 @@ function M.create_reader(dependencies)
 				if not archive.file_by_path[path_by_part_index[RELATIONSHIPS_PART] or ""] then return read_next(BODY_PART) end
 				operation_sequence.set_current_operation(archive.read(path_by_part_index[RELATIONSHIPS_PART] or "", function(reading_result)
 					if reading_result.discriminator ~= "done" then return callback(reading_result) end
-					local document_node = source_mapped_xml.parse(reading_result.value, false, false)
+					local document_node = source_mapped_xml.parse(reading_result.value, "XML")
 					local relationships_element = document_node and list_child_elements(document_node, nil)[1]
 					for _, relationship in ipairs(relationships_element and list_child_elements(relationships_element, nil) or {}) do
 						local relationship_type, target = (source_mapped_xml.find_attribute_by_local_name(relationship, "Type") or ""):match("([^/]+)$"), source_mapped_xml.find_attribute_by_local_name(relationship, "Target") or ""
@@ -992,7 +992,7 @@ function M.create_reader(dependencies)
 			end
 			operation_sequence.set_current_operation(archive.read("_rels/.rels", function(reading_result)
 				if reading_result.discriminator ~= "done" then return callback(results.failed("it isn't a Word document")) end
-				local document_node = source_mapped_xml.parse(reading_result.value, false, false)
+				local document_node = source_mapped_xml.parse(reading_result.value, "XML")
 				local relationships_element = document_node and list_child_elements(document_node, nil)[1]
 				for _, relationship in ipairs(relationships_element and list_child_elements(relationships_element, nil) or {}) do
 					if (source_mapped_xml.find_attribute_by_local_name(relationship, "Type") or ""):find("/officeDocument$") then return read_parts(((source_mapped_xml.find_attribute_by_local_name(relationship, "Target") or ""):gsub("^/", ""))) end

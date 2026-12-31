@@ -154,10 +154,11 @@ local function create_element(name, prefix, attributes, start_byte, inner_start_
 end
 
 -- Returns the root element, whose name is "", or nil and the reason.
--- is_xhtml: "<p/>" is an empty element, as in EPUB. In other HTML, it is a start tag.
-function M.parse(text, is_html, is_xhtml)
-	--: is(text, String); is(is_html, Boolean); is(is_xhtml, Boolean)
+-- markup_language: "XHTML" is read like "HTML", but "<p/>" is an empty element, as in EPUB. In "HTML", it is a start tag.
+function M.parse(text, markup_language)
+	--: is(text, String); is(markup_language, OneOf("XML", "HTML", "XHTML"))
 	--: returns(Optional(SourceElement), Optional(String))
+	local is_html = markup_language ~= "XML"
 	local root = create_element("", "", {}, 0, 0)
 	root.end_byte, root.inner_end_byte = #text, #text
 	local open_elements = { root }
@@ -246,7 +247,7 @@ function M.parse(text, is_html, is_xhtml)
 				if #open_elements > MAX_DEPTH then return nil, "elements are nested too deep" end
 				local element = create_element(name, prefix or "", start_tag.attributes, tag_position - 1, start_tag.after - 1)
 				append_node(element)
-				if is_html and VOID_ELEMENTS[name] or start_tag.is_single and (is_xhtml or not is_html) then element.is_single_tag = true
+				if is_html and VOID_ELEMENTS[name] or start_tag.is_single and markup_language ~= "HTML" then element.is_single_tag = true
 				elseif is_html and RAW_TEXT_ELEMENTS[name] then
 					local content_end_position = text:find("</" .. name:gsub("%a", function(letter) return "[" .. letter .. letter:upper() .. "]" end), start_tag.after) or #text + 1
 					local end_tag_end_position = text:match("^[^>]*>()", content_end_position) or #text + 1

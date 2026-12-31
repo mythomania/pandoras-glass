@@ -304,7 +304,7 @@ end
 function M.read(source)
 	--: is(source, String)
 	--: returns(Optional(Element), Optional(String))
-	local root, why = tags.parse(source, true, true)
+	local root, why = tags.parse(source, "XHTML")
 	if not root then return nil, why end
 	local function made(tag)
 		--: is(tag, Tag)

@@ -37,7 +37,7 @@ function M.create_reader(options)
 		return command_queue.queued(queue, function(operation_sequence, on_finished)
 			--: is(operation_sequence, results.OperationSequence); is(on_finished, results.ResultCallback(results.WithDataLosses(documents.Document)))
 			command_queue.ask(queue, operation_sequence, pdftotext.call({ pdftotext.bbox_layout(), pdftotext.enc("UTF-8"), pdftotext.raw("-"), pdftotext.raw("-") }), { has_side_effects = false, input = serialized_document.content }, on_finished, function(output)
-				local document_node, error_message = source_mapped_xml.parse(output, false, false)
+				local document_node, error_message = source_mapped_xml.parse(output, "XML")
 				if not document_node then return on_finished(results.failed(error_message or "")) end
 				local blocks, author_names, title, has_text = {}, {}, nil, false
 				--: is(blocks, List(documents.DocumentBlock)); is(author_names, List(String)); is(title, Optional(String))

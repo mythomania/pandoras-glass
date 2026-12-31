@@ -102,7 +102,7 @@ function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Cells))
 	if #text > MOST_BYTES or not json.is_utf8(text) then return nil end
-	local top = tags.parse(text, true, false)
+	local top = tags.parse(text, "HTML")
 	if not top then return nil end
 	local own, count = nil, 0 --: is(own, Optional(tags.SourceElement))
 	local outside = text_of(text, top, function(element)
