@@ -167,7 +167,7 @@ What it deliberately doesn't have:
 
 - **No region.** A region is a crop of something taken, and crop is the editor's first tool, which is the whole of qti's flow [Q]. Asking the system for a rectangle is only
   possible where everything is possible anyway (wlr-screencopy's `capture_output_region`, KWin's `CaptureArea`) [S]. Where only the system can let the person choose an area
-  (the portal with `interactive`), that is `from = chosen`.
+  (the portal with `interactive`), that would be another `capture_source`.
 - **No file and no window.** An implementation returns pixels. What becomes of them (a draft in a window, the portal's answer, the eyedropper's backdrop) is the caller's.
 - It isn't cut down to the weakest implementation: windows, the pointer and wide colors are optional parts, as `docs/interfaces.md` has them.
 
@@ -214,7 +214,7 @@ instead of pixels; that's cheap once `Taken.pointer` exists, and nothing has to 
 `capture_screen` is an action like any other (`default_configuration.lua`), in the search as "Take a screenshot", with `needs = {}` and an optional argument `from`.
 
 1. What must not be in the picture goes first: the search window if the action was run from it, and its fade (the eyedropper waits `FADED_MS` = 200 ms for that [C]).
-2. `take({ from = screens, with_pointer = false })`.
+2. `capture({ capture_source = "screens", includes_pointer = false })`.
 3. The result becomes a draft picture (section 3) named by the time ("Screenshot 2026-12-27 14.05.09.png"), opened in a picture window **with Edit on and Crop as the tool**
    (gap H), which is what "Edit begins with the crop tool" already gives [C].
 4. From there it's the picture window: Copy, Save, drag it out, draw, undo.
