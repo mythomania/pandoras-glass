@@ -333,7 +333,7 @@ function T.things_are_handed_out_without_a_window()
 	assert(key, entered)
 	eq(answer("GET " .. path .. " HTTP/1.1\r\n" .. own .. "Cookie: " .. key .. "\r\n\r\n"):match("\r\n\r\n(.*)$"), "Come in")
 	-- Seconds since 1970, and later than when this was written.
-	local since = handing.device_registry:list_devices()[1].connected_at_unix_seconds
+	local since = handing.device_registry:list_devices()[1].connected_since_unix_seconds
 	eq(since > 1766600000 and since < 2 ^ 33, true, since)
 	handing:stop()
 	eq(#said, 0, said[1])
