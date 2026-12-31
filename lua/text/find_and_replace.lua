@@ -14,7 +14,8 @@ local MAX_WORK_PER_STEP = 100000
 --: SearchStep = Function({}, { Optional(List(pattern.Match)), Boolean })
 -- may_contain_match(text_part): Returns false if no match has text in this part of a longer content.
 -- chunk_overlap_bytes: Parts of a text that are searched one after the other have to share this many bytes, so that no match is missed.
--- start_search(content, max_match_count): Does the same as `find` in steps of a few ms, because a regular expression can take long.
+-- start_search(content, max_match_count): Does the same as `find` in steps, because a regular expression can take long. A step takes a few
+--   ms, but up to about 0.2 s for some expressions.
 -- conditions: What is true of everything that has a match (search.property), so that an index can tell where to search. Can be true of
 --   texts without a match. Empty if nothing is known.
 -- find(content, max_match_count): Returns the matches in order, without empty ones, and whether there are more.
@@ -38,36 +39,44 @@ function M.create_matcher(query)
 	local conditions = {} --: is(conditions, List(property.Condition))
 	for part in (required_text or ""):gmatch("%S+") do conditions[#conditions + 1] = { discriminator = "text has", name = property.names.text, text = part } end
 
-	local function find_next_match(text, start_byte)
-		--: is(text, String); is(start_byte, Number)
-		--: returns(Optional(pattern.Match), Optional(Number), Number)
-		if expression then return expression.find(text, start_byte, MAX_WORK_PER_STEP) end
-		local start_position, end_position = text:find(searched_text, start_byte + 1, true)
-		return start_position and end_position and { start_byte = start_position - 1, end_byte = end_position, groups = {} } or nil, nil, 0
-	end
 	local function start_search(content, max_match_count)
 		--: is(content, String); is(max_match_count, Number)
 		--: returns(SearchStep)
 		local matches, offset, searched_content = {}, 0, pattern.prepare_search_text(content, ignores_case) --: is(matches, List(pattern.Match))
 		if required_text and not searched_content:find(expression and required_text or searched_text, 1, true) then return function() return matches, false end end
+		local function accepts_match(start_byte, end_byte)
+			--: is(start_byte, Number); is(end_byte, Number)
+			--: returns(Boolean)
+			return end_byte > start_byte and (not query.is_whole_word or pattern.is_edge(searched_content, start_byte) and pattern.is_edge(searched_content, end_byte))
+		end
+		local function find_plain_text(start_byte, max_work)
+			--: is(start_byte, Number); is(max_work, Number)
+			--: returns(Optional(pattern.Match), Optional(Number), Number)
+			local done_work = 0
+			while done_work <= max_work do
+				local start_position, end_position = searched_content:find(searched_text, start_byte + 1, true)
+				if not start_position or not end_position then return nil, nil, done_work end
+				-- This is only the cost of a match, without that of searching for it.
+				done_work = done_work + 100
+				if accepts_match(start_position - 1, end_position) then return { start_byte = start_position - 1, end_byte = end_position, groups = {} }, nil, done_work end
+				start_byte = pattern.get_next_character_offset(searched_content, start_position - 1)
+			end
+			return nil, start_byte, done_work
+		end
+		local find_next_match = expression and expression.search_text(searched_content, accepts_match) or find_plain_text
 		return function()
 			local done_work = 0
 			while done_work < MAX_WORK_PER_STEP do
-				if offset > #searched_content then return matches, false end
-				local search_match, resume_offset, match_work = find_next_match(searched_content, offset)
-				-- For plain text, this is only the cost of a match, without that of searching for it.
+				local search_match, resume_offset, match_work = find_next_match(offset, MAX_WORK_PER_STEP)
 				done_work = done_work + match_work + 100
 				if resume_offset then
 					offset = resume_offset
 					return nil, false
 				end
 				if not search_match then return matches, false end
-				local is_allowed_match = not query.is_whole_word or pattern.is_edge(searched_content, search_match.start_byte) and pattern.is_edge(searched_content, search_match.end_byte)
-				if search_match.end_byte > search_match.start_byte and is_allowed_match then
-					if #matches >= max_match_count then return matches, true end
-					matches[#matches + 1] = search_match
-					offset = search_match.end_byte
-				else offset = pattern.get_next_character_offset(searched_content, search_match.start_byte) end
+				if #matches >= max_match_count then return matches, true end
+				matches[#matches + 1] = search_match
+				offset = search_match.end_byte
 			end
 			return nil, false
 		end

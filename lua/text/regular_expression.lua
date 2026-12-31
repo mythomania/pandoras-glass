@@ -1,10 +1,14 @@
--- Regular expressions for searching in texts. The time grows with the length of the text times the length of the expression, because a
--- choice that failed at a position isn't tried there again.
+-- Regular expressions for searching in texts. Finding all matches takes time proportional to the length of the text, for every expression
+-- and every text. The factor is at most the number of instructions of the expression, and its square if repetitions that can match nothing
+-- are inside of each other.
+--
+-- A search first tries one choice after another, which is fast for most texts. If that takes more than a fixed number of steps for each
+-- byte of the text, a pass from the end of the text to its start does the rest (create_backward_pass).
 --
 -- Supports, as in JavaScript: . [a-z] [^a-z] \d \D \w \W \s \S \b \B ^ $ | ( ) (?: ) * + ? {2} {2,} {2,5}, each quantifier also with ? for
 -- as few as possible, \n \t \r \f \v \0 \x41 \u00e9 \u{e9}, and \ before a sign. ^ and $ match at each line, and . doesn't match line
 -- breaks. \w matches all letters and digits, also beyond ASCII. Refuses (?= ), (?! ), (?<= ) and \1 with an error message.
-local char, max, min = string.char, math.max, math.min
+local char, floor, max, min = string.char, math.floor, math.max, math.min
 local utf8 = require("unicode.utf8")
 local casing = require("pages.text_transform")
 
@@ -47,14 +51,16 @@ local MAX_REPEAT_COUNT, MAX_INSTRUCTION_COUNT = 1000, 20000
 --   "jump": Continues at first_target.
 --   "match": Ends the match.
 --: Instruction = { discriminator = String, character_set = Optional(CharacterSet), assertion_sign = Optional(String), first_target = Number, second_target = Number }
--- find(text, start_byte, max_work): Returns the first match that begins at start_byte or later, or nil. The text has to come from
--- prepare_search_text; the offsets are the same in the original. max_work: About how many instructions it may run, or nil for no limit. If
--- it stops because of that, the second result is the offset to continue at. The third result is how many it ran. A single attempt is never
--- interrupted, but ends without a match after MAX_TRIED_CHOICES choices, such as how often something is repeated.
+-- Returns the first match that begins at start_byte or later and that is accepted, or nil. start_byte has to be the end of the last match
+-- or later. max_work: About how many instructions it may run. If it stops because of that, the second result is the offset to continue at.
+-- The third result is how many it ran.
+--: FindNextMatch = Function({ Number, Number }, { Optional(Match), Optional(Number), Number })
+-- search_text(text, accepts_match): Searches a text from prepare_search_text; the offsets are the same in the original.
+-- accepts_match(start_byte, end_byte): Returns false for a match to skip. Then the next one can begin at the next character.
 -- required_text: A text that is in every match, in lowercase if the expression ignores case. nil if none is known.
---: RegularExpression = { find = Function({ String, Number, Optional(Number) }, { Optional(Match), Optional(Number), Number }), required_text = Optional(String), group_count = Number }
+--: RegularExpression = { search_text = Function({ String, Function({ Number, Number }, { Boolean }) }, { FindNextMatch }), required_text = Optional(String), group_count = Number }
 
--- Returns the text in the form that `find` needs. It has the same number of bytes.
+-- Returns the text in the form that search_text needs. It has the same number of bytes.
 function M.prepare_search_text(text, ignores_case)
 	--: is(text, String); is(ignores_case, Boolean)
 	--: returns(String)
@@ -111,14 +117,35 @@ local function read_code_point(text, position)
 	return (((first_byte - 0xf0) * 64 + second_byte - 128) * 64 + third_byte - 128) * 64 + (text:byte(position + 3) or 0) - 128, 4
 end
 
+-- The last long run of continuation bytes, and the byte before it. Only text that isn't valid UTF-8 has any. It's kept so that a run isn't
+-- read again for each position in it.
+local run_text, run_start, run_end = nil, 0, 0 --: is(run_text, Optional(String))
+
+-- Returns the position of the last byte up to the position that isn't a continuation byte, or 1.
+local function find_character_start(text, position)
+	--: is(text, String); is(position, Number)
+	--: returns(Number)
+	local start = position
+	while start > 1 and (text:byte(start) or 0) >= 128 and (text:byte(start) or 0) < 192 do
+		if start >= run_start and start <= run_end and text == run_text then
+			start = run_start
+			break
+		end
+		start = start - 1
+	end
+	if position - start > 3 and not (start == run_start and position <= run_end and text == run_text) then
+		run_text, run_start, run_end = text, start, position
+	end
+	return start
+end
+
 -- Returns whether a letter or digit begins at the position (from 1), or with is_before, ends before it.
 local function is_word_character_at(text, position, is_before)
 	--: is(text, String); is(position, Number); is(is_before, Boolean)
 	--: returns(Boolean)
 	if is_before then
-		position = position - 1
-		while position > 1 and (text:byte(position) or 0) >= 128 and (text:byte(position) or 0) < 192 do position = position - 1 end
-		if position < 1 then return false end
+		if position <= 1 then return false end
+		position = find_character_start(text, position - 1)
 	end
 	local code_point = read_code_point(text, position)
 	return code_point ~= nil and contains_code_point(WORD_INTERVALS, code_point)
@@ -388,10 +415,10 @@ local function find_required_text(node)
 	return longest_text
 end
 
--- Returns a Lua pattern for the bytes that a match can begin with, or nil if it can begin with any byte.
+-- Returns a Lua pattern for the bytes that a match can begin with, and these bytes, or nil if it can begin with any byte or be empty.
 local function create_first_byte_pattern(instructions)
 	--: is(instructions, List(Instruction))
-	--: returns(Optional(String))
+	--: returns(Optional(String), Optional(Set(Number)))
 	local is_visited, open_indices, is_possible_byte = {}, { 1 }, {} --: is(is_visited, Set(Number)); is(open_indices, List(Number)); is(is_possible_byte, Set(Number))
 	while #open_indices > 0 do
 		local index = table.remove(open_indices) or 1
@@ -399,7 +426,7 @@ local function create_first_byte_pattern(instructions)
 		if instruction and not is_visited[index] then
 			is_visited[index] = true
 			local character_set = instruction.character_set
-			if instruction.discriminator == "match" or instruction.discriminator == "at" then return nil
+			if instruction.discriminator == "match" or instruction.discriminator == "at" then return nil, nil
 			elseif instruction.discriminator == "split" then open_indices[#open_indices + 1], open_indices[#open_indices + 2] = instruction.first_target, instruction.second_target
 			elseif instruction.discriminator == "jump" then open_indices[#open_indices + 1] = instruction.first_target
 			elseif instruction.discriminator == "save" then open_indices[#open_indices + 1] = index + 1
@@ -419,10 +446,290 @@ local function create_first_byte_pattern(instructions)
 			pattern_parts[#pattern_parts + 1] = byte == 0 and "%z" or character:find("[%w\128-\255]") and character or "%" .. character
 		end
 	end
-	return byte_count < 200 and "[" .. table.concat(pattern_parts) .. "]" or nil
+	if byte_count >= 200 then return nil, nil end
+	return "[" .. table.concat(pattern_parts) .. "]", is_possible_byte
 end
 
-local MAX_TRIED_CHOICES = 1000000
+-- Returns whether ^, $, \b or \B holds at the position (from 1).
+local function is_assertion_satisfied(assertion_sign, text, position)
+	--: is(assertion_sign, Optional(String)); is(text, String); is(position, Number)
+	--: returns(Boolean)
+	if assertion_sign == "^" then return position == 1 or text:byte(position - 1) == 10 or text:byte(position - 1) == 13 and text:byte(position) ~= 10 end
+	if assertion_sign == "$" then return position == #text + 1 or text:byte(position) == 13 or text:byte(position) == 10 and text:byte(position - 1) ~= 13 end
+	return (is_word_character_at(text, position, true) ~= is_word_character_at(text, position, false)) == (assertion_sign == "b")
+end
+
+-- saved_positions: By group_number * 2 for the start, and one more for the end. Positions from 1.
+local function get_group_spans(saved_positions, group_count)
+	--: is(saved_positions, Map(Number, Number)); is(group_count, Number)
+	--: returns(Map(Number, Span))
+	local group_spans = {} --: is(group_spans, Map(Number, Span))
+	for i = 1, group_count do
+		local group_start, group_end = saved_positions[i * 2] or -1, saved_positions[i * 2 + 1] or -1
+		if group_start > 0 and group_end >= group_start then group_spans[i] = { start_byte = group_start - 1, end_byte = group_end - 1 } end
+	end
+	return group_spans
+end
+
+-- The backward pass -----------------------------------------------------------
+--
+-- Without lookaround and backreferences, what follows from an instruction at a position doesn't depend on how it was reached. So one pass
+-- from the end of the text to its start computes for each position where the match that begins there ends. This takes time proportional to
+-- the length of the text times the number of instructions, whatever the text is.
+--
+-- Only the results of up to four bytes further on are needed at a position, as no character is longer. The ends of the matches are kept for
+-- one block of the text. For the others, the results at their ends are kept, from which a block is computed again when it is needed. So
+-- each position is computed at most twice.
+local MIN_BLOCK_BYTES, BLOCK_BYTES_PER_INSTRUCTION = 65536, 64
+local MAX_CACHED_INDICES = 1000000
+-- What an instruction leads to at a position, instead of the position (from 1) where the match ends.
+local NO_MATCH, IN_PROGRESS = -1, -2
+
+-- Which instructions match a code point.
+--: MatchingInstructions = { instruction_indices = List(Number), is_matching_index = Set(Number) }
+-- For the instructions that follow one that matches the character before a position: where the match ends that goes on with them there.
+--: PositionResults = { followed_indices = List(Number), match_ends = List(Number) }
+-- get_match_end(position, max_work): Returns the position where the match ends that begins at the position (both from 1), or nil. The
+-- second result is false if it stopped because of max_work; then call it again. Calls need ascending positions.
+-- read_groups(start_position, end_position, max_work): Returns the groups of this match, or nil if it stopped.
+-- take_work(): Returns how much work was done since the last call.
+--: BackwardPass = { get_match_end = Function({ Number, Number }, { Optional(Number), Boolean }), read_groups = Function({ Number, Number, Number }, { Optional(Map(Number, Span)) }), take_work = Function({}, { Number }) }
+
+-- first_position: Matches that begin before it aren't computed. possible_first_bytes: nil if a match can begin with any byte, or be empty.
+local function create_backward_pass(text, instructions, group_count, first_position, possible_first_bytes)
+	--: is(text, String); is(instructions, List(Instruction)); is(group_count, Number); is(first_position, Number); is(possible_first_bytes, Optional(Set(Number)))
+	--: returns(BackwardPass)
+	local block_bytes, done_work = max(MIN_BLOCK_BYTES, BLOCK_BYTES_PER_INSTRUCTION * #instructions), 0
+
+	local matching_by_code_point, cached_index_count = {}, 0 --: is(matching_by_code_point, Map(Number, MatchingInstructions))
+	local function get_matching_instructions(code_point)
+		--: is(code_point, Number)
+		--: returns(MatchingInstructions)
+		local cached_matching = matching_by_code_point[code_point]
+		if cached_matching then return cached_matching end
+		-- Repetitions share their character set.
+		local indices, is_matching, is_set_matching = {}, {}, {} --: is(indices, List(Number)); is(is_matching, Set(Number)); is(is_set_matching, Map(CharacterSet, Boolean))
+		for index, instruction in ipairs(instructions) do
+			local character_set = instruction.character_set
+			if character_set then
+				local contains = is_set_matching[character_set]
+				if contains == nil then
+					contains = contains_code_point(character_set.ranges, code_point) ~= character_set.is_negated
+					is_set_matching[character_set] = contains
+				end
+				if contains then indices[#indices + 1], is_matching[index] = index, true end
+			end
+		end
+		if cached_index_count > MAX_CACHED_INDICES then matching_by_code_point, cached_index_count = {}, 0 end
+		local matching = { instruction_indices = indices, is_matching_index = is_matching } --: is(matching, MatchingInstructions)
+		matching_by_code_point[code_point], cached_index_count = matching, cached_index_count + #indices + 1
+		done_work = done_work + #instructions
+		return matching
+	end
+
+	-- By position % 5 and instruction: where the match ends that goes on with this instruction there. Only the instructions after those that
+	-- match the character before the position are up to date. No others are read.
+	local rows = { {}, {}, {}, {}, {} } --: is(rows, List(Map(Number, Number)))
+	-- By instruction: the result at the position whose number is in computed_at.
+	local results, computed_at, position_number = {}, {}, 0 --: is(results, Map(Number, Number)); is(computed_at, Map(Number, Number))
+	local open_indices, open_trail_counts, trail, visited_indices = {}, {}, {}, {} --: is(open_indices, List(Number)); is(open_trail_counts, List(Number)); is(trail, List(Number)); is(visited_indices, List(Number))
+	-- Returns where the match ends that goes on with first_index at the position, or NO_MATCH. Tries the choices in the same order as an
+	-- attempt from the start. matching: For the character at the position. next_row: For the position after it.
+	local function compute_match_end(first_index, position, matching, next_row)
+		--: is(first_index, Number); is(position, Number); is(matching, Optional(MatchingInstructions)); is(next_row, Map(Number, Number))
+		--: returns(Number)
+		if computed_at[first_index] == position_number then return results[first_index] or NO_MATCH end
+		local index, open_count, trail_count, visited_count, has_cycle = first_index, 0, 0, 0, false
+		while true do
+			done_work = done_work + 1
+			local match_end = nil --: is(match_end, Optional(Number))
+			local instruction = instructions[index]
+			if computed_at[index] == position_number then
+				-- A repetition that matched nothing came back to where it began. This way leads nowhere, as in an attempt from the start.
+				match_end = results[index]
+				if match_end == IN_PROGRESS then match_end, has_cycle = NO_MATCH, true end
+			elseif not instruction then return NO_MATCH
+			else
+				computed_at[index], results[index] = position_number, IN_PROGRESS
+				trail_count, visited_count = trail_count + 1, visited_count + 1
+				trail[trail_count], visited_indices[visited_count] = index, index
+				local discriminator = instruction.discriminator
+				if discriminator == "set" then match_end = matching and matching.is_matching_index[index] and next_row[index + 1] or NO_MATCH
+				elseif discriminator == "split" then
+					open_count = open_count + 1
+					open_indices[open_count], open_trail_counts[open_count] = instruction.second_target, trail_count
+					index = instruction.first_target
+				elseif discriminator == "jump" then index = instruction.first_target
+				elseif discriminator == "save" then index = index + 1
+				elseif discriminator == "at" then
+					if is_assertion_satisfied(instruction.assertion_sign, text, position) then index = index + 1 else match_end = NO_MATCH end
+				else match_end = position end
+			end
+			if match_end == NO_MATCH then
+				local kept_trail_count = open_count > 0 and open_trail_counts[open_count] or 0
+				for i = kept_trail_count + 1, trail_count do results[trail[i] or 0] = NO_MATCH end
+				if open_count == 0 then return NO_MATCH end
+				trail_count, index, open_count = kept_trail_count, open_indices[open_count] or 0, open_count - 1
+			elseif match_end then
+				if has_cycle then
+					-- A way that came back to a choice in progress can lead elsewhere from another instruction, so nothing is kept for others.
+					for i = 1, visited_count do computed_at[visited_indices[i] or 0] = 0 end
+				else for i = 1, trail_count do results[trail[i] or 0] = match_end end end
+				return match_end
+			end
+		end
+	end
+
+	-- Fills the row of the position from those of the next ones. Returns the result for a match that begins there.
+	-- kept_results: Gets the row too, or nil.
+	local function compute_position(position, kept_results)
+		--: is(position, Number); is(kept_results, Optional(PositionResults))
+		--: returns(Number)
+		position_number, done_work = position_number + 1, done_work + 1
+		local code_point, size = read_code_point(text, position)
+		local matching, next_row, row = code_point and get_matching_instructions(code_point) or nil, rows[(position + size) % 5 + 1] or {}, rows[position % 5 + 1] or {}
+		-- Text that isn't valid UTF-8 can have several characters that end here.
+		for previous_size = 1, 4 do
+			local previous_position = position - previous_size
+			if previous_position >= first_position and previous_position <= #text then
+				local previous_code_point, actual_size = read_code_point(text, previous_position)
+				if previous_code_point and actual_size == previous_size then
+					for _, index in ipairs(get_matching_instructions(previous_code_point).instruction_indices) do
+						local match_end = compute_match_end(index + 1, position, matching, next_row)
+						row[index + 1] = match_end
+						if kept_results then kept_results.followed_indices[#kept_results.followed_indices + 1], kept_results.match_ends[#kept_results.match_ends + 1] = index + 1, match_end end
+					end
+				end
+			end
+		end
+		if position <= #text + 1 and (not possible_first_bytes or possible_first_bytes[text:byte(position) or -1]) then return compute_match_end(1, position, matching, next_row) end
+		return NO_MATCH
+	end
+
+	-- Block 0 begins at first_position. results_after_block: For the first four positions after the block.
+	local has_block_matches, results_after_block = {}, {} --: is(has_block_matches, Set(Number)); is(results_after_block, Map(Number, List(PositionResults)))
+	local is_first_pass, block_index, next_position, match_ends = true, 0, #text + 4, {} --: is(match_ends, Map(Number, Number))
+	-- Returns whether the ends of the matches that begin in the block are computed.
+	local function compute_block(wanted_block, max_work)
+		--: is(wanted_block, Number); is(max_work, Number)
+		--: returns(Boolean)
+		if not is_first_pass and block_index ~= wanted_block then
+			block_index, next_position, match_ends = wanted_block, min(#text + 4, first_position + (wanted_block + 1) * block_bytes - 1), {}
+			for i, position_results in ipairs(results_after_block[wanted_block] or {}) do
+				local row = {} --: is(row, Map(Number, Number))
+				for k, index in ipairs(position_results.followed_indices) do row[index] = position_results.match_ends[k] or NO_MATCH end
+				rows[(first_position + (wanted_block + 1) * block_bytes + i - 1) % 5 + 1] = row
+			end
+			results_after_block[wanted_block] = nil
+		end
+		local last_position = is_first_pass and first_position or first_position + block_index * block_bytes
+		while next_position >= last_position do
+			if done_work > max_work then return false end
+			local current_block = floor((next_position - first_position) / block_bytes)
+			local offset_in_block, kept_results = next_position - first_position - current_block * block_bytes, nil --: is(kept_results, Optional(PositionResults))
+			if is_first_pass and current_block > 0 and offset_in_block < 4 then
+				kept_results = { followed_indices = {}, match_ends = {} }
+				local after_block = results_after_block[current_block - 1] or {}
+				after_block[offset_in_block + 1], results_after_block[current_block - 1] = kept_results, after_block
+			end
+			local match_end = compute_position(next_position, kept_results)
+			if is_first_pass and match_end ~= NO_MATCH then has_block_matches[current_block] = true end
+			if match_end ~= NO_MATCH and current_block == block_index then match_ends[next_position] = match_end end
+			next_position = next_position - 1
+		end
+		is_first_pass = false
+		return true
+	end
+
+	-- What the match that read_groups reads is at, or nil.
+	local threads, thread_positions, group_position = nil, nil, 0 --: is(threads, Optional(List(Number))); is(thread_positions, Optional(List(Map(Number, Number))))
+	local seen_at, thread_step = {}, 0 --: is(seen_at, Map(Number, Number))
+	-- Adds what can go on from the instruction at the position, in the order in which an attempt tries it.
+	local function add_threads(next_threads, next_positions, first_index, position, first_saved_positions)
+		--: is(next_threads, List(Number)); is(next_positions, List(Map(Number, Number))); is(first_index, Number); is(position, Number); is(first_saved_positions, Map(Number, Number))
+		--: returns()
+		local waiting_indices, waiting_positions = { first_index }, { first_saved_positions } --: is(waiting_indices, List(Number)); is(waiting_positions, List(Map(Number, Number)))
+		while #waiting_indices > 0 do
+			local index, saved_positions = table.remove(waiting_indices), table.remove(waiting_positions)
+			local instruction = index and instructions[index]
+			done_work = done_work + 1
+			if index and saved_positions and instruction and seen_at[index] ~= thread_step then
+				seen_at[index] = thread_step
+				local discriminator = instruction.discriminator
+				local next_index = nil --: is(next_index, Optional(Number))
+				if discriminator == "split" then
+					waiting_indices[#waiting_indices + 1], waiting_positions[#waiting_positions + 1] = instruction.second_target, saved_positions
+					next_index = instruction.first_target
+				elseif discriminator == "jump" then next_index = instruction.first_target
+				elseif discriminator == "save" then
+					-- Other threads keep the old positions.
+					local new_positions = {} --: is(new_positions, Map(Number, Number))
+					for slot, saved_position in pairs(saved_positions) do new_positions[slot] = saved_position end
+					new_positions[instruction.first_target] = position
+					saved_positions, next_index = new_positions, index + 1
+				elseif discriminator == "at" then
+					if is_assertion_satisfied(instruction.assertion_sign, text, position) then next_index = index + 1 end
+				else next_threads[#next_threads + 1], next_positions[#next_positions + 1] = index, saved_positions end
+				if next_index then waiting_indices[#waiting_indices + 1], waiting_positions[#waiting_positions + 1] = next_index, saved_positions end
+			end
+		end
+	end
+	-- Runs all choices side by side up to the end of the match, which is known. The first one that ends there is the match.
+	local function read_groups(start_position, end_position, max_work)
+		--: is(start_position, Number); is(end_position, Number); is(max_work, Number)
+		--: returns(Optional(Map(Number, Span)))
+		if group_count == 0 then return {} end
+		local current_threads, current_positions = threads or {}, thread_positions or {} --: is(current_threads, List(Number)); is(current_positions, List(Map(Number, Number)))
+		if not threads then
+			group_position, thread_step = start_position, thread_step + 1
+			add_threads(current_threads, current_positions, 1, start_position, {})
+		end
+		while group_position < end_position do
+			if done_work > max_work then
+				threads, thread_positions = current_threads, current_positions
+				return nil
+			end
+			local code_point, size = read_code_point(text, group_position)
+			local matching = get_matching_instructions(code_point or -1)
+			local next_threads, next_positions = {}, {} --: is(next_threads, List(Number)); is(next_positions, List(Map(Number, Number)))
+			group_position, thread_step = group_position + max(1, size), thread_step + 1
+			for i, index in ipairs(current_threads) do
+				if matching.is_matching_index[index] then add_threads(next_threads, next_positions, index + 1, group_position, current_positions[i] or {}) end
+			end
+			current_threads, current_positions = next_threads, next_positions
+		end
+		threads, thread_positions = nil, nil
+		for i, index in ipairs(current_threads) do
+			local instruction = instructions[index]
+			if instruction and instruction.discriminator == "match" then return get_group_spans(current_positions[i] or {}, group_count) end
+		end
+		error("the match ends elsewhere")
+	end
+
+	local function get_match_end(position, max_work)
+		--: is(position, Number); is(max_work, Number)
+		--: returns(Optional(Number), Boolean)
+		if is_first_pass and not compute_block(0, max_work) then return nil, false end
+		local wanted_block = floor((position - first_position) / block_bytes)
+		if not has_block_matches[wanted_block] then return nil, true end
+		if not compute_block(wanted_block, max_work) then return nil, false end
+		return match_ends[position], true
+	end
+	local function take_work()
+		--: returns(Number)
+		local taken_work = done_work
+		done_work = 0
+		return taken_work
+	end
+	return { get_match_end = get_match_end, read_groups = read_groups, take_work = take_work }
+end
+
+-- Searching -------------------------------------------------------------------
+--
+-- When a search goes on with the backward pass: after this many steps for each byte of the text, plus this many for each instruction
+-- of the expression, as the pass takes longer for those too. But not before MIN_ATTEMPT_WORK, or when it would have to remember more
+-- choices.
+local ATTEMPT_WORK_PER_BYTE, ATTEMPT_WORK_PER_INSTRUCTION, MIN_ATTEMPT_WORK, MAX_TRIED_CHOICES = 32, 2, 100000, 1000000
 
 -- Returns nil and an error message if the source isn't a valid expression.
 function M.new(source, ignores_case)
@@ -434,34 +741,31 @@ function M.new(source, ignores_case)
 	compile(root_node, instructions)
 	if #instructions > MAX_INSTRUCTION_COUNT then return nil, "The pattern is too complex." end
 	instructions[#instructions + 1] = { discriminator = "match", character_set = nil, assertion_sign = nil, first_target = 0, second_target = 0 }
-	local first_byte_pattern, required_text, instruction_count = create_first_byte_pattern(instructions), find_required_text(root_node), #instructions
+	local first_byte_pattern, possible_first_bytes = create_first_byte_pattern(instructions)
+	local required_text, instruction_count = find_required_text(root_node), #instructions
 
-	-- By position and instruction in the text that was searched last: the choices that were tried already. They didn't lead to a match, as
-	-- a match clears them.
-	local is_tried, tried_choice_count, tried_text, done_work = {}, 0, "", 0 --: is(is_tried, Set(Number))
-	local function find(text, start_byte, max_work)
-		--: is(text, String); is(start_byte, Number); is(max_work, Optional(Number))
-		--: returns(Optional(Match), Optional(Number), Number)
-		if tried_text ~= text then is_tried, tried_choice_count, tried_text = {}, 0, text end
-		local match_start = start_byte + 1
-		done_work = 0
-		while match_start <= #text + 1 do
-			if max_work and done_work > max_work then return nil, match_start - 1, done_work end
-			if first_byte_pattern then
-				local next_start = text:find(first_byte_pattern, match_start)
-				if not next_start then break end
-				match_start = next_start
-			end
+	local function search_text(text, accepts_match)
+		--: is(text, String); is(accepts_match, Function({ Number, Number }, { Boolean }))
+		--: returns(FindNextMatch)
+		-- By position and instruction: the choices that were tried already. They didn't lead to a match, as a match clears them.
+		local is_tried, tried_choice_count, remaining_attempt_work = {}, 0, max(MIN_ATTEMPT_WORK, (ATTEMPT_WORK_PER_BYTE + ATTEMPT_WORK_PER_INSTRUCTION * instruction_count) * #text) --: is(is_tried, Set(Number))
+		local backward_pass = nil --: is(backward_pass, Optional(BackwardPass))
+
+		-- Returns the end of the match that begins at the position, or nil, and its groups. The third result is false if the attempt took too
+		-- much, so that it isn't known.
+		local function attempt_match(match_start)
+			--: is(match_start, Number)
+			--: returns(Optional(Number), Map(Number, Span), Boolean)
 			-- Choices from earlier attempts aren't needed any more, because nothing before the start is read again.
 			if tried_choice_count > MAX_TRIED_CHOICES / 2 then is_tried, tried_choice_count = {}, 0 end
 			-- The choices that are left to try: the instruction, the position, and how many entries the undo list had there.
 			local open_instruction_indices, open_positions, open_undo_counts, open_count = {}, {}, {}, 0 --: is(open_instruction_indices, List(Number)); is(open_positions, List(Number)); is(open_undo_counts, List(Number))
 			local saved_positions, undo_slots, undo_values, undo_count = {}, {}, {}, 0 --: is(saved_positions, Map(Number, Number)); is(undo_slots, List(Number)); is(undo_values, List(Number))
-			local instruction_index, position, is_attempt_running = 1, match_start, true
-			while is_attempt_running do
+			local instruction_index, position = 1, match_start
+			while true do
 				local instruction, has_failed = instructions[instruction_index], false
-				done_work = done_work + 1
-				if not instruction then return nil, nil, done_work end
+				remaining_attempt_work = remaining_attempt_work - 1
+				if not instruction then return nil, {}, true end
 				local discriminator, character_set = instruction.discriminator, instruction.character_set
 				if character_set then
 					local code_point, size = read_code_point(text, position)
@@ -470,7 +774,7 @@ function M.new(source, ignores_case)
 					local choice_key = position * instruction_count + instruction_index
 					if is_tried[choice_key] then has_failed = true else
 						tried_choice_count = tried_choice_count + 1
-						if tried_choice_count > MAX_TRIED_CHOICES then is_attempt_running = false end
+						if tried_choice_count > MAX_TRIED_CHOICES or remaining_attempt_work < 0 then return nil, {}, false end
 						is_tried[choice_key] = true
 						open_count = open_count + 1
 						open_instruction_indices[open_count], open_positions[open_count], open_undo_counts[open_count] = instruction.second_target, position, undo_count
@@ -482,39 +786,68 @@ function M.new(source, ignores_case)
 					undo_slots[undo_count], undo_values[undo_count] = instruction.first_target, saved_positions[instruction.first_target] or -1
 					saved_positions[instruction.first_target], instruction_index = position, instruction_index + 1
 				elseif discriminator == "at" then
-					local assertion_sign, is_satisfied = instruction.assertion_sign, false
-					if assertion_sign == "^" then is_satisfied = position == 1 or text:byte(position - 1) == 10 or text:byte(position - 1) == 13 and text:byte(position) ~= 10
-					elseif assertion_sign == "$" then is_satisfied = position == #text + 1 or text:byte(position) == 13 or text:byte(position) == 10 and text:byte(position - 1) ~= 13
-					else is_satisfied = (is_word_character_at(text, position, true) ~= is_word_character_at(text, position, false)) == (assertion_sign == "b") end
-					if is_satisfied then instruction_index = instruction_index + 1 else has_failed = true end
+					if is_assertion_satisfied(instruction.assertion_sign, text, position) then instruction_index = instruction_index + 1 else has_failed = true end
 				else
-					local group_spans = {} --: is(group_spans, Map(Number, Span))
-					for i = 1, group_count do
-						local group_start, group_end = saved_positions[i * 2] or -1, saved_positions[i * 2 + 1] or -1
-						if group_start > 0 and group_end >= group_start then group_spans[i] = { start_byte = group_start - 1, end_byte = group_end - 1 } end
-					end
 					is_tried, tried_choice_count = {}, 0
-					return { start_byte = match_start - 1, end_byte = position - 1, groups = group_spans }, nil, done_work
+					return position, get_group_spans(saved_positions, group_count), true
 				end
 				if has_failed then
-					if open_count == 0 then is_attempt_running = false else
-						instruction_index, position = open_instruction_indices[open_count] or 1, open_positions[open_count] or 1
-						local kept_undo_count = open_undo_counts[open_count] or 0
-						while undo_count > kept_undo_count do
-							saved_positions[undo_slots[undo_count] or 0] = undo_values[undo_count]
-							undo_count = undo_count - 1
-						end
-						open_count = open_count - 1
+					if open_count == 0 then return nil, {}, true end
+					instruction_index, position = open_instruction_indices[open_count] or 1, open_positions[open_count] or 1
+					local kept_undo_count = open_undo_counts[open_count] or 0
+					while undo_count > kept_undo_count do
+						saved_positions[undo_slots[undo_count] or 0] = undo_values[undo_count]
+						undo_count = undo_count - 1
 					end
+					open_count = open_count - 1
 				end
 			end
-			local _, size = read_code_point(text, match_start)
-			match_start = match_start + max(1, size)
 		end
-		is_tried, tried_choice_count, tried_text = {}, 0, ""
-		return nil, nil, done_work
+
+		return function(start_byte, max_work)
+			--: is(start_byte, Number); is(max_work, Number)
+			--: returns(Optional(Match), Optional(Number), Number)
+			local match_start, done_work = start_byte + 1, 0
+			while match_start <= #text + 1 do
+				if done_work > max_work then return nil, match_start - 1, done_work end
+				if first_byte_pattern then
+					local next_start = text:find(first_byte_pattern, match_start)
+					if not next_start then break end
+					match_start = next_start
+				end
+				done_work = done_work + 1
+				local running_pass = backward_pass
+				if not running_pass then
+					local work_before = remaining_attempt_work
+					local match_end, groups, is_known = attempt_match(match_start)
+					done_work = done_work + work_before - remaining_attempt_work
+					if match_end and accepts_match(match_start - 1, match_end - 1) then return { start_byte = match_start - 1, end_byte = match_end - 1, groups = groups }, nil, done_work end
+					if not is_known or remaining_attempt_work < 0 then
+						is_tried = {}
+						running_pass = create_backward_pass(text, instructions, group_count, match_start, possible_first_bytes)
+						backward_pass = running_pass
+					end
+				end
+				if running_pass then
+					-- At least 1, so that each call gets further.
+					local remaining_work = max(1, max_work - done_work)
+					local match_end, is_finished = running_pass.get_match_end(match_start, remaining_work)
+					local groups = nil --: is(groups, Optional(Map(Number, Span)))
+					if match_end and accepts_match(match_start - 1, match_end - 1) then
+						groups = running_pass.read_groups(match_start, match_end, remaining_work)
+						is_finished = groups ~= nil
+					end
+					done_work = done_work + running_pass.take_work()
+					if not is_finished then return nil, match_start - 1, done_work end
+					if match_end and groups then return { start_byte = match_start - 1, end_byte = match_end - 1, groups = groups }, nil, done_work end
+				end
+				local _, size = read_code_point(text, match_start)
+				match_start = match_start + max(1, size)
+			end
+			return nil, nil, done_work
+		end
 	end
-	return { find = find, required_text = required_text ~= "" and required_text or nil, group_count = group_count }, nil
+	return { search_text = search_text, required_text = required_text ~= "" and required_text or nil, group_count = group_count }, nil
 end
 
 return M

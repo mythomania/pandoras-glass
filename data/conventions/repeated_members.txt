@@ -4111,7 +4111,6 @@ lua/text/regular_expression.lua Group: discriminator inner_node
 lua/text/regular_expression.lua Sequence: discriminator
 lua/text/regular_expression.lua Alternation: discriminator alternatives
 lua/text/regular_expression.lua Instruction: discriminator assertion_sign
-lua/text/regular_expression.lua RegularExpression: find
 lua/text/piece_tree.lua BackingString: text
 lua/text/piece_tree.lua PieceTree: byte_count height piece start_byte left right
 lua/text/source_edits.lua Edit: from_byte to_byte replacement
