@@ -1,12 +1,20 @@
-// What is different between two texts, by lines, as lua/text/difference.lua says it for windows. E. W. Myers, An O(ND) difference algorithm and its variations, 1986.
+// Compares two texts by lines, as lua/text/difference.lua does in windows. Algorithm: E. W. Myers, "An O(ND) Difference Algorithm and Its
+// Variations", 1986.
 
-/** Lines, counted from 0 and before `to`. One of the two ranges can be empty. @typedef {{ from_before: number, to_before: number, from_after: number, to_after: number }} Region */
+/**
+ * A changed range of lines, counted from 0; the end isn't included. One of the two ranges can be empty.
+ * @typedef {{ from_before: number, to_before: number, from_after: number, to_after: number }} Region
+ */
 /** @typedef {{ before: string[], after: string[], regions: Region[] }} Difference */
 
-/** If more lines than this differ, all of them count as one change, so time never grows with the square of the text. */
+/**
+ * With more removed and added lines than this, everything between the common start and end is one region. This keeps the time from growing
+ * with the square of the text's length.
+ */
 const MOST = 1024;
 
 /**
+ * Returns the lines of both texts and the regions that differ, in order.
  * @param {string} one
  * @param {string} other
  * @returns {Difference}
@@ -22,17 +30,17 @@ export function difference(one, other) {
 /**
  * @param {string[]} before
  * @param {string[]} after
- * @param {number} from the same in both
+ * @param {number} from The first line that differs, in both texts.
  * @param {number} a_end
  * @param {number} b_end
  */
 function between(before, after, from, a_end, b_end) {
 	const a = a_end - from, b = b_end - from, whole = [{ from_before: from, to_before: a_end, from_after: from, to_after: b_end }];
-	/** How far each diagonal got, after each number of changes. @type {Int32Array[]} */
+	/** For each number of changes d, the furthest line of `before` on each diagonal k. @type {Int32Array[]} */
 	const steps = [];
 	let last = new Int32Array(3);
 	for (let d = 0; d <= Math.min(a + b, MOST); d++) {
-		// Diagonal k is at k + d + 1 here, and at k + d in the one before.
+		// The index of diagonal k is k + d + 1 in this array and k + d in the previous one.
 		const now = new Int32Array(2 * d + 3);
 		let is_done = false;
 		for (let k = -d; k <= d && !is_done; k += 2) {
@@ -49,19 +57,20 @@ function between(before, after, from, a_end, b_end) {
 }
 
 /**
- * Whether diagonal k is reached after d changes by adding a line, and not by removing one.
- * @param {Int32Array} last after d - 1 changes, in which k is at k + d
+ * Returns whether the path to diagonal k after d changes ends with an added line, rather than a removed one.
+ * @param {Int32Array} last The array for d - 1 changes.
  * @param {number} k
  * @param {number} d
  */
 const came_down = (last, k, d) => k === -d || k !== d && (last[k + d - 1] ?? 0) < (last[k + d + 1] ?? 0);
 
 /**
+ * Follows the path back from the end and joins adjacent changes to regions.
  * @param {Int32Array[]} steps
  * @param {number} x
  * @param {number} y
  * @param {number} from
- * @param {number} count of changes
+ * @param {number} count Number of changes.
  */
 function back(steps, x, y, from, count) {
 	/** @type {Region[]} */

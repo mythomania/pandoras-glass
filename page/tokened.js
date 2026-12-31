@@ -1,12 +1,15 @@
-// The plates of a field's tokens (ui/text_field.js, mark_tokens), as lua/ui/element_tree.lua draws them in a window: one under each token, and one more under its name.
-// A browser draws nothing between a field and its letters, so the same text lies over the field, invisible but for the plates. Those have the color of the
-// letters and are mostly transparent, so over the letters they look as under them.
+// Draws the tokens of text fields (mark_tokens in page/ui/text_field.js) as boxes, with a second box around the name of each. In a window,
+// lua/ui/element_tree.lua draws them. A page can't draw between a field and its text, so an element with the same, invisible text covers
+// the field and has the boxes. These have the color of the text and are mostly transparent, so they look the same as behind it.
 import { keep_as_guest, lay_over, places_in, put_behind } from "./colored.js";
 /** @import { Tokens } from "./ui/text_field.js" */
 
 /** @typedef {HTMLInputElement | HTMLTextAreaElement} Field */
 
-/** The plate and its line are lua/ui/code_colors.lua's `token`: the ink at 0x1c and 0x48 of 0xff. One pixel beyond the letters and corners of 4, as in lua/ui/element_tree.lua. */
+/**
+ * The opacities 11% and 28% are 0x1c and 0x48 of `token` in lua/ui/code_colors.lua. The margin of 1px and the corners of 4px are those of
+ * lua/ui/element_tree.lua.
+ */
 const SHEET = new CSSStyleSheet();
 SHEET.replaceSync(`
 .tokened_text {
@@ -49,7 +52,7 @@ class TokenedField {
 	#node;
 	#over = document.createElement("div");
 	#line = document.createElement("span");
-	/** What the plates were made of: the text, and where the tokens are in it. */
+	/** The text and tokens that the current content was made from, as JSON. */
 	#made = "";
 	#sizes = new ResizeObserver(() => this.#place());
 	#moved = () => this.#follow();
@@ -62,7 +65,7 @@ class TokenedField {
 		this.#over.inert = true;
 		this.#over.append(this.#line);
 		keep_as_guest(this.#over);
-		// A field of one line tells nobody when its text moves aside, so it's asked after all that can move it.
+		// A one-line field has no event for scrolling sideways, so check after all events that can scroll it.
 		for (const name of /** @type {const} */ (["scroll", "input", "keyup", "pointerup", "select", "focus", "blur"])) node.addEventListener(name, this.#moved, { passive: true });
 		this.#sizes.observe(node);
 	}
@@ -79,7 +82,7 @@ class TokenedField {
 			let at = 0;
 			for (const one of all) {
 				const from = place(one.start_byte), colon = place(one.colon), to = place(one.end_byte);
-				// One that begins before the end of the last isn't shown: the letters can't be there twice.
+				// Skip a token that overlaps the previous one, because each character can only be there once.
 				if (from < at || colon < from || to < colon) continue;
 				const plate = document.createElement("span"), name = document.createElement("span");
 				plate.className = "token";
@@ -89,7 +92,8 @@ class TokenedField {
 				parts.push(text.slice(at, from), plate);
 				at = to;
 			}
-			// Otherwise a line break at the end would have no line of its own, as it has one in a field.
+			// A `pre-wrap` element doesn't show an empty line after a line break at the end, but a field does. The zero-width space adds
+			// it.
 			this.#line.replaceChildren(...parts, text.slice(at), "\u200b");
 		}
 		this.#place();
@@ -105,7 +109,7 @@ class TokenedField {
 		const node = this.#node, over = this.#over;
 		if (!node.isConnected) return;
 		lay_over(/** @type {HTMLTextAreaElement} */ (node), over);
-		// A field of one line says that its blanks collapse, and keeps them.
+		// The computed white-space of a one-line field says that spaces collapse, but the field keeps them.
 		if (node instanceof HTMLInputElement) over.style.whiteSpace = "pre";
 		over.style.setProperty("--ink", getComputedStyle(node).color);
 		this.#follow();
@@ -117,12 +121,12 @@ class TokenedField {
 	}
 }
 
-/** Those of one page. */
+/** All fields of a page that have tokens. */
 export class TokenedTexts {
 	/** @type {Map<Field, TokenedField>} */
 	#all = new Map();
 
-	/** @param {{ node: Field, tokens: Tokens }[]} fields all that have tokens now */
+	/** @param {{ node: Field, tokens: Tokens }[]} fields All current ones. The others are closed. */
 	update(fields) {
 		const wanted = new Map(fields.map(({ node, tokens }) => [node, tokens]));
 		for (const [node, one] of this.#all) {

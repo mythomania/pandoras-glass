@@ -83,7 +83,10 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	let to_ask = [];
 	/** @type {Map<number, Question>} */
 	let asked = new Map();
-	/** Changes without a result, by number, in ascending order. @type {Map<number, { name: string, what: Json[], ended: ((how: Ended) => void) | undefined }>} */
+	/**
+	 * Changes without a result, by number, in ascending order.
+	 * @type {Map<number, { name: string, what: Json[], ended: ((how: Ended) => void) | undefined }>}
+	 */
 	let unanswered = new Map();
 	/** By name, the newest call of each change in `latest` that waits for a connection. @type {Map<string, Json[]>} */
 	const waiting = new Map();

@@ -1,6 +1,6 @@
-// The letters of what is drawn over something in a page. Pixels of it are only made on the computer (lua/drawings/drawing_pixels.lua).
+// The font of the text in drawings. Replaces lua/drawings/drawing_pixels.lua in a page, which only the computer needs to make pixels.
 
-/** The font that they have, which is that of the interface. */
+/** Returns the font of the interface. */
 export function family() {
 	return getComputedStyle(document.querySelector(".desk > article") ?? document.body).fontFamily;
 }

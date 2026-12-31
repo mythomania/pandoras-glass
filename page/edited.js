@@ -1,5 +1,7 @@
-// What an editor shows besides the text: line numbers, indentation guides, spaces and tabs, other places with the selected text, line and column. In a window ui/element_tree.lua draws it. A browser lets nobody
-// draw inside of a field, so here a canvas lies over it. Where the letters are is measured in a hidden element that breaks its lines like the field. Only the lines that are seen are looked at.
+// Draws what an editor shows besides the text: line numbers, indentation guides, spaces and tabs, other occurrences of the selected text,
+// and the line and column of the caret. In a window, lua/ui/element_tree.lua draws all but the last. A page can't draw inside a text area,
+// so this uses a canvas on top of it. The positions of characters are measured in a hidden element that wraps the text like the field. Only
+// visible lines are drawn.
 import * as code_colors from "./ui/code_colors.js";
 import { lay_over, put_behind } from "./colored.js";
 import { foreign_elements } from "./browser_client/dom_update.js";
@@ -8,13 +10,13 @@ import { foreign_elements } from "./browser_client/dom_update.js";
 
 /** @typedef {{ node: HTMLTextAreaElement, field: Field, shows: TextFieldDisplayOptions, numbers: boolean }} Wanted */
 
-/** Longer texts are only wrapped or not (UTF-16 units). */
+/** In longer texts (UTF-16 code units), only the caret position is shown. */
 const LONGEST = 2 ** 18;
-/** So many spaces and tabs are drawn at most, and longer selected texts aren't looked for elsewhere (UTF-16 units). */
+/** The maximum number of spaces and tabs to draw, and the maximum length of a selected text to mark elsewhere (UTF-16 code units). */
 const MOST_BLANKS = 5000, MOST_SAME = 200;
-/** What letters are counted in for the size of a selection. */
+/** The characters of longer selections (UTF-16 code units) aren't counted. */
 const MOST_COUNTED = 1000000;
-/** Between the numbers and the text (px). */
+/** Space between the line numbers and the text (px). */
 const GAP = 12;
 
 const SHEET = new CSSStyleSheet();
@@ -51,9 +53,9 @@ class EditedField {
 	#mirror = document.createElement("pre");
 	#canvas = document.createElement("canvas");
 	#place = document.createElement("div");
-	/** Where the lines begin. */
+	/** The UTF-16 positions at which the lines start. */
 	#lines = [0];
-	/** One level of indentation: 0 for a tab, or as many spaces. */
+	/** Spaces for each level of indentation, or 0 if the text is indented with tabs or not at all. */
 	#unit = 0;
 	#gutter = 0;
 	#frame = 0;
@@ -100,7 +102,7 @@ class EditedField {
 		style.overflowX = wanted.shows.wraps ? "" : "auto";
 		const pen = this.#canvas.getContext("2d");
 		if (pen) pen.font = getComputedStyle(node).font;
-		// Beside the field and not within: what is within is scrolled sideways.
+		// The space is a margin of the field, not padding, because padding would scroll sideways with the text.
 		this.#gutter = pen && wanted.numbers && value.length <= LONGEST ? Math.ceil(pen.measureText("0".repeat(Math.max(2, String(this.#lines.length).length))).width) + GAP : 0;
 		style.marginInlineStart = this.#gutter ? `${this.#gutter}px` : "";
 		style.width = this.#gutter ? `calc(100% - ${this.#gutter}px)` : "";
@@ -123,7 +125,7 @@ class EditedField {
 		this.#range.setEnd(this.#text, Math.min(to, this.#text.data.length));
 		return this.#range.getClientRects();
 	}
-	/** Of the first letter of a line. @param {number} line from 0 */
+	/** Returns the rectangle of the first character of a line. @param {number} line from 0 */
 	#head(line) {
 		const at = this.#lines[line] ?? 0;
 		return at < this.#text.data.length ? this.#rects(at, at + 1)[0] : this.#mirror.lastChild && (this.#range.selectNode(this.#mirror.lastChild), this.#range.getClientRects()[0]);
@@ -131,7 +133,7 @@ class EditedField {
 
 	#draw() {
 		const node = this.#node, { shows, numbers } = this.#wanted, text = this.#text.data, canvas = this.#canvas, pen = canvas.getContext("2d");
-		// What was typed since then is there with the next update.
+		// If the text has changed since then, the next update draws it.
 		if (!pen || !node.isConnected || text !== node.value) return;
 		const style = getComputedStyle(node), ink = style.caretColor, gutter = this.#gutter, dense = devicePixelRatio;
 		lay_over(node, this.#mirror);
@@ -146,7 +148,7 @@ class EditedField {
 		this.#say();
 		if (text.length > LONGEST) return;
 		const frame = canvas.getBoundingClientRect(), last = this.#lines.length - 1;
-		// The last line that begins above this place.
+		// Returns the last line whose top is at or above y.
 		const line_at = (/** @type {number} */ y) => {
 			let from = 0, to = last;
 			while (from < to) {
@@ -184,7 +186,7 @@ class EditedField {
 		const { selectionStart, selectionEnd } = this.#node, text = this.#text.data, wanted = text.slice(selectionStart, Math.min(selectionEnd, selectionStart + MOST_SAME + 1));
 		if (!wanted.trim() || wanted.length > MOST_SAME || wanted.includes("\n")) return;
 		const is_word = (/** @type {number} */ at) => /[\p{L}\p{N}\p{M}_]/u.test(text[at] ?? "");
-		// A whole word is only marked as one.
+		// If the selection is a whole word, only mark whole words.
 		const is_whole = /^[\p{L}\p{N}\p{M}_]+$/u.test(wanted) && !is_word(selectionStart - 1) && !is_word(selectionEnd);
 		pen.fillStyle = color;
 		for (let at = text.indexOf(wanted, from); at >= 0 && at < to; at = text.indexOf(wanted, at + wanted.length)) {
@@ -249,7 +251,7 @@ class EditedField {
 		}
 	}
 
-	/** Scrolls what is selected into the middle. Selecting it doesn't scroll. */
+	/** Scrolls the start of the selection to the middle, because setting a selection doesn't scroll. */
 	#go_there() {
 		const node = this.#node, mirror = this.#mirror, { selectionStart: at } = node;
 		this.#wanted.field.sought = false;
@@ -260,7 +262,7 @@ class EditedField {
 		node.scrollLeft = rect.left - frame.left < node.clientWidth * 0.75 ? 0 : rect.left - frame.left - node.clientWidth / 2;
 	}
 
-	/** Line, column and selection, as lua/pdog/caret_description.lua has them. */
+	/** Shows the line and column, or the size of the selection, in the words of lua/pdog/caret_description.lua. */
 	#say() {
 		const node = this.#node, { is_cursor_position_visible: place, place_stays } = this.#wanted.shows, out = this.#place, text = this.#text.data, { selectionStart: from, selectionEnd: to } = node;
 		out.hidden = !place;
@@ -280,12 +282,15 @@ class EditedField {
 	}
 }
 
-/** Those of one page. */
+/** All fields of a page that show line numbers, guides and so on. */
 export class EditedTexts {
 	/** @type {Map<HTMLTextAreaElement, EditedField>} */
 	#all = new Map();
 
-	/** Before what else lies over a field, as it can change its size. @param {Wanted[]} fields all that are there now */
+	/**
+	 * Must be called before ColoredTexts, TokenedTexts and HelpedTexts are updated, because it can change the size of fields.
+	 * @param {Wanted[]} fields All current ones. The others are closed.
+	 */
 	update(fields) {
 		const wanted = new Map(fields.map((one) => [one.node, one]));
 		for (const [node, one] of this.#all) {
