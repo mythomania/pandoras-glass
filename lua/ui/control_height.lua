@@ -5,13 +5,13 @@
 local M = { HEIGHT = 30 }
 
 -- Above and below the content: at least LEAST in a control of the usual height, and SPACE in a higher one.
-local LEAST, SPACE = 2, 5
+local MIN_PADDING_PX, TALL_CONTROL_PADDING_PX = 2, 5
 
 function M.get_height_and_content_top(content_height)
 	--: is(content_height, Number)
 	--: returns(Number, Number)
-	if content_height + 2 * LEAST <= M.HEIGHT then return M.HEIGHT, (M.HEIGHT - content_height) / 2 end
-	return content_height + 2 * SPACE, SPACE
+	if content_height + 2 * MIN_PADDING_PX <= M.HEIGHT then return M.HEIGHT, (M.HEIGHT - content_height) / 2 end
+	return content_height + 2 * TALL_CONTROL_PADDING_PX, TALL_CONTROL_PADDING_PX
 end
 
 return M

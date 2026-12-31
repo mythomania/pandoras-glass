@@ -412,11 +412,11 @@ function CHECKS.in_a_page_of_ours(world, source, eq)
 		trial:scroll_wheel(100, heading.drawn_y + 5, 30)
 		eq(trial:get_node("heading", "Winter storage").drawn_y, before - 30, "scrolled")
 		eq(trial:get_node("document", "Bulbs").drawn_y, whole.drawn_y, "in it, not with it")
-		local text = require("ui.page").html(page, { language = "en", rtl = false, rows = 1, styles = {}, documents = function(name) return "shown/" .. name .. "/" end })
+		local text = require("ui.page").create_html(page, { language = "en", is_right_to_left = false, max_table_rows = 1, style_sheet_urls = {}, get_document_url = function(name) return "shown/" .. name .. "/" end })
 		eq(text:find('<iframe [^>]*src="shown/bulbs/"') ~= nil and text:find('sandbox="allow-same-origin"', 1, true) ~= nil and text:find('title="Bulbs"', 1, true) ~= nil, true, text)
 	end
 	for _, address in ipairs({ "//evil.example/", "/\\evil.example/", "https://evil.example/", "javascript:alert(1)", "/\t/evil.example/" }) do
-		eq(not pcall(function() require("ui.page").html(page_of(true), { language = "en", rtl = false, rows = 1, styles = {}, documents = function() return address end }) end), true, address)
+		eq(not pcall(function() require("ui.page").create_html(page_of(true), { language = "en", is_right_to_left = false, max_table_rows = 1, style_sheet_urls = {}, get_document_url = function() return address end }) end), true, address)
 	end
 end
 

@@ -375,7 +375,7 @@ lua/pdog/web_page.lua: Notebooks Beginning Options
 lua/pdog/web_rules.lua: Rule Settings Kind
 lua/pdog/web_scopes.lua: Scope Done
 lua/pdog/window_history.lua: Options Stamp
-lua/pdog/window_states.lua: Rect Member State Options States
+lua/pdog/window_states.lua: Rect Member State Options
 lua/pdog/display_text.lua: Options Words
 lua/pdog/edited_texts.lua: Entry Begun Fresh Live Options
 lua/executable_files/elf.lua: Section Found Load
@@ -503,7 +503,7 @@ lua/browser_client/upload.lua: State Running Options
 lua/browser_client/viewers.lua: Options
 lua/input/compose.lua: Source Options Token Node Table Range
 lua/input/compose_files.lua: Options
-lua/input/dbus.lua: Options Reply Match Listener Call Server Message
+lua/input/dbus.lua: Options Reply Match Listener Call Server Message MethodReply
 lua/input/dbus_value.lua: Num Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Deletion Update Rect Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
@@ -521,7 +521,7 @@ lua/flashcards/deck.lua: NewText Card NewCard
 lua/flashcards/note_flashcards.lua: Rules Options Side Asked Origin
 lua/lens/window_lens.lua: Tool
 lua/lens/lens.lua: Amount Button
-lua/lens/desktop_lens.lua: Options Pane Hole Popup Target
+lua/lens/desktop_lens.lua: Options Pane Popup Target
 lua/linux/local_ip_addresses.lua: Network
 lua/linux/resource_availability.lua: Options
 lua/linux/gpu_process.lua: Done File Sent Modifier Export Exported Options Writer
@@ -764,7 +764,7 @@ lua/repositories/folder_state.lua: Status Heard
 lua/repositories/git.lua: Author Options
 lua/repositories/git_commit.lua: Options Listener Watch Repository Job Run
 lua/repositories/git_folder_state.lua: Options Found
-lua/repositories/git_objects.lua: Source Decoder Found Object Pack
+lua/repositories/git_objects.lua: Source Decoder Found Pack
 lua/repositories/git_objects_work.lua: System Said
 lua/repositories/jj.lua: Author Options Bookmark Done
 lua/repositories/repository_implementation.lua: Found Part Names Side Branches Sources Program Options
@@ -919,32 +919,26 @@ lua/object_store/lua_table_text.lua: Value
 lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
-lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
+lua/ui/atspi.lua: Values MethodReply Property
 lua/ui/adjacent_controls.lua: Box
 lua/ui/input_bindings.lua: Binding Command
 lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
 lua/ui/window_border.lua: Of
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
-lua/ui/window_fade.lua: Hole
 lua/ui/field_help.lua: Key
 lua/ui/grid_shown.lua: Colors
 lua/ui/highlight.lua: Highlight
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/grid_areas.lua: Track
 lua/ui/style_sheets.lua: Color LinearGradient RadialGradient Shadow StyleRule ConicGradient
-lua/ui/markdown_elements.lua: Options
 lua/ui/marking_menu.lua: Box
-lua/ui/control_symbols.lua: Corner Mark
-lua/ui/markup.lua: Attribute Element Words Writing
-lua/ui/meaning.lua: Box About Drawn Within
+lua/ui/markup.lua: Attribute Element
+lua/ui/meaning.lua: Box
 lua/ui/menu.lua: MenuItem
-lua/ui/page.lua: Options
 lua/ui/palette.lua: SearchFunction PaletteOptions
-lua/ui/user_preferences.lua: Chosen
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
 lua/ui/window_renderer.lua: CheckboxOptions
-lua/ui/styles.lua: Has Condition Sheet Use
 lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Command
 lua/ui/page_description.lua: TextElement MenuItem GroupElement Page

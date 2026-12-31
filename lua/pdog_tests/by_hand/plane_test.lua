@@ -394,16 +394,16 @@ local DOT = "BM" .. "\58\0\0\0" .. "\0\0\0\0" .. "\54\0\0\0" .. "\40\0\0\0" .. "
 local function write_page(directory)
 	--: is(directory, handed.Directory)
 	--: returns()
-	directory.write("base.css", pages.BASE)
+	directory.write("base.css", pages.BASE_CSS)
 	directory.write("letters.ttf", assert(support.read(support.BUNDLED)))
 	directory.write("map.bmp", DOT)
 	directory.write("same.css", ('@font-face { font-family: Same; src: url(letters.ttf); } html { font-family: Same; line-height: 1.485; } figure::-webkit-scrollbar { width: %dpx; height: %dpx; }'):format(BAR, BAR))
 	for name, rtl in pairs({ plane = false, plane_rtl = true }) do
 		local kept = keeping.new(nil)
 		local page = plane_page.page({ plane = kept:get_plane_view("map"), w = 1200, h = 1800, turned = function() return 0 end, turn = function() end, list = plane_page.list(kept), area = function() return "" end, give = function() end })
-		directory.write("plane.css", pages.css(page))
-		directory.write(name .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 1, styles = { "base.css", "plane.css", "same.css" }, scripts = { "plane_program.js" },
-			pictures = function() return { url = "map.bmp", width = 12, height = 18 } end }))
+		directory.write("plane.css", pages.create_css(page))
+		directory.write(name .. ".html", pages.create_html(page, { language = "en", is_right_to_left = rtl, max_table_rows = 1, style_sheet_urls = { "base.css", "plane.css", "same.css" }, script_urls = { "plane_program.js" },
+			get_picture_resource = function() return { url = "map.bmp", width = 12, height = 18 } end }))
 	end
 	directory.write("plane_program.js", assert(support.read(support.root .. "/data/tests/page/plane_program.js")))
 	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/browser_client/dom_renderer.lua")

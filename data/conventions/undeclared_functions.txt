@@ -447,7 +447,7 @@ lua/text/layout.lua: break_end Para.offset Para.unchanged Para.cp_index Para.reu
 lua/text/system_fonts.lua: return
 lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction Long.caret_rect Long.hit_line Long.hit_test Long.line_bounds Long.word_at
 lua/ui/adjacent_controls.lua: AdjacentControls.hide AdjacentControls.hide_until_pointer_moves AdjacentControls.show_without_pointer AdjacentControls.cancel_press AdjacentControls.close_all_popups AdjacentControls.update AdjacentControls.show_popups AdjacentControls.is_drawn AdjacentControls.close
-lua/ui/atspi.lua: Reader.sync Reader.close
+lua/ui/atspi.lua: AtspiServer.report_changes AtspiServer.close
 lua/ui/attached_popup.lua: AttachedPopup.handle_key AttachedPopup.draw_if_changed AttachedPopup.is_drawn AttachedPopup.get_ms_until_next_event AttachedPopup.close
 lua/ui/compared.lua: comparison.swap FieldComparison.stop_following_base FieldComparison.swap_sides FieldComparison.close
 lua/ui/desktop_shade.lua: return
@@ -466,7 +466,7 @@ lua/ui/layouts/tile_grid.lua: return
 lua/ui/layouts/wrapping_row.lua: return
 lua/ui/list.lua: ListBox.request_focus
 lua/ui/marking_menu.lua: MarkingMenu.is_open MarkingMenu.close MarkingMenu.get_ms_until_shown MarkingMenu.show_if_due
-lua/ui/meaning.lua: Meaning.focus Meaning.show
+lua/ui/meaning.lua: AccessibilityTree.get_focused_id AccessibilityTree.scroll_into_view
 lua/ui/menu.lua: Menu.get_open_state Menu.close
 lua/ui/menu_popup.lua: open_menu_popup MenuPopup.draw_if_changed MenuPopup.is_drawn MenuPopup.get_ms_until_next_event MenuPopup.close
 lua/ui/offset_drawing.lua: return

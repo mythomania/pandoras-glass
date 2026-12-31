@@ -80,7 +80,7 @@ function M.new(o)
 			known = own
 			opened[id] = own
 		end
-		local wanted, node = markup.nodes_from_page_element(o.page(), owner, o.options, before)[2], document.getElementById(id)
+		local wanted, node = markup.create_nodes_from_page_element(o.page(), owner, o.options, before)[2], document.getElementById(id)
 		if node and wanted and wanted.discriminator == "element" then matcher.match(node, wanted) else end
 		return known.menu
 	end

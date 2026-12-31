@@ -221,12 +221,12 @@ function M.run(seed, count, line)
 			dialogs = { { discriminator = "dialog", key = "a dialog", accessible_name = text(), is_open = roll(2) == 1, close = nothing, children = { thing(2, nobody()) } } } }
 		--: is(page, things.Page)
 		local from, to = roll(2), roll(4)
-		local options = { pictures = function() return { url = "cat.png", width = 32, height = 20 } end, rows = function() return from, to end }
+		local options = { get_picture_resource = function() return { url = "cat.png", width = 32, height = 20 } end, get_visible_rows = function() return from, to end }
 		--: is(options, markup.MarkupOptions)
-		local pieces = markup.page(page, options)
+		local pieces = markup.create_body_nodes(page, options)
 		check_ids(pieces, function(made_from)
-			if made_from.discriminator == "thing" then return markup.nodes_from_page_element(page, made_from.page_element, options, made_from.id_prefix) end
-			if made_from.discriminator == "row" then return { markup.row(page, made_from.table, made_from.id, 1, options, made_from.id_prefix) } end
+			if made_from.discriminator == "thing" then return markup.create_nodes_from_page_element(page, made_from.page_element, options, made_from.id_prefix) end
+			if made_from.discriminator == "row" then return { markup.create_row_from_table(page, made_from.table, made_from.id, 1, options, made_from.id_prefix) } end
 			return {}
 		end)
 		for _, piece in ipairs(pieces) do piece_text(piece, out, "") end

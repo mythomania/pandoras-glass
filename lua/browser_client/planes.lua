@@ -154,7 +154,7 @@ function M.new(o)
 			before = o.kept:get_scroll_position(name_of(node)):get_scroll_anchor()
 			one = add(node)
 		elseif is_resized then before = one.at end
-		local where, style = before or place_of(node, on), markup.plane_style(el, o.pictures)
+		local where, style = before or place_of(node, on), markup.format_plane_style(el, o.pictures)
 		local name = el.picture_name
 		local of, shown = name and o.large(name) or nil, one.tiles
 		if (shown and shown.of) ~= of then
@@ -382,7 +382,7 @@ function M.new(o)
 			local node = nodes.item(i)
 			local at, one = node and plane_at(node), node and known_of(node)
 			if node and at then
-				if not one or one.reader.is_invalidated or one.style ~= markup.plane_style(at.el, o.pictures) then
+				if not one or one.reader.is_invalidated or one.style ~= markup.format_plane_style(at.el, o.pictures) then
 					put(node, false)
 					if not one then sizes.observe(node) end
 				else draw(one, at.el) end

@@ -171,7 +171,7 @@ local FULL_HEIGHT_DOCUMENT_LAYOUT, INLINE_DOCUMENT_LAYOUT, FIXED_SIZE_DOCUMENT_L
 -- halo: the color of a line around it, or 0 for none.
 local function draw_symbol(list, symbol, width, height, color, halo_color)
 	--: is(list, display_lists.DisplayList)
-	--: is(symbol, control_symbols.Mark)
+	--: is(symbol, control_symbols.ControlSymbol)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(color, Number)
@@ -361,7 +361,7 @@ function M.new(options)
 		--: is(name, Optional(String))
 		--: is(text_style, Ink)
 		--: returns(elements.Element)
-		local size = control_symbols.get_symbol(name or "tick", is_right_to_left).size * text_style.font_size_rem * em_px
+		local size = control_symbols.get_symbol(name or "tick", is_right_to_left).size_em * text_style.font_size_rem * em_px
 		return { discriminator = "drawing", width = size, height = size, draw = name and get_symbol_draw_function(name) or draw_nothing, draw_arguments = { text_style.text_color.value, text_style.text_halo and text_style.text_halo.color or 0 } }
 	end
 
@@ -797,7 +797,7 @@ function M.new(options)
 		--: returns(elements.LayoutManager)
 		local known = select_button_layouts[size]
 		if known then return known end
-		local apart = 2 * control_symbols.get_symbol("down", is_right_to_left).size * size
+		local apart = 2 * control_symbols.get_symbol("down", is_right_to_left).size_em * size
 		local made = { measure_intrinsic_widths = function() return apart, apart end, place_children = function(children, room)
 			local text, mark = children.get_child(1), children.get_child(2)
 			local w = max(0, room.width - apart)
@@ -896,7 +896,7 @@ function M.new(options)
 				end } })
 		end
 		return create_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, control = select:get_button_control(), child_style_names = NO_STYLE_NAMES, is_vertically_centered = true, children = children,
-			intrinsic_widths = { text_style.font_size_rem * em_px * MIN_FIELD_WIDTH_EM, text_style.font_size_rem * em_px * FIELD_WIDTH_EM }, reserved_width = 2 * control_symbols.get_symbol("down", is_right_to_left).size * text_style.font_size_rem * em_px })
+			intrinsic_widths = { text_style.font_size_rem * em_px * MIN_FIELD_WIDTH_EM, text_style.font_size_rem * em_px * FIELD_WIDTH_EM }, reserved_width = 2 * control_symbols.get_symbol("down", is_right_to_left).size_em * text_style.font_size_rem * em_px })
 	end
 
 	-- Planes -----------------------------------------------------------------------------------------

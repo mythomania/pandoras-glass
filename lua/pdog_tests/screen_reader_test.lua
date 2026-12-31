@@ -73,7 +73,7 @@ local NAMES = { "Ada", "Bert", "Cleo", "Dora", "Emil", "Fay", "Gus", "Hal", "Ida
 --: Texts = { status = String, alert = String, done = String }
 -- A field, a button, a disabled button and a list of people of which three fit in, or a table of them. says: with a status and an alert
 -- before it.
---: Shown = { trial = trials.TestWindow, loop = Loop, reader = atspi.Reader, choice = choices.ListSelection, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
+--: Shown = { trial = trials.TestWindow, loop = Loop, reader = atspi.AtspiServer, choice = choices.ListSelection, heard = List(String), pressed = List(String), field = fields.Field, said = things_changes.Changes, texts = Texts }
 local function start(listening, password, as_table, says)
 	--: is(says, Optional(Boolean))
 	--: is(listening, Boolean)
@@ -155,7 +155,7 @@ local function start(listening, password, as_table, says)
 		end)
 	end
 	local reader = atspi.new(conn, "Test")
-	reader:add(trial.ui, "People of mine")
+	reader:add_window(trial.ui, "People of mine")
 	if listening then
 		conn:signal("/org/a11y/atspi/registry", SPI .. "Registry", "EventListenerRegistered", "", {})
 		turn(l)
@@ -167,7 +167,7 @@ local function told(shown)
 	--: is(shown, Shown)
 	--: returns(String)
 	shown.trial:process_pending_changes()
-	shown.reader:sync()
+	shown.reader:report_changes()
 	turn(shown.loop)
 	table.sort(shown.heard)
 	local all = table.concat(shown.heard, ", ")
@@ -309,9 +309,9 @@ function T.a_table_has_rows_of_cells()
 	-- Under the pointer is the cell, where a list has only the item.
 	local ui = shown.trial.ui
 	local node = ui.tree_state.nodes_by_path["/people/Ada/first"] or error("no cell", 0)
-	eq(meanings.new(ui):at(node.drawn_x + 2, node.drawn_y + 2), "/people/Ada/first")
+	eq(meanings.new(ui):find_id_at(node.drawn_x + 2, node.drawn_y + 2), "/people/Ada/first")
 	local plain_list = start(false).trial.ui
-	eq(meanings.new(plain_list):at(node.drawn_x + 2, node.drawn_y + 2), "/people/Ada")
+	eq(meanings.new(plain_list):find_id_at(node.drawn_x + 2, node.drawn_y + 2), "/people/Ada")
 end
 
 function T.pressing()
@@ -468,19 +468,19 @@ function T.cells_that_are_only_drawn()
 	trial:press_key("tab") trial:press_key("down") trial:press_key("end", "ctrl")
 	for _ = 1, 3 do trial:advance_time(20) end
 	local meaning = meanings.new(trial.ui)
-	local id = meaning:focus() or ""
-	local about = meaning:about(id)
-	local above, index = meaning:parent(id)
-	eq(about and about.is.name, "300", "the active cell")
-	eq(about and about.is.is_selected, true, "it's chosen")
+	local id = meaning:get_focused_id() or ""
+	local about = meaning:describe_object(id)
+	local above, index = meaning:get_parent_id(id)
+	eq(about and about.control.name, "300", "the active cell")
+	eq(about and about.control.is_selected, true, "it's chosen")
 	eq(index, 600, "the last of all")
-	eq(meaning:child(above or "", 599), (id:gsub("##2#", "##1#")), "the one before it")
-	eq(meaning:child(above or "", 1), nil, "the first isn't here")
+	eq(meaning:get_child_id(above or "", 599), (id:gsub("##2#", "##1#")), "the one before it")
+	eq(meaning:get_child_id(above or "", 1), nil, "the first isn't here")
 	local box = about and about.box
-	eq(box and meaning:at(box.x + 2, box.y + 2), id, "what is there")
+	eq(box and meaning:find_id_at(box.x + 2, box.y + 2), id, "what is there")
 	local l = loop()
 	local reader = atspi.new(l.conn, "Test")
-	reader:add(trial.ui, "Fruit")
+	reader:add_window(trial.ui, "Fruit")
 	local server = l.conn.server or error("nothing answers")
 	local path = BASE .. "1/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
 	local function get(interface, name)

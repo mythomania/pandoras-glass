@@ -85,7 +85,7 @@ local function create_popup_element(o, help, popup, read)
 		--: is(text, String); is(size, Number); is(ink, Number)
 		--: returns(List(elements.Element))
 		if read.text_color ~= colors.text_color then read.text_color, read.elements_by_markdown = colors.text_color, {} end
-		local new = read.elements_by_markdown[text] or markdown_elements.elements(text, { person = person, size = size, ink = ink, line = colors.border_color, halo = colors.text_halo, wide = true, most_bytes = field_help.MAX_EXPLANATION_BYTES })
+		local new = read.elements_by_markdown[text] or markdown_elements.create_elements(text, { user_preferences = person, text_size_px = size, text_color = ink, line_color = colors.border_color, text_halo = colors.text_halo, should_fill_width = true, most_bytes = field_help.MAX_EXPLANATION_BYTES })
 		read.elements_by_markdown[text] = new
 		return new
 	end

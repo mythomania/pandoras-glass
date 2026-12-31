@@ -114,7 +114,7 @@ local M = {}
 --: }
 -- holes(): where the content is fainter (ui.window_fade).
 --: WindowExtension = {
---:   list_faded_areas = Optional(Function({}, { List(window_fade.Hole) })), hide = Optional(Function({}, {})),
+--:   list_faded_areas = Optional(Function({}, { List(window_fade.FadedArea) })), hide = Optional(Function({}, {})),
 --:   handle_event = Function({ windows.WindowEvent }, { Boolean }), on_unhandled_event = Function({ windows.WindowEvent }, {}),
 --:   draw_if_changed = Function({}, {}), is_drawn = Function({}, { Boolean }), get_ms_until_next_event = Function({}, { Optional(Number) }),
 --:   close = Function({}, {}), get_focused_text_field = Function({}, { Optional(text_fields.Field), Number, Number, Optional(popups.Popup) }),
@@ -620,7 +620,7 @@ local function open_content(system, o, where, heard, uses, native)
 		local backs = with and with.list_backdrop_areas
 		if backs and below:update_areas(backs()) then backs_are_new = true end
 		local holes = with and with.list_faded_areas
-		if holes and fainter:put(holes()) then backs_are_new = true end
+		if holes and fainter:set_faded_areas(holes()) then backs_are_new = true end
 		if is_stale() and win:can_draw_frame() then
 			local list, changed = display_list, {}
 			--: is(list, Optional(display_lists.DisplayList)); is(changed, List(regions.PixelBounds))
@@ -634,7 +634,7 @@ local function open_content(system, o, where, heard, uses, native)
 				if over_is_new then changed, over_is_new = { { 0, 0, win.w, win.h } }, false end
 				if over then list, changed = over.draw_over(list, changed) end
 				list, changed = below:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
-				list, changed = fainter:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
+				list, changed = fainter:apply_to_display_list(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
 				backs_are_new = false
 				win:present_frame(list, changed)
 				drawn = drawn + 1
@@ -760,7 +760,7 @@ Windows.__index = Windows
 function M.new(system, screen_reader, on_data_copied)
 	--: is(system, WindowSystem)
 	--: is(on_data_copied, Optional(DataSourceCallback))
-	--: is(screen_reader, Optional(atspi.Reader))
+	--: is(screen_reader, Optional(atspi.AtspiServer))
 	--: returns(Windows)
 	local all = {}
 	--: is(all, List(WindowContent))
@@ -817,7 +817,7 @@ local function create_content_handle(self, shown, title, of)
 	end, allow_next_window_activation = function() self.activation_token = win:create_activation_token() end, set_window_role = function(there) return win:set_window_role(there) end, set_title = function(new)
 		if not is_in() then return end
 		content(new)
-		if self.reader then self.reader:set_title(ui, new) end
+		if self.reader then self.reader:set_window_title(ui, new) end
 	end, set_clipboard = function(offered) set_data_source(win, self.on_data_copied, "clipboard", offered) end, read_clipboard = mine.read_clipboard, replace = function(o)
 		if shown.is_closed then return nil, "the window was closed" end
 		if not is_in() then
@@ -834,8 +834,8 @@ local function create_content_handle(self, shown, title, of)
 					if behind then behind[i] = new end
 					local reader = self.reader
 					if reader then
-						reader:remove(ui)
-						reader:add(new.ui, o.title)
+						reader:remove_window(ui)
+						reader:add_window(new.ui, o.title)
 					end
 					one.is_closed = true
 					one.on_closed()
@@ -850,9 +850,9 @@ local function create_content_handle(self, shown, title, of)
 		local closed = shown.on_closed
 		local new, error_message = open_content(self.system, o, nil, self.on_data_copied, self.pending_use_callbacks, shown.shared_window)
 		if not new then return nil, error_message end
-		if self.reader then self.reader:remove(ui) end
+		if self.reader then self.reader:remove_window(ui) end
 		show_content(shown, new)
-		if self.reader then self.reader:add(new.ui, o.title) end
+		if self.reader then self.reader:add_window(new.ui, o.title) end
 		closed()
 		shown.shared_window.content_count = shown.shared_window.content_count - 1
 		-- Alone in the window, the new content gets the size that it asks for, as in a window of its own: options.first before options.size, as there.
@@ -884,7 +884,7 @@ local function create_content_handle(self, shown, title, of)
 		-- The window was moved before this was in it: the place is the window's.
 		local place, session = shown.shared_window.placement, o.session
 		if place and session then session.on_placement_changed(place) end
-		if self.reader then self.reader:add(new.ui, o.title) end
+		if self.reader then self.reader:add_window(new.ui, o.title) end
 		return create_content_handle(self, shown, o.title, nil), nil
 	end, is_content_shown = is_in, show_content = function()
 		local behind = shown.hidden_contents
@@ -911,7 +911,7 @@ function Windows:open_window(options, window_role)
 	if not shown then return nil, error_message end
 	self.window_contents[#self.window_contents + 1] = shown
 	if options.receives_keys_before_focus then self.new_window_awaiting_focus = { shown = shown, until_ms = self.system.now_ms() + NEW_WINDOW_FOCUS_TIMEOUT_MS } end
-	if self.reader then self.reader:add(shown.ui, options.title) end
+	if self.reader then self.reader:add_window(shown.ui, options.title) end
 	return create_content_handle(self, shown, options.title, nil), nil
 end
 
@@ -1010,7 +1010,7 @@ function Windows:run()
 		for i, shown in ipairs(self.window_contents) do nexts[i] = shown.ui:run_due_timers(time) end
 		-- What one of them changed, another may show.
 		for _, shown in ipairs(self.window_contents) do shown.draw_if_changed() end
-		if self.reader then self.reader:sync() end
+		if self.reader then self.reader:report_changes() end
 		-- Waiting for one wakes up for the others too, but not for the times when they have something to do.
 		local wait, now = -1, self.system.now_ms()
 		for i, shown in ipairs(self.window_contents) do
@@ -1076,7 +1076,7 @@ function Windows:run()
 					local one = behind[k]
 					if one and (is_closing or not one.handle_events({}, function() return true end)) then
 						table.remove(behind, k)
-						if self.reader then self.reader:remove(one.ui) end
+						if self.reader then self.reader:remove_window(one.ui) end
 						one.is_closed = true
 						one.on_closed()
 						shown.shared_window.content_count = shown.shared_window.content_count - 1
@@ -1087,7 +1087,7 @@ function Windows:run()
 				local next = not is_open and table.remove(behind)
 				if next then
 					local stands, closed = shown.get_input_state(), shown.on_closed
-					if self.reader then self.reader:remove(shown.ui) end
+					if self.reader then self.reader:remove_window(shown.ui) end
 					show_content(shown, next)
 					closed()
 					shown.shared_window.content_count = shown.shared_window.content_count - 1
@@ -1100,7 +1100,7 @@ function Windows:run()
 			else
 				local heir = self.new_window_awaiting_focus
 				if heir and heir.shown == shown then self.new_window_awaiting_focus = nil end
-				if self.reader then self.reader:remove(shown.ui) end
+				if self.reader then self.reader:remove_window(shown.ui) end
 				shown.is_closed = true
 				shown.on_closed()
 				shown.window:close()

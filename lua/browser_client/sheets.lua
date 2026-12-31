@@ -61,7 +61,7 @@ function M.new(browser, pictures, root)
 			local new = { name = "look" .. count } --: is(new, Known)
 			known = new
 			local sheet = browser.CSSStyleSheet.new()
-			sheet.replaceSync(styles.css(without_rows(page), pictures, "." .. known.name))
+			sheet.replaceSync(styles.create_css(without_rows(page), pictures, "." .. known.name))
 			of.all[key] = known
 			browser.document.adoptedStyleSheets.push(sheet)
 		end

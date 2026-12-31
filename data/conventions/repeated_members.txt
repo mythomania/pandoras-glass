@@ -264,7 +264,7 @@ lua/bind/call_plan.lua Failure: how value name
 lua/bind/call_plan.lua Callback: type params answer result keeper is_through stays has_threads
 lua/bind/call_plan.lua Call: name symbol c_name params failure arguments asks empties unfinished access is_set
 lua/bind/call_plan.lua Field: name path how offset lo hi wide masks values never count memory scale nullable kind reads outer outer_count float threads callback is_fixed per less nothing
-lua/bind/call_plan.lua Layout: name c_name size fields element constants kind release unknown starts checks orders
+lua/bind/call_plan.lua Layout: name c_name size fields element constants kind release unknown starts orders
 lua/bind/call_plan.lua Check: call type path outer outer_count
 lua/bind/call_plan.lua Order: high
 lua/bind/call_plan.lua Constant: path value offset
@@ -318,7 +318,7 @@ lua/boards/window_renderer.lua Kept: look x y width height list colors halo ther
 lua/boards/window_renderer.lua Drawn: draw measure
 lua/boards/excalidraw.lua Element: id version number kind item text
 lua/boards/excalidraw.lua Words: id number container text place text_size align own
-lua/boards/excalidraw.lua Read: root file elements
+lua/boards/excalidraw.lua Read: root file
 lua/boards/excalidraw.lua -: id address
 lua/boards/json_items.lua Wanted: number set gone
 lua/boards/json_places.lua Place: from_byte to_byte value is_open fields items names
@@ -1365,7 +1365,7 @@ lua/pdog/palette_sources.lua State: typed order all
 lua/pdog/palette_sources.lua Chosen: choose
 lua/pdog/treemap.lua Area: size smaller_count
 lua/pdog/treemap.lua Areas: area children parent name enter version
-lua/pdog/treemap.lua Options: areas plane choice list rule label written letter changed open size root
+lua/pdog/treemap.lua Options: plane choice list rule label written letter changed open size root
 lua/pdog/treemap.lua Squares: thing keep_still root pointed key_of leave
 lua/pdog/treemap.lua Laid: key size count x y w h
 lua/pdog/treemap.lua Rect: key of look text x y w h
@@ -1611,7 +1611,7 @@ lua/pdog/window_history.lua Options: record name at lists history failed saved s
 lua/pdog/window_history.lua Past: did changed close kept
 lua/pdog/window_history.lua Stamp: id time order trouble
 lua/pdog/window_states.lua Rect: x y w h
-lua/pdog/window_states.lua Cover: rects fade
+lua/pdog/window_states.lua Cover: rects
 lua/pdog/window_states.lua State: names is_over key
 lua/pdog/window_states.lua Options: stands wake now_ms
 lua/pdog/window_states.lua States: join leave focus of look move
@@ -2291,7 +2291,7 @@ lua/linux/commands.lua Snapshot: files is_whole
 lua/linux/worker_process.lua Options: c memory architecture root socket now_ms
 lua/linux/descriptors.lua Pipe: read write
 lua/linux/desktops.lua Files: read_file list
-lua/linux/desktops.lua Options: c memory socket getenv files now_ms bus scripts log
+lua/linux/desktops.lua Options: c memory socket getenv files now_ms bus log
 lua/linux/desktops.lua Desktops: hyprland other windows stands set_hidden
 lua/linux/tcp_client.lua Options: c memory socket now_ms read_file random_bytes
 lua/linux/drives.lua Options: c memory socket now_ms bus
@@ -2865,7 +2865,7 @@ lua/notes/notebook_backend.lua MeansNothing: discriminator title
 lua/notes/notebook_backend.lua MeansUnknown: discriminator why
 lua/notes/notebook_backend.lua Placed: key content
 lua/notes/notebook_backend.lua NewText: title day text properties board
-lua/notes/notebook_backend.lua Notation: read meaning link set add has_days say
+lua/notes/notebook_backend.lua Notation: read link set add has_days say
 lua/notes/notebook_implementation.lua Unfinished: read write
 lua/notes/notebook_implementation.lua Options: tools name keeping notation unfinished
 lua/notes/notebook_implementation.lua Told: who key content
@@ -4056,7 +4056,6 @@ lua/text/fonts.lua Options: hb files locale system home_folder_path
 lua/text/fonts.lua Language: lang script region tag
 lua/text/fonts.lua Declared: lang script region strength
 lua/text/fonts.lua Cluster: needs color script
-lua/text/fonts.lua Ranked: weak
 lua/text/fonts.lua Stretch: first_code_point_index last_code_point_index face
 lua/text/fonts.lua FontSelectionReason: n rules
 lua/text/fonts.lua Family: name is_fixed
@@ -4229,13 +4228,13 @@ lua/times/time_zones.lua Observance: offset_seconds
 lua/ui/item_queries.lua ItemQueryFunctions: find_key_at_delta list_keys_between list_all_keys find_next_by_name_prefix list_existing_keys
 lua/ui/item_queries.lua ItemQueries: find_key_at_delta list_keys_between list_all_keys find_next_by_name_prefix list_existing_keys
 lua/ui/item_queries.lua ImmediateItemQueries: find_key_at_delta list_keys_between find_next_by_name_prefix list_existing_keys list_all_keys
-lua/ui/atspi.lua Role: number name
-lua/ui/atspi.lua Known: name value states children count
-lua/ui/atspi.lua Typed: id content caret anchor
-lua/ui/atspi.lua Chosen: id keys reader told
-lua/ui/atspi.lua Window: number ui title meaning known focus active typed chosen said
-lua/ui/atspi.lua Object: window id about
-lua/ui/atspi.lua Shown: on field content count
+lua/ui/atspi.lua AtspiRole: number name
+lua/ui/atspi.lua ReportedObject: name value child_count
+lua/ui/atspi.lua ReportedText: id content
+lua/ui/atspi.lua CachedSelection: id selected_keys
+lua/ui/atspi.lua ServedWindow: number title
+lua/ui/atspi.lua ServedObject: window id
+lua/ui/atspi.lua FieldText: edited_text field content
 lua/ui/behaviors.lua ButtonOptions: name press is_disabled should_preserve_focus
 lua/ui/behaviors.lua LinkOptions: name follow
 lua/ui/behaviors.lua DisclosureOptions: name is_open set_open
@@ -4253,7 +4252,7 @@ lua/ui/input_bindings.lua Command: run
 lua/ui/input_bindings.lua PointerInputBinding: command_id pointer_input
 lua/ui/buttons.lua ButtonDescription: description is_destructive id label shortcut_text is_checked icon_name
 lua/ui/buttons.lua ButtonRowOptions: label buttons user_preferences colors on_hint_changed max_width_px
-lua/ui/choice.lua SavedListSelection: active_key
+lua/ui/choice.lua SavedListSelection: active_key selected_keys
 lua/ui/chooser.lua ChooserChoice: is_destructive id label secondary_text is_checked icon_name shortcut_text
 lua/ui/chooser.lua ChoiceGroup: label discriminator choices
 lua/ui/chooser.lua Chooser: get_color id label is_always_visible text_field get_value_text
@@ -4275,7 +4274,7 @@ lua/ui/control.lua TableCells: count_rows find_row_index
 lua/ui/control.lua InnerBox: x y width height
 lua/ui/control.lua InnerControl: key control box
 lua/ui/control.lua SelectionFrame: fill_color line_color on_cancel
-lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer is_focusable get_pixels_per_unit
+lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer is_focusable get_pixels_per_unit table_cells
 lua/ui/control.lua ItemSource: count_items
 lua/ui/control.lua Box: x y width height
 lua/ui/desktop_stillness.lua Source: key is_still
@@ -4303,7 +4302,7 @@ lua/ui/elements.lua LayoutChild: measure_intrinsic_widths measure get_min_and_em
 lua/ui/elements.lua LayoutChildren: count
 lua/ui/elements.lua LayoutManager: measure_intrinsic_widths place_children
 lua/ui/elements.lua DrawingStatus: is_focused is_focused_by_keyboard is_pressed is_hovered
-lua/ui/elements.lua TextElement: discriminator display_options key control text style color editor text_halo highlight_colors
+lua/ui/elements.lua TextElement: discriminator display_options key control text style color editor text_halo highlight_colors should_fill_width
 lua/ui/elements.lua DrawingElement: discriminator key control draw draw_arguments width height needs_visible_box
 lua/ui/elements.lua GroupBackdrop: draw draw_arguments
 lua/ui/elements.lua GroupEffects: backdrop opacity scale blend_mode clip_shape
@@ -4312,14 +4311,14 @@ lua/ui/elements.lua GroupElement: discriminator key control children overlay eff
 lua/ui/elements.lua ViewElement: discriminator key control scroll_bar_state item_source anchored_style_sheet scroll_position scrolling_layout
 lua/ui/elements.lua NestedUiContext: is_quiet timer_queue item_query_queue interaction_state set_stroke_phase
 lua/ui/elements.lua PartElement: discriminator key control argument create_element
-lua/ui/window_fade.lua Hole: x y w h fade
+lua/ui/window_fade.lua FadedArea: x y width height
 lua/ui/text_field.lua SavedFieldState: content anchor caret affinity undo_stack redo_stack
 lua/ui/text_field.lua TextFieldOptions: text content is_password now_ms
 lua/ui/text_field.lua CodeOptions: block_comment_markers
 lua/ui/text_field.lua StyledEditor: text_style editor
 lua/ui/text_field.lua QuotedTextRange: from_byte to_byte text
 lua/ui/text_field.lua LocatedTextRange: line_number
-lua/ui/field_help.lua FieldHelpOptions: event_loop document_name show_message
+lua/ui/field_help.lua FieldHelpOptions: event_loop document_name show_message edited_text
 lua/ui/field_help.lua PopupText: text
 lua/ui/field_help.lua PopupItem: label explanation
 lua/ui/field_help.lua HelpPopupContent: kind start_byte end_byte
@@ -4332,7 +4331,7 @@ lua/ui/grid.lua VisibleColumn: index x width is_frozen column is_selected
 lua/ui/grid.lua VisibleRow: index y height is_frozen line
 lua/ui/grid.lua VisibleCells: columns rows error_message is_empty
 lua/ui/grid.lua GridStatus: name row_number row_count error_message hint omitted_content_labels
-lua/ui/grid.lua CellEditState: key sort_position text row first_value_column previous_value error_message column
+lua/ui/grid.lua CellEditState: key sort_position text row first_value_column previous_value error_message column column_index
 lua/ui/grid.lua ValueFrequency: condition count first_line_index
 lua/ui/grid.lua CutRange: id range
 lua/ui/grid.lua CopiedCells: text values
@@ -4391,35 +4390,34 @@ lua/ui/style_sheets.lua EllipseShape: discriminator
 lua/ui/style_sheets.lua PolygonShape: discriminator points
 lua/ui/style_sheets.lua StyleRule: name layout padding_inline_rem padding_block_rem padding_inline_start_rem padding_inline_end_rem padding_top_rem padding_bottom_rem min_width_rem max_width_rem min_height_rem max_height_rem font_size_rem font_weight text_color text_halo selected_text_background_color selected_text_outline_color text_align background_color border_color corner_radius_rem outline_color background_layers foreground_layers shadows opacity rotation_degrees scale blend_mode clip_shape element_kind
 lua/ui/style_sheets.lua ConditionalStyle: is_hovered is_pressed is_focused is_open is_disabled layout padding_inline_rem padding_block_rem padding_inline_start_rem padding_inline_end_rem padding_top_rem padding_bottom_rem min_width_rem max_width_rem min_height_rem max_height_rem font_size_rem font_weight text_color text_halo selected_text_background_color selected_text_outline_color text_align background_color border_color corner_radius_rem outline_color background_layers foreground_layers shadows opacity rotation_degrees scale blend_mode clip_shape has_no_hover prefers_dark_colors prefers_reduced_motion is_selected_or_checked
-lua/ui/markdown_elements.lua Options: person size ink line halo wide most_bytes
-lua/ui/markdown_elements.lua Budget: left
+lua/ui/markdown_elements.lua MarkdownElementsOptions: user_preferences text_size_px text_color line_color text_halo should_fill_width most_bytes
 lua/ui/marking_menu.lua MarkingMenuItem: is_destructive id label shortcut_text icon_name
 lua/ui/marking_menu.lua ControlColors: background_color border_color text_color secondary_text_color corner_radius_px text_halo selected_text_background_color selected_text_outline_color
 lua/ui/marking_menu.lua MarkingMenuOptions: user_preferences now_ms open_popup get_colors
 lua/ui/marking_menu.lua Box: x y width height
 lua/ui/marking_menu.lua OpenMenu: x y width height
-lua/ui/control_symbols.lua Mark: size points
+lua/ui/control_symbols.lua ControlSymbol: points
 lua/ui/markup.lua ElementOrigin: discriminator page_element id_prefix item table id key dialog
 lua/ui/markup.lua Element: discriminator tag attributes children
-lua/ui/markup.lua Words: discriminator text
-lua/ui/markup.lua MarkupOptions: prefix pictures documents is_drawn is_written rows is_unseen
-lua/ui/markup.lua Writing: look options asks before thing
-lua/ui/markup.lua Outline: wave shape
+lua/ui/markup.lua HtmlText: discriminator text
+lua/ui/markup.lua MarkupOptions: id_prefix get_picture_resource get_document_url is_unseen
+lua/ui/markup.lua MarkupWriter: style_sheet options id_prefix
+lua/ui/markup.lua CachedWaveShape: waveform shape
 lua/ui/meaning.lua Box: x y width height
-lua/ui/meaning.lua About: is box count many
-lua/ui/meaning.lua Drawn: path node cells columns column key
-lua/ui/meaning.lua Within: path node one index
+lua/ui/meaning.lua AccessibleObject: control box child_count is_focused
+lua/ui/meaning.lua DrawnCellReference: table_cells column_count column_index row_key
+lua/ui/meaning.lua InnerControlReference: node
 lua/ui/menu.lua MenuItem: state_names key name run list_submenu_items checked_state is_disabled has_separator_above
 lua/ui/menu.lua MenuOptions: name list_items timer_queue is_right_to_left item_query_queue
 lua/ui/attached_popup.lua AttachedPopupPlacement: anchor_rect anchor gravity offset_x offset_y constraint_adjustments is_pointer_transparent
 lua/ui/attached_popup.lua AttachedPopupOptions: copy_text window user_preferences now_ms ui_state create_content placement set_cursor on_pointer_event
 lua/ui/attached_popup.lua -: w
-lua/ui/page.lua Options: language rtl rows styles others scripts pictures documents
+lua/ui/page.lua HtmlPageOptions: language is_right_to_left get_picture_resource get_document_url
 lua/ui/palette.lua ItemThumbnail: image text
 lua/ui/palette.lua PaletteItem: is_destructive is_first rank is_last key label secondary_text shortcut_text run
 lua/ui/palette.lua PaletteOptions: ui_state now_ms accessible_name search
 lua/ui/palette.lua Palette: list_items set_text select_all get_page
-lua/ui/user_preferences.lua Chosen: fonts size
+lua/ui/user_preferences.lua FontChoice: fonts
 lua/ui/zoomable_plane.lua ViewSize: width height
 lua/ui/zoomable_plane.lua SavedPlaneView: fit_mode scale
 lua/ui/zoomable_plane.lua Point: x y
@@ -4454,10 +4452,9 @@ lua/ui/window_renderer.lua CachedPlane: page_element prepared_style_sheet inheri
 lua/ui/window_renderer.lua PressableOptions: key text picture_name symbol_name control
 lua/ui/window_renderer.lua SearchableSection: accessible_name document_name searchable_content
 lua/ui/window_renderer.lua CheckboxOptions: key text style_rule state_names symbol_name is_checked is_disabled control
-lua/ui/styles.lua Has: checks lines planes ranges
-lua/ui/styles.lua Condition: when weak
-lua/ui/styles.lua Sheet: look colors known areas fits kinds elements pictures
-lua/ui/styles.lua Use: name kinds
+lua/ui/styles.lua SelectorCondition: conditional_style
+lua/ui/styles.lua CssWriterState: style_sheet get_picture_resource
+lua/ui/styles.lua StyleUse: name
 lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua TabStripOptions: label tabs user_preferences colors
 lua/ui/text_commands.lua Command: id label requires_editable_text only_moves_caret requires_multiline_text requires_code requires_comparison requires_swappable_comparison required_help_feature run
@@ -4471,7 +4468,7 @@ lua/ui/page_description.lua ButtonElement: discriminator key style_rule state_na
 lua/ui/page_description.lua FieldElement: discriminator key style_rule state_names accessible_name text_field font_family tab_width should_indent_wrapped_lines highlight_colors on_editing_ended display_options
 lua/ui/page_description.lua CheckboxElement: discriminator key style_rule state_names text accessible_name checked_state set_checked is_disabled
 lua/ui/page_description.lua SingleChoiceElement: discriminator key style_rule state_names accessible_name item_source selected_key is_disabled
-lua/ui/page_description.lua SliderElement: discriminator key style_rule state_names accessible_name value value_text set_value is_disabled get_live_value
+lua/ui/page_description.lua SliderElement: discriminator key style_rule state_names accessible_name value value_text set_value is_disabled get_live_value waveform
 lua/ui/page_description.lua MeterElement: discriminator key style_rule state_names accessible_name value value_text
 lua/ui/page_description.lua DisclosureElement: discriminator key style_rule state_names text is_open set_open content
 lua/ui/page_description.lua GroupElement: discriminator key style_rule state_names accessible_name children list_menu_items
@@ -4519,7 +4516,7 @@ lua/ui/window.lua DataTransferCallbacks: on_drag_moved find_draggable_content fi
 lua/ui/window.lua WindowOverlay: draw_over is_redraw_needed on_unhandled_key
 lua/ui/window.lua PendingUseCallbacks: callbacks
 lua/ui/window.lua WindowContext: window ui input now_ms list_element_paths_at copy_text start_drag paste_data_offer get_cursor_shape
-lua/ui/window.lua WindowExtension: hide is_drawn get_ms_until_next_event close draw_if_changed
+lua/ui/window.lua WindowExtension: hide get_ms_until_next_event close draw_if_changed
 lua/ui/window.lua InitialSize: width height
 lua/ui/window.lua UiWindowOptions: initial_size session prefers_floating menu title person ui_state create_root_element on_closed log min_height min_width
 lua/ui/window.lua PendingClipboardRead: callback deadline_ms
@@ -4908,3 +4905,4 @@ lua/pdog/naming_rules.lua SymbolFacts: symbol_name
 lua/ui/style_sheets.lua DefaultFocusStyle: conditional_style
 lua/ui/window_styles.lua WindowStyler: find_picture em_px
 lua/writing/language_assistant.lua SeenPlace: line_number
+lua/ui/adjacent_controls.lua FrozenRow: row_key

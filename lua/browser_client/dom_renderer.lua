@@ -108,10 +108,10 @@ function M.new(browser, native, o)
 	local function options_of(is_unseen)
 		--: is(is_unseen, Boolean)
 		--: returns(markup.MarkupOptions)
-		return { prefix = prefix, pictures = o.pictures, documents = nil, is_stepped = function(name) return o.large(name) ~= nil end, is_drawn = function(name) return o.drawn(name) ~= nil end, is_written = function(name)
+		return { id_prefix = prefix, get_picture_resource = o.pictures, get_document_url = nil, is_picture_tiled = function(name) return o.large(name) ~= nil end, is_canvas_document = function(name) return o.drawn(name) ~= nil end, is_script_document = function(name)
 			local one = o.drawn(name)
 			return one ~= nil and one.is().role == "document"
-		end, rows = function() return 1, 0 end, is_unseen = is_unseen }
+		end, get_visible_rows = function() return 1, 0 end, is_unseen = is_unseen }
 	end
 	local options, unseen, tables = options_of(false), options_of(true), {} --: is(tables, Map(String, Shown))
 	local now, is_due, is_updating, is_by_key, timer = nil, false, false, false, nil --: is(now, Optional(things.Page)); is(timer, Optional(browsers.Timer))
@@ -203,7 +203,7 @@ function M.new(browser, native, o)
 		if not own then
 			local shown = rows.new({ browser = browser, matcher = matcher, when_idle = native.when_idle, table = node, port = port, el = el, soon = soon, shown = update_drawn, make = function(key, index, is_unseen)
 				local one = tables[id]
-				local piece = markup.row(page_now(), one and one.el or el, key, index, is_unseen and unseen or options, before)
+				local piece = markup.create_row_from_table(page_now(), one and one.el or el, key, index, is_unseen and unseen or options, before)
 				if piece.discriminator == "words" then error("a line is an element", 0) end
 				return piece
 			end })
@@ -259,7 +259,7 @@ function M.new(browser, native, o)
 	local function describe()
 		local made, why = changes.track_reads(reader, function()
 			local described = o.page()
-			local new = { page = described, pieces = markup.page(described, options) } --: is(new, Described)
+			local new = { page = described, pieces = markup.create_body_nodes(described, options) } --: is(new, Described)
 			return new
 		end)
 		--: is(made, Optional(Described))

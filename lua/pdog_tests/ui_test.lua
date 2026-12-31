@@ -375,22 +375,22 @@ function T.a_comparison_is_said()
 	local id = t:get_node("textbox", "f").path
 	local function all()
 		--: returns(String)
-		local about, out = said:about(id), {} --: is(out, List(String))
-		for i = 1, about and about.count or 0 do
-			local child = said:child(id, i)
-			local one = child and said:about(child)
-			local parent, index = said:parent(child or "")
+		local about, out = said:describe_object(id), {} --: is(out, List(String))
+		for i = 1, about and about.child_count or 0 do
+			local child = said:get_child_id(id, i)
+			local one = child and said:describe_object(child)
+			local parent, index = said:get_parent_id(child or "")
 			eq(parent, id) eq(index, i)
-			out[i] = one and one.is.role .. " " .. (one.is.name or "") or "none"
+			out[i] = one and one.control.role .. " " .. (one.control.name or "") or "none"
 		end
 		return table.concat(out, "|")
 	end
 	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|button 20 unchanged lines, lines 7 to 26|deletion Removed before line 30: line 29")
-	local fold = said:child(id, 3) or ""
-	local about = said:about(fold)
+	local fold = said:get_child_id(id, 3) or ""
+	local about = said:describe_object(fold)
 	local box = about and about.box
-	assert(box and said:at(box.x + 20, box.y + 5) == fold, "it is where it is drawn")
-	assert(said:press(fold)) t:process_pending_changes()
+	assert(box and said:find_id_at(box.x + 20, box.y + 5) == fold, "it is where it is drawn")
+	assert(said:press_object(fold)) t:process_pending_changes()
 	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|deletion Removed before line 30: line 29")
 	field:compare_with(nil, nil, nil) t:process_pending_changes()
 	eq(all(), "")

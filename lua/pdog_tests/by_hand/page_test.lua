@@ -544,21 +544,21 @@ local function said_in(ui)
 	local function go(id)
 		--: is(id, String)
 		--: returns(Boolean)
-		local about = meaning:about(id)
+		local about = meaning:describe_object(id)
 		if not about then return true end
-		local is = about.is
+		local is = about.control
 		-- Nothing else can be used then, and browsers say nothing of it.
 		if is.is_modal then for i = #out, 1, -1 do out[i] = nil end end
 		if not UNSAID[is.role] then
 			out[#out + 1] = table.concat({ is.role, is.name or "", is.value_text or "", is.checked_state or "", is.is_expanded == nil and "" or tostring(is.is_expanded), is.is_selected and "selected" or "",
-				is.is_disabled and "disabled" or "", about.focused and "focused" or "" }, "\t"):gsub("%s*\n%s*", " ")
+				is.is_disabled and "disabled" or "", about.is_focused and "focused" or "" }, "\t"):gsub("%s*\n%s*", " ")
 			for i in ipairs(is.column_names or {}) do
-				local column = meaning:about(id .. "#" .. i)
-				out[#out + 1] = column and column.is.role .. "\t" .. (column.is.name or "") or "nothing"
+				local column = meaning:describe_object(id .. "#" .. i)
+				out[#out + 1] = column and column.control.role .. "\t" .. (column.control.name or "") or "nothing"
 			end
 		end
-		for i = 1, about.count do
-			local child = meaning:child(id, i)
+		for i = 1, about.child_count do
+			local child = meaning:get_child_id(id, i)
 			if child and not go(child) then return false end
 		end
 		return not is.is_modal
@@ -652,7 +652,7 @@ local function check(kind, cases, scale)
 	local allowed = {}
 	--: is(allowed, Map(String, Number))
 	local done, why = pcall(function()
-		directory.write("base.css", pages.BASE)
+		directory.write("base.css", pages.BASE_CSS)
 		directory.write("same.css", SAME)
 		directory.write("text", tostring(16 * (scale or 1)))
 		directory.write("weights.css", WEIGHTS)
@@ -667,9 +667,9 @@ local function check(kind, cases, scale)
 					local page = case.page(kept)
 					-- Before the window, which takes the focus to what asks for it.
 					if w == case.sizes[1] then
-						directory.write(file .. ".css", pages.css(page, cat))
-						directory.write(file .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 100, pictures = cat,
-							styles = { "base.css", file .. ".css", "same.css", case.weighted and "weights.css" or nil } }))
+						directory.write(file .. ".css", pages.create_css(page, cat))
+						directory.write(file .. ".html", pages.create_html(page, { language = "en", is_right_to_left = rtl, max_table_rows = 100, get_picture_resource = cat,
+							style_sheet_urls = { "base.css", file .. ".css", "same.css", case.weighted and "weights.css" or nil } }))
 					end
 					local seen, surface, x, y, whole, ui = window(case, page, kept, w, rtl, scale or 1)
 					local also = case.also
@@ -1922,7 +1922,7 @@ local function drawn_case(kind, seed)
 				else put_paint(rule, looks.merge_rules(rule, one.says)) end
 				rule.border_color = nil
 				-- What this kind can't look like stays out.
-				if not pcall(function() return pages.css(page, cat) end) then
+				if not pcall(function() return pages.create_css(page, cat) end) then
 					put_paint(rule, before)
 					rule.conditional_styles = whens
 				end
