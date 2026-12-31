@@ -147,7 +147,11 @@ function M.create_remote_folders(options)
 			if new_server.is_login_blocked then
 				local error_message = new_server.current_state.error_message
 				local is_ended = false
-				event_loop.schedule(function() if not is_ended then call_listener.on_ended({ discriminator = "not now", error_message = error_message, after_ms = nil }) end end, event_loop.now_ms())
+				event_loop.schedule(function()
+					if is_ended then return end
+					is_ended = true
+					call_listener.on_ended({ discriminator = "not now", error_message = error_message, after_ms = nil })
+				end, event_loop.now_ms())
 				return { cancel = function()
 					if is_ended then return end
 					is_ended = true
