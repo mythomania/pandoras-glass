@@ -182,7 +182,7 @@ end
 function Lasting:can_draw_frame() return not self.lost_at and self.inner:can_draw_frame() end
 
 function Lasting:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	if not self.lost_at then self.inner:present_frame(list, changed) end
 end

@@ -1,9 +1,6 @@
--- The exact area of each pixel that outlines cover, accumulated per line
--- segment as in font-rs (Raph Levien), without oversampling.
---
---   area.coverage(memory, contours, w, h, by); area.shape, area.fill and
---   area.stride are for callers that modify the points of an outline in between
---     (text.glyph_rasterizer)
+-- Calculates which part of each pixel an outline covers. The areas are exact: they are accumulated for each line segment, as in font-rs
+-- (Raph Levien), without oversampling.
+-- calculate_outline_coverage does all of it. The other functions are its steps, for callers that change the points in between.
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 
@@ -13,72 +10,82 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 --: local Affine = harfbuzz.Affine
 --: local Floats = memories.Floats
 --: local Doubles = memories.Doubles
--- An outline: `at` has x, y and kind (as in Font:outline) of each point.
--- Each contour is `size` points of it, starting at point `from`.
---: Ring = { start_point_index = Number, size = Number }
---: Shape = { point_data = Doubles, rings = List(Ring) }
-
+-- start_point_index: From 0.
+--: ContourRange = { start_point_index = Number, contour_point_count = Number }
+-- point_data: x, y and type of each point, one after the other. The types are those of harfbuzz.Point.
+--: OutlinePoints = { point_data = Doubles, contour_ranges = List(ContourRange) }
 
 local M = {}
 
--- The points for which keep(kind) is true. Contours without any are left out.
-function M.shape(memory, contours, keep)
+-- Copies the points for whose type is_included returns true. Contours without such points are omitted.
+function M.create_outline_points(memory, contours, is_included)
 	--: is(memory, memories.Memory)
 	--: is(contours, List(Contour))
-	--: is(keep, Function({ Number }, { Boolean }))
-	--: returns(Shape)
-	local most = 0
-	for _, contour in ipairs(contours) do most = most + #contour end
-	local at, rings, count = memory.Doubles(3 * most), {}, 0
+	--: is(is_included, Function({ Number }, { Boolean }))
+	--: returns(OutlinePoints)
+	local max_point_count = 0
+	for _, contour in ipairs(contours) do max_point_count = max_point_count + #contour end
+	local point_data, contour_ranges, point_count = memory.Doubles(3 * max_point_count), {}, 0
 	for _, contour in ipairs(contours) do
-		local from = count
+		local start_point_index = point_count
 		for _, p in ipairs(contour) do
-			if keep(p[3]) then
-				at:set(3 * count, p[1])
-				at:set(3 * count + 1, p[2])
-				at:set(3 * count + 2, p[3])
-				count = count + 1
+			if is_included(p[3]) then
+				point_data:set(3 * point_count, p[1])
+				point_data:set(3 * point_count + 1, p[2])
+				point_data:set(3 * point_count + 2, p[3])
+				point_count = point_count + 1
 			end
 		end
-		local ring = { start_point_index = from, size = count - from }
-		--: is(ring, Ring)
-		if ring.size > 0 then rings[#rings + 1] = ring end
+		local contour_range = { start_point_index = start_point_index, contour_point_count = point_count - start_point_index }
+		--: is(contour_range, ContourRange)
+		if contour_range.contour_point_count > 0 then contour_ranges[#contour_ranges + 1] = contour_range end
 	end
-	return { point_data = at, rings = rings }
+	return { point_data = point_data, contour_ranges = contour_ranges }
 end
 
-function M.every() return true end
+-- For create_outline_points.
+function M.include_every_point(point_type)
+	--: is(point_type, Number)
+	--: returns(Boolean)
+	return true
+end
 
--- Accumulation buffers have w + 2 cells per row: the w pixels, and the cells
--- that a segment at the right edge (x = w) writes to, which come after
--- all pixels in the running sum. The cells of a closed outline add up to
--- 0 in each row, so nothing carries over into the next row.
-local function stride(w) return w + 2 end
-M.stride = stride
+-- Returns the number of cells for each row of an accumulation buffer. The running sum of the cells is the coverage of the pixels.
+-- The two cells after those of the pixels are written by segments at the right edge (x = width). For closed outlines the cells of each row
+-- add up to 0, so nothing carries over into the next row.
+local function get_accumulation_stride(width)
+	--: is(width, Number)
+	--: returns(Number)
+	return width + 2
+end
+M.get_accumulation_stride = get_accumulation_stride
 
--- Adds the signed area of segment (x0,y0)-(x1,y1) to acc, a buffer of h
--- rows of w pixels (font-rs's accumulation rasterizer). Parts of the
--- segment outside the buffer count as on its edge: left of it they cover
--- the whole row, right of it nothing.
-local function line(acc, w, h, x0, y0, x1, y1)
+-- Adds the signed area of the segment from (x0, y0) to (x1, y1) to acc, an accumulation buffer for height rows of width pixels.
+-- Parts of the segment outside of the buffer are moved to its nearest edge: left of it they cover the whole row, right of it nothing.
+local function accumulate_line_segment(acc, width, height, x0, y0, x1, y1)
 	--: is(acc, Floats)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(x0, Number)
 	--: is(y0, Number)
+	--: is(x1, Number)
+	--: is(y1, Number)
 	--: returns()
 	if y0 == y1 then return end
-	local dir = 1
+	local direction = 1
 	if y0 > y1 then
-		dir = -1
+		direction = -1
 		x0, y0, x1, y1 = x1, y1, x0, y0
 	end
 	local dxdy = (x1 - x0) / (y1 - y0)
 	local x = x0
 	if y0 < 0 then x = x - y0 * dxdy end
-	for y = max(0, floor(y0)), min(h, ceil(y1)) - 1 do
-		local row = y * stride(w)
+	for y = max(0, floor(y0)), min(height, ceil(y1)) - 1 do
+		local row = y * get_accumulation_stride(width)
 		local dy = min(y + 1, y1) - max(y, y0)
 		local xnext = x + dxdy * dy
-		local d = dy * dir
-		local xa, xb = min(max(min(x, xnext), 0), w), min(max(max(x, xnext), 0), w)
+		local d = dy * direction
+		local xa, xb = min(max(min(x, xnext), 0), width), min(max(max(x, xnext), 0), width)
 		local xa_floor = floor(xa)
 		local xai = xa_floor
 		local xb_ceil = ceil(xb)
@@ -109,14 +116,14 @@ local function line(acc, w, h, x0, y0, x1, y1)
 	end
 end
 
--- fine: the maximum distance between the curve and its chords is 1/7 pixel divided by the square root of this.
-local function quad(acc, w, h, x0, y0, x1, y1, x2, y2, fine)
+-- precision: The maximum distance between the curve and its chords is 1/7 pixel, divided by the square root of precision.
+local function accumulate_quadratic_curve(acc, width, height, x0, y0, x1, y1, x2, y2, precision)
 	--: is(acc, Floats)
 	--: returns()
 	local ddx, ddy = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
-	local devsq = (ddx * ddx + ddy * ddy) * fine
+	local devsq = (ddx * ddx + ddy * ddy) * precision
 	if devsq < 0.333 then
-		line(acc, w, h, x0, y0, x2, y2)
+		accumulate_line_segment(acc, width, height, x0, y0, x2, y2)
 		return
 	end
 	local n = 1 + floor(sqrt(sqrt(3 * devsq)))
@@ -126,24 +133,23 @@ local function quad(acc, w, h, x0, y0, x1, y1, x2, y2, fine)
 		local u = 1 - t
 		local nx = u * u * x0 + 2 * u * t * x1 + t * t * x2
 		local ny = u * u * y0 + 2 * u * t * y1 + t * t * y2
-		line(acc, w, h, px, py, nx, ny)
+		accumulate_line_segment(acc, width, height, px, py, nx, ny)
 		px, py = nx, ny
 	end
 end
 
-local function cubic(acc, w, h, x0, y0, x1, y1, x2, y2, x3, y3, fine)
+local function accumulate_cubic_curve(acc, width, height, x0, y0, x1, y1, x2, y2, x3, y3, precision)
 	--: is(acc, Floats)
 	--: returns()
 	local ax, ay = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
 	local bx, by = x1 - 2 * x2 + x3, y1 - 2 * y2 + y3
-	local devsq = max(ax * ax + ay * ay, bx * bx + by * by) * fine
+	local devsq = max(ax * ax + ay * ay, bx * bx + by * by) * precision
 	if devsq < 0.037 then
-		line(acc, w, h, x0, y0, x3, y3)
+		accumulate_line_segment(acc, width, height, x0, y0, x3, y3)
 		return
 	end
-	-- Uniform steps keep the chord error of a cubic within 3/4 of its
-	-- largest second difference over n squared; this n bounds it as
-	-- quad's bounds a quadratic's.
+	-- Uniform steps keep the chord error of a cubic curve within 3/4 of its largest second difference over n squared. This n limits it to
+	-- the same error as in accumulate_quadratic_curve.
 	local n = 1 + floor(sqrt(sqrt(27 * devsq)))
 	local px, py = x0, y0
 	for i = 1, n do
@@ -152,80 +158,82 @@ local function cubic(acc, w, h, x0, y0, x1, y1, x2, y2, x3, y3, fine)
 		local a, b, c, d = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
 		local nx = a * x0 + b * x1 + c * x2 + d * x3
 		local ny = a * y0 + b * y1 + c * y2 + d * y3
-		line(acc, w, h, px, py, nx, ny)
+		accumulate_line_segment(acc, width, height, px, py, nx, ny)
 		px, py = nx, ny
 	end
 end
 
--- Accumulates the area of a shape in buffer coordinates (x right, y down, in
--- pixels) into acc. fine: 1 for glyphs, of which there are many.
-local function fill(acc, w, h, shape, fine)
+-- Adds the area of an outline to acc, an accumulation buffer for height rows of width pixels. The points are in pixels, with y down.
+-- precision: As for accumulate_quadratic_curve; 1 is enough for glyphs.
+local function accumulate_outline(acc, width, height, outline_points, precision)
 	--: is(acc, Floats)
-	--: is(shape, Shape)
-	--: is(fine, Number)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(outline_points, OutlinePoints)
+	--: is(precision, Number)
 	--: returns()
-	local at = shape.point_data
-	for _, ring in ipairs(shape.rings) do
-		local o = 3 * ring.start_point_index
-		local sx, sy = at:get(o), at:get(o + 1)
+	local point_data = outline_points.point_data
+	for _, contour_range in ipairs(outline_points.contour_ranges) do
+		local o = 3 * contour_range.start_point_index
+		local sx, sy = point_data:get(o), point_data:get(o + 1)
 		local cx, cy = sx, sy
-		-- The control points since the last point on the curve: their number and
-		-- positions. After the last point, the curve returns to the first.
-		local controls, ax, ay, bx, by = 0, 0, 0, 0, 0
-		for i = 1, ring.size do
+		-- The control points since the last point on the curve. After the last point, the contour returns to its first point.
+		local control_point_count, ax, ay, bx, by = 0, 0, 0, 0, 0
+		for i = 1, contour_range.contour_point_count do
 			local x, y, kind = sx, sy, 1
-			if i < ring.size then
+			if i < contour_range.contour_point_count then
 				local p = o + 3 * i
-				x, y, kind = at:get(p), at:get(p + 1), at:get(p + 2)
+				x, y, kind = point_data:get(p), point_data:get(p + 1), point_data:get(p + 2)
 			end
 			if kind == 1 or kind == 3 then
-				if controls == 0 then
-					line(acc, w, h, cx, cy, x, y)
-				elseif controls == 1 then
-					quad(acc, w, h, cx, cy, ax, ay, x, y, fine)
+				if control_point_count == 0 then
+					accumulate_line_segment(acc, width, height, cx, cy, x, y)
+				elseif control_point_count == 1 then
+					accumulate_quadratic_curve(acc, width, height, cx, cy, ax, ay, x, y, precision)
 				else
-					cubic(acc, w, h, cx, cy, ax, ay, bx, by, x, y, fine)
+					accumulate_cubic_curve(acc, width, height, cx, cy, ax, ay, bx, by, x, y, precision)
 				end
-				cx, cy, controls = x, y, 0
-			elseif controls == 0 then
-				ax, ay, controls = x, y, 1
+				cx, cy, control_point_count = x, y, 0
+			elseif control_point_count == 0 then
+				ax, ay, control_point_count = x, y, 1
 			else
-				bx, by, controls = x, y, 2
+				bx, by, control_point_count = x, y, 2
 			end
 		end
 	end
 end
 
-M.line, M.fill = line, fill
+M.accumulate_line_segment, M.accumulate_outline = accumulate_line_segment, accumulate_outline
 
--- The coverage of an outline in a w x h buffer: w * h values from 0 to 1,
--- row by row from the top. by: from outline coordinates to the buffer's
--- (pixels, y down).
-function M.coverage(memory, contours, w, h, by)
+-- Returns width * height values from 0 to 1, row by row from the top. outline_to_buffer: Converts the coordinates of the outline to pixels,
+-- with y down.
+function M.calculate_outline_coverage(memory, contours, width, height, outline_to_buffer)
 	--: is(memory, memories.Memory)
 	--: is(contours, List(Contour))
-	--: is(by, Affine)
+	--: is(width, Number)
+	--: is(height, Number)
+	--: is(outline_to_buffer, Affine)
 	--: returns(Floats)
-	local shape = M.shape(memory, contours, M.every)
-	local at = shape.point_data
-	for o = 0, at:size() - 3, 3 do
-		local x, y = at:get(o), at:get(o + 1)
-		at:set(o, by.a * x + by.c * y + by.e)
-		at:set(o + 1, by.b * x + by.d * y + by.f)
+	local outline_points = M.create_outline_points(memory, contours, M.include_every_point)
+	local point_data = outline_points.point_data
+	for o = 0, point_data:size() - 3, 3 do
+		local x, y = point_data:get(o), point_data:get(o + 1)
+		point_data:set(o, outline_to_buffer.a * x + outline_to_buffer.c * y + outline_to_buffer.e)
+		point_data:set(o + 1, outline_to_buffer.b * x + outline_to_buffer.d * y + outline_to_buffer.f)
 	end
-	local acc = memory.Floats(stride(w) * h)
-	fill(acc, w, h, shape, 1)
-	local out = memory.Floats(w * h)
+	local acc = memory.Floats(get_accumulation_stride(width) * height)
+	accumulate_outline(acc, width, height, outline_points, 1)
+	local coverage = memory.Floats(width * height)
 	local sum = 0
-	for y = 0, h - 1 do
-		local row = y * stride(w)
-		for x = 0, w - 1 do
+	for y = 0, height - 1 do
+		local row = y * get_accumulation_stride(width)
+		for x = 0, width - 1 do
 			sum = sum + acc:get(row + x)
-			out:set(y * w + x, min(1, abs(sum)))
+			coverage:set(y * width + x, min(1, abs(sum)))
 		end
-		sum = sum + acc:get(row + w) + acc:get(row + w + 1)
+		sum = sum + acc:get(row + width) + acc:get(row + width + 1)
 	end
-	return out
+	return coverage
 end
 
 return M

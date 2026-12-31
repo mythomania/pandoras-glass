@@ -1,55 +1,45 @@
--- The position of a group in a list. It can be changed without rebuilding the
--- list, to move, zoom or turn the group.
---
---   movable.new() -> movable, initially with the identity map
---   movable:put(map, is_going_on). map: { a, b, c, d, e, f }, as for a group;
---     is_going_on: whether it's still moving. While it is, nothing in it is
---     aligned to whole pixels, since lines and letters would jitter
---   movable:back(x, y): maps a point back to the group's coordinates; nil if the
---     group is flattened to a line
---   movable.map, movable.is_going_on, movable.count (of calls of put)
---   movable.is_bending: it's moving, and its size or angle differs from the last
---     map at rest
+-- The transformation of a group in a display list. It can be changed without rebuilding the list, to move, zoom or rotate the group.
+local affines = require("draw.affine")
 local harfbuzz = require("text.harfbuzz")
-
-local abs = math.abs
 
 --: local Affine = harfbuzz.Affine
 
 local M = {}
 
-local Movable = {}
-Movable.__index = Movable
+-- affine: From the group's coordinates to those of the display list that contains it.
+-- affine_at_rest: The last transformation that was set with is_moving = false.
+-- is_moving: More changes follow immediately. Painters don't align the content to whole pixels then, because lines and glyphs would jitter.
+-- is_resizing_or_rotating: is_moving is true, and the transformation differs from affine_at_rest in more than its translation.
+-- change_count: The number of calls of set_affine.
+local MovableTransform = {}
+MovableTransform.__index = MovableTransform
 
+-- Returns the identity transformation, at rest.
 function M.new()
-	local map = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	--: is(map, Affine)
-	return setmetatable({ map = map, rest = map, is_going_on = false, is_bending = false, count = 0 }, Movable)
+	--: returns(MovableTransform)
+	local affine = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } --: is(affine, Affine)
+	return setmetatable({ affine = affine, affine_at_rest = affine, is_moving = false, is_resizing_or_rotating = false, change_count = 0 }, MovableTransform)
 end
 
-function Movable:put(map, is_going_on)
-	--: is(map, List(Number))
-	--: is(is_going_on, Boolean)
-	--: returns()
-	local a, b, c, d, e, f = map[1], map[2], map[3], map[4], map[5], map[6]
-	if not (a and b and c and d and e and f) then error("a map has six numbers", 0) end
-	local affine = { a = a, b = b, c = c, d = d, e = e, f = f }
+function MovableTransform:set_affine(affine, is_moving)
 	--: is(affine, Affine)
-	local rest = self.rest
-	self.map, self.is_going_on, self.count = affine, is_going_on, self.count + 1
-	self.is_bending = is_going_on and not (rest.a == a and rest.b == b and rest.c == c and rest.d == d)
-	if not is_going_on then self.rest = affine end
+	--: is(is_moving, Boolean)
+	--: returns()
+	local at_rest = self.affine_at_rest
+	self.affine, self.is_moving, self.change_count = affine, is_moving, self.change_count + 1
+	self.is_resizing_or_rotating = is_moving and not (at_rest.a == affine.a and at_rest.b == affine.b and at_rest.c == affine.c and at_rest.d == affine.d)
+	if not is_moving then self.affine_at_rest = affine end
 end
 
-function Movable:back(x, y)
+-- Converts a point to the group's coordinates. Returns nil if the transformation maps the group to a line or a point.
+function MovableTransform:map_to_group(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: returns(Optional(Number), Number)
-	local m = self.map
-	local det = m.a * m.d - m.b * m.c
-	if abs(det) < 1e-12 then return nil, 0 end
-	x, y = x - m.e, y - m.f
-	return (m.d * x - m.c * y) / det, (m.a * y - m.b * x) / det
+	--: returns(Number, Number)
+	--: returns(Nil, Nil)
+	local inverse = affines.invert(self.affine)
+	if not inverse then return nil, nil end
+	return inverse.a * x + inverse.c * y + inverse.e, inverse.b * x + inverse.d * y + inverse.f
 end
 
 return M

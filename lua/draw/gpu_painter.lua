@@ -22,6 +22,7 @@
 -- Recently used masks and pictures stay on the card. So does the content of
 -- movable groups, as records in their own coordinates (a Scene): while a group is
 -- moved, turned or zoomed, a frame only contains its new position.
+local affines = require("draw.affine")
 local bends = require("draw.distortion")
 local filters = require("draw.filter")
 local changes = require("object_store.change_tracking")
@@ -65,7 +66,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 -- The recorded part of a movable group, drawn at `place`. x0 to y1: the part, in the group's coordinates. what: identifies the group's contents.
 -- layers: the pictures of groups in it. nested: movables in it, with their counts when it was recorded.
 -- looked: the Changes of pictures in steps in it, with their versions. stands_in: it has temporary approximations. is_moving: whether it was last drawn while moving. epoch: Cards.epoch when it was recorded
---: Scene = { pieces = List(Piece), what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, layers = List(Number), nested = Map(movables.Movable, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, is_moving = Boolean, epoch = Number, used = Number }
+--: Scene = { pieces = List(Piece), what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, layers = List(Number), nested = Map(movables.MovableTransform, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, is_moving = Boolean, epoch = Number, used = Number }
 -- A group that has stopped moving, and is being recorded for its final position in bands of rows, from top to bottom. The scene from the movement is shown until all bands are finished.
 -- made: the finished bands, ROWS rows each
 --: Pending = { what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, top = Number, count = Number, made = Map(Number, Scene), used = Number }
@@ -151,8 +152,8 @@ function M.new(memory)
 	local pages = { mask = {}, color = {} }
 	--: is(pages, Map(String, List(Page)))
 	local scenes, words = {}, new_words(memory, WORDS)
-	--: is(scenes, Map(movables.Movable, List(Scene)))
-	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
+	--: is(scenes, Map(movables.MovableTransform, List(Scene)))
+	local pending = weak_map() --: is(pending, Map(movables.MovableTransform, Pending))
 	local counts = weak_map() --: is(counts, Map(Pixels, Number))
 	local pixels = {} --: is(pixels, List(Pixels))
 	local uploads = {} --: is(uploads, List(Number))
@@ -249,7 +250,7 @@ function Cards:upload(place, px)
 	--: is(place, Place); is(px, Pixels)
 	--: returns()
 	local size = place.w * place.h
-	self.counts[px] = rewritten.count(px)
+	self.counts[px] = rewritten.get_change_count(px)
 	self.uploads[#self.uploads + 1] = #self.before + 3
 	self.pixels[#self.pixels + 1] = px:subarray(0, size)
 	orders.code.upload(self.before, place.page.id, self.pixels_size, place.x, place.y, place.w, place.h)
@@ -264,7 +265,7 @@ function Cards:put_picture(px, w, h)
 	if known then
 		local own = self.large[known.page.id]
 		if own then own.used = self.order end
-		if self.counts[px] ~= rewritten.count(px) then self:upload(known, px) end
+		if self.counts[px] ~= rewritten.get_change_count(px) then self:upload(known, px) end
 		return known
 	end
 	local place = nil
@@ -288,7 +289,7 @@ end
 function Cards:put_planes(p, w, h)
 	--: is(p, planes.Planes); is(w, Number); is(h, Number)
 	--: returns(Image)
-	local all, count = self.converted[p.sample_data] or {}, rewritten.count(p.sample_data)
+	local all, count = self.converted[p.sample_data] or {}, rewritten.get_change_count(p.sample_data)
 	--: is(all, Map(Number, Converted))
 	local size = w * 65536 + h
 	local known = all[size]
@@ -1126,7 +1127,7 @@ function Cards:drop_scene(scene)
 end
 
 function Cards:drop_pending(movable)
-	--: is(movable, movables.Movable)
+	--: is(movable, movables.MovableTransform)
 	--: returns()
 	local one = self.pending[movable]
 	if not one then return end
@@ -1140,7 +1141,7 @@ function Cards:holds(scene)
 	--: returns(Boolean)
 	if scene.epoch ~= self.epoch then return false end
 	for nested, count in pairs(scene.nested) do
-		if nested.count ~= count then return false end
+		if nested.change_count ~= count then return false end
 	end
 	for looked, version in pairs(scene.looked) do
 		if looked.version ~= version then return false end
@@ -1153,7 +1154,7 @@ function Cards:whole_scene(one)
 	--: is(one, Pending)
 	--: returns(Optional(Scene))
 	local pieces, layers, nested, looked, stands_in = {}, {}, {}, {}, false
-	--: is(pieces, List(Piece)); is(layers, List(Number)); is(nested, Map(movables.Movable, Number)); is(looked, Map(changes.Changes, Number))
+	--: is(pieces, List(Piece)); is(layers, List(Number)); is(nested, Map(movables.MovableTransform, Number)); is(looked, Map(changes.Changes, Number))
 	for index = 1, one.count do
 		local scene = one.made[index]
 		if not scene or not self:holds(scene) then return nil end
@@ -1185,7 +1186,7 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	local pieces = scene.pieces
 	pieces[1] = new
 	local piece = pieces[1]
-	local a, b, c, d = shapes.transform_bounds(place.by, x0, y0, x1, y1)
+	local a, b, c, d = affines.transform_bounds(place.by, x0, y0, x1, y1)
 	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 	if top and bottom then b, d = max(b, top), max(min(d, bottom), max(b, top)) end
 	local words, records, items, tables, taps = self.words, self.records, self.items, self.tables, self.taps
@@ -1212,20 +1213,20 @@ end
 
 -- Whether the scene from the movement should still be shown, because the one at rest isn't finished. Requests the missing bands.
 function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
-	--: is(movable, movables.Movable); is(what, painters.What); is(old, Scene); is(rest, painters.Place)
+	--: is(movable, movables.MovableTransform); is(what, painters.What); is(old, Scene); is(rest, painters.Place)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(contents, painters.Contents)
 	--: returns(Boolean)
-	local cards, later, inverse = self.cards, self.later, shapes.inverse(rest.by)
+	local cards, later, inverse = self.cards, self.later, affines.invert(rest.by)
 	if not later or not old.is_moving or not inverse or not cards:holds(old) then return false end
 	local one = cards.pending[movable]
 	if not one or one.what ~= what then
 		cards:drop_pending(movable)
 		-- The whole visible part, not only what is redrawn now.
-		local a, b, c, d = shapes.transform_bounds(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
+		local a, b, c, d = affines.transform_bounds(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
 		a, b, c, d = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 		if a >= c or b >= d or a < old.x0 or b < old.y0 or c > old.x1 or d > old.y1 then return false end
-		local _, top, _, bottom = shapes.transform_bounds(rest.by, a, b, c, d)
+		local _, top, _, bottom = affines.transform_bounds(rest.by, a, b, c, d)
 		top, bottom = floor(top) - 1, ceil(bottom) + 1
 		local new = { what = what, place = rest, x0 = a, y0 = b, x1 = c, y1 = d, top = top, count = ceil((bottom - top) / ROWS), made = {}, used = cards.order }
 		--: is(new, Pending)
@@ -1244,7 +1245,7 @@ function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 		if not one.made[index] then
 			local top = one.top + (index - 1) * ROWS
 			local rows = { x0 = self.all_x0, y0 = top, x1 = self.all_x1, y1 = top + ROWS, run = function()
-				if cards.pending[movable] ~= asked or asked.made[index] or movable.is_going_on then return end
+				if cards.pending[movable] ~= asked or asked.made[index] or movable.is_moving then return end
 				asked.made[index] = cards:new_scene(what, asked.place, asked.x0, asked.y0, asked.x1, asked.y1, top, top + ROWS, contents)
 			end }
 			--: is(rows, scaled.DeferredRenderTask)
@@ -1255,7 +1256,7 @@ function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 end
 
 function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
-	--: is(movable, movables.Movable)
+	--: is(movable, movables.MovableTransform)
 	--: is(what, painters.What)
 	--: is(now, Affine)
 	--: is(rest, Optional(painters.Place))
@@ -1264,14 +1265,14 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	local cards, outer = self.cards, self.scene
 	if outer then
 		-- Only the outer group has a scene that is reused while it moves.
-		outer.nested[movable] = movable.count
+		outer.nested[movable] = movable.change_count
 		local place = rest or { by = now, snap = nil }
 		--: is(place, painters.Place)
 		return contents(self, place)
 	end
-	local inverse = shapes.inverse(now)
+	local inverse = affines.invert(now)
 	if not inverse or self.x0 >= self.x1 or self.y0 >= self.y1 then return end
-	local a, b, c, d = shapes.transform_bounds(inverse, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
+	local a, b, c, d = affines.transform_bounds(inverse, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
 	local s0, t0, s1, t1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 	if s0 >= s1 or t0 >= t1 then return end
 	local list, scene, where = cards.scenes[movable] or {}, nil, 0
@@ -1295,7 +1296,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	--: is(step_x, Optional(Number))
 	if old then
 		is_there = cards:holds(old)
-		if not movable.is_bending then is_there = is_there and not old.stands_in end
+		if not movable.is_resizing_or_rotating then is_there = is_there and not old.stands_in end
 		if rest then
 			step_x, step_y = whole_step(old.place, rest)
 			is_there = is_there and step_x ~= nil
@@ -1340,11 +1341,11 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 		--: is(step, Affine)
 		forth = step
 	else
-		local affine = shapes.inverse(scene.place.by)
+		local affine = affines.invert(scene.place.by)
 		if not affine then return end
-		forth, unit = shapes.multiply(now, affine), zoom_of(scene.place.by) / zoom_of(now)
+		forth, unit = affines.multiply(now, affine), zoom_of(scene.place.by) / zoom_of(now)
 	end
-	local back = shapes.inverse(forth)
+	local back = affines.invert(forth)
 	if not back then return end
 	local draws = self.draws
 	for _, piece in ipairs(scene.pieces) do

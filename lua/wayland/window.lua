@@ -1621,7 +1621,7 @@ function Window:can_draw_frame() return self.configured and self.surface:ready()
 
 function Window:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.configured then self.surface:show(list, changed) end
 end

@@ -192,7 +192,7 @@ function Scaler:plan(paint, by, where)
 	local across, down = width / paint.w, height / paint.h
 	local map = { a = by.a * across, b = by.b * down, c = by.c * across, d = by.d * down, e = (by.e - paint.x) * across, f = (by.f - paint.y) * down }
 	--: is(map, Affine)
-	local forth = affines.inverse(map)
+	local forth = affines.invert(map)
 	if not forth then return nil end
 	local scaling, stands_in = paint.scaling or scalings.linear, false
 	local other = scaling.moving

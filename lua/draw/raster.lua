@@ -513,8 +513,8 @@ end
 
 -- Compositing 1, 5.1 and 9: blends the layer's pixel c, with opacity k (0 to 1), over d.
 local function composed(d, c, k, separable, whole)
-	--: is(separable, Optional(blends.Separable))
-	--: is(whole, Optional(blends.Whole))
+	--: is(separable, Optional(blends.SeparableBlendFunction))
+	--: is(whole, Optional(blends.NonSeparableBlendFunction))
 	--: returns(Number)
 	local ac, ad = rshift(c, 24), rshift(d, 24)
 	if ac == 0 or k <= 0 then return d end
@@ -542,7 +542,7 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 	--: is(source, Optional(covers.Source))
 	--: returns()
 	local px, from, out = s.px, layer.px, s.covers
-	local separable, whole = blends.separable[mode], blends.non_separable[mode]
+	local separable, whole = blends.separable_functions_by_mode[mode], blends.non_separable_functions_by_mode[mode]
 	local normal = not separable and not whole
 	for y = y0, y1 - 1 do
 		local row = y * s.stride

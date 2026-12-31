@@ -49,7 +49,7 @@ Cover.__index = Cover
 function M.new(memory, w)
 	--: is(memory, memories.Memory)
 	--: returns(Cover)
-	return setmetatable({ memory = memory, w = w, acc = memory.Floats(area.stride(w)), other = nil }, Cover)
+	return setmetatable({ memory = memory, w = w, acc = memory.Floats(area.get_accumulation_stride(w)), other = nil }, Cover)
 end
 
 -- Reduces the radii as CSS does: all by the same factor if two on one side are longer
@@ -98,7 +98,7 @@ local function arc(acc, w, y, cx, cy, rx, ry, ya, yb, down)
 	for i = 1, n do
 		local t = from + (to - from) * i / n
 		local qx, qy = cx + rx * sin(t), i == n and yb - y or cy + ry * cos(t) - y
-		if down then area.line(acc, w, 1, px, py, qx, qy) else area.line(acc, w, 1, qx, qy, px, py) end
+		if down then area.accumulate_line_segment(acc, w, 1, px, py, qx, qy) else area.accumulate_line_segment(acc, w, 1, qx, qy, px, py) end
 		px, py = qx, qy
 	end
 end
@@ -113,7 +113,7 @@ local function side(acc, w, y, x, top, bottom, rx, ry, qx, qy, down)
 	if ry > 0 and ya < ta then arc(acc, w, y, x + rx, ta, -rx, -ry, ya, min(yb, ta), down) end
 	local sa, sb = max(ya, ta), min(yb, tb)
 	if sa < sb then
-		if down then area.line(acc, w, 1, x, sa - y, x, sb - y) else area.line(acc, w, 1, x, sb - y, x, sa - y) end
+		if down then area.accumulate_line_segment(acc, w, 1, x, sa - y, x, sb - y) else area.accumulate_line_segment(acc, w, 1, x, sb - y, x, sa - y) end
 	end
 	if qy > 0 and yb > tb then arc(acc, w, y, x + qx, tb, -qx, qy, max(ya, tb), yb, down) end
 end
@@ -295,16 +295,16 @@ function Cover:outline(contours, by, x0, y0, x1, y1)
 	--: is(by, Affine)
 	--: returns(MaskRows)
 	local w, h = max(0, x1 - x0), max(0, y1 - y0)
-	local shape = area.shape(self.memory, contours, area.every)
+	local shape = area.create_outline_points(self.memory, contours, area.include_every_point)
 	local at = shape.point_data
 	for o = 0, at:size() - 3, 3 do
 		local x, y = at:get(o), at:get(o + 1)
 		at:set(o, by.a * x + by.c * y + by.e - x0)
 		at:set(o + 1, by.b * x + by.d * y + by.f - y0)
 	end
-	local acc = self.memory.Floats(area.stride(w) * h)
-	area.fill(acc, w, h, shape, 25)
-	return setmetatable({ acc = acc, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = area.stride(w), cover_shape = within(x0, y0, x1, y1) }, MaskRows)
+	local acc = self.memory.Floats(area.get_accumulation_stride(w) * h)
+	area.accumulate_outline(acc, w, h, shape, 25)
+	return setmetatable({ acc = acc, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = area.get_accumulation_stride(w), cover_shape = within(x0, y0, x1, y1) }, MaskRows)
 end
 
 function MaskRows:row(y, out, x0, x1)

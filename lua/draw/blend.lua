@@ -1,12 +1,10 @@
--- The blend functions of W3C Compositing and Blending, on components from 0 to 1
--- that aren't premultiplied, in sRGB without linearization.
---
---   blend.separable[mode](cb, cs) -> c, per component; cb: the backdrop, cs: the
---     source; blend.whole[mode](rb, gb, bb, rs, gs, bs) -> r, g, b
+-- The blend functions of W3C Compositing and Blending. Their components are from 0 to 1, not premultiplied, in sRGB without linearization.
 local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
 
---: Separable = Function({ Number, Number }, { Number })
---: Whole = Function({ Number, Number, Number, Number, Number, Number }, { Number, Number, Number })
+-- (backdrop, source) -> result, for one component.
+--: SeparableBlendFunction = Function({ Number, Number }, { Number })
+-- (backdrop red, green, blue, source red, green, blue) -> red, green, blue.
+--: NonSeparableBlendFunction = Function({ Number, Number, Number, Number, Number, Number }, { Number, Number, Number })
 
 local M = {}
 
@@ -15,8 +13,8 @@ local function hard_light(cb, cs)
 	local s = 2 * cs - 1
 	return cb + s - cb * s
 end
---: is(hard_light, Separable)
-M.separable = {
+--: is(hard_light, SeparableBlendFunction)
+M.separable_functions_by_mode = {
 	multiply = function(cb, cs) return cb * cs end,
 	screen = function(cb, cs) return cb + cs - cb * cs end,
 	overlay = function(cb, cs) return hard_light(cs, cb) end,
@@ -41,9 +39,8 @@ M.separable = {
 	difference = function(cb, cs) return abs(cb - cs) end,
 	exclusion = function(cb, cs) return cb + cs - 2 * cb * cs end,
 }
---: is(M.separable, Map(String, Separable))
+--: is(M.separable_functions_by_mode, Map(String, SeparableBlendFunction))
 
--- Non-separable modes on unpremultiplied colors.
 local function lum(r, g, b) return 0.3 * r + 0.59 * g + 0.11 * b end
 local function clip_color(r, g, b)
 	local l = lum(r, g, b)
@@ -62,13 +59,13 @@ local function set_lum(r, g, b, l)
 end
 local function sat(r, g, b) return max(r, g, b) - min(r, g, b) end
 local function spread(v, lowest, highest, s) return v >= highest and s or (v - lowest) * s / (highest - lowest) end
--- Stretches the components so that the highest is s and the lowest is 0.
+-- Scales the components so that the highest is s and the lowest is 0.
 local function set_sat(r, g, b, s)
 	local lowest, highest = min(r, g, b), max(r, g, b)
 	if highest <= lowest then return 0, 0, 0 end
 	return spread(r, lowest, highest, s), spread(g, lowest, highest, s), spread(b, lowest, highest, s)
 end
-M.non_separable = {
+M.non_separable_functions_by_mode = {
 	hue = function(br, bg, bb, sr, sg, sb)
 		local r, g, b = set_sat(sr, sg, sb, sat(br, bg, bb))
 		return set_lum(r, g, b, lum(br, bg, bb))
@@ -81,6 +78,6 @@ M.non_separable = {
 	luminosity = function(br, bg, bb, sr, sg, sb) return set_lum(br, bg, bb, lum(sr, sg, sb)) end,
 }
 
---: is(M.non_separable, Map(String, Whole))
+--: is(M.non_separable_functions_by_mode, Map(String, NonSeparableBlendFunction))
 
 return M

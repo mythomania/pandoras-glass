@@ -59,7 +59,7 @@ Node.__index = Node
 --   guests: the parts with a ui.persistent_state of their own, by path.
 --   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
 --   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
---: Hub = { page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
+--: Hub = { page = Optional(String), guests = Map(String, elements.NestedUiContext), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.PixelBounds), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- State of views.
 --   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
@@ -171,7 +171,7 @@ end
 local function rect_of(at, scale)
 	--: is(at, Drawn)
 	--: is(scale, Number)
-	--: returns(region.Rect)
+	--: returns(region.PixelBounds)
 	-- Drawings can extend one pixel beyond their box if it isn't aligned to pixels.
 	return { floor(at.x * scale) - 2, floor(at.y * scale) - 2, ceil((at.x + at.w) * scale) + 2, ceil((at.y + at.h) * scale) + 2 }
 end
@@ -2434,11 +2434,11 @@ end
 
 -- The current content as one list, and the areas that differ from the previous one, in device pixels; nil if nothing has changed.
 function UI:frame()
-	--: returns(Optional(display.DisplayList), List(region.Rect))
+	--: returns(Optional(display.DisplayList), List(region.PixelBounds))
 	self:update()
 	place_tops(self)
 	local hub, rects, leaves = self.hub, {}, {}
-	--: is(rects, List(region.Rect))
+	--: is(rects, List(region.PixelBounds))
 	--: is(leaves, List(Leaf))
 	if not hub.stale then return nil, rects end
 	local w, h, scale = ceil(self.w * hub.scale), ceil(self.h * hub.scale), hub.scale

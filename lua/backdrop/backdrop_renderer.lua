@@ -14,7 +14,7 @@ local shapes = require("draw.shape")
 
 local abs, ceil, floor, max, min, sqrt = math.abs, math.ceil, math.floor, math.max, math.min, math.sqrt
 
---: local Rect = regions.Rect
+--: local Rect = regions.PixelBounds
 -- In logical pixels. round: of its corners
 --: BackdropArea = { x = Number, y = Number, w = Number, h = Number, corner_radius_px = Number, effects = List(kinds.Effect) }
 --: extends(BackdropArea, kinds.Rect)

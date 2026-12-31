@@ -3,7 +3,7 @@
 --   font_shown({ confirm, name_of }) -> tool. confirm: pdog.confirmation_dialog's, to show the answer. name_of(face) -> the name of its font, with the style
 local confirms = require("pdog.confirmation_dialog")
 local fonts = require("text.fonts")
-local letter_at = require("draw.glyph_hit_test")
+local glyph_hit_test = require("draw.glyph_hit_test")
 local presentations = require("pdog.presentation")
 local shows = require("ui.window")
 local utf8 = require("unicode.utf8")
@@ -39,12 +39,12 @@ return function(o)
 	return { id = "show_font", run = function(inside, at)
 		--: is(inside, shows.WindowContext); is(at, Optional(presentations.Point))
 		local list = inside.list()
-		local found = list and letter_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
+		local found = list and glyph_hit_test.find_character_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
 		if not found then return o.say("No text under the pointer.") end
-		local face, reason = found.face, found.fonts:reason(found.cp, found.face, found.language)
+		local face, reason = found.face, found.fonts:reason(found.code_point, found.face, found.language)
 		local file = o.shown(face.file) .. (face.index > 0 and "#" .. face.index + 1 or "")
 		local name = o.name_of(face)
-		local about = ("%s  U+%04X\n%s\n%s"):format(utf8.char(found.cp), found.cp, why(reason), file)
+		local about = ("%s  U+%04X\n%s\n%s"):format(utf8.char(found.code_point), found.code_point, why(reason), file)
 		o.confirm({ question = name, description = about, yes = "Copy", no = "Close", run = function() inside.copy_text("clipboard", name .. "\n" .. about) end })
 	end }
 end

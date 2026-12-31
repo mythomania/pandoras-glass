@@ -445,7 +445,7 @@ end
 
 function Popup:present_frame(list, changed)
 	--: is(list, lists.DisplayList)
-	--: is(changed, List(region.Rect))
+	--: is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.configured and not self.is_popup_closed then self.surface:show(list, changed) end
 end

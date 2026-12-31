@@ -11,7 +11,7 @@ local text_input = require("window.text_input")
 
 --: local Popup = popups.Popup
 --: local Rect = popups.Rect
---: local PixelRect = region.Rect
+--: local PixelRect = region.PixelBounds
 --: local WindowRole = window_role.WindowRole
 --: local DataSource = data_exchange.DataSource
 --: local DataOffer = data_exchange.DataOffer

@@ -838,7 +838,7 @@ function Window:can_draw_frame()
 end
 
 function Window:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	local pane = self.pane
 	if not pane then return end

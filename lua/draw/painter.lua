@@ -57,6 +57,6 @@ local paints = require("draw.gradients_and_images")
 --:     whole = Method({ As, Function({ Painter }, {}) }, {}),
 --:     bent = Method({ bends.Bend, Boolean, Function({ Painter, bends.Level }, {}) }, {}),
 --:     filtered = Method({ filters.Plan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
---:     moving = Method({ movables.Movable, What, Affine, Optional(Place), Number, Number, Number, Number, Contents }, {}) }
+--:     moving = Method({ movables.MovableTransform, What, Affine, Optional(Place), Number, Number, Number, Number, Contents }, {}) }
 
 return {}

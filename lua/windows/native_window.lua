@@ -54,7 +54,7 @@ function Pane:ready() return not self.is_pending and not self.is_closed end
 function Pane:framed() self.is_pending = false end
 
 function Pane:show(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.is_closed then return end
 	if self.is_pending then error("a frame can only be shown when ready() is true", 0) end

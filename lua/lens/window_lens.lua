@@ -35,11 +35,11 @@ local function open(inside, kind, own)
 	-- The pointer's over the lens; nil: that of the content
 	local cursor = nil --: is(cursor, Optional(String))
 	-- As it was drawn last.
-	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.Rect))
+	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.PixelBounds))
 
 	local function device(x0, y0, x1, y1)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
-		--: returns(regions.Rect)
+		--: returns(regions.PixelBounds)
 		local s = win.scale
 		return { max(0, floor(x0 * s) - 1), max(0, floor(y0 * s) - 1), min(win.w, ceil(x1 * s) + 1), min(win.h, ceil(y1 * s) + 1) }
 	end
@@ -159,9 +159,9 @@ local function open(inside, kind, own)
 			return e
 		else return e end
 	end, wrap = function(list, changed)
-		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
+		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
 		local w, h = size()
-		local s, all = win.scale, {} --: is(all, List(regions.Rect))
+		local s, all = win.scale, {} --: is(all, List(regions.PixelBounds))
 		lens:say(inside.scale_at(lens.x * s, lens.y * s))
 		for _, one in ipairs(changed) do
 			all[#all + 1] = one

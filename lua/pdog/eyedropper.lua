@@ -147,7 +147,7 @@ local function snapshot_of(inside)
 end
 
 -- What all ways to pick have in common on one surface: the point, and the keys. look(): reads what is at x, y. done(color, nil)
---: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.Rect), is_stale = Boolean }
+--: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.PixelBounds), is_stale = Boolean }
 local function overlay_of(inside, point, view_at, press, cancel, wrap)
 	--: is(inside, shows.WindowContext); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
 	--: is(wrap, Function({ display.DisplayList, Optional(View) }, { display.DisplayList }))
@@ -178,15 +178,15 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 		else return e end
 		return nil
 	end, wrap = function(list, changed)
-		--: is(list, display.DisplayList); is(changed, List(regions.Rect))
-		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.Rect)); is(view, Optional(View))
+		--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
+		local all, before, view = {}, point.drawn, nil --: is(all, List(regions.PixelBounds)); is(view, Optional(View))
 		for _, one in ipairs(changed) do all[#all + 1] = one end
 		if before then all[#all + 1] = before end
 		point.drawn, point.is_stale = nil, false
 		if point.is_here then
 			local s, new = win.scale, view_at(point.x, point.y)
 			local x, y = box_of(new)
-			local rect = { max(0, floor(x * s) - 1), max(0, floor(y * s) - 1), min(win.w, ceil((x + BOTH) * s) + 1), min(win.h, ceil((y + HIGH) * s) + 1) } --: is(rect, regions.Rect)
+			local rect = { max(0, floor(x * s) - 1), max(0, floor(y * s) - 1), min(win.w, ceil((x + BOTH) * s) + 1), min(win.h, ceil((y + HIGH) * s) + 1) } --: is(rect, regions.PixelBounds)
 			view, point.drawn, all[#all + 1] = new, rect, rect
 		end
 		return wrap(list, view), all

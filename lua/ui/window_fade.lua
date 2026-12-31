@@ -8,7 +8,7 @@ local regions = require("draw.region")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: local Rect = regions.Rect
+--: local Rect = regions.PixelBounds
 --: Hole = { x = Number, y = Number, w = Number, h = Number, fade = Number }
 
 local M = {}

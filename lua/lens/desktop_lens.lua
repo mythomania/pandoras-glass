@@ -250,7 +250,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local r = lens:covers()
 		local function around(x, y)
 			--: is(x, Number); is(y, Number)
-			--: returns(regions.Rect)
+			--: returns(regions.PixelBounds)
 			local s, win = inside.win.scale, inside.win
 			return { max(0, floor((x - r) * s) - 1), max(0, floor((y - r) * s) - 1), min(win.w, ceil((x + r) * s) + 1), min(win.h, ceil((y + r) * s) + 1) }
 		end
@@ -267,8 +267,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			return nil
 		end, is_stale = function() return hole.x ~= hole.drawn_x or hole.y ~= hole.drawn_y end,
 			wrap = function(list, changed)
-				--: is(list, display.DisplayList); is(changed, List(regions.Rect))
-				local s, all, was_x = inside.win.scale, {}, hole.drawn_x --: is(all, List(regions.Rect))
+				--: is(list, display.DisplayList); is(changed, List(regions.PixelBounds))
+				local s, all, was_x = inside.win.scale, {}, hole.drawn_x --: is(all, List(regions.PixelBounds))
 				for _, one in ipairs(changed) do all[#all + 1] = one end
 				if list ~= hole.list then
 					hole.list, shown = list, nil
@@ -283,7 +283,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 					all[#all + 1] = around(hole.x, hole.y)
 				end
 				hole.drawn_x, hole.drawn_y = hole.x, hole.y
-				local seen = {} --: is(seen, List(regions.Rect))
+				local seen = {} --: is(seen, List(regions.PixelBounds))
 				for _, one in ipairs(all) do if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then seen[#seen + 1] = one end end
 				if not hole.is_in then return list, seen end
 				local out = display.new()
@@ -377,8 +377,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 
 	local function draw(pane, win)
 		--: is(pane, Pane); is(win, windows.Window)
-		--: returns(display.DisplayList, List(regions.Rect))
-		local screen, changed = pane.screen, {} --: is(changed, List(regions.Rect))
+		--: returns(display.DisplayList, List(regions.PixelBounds))
+		local screen, changed = pane.screen, {} --: is(changed, List(regions.PixelBounds))
 		-- What is at the center says how large it is.
 		local under, stand = window_at(lens.x, lens.y)
 		lens:say(under and stand and under.scale_at((lens.x - stand.x) * under.win.scale, (lens.y - stand.y) * under.win.scale))
@@ -390,7 +390,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local function add(from_x, from_y)
 				--: is(from_x, Number); is(from_y, Number)
 				--: returns()
-				local one = { max(0, floor((from_x - x) * s)), max(0, floor((from_y - y) * s)), min(win.w, ceil((from_x - x + side) * s)), min(win.h, ceil((from_y - y + side) * s)) } --: is(one, regions.Rect)
+				local one = { max(0, floor((from_x - x) * s)), max(0, floor((from_y - y) * s)), min(win.w, ceil((from_x - x + side) * s)), min(win.h, ceil((from_y - y + side) * s)) } --: is(one, regions.PixelBounds)
 				if (one[1] or 0) < (one[3] or 0) and (one[2] or 0) < (one[4] or 0) then changed[#changed + 1] = one end
 			end
 			add(pane.at_x, pane.at_y)

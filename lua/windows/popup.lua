@@ -119,7 +119,7 @@ function Popup:is_placed()
 	return self.is_told
 end
 function Popup:present_frame(list, changed)
-	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	--: is(list, lists.DisplayList); is(changed, List(region.PixelBounds))
 	--: returns()
 	if self.is_told then self.pane:show(list, changed) end
 end

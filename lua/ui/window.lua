@@ -80,7 +80,7 @@ local M = {}
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
 -- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }), wrap = Function({ display.DisplayList, List(regions.PixelBounds) }, { display.DisplayList, List(regions.PixelBounds) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Heard = Function({ selections.DataSource }, { selections.DataSource })
 --: Uses = { next = List(Function({ windows.Window }, {})) }
@@ -564,7 +564,7 @@ local function open_one(system, o, where, heard, uses, native)
 		if holes and fainter:put(holes()) then backs_are_new = true end
 		if is_stale() and win:can_draw_frame() then
 			local list, changed = seen, {}
-			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.Rect))
+			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.PixelBounds))
 			if ui.hub.stale then
 				local new, where = ui:frame()
 				if new then list, changed = new, where end

@@ -103,7 +103,7 @@ end
 local function composite_as(dst, src, n, mode)
 	--: is(mode, String)
 	--: returns()
-	local factors, one, blend = porter_duff[mode], blending.separable[mode], blending.non_separable[(mode:gsub("^hsl_", ""))]
+	local factors, one, blend = porter_duff[mode], blending.separable_functions_by_mode[mode], blending.non_separable_functions_by_mode[(mode:gsub("^hsl_", ""))]
 	if factors then return composite(dst, src, n, factors) end
 	if one then
 		blend = function(vr, vg, vb, ur, ug, ub) return one(vr, ur), one(vg, ug), one(vb, ub) end

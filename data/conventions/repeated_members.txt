@@ -780,13 +780,11 @@ lua/downloads/folder_download.lua Options: tools visitor folder kept
 lua/downloads/folder_download.lua Piece: at file
 lua/downloads/folder_download.lua Record: address name tag total is_paused is_complete failure
 lua/downloads/transmission.lua Options: tools ask directory poll_ms
-lua/draw/area.lua Ring: size
-lua/draw/area.lua Shape: rings
 lua/draw/distortion.lua Level: by x y w h left top right bottom
 lua/draw/distortion.lua Bend: x y cell across down which levels
 lua/draw/distortion.lua Box: x0 y0 x1 y1
-lua/draw/bounding_box_index.lua Box: x0 y0 x1 y1
-lua/draw/bounding_box_index.lua Level: each boxes
+lua/draw/bounding_box_index.lua BoundingBox: x0 y0 x1 y1
+lua/draw/bounding_box_index.lua BoundingBoxLevel: boxes
 lua/draw/shape_coverage.lua Box: corners
 lua/draw/shape_coverage.lua Slice: top bottom x0 x1
 lua/draw/shape_coverage.lua Extent: x0 y0 x1 y1
@@ -803,7 +801,7 @@ lua/draw/filter.lua Edge: x0 y0 x1 y1
 lua/draw/filter.lua Picture: x y w h
 lua/draw/filter.lua Pass: to by taps edge
 lua/draw/filter.lua Plan: by first passes color left top
-lua/draw/glyph_hit_test.lua Letter: cp face fonts language
+lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
 lua/draw/list.lua Layout: size lines ink
 lua/draw/list.lua WithFontSize: size
 lua/draw/list.lua Rect: x y w h
@@ -4337,7 +4335,7 @@ lua/ui/window_styles.lua Condition: when
 lua/ui/window_styles.lua Box: names more bar size arrange
 lua/ui/window_styles.lua Now: rule boxes as clip bare least
 lua/ui/window_styles.lua Rules: rule conditions
-lua/ui/window_styles.lua Worn: rules name plate front rings full boxed felt shows draw ring over
+lua/ui/window_styles.lua Worn: rules name plate front full boxed felt shows draw ring over
 lua/ui/window_styles.lua Dress: sheet worn blends
 lua/ui/window_styles.lua Dressed: key is names children middle start one own mark least above ring full last alone behind
 lua/ui/window_styles.lua Across: thumb size

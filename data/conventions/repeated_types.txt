@@ -160,13 +160,9 @@ lua/downloads/aria2.lua: Options Known Fail
 lua/downloads/download.lua: Stage State
 lua/downloads/folder_download.lua: Options Piece Record
 lua/downloads/transmission.lua: Options
-lua/draw/area.lua: Shape
 lua/draw/distortion.lua: Level Box
-lua/draw/blend.lua: Whole
-lua/draw/bounding_box_index.lua: Box Level
 lua/draw/shape_coverage.lua: Box Extent Source
 lua/draw/filter.lua: Color Noise Filter Edge Picture Pass Plan
-lua/draw/glyph_hit_test.lua: Letter
 lua/draw/list.lua: Layout Rect Stroke Text Halo Picture Paint Shape Group At Filtered Contents As
 lua/draw/gpu_painter.lua: Page Shelf Place Large Sample Converted Piece Scene Pending Taken Kind
 lua/draw/gradients_and_images.lua: Image Linear Radial Conic Picture Film Paint Source Laid Plan Table Piece Sizes Placed
@@ -176,7 +172,6 @@ lua/draw/png.lua: Step Pass Header Samples
 lua/draw/png_file.lua: Chunk
 lua/draw/png_rows.lua: Options Rows
 lua/draw/raster.lua: Surface Image Segment
-lua/draw/region.lua: Rect
 lua/draw/resampled_image.lua: Image Whole Key Where Piece Plan Cell Grid Upright
 lua/draw/resampling.lua: Kernel Known
 lua/draw/shape.lua: Shape
@@ -730,7 +725,7 @@ lua/pages/from_document.lua: Options Open
 lua/pages/html_tokens.lua: Within Kind
 lua/pages/html_tree.lua: Mode Language Format
 lua/pages/webdriver_page.lua: Options Fail
-lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Para Line Laid Prepared Rect Placed Reach Late Part Letter Stretch
+lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Para Line Laid Prepared Rect Placed Reach Late Part Stretch
 lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open
 lua/pages/media.lua: Setting Answer
 lua/pages/unsupported_features.lua: Item Wanted Options

@@ -92,14 +92,10 @@ lua/documents/markdown.lua: M.heading M.line M.fenced_code M.formula M.quote M.l
 lua/downloads/aria2.lua: return
 lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return
-lua/draw/affine.lua: M.transform_bounds
-lua/draw/area.lua: M.every stride line fill M.coverage
-lua/draw/bounding_box_index.lua: return
 lua/draw/distortion.lua: return
 lua/draw/frame.lua: return
 lua/draw/gpu_painter.lua: Words.empty Cards.new_id Target.clip Target.close Target.end_draw Target.item Target.masked Target.around Target.fill Target.round_rect Target.stroke Target.bent Target.moving
 lua/draw/list.lua: M.new M.line M.create_rotation_scale_matrix DisplayList.clear DisplayList.fill DisplayList.round_rect DisplayList.stroke DisplayList.text DisplayList.text_line DisplayList.image DisplayList.bounds DisplayList.overwrites DisplayList.draw DisplayList.replay
-lua/draw/movable_group.lua: M.new
 lua/draw/png.lua: return
 lua/draw/png_chunk.lua: return
 lua/draw/png_file.lua: return

@@ -36,10 +36,6 @@ local M = {}
 
 local function round(v) return floor(v + 0.5) end
 
--- Affines ------------------------------------------------------------------------------
-
-M.multiply, M.inverse, M.transform_bounds = affines.multiply, affines.inverse, affines.transform_bounds
-
 function M.placement_from_origin_and_scale(ox, oy, scale)
 	--: is(ox, Number); is(oy, Number); is(scale, Number)
 	--: returns(Place)
@@ -160,7 +156,7 @@ function M.outline(on, contours, by, x0, y0, x1, y1)
 	--: is(by, Affine)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(covers.Source)
-	local a, b, c, d = M.transform_bounds(by, x0, y0, x1, y1)
+	local a, b, c, d = affines.transform_bounds(by, x0, y0, x1, y1)
 	return on.cover:outline(contours, by, max(0, floor(a)), max(on.y0, floor(b)), min(on.w, ceil(c)), min(on.y1, ceil(d)))
 end
 
@@ -219,7 +215,7 @@ local function simple(on, shape, place)
 	end
 	if sigma == 0 then return M.outline(on, { outline_of(b) }, by, b.x0, b.y0, b.x1, b.y1), nil end
 	-- Blurred and turned: draws it upright in pixels of the same size, and transforms that.
-	local back = M.inverse(by)
+	local back = affines.invert(by)
 	if not back then return nil, nil end
 	local k = sqrt(abs(by.a * by.d - by.b * by.c))
 	local reach = sigma * covers.REACH + 1 / k
@@ -232,7 +228,7 @@ local function simple(on, shape, place)
 	end
 	local soft = on.cover:soft({ x0 = reach * k, y0 = reach * k, x1 = (reach + b.x1 - b.x0) * k, y1 = (reach + b.y1 - b.y0) * k,
 		corners = corners }, sigma * k)
-	local x0, y0, x1, y1 = M.transform_bounds(by, gx, gy, b.x1 + reach, b.y1 + reach)
+	local x0, y0, x1, y1 = affines.transform_bounds(by, gx, gy, b.x1 + reach, b.y1 + reach)
 	return on.cover:bent(soft, floor(x0), floor(y0), ceil(x1), ceil(y1), { a = back.a * k, b = back.b * k, c = back.c * k, d = back.d * k,
 		e = (back.e - gx) * k, f = (back.f - gy) * k }, ceil((b.x1 - b.x0 + 2 * reach) * k), ceil((b.y1 - b.y0 + 2 * reach) * k)), nil
 end
@@ -307,7 +303,7 @@ local function put(paint, place)
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end
-	local back = M.inverse(place.by)
+	local back = affines.invert(place.by)
 	if not back then return nil, nil end
 	return paint, back
 end
