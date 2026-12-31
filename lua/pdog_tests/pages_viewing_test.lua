@@ -266,6 +266,28 @@ function CHECKS.sized_pictures(world, source, eq)
 	eq(differing(missing, as_text), 0, "like text")
 end
 
+-- Where the window limits the width of a picture, a document's picture keeps the shape that its sizes give it. A page does what its rules say, as in browsers, which only limit the width.
+function CHECKS.limited_pictures(world, source, eq)
+	local text = '<img src="b.png" width="4000" height="1000" style="max-width: 100%">'
+	local green_pixels = support.memory.UInt32s(64 * 64)
+	for i = 0, 64 * 64 - 1 do green_pixels:set(i, 0xFF00FF00) end
+	local own = shown(world, KINDS[source.discriminator](world, text), { h = 3000, load = function(_, told)
+		told({ discriminator = "done", value = "bytes" })
+		return { cancel = function() end }
+	end, picture = function(_, told)
+		told({ discriminator = "done", value = { pixels = green_pixels, width = 64, height = 64 } })
+		return { cancel = function() end }
+	end })
+	local columns, rows, surface = {}, {}, own.trial.surface
+	for i, pixel in ipairs(pixels(own)) do if pixel == 0xFF00FF00 then columns[(i - 1) % surface.width], rows[math.floor((i - 1) / surface.width)] = true, true end end
+	local width, height = 0, 0
+	for _ in pairs(columns) do width = width + 1 end
+	for _ in pairs(rows) do height = height + 1 end
+	eq(width > 100 and width < 4000, true, "limited: " .. width)
+	if source.discriminator == "page" then eq(height, 1000, "as in browsers")
+	else eq(math.abs(height - width / 4) <= 1, true, ("in shape: %d × %d"):format(width, height)) end
+end
+
 -- A web engine instead: ours until it is there, and again when it's gone.
 function CHECKS.with_an_engine(world, source, eq)
 	local opened, hearing, done, points, closed = nil, nil, nil, {}, 0
