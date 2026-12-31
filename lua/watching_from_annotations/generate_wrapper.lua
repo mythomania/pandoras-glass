@@ -473,7 +473,7 @@ function M.write(parse, name, read)
 	for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do union[#union + 1] = other.declared.short .. "_observer." .. call.type end end
 	-- Without functions, the watcher only decides which content it receives when functions of other interfaces use these types.
 	local has_calls = #union > 0
-	if #union > 1 or has_calls and union[1] ~= "Call" then put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1]) end
+	if has_calls and union[1] ~= "Call" then put("--: Call = OneOf(%s)", table.concat(union, ", ")) end
 	put("--: Watcher = { %s%s }", has_calls and "began = call_observer.CallStartedCallback(Call)" .. (#all_places > 0 and ", " or "") or "", #all_places > 0 and ("keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
 	local things = {}
 	for _, own in ipairs(order) do if is_thing(types[own]) then things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(own, has_content(own) and own or short .. "." .. own) end end
@@ -835,7 +835,11 @@ function M.write(parse, name, read)
 		local all = {}
 		for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do all[#all + 1] = { does = call.does, other = other } end end
 		for _, call in ipairs(calls) do all[#all + 1] = { does = call.does, own = call } end
-		if #all == 1 then return way(calls[1], "\t") end
+		if #all == 1 then
+			local only = all[1]
+			if only.other then return put(of_other:gsub("^\t", "", 1), only.other.declared.short, only.other.declared.short) end
+			return way(only.own, "\t")
+		end
 		for i, one in ipairs(all) do
 			if i == #all then put("\telse") else put("\t%s call.does == %q then", i == 1 and "if" or "elseif", one.does) end
 			if one.other then put(of_other, one.other.declared.short, one.other.declared.short) else way(one.own, "\t\t") end

@@ -54,13 +54,12 @@ export function first_characters(text, count) {
 }
 
 /**
- * Returns the last `count` characters (code points), or the whole text if it has fewer. For 0, it returns the whole text, unlike the Lua
- * module.
+ * Returns the last `count` characters (code points), or the whole text if it has fewer.
  * @param {string} text
  * @param {number} count
  */
 export function last_characters(text, count) {
-	return Array.from(text.slice(-2 * count)).slice(-count).join("");
+	return count === 0 ? "" : Array.from(text.slice(-2 * count)).slice(-count).join("");
 }
 
 const utf8 = new TextEncoder();
