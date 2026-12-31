@@ -204,13 +204,27 @@ function AttachedPopup:add_backdrop_areas(backdrop_areas)
 	end
 end
 
+local function create_current_popup_placement(self, placement)
+	--: is(self, AttachedPopup); is(placement, AttachedPopupPlacement)
+	--: returns(popups.PopupPlacement)
+	local trailing_space_px, available_size = self.trailing_space_px, self.window:get_available_popup_size(placement.can_span_monitors or false)
+	if available_size then trailing_space_px = max(0, min(trailing_space_px, available_size - self.width)) end
+	return create_popup_placement(placement, self.width * self.window.scale, self.height * self.window.scale, trailing_space_px * self.window.scale)
+end
+
 function AttachedPopup:set_placement(placement)
 	--: is(placement, AttachedPopupPlacement)
 	--: returns()
 	self.placement, self.placement_requested_at_ms = placement, self.options.now_ms()
-	local trailing_space_px, available_size = self.trailing_space_px, self.window:get_available_popup_size(placement.can_span_monitors or false)
-	if available_size then trailing_space_px = max(0, min(trailing_space_px, available_size - self.width)) end
-	self.popup:move(create_popup_placement(placement, self.width * self.window.scale, self.height * self.window.scale, trailing_space_px * self.window.scale))
+	self.popup:move(create_current_popup_placement(self, placement))
+end
+
+-- Returns what get_box() will return after set_placement(placement), or nil if only the desktop can tell.
+function AttachedPopup:predict_box(placement)
+	--: is(placement, AttachedPopupPlacement)
+	--: returns(Optional(popups.Rect))
+	local x, y = self.popup:predict_position(create_current_popup_placement(self, placement))
+	return x and { x = x, y = y, w = ceil(self.width * self.window.scale), h = ceil(self.height * self.window.scale) } or nil
 end
 
 -- Returns whether get_box() returns the current box, and not one from before the popup was moved.

@@ -112,7 +112,8 @@ local PLACE_MS, TELL_MS = 400, 250
 -- The delay between such events and asking for the monitors around the window (ms): short, as what comes beside the window on hover waits
 -- for the answer.
 -- CARRIED_MS: the interval while the program itself moves the window.
-local AROUND_MS, CARRIED_MS = 20, 120
+-- LOST_MS: an answer that hasn't come after this time isn't waited for any longer.
+local AROUND_MS, CARRIED_MS, LOST_MS = 20, 120, 1000
 -- Mutter ignores a move that began with a press on a popup, and nothing says so: the pointer's moves just keep coming, here for so long after the request.
 local REFUSED_MS = 300
 -- How often the position of the pointer is checked while it's passed to a window behind this one (ms).
@@ -241,9 +242,10 @@ local function setup(conn, system, opts, where)
 		-- shaped_at: when to end a zoom if there are no further steps.
 		shaped_at = nil,
 		place = place, place_at = nil, to_place = false,
-		-- around_at: when to ask for the monitors around it again. asked_around: the placer that was asked and hasn't answered yet. extent:
+		-- around_at: when to ask for the monitors around it again. asked_around: the question that isn't answered yet, asked at
+		-- asked_around_at. extent:
 		-- the window geometry that was sent last, as "w h"; nil: none was, so the compositor takes all of its surfaces for it.
-		around_at = nil, asked_around = nil, extent = nil,
+		around_at = nil, asked_around = nil, asked_around_at = 0, extent = nil,
 		-- shifting: the gaps for the next frame. committed: those of the last one. origin: those that pointer positions are relative to.
 		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.
@@ -505,11 +507,11 @@ end
 function Window:needs_surroundings()
 	--: returns(Boolean)
 	if not self.placer or self.window_role.discriminator ~= "ordinary" then return false end
-	if self:can_attach() then return true end
-	-- Hyprland 0.57.2 only reports the monitor that the window belongs to (CWindow::updateSurfaceScaleTransformDetails). Others report all
-	-- that it lies on.
+	-- Hyprland 0.57.2 places popups again neither when the window moves nor when its animation ends, and only reports the monitor that the
+	-- window belongs to (CPopup::reposition, CWindow::updateSurfaceScaleTransformDetails).
+	if self.own or self:can_attach() then return true end
 	local count = 0
-	for _ in pairs(self.own and self.outputs or self.surface.entered) do count = count + 1 end
+	for _ in pairs(self.surface.entered) do count = count + 1 end
 	return count > 1
 end
 
@@ -519,15 +521,19 @@ function Window:look_around()
 	self.around_at = nil
 	if not own or not self.is_shown then return end
 	if not self:needs_surroundings() then return self.popups:set_surroundings(nil) end
-	if self.asked_around == own then
-		self.around_at = self.system.now_ms() + AROUND_MS
+	local now = self.system.now_ms()
+	if self.asked_around and now - self.asked_around_at < LOST_MS then
+		self.around_at = self.asked_around_at + LOST_MS
 		return
 	end
-	self.asked_around = own
+	local question = {}
+	self.asked_around, self.asked_around_at = question, now
 	own.around(function(work_areas)
 		--: is(work_areas, Optional(List(placed.WindowBox)))
-		if own ~= self.placer then return end
+		if question ~= self.asked_around then return end
 		self.asked_around = nil
+		if self.around_at then self.around_at = math.min(self.around_at, self.system.now_ms() + AROUND_MS) end
+		if own ~= self.placer then return end
 		if not self.xdg_surface then return end
 		local surroundings = nil --: is(surroundings, Optional(popups.PopupSurroundings))
 		if work_areas and self:needs_surroundings() then

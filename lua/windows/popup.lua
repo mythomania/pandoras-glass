@@ -113,6 +113,14 @@ function Popup:get_position()
 end
 
 function Popup:can_draw_frame() return self.is_told and self.pane:ready() end
+function Popup:predict_position(place)
+	--: is(place, Place)
+	--: returns(Optional(Number), Number)
+	local root = self.popups.root
+	if not root then return nil, 0 end
+	local x, y = placed(self.popups, self.parent and self.parent.pane or root, self.margin, place)
+	return x - root.x, y - root.y
+end
 -- A move takes effect at once here.
 function Popup:is_placed()
 	--: returns(Boolean)

@@ -4,8 +4,10 @@
 --
 -- Controls on the same side form a row. They cover neither each other nor the row between them and the window. If the compositor has moved
 -- a control onto one of those because the screen ends there, it starts a new line, and the first control of a row moves to the other side
--- of the row in between. This is determined before a control is drawn for the first time. A control that has been drawn doesn't move to
--- another line while the pointer is in its row. Controls with an anchor_box aren't part of rows.
+-- of the row in between. This is determined before a control is drawn for the first time, and again whenever the space changes, so that a
+-- control returns when there is space for it. If only the desktop can tell where a popup will be, it's tried again when the height of the
+-- row in between changes. A control that has been drawn doesn't move to another line while the pointer is in its row. Controls with an
+-- anchor_box aren't part of rows.
 --
 -- While the pointer is in a row, and until it has been away for ROW_RELEASE_DELAY_MS, no control of this row changes its position or width,
 -- so that what the user is about to press is still there. A control that isn't listed anymore keeps its space. A control whose content
@@ -119,6 +121,36 @@ local function compute_placement(self, control, previous_box, inner_row_box, row
 		previous_lines_box = is_on_other_side and inner_row_box and unite_rects(inner_row_box, row_box) or row_box, is_on_other_side = is_on_other_side }
 	--: is(request, PopupPlacementRequest)
 	return self.options.compute_popup_placement(request)
+end
+
+-- Returns the line_start and has_no_room_below that follow from where a control with these is.
+-- line_box: the box around the previous controls in the last line of the row.
+local function choose_line(current_box, line_start, has_no_room_below, has_previous, inner_row_box, row_box, line_box)
+	--: is(current_box, popups.Rect); is(line_start, Optional(String)); is(has_no_room_below, Boolean); is(has_previous, Boolean)
+	--: is(inner_row_box, Optional(popups.Rect)); is(row_box, Optional(popups.Rect)); is(line_box, Optional(popups.Rect))
+	--: returns(Optional(String), Boolean)
+	local occupied_box = line_start and row_box or line_box
+	local overlaps_inner_row = inner_row_box ~= nil and not has_no_room_below and overlaps(current_box, inner_row_box)
+	-- The first control of a row or line moves to the other side of the rows in between. The others start a new line first.
+	if overlaps_inner_row and (line_start or not has_previous) then return line_start, true end
+	if line_start ~= "back" and (overlaps_inner_row or occupied_box and overlaps(current_box, occupied_box)) then return line_start and "back" or "after", has_no_room_below end
+	return line_start, has_no_room_below
+end
+
+-- Goes through the same choices as a control that has just been opened. Returns whether that was possible: false if only the desktop can
+-- tell where the popup will be.
+local function predict_line(self, placed_popup, control, previous_popup, previous_box, inner_row_box, row_box, line_box)
+	--: is(self, AdjacentControls); is(placed_popup, PlacedPopup); is(control, AdjacentControl); is(previous_popup, Optional(PlacedPopup))
+	--: is(previous_box, Optional(popups.Rect)); is(inner_row_box, Optional(popups.Rect)); is(row_box, Optional(popups.Rect)); is(line_box, Optional(popups.Rect))
+	--: returns(Boolean, Optional(String), Boolean)
+	local line_start, has_no_room_below = nil, previous_popup ~= nil and previous_popup.has_no_room_below --: is(line_start, Optional(String))
+	while true do
+		local predicted_box = placed_popup.popup:predict_box(compute_placement(self, control, previous_box, inner_row_box, row_box, line_start, has_no_room_below))
+		if not predicted_box then return false, nil, false end
+		local next_line_start, has_still_no_room = choose_line(predicted_box, line_start, has_no_room_below, previous_box ~= nil, inner_row_box, row_box, line_box)
+		if next_line_start == line_start and has_still_no_room == has_no_room_below then return true, line_start, has_no_room_below end
+		line_start, has_no_room_below = next_line_start, has_still_no_room
+	end
 end
 
 local function has_different_placement(placed_popup, placement)
@@ -394,8 +426,18 @@ function AdjacentControls:update()
 				end
 				inner_row_box = inner and previous_row_boxes[inner] or nil
 			end
-			if existing_popup and inner_row_box and (existing_popup.inner_row_y ~= inner_row_box.y or existing_popup.inner_row_height ~= inner_row_box.h) then existing_popup.inner_row_y, existing_popup.inner_row_height, existing_popup.has_no_room_below = inner_row_box.y, inner_row_box.h, false end
+			-- A control that was drawn stays in its line while the pointer is in the row.
+			local is_line_kept = existing_popup ~= nil and existing_popup.was_drawn and frozen ~= nil and frozen.row_key == row
+			if existing_popup and inner_row_box and (existing_popup.inner_row_y ~= inner_row_box.y or existing_popup.inner_row_height ~= inner_row_box.h) then
+				existing_popup.inner_row_y, existing_popup.inner_row_height, existing_popup.has_no_room_below = inner_row_box.y, inner_row_box.h, false
+				if not is_line_kept then existing_popup.line_start = nil end
+			end
 			local row_box, line_box = row_boxes[row], line_boxes[row]
+			local is_line_predicted = false
+			if existing_popup and not anchor_box and not is_line_kept and not is_row_moving[row] then
+				local is_known, predicted_line_start, has_no_room = predict_line(self, existing_popup, control, previous_popup, previous_box, inner_row_box, row_box, line_box)
+				if is_known then is_line_predicted, existing_popup.line_start, existing_popup.has_no_room_below = true, predicted_line_start, has_no_room end
+			end
 			local line_start, has_no_room_below = nil, false --: is(line_start, Optional(String))
 			if existing_popup then line_start, has_no_room_below = existing_popup.line_start, existing_popup.has_no_room_below end
 			-- A control that follows another one in its line is on the same side of the rows in between.
@@ -405,13 +447,8 @@ function AdjacentControls:update()
 			if existing_popup and anchor_box then existing_popup.is_position_final = true
 			elseif existing_popup and not must_move and not is_row_moving[row] and existing_popup.popup:is_placement_confirmed() then
 				local current_box = existing_popup.popup:get_box()
-				-- A control that was drawn stays in its line while the pointer is in the row.
-				if current_box and not (frozen and frozen.row_key == row and existing_popup.was_drawn) then
-					local occupied_box = line_start and row_box or line_box
-					local overlaps_inner_row = inner_row_box ~= nil and not has_no_room_below and overlaps(current_box, inner_row_box)
-					-- The first control of a row or line moves to the other side of the rows in between. The others start a new line first.
-					if overlaps_inner_row and (line_start or not previous_box) then has_no_room_below = true
-					elseif line_start ~= "back" and (overlaps_inner_row or occupied_box and overlaps(current_box, occupied_box)) then line_start = line_start and "back" or "after" end
+				if current_box and not is_line_kept and not is_line_predicted then
+					line_start, has_no_room_below = choose_line(current_box, line_start, has_no_room_below, previous_box ~= nil, inner_row_box, row_box, line_box)
 				end
 				if has_no_room_below ~= existing_popup.has_no_room_below or line_start ~= existing_popup.line_start then
 					existing_popup.has_no_room_below, existing_popup.line_start = has_no_room_below, line_start
