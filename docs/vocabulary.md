@@ -330,6 +330,23 @@ Images:
 | `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
 | `data_loss_message` | what a new image file lacks compared to the original, for the user |
 
+The user interface:
+
+| Term | Meaning |
+|---|---|
+| element, `PageElement` | the smallest part of a UI (`ui.elements`); a part of a page that is described by its meaning (`ui.page_description`) |
+| control, `ControlProperties` | what an element means to the user, and the input that it accepts |
+| node | the element tree's record of an element while it exists |
+| layout manager, layout style | measures and places the children of an element; the property of a style sheet from which one is made |
+| `item_source`, item | the entries of a list by their keys. An item is a list's, a row a table's, a mark a plane's |
+| active item, selected items | where the keyboard continues; what commands apply to |
+| embedded UI, `NestedUiContext` | a UI inside a part of another one, with its own state |
+| attached popup, adjacent control | a popup beside or above a window, possibly outside of its bounds; a control in one, next to the window |
+| key input, pointer input | a key or button with its modifiers as text, such as "ctrl+z". `binding`: the command that it runs |
+| stroke | a press that is dragged on and gives several controls the same value |
+| preferred width, minimum width | the two widths that `measure_intrinsic_widths` returns, the minimum first |
+| `_px`, `_rem` | logical pixels; multiples of the size of the user's text |
+
 In all parts:
 
 | Term | Meaning |
@@ -362,7 +379,7 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `looks`, `look`, `dress`, `styles` | `styles`, `appearance`, `style_resolver`, `css` |
 | `ways` | `viewers` |
 | `smalls` | `thumbnails` |
-| `lays` | `layouts` |
+| `lays` | `layout_styles`, and `layouts` for the folder |
 | `signs` | `icons` |
 | `visits`, `travel` | `navigation_history`, `navigation` |
 | `doing` | `file_operations`, `undoable_actions` |
@@ -376,8 +393,8 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `squares` | `treemap` |
 | `person` | `user_preferences` |
 | `meaning` | `accessibility_tree` |
-| `near`, `popped`, `beside` | `popup`, `window_menu_popup`, `side_controls` |
-| `faded`, `edged`, `shifted` | `fade_mask`, `window_border`, `display_list_offset` |
+| `near`, `popped`, `beside` | `attached_popup`, `menu_popup`, `adjacent_controls` |
+| `faded`, `edged`, `shifted` | `window_fade`, `window_border`, `offset_drawing` |
 | `weak` | `weak_map` |
 
 ## Phrases in comments, docs and texts

@@ -39,7 +39,7 @@ A style sheet refers to pictures by name, never by address, so a style sheet fro
 
 ## Large tables in pages
 
-The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.page_description`' Table), so nothing is fetched for them.
+The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in TableElement of `ui.page_description`), so nothing is fetched for them.
 
 | 30,000 files in Chromium | memory of the tab | one step of fast scrolling |
 |---|---|---|
@@ -59,7 +59,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 - In a page, a button is pressed on releasing Space, and holding Enter repeats it. A window presses once, immediately.
 - A click outside a menu also activates what's there in a page. In a window it only closes the menu.
 - Without scripts, table selection, arrow keys in menus and context menus don't work.
-- Browsers scroll to content that sticks out because it's `turned` or `scaled`.
+- Browsers scroll to content that sticks out because of `rotation_degrees` or `scale`.
 - The page's Content-Security-Policy blocks inline styles, so a plane's picture and marks only appear once the script has run.
 
 `lua/pdog_tests/by_hand/page_test.lua` shows the same descriptions in a window and in Chromium and Firefox and compares every box (within 0.35 px, text vertically within 1.5 px), pixels, and what a screen reader is told. `lua/pdog_tests/by_hand/plane_test.lua` compares planes. They take minutes and run in the development shell: `nix develop --command bin/luajit lua/pdog_tests/all.lua page plane`.

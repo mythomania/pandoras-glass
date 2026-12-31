@@ -253,7 +253,7 @@ where a file brings no lights, or go.
 - **Choosing:** the Way `model` stands before `table` and `data` in `startup/viewers.lua`'s list. It takes a file whose first bytes are `glTF` and version 2,
   or whose name ends in `.gltf` and whose JSON has `asset.version`. A `.gltf` is taken by `data` as JSON today [R]; that stays reachable as "Show
   as text" and "Show as tree".
-- **The page** is a `document` element with a `drawing` and its own `controls.Is`, as tables and trees have (`ui/grid_view.lua`) [R], because a
+- **The page** is a `document` element with a `drawing` and its own `control`, as tables and trees have (`ui/grid_view.lua`) [R], because a
   `plane` has no report of a drag. The frame is drawn with `list:image`.
 - **Frames only when something changed.** A new view asks the drawer for a frame. One order is on its way at a time, and the newest view replaces
   the one that waits. Nothing is drawn at rest, and nothing while the window is hidden. As a film does, the view keeps the last frames until the
