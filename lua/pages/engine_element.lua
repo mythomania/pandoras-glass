@@ -1,6 +1,8 @@
--- A document as a web engine draws it (pages.web_engine), as an element of our UI: what pages.document_element shows instead of our own, if whoever shows it wants that.
+-- A document as a web engine draws it (pages.web_engine), as an element of our UI: what pages.document_element shows instead of our own, if
+-- whoever shows it wants that.
 --
---   borrowed.new(viewing, options) -> Borrowed. options.engine, options.load, options.runs_scripts: pages.web_engine's. options.when: "always", or "if needed": only for a page with something that we don't do.
+--   borrowed.new(viewing, options) -> Borrowed. options.engine, options.load, options.runs_scripts: pages.web_engine's. options.when:
+--   "always", or "if needed": only for a page with something that we don't do.
 --     options.name, options.screen: pages.document_element's. options.dark(): the look
 --   borrowed:element(w) -> the element, or nil: it isn't wanted, or not there yet, and our own way is to be shown. It says `changes`
 --   borrowed:why() -> why it isn't there although it's wanted, or nil
@@ -185,7 +187,7 @@ end
 
 function Borrowed:is_shown() return self.view ~= nil and self.image ~= nil end
 
-function Borrowed:is_wanted() return self.options.when == "always" or #self.viewing:outside().items > 0 end
+function Borrowed:is_wanted() return self.options.when == "always" or #self.viewing:outside().features > 0 end
 
 -- Whoever shows it says how large.
 function Borrowed:fit(w, h, density)

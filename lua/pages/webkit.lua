@@ -1,12 +1,14 @@
--- WebKit as a pages.web_engine: the MiniBrowser of WPE WebKit as Playwright builds it, without a window, drawing without a graphics card. Only that build can be
--- steered from outside. Spoken with over its inspector's protocol, which its protocol.json describes. Tried with WebKit of playwright 1.60.
+-- WebKit as a pages.web_engine: the MiniBrowser of WPE WebKit as Playwright builds it, without a window, drawing without a graphics card.
+-- Only that build can be steered from outside. Spoken with over its inspector's protocol, which its protocol.json describes. Tried with
+-- WebKit of playwright 1.60.
 --
---   webkit(options) -> an Engine. options: tools, place, folder: where that build is, minibrowser-wpe, program: bin/MiniBrowser in it, as linux.commands opens it, png: draw.png_decoder.
+--   webkit(options) -> an Engine. options: tools, place, folder: where that build is, minibrowser-wpe, program: bin/MiniBrowser in it, as
+--   linux.commands opens it, png: draw.png_decoder.
 --     place: a folder of its own to write to. What is left in it is of no use once no page is open. arguments: more for the program
 --
--- What keeps it off the network, one behind the other: the policy that the page is sent with, each request being asked for here, and a proxy where nobody
--- listens for everything else, such as dns-prefetch and preconnect, which go past the first two. A program in a wall has no network at all, which is
--- the only one of these that doesn't rely on WebKit being right.
+-- What keeps it off the network, one behind the other: the policy that the page is sent with, each request being asked for here, and a
+-- proxy where nobody listens for everything else, such as dns-prefetch and preconnect, which go past the first two. A program in a wall has
+-- no network at all, which is the only one of these that doesn't rely on WebKit being right.
 -- Its drawing needs Mesa, also without a graphics card: on NixOS a wall has to let it read /run/opengl-driver.
 local asking = require("pages.json_pipe")
 local commands = require("commands.process_runner")
@@ -40,8 +42,8 @@ local PLACES = [==[JSON.stringify([...Element.prototype.querySelectorAll.call(do
 
 local function nothing() end --: is(nothing, asking.Told)
 
--- WebKit's text size can't be set from outside. A rule that anything in the page goes before is the same but for \`font-size: medium\` and fields.
--- It stands behind the doctype, without which the page would be laid out as one of the nineties.
+-- WebKit's text size can't be set from outside. A rule that anything in the page goes before is the same but for \`font-size: medium\` and
+-- fields. It stands behind the doctype, without which the page would be laid out as one of the nineties.
 local function with_text_size(html, px)
 	--: is(html, String)
 	--: is(px, Number)

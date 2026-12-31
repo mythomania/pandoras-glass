@@ -21,7 +21,7 @@ lua/applications/desktop_entries.lua: Start Place Options
 lua/applications/icon_files.lua: Options Names
 lua/applications/on_linux.lua: Options
 lua/backdrop/backdrop_renderer.lua: Known
-lua/backdrop/effect_interface.lua: Value Effect Rect Kind
+lua/backdrop/effect_interface.lua: Value Rect Kind
 lua/bind/bind.lua: Opened Outside
 lua/bind/lifetimes.lua: Ending Kind Cell Kept Held Waiting Made Shown Outside
 lua/bind/argument_checks.lua: Address
@@ -618,7 +618,7 @@ lua/net/fetch_url.lua: Options Request Hearing Fetched
 lua/net/service_types.lua: Text Amount Nothing Bytes Items Record All Named Type Field Names
 lua/net/xml.lua: Text Inner Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
-lua/networks/network_manager.lua: Settings Profile Active Said Found Way
+lua/networks/network_manager.lua: Settings Profile Said Found Way
 lua/notes/checkbox_tasks.lua: Take
 lua/notes/id_linked_notes.lua: Options Called
 lua/notes/day_names.lua: Clock Names Token
@@ -644,7 +644,7 @@ lua/pages/engine_element.lua: Screen Options
 lua/pages/box_tree.lua: Marker Replaced Blocks Lines Cell Row Group Column Table Box AtomPiece Piece Text Tree Options Part
 lua/pages/chromium.lua: Png Options
 lua/pages/code_highlighting.lua: Known
-lua/pages/css.lua: Word Rule Sheet StyleRule
+lua/pages/css.lua: Token Rule StyleRule
 lua/pages/web_engine.lua: Loaded Load Size Source Hearing Pressed Box Found View
 lua/pages/structured_data.lua: Said
 lua/pages/fetched_page.lua: Options
@@ -660,22 +660,20 @@ lua/pages/formulas/symbols.lua: Symbol
 lua/pages/formulas/tex.lua: Atom Wanted State Parser Command Column Table Kind
 lua/pages/from_document.lua: Options Open
 lua/pages/webdriver_page.lua: Options Fail
-lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Line Laid Prepared Rect Placed Late Part Stretch
+lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Shaped Item Line Laid Rect Placed Late Part Stretch
 lua/pages/page_layout.lua: Options Container Leaf Margin Flow Layer Waiting Open
-lua/pages/media.lua: Setting Answer
-lua/pages/unsupported_features.lua: Item Wanted Options
+lua/pages/unsupported_features.lua: Options
 lua/pages/page.lua: Link Choice Field Answer Form Feed Page Web
 lua/pages/page_painter.lua: Range Options Stretch
 lua/pages/document_element.lua: Screen Options Spot Arranged Cell Row Area
 lua/pages/layout_boxes.lua: Thing Symbol Line Rules Content Placed
-lua/pages/properties.lua: Display Edge Corner Shadow Piece Style Making Effect Said Read Copy Property Several
+lua/pages/properties.lua: Display Shadow Style Property
 lua/pages/page_content.lua: Pair Fixed Seen
-lua/pages/selectors.lua: Answer Part Step
 lua/pages/engine_control.lua: Answer Request Done Options Key Waiting
-lua/pages/styles.lua: Place Mark Pending Prepared Unknown Asked Condition Face Sheets Found Options Hit Active Match
+lua/pages/styles.lua: Condition Options
 lua/pages/tables.lua: Within Tables Spot Side Track Grid Kind Held
 lua/pages/dom_tree.lua: Element Text Node Page
-lua/pages/css_values.lua: Sum Length Color
+lua/pages/css_values.lua: Length Color
 lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point Lead Said Piece Room Found Held Laid Kept Shown
 lua/pages/webkit.lua: Png Options Node Said Placed
 lua/pdf/fonts.lua: Sample
@@ -781,9 +779,9 @@ lua/svg/text_outlines.lua: Listed
 lua/svg/scene_painter.lua: Seen Source Level
 lua/svg/paths.lua: Path Line
 lua/svg/resolved_svg.lua: Picture
-lua/svg/scene.lua: Pattern View Paint Stroke Shape Image Primitive Group Node Scene Corner Around
+lua/svg/scene.lua: Pattern View Paint Stroke Shape Image Primitive Group Node Scene Around
 lua/svg/stroke.lua: Options
-lua/svg/css_cascade.lua: Style Said Rule Sheets
+lua/svg/css_cascade.lua: Style Said Rule
 lua/svg/text_layout.lua: Glyph Shaped Box Piece Size Place Run Lists Placed Paragraph
 lua/svg/sandboxed_svg_renderer.lua: System
 lua/tables/table_edits.lua: Options Entry New Group Part Step Names
@@ -818,7 +816,7 @@ lua/text/edit.lua: Selection Edit Options
 lua/text/editor.lua: Preedit
 lua/text/folding.lua: Fold
 lua/text/fontconfig.lua: Value Rule Options TextValue NumberValue FileAccess
-lua/text/fonts.lua: Face Options Fonts FileAccess
+lua/text/fonts.lua: Options Fonts FileAccess
 lua/text/harfbuzz.lua: Color Variations
 lua/text/layout.lua: Line
 lua/text/regular_expression.lua: Span Match Group Node

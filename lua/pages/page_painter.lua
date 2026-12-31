@@ -1,7 +1,8 @@
 -- Draws a page that is laid out into a display list, as browsers draw it.
 --
 --   paint.into(list, one, x, y, options). one: a Placed. options: { picture, formula, is_checked, look, bare }
---   paint.canvas(page, styling) -> the color behind all of it, and the element that has said it, which then has none of its own; 0: none (CSS Backgrounds 3, 2.11.1)
+--   paint.canvas(page, styling) -> the color behind all of it, and the element that has said it, which then has none of its own; 0: none
+--   (CSS Backgrounds 3, 2.11.1)
 local harfbuzz = require("text.harfbuzz")
 local inline = require("pages.inline_formatting")
 local laying = require("pages.formulas.formula_layout")
@@ -20,14 +21,16 @@ local M = {}
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
 --: local Style = properties.Style
---: local Edge = properties.Edge
+--: local Edge = properties.BorderSide
 --: local Element = tree.Element
 --: local Placed = placed.Placed
 --: local List_ = lists.DisplayList
 -- from, to: bytes of a text. ink: the color of the letters there, nil: as they are.
 --: Range = { from = Number, to = Number, color = Number, ink = Optional(Number) }
--- picture: the pixels of an element's picture, nil: there are none yet. look: what lies behind parts of the text with that number, such as what is selected. bare: whose background is drawn already.
--- colors: other colors for the letters of parts of that text, which don't overlap and are in its order; nil: none. halo: around all letters.
+-- picture: the pixels of an element's picture, nil: there are none yet. look: what lies behind parts of the text with that number, such as
+-- what is selected. bare: whose background is drawn already.
+-- colors: other colors for the letters of parts of that text, which don't overlap and are in its order; nil: none. halo: around all
+-- letters.
 --: Tint = { from = Number, to = Number, color = Number }
 --: Options = { picture = Function({ Element }, { Optional(pixel_images.PixelImage) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), colors = Optional(Function({ Number }, { Optional(List(Tint)) })), halo = Optional(lists.Halo), bare = Optional(Element) }
 
@@ -50,17 +53,17 @@ local function radii(style, w, h, has_left, has_right, has_top, has_bottom)
 	--: is(style, Style); is(w, Number); is(h, Number); is(has_left, Boolean); is(has_right, Boolean); is(has_top, Boolean); is(has_bottom, Boolean)
 	--: returns(Optional(List(Number)))
 	local function corner(own, is_there)
-		--: is(own, properties.Corner); is(is_there, Boolean)
+		--: is(own, properties.CornerRadius); is(is_there, Boolean)
 		--: returns(Number, Number)
 		if not is_there then return 0, 0 end
-		local across, down = max(0, placed.resolve_length(own.across, w)), max(0, placed.resolve_length(own.down, h))
+		local across, down = max(0, placed.resolve_length(own.horizontal, w)), max(0, placed.resolve_length(own.vertical, h))
 		if across == 0 or down == 0 then return 0, 0 end
 		return across, down
 	end
-	local a, b = corner(style.corner_top_left, has_left and has_top)
-	local c, d = corner(style.corner_top_right, has_right and has_top)
-	local e, f = corner(style.corner_bottom_right, has_right and has_bottom)
-	local g, i = corner(style.corner_bottom_left, has_left and has_bottom)
+	local a, b = corner(style.border_top_left_radius, has_left and has_top)
+	local c, d = corner(style.border_top_right_radius, has_right and has_top)
+	local e, f = corner(style.border_bottom_right_radius, has_right and has_bottom)
+	local g, i = corner(style.border_bottom_left_radius, has_left and has_bottom)
 	if a + c + e + g == 0 then return nil end
 	local k = 1
 	if a + c > w then k = min(k, w / (a + c)) end
@@ -235,9 +238,9 @@ local function decoration(list, style, x, y, w, h, has_left, has_right, has_top,
 	--: is(list, List_); is(style, Style); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(has_left, Boolean); is(has_right, Boolean); is(has_top, Boolean); is(has_bottom, Boolean); is(is_bare, Boolean)
 	--: returns()
 	local corners = radii(style, w, h, has_left, has_right, has_top, has_bottom)
-	for i = #style.shadows, 1, -1 do
-		local one = style.shadows[i]
-		if one and not one.is_inside then
+	for i = #style.box_shadows, 1, -1 do
+		local one = style.box_shadows[i]
+		if one and not one.is_inset then
 			local tint = one.color or style.color
 			if alpha(tint) > 0 then
 				local s = one.spread
@@ -252,12 +255,12 @@ local function decoration(list, style, x, y, w, h, has_left, has_right, has_top,
 			end
 		end
 	end
-	if not is_bare and alpha(style.background) > 0 then
-		if corners then list:shape({ x = x, y = y, width = w, height = h, corners = corners }, style.background) else list:fill(x, y, w, h, style.background) end
+	if not is_bare and alpha(style.background_color) > 0 then
+		if corners then list:shape({ x = x, y = y, width = w, height = h, corners = corners }, style.background_color) else list:fill(x, y, w, h, style.background_color) end
 	end
-	for i = #style.shadows, 1, -1 do
-		local one = style.shadows[i]
-		if one and one.is_inside and alpha(one.color or style.color) > 0 then
+	for i = #style.box_shadows, 1, -1 do
+		local one = style.box_shadows[i]
+		if one and one.is_inset and alpha(one.color or style.color) > 0 then
 			-- Everything around the padding box is what throws it.
 			local edges = { has_top and placed.get_used_border_width(style.border_top) or 0, has_right and placed.get_used_border_width(style.border_right) or 0, has_bottom and placed.get_used_border_width(style.border_bottom) or 0, has_left and placed.get_used_border_width(style.border_left) or 0 }
 			local inner = inset(x, y, w, h, corners, edges)
@@ -313,10 +316,10 @@ local function crossings(bit, top, bottom)
 end
 
 local function text_line(list, bit, one, x, y)
-	--: is(list, List_); is(bit, inline.TextBit); is(one, properties.Decoration); is(x, Number); is(y, Number)
+	--: is(list, List_); is(bit, inline.TextBit); is(one, properties.TextDecoration); is(x, Number); is(y, Number)
 	--: returns()
-	local thick = max(1, one.thickness or one.size / 10)
-	local metrics = bit.font.metrics(one.size)
+	local thick = max(1, one.thickness or one.font_size / 10)
+	local metrics = bit.font.metrics(one.font_size)
 	local at = 0
 	if one.line == "underline" then at = one.offset and one.offset or max(1, math.ceil(thick / 2))
 	elseif one.line == "overline" then at = -metrics.ascent - (one.offset or 0) - (one.style == "double" and thick * 2 or 0)
@@ -412,7 +415,7 @@ local function text(list, content, x, y, options)
 					local one = style.text_shadows[i]
 					if one then letters(list, bit, x + bit.x + one.x, y + bit.y + one.y, one.color or style.color, nil) end
 				end
-				for _, one in ipairs(style.decorations) do if one.line ~= "line-through" then text_line(list, bit, one, x, y) end end
+				for _, one in ipairs(style.text_decorations) do if one.line ~= "line-through" then text_line(list, bit, one, x, y) end end
 				local over = nil
 				--: is(over, Optional(lists.TextColorOverride))
 				for _, own in ipairs(overs) do
@@ -424,7 +427,7 @@ local function text(list, content, x, y, options)
 					if #rects > 0 then over = { color = own.ink, recolored_rects = rects } end
 				end
 				letters(list, bit, x + bit.x, y + bit.y, style.color, over, tints and colored(bit, tints) or nil, options.halo)
-				for _, one in ipairs(style.decorations) do if one.line == "line-through" then text_line(list, bit, one, x, y) end end
+				for _, one in ipairs(style.text_decorations) do if one.line == "line-through" then text_line(list, bit, one, x, y) end end
 			end
 		end
 		for _, bit in ipairs(line.atoms) do
@@ -437,7 +440,7 @@ end
 local function symbol(list, name, style, x, y, options)
 	--: is(list, List_); is(name, String); is(style, Style); is(x, Number); is(y, Number); is(options, Options); is(options.look, Function({ Number }, { List(Range) }))
 	--: returns()
-	local size = properties.shown_size(style)
+	local size = properties.get_used_font_size(style)
 	-- Chromium's.
 	local ascent = floor(size * 0.93 + 0.5)
 	local two = floor(ascent * 2 / 3)
@@ -533,8 +536,8 @@ local function lit(style)
 	--: returns(Style)
 	local known = lines_made[style]
 	if known then return known end
-	local own = properties.inherited(style)
-	for _, name in ipairs(properties.names()) do properties.copy(name, own, style) end
+	local own = properties.create_inherited_style(style)
+	for _, name in ipairs(properties.list_property_names()) do properties.copy_value(name, own, style) end
 	local function edge(side)
 		--: is(side, Edge)
 		--: returns(Edge)
@@ -575,11 +578,11 @@ function M.canvas(page, styling)
 	--: is(page, tree.Page); is(styling, styles.Styling)
 	--: returns(Number, Optional(Element))
 	local root = page.root
-	local own = styling.of(root).style
-	if alpha(own.background) > 0 then return own.background, root end
+	local own = styling.get_computed_style(root).style
+	if alpha(own.background_color) > 0 then return own.background_color, root end
 	for _, node in ipairs(root.child_nodes) do
 		if node.discriminator == "element" and node.name == "body" then
-			local color = styling.of(node).style.background
+			local color = styling.get_computed_style(node).style.background_color
 			if alpha(color) > 0 then return color, node end
 			return 0, nil
 		else end

@@ -1,10 +1,11 @@
--- Web pages in a real browser, by WebDriver (https://www.w3.org/TR/webdriver2/), so scripts run and there is what they make. For browsers that have a driver, such as
--- Chromium and Firefox. The browser is one for this alone, without what the user has in theirs.
+-- Web pages in a real browser, by WebDriver (https://www.w3.org/TR/webdriver2/), so scripts run and there is what they make. For browsers
+-- that have a driver, such as Chromium and Firefox. The browser is one for this alone, without what the user has in theirs.
 --
 --   in_browser({ tools, connection, read, capabilities, settle_ms }) -> a page.Web, and close(told), which ends the browser
 --     connection: services.webdriver's. read: pages.html's reader. capabilities: Json: what kind of browser, and how it starts
 --     settle_ms: how long the page has to stay the same until it's read; a page that never does is read after ten times that
--- It has one window. A form is sent on its page: if another one is there by now, that is opened again before, and what was typed there is lost.
+-- It has one window. A form is sent on its page: if another one is there by now, that is opened again before, and what was typed there is
+-- lost.
 local addresses = require("net.urls")
 local json = require("web.json")
 local outcomes = require("services.results_from_responses")
@@ -22,7 +23,8 @@ local xml = require("net.xml")
 --: Fail = Function({ results.ErrorResult }, {})
 --: extends(results.ResultCallback(T), Fail)
 
--- Fills in as a user does, so that scripts of the page hear of it, and presses the button. arguments: number of the form, { { name, value } }.
+-- Fills in as a user does, so that scripts of the page hear of it, and presses the button. arguments: number of the form, { { name, value }
+-- }.
 local SEND = [[
 const [at, answers] = arguments, form = document.querySelectorAll("form")[at - 1]
 if (!form) return "the form no longer exists"

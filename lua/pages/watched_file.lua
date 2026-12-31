@@ -1,11 +1,13 @@
--- A file shown by a pages.document_view: read, and read again whenever it changes. The reader stays where they were, as viewing:show does that.
+-- A file shown by a pages.document_view: read, and read again whenever it changes. The reader stays where they were, as viewing:show does
+-- that.
 --
---   following.new(options) -> Following. options: folder, name: which file. read(content, told): what to show of it: following.html() or following.document(reader, format).
+--   following.new(options) -> Following. options: folder, name: which file. read(content, told): what to show of it: following.html() or
+--   following.document(reader, format).
 --     most_bytes: a larger one isn't read, as somebody could send one that takes all memory: a page takes about a hundred times its size
---   following.changes: "" when one of these can be another. following:trouble() -> why it isn't shown, or isn't the newest, or nil. following:losses() -> what of the file the reader left out
---   following:close()
---   following.beside(tools, folder, most_bytes) -> a pages.document_view Load: only what lies in the same folder as the document, or in those in it. Neither "../" nor "/" lead anywhere, and links aren't followed.
---     Nothing comes from the network
+--   following.changes: "" when one of these can be another. following:trouble() -> why it isn't shown, or isn't the newest, or nil.
+--   following:losses() -> what of the file the reader left out following:close()
+--   following.beside(tools, folder, most_bytes) -> a pages.document_view Load: only what lies in the same folder as the document, or in
+--     those in it. Neither "../" nor "/" lead anywhere, and links aren't followed. Nothing comes from the network
 local changes = require("object_store.change_tracking")
 local documents = require("documents.document")
 local files = require("files.file")
@@ -157,14 +159,14 @@ function M.create_folder_loader(tools, folder, most_bytes)
 	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(most_bytes, Number)
 	--: returns(viewings.Load)
 	return function(wanted, told)
-		--: is(wanted, outside.Wanted); is(told, results.ResultCallback(results.Content(String)))
+		--: is(wanted, outside.RequestedResource); is(told, results.ResultCallback(results.Content(String)))
 		local function never(why)
 			--: is(why, String)
 			--: returns(results.Operation)
 			return results.deliver_later(tools, told, results.failed(why))
 		end
-		local address = wanted.address:gsub("[?#].*$", "")
-		if address:find("^[%w+.-]+:") or address:find("^[/\\]") then return never(wanted.address .. " isn't in the document's folder") end
+		local address = wanted.url:gsub("[?#].*$", "")
+		if address:find("^[%w+.-]+:") or address:find("^[/\\]") then return never(wanted.url .. " isn't in the document's folder") end
 		address = address:gsub("%%(%x%x)", function(digits)
 			--: is(digits, String)
 			return string.char(tonumber(digits, 16) or 0)
@@ -173,7 +175,7 @@ function M.create_folder_loader(tools, folder, most_bytes)
 		--: is(names, List(String))
 		for name in address:gmatch("[^/]+") do
 			if name ~= "." then
-				if folders.find_name_error(name) or name:find("\\", 1, true) then return never(wanted.address .. " isn't in the document's folder") end
+				if folders.find_name_error(name) or name:find("\\", 1, true) then return never(wanted.url .. " isn't in the document's folder") end
 				names[#names + 1] = name
 			end
 		end
@@ -187,7 +189,7 @@ function M.create_folder_loader(tools, folder, most_bytes)
 				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
 				if entry.discriminator == "folder" and i < #names then return go(entry, i + 1) end
-				if entry.discriminator ~= "file" or i < #names then return told(results.failed(wanted.address .. " isn't a file")) end
+				if entry.discriminator ~= "file" or i < #names then return told(results.failed(wanted.url .. " isn't a file")) end
 				steps.set_current_operation(read_at_most(entry.file, most_bytes, told))
 			end))
 		end

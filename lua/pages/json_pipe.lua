@@ -1,13 +1,14 @@
--- A web engine in a process of its own that is asked in JSON, as Chromium's DevTools protocol and WebKit's inspector do it: it reads its descriptor 3 and
--- writes to 4, and each message ends with a zero byte.
+-- A web engine in a process of its own that is asked in JSON, as Chromium's DevTools protocol and WebKit's inspector do it: it reads its
+-- descriptor 3 and writes to 4, and each message ends with a zero byte.
 --
---   asking.start(options, arguments, hearing) -> an Asked, or nil and why. options: Options: program: as linux.commands opens it. place: a folder for what the
---     engine keeps, which it may write to. Each engine needs one of its own, and it's never a person's profile. environment: more than the program gets
+--   asking.start(options, arguments, hearing) -> an Asked, or nil and why. options: Options: program: as linux.commands opens it. place: a
+--     folder for what the engine keeps, which it may write to. Each engine needs one of its own, and it's never a person's profile.
+--     environment: more than the program gets
 --     anyway. hearing: heard(message): what it says by itself. ended(why): it's gone, also after stop()
---   ask(method, params, more, told): told(answer), or told(nil, why). Never told once the engine is gone. more: fields that stand beside `params`
---   stop()
---   asking.object(fields), asking.list(items) -> a json.Json. asking.at(value, ...) -> what is there below these names, or nil. asking.text(value, ...),
---     asking.number(value, ...), asking.items(value, ...): the same, nil if it's something else
+--   ask(method, params, more, told): told(answer), or told(nil, why). Never told once the engine is gone. more: fields that stand beside
+--   `params` stop()
+--   asking.object(fields), asking.list(items) -> a json.Json. asking.at(value, ...) -> what is there below these names, or nil.
+--     asking.text(value, ...), asking.number(value, ...), asking.items(value, ...): the same, nil if it's something else
 local commands = require("commands.process_runner")
 local json = require("web.json")
 local places = require("commands.path_capabilities")

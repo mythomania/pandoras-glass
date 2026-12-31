@@ -1,13 +1,13 @@
--- Chromium as a pages.web_engine, without a window, drawing without a graphics card: spoken with over its DevTools protocol, https://chromedevtools.github.io/devtools-protocol/
--- Tried with 158.
+-- Chromium as a pages.web_engine, without a window, drawing without a graphics card: spoken with over its DevTools protocol,
+-- https://chromedevtools.github.io/devtools-protocol/ Tried with 158.
 --
---   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png_decoder. place: a folder of its own to
---     write to. What is left in it is of no use once no page is open. arguments: more for the program, such as "--no-sandbox" where a wall (linux.commands)
---     around it doesn't let it make its own
+--   chromium(options) -> an Engine. options: tools, place, program: Chromium, as linux.commands opens it, png: draw.png_decoder. place: a
+--     folder of its own to write to. What is left in it is of no use once no page is open. arguments: more for the program, such as
+--     "--no-sandbox" where a wall (linux.commands) around it doesn't let it make its own
 --
--- What keeps it off the network, one behind the other: the policy that the page is sent with, each request being asked for here, no name being
--- found, and a proxy where nobody listens for everything else. dns-prefetch, preconnect and what Chromium does for itself go past the first two. A program
--- in a wall has no network at all, which is the only one of these that doesn't rely on Chromium being right.
+-- What keeps it off the network, one behind the other: the policy that the page is sent with, each request being asked for here, no name
+-- being found, and a proxy where nobody listens for everything else. dns-prefetch, preconnect and what Chromium does for itself go past the
+-- first two. A program in a wall has no network at all, which is the only one of these that doesn't rely on Chromium being right.
 local asking = require("pages.json_pipe")
 local commands = require("commands.process_runner")
 local engine = require("pages.web_engine")
@@ -141,7 +141,8 @@ return function(options)
 			--: returns()
 			local method, params = text(message, "method"), asking.find_nested_value(message, "params")
 			if method == "Page.screencastFrame" then
-				-- These come in logical pixels, however fine the screen is. Taking a picture can bring another one of these, which is the same then.
+				-- These come in logical pixels, however fine the screen is. Taking a picture can bring another one of these, which is the
+				-- same then.
 				local data = text(params, "data")
 				if data ~= last_cast then
 					last_cast = data

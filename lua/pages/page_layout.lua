@@ -1,10 +1,10 @@
--- Lays a page out (CSS 2.2, 8 to 10): which boxes are where. A page is a row of leaves, one below the other, such as a paragraph or a table: what is around them only adds room and what is drawn
--- behind. So a long one can be laid out piece by piece.
+-- Lays a page out (CSS 2.2, 8 to 10): which boxes are where. A page is a row of leaves, one below the other, such as a paragraph or a
+-- table: what is around them only adds room and what is drawn behind. So a long one can be laid out piece by piece.
 --
 --   laid.new(boxed, options) -> Layer. boxed: pages.box_tree' tree
 --   layer.flow(width, height) -> Flow: of the whole page. height: of what it's seen through
---   leaf.lay() -> Placed: x from the left edge of the page, y from the top of the leaf. laid.behind(flow, number, h) -> what is drawn behind that leaf, the same way; h: how high it is
---   layer.whole(flow) -> Placed: all of it at once
+--   leaf.lay() -> Placed: x from the left edge of the page, y from the top of the leaf. laid.behind(flow, number, h) -> what is drawn
+--   behind that leaf, the same way; h: how high it is layer.whole(flow) -> Placed: all of it at once
 --   layer.text(number) -> what a text of the page says, as inline.Prepared has it
 local boxes = require("pages.box_tree")
 local fonts = require("pages.fonts")
@@ -27,12 +27,16 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Two = { Number, Number }
 -- picture: how wide and high the picture of an element is by itself, in CSS pixels; nil: there is none, or not yet.
 --: Options = { fonts = fonts.Fonts, is_old = Boolean, is_quirky = Boolean, picture = Function({ Element }, { Optional(Two) }), formula = Function({ Element, Style }, { laying.Laid }) }
--- A box around leaves. before: from its top to that of the first leaf in it. after: from the bottom of the last one to its own. first, last: of its leaves.
+-- A box around leaves. before: from its top to that of the first leaf in it. after: from the bottom of the last one to its own. first,
+-- last: of its leaves.
 --: Container = { style = Style, element = Optional(Element), is_own = Boolean, x = Number, w = Number, before = Number, after = Number, first = Number, last = Number }
--- above: how much room is above it. around: the containers it is in, the outer ones first. from, to: the first and last text in it; from is higher if it has none.
+-- above: how much room is above it. around: the containers it is in, the outer ones first. from, to: the first and last text in it; from is
+-- higher if it has none.
 --: Leaf = { above = Number, x = Number, w = Number, around = List(Container), lay = Function({}, { Placed }), from = Number, to = Number, element = Optional(Element) }
--- below: the room below the last leaf. lead: the margin above that belongs to what is around it, unless this holds its margins in; trail: the one below.
--- usual: the largest that is only the usual one of its element. is_edge: at the edge of an old page or of a cell in one, where those don't count.
+-- below: the room below the last leaf. lead: the margin above that belongs to what is around it, unless this holds its margins in; trail:
+-- the one below.
+-- usual: the largest that is only the usual one of its element. is_edge: at the edge of an old page or of a cell in one, where those don't
+-- count.
 --: Margin = { more = Number, less = Number, usual = Number, is_edge = Boolean }
 --: Flow = { leaves = List(Leaf), containers = List(Container), waiting = List(Waiting), below = Number, lead = Margin, trail = Margin }
 --: Layer = { flow = Function({ Number, Number }, { Flow }), whole = Function({ Flow, Number }, { Placed }), text = Function({ Number }, { inline.Prepared }) }
@@ -85,7 +89,7 @@ end
 local function label_box(box, what)
 	--: is(box, Box); is(what, boxes.Replaced)
 	--: returns(Box)
-	local style = properties.inherited(box.style)
+	local style = properties.create_inherited_style(box.style)
 	style.display = "block"
 	local lines = { discriminator = "lines", pieces = { { discriminator = "text", text = what.label, style = style, element = box.element, is_opaque = false } }, number = 0 }
 	--: is(lines, boxes.Lines)
@@ -103,11 +107,11 @@ end
 local function held(box, w)
 	--: is(box, Box); is(w, Number)
 	--: returns(Box)
-	local own = properties.inherited(box.style)
-	for _, name in ipairs(properties.names()) do properties.copy(name, own, box.style) end
-	local none = { px = 0, percent = 0 }
+	local own = properties.create_inherited_style(box.style)
+	for _, name in ipairs(properties.list_property_names()) do properties.copy_value(name, own, box.style) end
+	local none = { px = 0, percentage = 0 }
 	--: is(none, values.Length)
-	own.display, own.width, own.has_border_box, own.least_w, own.most_w, own.opacity, own.decorations = "inline-block", { px = w, percent = 0 }, true, none, nil, box.style.opacity, box.style.decorations
+	own.display, own.width, own.has_border_box, own.min_width, own.max_width, own.opacity, own.text_decorations = "inline-block", { px = w, percentage = 0 }, true, none, nil, box.style.opacity, box.style.text_decorations
 	own.margin_left, own.margin_right, own.margin_top, own.margin_bottom = none, none, none, none
 	return { style = own, element = box.element, is_own = true, what = box.what, marker = nil }
 end
@@ -156,8 +160,8 @@ function M.new(boxed, options)
 		local natural, own, marker = nil, what.element.attributes, box.marker
 		--: is(natural, Optional(Two))
 		if marker then
-			local font = options.fonts.of(style.families, style.weight, style.is_italic)
-			local size = properties.shown_size(style)
+			local font = options.fonts.of(style.font_families, style.font_weight, style.is_italic)
+			local size = properties.get_used_font_size(style)
 			local metrics = font.metrics(size)
 			local is_arrow = marker.symbol == "open" or marker.symbol == "closed"
 			local w = is_arrow and size * 0.66 + size * 0.4 or floor((floor(metrics.ascent * 2 / 3) + 1) / 2) + 1 + floor(size)
@@ -172,11 +176,11 @@ function M.new(boxed, options)
 			local w, h = tonumber((own.width or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or ""), tonumber((own.height or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or "")
 			natural = { w or 300, h or what.element.name == "audio" and 54 or 150 }
 		end
-		local width, height, least_width = style.width, style.height, style.least_w
-		if height and height.percent ~= 0 then height = nil end
+		local width, height, least_width = style.width, style.height, style.min_width
+		if height and height.percentage ~= 0 then height = nil end
 		if avail == huge then
-			if width and width.percent ~= 0 then width = nil end
-			if least_width.percent ~= 0 then least_width = properties.ZERO end
+			if width and width.percentage ~= 0 then width = nil end
+			if least_width.percentage ~= 0 then least_width = properties.ZERO end
 		end
 		local w = width and outer(style, width, avail, across) - across or nil
 		local h = height and outer(style, height, 0, down) - down or nil
@@ -193,9 +197,9 @@ function M.new(boxed, options)
 		local has_w, has_h = w ~= nil, h ~= nil
 		if not w then w = h and ratio and h * ratio or natural_w end
 		if not h then h = has_w and ratio and w / ratio or natural_h end
-		local least_w, least_h = outer(style, least_width, avail, across) - across, outer(style, style.least_h, 0, down) - down
-		local most_w = style.most_w and outer(style, style.most_w, avail, across) - across or huge
-		local most_h = style.most_h and style.most_h.percent == 0 and outer(style, style.most_h, 0, down) - down or huge
+		local least_w, least_h = outer(style, least_width, avail, across) - across, outer(style, style.min_height, 0, down) - down
+		local most_w = style.max_width and outer(style, style.max_width, avail, across) - across or huge
+		local most_h = style.max_height and style.max_height.percentage == 0 and outer(style, style.max_height, 0, down) - down or huge
 		if ratio and not has_w and not has_h then
 			-- CSS 2.2, 10.4: what is too big or too small keeps its shape.
 			local k = 1
@@ -269,26 +273,26 @@ function M.new(boxed, options)
 		local margins = placed.resolve_length(style.margin_left, 0) + placed.resolve_length(style.margin_right, 0)
 		local is_thing, is_table = what.discriminator == "replaced", what.discriminator == "table"
 		if is_thing then
-			if style.width and style.width.percent ~= 0 or style.most_w and style.most_w.percent ~= 0 then least = 0 end
+			if style.width and style.width.percentage ~= 0 or style.max_width and style.max_width.percentage ~= 0 then least = 0 end
 		elseif not is_table then
 			local edges = placed.edges(style, 0)
 			local more = edges.left + edges.right
 			least, most = least + more, most + more
 			local width = style.width
-			if width and width.percent == 0 then
+			if width and width.percentage == 0 then
 				least = outer(style, width, 0, more)
 				most = least
 			end
 		end
 		if not is_thing then
 			local more = placed.edges(style, 0)
-			local highest = style.most_w
-			if highest and highest.percent == 0 then
+			local highest = style.max_width
+			if highest and highest.percentage == 0 then
 				local own = outer(style, highest, 0, more.left + more.right)
 				least, most = min(least, own), min(most, own)
 			end
-			if style.least_w.percent == 0 and style.least_w.px > 0 then
-				local own = outer(style, style.least_w, 0, more.left + more.right)
+			if style.min_width.percentage == 0 and style.min_width.px > 0 then
+				local own = outer(style, style.min_width, 0, more.left + more.right)
 				least, most = max(least, own), max(most, own)
 			end
 		end
@@ -301,9 +305,9 @@ function M.new(boxed, options)
 	local function line_of(style)
 		--: is(style, Style)
 		--: returns(Number, Number)
-		local size = properties.shown_size(style)
-		local metrics = options.fonts.of(style.families, style.weight, style.is_italic).metrics(size)
-		local tallest = style.line_px or style.line_factor and style.line_factor * size or metrics.ascent + metrics.descent + floor(metrics.gap + 0.5)
+		local size = properties.get_used_font_size(style)
+		local metrics = options.fonts.of(style.font_families, style.font_weight, style.is_italic).metrics(size)
+		local tallest = style.line_height_px or style.line_height_factor and style.line_height_factor * size or metrics.ascent + metrics.descent + floor(metrics.gap + 0.5)
 		return tallest, metrics.ascent + floor((tallest - metrics.ascent - metrics.descent) / 2)
 	end
 
@@ -325,7 +329,7 @@ function M.new(boxed, options)
 				own.content, own.style, own.is_visible = content, nil, style.is_visible
 				into.children[#into.children + 1] = own
 			else
-				local font, size = options.fonts.of(style.families, style.weight, style.is_italic), properties.shown_size(style)
+				local font, size = options.fonts.of(style.font_families, style.font_weight, style.is_italic), properties.get_used_font_size(style)
 				local ascent = font.metrics(size).ascent
 				local is_arrow = marker.symbol == "open" or marker.symbol == "closed"
 				local back = is_arrow and size * 0.66 + 8 or floor(ascent * 2 / 3) + 8
@@ -333,7 +337,7 @@ function M.new(boxed, options)
 				local content = { discriminator = "symbol", name = marker.symbol }
 				--: is(content, placed.Symbol)
 				own.content, own.is_visible = content, style.is_visible
-				local bare = properties.inherited(style)
+				local bare = properties.create_inherited_style(style)
 				own.style = bare
 				into.children[#into.children + 1] = own
 			end
@@ -392,7 +396,8 @@ function M.new(boxed, options)
 		return name == "body" and name or (name == "td" or name == "th") and "cell" or ""
 	end
 
-	-- Lays out what is in a box, as a row of leaves in a width; only what comes one after another, not what is in the leaves. tall: how high the box is, if that is known. markers: that stand beside its first line.
+	-- Lays out what is in a box, as a row of leaves in a width; only what comes one after another, not what is in the leaves. tall: how
+	-- high the box is, if that is known. markers: that stand beside its first line.
 	-- edge: what this is the inside of, if usual margins don't count at its edge: "body", "cell", or ""
 	local function flow_of(all, width, tall, around, markers, edge)
 		--: is(edge, String); is(all, List(Box)); is(width, Number); is(tall, Optional(Number)); is(around, Style); is(markers, List(Waiting))
@@ -482,16 +487,16 @@ function M.new(boxed, options)
 			local room = wide - (left or 0) - (right or 0)
 			-- How wide it is.
 			local w, h = room, 0
-			local is_simple = left ~= nil and right ~= nil and not outside.is_centered_inside and not outside.is_rtl
+			local is_simple = left ~= nil and right ~= nil and not outside.aligns_descendant_blocks and not outside.is_rtl
 			if what.discriminator == "table" then
 				-- Where it is may not depend on that, and it means to look at all that is in it.
 				if not is_simple then w = table_layer().width(box, room) end
 			elseif what.discriminator == "replaced" then w, h = size_of(box, what, wide)
 			else
 				w = style.width and outer(style, style.width, wide, across) or max(across, room)
-				local highest = style.most_w
+				local highest = style.max_width
 				if highest then w = min(w, outer(style, highest, wide, across)) end
-				w = max(w, outer(style, style.least_w, wide, across))
+				w = max(w, outer(style, style.min_width, wide, across))
 			end
 			-- Where it is.
 			local free = wide - w - (left or 0) - (right or 0)
@@ -499,8 +504,8 @@ function M.new(boxed, options)
 			if not left and not right then at = x + max(0, free / 2)
 			elseif not left then at = x + max(0, free)
 			elseif right and free ~= 0 then
-				if outside.is_centered_inside then
-					if outside.align == "center" then at = at + max(0, free / 2) elseif outside.align == "right" then at = at + max(0, free) end
+				if outside.aligns_descendant_blocks then
+					if outside.text_align == "center" then at = at + max(0, free / 2) elseif outside.text_align == "right" then at = at + max(0, free) end
 				elseif outside.is_rtl then at = at + free end
 			elseif not right and outside.is_rtl and free < 0 then at = at + free end
 			-- MathML Core, 2.1.2: one that stands alone is in the middle.
@@ -508,7 +513,7 @@ function M.new(boxed, options)
 			if what.discriminator == "replaced" then is_formula = what.kind == "formula" else end
 			if is_formula and is_simple then at = at + max(0, free / 2) end
 
-			join(margin, placed.resolve_length(style.margin_top, wide), style.has_usual_top)
+			join(margin, placed.resolve_length(style.margin_top, wide), style.has_quirky_margin_top)
 			local marker = box.marker
 			if marker then
 				local one = { marker = marker, edge = style.is_rtl and at + w or at, is_rtl = style.is_rtl, depth = #open + 1 }
@@ -517,8 +522,8 @@ function M.new(boxed, options)
 			end
 
 			local height = style.height
-			if height and height.percent ~= 0 and not high then height = nil end
-			local is_whole = what.discriminator == "table" or what.discriminator == "replaced" or height ~= nil or style.least_h.px > 0 or style.least_h.percent > 0 and high ~= nil or style.most_h ~= nil or style.opacity < 1 or holds(style)
+			if height and height.percentage ~= 0 and not high then height = nil end
+			local is_whole = what.discriminator == "table" or what.discriminator == "replaced" or height ~= nil or style.min_height.px > 0 or style.min_height.percentage > 0 and high ~= nil or style.max_height ~= nil or style.opacity < 1 or holds(style)
 			if is_whole then
 				local from, to = numbers(box)
 				if what.discriminator == "table" then
@@ -535,8 +540,8 @@ function M.new(boxed, options)
 					end)
 				else
 					local own_h = height and outer(style, height, high or 0, down) or nil
-					local least, most = outer(style, style.least_h, high or 0, down), style.most_h and (style.most_h.percent == 0 or high) and outer(style, style.most_h, high or 0, down) or huge
-					if not (style.least_h.px > 0 or style.least_h.percent > 0 and high) then least = 0 end
+					local least, most = outer(style, style.min_height, high or 0, down), style.max_height and (style.max_height.percentage == 0 or high) and outer(style, style.max_height, high or 0, down) or huge
+					if not (style.min_height.px > 0 or style.min_height.percentage > 0 and high) then least = 0 end
 					local is_holding = holds(style)
 					local beside = {}
 					--: is(beside, List(Waiting))
@@ -553,7 +558,7 @@ function M.new(boxed, options)
 						for _, one in ipairs({ inner.lead, inner.trail }) do
 							join_all(margin, one)
 						end
-						join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_usual_bottom)
+						join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_quirky_margin_bottom)
 						return
 					end
 					local lead, trail = not is_holding and edges.top == 0, not is_holding and edges.bottom == 0
@@ -583,7 +588,7 @@ function M.new(boxed, options)
 						join_all(margin, inner.trail)
 					end
 				end
-				join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_usual_bottom)
+				join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_quirky_margin_bottom)
 				return
 			end
 
@@ -649,7 +654,7 @@ function M.new(boxed, options)
 					break
 				end
 			end
-			join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_usual_bottom)
+			join(margin, placed.resolve_length(style.margin_bottom, wide), style.has_quirky_margin_bottom)
 		end
 
 		for _, one in ipairs(all) do add(one, 0, width, tall, around) end
@@ -733,10 +738,10 @@ function M.new(boxed, options)
 		own.content_x, own.content_y, own.content_w, own.content_h = edges.left, edges.top, w - edges.left - edges.right, h - edges.top - edges.bottom
 		local marker = box.marker
 		if marker then
-			local font = options.fonts.of(style.families, style.weight, style.is_italic)
+			local font = options.fonts.of(style.font_families, style.font_weight, style.is_italic)
 			local content = { discriminator = "symbol", name = marker.symbol }
 			--: is(content, placed.Symbol)
-			own.content, own.first, own.last = content, font.metrics(properties.shown_size(style)).ascent, font.metrics(properties.shown_size(style)).ascent
+			own.content, own.first, own.last = content, font.metrics(properties.get_used_font_size(style)).ascent, font.metrics(properties.get_used_font_size(style)).ascent
 			own.content_x, own.content_y = -1, own.first or 0
 			return own
 		end
@@ -784,8 +789,8 @@ function M.new(boxed, options)
 				local across = edges.left + edges.right
 				local least, most = inner_widths(box)
 				local w = style.width and outer(style, style.width, room, across) or min(max(least, room - left - right - across), most) + across
-				if style.most_w then w = min(w, outer(style, style.most_w, room, across)) end
-				w = max(w, outer(style, style.least_w, room, across))
+				if style.max_width then w = min(w, outer(style, style.max_width, room, across)) end
+				w = max(w, outer(style, style.min_width, room, across))
 				local plain = placed.new(0, 0, 0, 0)
 				-- A block that says it holds its margins, as wide as that.
 				local flow = flow_of({ held(box, w) }, w, nil, style, {}, "")

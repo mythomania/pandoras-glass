@@ -100,7 +100,7 @@ function CHECKS.what_there_is(world, source, eq)
 	own.trial:get_node("link", "a page")
 	eq(own.viewing:missing(), nil, "nothing is missing")
 	local wanted = {}
-	for i, one in ipairs(own.viewing:unloaded()) do wanted[i] = one.what .. " " .. one.address end
+	for i, one in ipairs(own.viewing:unloaded()) do wanted[i] = one.resource_type .. " " .. one.url end
 	eq(table.concat(wanted, "\n"), source.discriminator == "page" and "picture bulbs.png\npicture https://example.org/seen.gif" or "picture bulbs.png", "not loaded")
 end
 
@@ -228,7 +228,7 @@ end
 function CHECKS.as_a_web_page(world, source, eq)
 	local PNG = "\137PNG\r\n\26\n and so on"
 	local own = shown(world, source, { load = function(wanted, told)
-		if wanted.address == "bulbs.png" then world.tools.schedule(function() told({ discriminator = "done", value = PNG }) end, 1) else world.tools.schedule(function() told({ discriminator = "failed", why = "no" }) end, 1) end
+		if wanted.url == "bulbs.png" then world.tools.schedule(function() told({ discriminator = "done", value = PNG }) end, 1) else world.tools.schedule(function() told({ discriminator = "failed", why = "no" }) end, 1) end
 		return { stop = function() end }
 	end })
 	own.viewing:html()

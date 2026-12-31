@@ -1,404 +1,403 @@
--- Whom the rules of a style sheet are about: Selectors 4.
---
---   selectors.read(words) -> List(Selector), or nil if no browser takes such a list
---   selectors.match(selector, element, is_loose) -> "yes", "no", "maybe": it depends on something that we don't know, "pointed": only while somebody points at something, or has it chosen.
---     is_loose: a page in quirks mode, where names of classes and ids are the same in capitals
---   selectors.key(selector) -> kind, name: what each element that it's about has for sure: "id", "class", "name" or "any"
---
--- Selector.specificity: a * 1000000 + b * 1000 + c.
+-- Parses selectors and matches elements against them (Selectors 4).
 local css = require("pages.css")
-local known = require("pages.browser_css_names")
+local browser_names = require("pages.browser_css_names")
 local tree = require("pages.dom_tree")
 
 local M = {}
 
---: local Word = css.Word
+--: local Token = css.Token
 --: local Element = tree.Element
---: Answer = OneOf("yes", "no", "maybe", "pointed")
--- op: "" (has it), "=", "~=", "|=", "^=", "$=", "*=".
---: IdPart = { discriminator = "id", name = String }
---: ClassPart = { discriminator = "class", name = String }
---: NamePart = { discriminator = "name", name = String }
---: AttributePart = { discriminator = "attribute", name = String, op = String, value = String, ignores_case = Boolean }
--- step * n + first; from_end; of_type: counts only those of the same name.
---: NthPart = { discriminator = "nth", step = Number, first = Number, from_end = Boolean, of_type = Boolean }
---: AnyPart = { discriminator = "any", of = List(Selector), is_not = Boolean }
---: StatePart = { discriminator = "state", name = String }
---: UnknownPart = { discriminator = "unknown", text = String }
---: Part = OneOf(IdPart, ClassPart, NamePart, AttributePart, NthPart, AnyPart, StatePart, UnknownPart)
--- before: how the step before belongs to this one: " ", ">", "+", "~", or "" for the first.
---: Step = { before = String, parts = List(Part) }
--- of: "" for the element itself, or the name of its pseudo-element.
---: Selector = { steps = List(Step), of = String, specificity = Number, text = String }
+-- "unknown": it depends on something that we don't support. "interactive": only while the user points at, focuses or activates something.
+--: MatchResult = OneOf("yes", "no", "unknown", "interactive")
+-- operator: "" (the attribute is present), "=", "~=", "|=", "^=", "$=" or "*=".
+--: IdSelector = { discriminator = "id", name = String }
+--: ClassSelector = { discriminator = "class", name = String }
+--: TypeSelector = { discriminator = "type", name = String }
+--: AttributeSelector = { discriminator = "attribute", name = String, operator = String, value = String, ignores_case = Boolean }
+-- :nth-child(step n + offset) and the like. is_from_end: counts from the last sibling. is_same_type_only: counts only siblings with the
+-- same name.
+--: NthSelector = { discriminator = "nth", step = Number, offset = Number, is_from_end = Boolean, is_same_type_only = Boolean }
+--: SelectorListPseudoClass = { discriminator = "any", selector_list = List(Selector), is_negated = Boolean }
+--: StatePseudoClass = { discriminator = "state", name = String }
+--: UnsupportedSelector = { discriminator = "unknown", text = String }
+--: SimpleSelector = OneOf(IdSelector, ClassSelector, TypeSelector, AttributeSelector, NthSelector, SelectorListPseudoClass, StatePseudoClass, UnsupportedSelector)
+-- combinator: the one before this compound: " ", ">", "+" or "~", or "" for the first compound.
+--: CompoundSelector = { combinator = String, simple_selectors = List(SimpleSelector) }
+-- pseudo_element: its name, or "" if the selector is for the element itself. specificity: a * 1000000 + b * 1000 + c.
+--: Selector = { compound_selectors = List(CompoundSelector), pseudo_element = String, specificity = Number, text = String }
 
-local function set_of(text)
+local function parse_set(text)
 	--: is(text, String)
 	--: returns(Set(String))
-	local all = {}
-	--: is(all, Set(String))
-	for one in text:gmatch("%S+") do all[one] = true end
-	return all
+	local set = {}
+	--: is(set, Set(String))
+	for name in text:gmatch("%S+") do set[name] = true end
+	return set
 end
 
--- What can be said from the page alone.
-local STATES = set_of("root scope empty link any-link -webkit-any-link visited checked disabled enabled required optional defined")
--- What is only so when somebody does something. A document is shown before anybody has.
-local POINTED = set_of("hover active focus focus-visible focus-within target target-current -moz-focusring -webkit-drag -moz-drag-over")
--- What a page that is only read never is.
-local NEVER = set_of("fullscreen -webkit-full-screen -moz-full-screen modal picture-in-picture popover-open playing paused seeking stalled buffering muted volume-locked autofill -webkit-autofill current past future user-invalid user-valid host host-context xr-overlay -moz-ui-invalid -moz-ui-valid state")
-local OLD_ELEMENTS = set_of("before after first-letter first-line")
--- The HTML standard, 4.16.2: the values of these are compared without regard to capitals.
-local LOOSE = set_of([[accept accept-charset align alink axis bgcolor charset checked clear codetype color compact declare defer dir direction disabled enctype face frame hreflang http-equiv lang language link media method multiple
+-- Pseudo-classes that match_state decides from the document.
+local DOCUMENT_STATES = parse_set("root scope empty link any-link -webkit-any-link visited checked disabled enabled required optional defined")
+-- Pseudo-classes that match only after a user interaction.
+local INTERACTION_STATES = parse_set("hover active focus focus-visible focus-within target target-current -moz-focusring -webkit-drag -moz-drag-over")
+-- Pseudo-classes for states that a page never has while it's only read.
+local INACTIVE_STATES = parse_set("fullscreen -webkit-full-screen -moz-full-screen modal picture-in-picture popover-open playing paused seeking stalled buffering muted volume-locked autofill -webkit-autofill current past future user-invalid user-valid host host-context xr-overlay -moz-ui-invalid -moz-ui-valid state")
+local SINGLE_COLON_PSEUDO_ELEMENTS = parse_set("before after first-letter first-line")
+-- Attributes whose values selectors compare case-insensitively (HTML standard, 4.16.2).
+local CASE_INSENSITIVE_ATTRIBUTES = parse_set([[accept accept-charset align alink axis bgcolor charset checked clear codetype color compact declare defer dir direction disabled enctype face frame hreflang http-equiv lang language link media method multiple
 	nohref noresize noshade nowrap readonly rel rev rules scope scrolling selected shape target text type valign valuetype vlink]])
 
-local function number_of(text)
+local function parse_integer(text)
 	--: is(text, String)
 	--: returns(Number)
 	return tonumber((text:gsub("^%+", ""))) or 0
 end
 
--- CSS Syntax 3, 6: an+b.
-local function nth(text)
+-- Parses the An+B microsyntax (CSS Syntax 3, 6) and returns A and B, or nil if it isn't valid.
+local function parse_an_plus_b(text)
 	--: is(text, String)
 	--: returns(Optional(Number), Number)
 	text = text:lower():match("^%s*(.-)%s*$") or ""
 	if text == "odd" then return 2, 1 end
 	if text == "even" then return 2, 0 end
-	if text:find("^[+-]?%d+$") then return 0, number_of(text) end
+	if text:find("^[+-]?%d+$") then return 0, parse_integer(text) end
 	local step, rest = text:match("^([+-]?%d*)n(.*)$")
 	if type(step) ~= "string" or type(rest) ~= "string" then return nil, 0 end
-	local by = step == "" and 1 or step == "+" and 1 or step == "-" and -1 or number_of(step)
-	if rest == "" then return by, 0 end
+	local signed_step = step == "" and 1 or step == "+" and 1 or step == "-" and -1 or parse_integer(step)
+	if rest == "" then return signed_step, 0 end
 	local sign, number = rest:match("^%s*([+-])%s*(%d+)$")
 	if type(sign) ~= "string" or type(number) ~= "string" then return nil, 0 end
-	return by, (sign == "-" and -1 or 1) * number_of(number)
+	return signed_step, (sign == "-" and -1 or 1) * parse_integer(number)
 end
 
--- The words as they were, for what is read from their signs.
-local function written(words)
-	--: is(words, List(Word))
+-- Writes the tokens of an An+B argument as text again, for parse_an_plus_b.
+local function serialize_an_plus_b(tokens)
+	--: is(tokens, List(Token))
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	for i, word in ipairs(words) do
-		out[i] = word.token_type == "number" and (word.number >= 0 and i > 1 and "+" or "") .. ("%d"):format(word.number) or word.token_type == "dimension" and ("%d"):format(word.number) .. word.unit or word.text
+	local parts = {}
+	--: is(parts, List(String))
+	for i, token in ipairs(tokens) do
+		parts[i] = token.token_type == "number" and (token.number >= 0 and i > 1 and "+" or "") .. ("%d"):format(token.number) or token.token_type == "dimension" and ("%d"):format(token.number) .. token.unit or token.text
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
-local read_list
+local parse_selector_list
 
--- One compound or more. nil: no browser takes it.
-local function read_one(words)
-	--: is(words, List(Word))
+-- Returns nil if no browser accepts the selector.
+local function parse_complex_selector(tokens)
+	--: is(tokens, List(Token))
 	--: returns(Optional(Selector))
-	local steps, parts, before, of = {}, {}, "", ""
-	--: is(steps, List(Step)); is(parts, List(Part))
-	local a, b, c = 0, 0, 0
-	local i = 1
-	local function put(part)
-		--: is(part, Part)
+	local compound_selectors, simple_selectors, combinator, pseudo_element = {}, {}, "", ""
+	--: is(compound_selectors, List(CompoundSelector)); is(simple_selectors, List(SimpleSelector))
+	local id_count, class_count, type_count = 0, 0, 0
+	local position = 1
+	local function add_simple_selector(simple_selector)
+		--: is(simple_selector, SimpleSelector)
 		--: returns()
-		parts[#parts + 1] = part
+		simple_selectors[#simple_selectors + 1] = simple_selector
 	end
-	while i <= #words do
-		local word = words[i]
-		if not word then break end
-		local kind, after = word.token_type, words[i + 1]
-		if of ~= "" and kind ~= "space" and kind ~= ":" then return nil end
-		if kind == "space" or kind == ">" or kind == "+" or kind == "~" then
-			local sign = " "
-			while word and (word.token_type == "space" or word.token_type == ">" or word.token_type == "+" or word.token_type == "~") do
-				if word.token_type ~= "space" then
-					if sign ~= " " then return nil end
-					sign = word.token_type
+	while position <= #tokens do
+		local token = tokens[position]
+		if not token then break end
+		local token_type, next_token = token.token_type, tokens[position + 1]
+		if pseudo_element ~= "" and token_type ~= "whitespace" and token_type ~= ":" then return nil end
+		if token_type == "whitespace" or token_type == ">" or token_type == "+" or token_type == "~" then
+			local next_combinator = " "
+			while token and (token.token_type == "whitespace" or token.token_type == ">" or token.token_type == "+" or token.token_type == "~") do
+				if token.token_type ~= "whitespace" then
+					if next_combinator ~= " " then return nil end
+					next_combinator = token.token_type
 				end
-				i = i + 1
-				word = words[i]
+				position = position + 1
+				token = tokens[position]
 			end
-			if #parts == 0 or i > #words or of ~= "" then return nil end
-			steps[#steps + 1] = { before = before, parts = parts }
-			parts, before = {}, sign
-		elseif kind == "ident" or kind == "*" then
-			if #parts > 0 then return nil end
-			if after and after.token_type == "|" then
-				local name = words[i + 2]
-				if kind ~= "*" or not name or name.token_type ~= "ident" and name.token_type ~= "*" then return nil end
-				put({ discriminator = "unknown", text = "*|" .. name.text })
-				i, after = i + 2, nil
+			if #simple_selectors == 0 or position > #tokens or pseudo_element ~= "" then return nil end
+			compound_selectors[#compound_selectors + 1] = { combinator = combinator, simple_selectors = simple_selectors }
+			simple_selectors, combinator = {}, next_combinator
+		elseif token_type == "ident" or token_type == "*" then
+			if #simple_selectors > 0 then return nil end
+			if next_token and next_token.token_type == "|" then
+				local type_token = tokens[position + 2]
+				if token_type ~= "*" or not type_token or type_token.token_type ~= "ident" and type_token.token_type ~= "*" then return nil end
+				add_simple_selector({ discriminator = "unknown", text = "*|" .. type_token.text })
+				position, next_token = position + 2, nil
 			end
-			local own = words[i]
-			put({ discriminator = "name", name = own and own.token_type == "ident" and own.text or "*" })
-			if own and own.token_type == "ident" then c = c + 1 end
-			i = i + 1
-		elseif kind == "hash" then
-			put({ discriminator = "id", name = word.text })
-			a, i = a + 1, i + 1
-		elseif kind == "." then
-			if not after or after.token_type ~= "ident" then return nil end
-			put({ discriminator = "class", name = after.text })
-			b, i = b + 1, i + 2
-		elseif kind == "[" then
-			local inside, past = css.group(words, i)
-			inside = css.trimmed(inside)
-			local name = inside[1]
-			if not name or name.token_type ~= "ident" then return nil end
-			local plain, op, value, ignores = {}, "", nil, nil
-			--: is(plain, List(Word)); is(value, Optional(String)); is(ignores, Optional(Boolean))
-			for k = 2, #inside do
-				local one = inside[k]
-				if one and one.token_type ~= "space" then plain[#plain + 1] = one end
+			local type_token = tokens[position]
+			add_simple_selector({ discriminator = "type", name = type_token and type_token.token_type == "ident" and type_token.text or "*" })
+			if type_token and type_token.token_type == "ident" then type_count = type_count + 1 end
+			position = position + 1
+		elseif token_type == "hash" then
+			add_simple_selector({ discriminator = "id", name = token.text })
+			id_count, position = id_count + 1, position + 1
+		elseif token_type == "." then
+			if not next_token or next_token.token_type ~= "ident" then return nil end
+			add_simple_selector({ discriminator = "class", name = next_token.text })
+			class_count, position = class_count + 1, position + 2
+		elseif token_type == "[" then
+			local block_tokens, next_position = css.get_block_contents(tokens, position)
+			block_tokens = css.trim_whitespace(block_tokens)
+			local name_token = block_tokens[1]
+			if not name_token or name_token.token_type ~= "ident" then return nil end
+			local matcher_tokens, operator, value, ignores_case = {}, "", nil, nil
+			--: is(matcher_tokens, List(Token)); is(value, Optional(String)); is(ignores_case, Optional(Boolean))
+			for matcher_position = 2, #block_tokens do
+				local matcher_token = block_tokens[matcher_position]
+				if matcher_token and matcher_token.token_type ~= "whitespace" then matcher_tokens[#matcher_tokens + 1] = matcher_token end
 			end
-			for _, one in ipairs(plain) do
-				if value == nil and (one.token_type == "~" or one.token_type == "|" or one.token_type == "^" or one.token_type == "$" or one.token_type == "*") and op == "" then op = one.token_type
-				elseif value == nil and one.token_type == "=" and #op < 2 and op ~= "=" then op = op .. "="
-				elseif value == nil and (one.token_type == "ident" or one.token_type == "string") and op:sub(-1) == "=" then value = one.text
-				elseif value ~= nil and ignores == nil and one.token_type == "ident" and (one.text:lower() == "i" or one.text:lower() == "s") then ignores = one.text:lower() == "i"
+			for _, matcher_token in ipairs(matcher_tokens) do
+				if value == nil and (matcher_token.token_type == "~" or matcher_token.token_type == "|" or matcher_token.token_type == "^" or matcher_token.token_type == "$" or matcher_token.token_type == "*") and operator == "" then operator = matcher_token.token_type
+				elseif value == nil and matcher_token.token_type == "=" and #operator < 2 and operator ~= "=" then operator = operator .. "="
+				elseif value == nil and (matcher_token.token_type == "ident" or matcher_token.token_type == "string") and operator:sub(-1) == "=" then value = matcher_token.text
+				elseif value ~= nil and ignores_case == nil and matcher_token.token_type == "ident" and (matcher_token.text:lower() == "i" or matcher_token.text:lower() == "s") then ignores_case = matcher_token.text:lower() == "i"
 				else return nil end
 			end
-			if (value == nil) ~= (op == "") then return nil end
-			if ignores == nil then ignores = LOOSE[name.text:lower()] == true end
-			put({ discriminator = "attribute", name = name.text:lower(), op = op, value = value or "", ignores_case = ignores })
-			b, i = b + 1, past
-		elseif kind == ":" then
-			local is_element = after ~= nil and after.token_type == ":"
-			local name_word = is_element and words[i + 2] or after
-			if not name_word or name_word.token_type ~= "ident" and name_word.token_type ~= "function" then return nil end
-			local name, inside, past = name_word.text:lower(), {}, i + (is_element and 3 or 2)
-			--: is(inside, List(Word))
-			if name_word.token_type == "function" then inside, past = css.group(words, is_element and i + 2 or i + 1) end
-			i = past
-			if is_element or OLD_ELEMENTS[name] and name_word.token_type == "ident" then
-				if not known.pseudo_elements[name] and not name:find("^%-webkit%-") then return nil end
-				if of ~= "" then return nil end
-				of, c = name, c + 1
+			if (value == nil) ~= (operator == "") then return nil end
+			if ignores_case == nil then ignores_case = CASE_INSENSITIVE_ATTRIBUTES[name_token.text:lower()] == true end
+			add_simple_selector({ discriminator = "attribute", name = name_token.text:lower(), operator = operator, value = value or "", ignores_case = ignores_case })
+			class_count, position = class_count + 1, next_position
+		elseif token_type == ":" then
+			local is_pseudo_element = next_token ~= nil and next_token.token_type == ":"
+			local name_token = is_pseudo_element and tokens[position + 2] or next_token
+			if not name_token or name_token.token_type ~= "ident" and name_token.token_type ~= "function" then return nil end
+			local name, arguments, next_position = name_token.text:lower(), {}, position + (is_pseudo_element and 3 or 2)
+			--: is(arguments, List(Token))
+			if name_token.token_type == "function" then arguments, next_position = css.get_block_contents(tokens, is_pseudo_element and position + 2 or position + 1) end
+			position = next_position
+			if is_pseudo_element or SINGLE_COLON_PSEUDO_ELEMENTS[name] and name_token.token_type == "ident" then
+				if not browser_names.pseudo_elements[name] and not name:find("^%-webkit%-") then return nil end
+				if pseudo_element ~= "" then return nil end
+				pseudo_element, type_count = name, type_count + 1
 			else
-				local step, first = nil, 0
+				local step, offset = nil, 0
 				--: is(step, Optional(Number))
-				if of ~= "" and not POINTED[name] then return nil end
-				local side, type_of = name:match("^nth%-(l?a?s?t?%-?)(.*)$")
-				if name_word.token_type == "function" and type(side) == "string" and type(type_of) == "string" and (side == "" or side == "last-") and (type_of == "child" or type_of == "of-type") then
-					local text = written(inside)
-					if text:lower():find("%sof%s") then
-						put({ discriminator = "unknown", text = ":" .. name .. "(" .. text .. ")" })
+				if pseudo_element ~= "" and not INTERACTION_STATES[name] then return nil end
+				local from_end_prefix, nth_kind = name:match("^nth%-(l?a?s?t?%-?)(.*)$")
+				if name_token.token_type == "function" and type(from_end_prefix) == "string" and type(nth_kind) == "string" and (from_end_prefix == "" or from_end_prefix == "last-") and (nth_kind == "child" or nth_kind == "of-type") then
+					local argument_text = serialize_an_plus_b(arguments)
+					if argument_text:lower():find("%sof%s") then
+						add_simple_selector({ discriminator = "unknown", text = ":" .. name .. "(" .. argument_text .. ")" })
 					else
-						step, first = nth(text)
+						step, offset = parse_an_plus_b(argument_text)
 						if not step then return nil end
-						put({ discriminator = "nth", step = step, first = first, from_end = side == "last-", of_type = type_of == "of-type" })
+						add_simple_selector({ discriminator = "nth", step = step, offset = offset, is_from_end = from_end_prefix == "last-", is_same_type_only = nth_kind == "of-type" })
 					end
-					b = b + 1
+					class_count = class_count + 1
 				elseif name == "not" or name == "is" or name == "where" or name == "-webkit-any" or name == "-moz-any" then
-					if name_word.token_type ~= "function" then return nil end
-					local all = read_list(inside, name ~= "not")
-					if not all then return nil end
-					local most = 0
-					for _, one in ipairs(all) do most = math.max(most, one.specificity) end
-					if name ~= "where" then a, b, c = a + math.floor(most / 1000000), b + math.floor(most / 1000) % 1000, c + most % 1000 end
-					put({ discriminator = "any", of = all, is_not = name == "not" })
+					if name_token.token_type ~= "function" then return nil end
+					local selector_list = parse_selector_list(arguments, name ~= "not")
+					if not selector_list then return nil end
+					local max_specificity = 0
+					for _, selector in ipairs(selector_list) do max_specificity = math.max(max_specificity, selector.specificity) end
+					if name ~= "where" then id_count, class_count, type_count = id_count + math.floor(max_specificity / 1000000), class_count + math.floor(max_specificity / 1000) % 1000, type_count + max_specificity % 1000 end
+					add_simple_selector({ discriminator = "any", selector_list = selector_list, is_negated = name == "not" })
 				else
-					b = b + 1
-					if not known.pseudo_classes[name] then return nil end
-					local last, by_type = name:match("^(%a+)%-(.+)$")
-					if name_word.token_type == "ident" and (last == "first" or last == "last") and (by_type == "child" or by_type == "of-type") then
-						put({ discriminator = "nth", step = 0, first = 1, from_end = last == "last", of_type = by_type == "of-type" })
-					elseif name_word.token_type == "ident" and last == "only" then
-						put({ discriminator = "nth", step = 0, first = 1, from_end = false, of_type = by_type == "of-type" })
-						put({ discriminator = "nth", step = 0, first = 1, from_end = true, of_type = by_type == "of-type" })
-					elseif name_word.token_type == "ident" and STATES[name] or POINTED[name] or NEVER[name] then put({ discriminator = "state", name = name })
-					else put({ discriminator = "unknown", text = ":" .. name .. (name_word.token_type == "function" and "(" .. css.serialize_tokens(inside) .. ")" or "") }) end
+					class_count = class_count + 1
+					if not browser_names.pseudo_classes[name] then return nil end
+					local position_word, sibling_kind = name:match("^(%a+)%-(.+)$")
+					if name_token.token_type == "ident" and (position_word == "first" or position_word == "last") and (sibling_kind == "child" or sibling_kind == "of-type") then
+						add_simple_selector({ discriminator = "nth", step = 0, offset = 1, is_from_end = position_word == "last", is_same_type_only = sibling_kind == "of-type" })
+					elseif name_token.token_type == "ident" and position_word == "only" then
+						add_simple_selector({ discriminator = "nth", step = 0, offset = 1, is_from_end = false, is_same_type_only = sibling_kind == "of-type" })
+						add_simple_selector({ discriminator = "nth", step = 0, offset = 1, is_from_end = true, is_same_type_only = sibling_kind == "of-type" })
+					elseif name_token.token_type == "ident" and DOCUMENT_STATES[name] or INTERACTION_STATES[name] or INACTIVE_STATES[name] then add_simple_selector({ discriminator = "state", name = name })
+					else add_simple_selector({ discriminator = "unknown", text = ":" .. name .. (name_token.token_type == "function" and "(" .. css.serialize_tokens(arguments) .. ")" or "") }) end
 				end
 			end
 		else return nil end
 	end
-	if #parts == 0 and of == "" then return nil end
-	steps[#steps + 1] = { before = before, parts = parts }
-	return { steps = steps, of = of, specificity = a * 1000000 + b * 1000 + c, text = css.serialize_tokens(words) }
+	if #simple_selectors == 0 and pseudo_element == "" then return nil end
+	compound_selectors[#compound_selectors + 1] = { combinator = combinator, simple_selectors = simple_selectors }
+	return { compound_selectors = compound_selectors, pseudo_element = pseudo_element, specificity = id_count * 1000000 + class_count * 1000 + type_count, text = css.serialize_tokens(tokens) }
 end
 
--- is_forgiving: one that can't be read leaves the others as they are, as in :is().
-function read_list(words, is_forgiving)
-	--: is(words, List(Word)); is(is_forgiving, Boolean)
+-- is_forgiving: ignores invalid selectors instead of rejecting the list, as in :is() (`<forgiving-selector-list>`).
+function parse_selector_list(tokens, is_forgiving)
+	--: is(tokens, List(Token)); is(is_forgiving, Boolean)
 	--: returns(Optional(List(Selector)))
-	local all = {}
-	--: is(all, List(Selector))
-	for _, one in ipairs(css.split(words, ",")) do
-		local selector = read_one(css.trimmed(one))
-		if selector and (selector.of == "" or not is_forgiving) then all[#all + 1] = selector elseif not is_forgiving then return nil end
+	local selector_list = {}
+	--: is(selector_list, List(Selector))
+	for _, selector_tokens in ipairs(css.split_tokens(tokens, ",")) do
+		local selector = parse_complex_selector(css.trim_whitespace(selector_tokens))
+		if selector and (selector.pseudo_element == "" or not is_forgiving) then selector_list[#selector_list + 1] = selector elseif not is_forgiving then return nil end
 	end
-	return all
+	return selector_list
 end
 
-function M.read(words)
-	--: is(words, List(Word))
+-- Returns nil if no browser accepts the selector list.
+function M.parse(tokens)
+	--: is(tokens, List(Token))
 	--: returns(Optional(List(Selector)))
-	return read_list(words, false)
+	return parse_selector_list(tokens, false)
 end
 
-function M.key(selector)
+-- Returns something that every matching element has, for indexing rules by it: an "id", "class" or "type" and its name, or "any" and "".
+function M.get_required_feature(selector)
 	--: is(selector, Selector)
-	local last = selector.steps[#selector.steps]
-	local class, name = nil, nil
-	--: is(class, Optional(String)); is(name, Optional(String))
-	for _, part in ipairs(last and last.parts or {}) do
-		if part.discriminator == "id" then return "id", part.name
-		elseif part.discriminator == "class" then class = part.name
-		elseif part.discriminator == "name" then if part.name ~= "*" then name = part.name:lower() end
+	--: returns(OneOf("id", "class", "type", "any"), String)
+	local subject_compound = selector.compound_selectors[#selector.compound_selectors]
+	local class_name, type_name = nil, nil
+	--: is(class_name, Optional(String)); is(type_name, Optional(String))
+	for _, simple_selector in ipairs(subject_compound and subject_compound.simple_selectors or {}) do
+		if simple_selector.discriminator == "id" then return "id", simple_selector.name
+		elseif simple_selector.discriminator == "class" then class_name = simple_selector.name
+		elseif simple_selector.discriminator == "type" then if simple_selector.name ~= "*" then type_name = simple_selector.name:lower() end
 		else end
 	end
-	if class then return "class", class end
-	if name then return "name", name end
+	if class_name then return "class", class_name end
+	if type_name then return "type", type_name end
 	return "any", ""
 end
 
 -- Matching ------------------------------------------------------------------------------------------------------------------
 
-local function both(a, b)
-	--: is(a, Answer); is(b, Answer)
-	--: returns(Answer)
+local function combine_and(a, b)
+	--: is(a, MatchResult); is(b, MatchResult)
+	--: returns(MatchResult)
 	if a == "no" or b == "no" then return "no" end
-	if a == "maybe" or b == "maybe" then return "maybe" end
-	if a == "pointed" or b == "pointed" then return "pointed" end
+	if a == "unknown" or b == "unknown" then return "unknown" end
+	if a == "interactive" or b == "interactive" then return "interactive" end
 	return "yes"
 end
-local function either(a, b)
-	--: is(a, Answer); is(b, Answer)
-	--: returns(Answer)
+local function combine_or(a, b)
+	--: is(a, MatchResult); is(b, MatchResult)
+	--: returns(MatchResult)
 	if a == "yes" or b == "yes" then return "yes" end
-	if a == "maybe" or b == "maybe" then return "maybe" end
-	if a == "pointed" or b == "pointed" then return "pointed" end
+	if a == "unknown" or b == "unknown" then return "unknown" end
+	if a == "interactive" or b == "interactive" then return "interactive" end
 	return "no"
 end
 
-local function element_near(element, by)
-	--: is(element, Element); is(by, Number)
+local function find_sibling_element(element, direction)
+	--: is(element, Element); is(direction, Number)
 	--: returns(Optional(Element))
 	local parent = element.parent
 	if not parent then return nil end
-	local at = element.child_index + by
+	local child_index = element.child_index + direction
 	while true do
-		local node = parent.child_nodes[at]
+		local node = parent.child_nodes[child_index]
 		if not node then return nil end
 		if node.discriminator == "element" then return node end
-		at = at + by
+		child_index = child_index + direction
 	end
 end
 
-local function counts(element, part)
-	--: is(element, Element); is(part, NthPart)
+local function matches_nth(element, nth_selector)
+	--: is(element, Element); is(nth_selector, NthSelector)
 	--: returns(Boolean)
-	local place, by = 1, part.from_end and 1 or -1
-	-- For the first or last one, the next one says it all.
-	local most = part.step == 0 and part.first or math.huge
-	local near = element_near(element, by)
-	while near and place <= most do
-		if not part.of_type or near.name == element.name then place = place + 1 end
-		near = element_near(near, by)
+	local position, direction = 1, nth_selector.is_from_end and 1 or -1
+	-- With step 0, counting can stop after offset + 1.
+	local max_position = nth_selector.step == 0 and nth_selector.offset or math.huge
+	local sibling = find_sibling_element(element, direction)
+	while sibling and position <= max_position do
+		if not nth_selector.is_same_type_only or sibling.name == element.name then position = position + 1 end
+		sibling = find_sibling_element(sibling, direction)
 	end
-	if part.step == 0 then return place == part.first end
-	local n = (place - part.first) / part.step
+	if nth_selector.step == 0 then return position == nth_selector.offset end
+	local n = (position - nth_selector.offset) / nth_selector.step
 	return n >= 0 and n == math.floor(n)
 end
 
-local FORMS = set_of("button input select textarea optgroup option fieldset")
-local function is_state(element, name)
-	--: is(element, Element); is(name, String)
-	--: returns(Answer)
-	local own = element.attributes
-	if POINTED[name] then return "pointed" end
-	local answer = false
-	if name == "root" or name == "scope" then answer = element.parent == nil or element.name == "html" and element.element_namespace == "html"
-	elseif name == "link" or name == "any-link" or name == "-webkit-any-link" then answer = (element.name == "a" or element.name == "area") and own.href ~= nil
-	elseif name == "empty" then
-		answer = true
-		for _, node in ipairs(element.child_nodes) do if node.discriminator == "element" or node.text ~= "" then answer = false end end
-	elseif name == "checked" then answer = element.name == "input" and own.checked ~= nil and (own.type == "checkbox" or own.type == "radio") or element.name == "option" and own.selected ~= nil
-	elseif name == "disabled" then answer = FORMS[element.name] and own.disabled ~= nil
-	elseif name == "enabled" then answer = FORMS[element.name] and own.disabled == nil
-	elseif name == "required" then answer = (element.name == "input" or element.name == "select" or element.name == "textarea") and own.required ~= nil
-	elseif name == "optional" then answer = (element.name == "input" or element.name == "select" or element.name == "textarea") and own.required == nil
-	elseif name == "defined" then answer = element.element_namespace ~= "html" or not element.name:find("-", 1, true) end
-	return answer and "yes" or "no"
+local FORM_CONTROLS = parse_set("button input select textarea optgroup option fieldset")
+local function match_state(element, state_name)
+	--: is(element, Element); is(state_name, String)
+	--: returns(MatchResult)
+	local attributes = element.attributes
+	if INTERACTION_STATES[state_name] then return "interactive" end
+	local is_match = false
+	if state_name == "root" or state_name == "scope" then is_match = element.parent == nil or element.name == "html" and element.element_namespace == "html"
+	elseif state_name == "link" or state_name == "any-link" or state_name == "-webkit-any-link" then is_match = (element.name == "a" or element.name == "area") and attributes.href ~= nil
+	elseif state_name == "empty" then
+		is_match = true
+		for _, node in ipairs(element.child_nodes) do if node.discriminator == "element" or node.text ~= "" then is_match = false end end
+	elseif state_name == "checked" then is_match = element.name == "input" and attributes.checked ~= nil and (attributes.type == "checkbox" or attributes.type == "radio") or element.name == "option" and attributes.selected ~= nil
+	elseif state_name == "disabled" then is_match = FORM_CONTROLS[element.name] and attributes.disabled ~= nil
+	elseif state_name == "enabled" then is_match = FORM_CONTROLS[element.name] and attributes.disabled == nil
+	elseif state_name == "required" then is_match = (element.name == "input" or element.name == "select" or element.name == "textarea") and attributes.required ~= nil
+	elseif state_name == "optional" then is_match = (element.name == "input" or element.name == "select" or element.name == "textarea") and attributes.required == nil
+	elseif state_name == "defined" then is_match = element.element_namespace ~= "html" or not element.name:find("-", 1, true) end
+	return is_match and "yes" or "no"
 end
 
-local function has_attribute(element, part)
-	--: is(element, Element); is(part, AttributePart)
+local function matches_attribute(element, attribute_selector)
+	--: is(element, Element); is(attribute_selector, AttributeSelector)
 	--: returns(Boolean)
-	local own, value, op = element.attributes[part.name], part.value, part.op
-	if own == nil then return false end
-	if op == "" then return true end
-	if part.ignores_case then own, value = own:lower(), value:lower() end
-	if op == "=" then return own == value end
-	if op == "|=" then return own == value or own:sub(1, #value + 1) == value .. "-" end
-	if value == "" then return false end
-	if op == "^=" then return own:sub(1, #value) == value end
-	if op == "$=" then return own:sub(-#value) == value end
-	if op == "*=" then return own:find(value, 1, true) ~= nil end
-	for one in own:gmatch("[^ \t\r\n\f]+") do if one == value then return true end end
+	local attribute_value, expected_value, operator = element.attributes[attribute_selector.name], attribute_selector.value, attribute_selector.operator
+	if attribute_value == nil then return false end
+	if operator == "" then return true end
+	if attribute_selector.ignores_case then attribute_value, expected_value = attribute_value:lower(), expected_value:lower() end
+	if operator == "=" then return attribute_value == expected_value end
+	if operator == "|=" then return attribute_value == expected_value or attribute_value:sub(1, #expected_value + 1) == expected_value .. "-" end
+	if expected_value == "" then return false end
+	if operator == "^=" then return attribute_value:sub(1, #expected_value) == expected_value end
+	if operator == "$=" then return attribute_value:sub(-#expected_value) == expected_value end
+	if operator == "*=" then return attribute_value:find(expected_value, 1, true) ~= nil end
+	for word in attribute_value:gmatch("[^ \t\r\n\f]+") do if word == expected_value then return true end end
 	return false
 end
 
 local match
 
-local function has(element, part, is_loose)
-	--: is(element, Element); is(part, Part); is(is_loose, Boolean)
-	--: returns(Answer)
-	local answer = false
-	if part.discriminator == "name" then
-		answer = part.name == "*" or element.name == (element.element_namespace == "html" and part.name:lower() or part.name)
-	elseif part.discriminator == "class" then
-		local own = element.attributes.class
-		if own then
-			local name = is_loose and part.name:lower() or part.name
-			for one in (is_loose and own:lower() or own):gmatch("[^ \t\r\n\f]+") do if one == name then answer = true end end
+local function match_simple_selector(element, simple_selector, is_quirks_mode)
+	--: is(element, Element); is(simple_selector, SimpleSelector); is(is_quirks_mode, Boolean)
+	--: returns(MatchResult)
+	local is_match = false
+	if simple_selector.discriminator == "type" then
+		is_match = simple_selector.name == "*" or element.name == (element.element_namespace == "html" and simple_selector.name:lower() or simple_selector.name)
+	elseif simple_selector.discriminator == "class" then
+		local class_attribute = element.attributes.class
+		if class_attribute then
+			local class_name = is_quirks_mode and simple_selector.name:lower() or simple_selector.name
+			for element_class in (is_quirks_mode and class_attribute:lower() or class_attribute):gmatch("[^ \t\r\n\f]+") do if element_class == class_name then is_match = true end end
 		end
-	elseif part.discriminator == "id" then
-		local own = element.attributes.id
-		answer = own ~= nil and (own == part.name or is_loose and own:lower() == part.name:lower())
-	elseif part.discriminator == "attribute" then answer = has_attribute(element, part)
-	elseif part.discriminator == "nth" then answer = counts(element, part)
-	elseif part.discriminator == "state" then return is_state(element, part.name)
-	elseif part.discriminator == "any" then
-		local any = "no"
-		--: is(any, Answer)
-		for _, one in ipairs(part.of) do any = either(any, match(one, element, is_loose)) end
-		if part.is_not then
-			if any == "yes" then any = "no" elseif any == "no" or any == "pointed" then any = "yes" end
+	elseif simple_selector.discriminator == "id" then
+		local element_id = element.attributes.id
+		is_match = element_id ~= nil and (element_id == simple_selector.name or is_quirks_mode and element_id:lower() == simple_selector.name:lower())
+	elseif simple_selector.discriminator == "attribute" then is_match = matches_attribute(element, simple_selector)
+	elseif simple_selector.discriminator == "nth" then is_match = matches_nth(element, simple_selector)
+	elseif simple_selector.discriminator == "state" then return match_state(element, simple_selector.name)
+	elseif simple_selector.discriminator == "any" then
+		local list_result = "no"
+		--: is(list_result, MatchResult)
+		for _, selector in ipairs(simple_selector.selector_list) do list_result = combine_or(list_result, match(selector, element, is_quirks_mode)) end
+		if simple_selector.is_negated then
+			if list_result == "yes" then list_result = "no" elseif list_result == "no" or list_result == "interactive" then list_result = "yes" end
 		end
-		return any
-	else return "maybe" end
-	return answer and "yes" or "no"
+		return list_result
+	else return "unknown" end
+	return is_match and "yes" or "no"
 end
 
-local function step_from(selector, at, element, is_loose)
-	--: is(selector, Selector); is(at, Number); is(element, Element); is(is_loose, Boolean)
-	--: returns(Answer)
-	local step = selector.steps[at]
-	if not step then return "yes" end
-	local answer = "yes"
-	--: is(answer, Answer)
-	for _, part in ipairs(step.parts) do
-		answer = both(answer, has(element, part, is_loose))
-		if answer == "no" then return "no" end
+local function match_compounds_up_to(selector, compound_index, element, is_quirks_mode)
+	--: is(selector, Selector); is(compound_index, Number); is(element, Element); is(is_quirks_mode, Boolean)
+	--: returns(MatchResult)
+	local compound = selector.compound_selectors[compound_index]
+	if not compound then return "yes" end
+	local result = "yes"
+	--: is(result, MatchResult)
+	for _, simple_selector in ipairs(compound.simple_selectors) do
+		result = combine_and(result, match_simple_selector(element, simple_selector, is_quirks_mode))
+		if result == "no" then return "no" end
 	end
-	if step.before == "" then return answer end
-	local is_next = step.before == "+" or step.before == "~"
-	local other = nil
-	--: is(other, Optional(Element))
-	if is_next then other = element_near(element, -1) else other = element.parent end
-	local found = "no"
-	--: is(found, Answer)
-	while other do
-		if other.name:sub(1, 1) ~= "#" then found = either(found, step_from(selector, at - 1, other, is_loose)) end
-		if found == "yes" or step.before == ">" or step.before == "+" then break end
-		if is_next then other = element_near(other, -1) else other = other.parent end
+	if compound.combinator == "" then return result end
+	local is_sibling_combinator = compound.combinator == "+" or compound.combinator == "~"
+	local candidate = nil
+	--: is(candidate, Optional(Element))
+	if is_sibling_combinator then candidate = find_sibling_element(element, -1) else candidate = element.parent end
+	local candidate_result = "no"
+	--: is(candidate_result, MatchResult)
+	while candidate do
+		if candidate.name:sub(1, 1) ~= "#" then candidate_result = combine_or(candidate_result, match_compounds_up_to(selector, compound_index - 1, candidate, is_quirks_mode)) end
+		if candidate_result == "yes" or compound.combinator == ">" or compound.combinator == "+" then break end
+		if is_sibling_combinator then candidate = find_sibling_element(candidate, -1) else candidate = candidate.parent end
 	end
-	return both(answer, found)
+	return combine_and(result, candidate_result)
 end
 
-function match(selector, element, is_loose)
-	--: is(selector, Selector); is(element, Element); is(is_loose, Boolean)
-	--: returns(Answer)
-	return step_from(selector, #selector.steps, element, is_loose)
+-- is_quirks_mode: classes and ids are compared case-insensitively.
+function match(selector, element, is_quirks_mode)
+	--: is(selector, Selector); is(element, Element); is(is_quirks_mode, Boolean)
+	--: returns(MatchResult)
+	return match_compounds_up_to(selector, #selector.compound_selectors, element, is_quirks_mode)
 end
 M.match = match
 

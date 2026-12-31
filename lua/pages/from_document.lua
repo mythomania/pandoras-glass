@@ -15,11 +15,14 @@ local M = {}
 --: local Block = documents.Block
 --: local Mark = documents.Mark
 -- colored: how the text of a block of code is built, nil: it isn't known, or not yet.
--- instead(address): a link that stands where the picture with that address would be: what it says after the text of the picture, and where it leads, or nil: nowhere; nil: the picture is there. nil: always.
+-- instead(address): a link that stands where the picture with that address would be: what it says after the text of the picture, and where
+-- it leads, or nil: nowhere; nil: the picture is there. nil: always.
 --: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }), instead = Optional(GetImageReplacement) }
 --: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
 --: ImageReplacementLink = { label = String, target_url = Optional(String) }
--- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil. spoken: of what somebody says; nil: as links. is_part: it's shown inside something else, such as a cell, which has the space around it.
+-- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text
+-- around it, 0.9 if nil. spoken: of what somebody says; nil: as links. is_part: it's shown inside something else, such as a cell, which has
+-- the space around it.
 --: DocumentStyle = { is_part = Optional(Boolean), spoken = Optional(String), fixed_part = Optional(Number), text = String, faint = String, background_color = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, comment_highlight_color = String }
 
 local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }

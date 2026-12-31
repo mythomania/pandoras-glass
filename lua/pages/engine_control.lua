@@ -1,14 +1,16 @@
--- What is the same for all web engines that are spoken with from outside (pages.chromium, pages.webkit): what a page may ask for, what our own script does in
--- it, and most of a View. For impls.
+-- What is the same for all web engines that are spoken with from outside (pages.chromium, pages.webkit): what a page may ask for, what our
+-- own script does in it, and most of a View. For impls.
 --
 --   steering.ORIGIN, steering.ADDRESS: where the engine is told that the page is. Nothing is there, and no such name can exist (RFC 6761)
 --   steering.policy(runs_scripts): the Content-Security-Policy that the page is sent with
 --   steering.written(address): an address as the engine has it -> as it was written in the page
 --   steering.key(pressed) -> a Key: what the engines call it, and what is written with it
 --   steering.PRESS, steering.SHOW: functions in JavaScript, for `this` being a node
---   steering.view(options, told) -> a Steered. told: once there is something to be seen. options: Options: tools, source, hearing: of the interface. hands: what
---     only this engine does. evaluate(script, told): runs it in a world of its own beside the page's, and tells the text it returns, or nil
---   Steered: wanted(Request): the engine is asked for something. answer(status, media_type, content): what the page gets, or answer(nil): it fails
+--   steering.view(options, told) -> a Steered. told: once there is something to be seen. options: Options: tools, source, hearing: of the
+--     interface. hands: what only this engine does. evaluate(script, told): runs it in a world of its own beside the page's, and tells the
+--     text it returns, or nil
+--   Steered: wanted(Request): the engine is asked for something. answer(status, media_type, content): what the page gets, or answer(nil):
+--   it fails
 --     ready(): the page is read. drew(picture). ended(why). is_over(), is_shown()
 local engine = require("pages.web_engine")
 local json = require("web.json")
@@ -34,9 +36,9 @@ local JUST_NOW_MS = 1000
 --: Options = { tools = results.EventLoop, source = engine.Source, hearing = engine.Hearing, hands = Hands }
 --: Steered = { wanted = Function({ Request }, {}), ready = Function({}, {}), drew = Function({ pixel_images.PixelImage }, {}), ended = Function({ String }, {}), is_over = Function({}, { Boolean }), is_shown = Function({}, { Boolean }), stop = Function({}, {}) }
 
--- Without a word of its own, everything fails before it is asked for. What is left out of `sandbox` is forbidden: opening windows, sending forms, dialogs,
--- downloads, and with scripts forbidden also being sent on by <meta http-equiv=refresh>. Sound and video come only from the page itself, as WebKit
--- stands still when such a request is answered from outside.
+-- Without a word of its own, everything fails before it is asked for. What is left out of `sandbox` is forbidden: opening windows, sending
+-- forms, dialogs, downloads, and with scripts forbidden also being sent on by <meta http-equiv=refresh>. Sound and video come only from the
+-- page itself, as WebKit stands still when such a request is answered from outside.
 function M.policy(runs_scripts)
 	--: is(runs_scripts, Boolean)
 	--: returns(String)
@@ -84,8 +86,8 @@ const doing = {
 	go: () => { scroller.scrollTo({ top: value * (scroller.scrollHeight - innerHeight), behavior: "instant" }); return "" },
 	copy: () => isField && active.selectionStart !== null && active.selectionStart !== active.selectionEnd ? active.value.slice(active.selectionStart, active.selectionEnd) : selection.toString(),
 	select_all: () => { if (isField) active.select(); else selection.selectAllChildren(body); return "" },
-	// Links are changed to addresses that say how they were written, as some would leave nothing to be heard: mailto:, or in a window of its own.
-	// What isn't loaded at all is told once.
+	// Links are changed to addresses that say how they were written, as some would leave nothing to be heard: mailto:, or in a window of
+	// its own. What isn't loaded at all is told once.
 	ready: () => {
 		const base = all("base[href]")[0]
 		for (const one of all("base[target]")) one.removeAttribute("target")
@@ -111,7 +113,8 @@ const doing = {
 		// "<by> <wanted>"
 		const by = parseInt(value), wanted = value.slice(value.indexOf(" ") + 1).replace(/\s+/g, " ").toLowerCase()
 		if (wanted === "") { state.wanted = ""; selection.removeAllRanges(); return "0 0 " }
-		// The text as it is seen: white space is one space, and a new block isn't the same line. where[i]: the node and offset of its letter i.
+		// The text as it is seen: white space is one space, and a new block isn't the same line. where[i]: the node and offset of its
+		// letter i.
 		let text = "", last = null
 		const nodes = [], offsets = [], seen = new Map()
 		const block = (one) => { while (one && one !== body && getComputedStyle(one).display.startsWith("inline")) one = one.parentElement; return one }
@@ -195,8 +198,9 @@ function M.script(what, value)
 	return "(() => {\nconst ORIGIN = " .. json.serialize_text(M.ORIGIN) .. ", what = " .. json.serialize_text(what) .. ", value = " .. json.serialize(value) .. "\n" .. SCRIPT .. "})()"
 end
 
--- Engines take what the pointer and the keys do on another way than what is asked of the page, so one can overtake the other. So whatever isn't the pointer or a
--- key waits for all before it, and these wait for it, but not for each other. start(done): done has to be called once it's over.
+-- Engines take what the pointer and the keys do on another way than what is asked of the page, so one can overtake the other. So whatever
+-- isn't the pointer or a key waits for all before it, and these wait for it, but not for each other. start(done): done has to be called
+-- once it's over.
 --: Waiting = { is_input = Boolean, start = Function({ Done }, {}) }
 function M.in_order()
 	--: returns(Function({ Boolean, Function({ Done }, {}) }, {}))

@@ -1,18 +1,20 @@
--- A page of HTML from strangers inside a web page of ours: the browser is the engine then (pages.web_engine is for windows). It gets a frame, <iframe>, with an address of
--- its own on the same server, whose answer has these headers. <iframe srcdoc> would have to do with the policy of our page, which allows no style in the source.
+-- A page of HTML from strangers inside a web page of ours: the browser is the engine then (pages.web_engine is for windows). It gets a
+-- frame, <iframe>, with an address of its own on the same server, whose answer has these headers. <iframe srcdoc> would have to do with the
+-- policy of our page, which allows no style in the source.
 --
---   framed.html(page, links_at) -> the source for the frame, links. page: from html.read, changed by this. links_at: the beginning of an address of ours, on the same server, that
---     nobody can guess, such as "/shown/8c1f…/". Link number n leads to links_at .. n. links[n]: where it led, as it's written in the page. Whoever serves it answers 204 to it, "No
---     Content", with which the page stays where it is, and so learns which link was pressed without a script in the page
---   framed.headers() -> what the source is sent with, by name
+--   framed.html(page, links_at) -> the source for the frame, links. page: from html.read, changed by this. links_at: the beginning of an
+--     address of ours, on the same server, that nobody can guess, such as "/shown/8c1f…/". Link number n leads to links_at .. n. links[n]:
+--     where it led, as it's written in the page. Whoever serves it answers 204 to it, "No Content", with which the page stays where it is,
+--   and so learns which link was pressed without a script in the page framed.headers() -> what the source is sent with, by name
 --   framed.ATTRIBUTES: of the <iframe>, by name. framed.OUTSIDE: what the Content-Security-Policy of the page around it needs besides
 --
--- No script runs in it: neither `sandbox` nor the policy lets one, and html.quieted takes them out. "allow-same-origin" is what lets our script look into it: how high it is
--- (contentDocument.documentElement.scrollHeight, and a ResizeObserver on it), what is selected, and contentWindow.find. With "allow-scripts" beside it, the page could take
--- off its own chains. Events don't reach our script in Chromium.
+-- No script runs in it: neither `sandbox` nor the policy lets one, and html.quieted takes them out. "allow-same-origin" is what lets our
+-- script look into it: how high it is (contentDocument.documentElement.scrollHeight, and a ResizeObserver on it), what is selected, and
+-- contentWindow.find. With "allow-scripts" beside it, the page could take off its own chains. Events don't reach our script in Chromium.
 --
--- The policy isn't enough by itself. Chromium 158 asks for the names of servers in <link rel=dns-prefetch>, preconnect, <iframe src> and pressed links that it then doesn't let through, and
--- fetches <link rel=prerender>. So nothing of that may be in the source. Pictures and styles have to be in it as "data:"; others aren't loaded.
+-- The policy isn't enough by itself. Chromium 158 asks for the names of servers in <link rel=dns-prefetch>, preconnect, <iframe src> and
+-- pressed links that it then doesn't let through, and fetches <link rel=prerender>. So nothing of that may be in the source. Pictures and
+-- styles have to be in it as "data:"; others aren't loaded.
 local html = require("pages.html")
 local tree = require("pages.dom_tree")
 

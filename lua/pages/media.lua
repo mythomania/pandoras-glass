@@ -1,263 +1,260 @@
--- What a page asks about where it is shown: Media Queries 5.
---
---   media.matches(words, setting) -> "yes", "no", "maybe": it asks for something that we don't know
---   media.widths(words, into): adds the widths at which the answer changes, in CSS pixels: from each of them on, and from right after it on, it may be another
+-- Evaluates media queries (Media Queries 5).
 local css = require("pages.css")
 local values = require("pages.css_values")
 
 local M = {}
 
---: local Word = css.Word
--- Where a page is shown. zero: how wide "0" is in a font of these families, in heights of the text. w, h: of what is seen at once, in CSS pixels. density: device pixels in one of them. text_px: how large the person wants text.
---: Setting = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number, is_dark = Boolean, text_px = Number, zero = Function({ List(String) }, { Number }) }
---: Answer = OneOf("yes", "no", "maybe")
+--: local Token = css.Token
+-- What media queries and relative units can ask about where a page is shown. Sizes are in CSS pixels. default_font_size: what the user
+-- prefers.
+-- get_zero_width_ratio: returns the advance of "0" in the font for these families, divided by the font size.
+--: MediaEnvironment = { viewport_width = Number, viewport_height = Number, screen_width = Number, screen_height = Number, device_pixel_ratio = Number, prefers_dark = Boolean, default_font_size = Number, get_zero_width_ratio = Function({ List(String) }, { Number }) }
+-- "unknown" if the query uses a feature that we don't know.
+--: QueryResult = OneOf("yes", "no", "unknown")
 
-local function opposite(answer)
-	--: is(answer, Answer)
-	--: returns(Answer)
-	if answer == "yes" then return "no" elseif answer == "no" then return "yes" end
-	return "maybe"
+local function negate(result)
+	--: is(result, QueryResult)
+	--: returns(QueryResult)
+	if result == "yes" then return "no" elseif result == "no" then return "yes" end
+	return "unknown"
 end
-local function answer_of(is)
-	--: is(is, Boolean)
-	--: returns(Answer)
-	return is and "yes" or "no"
+local function to_query_result(is_match)
+	--: is(is_match, Boolean)
+	--: returns(QueryResult)
+	return is_match and "yes" or "no"
 end
 
-local function px(words, setting)
-	--: is(words, List(Word)); is(setting, Setting)
+local function resolve_length(tokens, environment)
+	--: is(tokens, List(Token)); is(environment, MediaEnvironment)
 	--: returns(Optional(Number))
-	local sum = values.length(words, { negative = true })
+	local sum = values.parse_length(tokens, { allows_negative = true })
 	if not sum then return nil end
-	return values.resolve_length(sum, { font = setting.text_px, root = setting.text_px, w = setting.w, h = setting.h, zero = 0.5 }).px
+	return values.resolve_length(sum, { font_size = environment.default_font_size, root_font_size = environment.default_font_size, viewport_width = environment.viewport_width, viewport_height = environment.viewport_height, zero_width_ratio = 0.5 }).px
 end
 
-local function number(words)
-	--: is(words, List(Word))
+local function parse_number(tokens)
+	--: is(tokens, List(Token))
 	--: returns(Optional(Number))
-	local first, second, third = words[1], words[2], words[3]
+	local first, second, third = tokens[1], tokens[2], tokens[3]
 	if not first or first.token_type ~= "number" and first.token_type ~= "dimension" then return nil end
-	if #words == 1 then
+	if #tokens == 1 then
 		if first.token_type == "number" then return first.number end
 		return first.unit == "dppx" and first.number or first.unit == "x" and first.number or first.unit == "dpi" and first.number / 96 or first.unit == "dpcm" and first.number * 2.54 / 96 or nil
 	end
-	if #words == 3 and second and second.token_type == "/" and third and third.token_type == "number" and third.number ~= 0 then return first.number / third.number end
+	if #tokens == 3 and second and second.token_type == "/" and third and third.token_type == "number" and third.number ~= 0 then return first.number / third.number end
 	return nil
 end
 
--- What has a size, and what it is here. is_length: whether it's compared with a length, not a number.
-local function measure(name, setting)
-	--: is(name, String); is(setting, Setting)
+-- Returns the value of a feature of type "range", or nil if it isn't one, and whether the value is a length instead of a number.
+local function get_range_feature_value(feature_name, environment)
+	--: is(feature_name, String); is(environment, MediaEnvironment)
 	--: returns(Optional(Number), Boolean)
-	if name == "width" then return setting.w, true end
-	if name == "height" then return setting.h, true end
-	if name == "device-width" then return setting.screen_w, true end
-	if name == "device-height" then return setting.screen_h, true end
-	if name == "aspect-ratio" then return setting.w / math.max(1, setting.h), false end
-	if name == "device-aspect-ratio" then return setting.screen_w / math.max(1, setting.screen_h), false end
-	if name == "resolution" or name == "-webkit-device-pixel-ratio" then return setting.density, false end
-	if name == "color" then return 8, false end
-	if name == "monochrome" or name == "color-index" or name == "grid" then return 0, false end
+	if feature_name == "width" then return environment.viewport_width, true end
+	if feature_name == "height" then return environment.viewport_height, true end
+	if feature_name == "device-width" then return environment.screen_width, true end
+	if feature_name == "device-height" then return environment.screen_height, true end
+	if feature_name == "aspect-ratio" then return environment.viewport_width / math.max(1, environment.viewport_height), false end
+	if feature_name == "device-aspect-ratio" then return environment.screen_width / math.max(1, environment.screen_height), false end
+	if feature_name == "resolution" or feature_name == "-webkit-device-pixel-ratio" then return environment.device_pixel_ratio, false end
+	if feature_name == "color" then return 8, false end
+	if feature_name == "monochrome" or feature_name == "color-index" or feature_name == "grid" then return 0, false end
 	return nil, false
 end
 
--- "min-width" -> "width", ">=".
-local function without_bound(name)
-	--: is(name, String)
+-- Such as "min-width" -> "width", ">=". Without a prefix, the operator is "=".
+local function split_range_prefix(feature_name)
+	--: is(feature_name, String)
 	--: returns(String, String)
-	for _, bound in ipairs({ "min", "max" }) do
-		local op = bound == "min" and ">=" or "<="
-		if name:sub(1, 4) == bound .. "-" then return name:sub(5), op end
-		if name:sub(1, 12) == "-webkit-" .. bound .. "-" then return "-webkit-" .. name:sub(13), op end
+	for _, prefix in ipairs({ "min", "max" }) do
+		local operator = prefix == "min" and ">=" or "<="
+		if feature_name:sub(1, 4) == prefix .. "-" then return feature_name:sub(5), operator end
+		if feature_name:sub(1, 12) == "-webkit-" .. prefix .. "-" then return "-webkit-" .. feature_name:sub(13), operator end
 	end
-	return name, "="
+	return feature_name, "="
 end
 
-local WORDS = { ["prefers-reduced-motion"] = "no-preference", ["prefers-contrast"] = "no-preference", ["forced-colors"] = "none", ["inverted-colors"] = "none", hover = "hover", ["any-hover"] = "hover", pointer = "fine", ["any-pointer"] = "fine", scripting = "none", update = "fast",
+local DISCRETE_FEATURE_VALUES = { ["prefers-reduced-motion"] = "no-preference", ["prefers-contrast"] = "no-preference", ["forced-colors"] = "none", ["inverted-colors"] = "none", hover = "hover", ["any-hover"] = "hover", pointer = "fine", ["any-pointer"] = "fine", scripting = "none", update = "fast",
 	["prefers-reduced-transparency"] = "no-preference", ["prefers-reduced-data"] = "no-preference", ["overflow-block"] = "scroll", ["overflow-inline"] = "scroll", ["display-mode"] = "browser", scan = "progressive" }
---: is(WORDS, Map(String, String))
--- All that these can be, so that a word that none of them has is no answer.
-local POSSIBLE = { ["prefers-reduced-motion"] = "reduce", ["prefers-contrast"] = "more less custom", ["forced-colors"] = "active", ["inverted-colors"] = "inverted", hover = "none", ["any-hover"] = "none", pointer = "none coarse", ["any-pointer"] = "none coarse", scripting = "initial-only enabled",
-	update = "none slow", ["prefers-reduced-transparency"] = "reduce", ["prefers-reduced-data"] = "reduce", ["overflow-block"] = "none paged", ["overflow-inline"] = "none", ["display-mode"] = "fullscreen standalone minimal-ui window-controls-overlay picture-in-picture",
-	scan = "interlace", ["prefers-color-scheme"] = "light dark", orientation = "landscape portrait" }
---: is(POSSIBLE, Map(String, String))
+--: is(DISCRETE_FEATURE_VALUES, Map(String, String))
 
-local function compared(here, op, there)
-	--: is(here, Number); is(op, String); is(there, Number)
+local function compare(left, operator, right)
+	--: is(left, Number); is(operator, String); is(right, Number)
 	--: returns(Boolean)
-	if op == "=" then return here == there elseif op == "<" then return here < there elseif op == ">" then return here > there elseif op == "<=" then return here <= there end
-	return here >= there
+	if operator == "=" then return left == right elseif operator == "<" then return left < right elseif operator == ">" then return left > right elseif operator == "<=" then return left <= right end
+	return left >= right
 end
-local TURNED = { ["<"] = ">", [">"] = "<", ["<="] = ">=", [">="] = "<=", ["="] = "=" }
---: is(TURNED, Map(String, String))
+local REVERSED_OPERATORS = { ["<"] = ">", [">"] = "<", ["<="] = ">=", [">="] = "<=", ["="] = "=" }
+--: is(REVERSED_OPERATORS, Map(String, String))
 
--- What stands in one pair of brackets. widths: gets those that it asks for.
-local function feature(words, setting, widths)
-	--: is(words, List(Word)); is(setting, Setting); is(widths, Optional(List(Number)))
-	--: returns(Answer)
-	words = css.trimmed(words)
-	local first = words[1]
-	if not first then return "maybe" end
-	local parts, ops, part = {}, {}, {}
-	--: is(parts, List(List(Word))); is(ops, List(String)); is(part, List(Word))
-	local last_op_at = 0
-	for i, word in ipairs(words) do
-		if word.token_type == ":" or word.token_type == "<" or word.token_type == ">" or word.token_type == "=" then
-			local before = ops[#ops]
-			if word.token_type == "=" and last_op_at == i - 1 and before and (before == "<" or before == ">") then ops[#ops] = before .. "="
+-- Evaluates what is inside the parentheses of a media feature. width_breakpoints: receives the widths that it compares with.
+local function evaluate_media_feature(tokens, environment, width_breakpoints)
+	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
+	--: returns(QueryResult)
+	tokens = css.trim_whitespace(tokens)
+	local first_token = tokens[1]
+	if not first_token then return "unknown" end
+	local parts, operators, part = {}, {}, {}
+	--: is(parts, List(List(Token))); is(operators, List(String)); is(part, List(Token))
+	local last_operator_position = 0
+	for i, token in ipairs(tokens) do
+		if token.token_type == ":" or token.token_type == "<" or token.token_type == ">" or token.token_type == "=" then
+			local last_operator = operators[#operators]
+			if token.token_type == "=" and last_operator_position == i - 1 and last_operator and (last_operator == "<" or last_operator == ">") then operators[#operators] = last_operator .. "="
 			else
-				parts[#parts + 1], part, ops[#ops + 1] = part, {}, word.token_type
+				parts[#parts + 1], part, operators[#operators + 1] = part, {}, token.token_type
 			end
-			last_op_at = i
-		elseif word.token_type ~= "space" then part[#part + 1] = word end
+			last_operator_position = i
+		elseif token.token_type ~= "whitespace" then part[#part + 1] = token end
 	end
 	parts[#parts + 1] = part
-	local name_at = 0
-	for i, one in ipairs(parts) do
-		local word = one[1]
-		if name_at == 0 and word and #one == 1 and word.token_type == "ident" then name_at = i end
+	local name_index = 0
+	for i, part_tokens in ipairs(parts) do
+		local token = part_tokens[1]
+		if name_index == 0 and token and #part_tokens == 1 and token.token_type == "ident" then name_index = i end
 	end
-	local name = values.word(parts[name_at] or {})
-	if not name then return "maybe" end
-	local plain, bound = without_bound(name)
-	local here, is_length = measure(plain, setting)
-	if here then
-		local function value(i)
-			--: is(i, Number)
+	local name = values.get_keyword(parts[name_index] or {})
+	if not name then return "unknown" end
+	local range_feature_name, prefix_operator = split_range_prefix(name)
+	local feature_value, is_length = get_range_feature_value(range_feature_name, environment)
+	if feature_value then
+		local function parse_part_value(part_index)
+			--: is(part_index, Number)
 			--: returns(Optional(Number))
-			local one = parts[i] or {}
-			local found = nil
-			--: is(found, Optional(Number))
-			if is_length then found = px(one, setting) else found = number(one) end
-			if found and plain == "width" and widths then widths[#widths + 1] = found end
-			return found
+			local part_tokens = parts[part_index] or {}
+			local parsed_value = nil
+			--: is(parsed_value, Optional(Number))
+			if is_length then parsed_value = resolve_length(part_tokens, environment) else parsed_value = parse_number(part_tokens) end
+			if parsed_value and range_feature_name == "width" and width_breakpoints then width_breakpoints[#width_breakpoints + 1] = parsed_value end
+			return parsed_value
 		end
-		if #ops == 0 then return bound == "=" and answer_of(here ~= 0) or "no" end
-		if ops[1] == ":" then
-			local there = value(2)
-			if name_at ~= 1 or #parts ~= 2 or not there then return "no" end
-			return answer_of(compared(here, bound, there))
+		if #operators == 0 then return prefix_operator == "=" and to_query_result(feature_value ~= 0) or "no" end
+		if operators[1] == ":" then
+			local queried_value = parse_part_value(2)
+			if name_index ~= 1 or #parts ~= 2 or not queried_value then return "no" end
+			return to_query_result(compare(feature_value, prefix_operator, queried_value))
 		end
-		local answer = true
-		for i, op in ipairs(ops) do
-			local is_before = i < name_at
-			local there = value(is_before and i or i + 1)
-			if not there or op == ":" or bound ~= "=" then return "no" end
-			answer = answer and compared(here, is_before and TURNED[op] or op, there)
+		local is_match = true
+		for i, operator in ipairs(operators) do
+			local is_before = i < name_index
+			local queried_value = parse_part_value(is_before and i or i + 1)
+			if not queried_value or operator == ":" or prefix_operator ~= "=" then return "no" end
+			is_match = is_match and compare(feature_value, is_before and REVERSED_OPERATORS[operator] or operator, queried_value)
 		end
-		return answer_of(answer)
+		return to_query_result(is_match)
 	end
-	local own, wanted = WORDS[name], values.word(parts[2] or {})
-	if name == "prefers-color-scheme" then own = setting.is_dark and "dark" or "light"
-	elseif name == "orientation" then own = setting.w > setting.h and "landscape" or "portrait" end
-	if not own then return "maybe" end
-	if #ops == 0 then return answer_of(own ~= "none" and own ~= "no-preference") end
-	if ops[1] ~= ":" or not wanted then return "no" end
-	return answer_of(own == wanted)
+	local keyword, queried_keyword = DISCRETE_FEATURE_VALUES[name], values.get_keyword(parts[2] or {})
+	if name == "prefers-color-scheme" then keyword = environment.prefers_dark and "dark" or "light"
+	elseif name == "orientation" then keyword = environment.viewport_width > environment.viewport_height and "landscape" or "portrait" end
+	if not keyword then return "unknown" end
+	if #operators == 0 then return to_query_result(keyword ~= "none" and keyword ~= "no-preference") end
+	if operators[1] ~= ":" or not queried_keyword then return "no" end
+	return to_query_result(keyword == queried_keyword)
 end
 
-local condition
+local evaluate_media_condition
 
--- One thing in brackets, and what comes after it.
-local function in_brackets(words, at, setting, widths)
-	--: is(words, List(Word)); is(at, Number); is(setting, Setting); is(widths, Optional(List(Number)))
-	--: returns(Answer, Number)
-	local word = words[at]
-	if not word then return "maybe", at + 1 end
-	if word.token_type ~= "(" then
-		if word.token_type == "function" then
-			local _, after = css.group(words, at)
-			return "maybe", after
+-- Evaluates one operand of a condition and returns the position after it.
+local function evaluate_media_in_parens(tokens, position, environment, width_breakpoints)
+	--: is(tokens, List(Token)); is(position, Number); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
+	--: returns(QueryResult, Number)
+	local token = tokens[position]
+	if not token then return "unknown", position + 1 end
+	if token.token_type ~= "(" then
+		if token.token_type == "function" then
+			local _, next_position = css.get_block_contents(tokens, position)
+			return "unknown", next_position
 		end
-		return "maybe", at + 1
+		return "unknown", position + 1
 	end
-	local inside, after = css.group(words, at)
-	inside = css.trimmed(inside)
-	local first = inside[1]
-	if first and (first.token_type == "(" or first.token_type == "function" or first.token_type == "ident" and first.text:lower() == "not") then return condition(inside, setting, widths), after end
-	return feature(inside, setting, widths), after
+	local block_tokens, next_position = css.get_block_contents(tokens, position)
+	block_tokens = css.trim_whitespace(block_tokens)
+	local first_token = block_tokens[1]
+	if first_token and (first_token.token_type == "(" or first_token.token_type == "function" or first_token.token_type == "ident" and first_token.text:lower() == "not") then return evaluate_media_condition(block_tokens, environment, width_breakpoints), next_position end
+	return evaluate_media_feature(block_tokens, environment, width_breakpoints), next_position
 end
 
-function condition(words, setting, widths)
-	--: is(words, List(Word)); is(setting, Setting); is(widths, Optional(List(Number)))
-	--: returns(Answer)
-	local answer, i, op, is_not = nil, 1, "", false
-	--: is(answer, Optional(Answer))
-	while i <= #words do
-		local word = words[i]
-		if not word then break end
-		local name = word.token_type == "ident" and word.text:lower() or ""
-		if word.token_type == "space" then i = i + 1
-		elseif name == "not" then is_not, i = true, i + 1
-		elseif name == "and" or name == "or" then op, i = name, i + 1
+function evaluate_media_condition(tokens, environment, width_breakpoints)
+	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
+	--: returns(QueryResult)
+	local result, position, operator, is_negated = nil, 1, "", false
+	--: is(result, Optional(QueryResult))
+	while position <= #tokens do
+		local token = tokens[position]
+		if not token then break end
+		local keyword = token.token_type == "ident" and token.text:lower() or ""
+		if token.token_type == "whitespace" then position = position + 1
+		elseif keyword == "not" then is_negated, position = true, position + 1
+		elseif keyword == "and" or keyword == "or" then operator, position = keyword, position + 1
 		else
-			local own, after = in_brackets(words, i, setting, widths)
-			if is_not then own, is_not = opposite(own), false end
-			if answer == nil then answer = own
-			elseif op == "and" then answer = (answer == "no" or own == "no") and "no" or (answer == "maybe" or own == "maybe") and "maybe" or "yes"
-			elseif op == "or" then answer = (answer == "yes" or own == "yes") and "yes" or (answer == "maybe" or own == "maybe") and "maybe" or "no"
-			else answer = "maybe" end
-			i = after
+			local operand, next_position = evaluate_media_in_parens(tokens, position, environment, width_breakpoints)
+			if is_negated then operand, is_negated = negate(operand), false end
+			if result == nil then result = operand
+			elseif operator == "and" then result = (result == "no" or operand == "no") and "no" or (result == "unknown" or operand == "unknown") and "unknown" or "yes"
+			elseif operator == "or" then result = (result == "yes" or operand == "yes") and "yes" or (result == "unknown" or operand == "unknown") and "unknown" or "no"
+			else result = "unknown" end
+			position = next_position
 		end
 	end
-	return answer or "maybe"
+	return result or "unknown"
 end
 
-local function matches(words, setting, widths)
-	--: is(words, List(Word)); is(setting, Setting); is(widths, Optional(List(Number)))
-	--: returns(Answer)
-	words = css.trimmed(words)
-	if #words == 0 then return "yes" end
-	local all = "no"
-	--: is(all, Answer)
-	for _, one in ipairs(css.split(words, ",")) do
-		local query, is_not, kind = css.trimmed(one), false, nil
-		--: is(kind, Optional(String))
-		local rest = {}
-		--: is(rest, List(Word))
-		local i = 1
-		while i <= #query do
-			local word = query[i]
-			if not word then break end
-			local name = word.token_type == "ident" and word.text:lower() or ""
-			if word.token_type == "(" or word.token_type == "function" then break
-			elseif name == "not" then
-				-- "not (…)" is a condition of its own; "not screen and (…)" is about all of it.
-				local after = query[i + 2]
-				if after and after.token_type == "(" then break end
-				is_not = true
-			elseif name ~= "" and name ~= "only" and name ~= "and" then kind = name end
-			i = i + 1
+local function evaluate_media_query_list(tokens, environment, width_breakpoints)
+	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
+	--: returns(QueryResult)
+	tokens = css.trim_whitespace(tokens)
+	if #tokens == 0 then return "yes" end
+	local list_result = "no"
+	--: is(list_result, QueryResult)
+	for _, query_tokens in ipairs(css.split_tokens(tokens, ",")) do
+		local query, is_negated, media_type = css.trim_whitespace(query_tokens), false, nil
+		--: is(media_type, Optional(String))
+		local condition_tokens = {}
+		--: is(condition_tokens, List(Token))
+		local position = 1
+		while position <= #query do
+			local token = query[position]
+			if not token then break end
+			local keyword = token.token_type == "ident" and token.text:lower() or ""
+			if token.token_type == "(" or token.token_type == "function" then break
+			elseif keyword == "not" then
+				-- In "not (…)", `not` belongs to the condition; in "not screen and (…)", to the whole query.
+				local token_after_whitespace = query[position + 2]
+				if token_after_whitespace and token_after_whitespace.token_type == "(" then break end
+				is_negated = true
+			elseif keyword ~= "" and keyword ~= "only" and keyword ~= "and" then media_type = keyword end
+			position = position + 1
 		end
-		for k = i, #query do
-			local word = query[k]
-			if word then rest[#rest + 1] = word end
+		for condition_position = position, #query do
+			local token = query[condition_position]
+			if token then condition_tokens[#condition_tokens + 1] = token end
 		end
-		local own = "yes"
-		--: is(own, Answer)
-		if kind and kind ~= "all" and kind ~= "screen" then own = "no" end
-		if #rest > 0 then
-			-- Asked also if it isn't for the screen, as it only costs a width more.
-			local more = condition(rest, setting, widths)
-			if own == "yes" then own = more end
+		local query_result = "yes"
+		--: is(query_result, QueryResult)
+		if media_type and media_type ~= "all" and media_type ~= "screen" then query_result = "no" end
+		if #condition_tokens > 0 then
+			-- Also evaluated for other media types, which only adds unneeded width breakpoints.
+			local condition_result = evaluate_media_condition(condition_tokens, environment, width_breakpoints)
+			if query_result == "yes" then query_result = condition_result end
 		end
-		if #query == 0 then own = "no" end
-		if is_not then own = opposite(own) end
-		if own == "yes" or own == "maybe" and all == "no" then all = own end
+		if #query == 0 then query_result = "no" end
+		if is_negated then query_result = negate(query_result) end
+		if query_result == "yes" or query_result == "unknown" and list_result == "no" then list_result = query_result end
 	end
-	return all
+	return list_result
 end
 
-function M.matches(words, setting)
-	--: is(words, List(Word)); is(setting, Setting)
-	--: returns(Answer)
-	return matches(words, setting, nil)
+-- An empty list matches.
+function M.evaluate(tokens, environment)
+	--: is(tokens, List(Token)); is(environment, MediaEnvironment)
+	--: returns(QueryResult)
+	return evaluate_media_query_list(tokens, environment, nil)
 end
 
-function M.collect_width_breakpoints(words, setting, into)
-	--: is(words, List(Word)); is(setting, Setting); is(into, List(Number))
+-- Adds the widths, in CSS pixels, at which the result can change: at each of them or right above it.
+function M.collect_width_breakpoints(tokens, environment, width_breakpoints)
+	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, List(Number))
 	--: returns()
-	matches(words, setting, into)
+	evaluate_media_query_list(tokens, environment, width_breakpoints)
 end
 
 return M

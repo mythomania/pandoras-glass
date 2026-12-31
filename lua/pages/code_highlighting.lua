@@ -1,6 +1,7 @@
 -- The colors of programs in a document, by whatever knows their languages (documents.syntax).
 --
---   coloring.new(reader_of, arrived) -> colored, for pages.document_view and pages.from_document. reader_of(language): as the document calls it, such as "lua"; nil if nothing here knows it.
+--   coloring.new(reader_of, arrived) -> colored, for pages.document_view and pages.from_document. reader_of(language): as the document
+--   calls it, such as "lua"; nil if nothing here knows it.
 --     arrived(): one more can be colored, such as with viewing:restyle()
 local documents = require("documents.document")
 local results = require("results")

@@ -1,10 +1,11 @@
--- The fonts of a page: for families, weight and slant as CSS has them, a list to lay text out with, and what there is to know of its first one.
+-- The fonts of a page: for families, weight and slant as CSS has them, a list to lay text out with, and what there is to know of its first
+-- one.
 --
---   fonts.new(all, options) -> { of }. all: text.fonts. options.system: the system's fonts, as text.system_fonts has them, or nil. options.generic: which families "serif", "sans-serif",
---     "monospace", "cursive", "fantasy" and "system-ui" stand for here, best first. options.last: the face of last resort
---   fonts.of_lists(list_of) -> { of }: with the font lists that a program uses for its other text. list_of(families) -> a list (text.fonts) for the first of these families that it has one for. Bold and
---     italic are what that list has for them
---   of(families, weight, is_italic) -> Font
+--   fonts.new(all, options) -> { of }. all: text.fonts. options.system: the system's fonts, as text.system_fonts has them, or nil.
+--     options.generic: which families "serif", "sans-serif", "monospace", "cursive", "fantasy" and "system-ui" stand for here, best first.
+--   options.last: the face of last resort fonts.of_lists(list_of) -> { of }: with the font lists that a program uses for its other text.
+--     list_of(families) -> a list (text.fonts) for the first of these families that it has one for. Bold and italic are what that list has
+--   for them of(families, weight, is_italic) -> Font
 --   font.metrics(size) -> Metrics, in pixels
 local describe = require("text.font_names")
 local fonts = require("text.fonts")

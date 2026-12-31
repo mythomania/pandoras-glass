@@ -1,7 +1,9 @@
--- What the elements of a page become when it's laid out (CSS 2.2, 9.2; CSS Display 3; CSS Tables 3, 2): blocks, lines, tables, and what stands for itself, such as a picture.
+-- What the elements of a page become when it's laid out (CSS 2.2, 9.2; CSS Display 3; CSS Tables 3, 2): blocks, lines, tables, and what
+-- stands for itself, such as a picture.
 --
---   boxes.of(page, styling, options) -> Tree. tree.root: the box of <html>. tree.texts: every box of lines in the order of the text, each one's number its place in this list
---   boxes.number(value, bullet) -> how a list writes a number, without what comes after it, or nil if it can't
+--   boxes.of(page, styling, options) -> Tree. tree.root: the box of <html>. tree.texts: every box of lines in the order of the text, each
+--   one's number its place in this list boxes.number(value, bullet) -> how a list writes a number, without what comes after it, or nil if
+--   it can't
 local inline = require("pages.inline_formatting")
 local properties = require("pages.properties")
 local styles = require("pages.styles")
@@ -28,7 +30,8 @@ local floor = math.floor
 --: Group = { style = Style, element = Optional(Element), rows = List(Row), what = OneOf("table-header-group", "table-row-group", "table-footer-group") }
 --: Column = { style = Style, span = Number, group = Optional(Style) }
 --: Table = { discriminator = "table", captions = List(Box), columns = List(Column), groups = List(Group) }
--- element: whose box it is, nil if it's made only to hold others. style: with is_own false that of what is around it, of which only what is passed on counts.
+-- element: whose box it is, nil if it's made only to hold others. style: with is_own false that of what is around it, of which only what is
+-- passed on counts.
 --: Box = { style = Style, element = Optional(Element), is_own = Boolean, what = OneOf(Blocks, Lines, Table, Replaced), marker = Optional(Marker) }
 --: AtomPiece = { discriminator = "atom", style = Style, element = Optional(Element), box = Box }
 --: Piece = OneOf(inline.TextPiece, inline.OpenPiece, inline.ClosePiece, inline.BreakPiece, AtomPiece)
@@ -138,8 +141,8 @@ function M.create(page, styling, options)
 		--: returns(Style)
 		local own = plains[style]
 		if not own or own.display ~= display then
-			own = properties.inherited(style)
-			own.display, own.decorations, own.isolates = display, style.decorations, style.isolates == "plaintext" and "plaintext" or "normal"
+			own = properties.create_inherited_style(style)
+			own.display, own.text_decorations, own.unicode_bidi = display, style.text_decorations, style.unicode_bidi == "plaintext" and "plaintext" or "normal"
 			plains[style] = own
 		end
 		return own
@@ -164,7 +167,7 @@ function M.create(page, styling, options)
 				for _, one in ipairs(tree.list_descendant_elements_by_name(owner, "li")) do
 					local around = one.parent
 					while around and not LISTS[around.name] do around = around.parent end
-					if around == owner and styling.of(one).style.display == "list-item" then value = value + 1 end
+					if around == owner and styling.get_computed_style(one).style.display == "list-item" then value = value + 1 end
 				end
 			else value = 1 end
 		end
@@ -176,13 +179,13 @@ function M.create(page, styling, options)
 		--: is(element, Element); is(style, Style)
 		--: returns(Optional(Marker))
 		local value = number_of(element)
-		if style.bullet == "none" then return nil end
-		local own = properties.inherited(style)
-		own.white_space, own.transform, own.indent, own.isolates = "pre", "none", { px = 0, percent = 0 }, "isolate"
-		if style.bullet == "text" then return { text = style.bullet_text, symbol = "", style = own } end
-		local symbol = SYMBOLS[style.bullet]
+		if style.list_style_type == "none" then return nil end
+		local own = properties.create_inherited_style(style)
+		own.white_space, own.text_transform, own.text_indent, own.unicode_bidi = "pre", "none", { px = 0, percentage = 0 }, "isolate"
+		if style.list_style_type == "text" then return { text = style.list_style_text, symbol = "", style = own } end
+		local symbol = SYMBOLS[style.list_style_type]
 		if symbol then return { text = "", symbol = symbol, style = own } end
-		return { text = M.number(value, style.bullet) .. ". ", symbol = "", style = own }
+		return { text = M.number(value, style.list_style_type) .. ". ", symbol = "", style = own }
 	end
 
 	-- Gathers what comes one after another in a box, and puts lines around what stands in lines.
@@ -202,7 +205,7 @@ function M.create(page, styling, options)
 		local function is_there(length)
 			--: is(length, Optional(values.Length))
 			--: returns(Boolean)
-			return length ~= nil and (length.px ~= 0 or length.percent ~= 0)
+			return length ~= nil and (length.px ~= 0 or length.percentage ~= 0)
 		end
 		return is_there(style.margin_left) or is_there(style.margin_right) or is_there(style.padding_left) or is_there(style.padding_right) or style.border_left.style ~= "none" and style.border_left.width > 0
 			or style.border_right.style ~= "none" and style.border_right.width > 0
@@ -227,9 +230,9 @@ function M.create(page, styling, options)
 		if not into.is_blank then
 			local style = plain(into.style, "block")
 			-- CSS 2.2, 16.1: of the lines that stand between blocks, only those at the very beginning are indented.
-			if #into.all > 0 and (style.indent.px ~= 0 or style.indent.percent ~= 0) then
-				style = properties.inherited(style)
-				style.display, style.decorations, style.isolates, style.indent = "block", into.style.decorations, into.style.isolates == "plaintext" and "plaintext" or "normal", { px = 0, percent = 0 }
+			if #into.all > 0 and (style.text_indent.px ~= 0 or style.text_indent.percentage ~= 0) then
+				style = properties.create_inherited_style(style)
+				style.display, style.text_decorations, style.unicode_bidi, style.text_indent = "block", into.style.text_decorations, into.style.unicode_bidi == "plaintext" and "plaintext" or "normal", { px = 0, percentage = 0 }
 			end
 			into.all[#into.all + 1] = (lines_box(style, pieces))
 		end
@@ -306,18 +309,18 @@ function M.create(page, styling, options)
 	local function generated(into, element, which)
 		--: is(into, Gathered); is(element, Element); is(which, OneOf("before", "after"))
 		--: returns()
-		local own = styling.beside(element, which)
+		local own = styling.get_pseudo_element_style(element, which)
 		if not own or own.style.display == "none" then return end
 		local style = own.style
 		local text = ""
-		for _, piece in ipairs(style.pieces or {}) do
+		for _, piece in ipairs(style.content_items or {}) do
 			if piece.discriminator == "text" then text = text .. piece.text
 			else
 				local all = style.quotes or quotes_of(M.language(element))
-				if piece.discriminator == "close" and quote_depth > 0 then quote_depth = quote_depth - 1 end
+				if piece.discriminator == "close-quote" and quote_depth > 0 then quote_depth = quote_depth - 1 end
 				local at = math.min(quote_depth, #all / 2 - 1)
-				if at >= 0 then text = text .. (all[at * 2 + (piece.discriminator == "open" and 1 or 2)] or "") end
-				if piece.discriminator == "open" then quote_depth = quote_depth + 1 end
+				if at >= 0 then text = text .. (all[at * 2 + (piece.discriminator == "open-quote" and 1 or 2)] or "") end
+				if piece.discriminator == "open-quote" then quote_depth = quote_depth + 1 end
 			end
 		end
 		if style.display == "inline" or style.display == "contents" then
@@ -351,7 +354,7 @@ function M.create(page, styling, options)
 		if style.display == "table" or style.display == "inline-table" then return table_of(element, style) end
 		local into = gathering(style)
 		local marker = style.display == "list-item" and marker_of(element, style) or nil
-		if marker and style.is_bullet_inside then
+		if marker and style.is_marker_inside then
 			if marker.symbol == "" then
 				into.pieces[1] = { discriminator = "open", style = marker.style, element = nil, is_start = true }
 				add_text(into, marker.text, marker.style, nil)
@@ -392,7 +395,7 @@ function M.create(page, styling, options)
 	function add_element(into, element)
 		--: is(into, Gathered); is(element, Element)
 		--: returns()
-		local style = styling.of(element).style
+		local style = styling.get_computed_style(element).style
 		local display = style.display
 		if display == "none" then return end
 		if element.element_namespace == "html" then
@@ -476,7 +479,7 @@ function M.create(page, styling, options)
 			for _, node in ipairs(around.child_nodes) do
 				if node.discriminator == "text" then add_text(loose, node.text, own, around)
 				else
-					local child = styling.of(node).style
+					local child = styling.get_computed_style(node).style
 					local display = child.display
 					if display == "contents" and not replaced(node, child) then add(node, child)
 					elseif display:find("^table%-") and not replaced(node, child) then
@@ -564,7 +567,7 @@ function M.create(page, styling, options)
 			elseif own and what == "table-column-group" then
 				local has_any = false
 				for _, node in ipairs(own.child_nodes) do
-					local column = node.discriminator == "element" and styling.of(node).style
+					local column = node.discriminator == "element" and styling.get_computed_style(node).style
 					if node.discriminator == "element" then
 						if column and column.display == "table-column" then
 							made.columns[#made.columns + 1], has_any = { style = column, span = count_of(node.attributes.span, 1000), group = part.style }, true
@@ -617,7 +620,7 @@ function M.create(page, styling, options)
 		else return end
 	end
 
-	local root = box_of(page.root, styling.of(page.root).style)
+	local root = box_of(page.root, styling.get_computed_style(page.root).style)
 	number_all(root)
 	return { root = root, texts = texts }
 end

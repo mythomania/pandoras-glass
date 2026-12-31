@@ -1,14 +1,19 @@
--- A document as a part of a UI that is drawn by ourselves (ui.elements), wherever that stands and as often as somebody wants; it scrolls by itself: scrolled piece by piece, so a long one costs no more than what is seen of it.
+-- A document as a part of a UI that is drawn by ourselves (ui.elements), wherever that stands and as often as somebody wants; it scrolls by
+-- itself: scrolled piece by piece, so a long one costs no more than what is seen of it.
 --
---   part.new(viewing, options) -> Part. options.name: what it's called. options.kept: ui.persistent_state's, for where it is scrolled to and for time. options.screen(): the screen's size and
+--   part.new(viewing, options) -> Part. options.name: what it's called. options.kept: ui.persistent_state's, for where it is scrolled to
+--   and for time. options.screen(): the screen's size and
 --     density. options.ring: the color around a link that has the focus.
 --   part:ask(): it wants the keyboard, as soon as it's there
---   part:create_element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
---     Home and End go to its beginning and end. Everything else that scrolls comes with the view
+--   part:create_element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab
+--     goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape
+--     unselects; dragging, a double and a triple press select; Home and End go to its beginning and end. Everything else that scrolls comes
+--     with the view
 --   part.scroll_bar_state: a scroll bar's (ui.bar). ui.window_renderer takes a Part as it is
---   part:show(key): brings a piece into view, as little as that takes. part.searchable_content: for ui.search, which ui.window_renderer opens with Ctrl+F
---   options.borrowed: pages.engine_element's, if a web engine may show it: then that is shown as soon as it's there, and Ctrl+F searches there
---   part:go(name) -> whether the document has that place: goes there
+--   part:show(key): brings a piece into view, as little as that takes. part.searchable_content: for ui.search, which ui.window_renderer
+--   opens with Ctrl+F
+--   options.borrowed: pages.engine_element's, if a web engine may show it: then that is shown as soon as it's there, and Ctrl+F searches
+--   there part:go(name) -> whether the document has that place: goes there
 local arrange = require("ui.layout_functions")
 local bars = require("ui.bar")
 local borrowing = require("pages.engine_element")
@@ -392,7 +397,8 @@ local function at_places(areas)
 	}
 end
 
--- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a picture in it has arrived.
+-- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a
+-- picture in it has arrived.
 local function arranged(self, key, name, areas)
 	--: is(self, Part); is(key, String); is(name, String); is(areas, Function({}, { List(Area) }))
 	--: returns(elements.LayoutManager)

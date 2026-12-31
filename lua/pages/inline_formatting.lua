@@ -1,8 +1,9 @@
--- Text with all that stands in it in one line or more: an inline formatting context of CSS 2.2, 9.4.2 and 10.8, with CSS Text 3 and CSS Inline 3 as far as they are in the subset.
+-- Text with all that stands in it in one line or more: an inline formatting context of CSS 2.2, 9.4.2 and 10.8, with CSS Text 3 and CSS
+-- Inline 3 as far as they are in the subset.
 --
 --   inline.read(pieces, root, options) -> Prepared. pieces: what stands in it, in order. root: the style of the box around it
---   prepared.text: all of it as it is shown, so that a place in it is a byte: spaces are put together as CSS says, "\n" where it says that a line ends, and U+FFFC for what isn't text.
---     Marks for the order of text are in it, too, which inline.plain takes out
+--   prepared.text: all of it as it is shown, so that a place in it is a byte: spaces are put together as CSS says, "\n" where it says that
+--     a line ends, and U+FFFC for what isn't text. Marks for the order of text are in it, too, which inline.plain takes out
 --   prepared.widths() -> least, most: as narrow as it goes without a word standing out, and all in one line
 --   prepared.lay(width) -> Laid
 --   inline.place(laid, x, y) -> the byte there. inline.rects(laid, from, to) -> List(Rect): where these bytes are shown
@@ -40,18 +41,20 @@ local EPS = 1 / 64
 --: AtomPiece = { discriminator = "atom", style = Style, element = Optional(Element), atom = Atom }
 --: BreakPiece = { discriminator = "break", element = Optional(Element) }
 --: Piece = OneOf(TextPiece, OpenPiece, ClosePiece, AtomPiece, BreakPiece)
--- is_old: a page in quirks mode, or nearly so, where a line without text of its own may be lower than one with. language: of an element's text.
+-- is_old: a page in quirks mode, or nearly so, where a line without text of its own may be lower than one with. language: of an element's
+-- text.
 --: Options = { fonts = fonts.Fonts, is_old = Boolean, language = Function({ Optional(Element) }, { Optional(String) }) }
 
 -- An inline element in the text.
 --: InlineBox = { id = Number, style = Style, element = Optional(Element), outer = Optional(InlineBox), is_start = Boolean, is_end = Boolean, font = fonts.Font, size = Number }
--- What code points have in common. box: the innermost element around them, nil if it's only the root. meets: the style of the innermost element that is around them and what is before them.
+-- What code points have in common. box: the innermost element around them, nil if it's only the root. meets: the style of the innermost
+-- element that is around them and what is before them.
 --: Span = { style = Style, box = Optional(InlineBox), atom = Optional(Atom), element = Optional(Element), font = fonts.Font, size = Number, meets = Style, is_mark = Boolean, is_opaque = Boolean, language = Optional(String) }
 --: Shaped = { glyphs = List(layouts.PositionedGlyph), unsafe = Map(Number, Boolean), width = Number }
 -- Code points of one span, level, script and face.
 --: Item = { first = Number, last = Number, span = Span, face = Optional(faces.Face), level = Number, script = Optional(String), glyphs = List(layouts.PositionedGlyph) }
--- offs: the byte of each code point, and the one after the last. opens, closes: the elements that begin right before a code point and end right after it, the outer ones first. start: where its
--- text begins in all of it.
+-- offs: the byte of each code point, and the one after the last. opens, closes: the elements that begin right before a code point and end
+-- right after it, the outer ones first. start: where its text begins in all of it.
 --: Para = { cps = List(Number), offs = List(Number), text = String, spans = List(Span), items = List(Item), item_at = List(Item), adv = Map(Number, Number), unsafe = Map(Number, Boolean), brk = List(Number), gb = List(Boolean), levels = bidi.BidiParagraph, opens = Map(Number, List(InlineBox)), closes = Map(Number, List(InlineBox)), start = Number, is_ended = Boolean }
 
 -- x: of its left edge. y: of its baseline. first, last: its code points. from, to: its bytes in the whole text.
@@ -94,7 +97,7 @@ local function fixed(length, of)
 	--: is(length, Optional(Length)); is(of, Number)
 	--: returns(Number)
 	if not length then return 0 end
-	return length.px + length.percent * of / 100
+	return length.px + length.percentage * of / 100
 end
 
 -- How wide the edge of an element is, on the left or right: margin, border and padding. of: what percentages are of.
@@ -112,12 +115,13 @@ local function strut(style, font, size)
 	--: is(style, Style); is(font, fonts.Font); is(size, Number)
 	--: returns(Number, Number, Number)
 	local own = font.metrics(size)
-	local height = style.line_px or style.line_factor and style.line_factor * size or own.ascent + own.descent + floor(own.gap + 0.5)
+	local height = style.line_height_px or style.line_height_factor and style.line_height_factor * size or own.ascent + own.descent + floor(own.gap + 0.5)
 	local up = own.ascent + floor((height - own.ascent - own.descent) / 2)
 	return up, height - up, height
 end
 
--- Where a line may end between two ASCII characters is not UAX 14 in Chromium, but a table: an address stays whole, except before what follows its "?".
+-- Where a line may end between two ASCII characters is not UAX 14 in Chromium, but a table: an address stays whole, except before what
+-- follows its "?".
 local OPENING = "[%(<%[{]"
 local function ascii_break(previous, before, after)
 	--: is(previous, Number); is(before, Number); is(after, Number)
@@ -138,9 +142,9 @@ function M.read(pieces, root, options)
 	local function font_of(style)
 		--: is(style, Style)
 		--: returns(fonts.Font)
-		return options.fonts.of(style.families, style.weight, style.is_italic)
+		return options.fonts.of(style.font_families, style.font_weight, style.is_italic)
 	end
-	local root_font, root_size = font_of(root), properties.shown_size(root)
+	local root_font, root_size = font_of(root), properties.get_used_font_size(root)
 	local paras, count = {}, 0
 	--: is(paras, List(Para))
 
@@ -183,13 +187,13 @@ function M.read(pieces, root, options)
 	local function span_of(style, element, atom, mark)
 		--: is(style, Style); is(element, Optional(Element)); is(atom, Optional(Atom)); is(mark, Boolean)
 		--: returns(Span)
-		return { style = style, box = box, atom = atom, element = element, font = font_of(style), size = properties.shown_size(style), meets = meets, is_mark = mark, is_opaque = is_opaque, language = options.language(element) }
+		return { style = style, box = box, atom = atom, element = element, font = font_of(style), size = properties.get_used_font_size(style), meets = meets, is_mark = mark, is_opaque = is_opaque, language = options.language(element) }
 	end
 
 	for _, piece in ipairs(pieces) do
 		if piece.discriminator == "text" then
 			local style = piece.style
-			local text = casing.apply(piece.text, style.transform, options.language(piece.element), before)
+			local text = casing.apply(piece.text, style.text_transform, options.language(piece.element), before)
 			before = piece.text:match("[%z\1-\127\194-\244][\128-\191]*$") or before
 			local has_collapse, keeps_lines = collapses(style), style.white_space ~= "normal" and style.white_space ~= "nowrap"
 			is_opaque = piece.is_opaque
@@ -219,16 +223,16 @@ function M.read(pieces, root, options)
 		elseif piece.discriminator == "open" then
 			local style = piece.style
 			count = count + 1
-			local made = { id = count, style = style, element = piece.element, outer = box, is_start = piece.is_start, is_end = false, font = font_of(style), size = properties.shown_size(style) }
+			local made = { id = count, style = style, element = piece.element, outer = box, is_start = piece.is_start, is_end = false, font = font_of(style), size = properties.get_used_font_size(style) }
 			--: is(made, InlineBox)
 			local place = #waiting + 1
 			waiting[place] = made
 			box = waiting[place]
-			if style.isolates == "isolate" then put(style.is_rtl and RLI or LRI, span_of(style, piece.element, nil, true)) elseif style.isolates == "plaintext" then put(FSI, span_of(style, piece.element, nil, true)) end
+			if style.unicode_bidi == "isolate" then put(style.is_rtl and RLI or LRI, span_of(style, piece.element, nil, true)) elseif style.unicode_bidi == "plaintext" then put(FSI, span_of(style, piece.element, nil, true)) end
 		elseif piece.discriminator == "close" then
 			local own = box
 			if own then
-				if own.style.isolates ~= "normal" then put(PDI, span_of(own.style, own.element, nil, true)) end
+				if own.style.unicode_bidi ~= "normal" then put(PDI, span_of(own.style, own.element, nil, true)) end
 				own.is_end = piece.is_end
 				local is_waiting = false
 				for i, one in ipairs(waiting) do is_waiting = is_waiting or one == own and i > 0 end
@@ -237,7 +241,7 @@ function M.read(pieces, root, options)
 					local style, around = own.style, own.outer and own.outer.style or root
 					local is_edged = edge(style, true, 0) ~= 0 or edge(style, false, 0) ~= 0
 					if is_edged then has_edges = true end
-					if is_edged or style.vertical_align ~= "baseline" or style.font_size ~= around.font_size or style.line_px ~= around.line_px or style.line_factor ~= around.line_factor then put(0x2060, span_of(own.style, own.element, nil, true)) else waiting[#waiting] = nil end
+					if is_edged or style.vertical_align ~= "baseline" or style.font_size ~= around.font_size or style.line_height_px ~= around.line_height_px or style.line_height_factor ~= around.line_height_factor then put(0x2060, span_of(own.style, own.element, nil, true)) else waiting[#waiting] = nil end
 				end
 				if #cps > 0 and not is_waiting or opens[#cps] then
 					local all = closes[#cps] or {}
@@ -309,7 +313,7 @@ function M.read(pieces, root, options)
 			breaks[i] = allowed
 		end
 		para.brk = breaks
-		local base = root.isolates ~= "plaintext" and (root.is_rtl and "rtl" or "ltr") or nil
+		local base = root.unicode_bidi ~= "plaintext" and (root.is_rtl and "rtl" or "ltr") or nil
 		para.levels = bidi.resolve_paragraph(own, base)
 		-- Pieces of one span, level, script and face.
 		for _, level in ipairs(bidi.list_level_runs(para.levels, #own)) do
@@ -350,7 +354,7 @@ function M.read(pieces, root, options)
 			--: returns(Boolean)
 			local a, b = before.span, after.span
 			if not before.face or before.face ~= after.face or before.level ~= after.level or before.script ~= after.script or after.first ~= before.last + 1 then return false end
-			if a.size ~= b.size or a.language ~= b.language or a.style.letter_px ~= b.style.letter_px or a.style.word_px ~= b.style.word_px then return false end
+			if a.size ~= b.size or a.language ~= b.language or a.style.letter_spacing ~= b.style.letter_spacing or a.style.word_spacing ~= b.style.word_spacing then return false end
 			for _, one in ipairs(para.closes[before.last] or {}) do if edge(one.style, one.style.is_rtl, 0) ~= 0 then return false end end
 			for _, one in ipairs(para.opens[after.first] or {}) do if edge(one.style, not one.style.is_rtl, 0) ~= 0 then return false end end
 			return true
@@ -414,7 +418,7 @@ function M.read(pieces, root, options)
 		--: is(style, Style); is(x, Number)
 		--: returns(Number)
 		local metrics = root_font.metrics(root_size)
-		local step = style.tab_px or style.tab * (metrics.space + root.letter_px + root.word_px)
+		local step = style.tab_size_px or style.tab_size * (metrics.space + root.letter_spacing + root.word_spacing)
 		if step <= 0 then return 0 end
 		local w = (floor(x / step + EPS) + 1) * step - x
 		-- One that is hardly wider than nothing goes to the next stop.
@@ -484,7 +488,7 @@ function M.read(pieces, root, options)
 			else
 				if x + spaces + open + w + close > width + EPS and i > s then
 					if allowed > 0 then return allowed end
-					local is_breakable = style.wrap_anywhere ~= "normal" or style.word_break == "break-word"
+					local is_breakable = style.overflow_wrap ~= "normal" or style.word_break == "break-word"
 					if is_breakable and wraps(style) then
 						local at = i - 1
 						while at >= s and not para.gb[at] do at = at - 1 end
@@ -564,7 +568,8 @@ function M.read(pieces, root, options)
 				for _, part in ipairs(parts) do row[#row + 1] = { item = part.item, first = part.first, last = part.last, rtl = rtl } end
 			end
 		end
-		-- Which elements have their left and right edge at which piece: that is said by the direction of the element, not of the text in it (CSS 2.2, 8.6).
+		-- Which elements have their left and right edge at which piece: that is said by the direction of the element, not of the text in it
+		-- (CSS 2.2, 8.6).
 		local lefts, rights = {}, {}
 		--: is(lefts, Map(Number, Set(InlineBox))); is(rights, Map(Number, Set(InlineBox)))
 		if next(para.opens) or next(para.closes) then
@@ -648,7 +653,7 @@ function M.read(pieces, root, options)
 			hung = min(kept, all - (width - indent))
 		end
 		local wide = all - hung
-		local align, free = root.align, width - indent - wide
+		local align, free = root.text_align, width - indent - wide
 		if align == "justify" then
 			if not is_last and free > 0 then
 				local gaps = 0
@@ -672,7 +677,8 @@ function M.read(pieces, root, options)
 		local has_text = false
 		for _, one in ipairs(placed) do has_text = has_text or #one.glyphs > 0 and one.item.span.box == nil end
 		--: Reach = { up = Number, down = Number }
-		-- shifts: how far the baseline of each element is below that of the line. Those that are aligned with the top or bottom of the line have a reach of their own.
+		-- shifts: how far the baseline of each element is below that of the line. Those that are aligned with the top or bottom of the line
+		-- have a reach of their own.
 		local shifts, free_boxes, free_order = {}, {}, {}
 		--: is(shifts, Map(InlineBox, Number)); is(free_boxes, Map(InlineBox, Reach)); is(free_order, List(InlineBox))
 		local line = { up = 0, down = 0 }
@@ -707,7 +713,7 @@ function M.read(pieces, root, options)
 			elseif how == "middle" then return own_up - (own_up + own_down) / 2 - metrics.x_height / 2
 			elseif how == "text-top" then return own_up - metrics.ascent
 			elseif how == "text-bottom" then return metrics.descent - own_down
-			elseif how == "length" then return -(style.raised.px + style.raised.percent * own_height / 100) end
+			elseif how == "length" then return -(style.vertical_align_offset.px + style.vertical_align_offset.percentage * own_height / 100) end
 			return 0
 		end
 		local function shift_of(one)
@@ -764,7 +770,7 @@ function M.read(pieces, root, options)
 					reach_to(around, up - shift, down + shift)
 				end
 				-- A font that stands in for another needs its own room, if nobody has said how high a line is.
-				if face ~= span.font.primary and not span.style.line_px and not span.style.line_factor then
+				if face ~= span.font.primary and not span.style.line_height_px and not span.style.line_height_factor then
 					local scale = span.size / face.units_per_em
 					local up, down, gap = floor(face.ascender * scale + 0.5), floor(-face.descender * scale + 0.5), floor(face.line_gap * scale + 0.5)
 					local lead = floor(gap / 2)
@@ -892,7 +898,7 @@ function M.read(pieces, root, options)
 			local s, n = 1, #para.cps
 			if n > 0 or para.is_ended then
 				repeat
-					local indent = number == 1 and s == 1 and fixed(root.indent, room) or 0
+					local indent = number == 1 and s == 1 and fixed(root.text_indent, room) or 0
 					local e = line_end(para, s, width, room, indent)
 					local line = make_line(para, s, e, width, room, indent, e >= n, top)
 					-- Letters cut apart can be a little wider than together.
@@ -925,7 +931,7 @@ function M.read(pieces, root, options)
 		if least_known then return least_known, most_known end
 		local least, most = 0, 0
 		for number, para in ipairs(paras) do
-			local indent = number == 1 and root.indent.px or 0
+			local indent = number == 1 and root.text_indent.px or 0
 			-- part: since the last place where a line may end.
 			local x, spaces, part, held, has_any = indent, 0, indent, 0, false
 			for i in ipairs(para.cps) do
@@ -952,7 +958,7 @@ function M.read(pieces, root, options)
 				else
 					x, has_any = x + spaces + open + own_most + close, true
 					spaces = 0
-					if (style.wrap_anywhere == "anywhere" or style.word_break == "break-word") and wraps(style) and i > 1 and para.gb[i - 1] then
+					if (style.overflow_wrap == "anywhere" or style.word_break == "break-word") and wraps(style) and i > 1 and para.gb[i - 1] then
 						least = max(least, part)
 						part = 0
 					end
@@ -999,9 +1005,10 @@ function shape_item(para, item, first, last, rtl)
 	end
 	shape(first, last, glyphs)
 	-- Letters that are joined in writing aren't pulled apart (CSS Text 3, 8.2.1).
-	local letter_px = JOINED[item.script or ""] and 0 or style.letter_px
-	if letter_px ~= 0 or style.word_px ~= 0 then
-		-- Where a glyph stands for several letters, the text is cut between them. The rest stays together, as letters keep their distances (kerning).
+	local letter_px = JOINED[item.script or ""] and 0 or style.letter_spacing
+	if letter_px ~= 0 or style.word_spacing ~= 0 then
+		-- Where a glyph stands for several letters, the text is cut between them. The rest stays together, as letters keep their distances
+		-- (kerning).
 		local function apart(from, to)
 			--: is(from, Number); is(to, Number)
 			--: returns()
@@ -1030,7 +1037,7 @@ function shape_item(para, item, first, last, rtl)
 				local cp = para.cps[first + glyph.cluster_offset]
 				local more = letter_px
 				if cp == ZWSP or cp == SHY then more = 0 end
-				if cp == SPACE or cp == NBSP then more = more + style.word_px end
+				if cp == SPACE or cp == NBSP then more = more + style.word_spacing end
 				glyphs[i] = { glyph_id = glyph.glyph_id, cluster_offset = glyph.cluster_offset, advance = glyph.advance + more, drawing_offset = glyph.drawing_offset }
 			end
 		end

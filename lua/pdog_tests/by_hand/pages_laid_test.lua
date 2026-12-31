@@ -44,11 +44,11 @@ end
 local function laid_out(source, width, all, own_fonts)
 	local page = html.parse_page(source)
 	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
-	local setting = { w = width, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = zero }
-	local sheets = styles.open(page, {})
+	local setting = { viewport_width = width, viewport_height = 600, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1, prefers_dark = false, default_font_size = 16, get_zero_width_ratio = zero }
+	local sheets = styles.load(page, {})
 	local styling = styles.create_styling(sheets, setting)
 	local marks = {}
-	for _, item in ipairs(outside.find(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
+	for _, item in ipairs(outside.find(page, sheets, { environment = setting, checks_all_widths = false, checks_both_color_schemes = false }).features) do marks[#marks + 1] = item.description .. (item.condition == "" and "" or " (" .. item.condition .. ")") end
 	local boxed = boxes.create(page, styling, {})
 	local function formula(element, style)
 		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "M PLUS 1p" }, weight, is_italic).list end, size = style.font_size })

@@ -1,11 +1,6 @@
--- What of a page is outside of what we show like a browser, said before anything is laid out: found by the same code that shows it, so there is no second list that could miss something.
---
---   outside.of(page, sheets, options) -> Report. sheets: pages.styles'. options.setting: where it is to be shown; options.is_any_width: for every width that the page asks about, not only for this;
---     options.is_any_look: in the light and in the dark look
---   report.items: what isn't shown as it is meant to be, the most frequent first. report.pointed: what only counts while somebody points at something or has it chosen
---   report.wanted: the addresses that it asks for: { address, what: "picture", "style", "font", "frame" or "media" }. report.has_scripts: it has some, which nothing here runs
---   outside.said(report) -> a line for people, or nil if all of it is inside
-local casing = require("pages.text_transform")
+-- Finds what a page uses that we don't render as browsers do, before layout. It asks the code that styles and renders the page, so there is
+-- no second list to keep up to date.
+local text_transform = require("pages.text_transform")
 local boxes = require("pages.box_tree")
 local formulas = require("pages.formulas")
 local media = require("pages.media")
@@ -15,201 +10,208 @@ local tree = require("pages.dom_tree")
 local M = {}
 
 --: local Element = tree.Element
--- why: "" if it's outside by itself, else what it depends on that isn't known. sheet, line, from_byte: where the first of them is written (pages.styles). count: how many elements it's about.
---: Item = { what = String, why = String, sheet = String, line = Number, from_byte = Number, count = Number }
---: Wanted = { address = String, what = OneOf("picture", "style", "font", "frame", "media") }
---: Report = { items = List(Item), pointed = List(Item), wanted = List(Wanted), has_scripts = Boolean }
---: Options = { setting = media.Setting, is_any_width = Boolean, is_any_look = Boolean }
+-- description, condition: as in styles.UnsupportedFeature. sheet_name, line, start_byte: the first place where it's used, as in
+-- styles.SourceLocation.
+-- element_count: the number of elements that it affects.
+--: FeatureUse = { description = String, condition = String, sheet_name = String, line = Number, start_byte = Number, element_count = Number }
+--: RequestedResource = { url = String, resource_type = OneOf("picture", "style", "font", "frame", "media") }
+-- features: the most frequent first. interactive_features: those that only matter during a user interaction, such as with :hover.
+-- requested_resources: each URL that the page loads something from, except for data: URLs. has_scripts: the page contains scripts, which we
+-- never run.
+--: Report = { features = List(FeatureUse), interactive_features = List(FeatureUse), requested_resources = List(RequestedResource), has_scripts = Boolean }
+-- checks_all_widths: for each range of widths that a media query distinguishes, not only for the width in `environment`.
+--: Options = { environment = media.MediaEnvironment, checks_all_widths = Boolean, checks_both_color_schemes = Boolean }
 
--- Elements that show something which we don't draw, whatever their style is.
-local SPECIAL = { iframe = "frame", frame = "frame", frameset = "", object = "media", embed = "media", video = "media", audio = "media", canvas = "", svg = "", marquee = "", select = "", textarea = "", button = "", progress = "", meter = "", fieldset = "",
+-- Elements that we don't render, whatever their style is, with the type of resource that they load, or "".
+local RESOURCE_TYPES_OF_UNSUPPORTED_ELEMENTS = { iframe = "frame", frame = "frame", frameset = "", object = "media", embed = "media", video = "media", audio = "media", canvas = "", svg = "", marquee = "", select = "", textarea = "", button = "", progress = "", meter = "", fieldset = "",
 	legend = "", applet = "", portal = "frame", keygen = "", bgsound = "" }
---: is(SPECIAL, Map(String, String))
-local TICKED = { checkbox = true, radio = true, hidden = true, image = true }
---: is(TICKED, Set(String))
-local SCRIPTS = { [""] = true, module = true, ["text/javascript"] = true, ["application/javascript"] = true, ["text/ecmascript"] = true, ["application/ecmascript"] = true }
---: is(SCRIPTS, Set(String))
+--: is(RESOURCE_TYPES_OF_UNSUPPORTED_ELEMENTS, Map(String, String))
+local SUPPORTED_INPUT_TYPES = { checkbox = true, radio = true, hidden = true, image = true }
+--: is(SUPPORTED_INPUT_TYPES, Set(String))
+local SCRIPT_TYPES = { [""] = true, module = true, ["text/javascript"] = true, ["application/javascript"] = true, ["text/ecmascript"] = true, ["application/ecmascript"] = true }
+--: is(SCRIPT_TYPES, Set(String))
 
 function M.find(page, sheets, options)
-	--: is(page, tree.Page); is(sheets, styles.Sheets); is(options, Options)
+	--: is(page, tree.Page); is(sheets, styles.StyleSheets); is(options, Options)
 	--: returns(Report)
-	local found, order, pointed_order, wanted, has_scripts = {}, {}, {}, {}, false
-	--: is(found, Map(String, Item)); is(order, List(Item)); is(pointed_order, List(Item)); is(wanted, List(Wanted))
-	-- Which elements each is about, so that an element counts once, however many widths there are.
-	local counted = {}
-	--: is(counted, Map(Item, Set(Element)))
-	local function add(what, why, place, element, is_pointed)
-		--: is(what, String); is(why, String); is(place, styles.Place); is(element, Element); is(is_pointed, Boolean)
+	local features_by_key, features, interactive_features, requested_resources, has_scripts = {}, {}, {}, {}, false
+	--: is(features_by_key, Map(String, FeatureUse)); is(features, List(FeatureUse)); is(interactive_features, List(FeatureUse)); is(requested_resources, List(RequestedResource))
+	-- Keeps an element from being counted again for each width.
+	local elements_by_feature = {}
+	--: is(elements_by_feature, Map(FeatureUse, Set(Element)))
+	local function add_feature(description, condition, location, element, is_interactive)
+		--: is(description, String); is(condition, String); is(location, styles.SourceLocation); is(element, Element); is(is_interactive, Boolean)
 		--: returns()
-		local key = what .. "\0" .. why .. (is_pointed and "\1" or "\0") .. place.sheet .. (place.sheet == "" and "" or "\0" .. place.from_byte)
-		local known = found[key]
-		local item = known or { what = what, why = why, sheet = place.sheet, line = place.line, from_byte = place.from_byte, count = 0 }
-		--: is(item, Item)
-		local seen = counted[item] or {}
-		if not seen[element] then
-			seen[element] = true
-			item.count = item.count + 1
+		local key = description .. "\0" .. condition .. (is_interactive and "\1" or "\0") .. location.sheet_name .. (location.sheet_name == "" and "" or "\0" .. location.start_byte)
+		local known_feature = features_by_key[key]
+		local feature = known_feature or { description = description, condition = condition, sheet_name = location.sheet_name, line = location.line, start_byte = location.start_byte, element_count = 0 }
+		--: is(feature, FeatureUse)
+		local seen_elements = elements_by_feature[feature] or {}
+		if not seen_elements[element] then
+			seen_elements[element] = true
+			feature.element_count = feature.element_count + 1
 		end
-		counted[item] = seen
-		if not known then
-			found[key] = item
-			if is_pointed then pointed_order[#pointed_order + 1] = item else order[#order + 1] = item end
+		elements_by_feature[feature] = seen_elements
+		if not known_feature then
+			features_by_key[key] = feature
+			if is_interactive then interactive_features[#interactive_features + 1] = feature else features[#features + 1] = feature end
 		end
 	end
-	local function add_marks(marks, element)
-		--: is(marks, List(styles.Mark)); is(element, Element)
+	local function add_unsupported_styles(unsupported_features, element)
+		--: is(unsupported_features, List(styles.UnsupportedFeature)); is(element, Element)
 		--: returns()
-		for _, mark in ipairs(marks) do add(mark.what, mark.why, mark.place, element, mark.is_pointed) end
+		for _, unsupported_feature in ipairs(unsupported_features) do add_feature(unsupported_feature.description, unsupported_feature.condition, unsupported_feature.location, element, unsupported_feature.is_interactive) end
 	end
-	local function here(element)
+	local function get_element_location(element)
 		--: is(element, Element)
-		--: returns(styles.Place)
-		return { sheet = "", line = 0, from_byte = element.start_byte }
+		--: returns(styles.SourceLocation)
+		return { sheet_name = "", line = 0, start_byte = element.start_byte }
 	end
-	local asked = {}
-	--: is(asked, Set(String))
-	local function want(address, what)
-		--: is(address, Optional(String)); is(what, OneOf("picture", "style", "font", "frame", "media"))
+	local seen_resources = {}
+	--: is(seen_resources, Set(String))
+	local function add_requested_resource(url, resource_type)
+		--: is(url, Optional(String)); is(resource_type, OneOf("picture", "style", "font", "frame", "media"))
 		--: returns()
-		if address and address ~= "" and not address:find("^[dD][aA][tT][aA]:") and not asked[what .. address] then
-			asked[what .. address] = true
-			wanted[#wanted + 1] = { address = address, what = what }
+		if url and url ~= "" and not url:find("^[dD][aA][tT][aA]:") and not seen_resources[resource_type .. url] then
+			seen_resources[resource_type .. url] = true
+			requested_resources[#requested_resources + 1] = { url = url, resource_type = resource_type }
 		end
 	end
 
-	-- What an element is by itself, whatever the width.
-	local function look_at(element)
+	-- Checks what doesn't depend on the element's style.
+	local function check_element(element)
 		--: is(element, Element)
 		--: returns()
-		local own, name = element.attributes, element.name
+		local attributes, name = element.attributes, element.name
 		if element.element_namespace == "svg" then
-			if name == "svg" then add("<svg>", "", here(element), element, false) end
+			if name == "svg" then add_feature("<svg>", "", get_element_location(element), element, false) end
 		elseif element.element_namespace == "math" then
-			if name == "math" then for _, one in ipairs(formulas.find_unsupported_features(element)) do add(one.what, "", here(one.element), one.element, false) end end
+			if name == "math" then for _, unsupported_feature in ipairs(formulas.find_unsupported_features(element)) do add_feature(unsupported_feature.what, "", get_element_location(unsupported_feature.element), unsupported_feature.element, false) end end
 		else
-			local special = SPECIAL[name]
+			local resource_type = RESOURCE_TYPES_OF_UNSUPPORTED_ELEMENTS[name]
 			if name == "script" then
-				if SCRIPTS[(own.type or ""):lower()] then has_scripts = true end
-			elseif special then
-				add("<" .. name .. ">", "", here(element), element, false)
-				if special == "frame" then want(own.src, "frame") elseif special == "media" then want(own.src or own.data, "media") end
+				if SCRIPT_TYPES[(attributes.type or ""):lower()] then has_scripts = true end
+			elseif resource_type then
+				add_feature("<" .. name .. ">", "", get_element_location(element), element, false)
+				if resource_type == "frame" then add_requested_resource(attributes.src, "frame") elseif resource_type == "media" then add_requested_resource(attributes.src or attributes.data, "media") end
 			elseif name == "input" then
-				local kind = (own.type or "text"):lower()
-				if not TICKED[kind] then add('<input type="' .. kind .. '">', "", here(element), element, false) end
-				if kind == "image" then want(own.src, "picture") end
+				local input_type = (attributes.type or "text"):lower()
+				if not SUPPORTED_INPUT_TYPES[input_type] then add_feature('<input type="' .. input_type .. '">', "", get_element_location(element), element, false) end
+				if input_type == "image" then add_requested_resource(attributes.src, "picture") end
 			elseif name == "img" then
-				want(own.src, "picture")
-				if own.srcset then add("srcset", "", here(element), element, false) end
-				if own.usemap then add("usemap", "", here(element), element, false) end
+				add_requested_resource(attributes.src, "picture")
+				if attributes.srcset then add_feature("srcset", "", get_element_location(element), element, false) end
+				if attributes.usemap then add_feature("usemap", "", get_element_location(element), element, false) end
 			elseif name == "table" then
-				if own.rules then add('<table rules="' .. own.rules .. '">', "", here(element), element, false) end
-				if own.frame then add('<table frame="' .. own.frame .. '">', "", here(element), element, false) end
+				if attributes.rules then add_feature('<table rules="' .. attributes.rules .. '">', "", get_element_location(element), element, false) end
+				if attributes.frame then add_feature('<table frame="' .. attributes.frame .. '">', "", get_element_location(element), element, false) end
 			elseif name == "picture" then
 				for _, node in ipairs(element.child_nodes) do
-					if node.discriminator == "element" and node.name == "source" then add("<source> in <picture>", "", here(node), node, false) else end
+					if node.discriminator == "element" and node.name == "source" then add_feature("<source> in <picture>", "", get_element_location(node), node, false) else end
 				end
-			elseif name == "link" and (own.rel or ""):lower():find("stylesheet", 1, true) then want(own.href, "style") end
+			elseif name == "link" and (attributes.rel or ""):lower():find("stylesheet", 1, true) then add_requested_resource(attributes.href, "style") end
 		end
 	end
 
 	local elements = { page.root }
 	--: is(elements, List(Element))
 	for _, element in ipairs(tree.list_descendant_elements(page.root)) do elements[#elements + 1] = element end
-	local widths = { options.setting.w }
+	local widths = { options.environment.viewport_width }
 	--: is(widths, List(Number))
-	if options.is_any_width then
-		-- One of each stretch between two widths that the page names.
-		local all = styles.list_width_breakpoints(sheets, options.setting)
-		if #all > 0 then
-			widths = { math.max(1, (all[1] or 1) - 1) }
-			for i, one in ipairs(all) do
-				widths[#widths + 1] = one
-				-- What begins only after it.
-				local after = all[i + 1]
-				if not after or after - one > 1 then widths[#widths + 1] = one + 1 end
+	if options.checks_all_widths then
+		-- One width from each range between two breakpoints.
+		local width_breakpoints = styles.list_width_breakpoints(sheets, options.environment)
+		if #width_breakpoints > 0 then
+			widths = { math.max(1, (width_breakpoints[1] or 1) - 1) }
+			for i, breakpoint in ipairs(width_breakpoints) do
+				widths[#widths + 1] = breakpoint
+				-- For queries that only match above the breakpoint.
+				local next_breakpoint = width_breakpoints[i + 1]
+				if not next_breakpoint or next_breakpoint - breakpoint > 1 then widths[#widths + 1] = breakpoint + 1 end
 			end
 		end
 	end
-	local looks = { options.setting.is_dark }
-	--: is(looks, List(Boolean))
-	if options.is_any_look then looks = { false, true } end
-	local families = {}
-	--: is(families, Set(String))
-	for _, w in ipairs(widths) do
-		for _, is_dark in ipairs(looks) do
-			local styling = styles.create_styling(sheets, { w = w, h = options.setting.h, screen_w = math.max(w, options.setting.screen_w), screen_h = options.setting.screen_h, density = options.setting.density, is_dark = is_dark, text_px = options.setting.text_px, zero = options.setting.zero })
-			local hidden = {}
-			--: is(hidden, Set(Element))
+	local color_schemes = { options.environment.prefers_dark }
+	--: is(color_schemes, List(Boolean))
+	if options.checks_both_color_schemes then color_schemes = { false, true } end
+	local used_font_families = {}
+	--: is(used_font_families, Set(String))
+	for _, width in ipairs(widths) do
+		for _, prefers_dark in ipairs(color_schemes) do
+			local styling = styles.create_styling(sheets, { viewport_width = width, viewport_height = options.environment.viewport_height, screen_width = math.max(width, options.environment.screen_width), screen_height = options.environment.screen_height, device_pixel_ratio = options.environment.device_pixel_ratio, prefers_dark = prefers_dark, default_font_size = options.environment.default_font_size, get_zero_width_ratio = options.environment.get_zero_width_ratio })
+			local hidden_elements = {}
+			--: is(hidden_elements, Set(Element))
 			for _, element in ipairs(elements) do
 				local parent = element.parent
-				if parent and hidden[parent] then hidden[element] = true
+				if parent and hidden_elements[parent] then hidden_elements[element] = true
 				else
-					local one = styling.of(element)
-					local style = one.style
-					add_marks(one.marks, element)
-					if element.name == "script" or element.name == "link" then look_at(element)
+					local computed_style = styling.get_computed_style(element)
+					local style = computed_style.style
+					add_unsupported_styles(computed_style.unsupported_features, element)
+					if element.name == "script" or element.name == "link" then check_element(element)
 					elseif style.display ~= "none" then
-						look_at(element)
-						for _, family in ipairs(style.families) do families[family:lower()] = true end
-						if style.transform ~= "none" and not casing.is_known(boxes.language(element)) then add("text-transform: " .. style.transform, 'lang="' .. (boxes.language(element) or "") .. '"', here(element), element, false) end
-						for _, which in ipairs({ "before", "after" }) do
-							local beside = styling.beside(element, which == "before" and "before" or "after")
-							if beside then add_marks(beside.marks, element) end
+						check_element(element)
+						for _, family in ipairs(style.font_families) do used_font_families[family:lower()] = true end
+						if style.text_transform ~= "none" and not text_transform.is_language_supported(boxes.language(element)) then add_feature("text-transform: " .. style.text_transform, 'lang="' .. (boxes.language(element) or "") .. '"', get_element_location(element), element, false) end
+						for _, pseudo_element in ipairs({ "before", "after" }) do
+							local pseudo_element_style = styling.get_pseudo_element_style(element, pseudo_element == "before" and "before" or "after")
+							if pseudo_element_style then add_unsupported_styles(pseudo_element_style.unsupported_features, element) end
 						end
-						-- What the page says of parts of a formula isn't seen by the formula.
-						local said = element.element_namespace == "math" and element.name ~= "math" and #one.marks == 0 and styling.said_of(element) or nil
-						if said then add(said, "<" .. element.name .. ">", here(element), element, false) end
+						-- pages.formulas ignores styles of the elements in <math>.
+						local author_declaration = element.element_namespace == "math" and element.name ~= "math" and #computed_style.unsupported_features == 0 and styling.find_author_declaration(element) or nil
+						if author_declaration then add_feature(author_declaration, "<" .. element.name .. ">", get_element_location(element), element, false) end
 					end
-					if style.display == "none" then hidden[element] = true end
+					if style.display == "none" then hidden_elements[element] = true end
 				end
 			end
 		end
 	end
-	for _, face in ipairs(sheets.faces) do
-		if families[face.family:lower()] then
-			local is_here = false
-			for _, address in ipairs(face.addresses) do
-				is_here = is_here or address:find("^[dD][aA][tT][aA]:") ~= nil
-				want(address, "font")
+	for _, font_face in ipairs(sheets.font_faces) do
+		if used_font_families[font_face.family:lower()] then
+			local is_embedded = false
+			for _, url in ipairs(font_face.urls) do
+				is_embedded = is_embedded or url:find("^[dD][aA][tT][aA]:") ~= nil
+				add_requested_resource(url, "font")
 			end
-			-- One that isn't loaded is missing like a picture, and that is said there.
-			if is_here then add(face.mark.what, "", face.mark.place, page.root, false) end
+			-- Fonts that would have to be loaded are in requested_resources instead.
+			if is_embedded then add_feature(font_face.feature.description, "", font_face.feature.location, page.root, false) end
 		end
 	end
-	for _, mark in ipairs(sheets.marks) do add(mark.what, mark.why, mark.place, page.root, mark.is_pointed) end
-	for _, address in ipairs(sheets.missing) do want(address, "style") end
-	local function sorted(list)
-		--: is(list, List(Item))
-		--: returns(List(Item))
-		local places = {}
-		--: is(places, Map(Item, Number))
-		for i, one in ipairs(list) do places[one] = i end
-		table.sort(list, function(a, b)
-			--: is(a, Item); is(b, Item)
-			if a.count ~= b.count then return a.count > b.count end
-			return (places[a] or 0) < (places[b] or 0)
+	for _, unsupported_feature in ipairs(sheets.unsupported_features) do add_feature(unsupported_feature.description, unsupported_feature.condition, unsupported_feature.location, page.root, unsupported_feature.is_interactive) end
+	for _, url in ipairs(sheets.missing_urls) do add_requested_resource(url, "style") end
+	local function sort_by_element_count(feature_list)
+		--: is(feature_list, List(FeatureUse))
+		--: returns(List(FeatureUse))
+		local original_positions = {}
+		--: is(original_positions, Map(FeatureUse, Number))
+		for i, feature in ipairs(feature_list) do original_positions[feature] = i end
+		table.sort(feature_list, function(a, b)
+			--: is(a, FeatureUse); is(b, FeatureUse)
+			if a.element_count ~= b.element_count then return a.element_count > b.element_count end
+			return (original_positions[a] or 0) < (original_positions[b] or 0)
 		end)
-		return list
+		return feature_list
 	end
-	return { items = sorted(order), pointed = sorted(pointed_order), wanted = wanted, has_scripts = has_scripts }
+	return { features = sort_by_element_count(features), interactive_features = sort_by_element_count(interactive_features), requested_resources = requested_resources, has_scripts = has_scripts }
 end
 
+-- Returns a message for the user, or nil if everything is supported.
 function M.summarize(report)
 	--: is(report, Report)
 	--: returns(Optional(String))
-	if #report.items == 0 then return nil end
-	local names, seen = {}, {}
-	--: is(names, List(String)); is(seen, Set(String))
-	for _, one in ipairs(report.items) do
-		local text = one.what:gsub("%s+", " ")
-		if #text > 40 then text = text:sub(1, 37):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" end
-		if not seen[text] then
-			seen[text] = true
-			names[#names + 1] = text
+	if #report.features == 0 then return nil end
+	local descriptions, seen_descriptions = {}, {}
+	--: is(descriptions, List(String)); is(seen_descriptions, Set(String))
+	for _, feature in ipairs(report.features) do
+		local description = feature.description:gsub("%s+", " ")
+		if #description > 40 then description = description:sub(1, 37):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" end
+		if not seen_descriptions[description] then
+			seen_descriptions[description] = true
+			descriptions[#descriptions + 1] = description
 		end
 	end
-	local shown = math.min(3, #names)
-	return "Not fully supported on this page: " .. table.concat(names, ", ", 1, shown) .. (#names > shown and " and " .. #names - shown .. " more" or "")
+	local shown_count = math.min(3, #descriptions)
+	return "Not fully supported on this page: " .. table.concat(descriptions, ", ", 1, shown_count) .. (#descriptions > shown_count and " and " .. #descriptions - shown_count .. " more" or "")
 end
 
 return M

@@ -79,9 +79,9 @@ function M.color(text, current)
 	--: returns(Optional(Number), Optional(Number), Optional(Number), Optional(Number))
 	local argb = known_colors[text]
 	if not argb then
-		local found = values.color(css.trimmed(css.tokenize(text, 0)))
+		local found = values.parse_color(css.trim_whitespace(css.tokenize(text)))
 		-- Colors of the system don't mean anything in a picture.
-		argb = not found and NONE or found and (found.argb or found.system and 0xff000000) or CURRENT
+		argb = not found and NONE or found and (found.argb or found.system_color and 0xff000000) or CURRENT
 		count_colors = count_colors + 1
 		if count_colors > 10000 then known_colors, count_colors = {}, 0 end
 		known_colors[text] = argb
@@ -125,7 +125,7 @@ end
 
 -- One declaration as those that it stands for.
 local function add_said(out, name, words, is_important)
-	--: is(out, List(Said)); is(name, String); is(words, List(css.Word)); is(is_important, Boolean)
+	--: is(out, List(Said)); is(name, String); is(words, List(css.Token)); is(is_important, Boolean)
 	--: returns()
 	if name == "marker" then
 		for _, one in ipairs({ "marker-start", "marker-mid", "marker-end" }) do out[#out + 1] = { name = one, value = css.serialize_tokens(words), is_important = is_important } end
@@ -135,7 +135,7 @@ local function add_said(out, name, words, is_important)
 			local word = words[at]
 			if not word then break end
 			local small = word.text:lower()
-			if word.token_type == "dimension" or word.token_type == "percent" or SIZES[small] or small == "smaller" or small == "larger" then break end
+			if word.token_type == "dimension" or word.token_type == "percentage" or SIZES[small] or small == "smaller" or small == "larger" then break end
 			if small == "italic" or small == "oblique" then out[#out + 1] = { name = "font-style", value = small, is_important = is_important }
 			elseif small == "bold" or small == "bolder" or small == "lighter" or word.token_type == "number" then out[#out + 1] = { name = "font-weight", value = small, is_important = is_important } end
 			at = at + 1
@@ -145,14 +145,14 @@ local function add_said(out, name, words, is_important)
 		out[#out + 1] = { name = "font-size", value = css.serialize_tokens({ size }), is_important = is_important }
 		at = at + 1
 		local slash = words[at]
-		if slash and slash.token_type == "space" then slash = words[at + 1] end
+		if slash and slash.token_type == "whitespace" then slash = words[at + 1] end
 		if slash and slash.token_type == "/" then
-			while at <= #words and (words[at] or slash).token_type ~= "dimension" and (words[at] or slash).token_type ~= "number" and (words[at] or slash).token_type ~= "percent" and (words[at] or slash).token_type ~= "ident" do at = at + 1 end
+			while at <= #words and (words[at] or slash).token_type ~= "dimension" and (words[at] or slash).token_type ~= "number" and (words[at] or slash).token_type ~= "percentage" and (words[at] or slash).token_type ~= "ident" do at = at + 1 end
 			at = at + 1
 		end
-		local rest = {} --: is(rest, List(css.Word))
+		local rest = {} --: is(rest, List(css.Token))
 		for i = at, #words do rest[#rest + 1] = words[i] end
-		out[#out + 1] = { name = "font-family", value = css.serialize_tokens(css.trimmed(rest)), is_important = is_important }
+		out[#out + 1] = { name = "font-family", value = css.serialize_tokens(css.trim_whitespace(rest)), is_important = is_important }
 	elseif INHERITED[name] or OWN[name] or GEOMETRY[name] or name:sub(1, 2) == "--" then out[#out + 1] = { name = name, value = css.serialize_tokens(words), is_important = is_important } end
 end
 
@@ -165,7 +165,7 @@ local function says_of(declarations)
 end
 
 -- A picture is shown the same everywhere, so it's asked for as on a screen with light colors.
-local SETTING = { w = 1000, h = 1000, screen_w = 1000, screen_h = 1000, density = 1, is_dark = false, text_px = USUAL_PX, zero = function() return 0.5 end } --: is(SETTING, media.Setting)
+local SETTING = { viewport_width = 1000, viewport_height = 1000, screen_width = 1000, screen_height = 1000, device_pixel_ratio = 1, prefers_dark = false, default_font_size = USUAL_PX, get_zero_width_ratio = function() return 0.5 end } --: is(SETTING, media.MediaEnvironment)
 
 function M.sheets(root)
 	--: is(root, Element)
@@ -175,23 +175,23 @@ function M.sheets(root)
 		--: is(list, List(css.Rule))
 		--: returns()
 		for _, one in ipairs(list) do
-			if one.discriminator == "style" then
-				local says, all = says_of(one.declarations), selectors.read(one.prelude) or {}
+			if one.discriminator == "style_rule" then
+				local says, all = says_of(one.declarations), selectors.parse(one.prelude) or {}
 				for _, selector in ipairs(#says > 0 and all or {}) do
-					local kind, name = selectors.key(selector)
+					local kind, name = selectors.get_required_feature(selector)
 					local key = kind .. " " .. name
 					local own = rules[key] or {}
 					count = count + 1
 					own[#own + 1], rules[key] = { selector = selector, order = count, says = says }, own
 				end
 			elseif one.name == "media" then
-				if media.matches(one.prelude, SETTING) == "yes" then add(one.rules) end
+				if media.evaluate(one.prelude, SETTING) == "yes" then add(one.rules) end
 			else end
 		end
 	end
 	for _, one in ipairs(tree.list_descendant_elements_by_name(root, "style")) do
 		local kind = one.attributes.type
-		if not kind or kind == "" or kind:lower():find("^text/css") then add(css.sheet(tree.get_text_content(one), 0).rules) end
+		if not kind or kind == "" or kind:lower():find("^text/css") then add(css.parse_style_sheet(tree.get_text_content(one))) end
 	end
 	return { rules = rules, has_any = count > 0 }
 end
@@ -239,7 +239,7 @@ function M.compute_style(sheets, element, parent)
 			for _, one in ipairs(sheets.rules[key] or {}) do if selectors.match(one.selector, element, false) == "yes" then found[#found + 1] = one end end
 		end
 		look("any ")
-		look("name " .. element.name)
+		look("type " .. element.name)
 		if at.id then look("id " .. at.id) end
 		for name in (at.class or ""):gmatch("%S+") do look("class " .. name) end
 		table.sort(found, function(a, b)
@@ -252,7 +252,7 @@ function M.compute_style(sheets, element, parent)
 	if written then
 		local says = known_styles[written]
 		if not says then
-			says = says_of(css.declarations(written, 0))
+			says = says_of(css.parse_style_attribute(written))
 			count_styles = count_styles + 1
 			if count_styles > 10000 then known_styles, count_styles = {}, 0 end
 			known_styles[written] = says

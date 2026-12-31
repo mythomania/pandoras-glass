@@ -1,39 +1,44 @@
--- A document that is shown: what there is to see of it, what is selected in it and what was searched for. It is the same where we draw it (pages.document_element) and in a web page (pages.sandboxed_iframe), and says `changes`.
+-- A document that is shown: what there is to see of it, what is selected in it and what was searched for. It is the same where we draw it
+-- (pages.document_element) and in a web page (pages.sandboxed_iframe), and says `changes`.
 --
 --   viewing.new(options) -> Viewing
 --     options.fonts: pages.fonts'. options.math_families: with letters for formulas
 --     options.look: how a Document looks (from_document.Look), for the light or dark look; asked for again after viewing:restyle()
 --     options.is_dark(): whether the dark look is wanted; a page of HTML is asked for that one
---     options.load: gets what a page asks for. nil: nothing is loaded, and viewing:unloaded() says what was asked for. It is never asked for scripts, frames, sound or video
+--     options.load: gets what a page asks for. nil: nothing is loaded, and viewing:unloaded() says what was asked for. It is never asked
+--     for scripts, frames, sound or video
 --     options.picture: reads the bytes of a picture. nil: none is shown
---     options.image(address, told): reads the picture at an address itself, instead of `load` and `picture`. nil: these two do. What is in the document itself is always read by these
+--     options.image(address, told): reads the picture at an address itself, instead of `load` and `picture`. nil: these two do. What is in
+--     the document itself is always read by these
 --     options.colored: how code is built (from_document)
---     options.highlight: colors for code beyond that, asked for when a piece of code is drawn first; nil: none. marks(code, told): tells what stands where in it (writing.syntax_highlighter), once or never. color(name): of
+--     options.highlight: colors for code beyond that, asked for when a piece of code is drawn first; nil: none. marks(code, told): tells
+--     what stands where in it (writing.syntax_highlighter), once or never. color(name): of
 --       a mark with this name, nil: as the text
 --     options.halo(): around all letters, or nil. options.is_clear: a page without a background of its own has none, instead of a white one
 --     options.instead: links instead of pictures (from_document); nil: none
---     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
---   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
---     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
+--     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a
+--   scheme get there viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays
+--     where it was, as long as it's still there, and so does what is selected; in a newer one also what was unfolded, and the pictures,
+--     until they have been read again
 --     source: { discriminator = "page", html } or { discriminator = "document", document }
 --   viewing:fit(w, h, screen_w, screen_h, density): how much room there is. Whoever shows it says so before it asks for anything
---   viewing:keys() -> the pieces that it consists of, one below the other, each with a name that it keeps as long as it says the same. viewing:index_of(key) -> index, is_there
---   viewing:piece(key) -> Piece, laid out for the room that there is; its y begins at the end of the piece before
---   viewing:draw(key, list): draws it
+--   viewing:keys() -> the pieces that it consists of, one below the other, each with a name that it keeps as long as it says the same.
+--   viewing:index_of(key) -> index, is_there viewing:piece(key) -> Piece, laid out for the room that there is; its y begins at the end of
+--   the piece before viewing:draw(key, list): draws it
 --   viewing:point(key, x, y) -> Point: the letter there, or the one next to it. viewing:link_at(key, x, y) -> Lead, or nil
---   viewing:select(from, to), viewing:select_word(point), viewing:select_block(point), viewing:select_all(), viewing:unselect(); viewing:selected() -> the text, "" if nothing is
---   viewing:beside(point, how) -> Point: one letter or line further. viewing:key_with(number) -> the key of the piece that a text is in. viewing:has_text(key)
---   viewing:find(wanted, ignores_case): from now on this is marked; "" ends it. viewing:find_more() -> whether that was all: looks through some more of the texts, as all of a book can take
---     longer than a frame. After the document has changed it begins anew
---   viewing:found_now() -> count, at, is_done: how many by now, and which of them is selected, or nil
---   viewing:begins(), viewing:has_found_from(point), viewing:around_found(at): where what is selected begins, whether one is known from there on, what is written around one of them
---   viewing:next(by, from) -> the key of the piece with the one that is so many further, round the end, or nil; it is selected then. by 0: the first from `from` on, a Point.
---     Otherwise `from` is where to begin if nothing is selected
---   viewing:go(name) -> the key of the piece in which the element with this id is, or nil. viewing:headings() -> those of the page with an id, in their order
---   viewing:block_at(key) -> the block of the document that this piece shows, or the next one after it that has a text; nil: none, or this is a page
---   viewing:press(lead): what a link or a summary does; the key of a piece to go to, if it leads there
---   viewing:outside() -> outside.Report. viewing:missing() -> a line for people on what isn't shown as it is meant to be, or nil
---   viewing:unloaded() -> what was asked for and not loaded
+--   viewing:select(from, to), viewing:select_word(point), viewing:select_block(point), viewing:select_all(), viewing:unselect();
+--   viewing:selected() -> the text, "" if nothing is viewing:beside(point, how) -> Point: one letter or line further.
+--   viewing:key_with(number) -> the key of the piece that a text is in. viewing:has_text(key) viewing:find(wanted, ignores_case): from now
+--     on this is marked; "" ends it. viewing:find_more() -> whether that was all: looks through some more of the texts, as all of a book
+--   can take longer than a frame. After the document has changed it begins anew viewing:found_now() -> count, at, is_done: how many by now,
+--   and which of them is selected, or nil viewing:begins(), viewing:has_found_from(point), viewing:around_found(at): where what is selected
+--   begins, whether one is known from there on, what is written around one of them viewing:next(by, from) -> the key of the piece with the
+--     one that is so many further, round the end, or nil; it is selected then. by 0: the first from `from` on, a Point. Otherwise `from` is
+--   where to begin if nothing is selected viewing:go(name) -> the key of the piece in which the element with this id is, or nil.
+--   viewing:headings() -> those of the page with an id, in their order viewing:block_at(key) -> the block of the document that this piece
+--   shows, or the next one after it that has a text; nil: none, or this is a page viewing:press(lead): what a link or a summary does; the
+--   key of a piece to go to, if it leads there viewing:outside() -> outside.Report. viewing:missing() -> a line for people on what isn't
+--   shown as it is meant to be, or nil viewing:unloaded() -> what was asked for and not loaded
 --   viewing:html() -> all of it as a page for pages.sandboxed_iframe or a web engine, with how it looks in it
 local boxes = require("pages.box_tree")
 local changes = require("object_store.change_tracking")
@@ -71,18 +76,20 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: DocumentSource = { discriminator = "document", document = documents.Document }
 --: Source = OneOf(PageSource, DocumentSource)
 --: Loaded = { content = results.Content(String) }
---: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
+--: Load = Function({ outside.RequestedResource, results.ResultCallback(results.Content(String)) }, { results.Operation })
 --: ReadPicture = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
 --: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, name = String, id = String }
 --: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
 -- text: its number on the page. byte: in it.
 --: Point = { text = Number, byte = Number }
--- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
+-- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece.
+-- name: for those who can't see it.
 --: Lead = { element = Element, to = Optional(String), name = String, rects = List(inline.Rect), is_open = Optional(Boolean) }
 -- What of a piece is to be said: role as in ARIA. level: of a heading.
 --: Said = { role = String, name = String }
--- h: with the room above it. wide: how far what's in it reaches, which can be further than the room. leads: in their order. said: what it is for those who can't see it.
+-- h: with the room above it. wide: how far what's in it reaches, which can be further than the room. leads: in their order. said: what it
+-- is for those who can't see it.
 --: Piece = { h = Number, wide = Number, space_above = Number, body = Placed, behind = List(Placed), number = Number, leads = List(Lead), said = Said, from = Number, to = Number }
 --: Room = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number }
 --: Found = { text = Number, from = Number, to = Number }
@@ -106,7 +113,7 @@ function M.new(options)
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
 	local sources, tints = {}, {} --: is(sources, Map(Element, documents.Block)); is(tints, Map(documents.Code, List(paint.Tint)))
-	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
+	local self = setmetatable({ sources = sources, tints = tints, options = options, page = page, sheets = styles.load(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, pending_operations = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
 	return self
@@ -145,8 +152,8 @@ local function ask(self, address, what, heard)
 		if result.discriminator == "done" then if self.source == source then heard(result.value) end else end
 	end
 	--: is(told, results.ResultCallback(results.Content(String)))
-	local wish = { address = address, what = what }
-	--: is(wish, outside.Wanted)
+	local wish = { url = address, resource_type = what }
+	--: is(wish, outside.RequestedResource)
 	if source and what == "picture" then
 		local read = nil
 		--: is(read, Optional(Function({ documents.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })))
@@ -209,15 +216,15 @@ end
 
 local function setting_of(self)
 	--: is(self, Viewing)
-	--: returns(media.Setting)
+	--: returns(media.MediaEnvironment)
 	local room, own = self.room, self.options.fonts
 	local function zero(families)
 		--: is(families, List(String))
 		--: returns(Number)
 		return own.of(families, 400, false).metrics(1000).zero / 1000
 	end
-	local setting = { w = room.w, h = room.h, screen_w = room.screen_w, screen_h = room.screen_h, density = room.density, is_dark = self.options.is_dark(), text_px = 16, zero = zero }
-	--: is(setting, media.Setting)
+	local setting = { viewport_width = room.w, viewport_height = room.h, screen_width = room.screen_w, screen_height = room.screen_h, device_pixel_ratio = room.density, prefers_dark = self.options.is_dark(), default_font_size = 16, get_zero_width_ratio = zero }
+	--: is(setting, media.MediaEnvironment)
 	return setting
 end
 
@@ -226,7 +233,7 @@ local function reopen(self)
 	--: returns()
 	local own = { self.sheet }
 	--: is(own, List(String))
-	self.sheets = styles.open(self.page, { sheets = self.sheet ~= "" and own or nil, found = function(address)
+	self.sheets = styles.load(self.page, { additional_sheets = self.sheet ~= "" and own or nil, find_style_sheet = function(address)
 		return self.sheets_held[address]
 	end })
 	self.laid, self.pieces, self.report = nil, {}, nil
@@ -397,7 +404,7 @@ function Viewing:set_source(source, is_newer)
 		if is_open ~= nil then one.attributes.open = is_open and "" or nil end
 	end
 	reopen(self)
-	for _, address in ipairs(self.sheets.missing) do
+	for _, address in ipairs(self.sheets.missing_urls) do
 		ask(self, address, "style", function(bytes)
 			self.sheets_held[address] = bytes
 			self.old = self.laid and self.laid.keys or self.old
@@ -478,7 +485,8 @@ local function shown_in(one, x, y, out, is_whole)
 	for _, child in ipairs(one.children) do shown_in(child, x, y, out, is_whole) end
 end
 
--- How far everything in it reaches. A box that would have a scroll bar of its own is made as wide as what's in it, as the whole piece is moved from side to side.
+-- How far everything in it reaches. A box that would have a scroll bar of its own is made as wide as what's in it, as the whole piece is
+-- moved from side to side.
 local function extent(one, x)
 	--: is(one, Placed); is(x, Number)
 	--: returns(Number)
@@ -954,7 +962,8 @@ local function shown_text(self, number)
 	return nil
 end
 
--- The place one letter "before" or "after" this one, in the line "above" or "below", or at the "first" or "last" of its line; nil: there is none.
+-- The place one letter "before" or "after" this one, in the line "above" or "below", or at the "first" or "last" of its line; nil: there is
+-- none.
 function Viewing:beside(point, how)
 	--: is(point, Point); is(how, String)
 	--: returns(Optional(Point))
@@ -1104,7 +1113,7 @@ function Viewing:outside()
 	self.changes:read("")
 	local known = self.report
 	if not known then
-		known = outside.find(self.page, self.sheets, { setting = setting_of(self), is_any_width = true, is_any_look = true })
+		known = outside.find(self.page, self.sheets, { environment = setting_of(self), checks_all_widths = true, checks_both_color_schemes = true })
 		self.report = known
 	end
 	return known
@@ -1113,12 +1122,12 @@ end
 function Viewing:missing() return outside.summarize(self:outside()) end
 
 function Viewing:unloaded()
-	--: returns(List(outside.Wanted))
+	--: returns(List(outside.RequestedResource))
 	local out = {}
-	--: is(out, List(outside.Wanted))
-	for _, one in ipairs(self:outside().wanted) do
-		local held = self.held[one.address]
-		local is_here = one.what == "picture" and held ~= nil and held.image ~= nil or one.what == "style" and self.sheets_held[one.address] ~= nil
+	--: is(out, List(outside.RequestedResource))
+	for _, one in ipairs(self:outside().requested_resources) do
+		local held = self.held[one.url]
+		local is_here = one.resource_type == "picture" and held ~= nil and held.image ~= nil or one.resource_type == "style" and self.sheets_held[one.url] ~= nil
 		if not is_here then out[#out + 1] = one end
 	end
 	return out

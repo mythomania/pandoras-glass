@@ -1,4 +1,5 @@
--- What pages say for programs: JSON-LD (https://www.w3.org/TR/json-ld11/), microdata (https://html.spec.whatwg.org/multipage/microdata.html) and OpenGraph (https://ogp.me).
+-- What pages say for programs: JSON-LD (https://www.w3.org/TR/json-ld11/), microdata
+-- (https://html.spec.whatwg.org/multipage/microdata.html) and OpenGraph (https://ogp.me).
 --
 --   facts.of(root) -> a list of Facts. root: pages.html's tree
 --   facts.text(fact, name) -> the first text of this name, or nil. facts.thing(fact, name) -> the first Fact of this name, or nil

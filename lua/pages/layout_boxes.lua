@@ -7,7 +7,7 @@ local values = require("pages.css_values")
 local M = {}
 
 --: local Style = properties.Style
---: local Edge = properties.Edge
+--: local Edge = properties.BorderSide
 --: local Element = tree.Element
 --: local Length = values.Length
 -- number: which text of the page it is (pages.box_tree); 0: none that belongs to the document, such as the number of a list.
@@ -20,7 +20,9 @@ local M = {}
 --: Line = { x = Number, y = Number, w = Number, h = Number, edge = Edge, color = Number, is_across = Boolean }
 --: Rules = { discriminator = "rules", lines = List(Line) }
 --: Content = OneOf(LinesIn, Thing, Symbol, Rules)
--- x, y: from the corner of what it is in. style: whose border, background and shadows are drawn around it; nil: none. fills: colors behind all of it. content_x, content_y: where content begins, from its corner. has_top, has_bottom: whether it really begins and ends here, or goes on.
+-- x, y: from the corner of what it is in. style: whose border, background and shadows are drawn around it; nil: none. fills: colors behind
+-- all of it. content_x, content_y: where content begins, from its corner. has_top, has_bottom: whether it really begins and ends here, or
+-- goes on.
 -- is_cut: nothing in it is shown outside of its border. first, last: the baselines of its first and last line. element: whose box it is.
 --: Placed = { x = Number, y = Number, w = Number, h = Number, style = Optional(Style), fills = List(Number), element = Optional(Element), content = Optional(Content), content_x = Number, content_y = Number, content_w = Number, content_h = Number, children = List(Placed), has_top = Boolean, has_bottom = Boolean, is_cut = Boolean, opacity = Number, first = Optional(Number), last = Optional(Number), is_visible = Boolean }
 
@@ -44,7 +46,7 @@ function M.resolve_length(length, of)
 	--: returns(Number)
 	if not length then return 0 end
 	-- As much room as it wants is no size that something could be a part of.
-	return length.percent == 0 and length.px or length.px + length.percent * of / 100
+	return length.percentage == 0 and length.px or length.px + length.percentage * of / 100
 end
 
 -- Border and padding. of: what percentages are of.

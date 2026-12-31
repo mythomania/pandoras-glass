@@ -1,8 +1,9 @@
 -- What is on a page, from its HTML: for all ways to get at one.
 --
---   reading(root, address) -> Seen: { title, language, text, links, feeds, facts, forms }. root: pages.html's. address: an addresses' Address
---     Links: { text, address, relation }. Forms: { name, button, method, address, media, fields, parts }: parts: what is sent, in the order of the page: a
---       field, or a Pair that goes with it
+--   reading(root, address) -> Seen: { title, language, text, links, feeds, facts, forms }. root: pages.html's. address: an addresses'
+--   Address
+--     Links: { text, address, relation }. Forms: { name, button, method, address, media, fields, parts }: parts: what is sent, in the order
+--       of the page: a field, or a Pair that goes with it
 --   reading.with(form, answers) -> a list of Pairs to send, or nil and why not
 local addresses = require("net.urls")
 local facts_of = require("pages.structured_data")

@@ -14,10 +14,11 @@ local M = {}
 local max, min = math.max, math.min
 
 --: local Style = properties.Style
---: local Edge = properties.Edge
+--: local Edge = properties.BorderSide
 --: local Placed = placed.Placed
 --: local Box = boxes.Box
--- inner_widths: least and most, without border and padding. inside: what is in it, for a width, as children of a Placed as high as they are. block, block_widths: of a caption, with all around it.
+-- inner_widths: least and most, without border and padding. inside: what is in it, for a width, as children of a Placed as high as they
+-- are. block, block_widths: of a caption, with all around it.
 --: Within = { inner_widths = Function({ Box }, { Number, Number }), inside = Function({ Box, Number }, { Placed }), block = Function({ Box, Number }, { Placed }), block_widths = Function({ Box }, { Number, Number }) }
 --: Tables = { widths = Function({ Box }, { Number, Number }), width = Function({ Box, Number }, { Number }), lay = Function({ Box, Number }, { Placed }) }
 -- row, column: from 1. edges: its border and padding, without percentages.
@@ -67,7 +68,7 @@ function M.new(within)
 		local known = grids[box]
 		if known then return known end
 		local style = box.style
-		local is_joined = style.is_collapsed
+		local is_joined = style.has_collapsed_borders
 		local rows, spots, taken, count = {}, {}, {}, 0
 		--: is(rows, List(RowAt)); is(spots, List(Spot)); is(taken, Map(Number, Spot))
 		for _, group in ipairs(made.groups) do
@@ -97,10 +98,10 @@ function M.new(within)
 		for _, column in ipairs(made.columns) do
 			for _ = 1, column.span do
 				local own = column.style.width
-				local track = { is_begun = true, gap = 0, least = 0, most = 0, percent = own and own.percent > 0 and own.percent or 0, is_fixed = own ~= nil and own.percent == 0, column = column }
+				local track = { is_begun = true, gap = 0, least = 0, most = 0, percent = own and own.percentage > 0 and own.percentage or 0, is_fixed = own ~= nil and own.percentage == 0, column = column }
 				--: is(track, Track)
-				if own and own.percent == 0 then track.most = own.px end
-				if column.style.least_w.px > 0 then track.least, track.most = column.style.least_w.px, max(track.most, column.style.least_w.px) end
+				if own and own.percentage == 0 then track.most = own.px end
+				if column.style.min_width.px > 0 then track.least, track.most = column.style.min_width.px, max(track.most, column.style.min_width.px) end
 				tracks[#tracks + 1] = track
 			end
 		end
@@ -191,7 +192,7 @@ function M.new(within)
 		end
 
 		-- How wide each cell would be.
-		local spacing_x = is_joined and 0 or style.spacing_x
+		local spacing_x = is_joined and 0 or style.border_spacing_x
 		for _, track in ipairs(tracks) do if track.column then track.gap = spacing_x end end
 		for _, spot in ipairs(spots) do
 			local first = tracks[spot.column]
@@ -202,14 +203,14 @@ function M.new(within)
 			local least, most = within.inner_widths(spot.cell.box)
 			least, most = least + edges, most + edges
 			local width = own.width
-			if width and width.percent > 0 then spot.percent = width.percent
-			elseif width and width.percent == 0 and width.px > 0 then
+			if width and width.percentage > 0 then spot.percent = width.percentage
+			elseif width and width.percentage == 0 and width.px > 0 then
 				most, spot.is_fixed = max(least, own.has_border_box and width.px or width.px + edges), true
 			end
-			local lowest = own.least_w.px > 0 and (own.has_border_box and own.least_w.px or own.least_w.px + edges) or 0
+			local lowest = own.min_width.px > 0 and (own.has_border_box and own.min_width.px or own.min_width.px + edges) or 0
 			least, most = max(least, lowest), max(most, lowest)
-			local highest = own.most_w
-			if highest and highest.percent == 0 then most = max(least, min(most, own.has_border_box and highest.px or highest.px + edges)) end
+			local highest = own.max_width
+			if highest and highest.percentage == 0 then most = max(least, min(most, own.has_border_box and highest.px or highest.px + edges)) end
 			spot.least, spot.most = least, most
 			if spot.columns == 1 then
 				local track = tracks[spot.column]
@@ -302,7 +303,7 @@ function M.new(within)
 			most = max(most, by_percent)
 			if rest > 0 then most = max(most, percent < 100 and rest * 100 / (100 - percent) or 1e6) end
 		end
-		local grid = { spots = spots, rows = rows, tracks = tracks, across = across, down = down, border = border, spacing_x = spacing_x, spacing_y = (is_joined or count == 0) and 0 or style.spacing_y, least = least + around, most = max(least, most) + around }
+		local grid = { spots = spots, rows = rows, tracks = tracks, across = across, down = down, border = border, spacing_x = spacing_x, spacing_y = (is_joined or count == 0) and 0 or style.border_spacing_y, least = least + around, most = max(least, most) + around }
 		--: is(grid, Grid)
 		grids[box] = grid
 		return grid
@@ -333,11 +334,11 @@ function M.new(within)
 		local grid, style = grid_of(box, made), box.style
 		local least, most = max(grid.least, caption_least(made)), grid.most
 		local width = style.width
-		if width and width.percent == 0 then
+		if width and width.percentage == 0 then
 			local own = outer(style, grid, width, 0)
-			if style.is_fixed_table then least, most = own, own else least, most = max(least, own), max(least, own) end
+			if style.has_fixed_table_layout then least, most = own, own else least, most = max(least, own), max(least, own) end
 		end
-		if style.least_w.percent == 0 then least = max(least, outer(style, grid, style.least_w, 0) * (style.least_w.px > 0 and 1 or 0)) end
+		if style.min_width.percentage == 0 then least = max(least, outer(style, grid, style.min_width, 0) * (style.min_width.px > 0 and 1 or 0)) end
 		return least, max(least, most)
 	end
 
@@ -353,7 +354,7 @@ function M.new(within)
 			for i, track in ipairs(tracks) do
 				local column = track.column
 				local width = column and column.style.width
-				own[i] = { is_begun = track.is_begun, gap = track.gap, least = 0, most = width and width.px or 0, percent = width and width.percent or 0, is_fixed = width ~= nil and width.percent == 0, column = column }
+				own[i] = { is_begun = track.is_begun, gap = track.gap, least = 0, most = width and width.px or 0, percent = width and width.percentage or 0, is_fixed = width ~= nil and width.percentage == 0, column = column }
 			end
 			for _, spot in ipairs(grid.spots) do
 				local width = spot.style.width
@@ -362,7 +363,7 @@ function M.new(within)
 					for c = spot.column, spot.column + spot.columns - 1 do
 						local track = own[c]
 						if track and not track.is_fixed and track.percent == 0 then
-							if width.percent > 0 then track.percent = width.percent / spot.columns else track.most, track.is_fixed = (px - (spot.columns - 1) * grid.spacing_x) / spot.columns, true end
+							if width.percentage > 0 then track.percent = width.percentage / spot.columns else track.most, track.is_fixed = (px - (spot.columns - 1) * grid.spacing_x) / spot.columns, true end
 						end
 					end
 				end
@@ -433,11 +434,11 @@ function M.new(within)
 		local made, style = box.what, box.style
 		if made.discriminator ~= "table" then return 0 end
 		local grid, width = grid_of(box, made), style.width
-		local is_fixed = style.is_fixed_table and width ~= nil
+		local is_fixed = style.has_fixed_table_layout and width ~= nil
 		local wide = width and outer(style, grid, width, avail) or min(max(grid.least, avail), grid.most)
-		local most = style.most_w
+		local most = style.max_width
 		if most then wide = min(wide, outer(style, grid, most, avail)) end
-		if style.least_w.px > 0 or style.least_w.percent > 0 then wide = max(wide, outer(style, grid, style.least_w, avail)) end
+		if style.min_width.px > 0 or style.min_width.percentage > 0 then wide = max(wide, outer(style, grid, style.min_width, avail)) end
 		if not is_fixed then wide = max(wide, grid.least) end
 		return max(wide, caption_least(made))
 	end
@@ -448,7 +449,7 @@ function M.new(within)
 		local made, style = box.what, box.style
 		if made.discriminator ~= "table" then error("not a table", 0) end
 		local grid = grid_of(box, made)
-		local is_fixed = style.is_fixed_table and style.width ~= nil
+		local is_fixed = style.has_fixed_table_layout and style.width ~= nil
 		local wide = width_in(box, avail)
 		local count = #grid.tracks
 		local border = grid.border
@@ -477,8 +478,8 @@ function M.new(within)
 		--: is(fixed_rows, Set(Number))
 		for r, at in ipairs(grid.rows) do
 			local own = at.row.style.height
-			heights[r], ups[r] = own and own.percent == 0 and own.px or 0, 0
-			if own and own.percent == 0 and own.px > 0 then fixed_rows[r] = true end
+			heights[r], ups[r] = own and own.percentage == 0 and own.px or 0, 0
+			if own and own.percentage == 0 and own.px > 0 then fixed_rows[r] = true end
 		end
 		for _, spot in ipairs(grid.spots) do
 			local w = 0
@@ -489,9 +490,9 @@ function M.new(within)
 			local inside = within.inside(spot.cell.box, max(0, w - spot.edges.left - spot.edges.right))
 			local own, high = spot.style, inside.h + spot.edges.top + spot.edges.bottom
 			local height = own.height
-			if height and height.percent == 0 and height.px > 0 then fixed_rows[spot.row] = true end
-			if height and height.percent == 0 then high = max(high, own.has_border_box and height.px or height.px + spot.edges.top + spot.edges.bottom) end
-			if own.least_h.px > 0 then high = max(high, own.has_border_box and own.least_h.px or own.least_h.px + spot.edges.top + spot.edges.bottom) end
+			if height and height.percentage == 0 and height.px > 0 then fixed_rows[spot.row] = true end
+			if height and height.percentage == 0 then high = max(high, own.has_border_box and height.px or height.px + spot.edges.top + spot.edges.bottom) end
+			if own.min_height.px > 0 then high = max(high, own.has_border_box and own.min_height.px or own.min_height.px + spot.edges.top + spot.edges.bottom) end
 			local one = { spot = spot, inside = inside, w = w, h = high, baseline = spot.edges.top + (inside.first or inside.h) }
 			--: is(one, Held)
 			held[#held + 1] = one
@@ -556,8 +557,8 @@ function M.new(within)
 		for _, one in ipairs(heights) do total = total + one end
 		local asked_h = 0
 		local own_h = style.height
-		if own_h and own_h.percent == 0 then asked_h = own_h.px + (style.has_border_box and 0 or border.top + border.bottom) end
-		if style.least_h.px > 0 then asked_h = max(asked_h, style.least_h.px + (style.has_border_box and 0 or border.top + border.bottom)) end
+		if own_h and own_h.percentage == 0 then asked_h = own_h.px + (style.has_border_box and 0 or border.top + border.bottom) end
+		if style.min_height.px > 0 then asked_h = max(asked_h, style.min_height.px + (style.has_border_box and 0 or border.top + border.bottom)) end
 		if asked_h > total then
 			if #grid.rows > 0 then
 				-- What is more goes to the body, if there is one.
@@ -578,10 +579,10 @@ function M.new(within)
 		-- Put together.
 		local body = placed.new(0, 0, wide, total)
 		body.style, body.element = style, box.element
-		if style.is_collapsed then
+		if style.has_collapsed_borders then
 			-- Its own border is one of the lines.
-			local bare = properties.inherited(style)
-			bare.background, bare.shadows, bare.corner_top_left, bare.corner_top_right, bare.corner_bottom_left, bare.corner_bottom_right = style.background, style.shadows, style.corner_top_left, style.corner_top_right, style.corner_bottom_left, style.corner_bottom_right
+			local bare = properties.create_inherited_style(style)
+			bare.background_color, bare.box_shadows, bare.border_top_left_radius, bare.border_top_right_radius, bare.border_bottom_left_radius, bare.border_bottom_right_radius = style.background_color, style.box_shadows, style.border_top_left_radius, style.border_top_right_radius, style.border_bottom_left_radius, style.border_bottom_right_radius
 			body.style = bare
 		end
 		local group_at = nil
@@ -613,19 +614,19 @@ function M.new(within)
 			local top = tops[spot.row] or 0
 			local cell = placed.new(left, top, one.w, high)
 			local row = grid.rows[spot.row]
-			local is_shown = own.is_visible and not (own.hides_empty and not style.is_collapsed and #inside.children == 0 and not inside.content)
+			local is_shown = own.is_visible and not (own.hides_empty_cells and not style.has_collapsed_borders and #inside.children == 0 and not inside.content)
 			if is_shown then
 				local track = grid.tracks[spot.column]
 				local column = track and track.column
 				if column then
-					if column.group and column.group.background ~= column.style.background then cell.fills[#cell.fills + 1] = column.group.background end
-					cell.fills[#cell.fills + 1] = column.style.background
+					if column.group and column.group.background_color ~= column.style.background_color then cell.fills[#cell.fills + 1] = column.group.background_color end
+					cell.fills[#cell.fills + 1] = column.style.background_color
 				end
 				if row then
-					cell.fills[#cell.fills + 1] = row.group.style.background
-					cell.fills[#cell.fills + 1] = row.row.style.background
+					cell.fills[#cell.fills + 1] = row.group.style.background_color
+					cell.fills[#cell.fills + 1] = row.row.style.background_color
 				end
-				if style.is_collapsed then cell.fills[#cell.fills + 1] = own.background else cell.style = own end
+				if style.has_collapsed_borders then cell.fills[#cell.fills + 1] = own.background_color else cell.style = own end
 			end
 			cell.element, cell.opacity, cell.is_visible = spot.cell.box.element, own.opacity, own.is_visible
 			local down, how = spot.edges.top, own.vertical_align
@@ -645,7 +646,7 @@ function M.new(within)
 				if one.spot.row == 1 and one.inside.first and not first then first = (tops[1] or 0) + one.inside.y + one.inside.first end
 			end
 		end
-		if style.is_collapsed then
+		if style.has_collapsed_borders then
 			local lines = {}
 			--: is(lines, List(placed.Line))
 			local function x_of(c)
@@ -701,7 +702,7 @@ function M.new(within)
 			--: is(is_below, Boolean)
 			--: returns()
 			for _, caption in ipairs(made.captions) do
-				if caption.style.is_caption_below == is_below then
+				if caption.style.is_caption_at_bottom == is_below then
 					local own = within.block(caption, wide)
 					own.y = own.y + at
 					whole.children[#whole.children + 1] = own
