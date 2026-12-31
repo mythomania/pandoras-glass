@@ -1,13 +1,10 @@
--- What a program and the process that helps it with a store say to each other: texts, each with its length before it, as a socket keeps no
--- borders between them.
+-- Sends messages over a byte stream. Each message is preceded by its length in bytes, as decimal digits and a colon.
 --
---   messages.framed(text) -> what is sent for it
---   messages.reader() -> read(bytes) -> the messages that are whole now, however the bytes were cut
--- The first letter says what it is.
---   To the helper: "t" there may be something to do; "s" all that was written until now has to be on the disk; "c<name>\0<path>" a new
---     content (object_store.blob_files:taking), the path may be missing
---   From it: "s" it is; "t" something is sorted that wasn't; "c<hash><size>" the next content is in, "x<why>" the next one can't be; "e<why>"
---     it ends. Answers of a kind come in the order of what was asked
+-- The messages between a program and the worker process of a store (object_store.store_worker) start with a letter:
+--   To the worker: "t": there may be work. "s": sync everything that was written so far to the disk. "c<name>\0<path>": store a content,
+--     see create_store_step_function in object_store.blob_files; "\0<path>" can be missing.
+--   From the worker: "s": synced. "t": a field is now sorted. "c<hash><size>": the content was stored. "x<error message>": it couldn't be
+--     stored. "e<error message>": the worker ends. Responses to "s" come in the order of the requests, and so do those to "c".
 local M = {}
 
 function M.encode_message(text)
@@ -16,32 +13,34 @@ function M.encode_message(text)
 	return ("%d:"):format(#text) .. text
 end
 
+-- Returns decode(bytes), which takes the next bytes of the stream, split anywhere, and returns the messages that are now complete.
 function M.create_message_decoder()
-	-- wanted: how many bytes there have to be before there is anything to do, so that a long message isn't copied with each piece of it that comes.
-	local parts, size, wanted = {}, 0, 0
+	--: returns(Function({ String }, { List(String) }))
+	-- required_byte_count: Until so many bytes are buffered, nothing can be complete. Avoids copying a long message with each chunk.
+	local parts, buffered_byte_count, required_byte_count = {}, 0, 0
 	--: is(parts, List(String))
 	return function(bytes)
 		--: is(bytes, String)
-		local list, at = {}, 1
-		--: is(list, List(String))
-		parts[#parts + 1], size = bytes, size + #bytes
-		if size < wanted then return list end
-		local rest = table.concat(parts)
-		wanted = 0
+		local messages, message_start = {}, 1
+		--: is(messages, List(String))
+		parts[#parts + 1], buffered_byte_count = bytes, buffered_byte_count + #bytes
+		if buffered_byte_count < required_byte_count then return messages end
+		local buffered_bytes = table.concat(parts)
+		required_byte_count = 0
 		while true do
-			local count, after = rest:match("^(%d+):()", at)
-			local length, from = tonumber(count), tonumber(after)
-			if not length or not from then break end
-			if from + length - 1 > #rest then
-				wanted = from + length - at
+			local length_digits, text_start_digits = buffered_bytes:match("^(%d+):()", message_start)
+			local length, text_start = tonumber(length_digits), tonumber(text_start_digits)
+			if not length or not text_start then break end
+			if text_start + length - 1 > #buffered_bytes then
+				required_byte_count = text_start + length - message_start
 				break
 			end
-			list[#list + 1] = rest:sub(from, from + length - 1)
-			at = from + length
+			messages[#messages + 1] = buffered_bytes:sub(text_start, text_start + length - 1)
+			message_start = text_start + length
 		end
-		rest = rest:sub(at)
-		parts, size = { rest }, #rest
-		return list
+		buffered_bytes = buffered_bytes:sub(message_start)
+		parts, buffered_byte_count = { buffered_bytes }, #buffered_bytes
+		return messages
 	end
 end
 

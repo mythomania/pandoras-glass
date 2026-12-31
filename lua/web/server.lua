@@ -922,8 +922,8 @@ function WebServer:host_site(site)
 		--: returns(String)
 		local bytes, sha256_digest = options.memory.Bytes(max(1, #text)), create_sha256(options.memory)
 		bytes:write_string(0, text)
-		sha256_digest.add(bytes, #text)
-		return sha256_digest.finish()
+		sha256_digest.add_memory_bytes(bytes, #text)
+		return sha256_digest.finish_hash()
 	end
 	local process_work, schedule_processing = function() end, function() end
 	--: is(process_work, Function({}, {}))

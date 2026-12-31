@@ -1,15 +1,10 @@
--- Plain data as text and back, in the notation of Lua tables, so that a person can read it:
---
---   plain.write(value) -> text
---   plain.read(text) -> value, or nil and why not. It only reads data: nothing in the text is run.
---
--- A value is a string, a finite number, a boolean, or a table with strings or numbers as keys that contains no table
--- twice.
+-- Serializes plain data as text in the syntax of Lua table constructors, which people can read, and parses it.
 local M = {}
 
+-- Numbers have to be finite. A table must not contain itself; one that it contains twice becomes two tables.
 --: PlainValue = OneOf(String, Number, Boolean, Map(OneOf(String, Number), PlainValue))
 
-local function number(value)
+local function format_number(value)
 	--: is(value, Number)
 	--: returns(String)
 	return ("%.17g"):format(value)
@@ -19,65 +14,65 @@ local write
 local function write_key(key)
 	--: is(key, OneOf(String, Number))
 	--: returns(String)
-	if type(key) == "number" then return "[" .. number(key) .. "]" end
-	-- Quoted, so that no word of Lua's gets in the way.
+	if type(key) == "number" then return "[" .. format_number(key) .. "]" end
+	-- Always quoted, because a key could be a keyword of Lua.
 	return "[" .. ("%q"):format(key) .. "]"
 end
 
-function write(value, indent, out)
+function write(value, indent, output)
 	--: is(value, PlainValue)
 	--: is(indent, String)
-	--: is(out, List(String))
+	--: is(output, List(String))
 	--: returns()
 	if type(value) == "string" then
-		out[#out + 1] = ("%q"):format(value):gsub("\\\n", "\\n")
+		output[#output + 1] = ("%q"):format(value):gsub("\\\n", "\\n")
 	elseif type(value) == "number" then
-		out[#out + 1] = number(value)
+		output[#output + 1] = format_number(value)
 	elseif type(value) == "boolean" then
-		out[#out + 1] = value and "true" or "false"
+		output[#output + 1] = value and "true" or "false"
 	else
-		local keys, inner = {}, indent .. "\t"
-		--: is(keys, List(OneOf(String, Number)))
-		for key in pairs(value) do keys[#keys + 1] = key end
-		table.sort(keys, function(a, b)
+		local sorted_keys, inner_indent = {}, indent .. "\t"
+		--: is(sorted_keys, List(OneOf(String, Number)))
+		for key in pairs(value) do sorted_keys[#sorted_keys + 1] = key end
+		table.sort(sorted_keys, function(a, b)
 			--: is(a, OneOf(String, Number))
 			--: is(b, OneOf(String, Number))
 			if type(a) == "number" and type(b) == "number" then return a < b end
 			if type(a) == "string" and type(b) == "string" then return a < b end
 			return type(a) == "number"
 		end)
-		if #keys == 0 then
-			out[#out + 1] = "{}"
+		if #sorted_keys == 0 then
+			output[#output + 1] = "{}"
 			return
 		end
-		out[#out + 1] = "{\n"
-		for i, key in ipairs(keys) do
+		output[#output + 1] = "{\n"
+		for i, key in ipairs(sorted_keys) do
 			local item = value[key]
 			if item ~= nil then
-				out[#out + 1] = inner
-				-- 1, 2, 3 and so on go without saying.
-				if key ~= i then out[#out + 1] = write_key(key) .. " = " end
-				write(item, inner, out)
-				out[#out + 1] = ",\n"
+				output[#output + 1] = inner_indent
+				-- The keys 1, 2, 3 and so on are implicit.
+				if key ~= i then output[#output + 1] = write_key(key) .. " = " end
+				write(item, inner_indent, output)
+				output[#output + 1] = ",\n"
 			end
 		end
-		out[#out + 1] = indent .. "}"
+		output[#output + 1] = indent .. "}"
 	end
 end
 
 function M.serialize_value(value)
 	--: is(value, PlainValue)
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
-	write(value, "", out)
-	return table.concat(out)
+	local output = {}
+	--: is(output, List(String))
+	write(value, "", output)
+	return table.concat(output)
 end
 
 local ESCAPES = { n = "\n", r = "\r", ['"'] = '"', ["\\"] = "\\" }
 --: is(ESCAPES, Map(String, String))
 
--- Each gives the value that starts at `at`, and where it ends.
+-- The read functions return the value that begins at `at`, and the position after it.
 local read_value
 local function read_string(text, at)
 	--: is(text, String)
@@ -102,7 +97,7 @@ local function read_string(text, at)
 	end
 end
 
-local function skip(text, at)
+local function skip_whitespace(text, at)
 	--: is(text, String)
 	--: is(at, Number)
 	--: returns(Number)
@@ -115,24 +110,24 @@ local function read_table(text, at)
 	--: returns(Map(OneOf(String, Number), PlainValue), Number)
 	local data, index = {}, 1
 	--: is(data, Map(OneOf(String, Number), PlainValue))
-	at = skip(text, at + 1)
+	at = skip_whitespace(text, at + 1)
 	while text:sub(at, at) ~= "}" do
 		local key = nil
 		--: is(key, Optional(OneOf(String, Number)))
 		if text:sub(at, at) == "[" then
-			local read, after = read_value(text, at + 1)
-			if type(read) ~= "string" and type(read) ~= "number" then error("not a key", 0) end
-			key = read
+			local parsed_key, after = read_value(text, at + 1)
+			if type(parsed_key) ~= "string" and type(parsed_key) ~= "number" then error("not a key", 0) end
+			key = parsed_key
 			local _, stop = text:find("^%s*%]%s*=", after)
 			if not stop then error("a key without a value", 0) end
-			at = skip(text, stop + 1)
+			at = skip_whitespace(text, stop + 1)
 		end
 		local value, after = read_value(text, at)
 		if key == nil then key, index = index, index + 1 end
 		data[key] = value
-		at = skip(text, after)
-		local mark = text:sub(at, at)
-		if mark == "," then at = skip(text, at + 1) elseif mark ~= "}" then error("a table without an end", 0) end
+		at = skip_whitespace(text, after)
+		local next_character = text:sub(at, at)
+		if next_character == "," then at = skip_whitespace(text, at + 1) elseif next_character ~= "}" then error("a table without an end", 0) end
 	end
 	return data, at + 1
 end
@@ -141,7 +136,7 @@ function read_value(text, at)
 	--: is(text, String)
 	--: is(at, Number)
 	--: returns(PlainValue, Number)
-	at = skip(text, at)
+	at = skip_whitespace(text, at)
 	local first = text:sub(at, at)
 	if first == "{" then return read_table(text, at) end
 	if first == '"' then return read_string(text, at) end
@@ -151,16 +146,17 @@ function read_value(text, at)
 	return tonumber(word) or error("expected a value at byte " .. at, 0), at + #word
 end
 
+-- Returns nil and an error message if the text isn't valid. Doesn't execute anything in the text.
 function M.parse_value(text)
 	--: is(text, String)
 	--: returns(Optional(PlainValue), Optional(String))
-	local worked, value_or_why = pcall(function()
+	local worked, value_or_error = pcall(function()
 		local value, after = read_value(text, 1)
-		if skip(text, after) <= #text then error("more after the value", 0) end
+		if skip_whitespace(text, after) <= #text then error("more after the value", 0) end
 		return value
 	end)
-	if not worked then return nil, value_or_why end
-	return value_or_why, nil
+	if not worked then return nil, value_or_error end
+	return value_or_error, nil
 end
 
 return M

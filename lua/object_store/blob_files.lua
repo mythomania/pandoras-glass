@@ -142,7 +142,7 @@ function Contents:taking(name, from)
 		if not reading or not writing then return fail(nil) end
 		local got, why = reading:fill(room)
 		if not got then return fail(why) end
-		sum.add(room, got)
+		sum.add_memory_bytes(room, got)
 		size = size + got
 		if from and got > 0 then
 			local ok, reason = writing:write(room:view(0, got))
@@ -155,7 +155,7 @@ function Contents:taking(name, from)
 		if not ok then return fail(reason) end
 		reading:close()
 		writing:close()
-		local named = sum.finish()
+		local named = sum.finish_hash()
 		-- One that is there already is the same, or was damaged. It's as new then, so nobody sweeps it away.
 		local moved, trouble = files.rename(to, self:path(named))
 		if not moved then return fail(trouble) end

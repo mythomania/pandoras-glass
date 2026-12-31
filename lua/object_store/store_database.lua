@@ -31,8 +31,8 @@ local hash = require("web.hash")
 
 local M = {}
 
---: local Statement = packed.Statement
---: local Address = packed.Address
+--: local Statement = packed.EncodedStatement
+--: local Address = packed.StatementAddress
 --: Options = { library = c_sqlite.Library, memory = memories.Memory, path = String, random_bytes = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     now_ms = Function({}, { Number }), is_helped = Optional(Boolean) }
 -- What is known of a change before it's stored, some of it only once f has run. says: packed. doing: whose undo it belongs to, "" for none

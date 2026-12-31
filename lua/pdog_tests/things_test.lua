@@ -64,7 +64,7 @@ function T.sorted_is_the_same_as_sorting_all_of_it()
 		for key in pairs(words) do all[#all + 1] = key end
 		return all
 	end
-	local index, wanted = sorted.new(noted, keys, function(key) return words[key] end), ""
+	local index, wanted = sorted.create_sorted_keys(noted, keys, function(key) return words[key] end), ""
 	for step = 1, 200 do
 		-- One, a few, or more than are moved one by one.
 		for _ = 1, ({ 1, 5, 60 })[random(3)] or 1 do
@@ -98,7 +98,7 @@ function T.what_is_gone_has_the_place_where_it_was()
 	local words, noted = { a = "a", b = "b", c = "c", d = "d" }, changes.create_change_log()
 	--: is(words, Map(String, String))
 	local wanted = ""
-	local index = sorted.new(noted, function() return { "a", "b", "c", "d" } end, function(key) return words[key] end)
+	local index = sorted.create_sorted_keys(noted, function() return { "a", "b", "c", "d" } end, function(key) return words[key] end)
 	local function place(key)
 		--: is(key, String)
 		--: returns(String)

@@ -695,7 +695,7 @@ end
 local function fates_of(scope, made, is_ours)
 	--: is(scope, Scope)
 	--: is(made, Map(Number, Boolean))
-	--: is(is_ours, Function({ packed.Address, String, Number }, { Boolean }))
+	--: is(is_ours, Function({ packed.StatementAddress, String, Number }, { Boolean }))
 	--: returns(Fates)
 	local kept, source, fates = scope.kept, source_of(scope), {}
 	--: is(fates, Fates)
@@ -780,7 +780,7 @@ local function take_back(scope, n, wrote, back)
 	end
 	-- Whether what is said there now is still what that change left there, and nobody has said it again.
 	local function is_ours(address, value, made)
-		--: is(address, packed.Address)
+		--: is(address, packed.StatementAddress)
 		--: is(value, String); is(made, Number)
 		--: returns(Boolean)
 		if made == n then return true end
@@ -788,7 +788,7 @@ local function take_back(scope, n, wrote, back)
 		return then_ ~= nil and then_ == value and when ~= nil and kept:whose(address, value, made) == kept:whose(address, then_, when)
 	end
 	local function is_as_left(address)
-		--: is(address, packed.Address)
+		--: is(address, packed.StatementAddress)
 		--: returns(Boolean)
 		local value, made = kept:valid(address.thing, address.field, address.source, address.item, nil)
 		if value and made then return is_ours(address, value, made) end
@@ -796,7 +796,7 @@ local function take_back(scope, n, wrote, back)
 	end
 	-- What is said there now, whether that's as this change left it, and what was said before it: a value and when it was written.
 	local function look(address)
-		--: is(address, packed.Address)
+		--: is(address, packed.StatementAddress)
 		--: returns(There)
 		local value, when = kept:valid(address.thing, address.field, address.source, address.item, nil)
 		local wanted, wanted_when = kept:valid(address.thing, address.field, address.source, address.item, n - 1)
@@ -809,7 +809,7 @@ local function take_back(scope, n, wrote, back)
 	--: is(of_gone, Map(Number, There))
 	--: is(of_on, Map(Number, There))
 	local function place_of(address)
-		--: is(address, packed.Address)
+		--: is(address, packed.StatementAddress)
 		--: returns(Number)
 		return address.source * 2 ^ 32 + address.thing
 	end
@@ -843,7 +843,7 @@ local function take_back(scope, n, wrote, back)
 		end
 		if item ~= 0 or field ~= of and field ~= gone or fixed[thing] then return end
 		local address = { thing = thing, field = field, source = source, item = item }
-		--: is(address, packed.Address)
+		--: is(address, packed.StatementAddress)
 		local there = look(address)
 		local list = field == of and of_on or of_gone
 		list[place_of(address)] = there
@@ -902,7 +902,7 @@ local function take_back(scope, n, wrote, back)
 		if fates[thing] == "keep" then return note_left(thing, field, "changed") end
 		if fates[thing] then return end
 		local address = { thing = thing, field = field, source = source, item = item }
-		--: is(address, packed.Address)
+		--: is(address, packed.StatementAddress)
 		local known_there = item == 0 and (field == of and of_on[place_of(address)] or field == gone and of_gone[place_of(address)]) or nil
 		if known_there then
 			-- Written twice, and taken back already: then that isn't so any more.
@@ -990,7 +990,7 @@ local function put_back(scope, id, change, only)
 	end
 	local addresses = kept:addresses(thing, field)
 	local function say(one, value)
-		--: is(one, packed.Address)
+		--: is(one, packed.StatementAddress)
 		--: is(value, Optional(String))
 		--: returns()
 		write(scope, id, kept:text(one.field), one.item ~= 0 and kept:id(one.item) or nil, value)

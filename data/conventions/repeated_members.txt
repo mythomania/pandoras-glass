@@ -1856,7 +1856,7 @@ lua/search/editable_properties.lua EditableProperties: list_properties set_prope
 lua/search/stored_editable_properties.lua EditablePropertyStoreOptions: store event_loop
 lua/search/stored_editable_properties.lua ItemProperties: key properties
 lua/search/stored_editable_properties.lua PropertyMove: source_key destination_key
-lua/search/sorted_texts.lua SortedTexts: insert remove
+lua/search/sorted_texts.lua SortedTexts: remove
 lua/search/index_source.lua IndexSource: list_changes find_items_by_keys subscribe_to_item_changes is_notified_immediately check_interval_ms version
 lua/search/index_source.lua ListSourceOptions: event_loop subscribe_to_item_changes is_notified_immediately check_interval_ms
 lua/search/indexes.lua IndexFileOpener: open close
@@ -4123,15 +4123,15 @@ lua/object_store/store_database.lua Folded: thing properties
 lua/object_store/store_database.lua Side: database queries records changed_at remembered waiting before items written waits ids numbers names texts makers orders folded current
 lua/object_store/store_database.lua Going: go_on pause until_ms wrote of side finish
 lua/object_store/store_database.lua -: made ended item place n wrote
-lua/object_store/ordered_keys.lua Ordered: fill insert remove count key_at index_of place_of has
-lua/object_store/record_encoding.lua Statement: field source made steps bytes
-lua/object_store/record_encoding.lua Address: thing field source item
+lua/object_store/ordered_keys.lua OrderedKeys: count key_at index_of
+lua/object_store/record_encoding.lua EncodedStatement: field source made steps bytes
+lua/object_store/record_encoding.lua StatementAddress: thing field source item
 lua/object_store/fragment_selectors.lua Area: x y width height
-lua/object_store/fragment_selectors.lua Words: from to before after
-lua/object_store/fragment_selectors.lua Place: field area span words from to
+lua/object_store/fragment_selectors.lua TextPosition: from to before after
+lua/object_store/fragment_selectors.lua FragmentSelector: field area from to
 lua/object_store/sqlite_database.lua SqliteValue: discriminator bytes
 lua/object_store/sqlite_database.lua ColumnValue: discriminator digits
-lua/object_store/text_sorted_keys.lua Search: wanted shown left stale used
+lua/object_store/text_sorted_keys.lua TextFilter: is_stale
 lua/object_store/store.lua Author: program version
 lua/object_store/store.lua Word: thing field after
 lua/object_store/store.lua Scope: kept shared author root at

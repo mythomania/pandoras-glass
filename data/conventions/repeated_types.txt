@@ -589,7 +589,7 @@ lua/money/accounts.lua: Said
 lua/money/amount.lua: Amount
 lua/money/hledger.lua: Options Known
 lua/money/in_files.lua: Options Known
-lua/money/statements.lua: Statement Columns Table
+lua/money/statements.lua: Columns Table
 lua/nearby_devices/bluez.lua: Going
 lua/nearby_devices/kde_connect.lua: Known
 lua/nearby_devices/nearby_device.lua: Radio
@@ -859,9 +859,7 @@ lua/object_store/query_results.lua: Result Link Leading Wanted Things Job Stream
 lua/object_store/store_worker_tasks.lua: Options
 lua/object_store/open_store.lua: Options
 lua/object_store/store_database.lua: Options Making Changed Maker Current Row Item Order Side Going
-lua/object_store/record_encoding.lua: Plain Statement Address
-lua/object_store/fragment_selectors.lua: Area Words Place
-lua/object_store/text_sorted_keys.lua: Search
+lua/object_store/fragment_selectors.lua: Area
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
 lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property

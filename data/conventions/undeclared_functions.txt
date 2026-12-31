@@ -205,15 +205,10 @@ lua/notes/notebook_implementation.lua: return
 lua/notifications/desktop.lua: return
 lua/notifications/desktop_notices.lua: return
 lua/object_store/blob_files.lua: Contents.new_name Incoming.write Incoming.close Contents.drop Contents.erase
-lua/object_store/change_tracking.lua: M.create_change_log M.track_reads M.run_untracked ChangeLog.record_change_to_all_keys
-lua/object_store/incremental_sha256.lua: return
-lua/object_store/length_prefixed_messages.lua: M.create_message_decoder
 lua/object_store/open_store.lua: return
 lua/object_store/query_results.lua: Found.tell Found.step Found.is_whole Found.look Lists.leave
-lua/object_store/sqlite_database.lua: Database.close
 lua/object_store/store_database.lua: Kept.close Kept.last Kept.settle Kept.store_log Kept.all_names Kept.began Kept.in_set Kept.flush Kept.unsorted Kept.newest Kept.kinds Kept.has_orders Kept.tidy Kept.notice Kept.pause Kept.has_written
 lua/object_store/store_worker.lua: return
-lua/object_store/text_sorted_keys.lua: Sorted.key_at
 lua/pages/chromium.lua: return
 lua/pages/css_values.lua: M.argb
 lua/pages/document_element.lua: Part.ask Part.let_go
