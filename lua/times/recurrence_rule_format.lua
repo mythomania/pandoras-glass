@@ -43,7 +43,8 @@ function M.rule_from_parts(rule_parts, clock_from_text)
 		local interval, count, until_text = tonumber(rule_parts.INTERVAL or "1"), tonumber(rule_parts.COUNT or ""), rule_parts.UNTIL
 		if not interval or interval < 1 or interval % 1 ~= 0 then error("not an interval: " .. (rule_parts.INTERVAL or ""), 0) end
 		if rule_parts.COUNT and (not count or count < 1 or count % 1 ~= 0) then error("not a number of times: " .. rule_parts.COUNT, 0) end
-		if rule_parts.WKST and not WEEKDAY_NUMBERS[rule_parts.WKST:upper()] then error("not a day of the week: " .. rule_parts.WKST, 0) end
+		local week_start = rule_parts.WKST
+		if week_start and not WEEKDAY_NUMBERS[week_start:upper()] then error("not a day of the week: " .. week_start, 0) end
 		local last_clock = until_text and clock_from_text(until_text)
 		if until_text and not last_clock then error("not a time: " .. until_text, 0) end
 		local weekdays = {}

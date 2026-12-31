@@ -1,12 +1,13 @@
 -- pdog.undoable_actions's Files, for what is on the disk of this computer.
 --
---   files_here(options) -> Files; options: reach. folder(path): the folder on disk. copy(entry, place, told): of folders.disk_folder. trash: files.trash' Trash
+--   files_here(options) -> Files; options: reach. folder(path): the folder on disk. entry_transfers: folders.disk_folder's DiskFolders. trash: files.trash' Trash
 --     between: pdog.remote_file_transfer's transfer, for what is on another machine; nil: there is none
 --     open_inside: pdog.resource_opener's, for what is copied out of an archive (docs/archives.md). room(path) -> how many bytes can still be written there, or nil if the system doesn't say. wake, now_ms
 --     packing: files.archive_writer's, for new archives; nil: none are made here
 local addresses = require("folders.remote_address")
 local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
+local disk_folder = require("folders.disk_folder")
 local folders = require("folders.folder")
 local reaching = require("pdog.resource_client")
 local results = require("results")
@@ -17,7 +18,7 @@ local trashes = require("files.trash")
 local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
 
---: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.Packing), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }), reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.Packing), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
 
@@ -180,7 +181,7 @@ return function(o)
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.EntryDestination)
 			if entry.discriminator ~= "folder" and entry.discriminator ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
 			if entry.discriminator == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.", {}, nil) end
-			local running = o.copy(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.data_losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end, takes)
+			local running = (takes and o.entry_transfers.move_entry_by_copying or o.entry_transfers.copy_entry)(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.data_losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end)
 			if not running then return told("Can't be copied.", {}, nil) end
 			local follow = running.subscribe_to_progress
 			if follow then follow(steps.report_progress) end

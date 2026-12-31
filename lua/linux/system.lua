@@ -112,7 +112,7 @@ local function watched_folders(about, start, now_ms, is_low, met)
 	--: returns(folders.DiskFolders)
 	local watch = watching(about)
 	local disk = folders({ start_worker_process = start, schedule = about.socket.schedule, now_ms = now_ms, watch_folder = watch.file, is_low_priority = is_low, on_entry_found = met })
-	return { get_folder = disk.get_folder, copy_entry = disk.copy_entry, read_compact_listing = disk.read_compact_listing, move_entries = disk.move_entries, read_folder_summary = disk.read_folder_summary, measure_disk_usage = disk.measure_disk_usage, close = function()
+	return { get_folder = disk.get_folder, copy_entry = disk.copy_entry, move_entry_by_copying = disk.move_entry_by_copying, read_compact_listing = disk.read_compact_listing, move_entries = disk.move_entries, read_folder_summary = disk.read_folder_summary, measure_disk_usage = disk.measure_disk_usage, close = function()
 		disk.close()
 		watch.close()
 	end }

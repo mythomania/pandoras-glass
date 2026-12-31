@@ -55,19 +55,24 @@ local MAX_TURN_MS = 8
 local PROGRESS_INTERVAL_MS = 400
 local NONE = process_protocol.NONE
 
--- copy(entry, destination, callback, is_move): Copies a file or folder with all metadata and links, in a separate process. Returns nil if
+-- The part of DiskFolders that copies and moves entries.
+--: EntryTransfers = { copy_entry = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }), move_entry_by_copying = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }) }
+
+-- copy_entry(entry, destination, callback): Copies a file or folder with all metadata and links, in a separate process. Returns nil if
 --   the entry or the destination isn't from these DiskFolders. The copy is called "NAME.part" until it's complete. If copying a folder
 --   fails or is canceled, this remains. Reports the number of copied files, or the bytes for a single file.
--- is_move: Moves between file systems, which move_to can't do. Removes the originals once everything was copied, and otherwise the copy
---   (files.disk_worker_tasks).
+-- move_entry_by_copying(entry, destination, callback): Like copy_entry, but moves between file systems, which move_to can't do. Removes the
+--   originals once everything was copied, and otherwise the copy (files.disk_worker_tasks).
 -- move_entries(source_folder_path, destination_folder_path, requests, callback): Moves the entries in this order and stops at the first
 --   failure. Calls back with the new names and version tags of the moved ones, and with an error message or "".
 -- read_compact_listing, read_folder_summary: Call back with nil and an error message if they fail.
 -- measure_disk_usage(path, min_share, max_depth, callback): Measures as disks.disk_usage does, but in the process for disk access. Calls
 --   back repeatedly until State.is_finished. Returns a function that stops it.
+--: extends(DiskFolders, EntryTransfers)
 --: DiskFolders = {
 --:   get_folder = Function({ String }, { folders.Folder }),
---:   copy_entry = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)), Optional(Boolean) }, { Optional(results.Operation) }),
+--:   copy_entry = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
+--:   move_entry_by_copying = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
 --:   move_entries = Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {}),
 --:   read_compact_listing = Function({ String, Function({ Optional(CompactListing), String }, {}) }, {}),
 --:   read_folder_summary = Function({ String, Number, Function({ Optional(FolderSummary), String }, {}) }, {}),
@@ -674,8 +679,8 @@ return function(options)
 		return M.folder({ discriminator = "outermost", path = root_path })
 	end
 
-	local function copy(entry, destination, callback, is_move)
-		--: is(is_move, Optional(Boolean))
+	local function copy_or_move(entry, destination, callback, is_move)
+		--: is(is_move, Boolean)
 		--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(results.NoValue)))
 		--: returns(Optional(Operation))
@@ -703,7 +708,7 @@ return function(options)
 			finish(error_message and results.failed(error_message) or { discriminator = "unclear", error_message = "the process for disk access ended unexpectedly" })
 		end
 		local destination_status = destination_reference.discriminator == "listed" and disk_worker_tasks.to_value(destination_reference.status) or disk_worker_tasks.OUTERMOST --: is(destination_status, Value)
-		disk.ask("begin_copy", { copied_path, disk_worker_tasks.to_value(copied_status), destination_reference.path, destination_status, destination.name, is_move == true }, function(start_values, error_message)
+		disk.ask("begin_copy", { copied_path, disk_worker_tasks.to_value(copied_status), destination_reference.path, destination_status, destination.name, is_move }, function(start_values, error_message)
 			local copy_id = start_values and start_values[1]
 			if not copy_id then return finish_with_error(error_message) end
 			local is_past_cancellation = false
@@ -797,7 +802,15 @@ return function(options)
 		end
 	end
 
-	local disk_folders = { copy_entry = copy, measure_disk_usage = measure_disk_usage, get_folder = function(path)
+	local disk_folders = { copy_entry = function(entry, destination, callback)
+		--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination)
+		--: is(callback, results.ResultCallback(results.WithDataLosses(results.NoValue)))
+		return copy_or_move(entry, destination, callback, false)
+	end, move_entry_by_copying = function(entry, destination, callback)
+		--: is(entry, OneOf(folders.FileEntry, folders.Subfolder)); is(destination, folders.EntryDestination)
+		--: is(callback, results.ResultCallback(results.WithDataLosses(results.NoValue)))
+		return copy_or_move(entry, destination, callback, true)
+	end, measure_disk_usage = measure_disk_usage, get_folder = function(path)
 		--: is(path, String)
 		return create_root_folder(acquire_disk_client(), path)
 	end, read_compact_listing = function(path, callback)

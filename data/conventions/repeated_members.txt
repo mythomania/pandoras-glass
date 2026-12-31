@@ -1011,7 +1011,7 @@ lua/pdog/file_search.lua Options: tools folder most_bytes index
 lua/pdog/file_search.lua Place: index below
 lua/pdog/remote_file_transfer.lua Options: reach folder place
 lua/pdog/remote_file_transfer.lua Side: open names written
-lua/pdog/local_file_operations.lua Options: between packing open_inside room wake now_ms copy reach folder trash
+lua/pdog/local_file_operations.lua Options: between packing open_inside room wake now_ms entry_transfers reach folder trash
 lua/pdog/command_palette.lua Known: at name is_folder note
 lua/pdog/command_palette.lua SearchableList: title help nothing ask
 lua/pdog/command_palette.lua Keys: shown listen
@@ -1236,7 +1236,7 @@ lua/pdog/program.lua Indexes: folders open
 lua/pdog/program.lua Notebooks: has set has_texts
 lua/pdog/program.lua Anywhere: keys hint
 lua/pdog/program.lua General: of label id run first by asked
-lua/pdog/program.lua Options: remote licenses notifier capture_screen move_all open_inside open_place room packing list measure mount_image file_system_of versions stands origin_of open_link is_gone keeping download target_of color_dialog palette pick_color lists notebooks anywhere sources indexes copies places properties conditions clock written open_with reach types ways look settings applied share windows person person_of trash shown file_with follow home own read_file kind make_folders copy folder find journal history now_unix_seconds now_ms wake log
+lua/pdog/program.lua Options: remote licenses notifier capture_screen move_all open_inside open_place room packing list measure mount_image file_system_of versions stands origin_of open_link is_gone keeping download target_of color_dialog palette pick_color lists notebooks anywhere sources indexes copies places properties conditions clock written open_with reach types ways look settings applied share windows person person_of trash shown file_with follow home own read_file kind make_folders entry_transfers folder find journal history now_unix_seconds now_ms wake log
 lua/pdog/program.lua Program: look_again act capture_screen dropped stays start say notify asked quit finish open_list open front confirm small search
 lua/pdog/program.lua Recent: key is_folder
 lua/pdog/program.lua -: given spot

@@ -94,7 +94,7 @@ return function(o)
 		histories[device] = history
 		local change = nil --: is(change, Optional(shared_folder.Change))
 		if sharings.may_change(now, gives, is_private) then
-			change = { only_saves = false, trash = trash, at = disk.get_folder, copy = function(entry, place, told) return disk.copy_entry(entry, place, told, nil) end, keep = now.keeps_versions and function(path, content, told)
+			change = { only_saves = false, trash = trash, at = disk.get_folder, copy = function(entry, place, told) return disk.copy_entry(entry, place, told) end, keep = now.keeps_versions and function(path, content, told)
 				trash.add_file_content(path, content, function(new_path, why) told(not new_path and why or nil) end)
 			end or nil }
 		end

@@ -57,6 +57,7 @@ local files_here = require("pdog.local_file_operations")
 local packings = require("files.archive_writer")
 local elements = require("ui.elements")
 local finders = require("pdog.command_palette")
+local disk_folder = require("folders.disk_folder")
 local folders = require("folders.folder")
 local following = require("pdog.folder_watcher")
 local dropping = require("pdog.drop_actions")
@@ -248,7 +249,7 @@ local M = {}
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   kind = Function({ String }, { Optional(String) }),
 --:   make_folders = Function({ String }, { Optional(String) }),
---:   copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(results.Operation) }),
+--:   entry_transfers = disk_folder.EntryTransfers,
 --:   folder = Function({ String }, { folders.Folder }),
 --:   find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }),
 --:   journal = journals.Journal,
@@ -593,7 +594,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	local open_place = o.open_place
-	local here = files_here({ between = open_place and require("pdog.remote_file_transfer")({ reach = reach, folder = o.folder, place = open_place }) or nil, copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
+	local here = files_here({ between = open_place and require("pdog.remote_file_transfer")({ reach = reach, folder = o.folder, place = open_place }) or nil, entry_transfers = o.entry_transfers, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
