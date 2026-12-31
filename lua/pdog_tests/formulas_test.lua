@@ -54,7 +54,7 @@ local function written(node)
 		local parent, text = node.parent, node.text
 		local cps = utf8.decode_lossy(text)
 		local only = #cps == 1 and cps[1]
-		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.encode_code_point(letters.styled(only, "italic")) end
+		if parent and parent.name == "mi" and only and not parent.attributes.mathvariant then text = utf8.encode_code_point(letters.get_styled_code_point(only, "italic")) end
 		return escaped(text)
 	end
 	local out, names = { "<", node.name }, {}
@@ -74,7 +74,7 @@ local function fonts_of(path)
 end
 
 local function picture_of(laid, w, h, x, y)
-	--: is(laid, laid_out.Laid)
+	--: is(laid, laid_out.FormulaLayout)
 	--: returns(raster.Surface, display.DisplayList)
 	local surface, list = raster.create_surface(support.memory, w, h), display.new()
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
@@ -85,7 +85,7 @@ end
 -- Our fonts of the interface have no MATH table.
 local function plain_fonts() return fonts_of(support.BUNDLED) end
 local function reads(source, notation)
-	local element, why = formulas.read(source, notation, true)
+	local element, why = formulas.parse_formula(source, notation, true)
 	return element and written(element) or "not read: " .. (why or "")
 end
 
@@ -108,7 +108,7 @@ end
 function M.what_is_not_laid_out_is_named()
 	local function outside(source, notation)
 		local out = {}
-		for i, one in ipairs(formulas.find_unsupported_features(assert((formulas.read(source, notation))))) do out[i] = one.what end
+		for i, one in ipairs(formulas.find_unsupported_features(assert((formulas.parse_formula(source, notation))))) do out[i] = one.description end
 		table.sort(out)
 		return table.concat(out, ", ")
 	end
@@ -121,19 +121,19 @@ function M.what_is_not_laid_out_is_named()
 end
 
 function M.words_for_those_who_do_not_see_it()
-	local options = { fonts = plain_fonts(), size = 20 } --: is(options, laid_out.Options)
-	eq(formulas.laid(assert((formulas.read("\\frac{a}{b}", "TeX"))), options).text, "\\frac{a}{b}")
-	eq(formulas.laid(assert((formulas.read("<math alttext='a over b'><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", "MathML"))), options).text, "a over b")
-	eq(formulas.laid(assert((formulas.read("<math><mi>x</mi><mo>=</mo><msqrt><mn>2</mn></msqrt></math>", "MathML"))), options).text, "x = 2")
+	local options = { get_fonts = plain_fonts(), font_size_px = 20 } --: is(options, laid_out.Options)
+	eq(formulas.layout_formula(assert((formulas.parse_formula("\\frac{a}{b}", "TeX"))), options).text, "\\frac{a}{b}")
+	eq(formulas.layout_formula(assert((formulas.parse_formula("<math alttext='a over b'><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", "MathML"))), options).text, "a over b")
+	eq(formulas.layout_formula(assert((formulas.parse_formula("<math><mi>x</mi><mo>=</mo><msqrt><mn>2</mn></msqrt></math>", "MathML"))), options).text, "x = 2")
 end
 
 function M.a_font_without_a_table_for_formulas()
 	local fonts = plain_fonts()
-	local function laid(source) return formulas.laid(assert((formulas.read(source, "TeX", true))), { fonts = fonts, size = 20 }) end
+	local function laid(source) return formulas.layout_formula(assert((formulas.parse_formula(source, "TeX", true))), { get_fonts = fonts, font_size_px = 20 }) end
 	for _, source in ipairs(TEX) do
 		local one = laid(source)
-		assert(one.w > 0 and one.ascent + one.descent > 0 and one.w < 1000 and one.ascent + one.descent < 1000, source)
-		local surface, list = picture_of(one, math.ceil(one.w) + 4, math.ceil(one.ascent + one.descent) + 4, 2, 2 + math.ceil(one.ascent))
+		assert(one.width > 0 and one.ascent + one.descent > 0 and one.width < 1000 and one.ascent + one.descent < 1000, source)
+		local surface, list = picture_of(one, math.ceil(one.width) + 4, math.ceil(one.ascent + one.descent) + 4, 2, 2 + math.ceil(one.ascent))
 		raster.fill_rectangle(surface, 0, 0, surface.width, surface.height, 0xFFFFFFFF)
 		list:draw_on_surface(surface, 0, 0, 1, support.glyphs())
 		local dark = 0
@@ -142,9 +142,9 @@ function M.a_font_without_a_table_for_formulas()
 	end
 	local low, high = laid("\\left(x\\right)"), laid("\\left(\\frac{\\frac{a}{b}}{\\frac{c}{d}}\\right)")
 	local function fence(one)
-		--: is(one, laid_out.Laid)
+		--: is(one, laid_out.FormulaLayout)
 		--: returns(Number)
-		for _, place in ipairs(one.places) do if place.element.name == "mo" then return place.ascent + place.descent end end
+		for _, place in ipairs(one.element_boxes) do if place.element.name == "mo" then return place.ascent + place.descent end end
 		error("no fence", 0)
 	end
 	assert(fence(high) > 2 * fence(low), "the fence doesn't grow")

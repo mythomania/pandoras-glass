@@ -146,7 +146,7 @@ function M.create_page(document, options)
 			return create_element("img", attributes), true
 		elseif mark.discriminator == "formula" then
 			local source = mark.source
-			local formula = formulas.read(source, mark.notation, mark.is_display)
+			local formula = formulas.parse_formula(source, mark.notation, mark.is_display)
 			if formula then return formula, true end
 			-- pages.formulas can't parse it, so its source is shown.
 			local code = create_element("code")

@@ -83,7 +83,7 @@ function M.create(options)
 	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.Block)); is(text_colors_by_code, Map(documents.Code, List(page_painter.TextColorRange)))
 	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.new(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, pictures = pictures, previous_pictures = previous_pictures, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
 		viewport = viewport, layout_state = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
-	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.Laid }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextPosition)); is(self.selection_focus, Optional(TextPosition)); is(self.report, Optional(unsupported_features.Report))
+	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextPosition)); is(self.selection_focus, Optional(TextPosition)); is(self.report, Optional(unsupported_features.Report))
 	return self
 end
 
@@ -253,13 +253,13 @@ local function update_layout(self)
 		return is_expanded
 	end })
 	local formula_layouts = weak_map()
-	--: is(formula_layouts, Map(Element, formula_layout.Laid))
+	--: is(formula_layouts, Map(Element, formula_layout.FormulaLayout))
 	local function get_formula_layout(element, style)
 		--: is(element, Element); is(style, properties.Style)
-		--: returns(formula_layout.Laid)
+		--: returns(formula_layout.FormulaLayout)
 		local layout = formula_layouts[element]
 		if not layout then
-			layout = formulas.laid(element, { size = style.font_size, fonts = function(weight, is_italic)
+			layout = formulas.layout_formula(element, { font_size_px = style.font_size, get_fonts = function(weight, is_italic)
 				--: is(weight, Number); is(is_italic, Boolean)
 				return self.options.fonts.find_font(self.options.math_font_families, weight, is_italic).font_list
 			end })

@@ -26,7 +26,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 -- get_image: nil if it isn't available (yet). get_highlights, get_text_colors: get a text block index. The ranges of get_text_colors have
 -- to be sorted and must not overlap. element_without_background: the one whose background is painted on the canvas.
 --: TextColorRange = { start_byte = Number, end_byte = Number, color = Number }
---: Options = { get_image = Function({ Element }, { Optional(pixel_images.PixelImage) }), get_formula_layout = Function({ Element, Style }, { formula_layout.Laid }), get_highlights = Function({ Number }, { List(Highlight) }), get_text_colors = Optional(Function({ Number }, { Optional(List(TextColorRange)) })), text_halo = Optional(display_lists.Halo), element_without_background = Optional(Element) }
+--: Options = { get_image = Function({ Element }, { Optional(pixel_images.PixelImage) }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }), get_highlights = Function({ Number }, { List(Highlight) }), get_text_colors = Optional(Function({ Number }, { Optional(List(TextColorRange)) })), text_halo = Optional(display_lists.Halo), element_without_background = Optional(Element) }
 
 local function get_alpha(color) return floor(color / 0x1000000) end
 

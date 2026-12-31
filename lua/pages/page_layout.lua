@@ -23,7 +23,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- Width and height in CSS pixels.
 --: NaturalSize = { Number, Number }
 -- get_natural_size: nil if the element's image isn't available (yet).
---: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), get_formula_layout = Function({ Element, Style }, { formula_layout.Laid }) }
+--: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }) }
 -- A box around leaves. space_before_first_leaf: from the box's top edge to the leaf's. space_after_last_leaf: from the leaf's bottom edge
 -- to the box's.
 --: Container = { style = Style, element = Optional(Element), has_own_style = Boolean, x = Number, width = Number, space_before_first_leaf = Number, space_after_last_leaf = Number, first_leaf_index = Number, last_leaf_index = Number }
@@ -171,7 +171,7 @@ function M.create(page_boxes, options)
 		elseif content.replaced_kind == "checkbox" then natural_size = { 13, 13 }
 		elseif content.replaced_kind == "formula" then
 			local layout = options.get_formula_layout(content.element, style)
-			return layout.w + horizontal_edges, layout.ascent + layout.descent + vertical_edges
+			return layout.width + horizontal_edges, layout.ascent + layout.descent + vertical_edges
 		else
 			local attribute_width, attribute_height = tonumber((attributes.width or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or ""), tonumber((attributes.height or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or "")
 			natural_size = { attribute_width or 300, attribute_height or content.element.name == "audio" and 54 or 150 }

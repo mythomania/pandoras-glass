@@ -541,7 +541,7 @@ lua/data/incremental_tree.lua Options: cut form is_alone
 lua/data/incremental_tree.lua Core: text doc mistakes
 lua/data/incremental_tree.lua Part: from to path core entries items is_known inner
 lua/data/incremental_tree.lua Whole: where key kind parts frame inside over
-lua/data/incremental_tree.lua Made: cores text top
+lua/data/incremental_tree.lua Made: text top
 lua/data/incremental_tree.lua Group: part all values places
 lua/data/data_outline.lua Options: field language description choice name now_ms schedule show_message key opened is_derived
 lua/data/data_outline.lua Unset: names
@@ -800,7 +800,7 @@ lua/draw/filter.lua SamplingBounds: x0 y0 x1 y1
 lua/draw/filter.lua FilterImageArea: x y width height
 lua/draw/filter.lua FilterPass: samples source_pixels_per_pixel
 lua/draw/filter.lua FilterPlan: passes color
-lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
+lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language code_point
 lua/draw/display_list.lua RecordableTextLayout: size lines
 lua/draw/display_list.lua WithFontSize: size
 lua/draw/display_list.lua LogicalRect: x y width height
@@ -841,7 +841,7 @@ lua/draw/paint.lua GradientColorTable: colors start
 lua/draw/paint.lua UnscaledImagePlan: discriminator image x y
 lua/draw/painter.lua PixelAlignment: scale
 lua/draw/painter.lua ContentIdentity: discriminator
-lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated blends_with_backdrop
+lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated blends_with_backdrop nesting_depth
 lua/draw/painter.lua Painter: x0 y0 x1 y1 width coverage_factory is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
 lua/draw/video_frame_planes.lua VideoFrameFormat: width height bits_per_sample
 lua/draw/video_frame_planes.lua PlaneLayout: size_bytes
@@ -1621,7 +1621,7 @@ lua/pdog/edited_texts.lua Live: key name number waiting since
 lua/pdog/edited_texts.lua Options: journal saved now_unix_seconds now_ms wake changed trouble
 lua/pdog/edited_texts.lua Written_: stands left forget unsaved is_unsaved texts heard adopt before closed settle moved out
 lua/executable_files/elf.lua Section: name type size_bytes
-lua/executable_files/elf.lua Found: class is_big_endian type machine interpreter needed sections
+lua/executable_files/elf.lua Found: is_big_endian type machine interpreter needed sections
 lua/executable_files/elf.lua Load: address at size
 lua/executable_files/pe.lua Pair: key value
 lua/executable_files/pe.lua Version: language strings
@@ -2630,7 +2630,7 @@ lua/money/accounts.lua Said: on amount with text
 lua/money/accounts.lua Booking: key
 lua/money/accounts.lua Balance: amount on
 lua/money/accounts.lua Account: name find_one
-lua/money/amount.lua Amount: currency units digits
+lua/money/amount.lua Amount: currency digits
 lua/money/hledger.lua Options: tools program environment place file_name
 lua/money/hledger.lua Known: name bookings
 lua/money/in_files.lua Options: tools folder tables
@@ -2957,44 +2957,43 @@ lua/pages/watched_file.lua Options: tools folder file_name read max_bytes
 lua/pages/fonts.lua Metrics: ascent descent line_gap x_height space_width
 lua/pages/fonts.lua Fonts: find_font
 lua/pages/fonts.lua Options: system_fonts last_resort_face
-lua/pages/formulas/font.lua Part: gid from to advance
-lua/pages/formulas/font.lua Parts: list italics
-lua/pages/formulas/formula_layout.lua Options: fonts size is_display
-lua/pages/formulas/formula_layout.lua Placed: element x y w ascent descent
-lua/pages/formulas/formula_layout.lua Laid: w ascent descent draw text places
-lua/pages/formulas/formula_layout.lua Word: discriminator layout x y color
-lua/pages/formulas/formula_layout.lua Bar: discriminator x y w h color
-lua/pages/formulas/formula_layout.lua Glyph: gid x y across down
-lua/pages/formulas/formula_layout.lua Glyphs: discriminator face list x y color
-lua/pages/formulas/formula_layout.lua Lines: discriminator points color
-lua/pages/formulas/formula_layout.lua Box: w ascent descent italics pieces inner element color
-lua/pages/formulas/formula_layout.lua Inner: box x y
-lua/pages/formulas/formula_layout.lua Style: size depth is_display is_hidden color
-lua/pages/formulas/formula_layout.lua Upright: discriminator ascent descent
-lua/pages/formulas/formula_layout.lua Across: discriminator w
-lua/pages/formulas/formula_layout.lua Operator: element text cp is_stretchy is_symmetric is_large has_movable_limits left right
-lua/pages/formulas/formula_layout.lua Stretched: list advance ascent descent italics
-lua/pages/formulas/formula_layout.lua Work: options face units cores sizes deep
-lua/pages/formulas/formula_layout.lua Pair: sub
-lua/pages/formulas/formula_layout.lua Cell: box side top right bottom left lines colors
-lua/pages/formulas/formula_layout.lua Drawn: piece x y
-lua/pages/formulas/mathematical_alphanumerics.lua Plain: cp style
+lua/pages/formulas/font.lua GlyphPart: glyph_id
+lua/pages/formulas/font.lua GlyphAssembly: parts italic_correction
+lua/pages/formulas/formula_layout.lua Options: font_size_px is_display
+lua/pages/formulas/formula_layout.lua ElementBox: element x y width ascent descent
+lua/pages/formulas/formula_layout.lua FormulaLayout: width ascent descent draw text
+lua/pages/formulas/formula_layout.lua DrawnText: discriminator layout x y color
+lua/pages/formulas/formula_layout.lua DrawnRectangle: discriminator x y width height color
+lua/pages/formulas/formula_layout.lua PlacedGlyph: glyph_id x y
+lua/pages/formulas/formula_layout.lua DrawnGlyphs: discriminator face glyphs x y color
+lua/pages/formulas/formula_layout.lua DrawnLines: discriminator points color thickness
+lua/pages/formulas/formula_layout.lua Box: width ascent descent italic_correction children element background_color
+lua/pages/formulas/formula_layout.lua ChildBox: box x y
+lua/pages/formulas/formula_layout.lua Style: font_size is_display is_hidden color
+lua/pages/formulas/formula_layout.lua BlockStretchTarget: discriminator ascent descent
+lua/pages/formulas/formula_layout.lua InlineStretchTarget: discriminator width
+lua/pages/formulas/formula_layout.lua EmbellishedOperator: element text code_point is_stretchy is_symmetric is_large has_movable_limits left_space right_space is_horizontal
+lua/pages/formulas/formula_layout.lua GlyphShape: glyphs advance ascent descent italic_correction
+lua/pages/formulas/formula_layout.lua LayoutContext: options face units_per_em nesting_depth
+lua/pages/formulas/formula_layout.lua FormulaTableCell: box padding_top padding_right padding_bottom padding_left border_widths
+lua/pages/formulas/formula_layout.lua PositionedItem: x y
+lua/pages/formulas/mathematical_alphanumerics.lua PlainLetter: code_point style
 lua/pages/formulas/mathml.lua Length: value unit
-lua/pages/formulas/mathml.lua Outside: what element
-lua/pages/formulas/office.lua Reader: source problem content
-lua/pages/formulas/operators.lua Properties: left right is_stretchy is_symmetric is_large has_movable_limits
+lua/pages/formulas/mathml.lua UnsupportedMathFeature: description element
+lua/pages/formulas/office.lua Reader: source
+lua/pages/formulas/operators.lua Properties: left_space right_space is_stretchy is_symmetric is_large has_movable_limits
 lua/pages/formulas/operators.lua Category: form properties ranges words
-lua/pages/formulas/symbols.lua Symbol: class text
-lua/pages/formulas/tex.lua Atom: class node core limits
-lua/pages/formulas/tex.lua Wanted: left right form is_stretchy
-lua/pages/formulas/tex.lua State: style
-lua/pages/formulas/tex.lua Parser: source at deep wanted problem read
-lua/pages/formulas/tex.lua Column: style class
-lua/pages/formulas/tex.lua Table: state attributes column
-lua/pages/formulas/tex.lua Kind: column open close style
+lua/pages/formulas/symbols.lua Symbol: text
+lua/pages/formulas/tex.lua Atom: node limits
+lua/pages/formulas/tex.lua OperatorSpacing: left_space right_space form is_stretchy has_movable_limits
+lua/pages/formulas/tex.lua ParserStyle: math_style
+lua/pages/formulas/tex.lua Parser: source position nesting_depth error_message
+lua/pages/formulas/tex.lua Column: css
+lua/pages/formulas/tex.lua Table: attributes get_column
+lua/pages/formulas/tex.lua Environment: get_column math_style
 lua/pages/from_document.lua Options: get_syntax_tree get_image_replacement
 lua/pages/from_document.lua ImageReplacementLink: label target_url
-lua/pages/from_document.lua DocumentStyle: is_embedded text_color background_color border_color accent_color font_families secondary_text_color
+lua/pages/from_document.lua DocumentStyle: is_embedded text_color background_color border_color accent_color font_families secondary_text_color font_size_px
 lua/pages/from_document.lua OpenMark: mark element
 lua/pages/html_tree.lua ActiveFormattingElement: element name
 lua/pages/webdriver_page.lua Options: tools connection read
@@ -3056,9 +3055,9 @@ lua/pages/box_fragments.lua BoxFragment: x y width height style element content 
 lua/pages/box_fragments.lua EdgeWidths: top right bottom left
 lua/pages/properties.lua BorderSide: width style color
 lua/pages/properties.lua Shadow: x y blur spread color is_inset
-lua/pages/properties.lua TextDecoration: line style color font_size offset
+lua/pages/properties.lua TextDecoration: line style color font_size offset thickness
 lua/pages/properties.lua ContentItem: discriminator text
-lua/pages/properties.lua Style: display is_rtl width height min_width max_width min_height max_height color background_color font_weight is_italic text_align is_visible opacity float clear font_size font_families
+lua/pages/properties.lua Style: display is_rtl width height min_width max_width min_height max_height color background_color font_weight is_italic text_align is_visible opacity float clear font_size font_families padding_top padding_right padding_bottom padding_left
 lua/pages/properties.lua ComputationContext: style viewport_width viewport_height prefers_dark zero_width_ratio default_font_size device_pixel_ratio is_quirks_mode root_font_size
 lua/pages/properties.lua LonghandValue: name apply
 lua/pages/properties.lua Property: parse copy
@@ -3105,7 +3104,7 @@ lua/pages/tables.lua GridCell: cell style row column row_span column_span min_co
 lua/pages/tables.lua BorderCandidate: border_side color origin_rank
 lua/pages/tables.lua GridColumn: min_content_width max_content_width percentage is_constrained column
 lua/pages/tables.lua GridRow: row
-lua/pages/tables.lua Grid: cells rows columns min_content_width max_content_width
+lua/pages/tables.lua Grid: cells rows columns min_content_width max_content_width border_widths
 lua/pages/tables.lua CellFragment: contents width height baseline
 lua/pages/dom_tree.lua Element: discriminator name attributes parent child_index start_byte
 lua/pages/dom_tree.lua Text: discriminator text parent child_index
@@ -3479,7 +3478,7 @@ lua/schedules/service_sources.lua Seen: service since_unix_seconds starts
 lua/schedules/service_sources.lua Seens: seen gone
 lua/schedules/service_sources.lua Source: list follow
 lua/schedules/service_sources.lua Known: seen stop
-lua/schedules/systemd_service_source.lua Known: seen path active sub has_file
+lua/schedules/systemd_service_source.lua Known: seen path active has_file
 lua/schedules/systemd_tasks.lua Options: tools service place journal
 lua/schedules/task.lua Run: why
 lua/schedules/task.lua History: runs
@@ -3560,7 +3559,7 @@ lua/software/nixos_configuration.lua Options: disk root
 lua/software/nixos_configuration.lua Names: system files
 lua/software/nixos_configuration.lua Token: discriminator text
 lua/software/nixos_configuration.lua Frame: sign prefix
-lua/software/nixos_configuration.lua Binding: path deep
+lua/software/nixos_configuration.lua Binding: path
 lua/software/pacman.lua Options: event_loop disk root database
 lua/software/software_rows.lua Changes: changed_rows gone
 lua/software/software_rows.lua Listing: list find_row_by_key subscribe_to_changes

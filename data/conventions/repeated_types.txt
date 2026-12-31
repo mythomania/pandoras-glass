@@ -445,7 +445,7 @@ lua/graphs/graph.lua: Port Value Node Link Group Graph Row
 lua/graphs/layered.lua: Node Link Spot
 lua/browser_client/resource_requests.lua: Bytes Content Asking
 lua/browser_client/backdrop.lua: Tile
-lua/browser_client/bar.lua: Options Made Bar
+lua/browser_client/bar.lua: Options Made
 lua/browser_client/derived_views.lua: Options Derived Asked
 lua/browser_client/window_layout.lua: Entry At Held Edge Desk
 lua/browser_client/canvas_document.lua: Surface Options One Held Pinch Told
@@ -616,7 +616,7 @@ lua/net/streams.lua: Stream Hearing
 lua/net/tls.lua: EventLoop
 lua/net/fetch_url.lua: Options Request Hearing Fetched
 lua/net/service_types.lua: Text Amount Nothing Bytes Items Record All Named Type Field Names
-lua/net/xml.lua: Text Inner Node Element
+lua/net/xml.lua: Text Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
 lua/networks/network_manager.lua: Settings Profile Said Found Way
 lua/notes/checkbox_tasks.lua: Take
@@ -649,13 +649,11 @@ lua/pages/structured_data.lua: Said
 lua/pages/fetched_page.lua: Options
 lua/pages/watched_file.lua: Options
 lua/pages/fonts.lua: Font Fonts Options
-lua/pages/formulas/font.lua: Part Parts
-lua/pages/formulas/formula_layout.lua: Options Placed Laid Word Bar Glyph Lines Piece Box Inner Style Target Work Pair Cell Drawn
-lua/pages/formulas/mathematical_alphanumerics.lua: Places Plain
-lua/pages/formulas/mathml.lua: Length Outside Attributes Properties
-lua/pages/formulas/office.lua: Reader Maker
+lua/pages/formulas/formula_layout.lua: Options Box Style
+lua/pages/formulas/mathml.lua: Length
+lua/pages/formulas/office.lua: Reader
 lua/pages/formulas/operators.lua: Properties
-lua/pages/formulas/tex.lua: Wanted State Parser Command Column Table Kind
+lua/pages/formulas/tex.lua: Parser Column Table
 lua/pages/from_document.lua: Options
 lua/pages/webdriver_page.lua: Options Fail
 lua/pages/inline_formatting.lua: AtomicInlineItem InlineItem Options Span Interval
@@ -780,7 +778,7 @@ lua/svg/resolved_svg.lua: Picture
 lua/svg/scene.lua: Pattern View Paint Stroke Shape Image Primitive Group Node Scene Around
 lua/svg/stroke.lua: Options
 lua/svg/css_cascade.lua: Style Said Rule
-lua/svg/text_layout.lua: Glyph Box Piece Size Place Run Lists Placed Paragraph
+lua/svg/text_layout.lua: Box Piece Size Place Run Lists Placed Paragraph
 lua/svg/sandboxed_svg_renderer.lua: System
 lua/tables/table_edits.lua: Options Entry New Group Part Step Names
 lua/tables/csv.lua: Options Field Line Reading Texts Held Said Seen Work

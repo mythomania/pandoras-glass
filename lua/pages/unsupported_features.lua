@@ -86,7 +86,7 @@ function M.find(page, sheets, options)
 		if element.element_namespace == "svg" then
 			if name == "svg" then add_feature("<svg>", "", get_element_location(element), element, false) end
 		elseif element.element_namespace == "math" then
-			if name == "math" then for _, unsupported_feature in ipairs(formulas.find_unsupported_features(element)) do add_feature(unsupported_feature.what, "", get_element_location(unsupported_feature.element), unsupported_feature.element, false) end end
+			if name == "math" then for _, unsupported_feature in ipairs(formulas.find_unsupported_features(element)) do add_feature(unsupported_feature.description, "", get_element_location(unsupported_feature.element), unsupported_feature.element, false) end end
 		else
 			local resource_type = RESOURCE_TYPES_OF_UNSUPPORTED_ELEMENTS[name]
 			if name == "script" then

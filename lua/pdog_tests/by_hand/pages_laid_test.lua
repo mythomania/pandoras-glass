@@ -51,7 +51,7 @@ local function laid_out(source, width, all, own_fonts)
 	for _, item in ipairs(outside.find(page, sheets, { environment = setting, checks_all_widths = false, checks_both_color_schemes = false }).features) do marks[#marks + 1] = item.description .. (item.condition == "" and "" or " (" .. item.condition .. ")") end
 	local boxed = boxes.create(page, styling, {})
 	local function formula(element, style)
-		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.find_font({ "M PLUS 1p" }, weight, is_italic).font_list end, size = style.font_size })
+		return formulas.layout_formula(element, { get_fonts = function(weight, is_italic) return own_fonts.find_font({ "M PLUS 1p" }, weight, is_italic).font_list end, font_size_px = style.font_size })
 	end
 	local layer = laid.create(boxed, { fonts = own_fonts, has_quirky_line_height = page.quirks_mode ~= "no", is_quirks_mode = page.quirks_mode == "quirks", get_natural_size = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
