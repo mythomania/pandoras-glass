@@ -19,14 +19,14 @@ local program = new_program(now_ms)
 local line, kept
 local function start()
 	kept = noted.new(saved)
-	line = lines.new({ things = function() return make({ songs = program.songs }) end, stamp = "s1", now_ms = now_ms, soon = function() end, records = kept.records,
+	line = lines.new({ create_shared_objects = function() return make({ songs = program.songs }) end, page_build_id = "s1", now_ms = now_ms, schedule_processing = function() end, page_state_store = kept.records,
 		log = function(message) say("log", message) end })
 end
 start()
 
 local function connect(c)
 	local came = {}
-	wires[c] = { came = came, connection = line:connect("device", { next = function() return (table.remove(came, 1)) end, unsent = function() return 0 end,
+	wires[c] = { came = came, connection = line:connect("device", { read_message = function() return (table.remove(came, 1)) end, get_unsent_byte_count = function() return 0 end,
 		send = function(message) say("send", c, message) end, close = function(code)
 			say("close", c, tostring(code))
 			wires[c] = nil
@@ -39,9 +39,9 @@ return function(command)
 	if what == "connect" then connect(c)
 	elseif what == "msg" and wire then
 		wire.came[#wire.came + 1] = rest
-		wire.connection:alive()
+		wire.connection:on_data_received()
 	elseif what == "gone" and wire then
-		wire.connection:gone()
+		wire.connection:on_connection_closed()
 		wires[c] = nil
 	elseif what == "time" then time = tonumber(c)
 	elseif what == "own" then
@@ -58,5 +58,5 @@ return function(command)
 		say("dump", "x", '{"songs":{' .. table.concat(titles, ",") .. '},"done":[' .. table.concat(texts, ",") .. '],"moved":' .. program.count() .. "}")
 	end
 	program.turn()
-	repeat until line:turn() ~= 0
+	repeat until line:process_pending_work() ~= 0
 end
