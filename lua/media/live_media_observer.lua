@@ -9,21 +9,21 @@ local animated_values_observer = require("media.animated_values_observer")
 local sounds = require("media.sounds")
 local sounds_observer = require("media.sounds_observer")
 
---: Place = OneOf("Image.values", "Samples.values")
---: PictureNow = { image = pixel_buffer_observer.Image, at_seconds = Number }
---: SoundNow = { samples = sounds_observer.Samples, at_seconds = Number }
---: On_picture = { does = "live_media.On.picture", on = live_media.On, given = PictureNow }
---: On_sound = { does = "live_media.On.sound", on = live_media.On, given = SoundNow }
---: On_missed = { does = "live_media.On.missed", on = live_media.On, given = live_media.Missed }
---: Live_follow = { does = "live_media.Live.follow", on = live_media.Live, given = live_media.On, result = Optional(results.Result(results.NoValue)) }
---: Call = OneOf(On_picture, On_sound, On_missed, Live_follow, sounds_observer.Call)
+--: Place = OneOf("RgbaImage.rgba_values", "SoundSamples.interleaved_samples")
+--: LiveImage = { image = pixel_buffer_observer.RgbaImage, timestamp_seconds = Number }
+--: LiveSound = { samples = sounds_observer.SoundSamples, timestamp_seconds = Number }
+--: LiveMediaListener_on_image = { does = "live_media.LiveMediaListener.on_image", on = live_media.LiveMediaListener, given = LiveImage }
+--: LiveMediaListener_on_sound = { does = "live_media.LiveMediaListener.on_sound", on = live_media.LiveMediaListener, given = LiveSound }
+--: LiveMediaListener_on_samples_lost = { does = "live_media.LiveMediaListener.on_samples_lost", on = live_media.LiveMediaListener, given = live_media.LostSamples }
+--: LiveMedia_receive = { does = "live_media.LiveMedia.receive", on = live_media.LiveMedia, given = live_media.LiveMediaListener, result = Optional(results.Result(results.NoValue)) }
+--: Call = OneOf(LiveMediaListener_on_image, LiveMediaListener_on_sound, LiveMediaListener_on_samples_lost, LiveMedia_receive, sounds_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { On = Optional(Function({ live_media.On }, {})), Live = Optional(Function({ live_media.Live }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
+--: Visitor = { LiveMediaListener = Optional(Function({ live_media.LiveMediaListener }, {})), LiveMedia = Optional(Function({ live_media.LiveMedia }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local On_originals = weak_map() --: is(On_originals, Map(live_media.On, live_media.On))
-local Live_originals = weak_map() --: is(Live_originals, Map(live_media.Live, live_media.Live))
+local LiveMediaListener_originals = weak_map() --: is(LiveMediaListener_originals, Map(live_media.LiveMediaListener, live_media.LiveMediaListener))
+local LiveMedia_originals = weak_map() --: is(LiveMedia_originals, Map(live_media.LiveMedia, live_media.LiveMedia))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -38,10 +38,10 @@ local function pixel_buffer_watcher(watcher)
 	--: returns(pixel_buffer_observer.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
-local function kind_pixel_buffer_Image(watcher)
+local function kind_pixel_buffer_RgbaImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Image, pixel_buffer_observer.Image))
-	return pixel_buffer_observer.kinds.Image(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.RgbaImage, pixel_buffer_observer.RgbaImage))
+	return pixel_buffer_observer.kinds.RgbaImage(pixel_buffer_watcher(watcher))
 end
 
 local function animated_values_watcher(watcher)
@@ -60,229 +60,229 @@ local function sounds_visitor(visitor)
 	--: returns(sounds_observer.Visitor)
 	return { SoundSource = visitor.SoundSource }
 end
-local function kind_sounds_Samples(watcher)
+local function kind_sounds_SoundSamples(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Samples, sounds_observer.Samples))
-	return sounds_observer.kinds.Samples(sounds_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(sounds.SoundSamples, sounds_observer.SoundSamples))
+	return sounds_observer.kinds.SoundSamples(sounds_watcher(watcher))
 end
 
-function kinds.LivePictures(_)
+function kinds.LiveImageFormat(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.LivePictures, live_media.LivePictures))
+	--: returns(call_observer.ValueWrapper(live_media.LiveImageFormat, live_media.LiveImageFormat))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.LivePictures(value)
-	--: is(value, live_media.LivePictures)
+function texts.LiveImageFormat(value)
+	--: is(value, live_media.LiveImageFormat)
 	--: returns(String)
-	return call_observer.format_record("LivePictures", call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("pictures_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.pictures_per_second)))
+	return call_observer.format_record("LiveImageFormat", call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("frames_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.frames_per_second)))
 end
 
-function kinds.LiveSound(_)
+function kinds.LiveSoundFormat(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.LiveSound, live_media.LiveSound))
+	--: returns(call_observer.ValueWrapper(live_media.LiveSoundFormat, live_media.LiveSoundFormat))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.LiveSound(value)
-	--: is(value, live_media.LiveSound)
+function texts.LiveSoundFormat(value)
+	--: is(value, live_media.LiveSoundFormat)
 	--: returns(String)
-	return call_observer.format_record("LiveSound", call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)))
+	return call_observer.format_record("LiveSoundFormat", call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)))
 end
 
-function kinds.Kind(_)
+function kinds.LiveMediaKind(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.Kind, live_media.Kind))
+	--: returns(call_observer.ValueWrapper(live_media.LiveMediaKind, live_media.LiveMediaKind))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Kind(value)
-	--: is(value, live_media.Kind)
+function texts.LiveMediaKind(value)
+	--: is(value, live_media.LiveMediaKind)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.PictureNow(watcher)
+function kinds.LiveImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.PictureNow, PictureNow))
+	--: returns(call_observer.ValueWrapper(live_media.LiveImage, LiveImage))
 	local function create_observed_value(value)
-		--: is(value, live_media.PictureNow)
-		--: returns(PictureNow)
-		local own = { image = kind_pixel_buffer_Image(watcher).create_observed_value(value.image), at_seconds = value.at_seconds } --: is(own, PictureNow)
+		--: is(value, live_media.LiveImage)
+		--: returns(LiveImage)
+		local own = { image = kind_pixel_buffer_RgbaImage(watcher).create_observed_value(value.image), timestamp_seconds = value.timestamp_seconds } --: is(own, LiveImage)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.PictureNow(value)
-	--: is(value, PictureNow)
+function texts.LiveImage(value)
+	--: is(value, LiveImage)
 	--: returns(String)
-	return call_observer.format_record("PictureNow", call_observer.format_field("image", pixel_buffer_observer.texts.Image(value.image)) .. call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)))
+	return call_observer.format_record("LiveImage", call_observer.format_field("image", pixel_buffer_observer.texts.RgbaImage(value.image)) .. call_observer.format_field("timestamp_seconds", call_observer.text_from_number(value.timestamp_seconds)))
 end
 
-function kinds.SoundNow(watcher)
+function kinds.LiveSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.SoundNow, SoundNow))
+	--: returns(call_observer.ValueWrapper(live_media.LiveSound, LiveSound))
 	local function create_observed_value(value)
-		--: is(value, live_media.SoundNow)
-		--: returns(SoundNow)
-		local own = { samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), at_seconds = value.at_seconds } --: is(own, SoundNow)
+		--: is(value, live_media.LiveSound)
+		--: returns(LiveSound)
+		local own = { samples = kind_sounds_SoundSamples(watcher).create_observed_value(value.samples), timestamp_seconds = value.timestamp_seconds } --: is(own, LiveSound)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.SoundNow(value)
-	--: is(value, SoundNow)
+function texts.LiveSound(value)
+	--: is(value, LiveSound)
 	--: returns(String)
-	return call_observer.format_record("SoundNow", call_observer.format_field("samples", sounds_observer.texts.Samples(value.samples)) .. call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)))
+	return call_observer.format_record("LiveSound", call_observer.format_field("samples", sounds_observer.texts.SoundSamples(value.samples)) .. call_observer.format_field("timestamp_seconds", call_observer.text_from_number(value.timestamp_seconds)))
 end
 
-function kinds.Missed(_)
+function kinds.LostSamples(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.Missed, live_media.Missed))
+	--: returns(call_observer.ValueWrapper(live_media.LostSamples, live_media.LostSamples))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Missed(value)
-	--: is(value, live_media.Missed)
+function texts.LostSamples(value)
+	--: is(value, live_media.LostSamples)
 	--: returns(String)
-	return call_observer.format_record("Missed", call_observer.format_field("what", texts.Kind(value.what)) .. call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)))
+	return call_observer.format_record("LostSamples", call_observer.format_field("media_kind", texts.LiveMediaKind(value.media_kind)) .. call_observer.format_field("duration_seconds", call_observer.text_from_number(value.duration_seconds)))
 end
 
-function kinds.On(watcher)
+function kinds.LiveMediaListener(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.On, live_media.On))
+	--: returns(call_observer.ValueWrapper(live_media.LiveMediaListener, live_media.LiveMediaListener))
 	local function wrap(value)
-		--: is(value, live_media.On)
-		--: returns(live_media.On)
-		local own_picture = value.picture
-		local own_sound = value.sound
-		local own_missed = value.missed
-		local kept = {} --: is(kept, List(live_media.On))
+		--: is(value, live_media.LiveMediaListener)
+		--: returns(live_media.LiveMediaListener)
+		local own_on_image = value.on_image
+		local own_on_sound = value.on_sound
+		local own_on_samples_lost = value.on_samples_lost
+		local kept = {} --: is(kept, List(live_media.LiveMediaListener))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			picture = own_picture and function(given)
-			local given_noted = kinds.PictureNow(watcher).create_observed_value(given)
-			local call = { does = "live_media.On.picture", on = on(), given = given_noted } --: is(call, On_picture)
+			on_image = own_on_image and function(given)
+			local given_noted = kinds.LiveImage(watcher).create_observed_value(given)
+			local call = { does = "live_media.LiveMediaListener.on_image", on = on(), given = given_noted } --: is(call, LiveMediaListener_on_image)
 			watcher.began(call)
-			own_picture(kinds.PictureNow(watcher).unwrap(given))
+			own_on_image(kinds.LiveImage(watcher).unwrap(given))
 		end or nil,
-			sound = own_sound and function(given)
-			local given_noted = kinds.SoundNow(watcher).create_observed_value(given)
-			local call = { does = "live_media.On.sound", on = on(), given = given_noted } --: is(call, On_sound)
+			on_sound = own_on_sound and function(given)
+			local given_noted = kinds.LiveSound(watcher).create_observed_value(given)
+			local call = { does = "live_media.LiveMediaListener.on_sound", on = on(), given = given_noted } --: is(call, LiveMediaListener_on_sound)
 			watcher.began(call)
-			own_sound(kinds.SoundNow(watcher).unwrap(given))
+			own_on_sound(kinds.LiveSound(watcher).unwrap(given))
 		end or nil,
-			missed = function(given)
-			local given_noted = kinds.Missed(watcher).create_observed_value(given)
-			local call = { does = "live_media.On.missed", on = on(), given = given_noted } --: is(call, On_missed)
+			on_samples_lost = function(given)
+			local given_noted = kinds.LostSamples(watcher).create_observed_value(given)
+			local call = { does = "live_media.LiveMediaListener.on_samples_lost", on = on(), given = given_noted } --: is(call, LiveMediaListener_on_samples_lost)
 			watcher.began(call)
-			own_missed(kinds.Missed(watcher).unwrap(given))
+			own_on_samples_lost(kinds.LostSamples(watcher).unwrap(given))
 		end,
-		} --: is(wrapped, live_media.On)
+		} --: is(wrapped, live_media.LiveMediaListener)
 		kept[1] = wrapped
-		On_originals[wrapped] = value
+		LiveMediaListener_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = wrap, create_observed_value = function(value) return value end }
 end
-function texts.On(_)
-	--: is(_, live_media.On)
+function texts.LiveMediaListener(_)
+	--: is(_, live_media.LiveMediaListener)
 	--: returns(String)
-	return "On"
+	return "LiveMediaListener"
 end
-function walks.On(value, visitor)
-	--: is(value, live_media.On)
+function walks.LiveMediaListener(value, visitor)
+	--: is(value, live_media.LiveMediaListener)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.On
+	local take = visitor.LiveMediaListener
 	if take then take(value) end
 end
 
-function kinds.Live(watcher)
+function kinds.LiveMedia(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(live_media.Live, live_media.Live))
+	--: returns(call_observer.ValueWrapper(live_media.LiveMedia, live_media.LiveMedia))
 	local function unwrap(value)
-		--: is(value, live_media.Live)
-		--: returns(live_media.Live)
-		return Live_originals[value] or value
+		--: is(value, live_media.LiveMedia)
+		--: returns(live_media.LiveMedia)
+		return LiveMedia_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, live_media.Live)
-		--: returns(live_media.Live)
-		local own_follow = value.follow
-		local kept = {} --: is(kept, List(live_media.Live))
+		--: is(value, live_media.LiveMedia)
+		--: returns(live_media.LiveMedia)
+		local own_receive = value.receive
+		local kept = {} --: is(kept, List(live_media.LiveMedia))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			pictures = value.pictures,
-			sound = value.sound,
-			follow = function(given, told)
-			local given_noted = kinds.On(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_follow(kinds.On(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
-				local call = { does = "live_media.Live.follow", on = on(), given = given_noted, result = result } --: is(call, Live_follow)
+			image_format = value.image_format,
+			sound_format = value.sound_format,
+			receive = function(given, told)
+			local given_noted = kinds.LiveMediaListener(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_receive(kinds.LiveMediaListener(watcher).unwrap(given), own_told) end, call_observer.no_value_wrapper, watcher.began, function(result)
+				local call = { does = "live_media.LiveMedia.receive", on = on(), given = given_noted, result = result } --: is(call, LiveMedia_receive)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, live_media.Live)
+		} --: is(wrapped, live_media.LiveMedia)
 		kept[1] = wrapped
-		Live_originals[wrapped] = value
+		LiveMedia_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Live(value)
-	--: is(value, live_media.Live)
+function texts.LiveMedia(value)
+	--: is(value, live_media.LiveMedia)
 	--: returns(String)
-	return call_observer.format_record("Live", call_observer.format_field("pictures", call_observer.create_optional_formatter(texts.LivePictures)(value.pictures)) .. call_observer.format_field("sound", call_observer.create_optional_formatter(texts.LiveSound)(value.sound)))
+	return call_observer.format_record("LiveMedia", call_observer.format_field("image_format", call_observer.create_optional_formatter(texts.LiveImageFormat)(value.image_format)) .. call_observer.format_field("sound_format", call_observer.create_optional_formatter(texts.LiveSoundFormat)(value.sound_format)))
 end
-function walks.Live(value, visitor)
-	--: is(value, live_media.Live)
+function walks.LiveMedia(value, visitor)
+	--: is(value, live_media.LiveMedia)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.Live
+	local take = visitor.LiveMedia
 	if take then take(value) end
 end
 
-function M.On(value, watcher)
-	--: is(value, live_media.On)
+function M.LiveMediaListener(value, watcher)
+	--: is(value, live_media.LiveMediaListener)
 	--: is(watcher, Watcher)
-	--: returns(live_media.On)
-	return kinds.On(watcher).wrap(value)
+	--: returns(live_media.LiveMediaListener)
+	return kinds.LiveMediaListener(watcher).wrap(value)
 end
 
-function M.Live(value, watcher)
-	--: is(value, live_media.Live)
+function M.LiveMedia(value, watcher)
+	--: is(value, live_media.LiveMedia)
 	--: is(watcher, Watcher)
-	--: returns(live_media.Live)
-	return kinds.Live(watcher).wrap(value)
+	--: returns(live_media.LiveMedia)
+	return kinds.LiveMedia(watcher).wrap(value)
 end
 
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "sounds.SoundSource.read" then
+	if call.does == "sounds.SoundSource.read_samples" then
 		sounds_observer.visit(call, sounds_visitor(visitor))
-	elseif call.does == "live_media.On.picture" then
-		walks.On(call.on, visitor)
-	elseif call.does == "live_media.On.sound" then
-		walks.On(call.on, visitor)
-	elseif call.does == "live_media.On.missed" then
-		walks.On(call.on, visitor)
+	elseif call.does == "live_media.LiveMediaListener.on_image" then
+		walks.LiveMediaListener(call.on, visitor)
+	elseif call.does == "live_media.LiveMediaListener.on_sound" then
+		walks.LiveMediaListener(call.on, visitor)
+	elseif call.does == "live_media.LiveMediaListener.on_samples_lost" then
+		walks.LiveMediaListener(call.on, visitor)
 	else
-		walks.Live(call.on, visitor)
-		walks.On(call.given, visitor)
+		walks.LiveMedia(call.on, visitor)
+		walks.LiveMediaListener(call.given, visitor)
 	end
 end
 
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "sounds.SoundSource.read" then
+	if call.does == "sounds.SoundSource.read_samples" then
 		return sounds_observer.to_text(call)
-	elseif call.does == "live_media.On.picture" then
-		return texts.On(call.on) .. ": picture" .. "(" .. texts.PictureNow(call.given) .. ")"
-	elseif call.does == "live_media.On.sound" then
-		return texts.On(call.on) .. ": sound" .. "(" .. texts.SoundNow(call.given) .. ")"
-	elseif call.does == "live_media.On.missed" then
-		return texts.On(call.on) .. ": missed" .. "(" .. texts.Missed(call.given) .. ")"
+	elseif call.does == "live_media.LiveMediaListener.on_image" then
+		return texts.LiveMediaListener(call.on) .. ": on_image" .. "(" .. texts.LiveImage(call.given) .. ")"
+	elseif call.does == "live_media.LiveMediaListener.on_sound" then
+		return texts.LiveMediaListener(call.on) .. ": on_sound" .. "(" .. texts.LiveSound(call.given) .. ")"
+	elseif call.does == "live_media.LiveMediaListener.on_samples_lost" then
+		return texts.LiveMediaListener(call.on) .. ": on_samples_lost" .. "(" .. texts.LostSamples(call.given) .. ")"
 	else
-		return texts.Live(call.on) .. ": follow(" .. texts.On(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
+		return texts.LiveMedia(call.on) .. ": receive(" .. texts.LiveMediaListener(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.text_from_no_value)(call.result)
 	end
 end
 

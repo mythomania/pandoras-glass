@@ -122,8 +122,8 @@ function M.new(support)
 		local start = support.locked(sockets, function(why) error(why, 0) end)
 		local image_reader = require("image.image_reader").create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = start })
 		local open_film = require("video.video")({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = start })
-		return require("media.library_opener")({ tools = tools, memory = memory, copies = require("media.temporary_copies").new({ tools = tools, place = world.commands.create_path_capability(path, "write"), folder = world.folder(path) }),
-			open_picture = image_reader.open_image, open_film = open_film, play_film = play_film })
+		return require("media.library_opener")({ event_loop = tools, memory = memory, temporary_copies = require("media.temporary_copies").create_temporary_copies({ event_loop = tools, path_capability = world.commands.create_path_capability(path, "write"), folder = world.folder(path) }),
+			open_image = image_reader.open_image, open_video = open_film, create_player = play_film })
 	end
 	-- A Format of lua/files/formats by its name
 	function world.format(name)

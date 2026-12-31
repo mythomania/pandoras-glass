@@ -461,7 +461,7 @@ The timeline of an audio file is its waveform, one filled shape (`toolbar.wave_g
 
 Agreed with the coordinator on December 27, in this order; nothing of it exists.
 
-- **The waveform in a page arrives whole:** `audio_analysis.waveforms`' `read` answers once all of the file is measured (about 4 s for an hour of MP3), and until then the timeline is the plain slider. A page's tile of an audio file without a cover is not its waveform either.
+- **The waveform in a page arrives whole:** `read_waveform` of `audio_analysis.waveforms` answers once all of the file is measured (about 4 s for an hour of MP3), and until then the timeline is the plain slider. A page's tile of an audio file without a cover is not its waveform either.
 
 **The trial box** for sound: `scratchpad/sound2-trial/box.sh GO.sh` runs `pre.sh` and then GO.sh in a bwrap box with a headless sway (no X, pixman), a PulseAudio of its own with a null sink (`pre_pw.sh`: PipeWire with WirePlumber instead, chosen with `PRE=pre_pw.sh`), and `parec` on the sink's monitor. `mark NAME` notes the recording's size when something is done, `fin` prints the runs of silence and sound with their tones among the marks (`heard.lua`). `MUSIC=dir` chooses the files: `steps` (the tone rises every 2 s), `real` (5 minutes, every 30 s, five formats, one with a cover), `big/hour.mp3`, `eight`. `g1.sh` to `g13.sh` are the trials; `page/brun.sh FOLDER snd2.js` is the page in headless Chrome (the page owner's scripts, copied).
 

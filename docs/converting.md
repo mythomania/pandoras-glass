@@ -39,27 +39,27 @@ Looked up in their documentation, forums and bug trackers. "Not found" means no 
 
 ## 2. What it is here
 
-A thing in the app is already a value independent of its file: an opened picture is a `Picture`, a film a `Film` (making.md), whatever format it came from. A file format only appears where a value is read and where it's written. So converting isn't an operation of its own: it is **saving a copy in a format that is chosen**, and "Convert…" and "Convert to…" are the same action. It follows that
+A thing in the app is already a value independent of its file: an opened picture is an `ImageComposition`, a film a `VideoComposition` (making.md), whatever format it came from. A file format only appears where a value is read and where it's written. So converting isn't an operation of its own: it is **saving a copy in a format that is chosen**, and "Convert…" and "Convert to…" are the same action. It follows that
 
 - a copy in another format includes what is shown: an unsaved crop or drawing is in it, as it is in "Save as…";
 - trimming, turning, and choosing tracks are edits of the value, not options of converting. They are done before, with the tools that exist for them, and the dialog of converting doesn't repeat them. Width and height are different: the original isn't changed, so they are part of how the copy is made, as its quality is (section 4, "Width and height").
 - the action isn't specific to pictures. The same holds for sounds, films, tables (CSV, SQLite), data (JSON, YAML, TOML), texts (encodings: "Save as UTF-8" exists) and later documents and archives: each kind of value has formats it can be written in.
 
-In the terms of settled.md: reading is a projection `File => Picture`, writing is `Picture => File`, and a conversion is their composition, chosen per thing, type or in general like any other.
+In the terms of settled.md: reading is a projection `File => ImageComposition`, writing is `ImageComposition => File`, and a conversion is their composition, chosen per thing, type or in general like any other.
 
 ## 3. The interface
 
-`lua/media/saving.lua` already has what is needed for media, from before there was one program; the app doesn't use it yet. A `PictureSaver` or `FilmSaver` has
+`lua/media/saving.lua` already has what is needed for media, from before there was one program; the app doesn't use it yet. An `ImageSaver` or `VideoSaver` has
 
 - `formats`: what it can write, each with what the format can hold (opacity, bits, exact or not, tracks, subtitles, chapters);
-- `save(what, told) -> Running`: `what` holds the value, the format, and a `Quality` **given by the result, not an encoder's number**: `exact`, `at most` a number of bytes, or `alike` to a given similarity. `told` gets the content **with its losses**: what the format couldn't hold, found by reading back what was written.
+- `save_image(image_to_save, callback)` or `save_video(video_to_save, callback)`, which return an `Operation`: the first argument holds the value, the format, and an `ImageQuality` or `VideoQuality` **given by the result, not an encoder's number**: `lossless`, a `max size` in bytes, or a `min similarity`. `callback` gets the content **with its data losses**: what the format couldn't hold, found by reading back what was written.
 
-`FilmCutter` copies streams into another container without encoding them again. Existing implementations run ImageMagick or the installed FFmpeg program in the sandbox (`image_savers.lua`, `ffmpeg_saver.lua`); the app's own PNG and JPEG writers (`draw.png_encoder`, `image.jpeg_encoder`) aren't behind the interface yet. Whether the implementations from before still run was not tried for this design.
+`VideoCutter` copies streams into another container without encoding them again. Existing implementations run ImageMagick or the installed FFmpeg program in the sandbox (`image_savers.lua`, `ffmpeg_saver.lua`); the app's own PNG and JPEG writers (`draw.png_encoder`, `image.jpeg_encoder`) aren't behind the interface yet. Whether the implementations from before still run was not tried for this design.
 
 What is added:
 
-1. **The app's own writers become `PictureSaver`s,** and the list of savers is given to the app in `start.lua`, in an order that can be changed: first one that can write a format does (`first_of`, as for painters). So ImageMagick, the installed FFmpeg and a library of our own are implementations of one interface, and none is named by the action.
-2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { discriminator = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
+1. **The app's own writers become `ImageSaver`s,** and the list of savers is given to the app in `start.lua`, in an order that can be changed: first one that can write a format does (as `rendering.create_combined_renderer` does for renderers). So ImageMagick, the installed FFmpeg and a library of our own are implementations of one interface, and none is named by the action.
+2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { discriminator = "min similarity", min_similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
 3. **One change for all copies.** Many conversions don't go through `Doing.add_all`, as this page said before: it takes contents that are all in memory, and a thousand pictures must not be. Each copy is written where it's made, in another process, and `Doing.note_files_written` then makes one change of the names that were written. What is built is for pictures only (section 9).
 
 No "converter" type, no registry of pairs of formats: n readers and m writers give n × m conversions.

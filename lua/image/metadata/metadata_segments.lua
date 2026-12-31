@@ -180,7 +180,7 @@ function M.read_metadata_segments(file, callback)
 		return operation_sequence.operation
 	end
 	read_part(0, 64, function(first_bytes)
-		local format = format_detection.picture(first_bytes)
+		local format = format_detection.detect_image_format(first_bytes)
 		if format == "PNG" then return read_png(file_size, read_part, finish) end
 		if format == "JPEG" then return read_jpeg(file_size, read_part, finish) end
 		if format == "WEBP" then return read_webp(file_size, read_part, finish) end

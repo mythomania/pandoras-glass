@@ -240,6 +240,7 @@ lua/bind/binding_cache.lua Selected: description constants strings
 lua/bind/library.lua Trouble: file at message
 lua/annotated_lua/source_file.lua CodePlace: file from to text
 lua/annotated_lua/source_file.lua CodeProblem: file from to message text places
+lua/annotated_lua/source_file.lua ShownCode: first_byte
 lua/bind/library_file.lua File: system machine name needs symbols build
 lua/bind/memory.lua Int16s: size get set fill copy subarray bytes
 lua/bind/memory.lua UInt16s: size get set fill copy subarray bytes
@@ -452,7 +453,7 @@ lua/commands/text_blocks.lua Block: text
 lua/commands/command_description.lua ValueDescription: name choices is_optional
 lua/commands/command_description.lua OptionName: text values
 lua/commands/command_description.lua Option: names text section
-lua/commands/command_description.lua SynopsisForm: text
+lua/commands/command_description.lua SynopsisForm: text operands
 lua/commands/command_description.lua ExitStatusDescription: code text
 lua/commands/command_description.lua NamedDescription: name text
 lua/commands/command_description.lua Command: summary options
@@ -468,7 +469,7 @@ lua/commands/command_description_builder.lua Synopsis: form options
 lua/commands/roff.lua InputFrame: lines arguments
 lua/commands/roff.lua StyledText: texts fonts
 lua/commands/process_runner.lua RunOptions: environment
-lua/commands/process_runner.lua ResourceLimits: max_memory_bytes
+lua/commands/process_runner.lua ResourceLimits: max_memory_bytes max_duration_seconds
 lua/commands/process_runner.lua ProcessFileChange: path
 lua/commands/process_runner.lua FileChanges: is_complete
 lua/commands/process_runner.lua ProcessListener: on_exit
@@ -480,7 +481,7 @@ lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -549,7 +550,7 @@ lua/data/data_outline.lua Line: entry level count over in_at in_key data_type ab
 lua/data/data_outline.lua InlineEdit: key field entry new unset
 lua/data/data_outline.lua Draft: in_at in_key after name level
 lua/data/data_outline.lua Block: inside level type start more size
-lua/data/data_outline.lua More: item index own then_ inner
+lua/data/data_outline.lua More: item index own inner
 lua/data/data_outline.lua Lines: root made by_key open opened
 lua/data/data_outline.lua Edited: from to by
 lua/data/data_outline.lua Checked: doc all
@@ -655,7 +656,7 @@ lua/documents/document_converter.lua Citing: entries style
 lua/documents/document_converter.lua Order: original target title look has_contents has_numbered_headings pictures
 lua/documents/document_converter.lua Converted: content format is_checked
 lua/documents/document_converter.lua Converter: sources targets convert
-lua/documents/document.lua Format: name
+lua/documents/document.lua Format: name file_extension
 lua/documents/document.lua Look: discriminator from_byte to_byte text_style
 lua/documents/document.lua InlineCode: discriminator from_byte to_byte
 lua/documents/document.lua Link: discriminator from_byte to_byte address title
@@ -806,7 +807,7 @@ lua/draw/display_list.lua WithFontSize: size
 lua/draw/display_list.lua LogicalRect: x y width height
 lua/draw/display_list.lua TextColorOverride: color
 lua/draw/display_list.lua FillOperation: discriminator x y width height color
-lua/draw/display_list.lua RoundedRectangleOperation: discriminator x y width height corner_radius
+lua/draw/display_list.lua RoundedRectangleOperation: discriminator x y width height corner_radius border_color
 lua/draw/display_list.lua StrokeOperation: discriminator points line_width color
 lua/draw/display_list.lua TextOperation: discriminator layout x y color color_override halo
 lua/draw/display_list.lua Halo: color width_em
@@ -843,14 +844,14 @@ lua/draw/painter.lua PixelAlignment: scale
 lua/draw/painter.lua ContentIdentity: discriminator
 lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated blends_with_backdrop
 lua/draw/painter.lua Painter: x0 y0 x1 y1 width coverage_factory is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
-lua/draw/video_frame_planes.lua VideoFrameFormat: width height
+lua/draw/video_frame_planes.lua VideoFrameFormat: width height bits_per_sample
 lua/draw/video_frame_planes.lua PlaneLayout: size_bytes
 lua/draw/png_decoder.lua ColorType: channels
 lua/draw/png_decoder.lua InterlacePass: width height layout
 lua/draw/png_decoder.lua ImageHeader: width height bit_depth color_type passes
 lua/draw/png_decoder.lua SampleFormat: color_type bit_depth palette
 lua/draw/png_decoder.lua PngDecoder: decode
-lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory painter deferred_render_tasks
+lua/draw/raster.lua Surface: x0 y0 x1 y1 coverage_factory deferred_render_tasks
 lua/draw/raster.lua Segment: top bottom
 lua/draw/resampled_image.lua TileImage: tile image
 lua/draw/resampled_image.lua TileImage: tile_placement
@@ -991,7 +992,7 @@ lua/pdog/eyedropper.lua Point: x y is_here drawn is_stale
 lua/pdog/resource_file.lua Options: reach types shows at
 lua/pdog/resource_file.lua At: look sign
 lua/pdog/file_properties.lua Parts: pictures memory
-lua/pdog/file_search.lua Skipped: bytes hidden binary encoded large unreadable
+lua/pdog/file_search.lua Skipped: bytes hidden binary large unreadable
 lua/pdog/file_search.lua Found: path name content matches
 lua/pdog/file_search.lua Options: tools folder most_bytes index
 lua/pdog/file_search.lua Place: index below
@@ -1194,7 +1195,7 @@ lua/pdog/remote_image_edits.lua ToReplace: id file
 lua/pdog/remote_image_edits.lua Before: id is_in_trash
 lua/pdog/remote_image_edits.lua PictureEdits: read replace
 lua/pdog/image_formats.lua ImageFormatOptions: format quality_preset most_bytes number
-lua/pdog/image_formats.lua Format: id label words ending is_exact can_be_exact has_alpha moves note least
+lua/pdog/image_formats.lua Format: id label words ending is_exact has_alpha moves note least
 lua/pdog/image_formats.lua Step: id label words
 lua/pdog/inline_playback.lua Voice: play pause seek set_volume close is_playing length problem read_audio_analysis peaks about
 lua/pdog/inline_playback.lua Wanted: start_seconds volume speed
@@ -1277,7 +1278,7 @@ lua/pdog/search.lua Search: sources ask
 lua/pdog/search_rows.lua Changes: changed_rows gone
 lua/pdog/search_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/pdog/theme.lua TextAssistanceSettings: problems completion explanations
-lua/pdog/theme.lua Backdrop: window finder menu marking panel
+lua/pdog/theme.lua Backdrop: window menu marking panel
 lua/pdog/theme.lua Background: file mode scale insets
 lua/pdog/theme.lua ListLook: sort filter layout
 lua/pdog/theme.lua Document: sheet ink line accent raised letters halo color wide
@@ -1735,7 +1736,7 @@ lua/files/read_ahead.lua Reading: told got
 lua/files/read_values.lua Tools: now_ms schedule
 lua/files/read_values.lua Asked: name version_tag
 lua/files/read_values.lua Saved: read write
-lua/files/read_values.lua Options: event_loop reader names
+lua/files/read_values.lua Options: event_loop reader names find_file
 lua/files/read_values.lua Entry: mark properties from
 lua/files/read_values.lua Folder: files count used
 lua/files/read_values.lua Wanted: id where name mark told is_first is_begun
@@ -1759,7 +1760,7 @@ lua/files/trashed.lua Changes: changed_rows gone
 lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
 lua/files/decompressed_random_access.lua Stream: read close
-lua/video/container_metadata.lua Facts: container width_px height_px
+lua/video/container_metadata.lua Facts: container width_px height_px frames_per_second
 lua/video/container_metadata.lua Line: label text
 lua/video/container_metadata.lua Track: number codec width height
 lua/video/container_metadata.lua Head: length tracks first
@@ -1803,7 +1804,6 @@ lua/video/styled.lua Style: look place
 lua/video/styled.lua Styles: named
 lua/video/styled.lua Part: text bold italic underline strike color
 lua/video/styled.lua Styled: text parts place event
-lua/video/video_track.lua Libraries: ffmpeg
 lua/search/property_index.lua PropertyIndexOptions: now_ms
 lua/search/property_index.lua IndexRow: amount
 lua/search/change_detection.lua PreviousState: token
@@ -2159,7 +2159,6 @@ lua/browser_client/data_transfer.lua Came: name file list is_bare
 lua/browser_client/unsaved_changes.lua Kept: out texts
 lua/browser_client/unsaved_changes.lua Options: storage share log
 lua/browser_client/unsaved_changes.lua Unsaved: keep drop move find
-lua/browser_client/upload.lua State: is_stopped
 lua/browser_client/upload.lua Running: from state
 lua/browser_client/upload.lua Options: browser bytes reach doing now_ms
 lua/browser_client/upload.lua Uploading: stop
@@ -2260,7 +2259,7 @@ lua/flashcards/deck.lua Card: question answer properties is_due is_same_as chang
 lua/flashcards/deck.lua NewCard: question answer properties
 lua/flashcards/deck.lua Deck: name list_due
 lua/flashcards/note_flashcards.lua Options: tools clock tag rules
-lua/flashcards/note_flashcards.lua Schedule: written day why_not
+lua/flashcards/note_flashcards.lua Schedule: written day
 lua/flashcards/note_flashcards.lua Side: question answer
 lua/flashcards/note_flashcards.lua Asked: sides from_source to_source
 lua/flashcards/note_flashcards.lua -: text from_source
@@ -2270,7 +2269,7 @@ lua/lens/lens.lua LensOptions: fonts amount_range
 lua/lens/lens.lua LensType: id label keywords amount_range plain draw
 lua/lens/lens.lua Button: name angle
 lua/lens/desktop_lens.lua Options: windows get_desktop_window_service person now_ms schedule log
-lua/lens/desktop_lens.lua Pane: screen opened inside x y at_x at_y count taken is_stale
+lua/lens/desktop_lens.lua Pane: screen opened inside x y count taken is_stale
 lua/lens/desktop_lens.lua Hole: is_in x y list
 lua/lens/desktop_lens.lua Popup: box list x y
 lua/lens/desktop_lens.lua Target: inside tag
@@ -2410,192 +2409,180 @@ lua/resource_annotations/combined_shelf.lua Game: discriminator library_name
 lua/resource_annotations/combined_shelf.lua Mail: discriminator mail
 lua/resource_annotations/combined_shelf.lua Message: discriminator message
 lua/resource_annotations/combined_shelf.lua File: discriminator folder_names file
-lua/media/formula_compositing.lua Common: frame mixing
-lua/media/temporary_copies.lua Copies: tools place folder count
-lua/media/temporary_copies.lua Options: tools place folder
-lua/media/temporary_copies.lua Copy: place name path remove
-lua/media/ffmpeg_cutter.lua Options: workshop
+lua/media/temporary_copies.lua TemporaryCopies: event_loop path_capability folder
+lua/media/temporary_copies.lua TemporaryCopiesOptions: event_loop path_capability folder
+lua/media/temporary_copies.lua TemporaryCopy: path_capability name path remove
 lua/media/ffmpeg_cutter.lua Packet: at ends
-lua/media/ffmpeg_cutter.lua Facts: encoded stream
-lua/media/ffmpeg_live.lua Options: tools memory program place environment
-lua/media/ffmpeg_live.lua Input: arguments gives
-lua/media/ffmpeg_live.lua LivePictures: width_px height_px pictures_per_second
-lua/media/ffmpeg_live.lua Wanted: pictures sound
-lua/media/ffmpeg_mixer.lua Work: inputs filters samples_per_second channels count
-lua/media/ffmpeg_opener.lua Options: tools memory ffmpeg place folder environment
-lua/media/ffmpeg_painter.lua Work: inputs sizes filters
-lua/media/ffmpeg_saver.lua Options: workshop memory painter mixer finder
-lua/media/ffmpeg_saver.lua Pass: number name
-lua/media/ffmpeg_saver.lua Compared: number name from to at
-lua/media/ffmpeg_saver.lua Kind: format pictures pixels sound texts more
-lua/media/live_video.lua Options: tools memory painter mixer
-lua/media/live_video.lua Wanted: pictures_per_second samples_per_second channels
-lua/media/videos.lua Line: at_seconds seconds text
-lua/media/videos.lua TextLines: discriminator lines
-lua/media/videos.lua Between: from_seconds to_seconds
-lua/media/videos.lua GivenTexts: discriminator read
-lua/media/videos.lua TextsInTime: discriminator texts from_seconds
-lua/media/videos.lua TextsPart: texts seconds
-lua/media/videos.lua TextSequence: discriminator parts
-lua/media/videos.lua Track: sound language title
-lua/media/videos.lua Subtitles: texts language title
-lua/media/videos.lua Chapter: at_seconds title
-lua/media/videos.lua Film: seconds picture pictures_per_second sounds subtitles chapters about cover
-lua/media/media_analysis.lua Silence: from_seconds seconds
+lua/media/ffmpeg_cutter.lua EncodedFile: start_seconds
+lua/media/ffmpeg_live_media.lua FfmpegLiveOptions: event_loop memory ffmpeg_program path_capability environment
+lua/media/ffmpeg_live_media.lua FfmpegInput: arguments
+lua/media/ffmpeg_live_media.lua RequestedImageFormat: width_px height_px frames_per_second
+lua/media/ffmpeg_live_media.lua FfmpegLiveFormats: image_format sound_format
+lua/media/ffmpeg_mixer.lua FfmpegMixingCommand: inputs samples_per_second channels sample_count
+lua/media/ffmpeg_opener.lua FfmpegOpenerOptions: event_loop memory ffmpeg_program path_capability folder environment
+lua/media/ffmpeg_renderer.lua FfmpegRenderingCommand: inputs
+lua/media/ffmpeg_saver.lua FfmpegSaverOptions: memory renderer mixer image_analyzer
+lua/media/ffmpeg_saver.lua ComparedFrame: frame_number file_name
+lua/media/ffmpeg_saver.lua FfmpegEncoder: format pixel_format
+lua/media/rendered_live_media.lua RenderedLiveMediaOptions: event_loop memory renderer mixer
+lua/media/rendered_live_media.lua RenderedLiveFormats: frames_per_second samples_per_second channels
+lua/media/videos.lua SubtitleLine: start_seconds duration_seconds text
+lua/media/videos.lua SubtitleLineList: discriminator lines
+lua/media/videos.lua SubtitleTimeRange: start_seconds end_seconds
+lua/media/videos.lua SubtitleSource: discriminator
+lua/media/videos.lua RetimedSubtitles: discriminator input start_seconds
+lua/media/videos.lua SubtitleSequencePart: input duration_seconds
+lua/media/videos.lua SubtitleSequence: discriminator parts
+lua/media/videos.lua SoundTrack: sound language title
+lua/media/videos.lua SubtitleTrack: language title
+lua/media/videos.lua VideoChapter: start_seconds title
+lua/media/videos.lua VideoComposition: duration_seconds image frames_per_second sound_tracks subtitle_tracks chapters metadata_tags
+lua/media/media_analysis.lua SilentRange: start_seconds duration_seconds
 lua/media/media_analysis.lua SilenceSearch: source
-lua/media/media_analysis.lua Loudness: largest
-lua/media/media_analysis.lua SoundFinder: name
-lua/media/media_analysis.lua BorderSearch: image color tolerance
-lua/media/media_analysis.lua Inside: frame
-lua/media/media_analysis.lua Pair: one other
-lua/media/media_analysis.lua PictureFinder: name most_off
+lua/media/media_analysis.lua SoundAnalyzer: name
+lua/media/media_analysis.lua BorderSearch: image border_color tolerance
+lua/media/media_analysis.lua ImageAnalyzer: name max_error
 lua/media/media_analysis.lua SceneChange: at_seconds difference
-lua/media/media_analysis.lua SceneSearch: source least pictures_per_second
-lua/media/media_analysis.lua SceneFinder: name most_off
-lua/media/formula_text.lua Language: number least power
-lua/media/formulas.lua ColorOf: discriminator picture channel
-lua/media/formulas.lua Across: discriminator
-lua/media/formulas.lua Down: discriminator
-lua/media/formulas.lua Seconds: discriminator
-lua/media/formulas.lua Sum: discriminator of
-lua/media/formulas.lua Product: discriminator of
-lua/media/formulas.lua Least: discriminator of
-lua/media/formulas.lua Greatest: discriminator of
-lua/media/formulas.lua Difference: discriminator a b
-lua/media/formulas.lua Quotient: discriminator a b
+lua/media/media_analysis.lua SceneSearch: source frames_per_second
+lua/media/media_analysis.lua SceneAnalyzer: name max_error
+lua/media/formulas.lua ChannelValue: discriminator channel
+lua/media/formulas.lua PixelX: discriminator
+lua/media/formulas.lua PixelY: discriminator
+lua/media/formulas.lua CurrentTime: discriminator
+lua/media/formulas.lua Sum: discriminator operands
+lua/media/formulas.lua Product: discriminator operands
+lua/media/formulas.lua Minimum: discriminator operands
+lua/media/formulas.lua Maximum: discriminator operands
+lua/media/formulas.lua Subtraction: discriminator
+lua/media/formulas.lua Quotient: discriminator
 lua/media/formulas.lua Power: discriminator base
 lua/media/formulas.lua Sine: discriminator
-lua/media/formulas.lua IfLess: discriminator a b then_
-lua/media/gm_painter.lua Work: inputs arguments
-lua/media/pixel_buffer.lua Frame: left_px top_px width_px height_px
-lua/media/pixel_buffer.lua Image: frame values
-lua/media/pixel_buffer.lua Color: red green blue opacity
-lua/media/pixel_buffer.lua Difference: largest mean at_x at_y
-lua/media/kernels.lua Span: first weights
-lua/media/library_opener.lua Request: cancel
-lua/media/library_opener.lua Options: tools memory copies
-lua/media/live_media.lua LivePictures: width_px height_px pictures_per_second
-lua/media/live_media.lua LiveSound: channels samples_per_second
-lua/media/live_media.lua PictureNow: image at_seconds
-lua/media/live_media.lua SoundNow: samples at_seconds
-lua/media/live_media.lua Missed: what seconds
-lua/media/live_media.lua On: picture sound
-lua/media/live_media.lua Live: pictures sound follow
-lua/media/magick_opener.lua Shown: format width height seconds
-lua/media/magick_painter.lua Work: inputs arguments
-lua/media/matroska.lua Tracks: width_px height_px pictures_per_second bits samples_per_second channels
-lua/media/audio_mixing.lua ToneStep: discriminator samples_per_second first count hz
-lua/media/audio_mixing.lua NoiseStep: discriminator samples_per_second count seed standard_deviation
-lua/media/audio_mixing.lua LouderStep: discriminator samples first times
-lua/media/audio_mixing.lua MixedStep: discriminator all
-lua/media/audio_mixing.lua FilteredStep: discriminator samples kept hz
-lua/media/audio_mixing.lua RearrangedStep: discriminator samples channels
-lua/media/audio_mixing.lua ResampledStep: discriminator samples samples_per_second count from step
-lua/media/audio_mixing.lua StretchedStep: discriminator samples speed count
-lua/media/audio_mixing.lua Mixer: name most_off why_not
-lua/media/open_media.lua OpenedPicture: picture icc_profile exif about close
-lua/media/open_media.lua PictureOpener: open
-lua/media/open_media.lua Problem: at_seconds why
-lua/media/open_media.lua OpenedFilm: film list_problems close
-lua/media/open_media.lua FilmOpener: open
-lua/media/lua_analyzer.lua -: x1 x2 y1 y2
-lua/media/lua_player.lua Options: tools memory painter mixer sound scale
-lua/media/lua_player.lua Shown: at image
-lua/media/lua_player.lua Chunk: from count samples
-lua/media/rendering.lua NoiseStep: discriminator frame seed mean standard_deviation
-lua/media/rendering.lua TextStep: discriminator frame text font size_px color left_px baseline_px
-lua/media/rendering.lua SvgStep: discriminator frame content
-lua/media/rendering.lua BlurredStep: discriminator frame image standard_deviation_px mixing
-lua/media/rendering.lua ResizedStep: discriminator frame image kernel mixing
-lua/media/rendering.lua MovedStep: discriminator frame image degrees_clockwise right_px down_px mixing
-lua/media/rendering.lua CalculatedStep: discriminator frame images red green blue opacity mixing
-lua/media/rendering.lua MixedStep: discriminator frame from to share mask mixing
-lua/media/rendering.lua LaidStep: discriminator frame below above blend mixing
-lua/media/rendering.lua Painter: name most_off why_not paint
-lua/media/image_savers.lua Program: name formats kept decode encode
-lua/media/images.lua PictureSource: width_px height_px seconds read
-lua/media/images.lua Font: content
-lua/media/images.lua Stop: at color
-lua/media/images.lua Given: discriminator source
-lua/media/images.lua Plain: discriminator color
-lua/media/images.lua Gradient: discriminator shape stops mixing
-lua/media/images.lua Noise: discriminator seed mean standard_deviation
-lua/media/images.lua Text: discriminator text font size_px color left_px baseline_px
-lua/media/images.lua Svg: discriminator content width_px height_px
-lua/media/images.lua Framed: discriminator picture left_px top_px width_px height_px
-lua/media/images.lua Moved: discriminator picture right_px down_px mixing
-lua/media/images.lua Flipped: discriminator picture
-lua/media/images.lua Turned: discriminator picture degrees_clockwise mixing
-lua/media/images.lua Resized: discriminator picture width_px height_px kernel mixing
-lua/media/images.lua Blurred: discriminator picture standard_deviation_px edges mixing
-lua/media/images.lua Sharpened: discriminator picture standard_deviation_px amount mixing
-lua/media/images.lua Recolored: discriminator picture brightness contrast saturation mixing
-lua/media/images.lua Faded: discriminator picture opacity
-lua/media/images.lua InTime: discriminator picture from_seconds speed
-lua/media/images.lua Laid: discriminator below above blend mixing
-lua/media/images.lua Mixed: discriminator from to share mask mixing
-lua/media/images.lua Part: picture seconds
-lua/media/images.lua Sequence: discriminator parts
-lua/media/images.lua Calculated: discriminator pictures red green blue opacity mixing
-lua/media/playing.lua Choice: language title
-lua/media/playing.lua Seen: image lines at_seconds is_playing is_over problem
-lua/media/playing.lua Player: seconds sounds subtitles chapters look play pause go_to step set_volume close
-lua/media/ffprobe_output.lua Stream: index kind codec seconds language title width height pictures_per_second samples_per_second channels primaries format
-lua/media/ffprobe_output.lua Facts: streams seconds chapters about
-lua/media/format_detection.lua FilmKind: name ending
-lua/media/recording.lua PictureBits: discriminator pictures
-lua/media/recording.lua Recording: live folder quality pictures_per_second
-lua/media/recording.lua Recorded: seconds
+lua/media/formulas.lua IfLess: discriminator left right
+lua/media/gm_renderer.lua GmCommand: inputs get_arguments
+lua/media/pixel_buffer.lua RgbaImage: bounds
+lua/media/pixel_buffer.lua RgbaColor: red green blue opacity
+lua/media/pixel_buffer.lua ImageBounds: left_px top_px width_px height_px
+lua/media/kernels.lua WeightedRange: weights
+lua/media/library_opener.lua LibraryOpenerOptions: event_loop memory open_image create_player open_video
+lua/media/live_media.lua LiveImageFormat: width_px height_px frames_per_second
+lua/media/live_media.lua LiveSoundFormat: channels samples_per_second
+lua/media/live_media.lua LiveImage: image timestamp_seconds
+lua/media/live_media.lua LiveSound: samples timestamp_seconds
+lua/media/live_media.lua LostSamples: duration_seconds
+lua/media/live_media.lua LiveMedia: image_format sound_format receive
+lua/media/magick_opener.lua MagickFrame: format width_px height_px duration_seconds
+lua/media/magick_renderer.lua MagickCommand: inputs get_arguments
+lua/media/matroska.lua MatroskaTracks: width_px height_px frames_per_second bits_per_channel samples_per_second channels
+lua/media/audio_mixing.lua ToneStep: discriminator samples_per_second first_sample sample_count frequency_hz
+lua/media/audio_mixing.lua SoundNoiseStep: discriminator samples_per_second sample_count seed standard_deviation
+lua/media/audio_mixing.lua AmplificationStep: discriminator samples first_sample gain
+lua/media/audio_mixing.lua SoundMixStep: discriminator inputs
+lua/media/audio_mixing.lua FilterStep: discriminator samples filter_type cutoff_hz
+lua/media/audio_mixing.lua ChannelMappingStep: discriminator samples channel_gains
+lua/media/audio_mixing.lua ResamplingStep: discriminator samples samples_per_second sample_count
+lua/media/audio_mixing.lua TimeStretchStep: discriminator samples speed sample_count
+lua/media/audio_mixing.lua StepMixer: name max_error find_unsupported_reason
+lua/media/open_media.lua ImageOpener: open_image
+lua/media/open_media.lua DecodingProblem: position_seconds error_message
+lua/media/open_media.lua VideoOpener: open_video
+lua/media/open_media.lua OpenedImageComposition: image icc_profile exif metadata_tags close
+lua/media/open_media.lua OpenedVideoComposition: video create_player close
+lua/media/lua_analyzer.lua -: x1 x2 y1 y2 image_analyzer sound_analyzer scene_analyzer
+lua/media/lua_composition_player.lua LuaCompositionPlayerOptions: event_loop memory renderer mixer sound_output scale
+lua/media/lua_composition_player.lua RenderedFrame: position_seconds image
+lua/media/lua_composition_player.lua SoundChunk: first_sample sample_count samples
+lua/media/rendering.lua NoiseStep: discriminator bounds seed mean standard_deviation
+lua/media/rendering.lua TextStep: discriminator bounds text font size_px color left_px baseline_px
+lua/media/rendering.lua SvgStep: discriminator bounds content
+lua/media/rendering.lua BlurStep: discriminator bounds image standard_deviation_px mixing_space
+lua/media/rendering.lua ResizeStep: discriminator bounds image kernel mixing_space
+lua/media/rendering.lua TransformStep: discriminator bounds image degrees_clockwise x_offset_px y_offset_px mixing_space
+lua/media/rendering.lua CalculationStep: discriminator bounds images red green blue opacity mixing_space scale
+lua/media/rendering.lua ImageMixStep: discriminator bounds from to share mask mixing_space
+lua/media/rendering.lua OverlayStep: discriminator bounds below above blend_mode mixing_space
+lua/media/rendering.lua StepRenderer: name max_error find_unsupported_reason
+lua/media/images.lua FontContent: content
+lua/media/images.lua ColorStop: offset color
+lua/media/images.lua SourcedImage: discriminator source
+lua/media/images.lua SolidColor: discriminator color
+lua/media/images.lua ColorGradient: discriminator shape stops mixing_space
+lua/media/images.lua NoiseImage: discriminator seed mean standard_deviation
+lua/media/images.lua TextImage: discriminator text font size_px color left_px baseline_px
+lua/media/images.lua SvgImage: discriminator content width_px height_px
+lua/media/images.lua CroppedImage: discriminator input left_px top_px width_px height_px
+lua/media/images.lua TranslatedImage: discriminator input x_offset_px y_offset_px mixing_space
+lua/media/images.lua FlippedImage: discriminator input direction
+lua/media/images.lua RotatedImage: discriminator input degrees_clockwise mixing_space
+lua/media/images.lua ResizedImage: discriminator input width_px height_px kernel mixing_space
+lua/media/images.lua BlurredImage: discriminator input standard_deviation_px mixing_space
+lua/media/images.lua SharpenedImage: discriminator input standard_deviation_px amount mixing_space
+lua/media/images.lua ColorAdjustedImage: discriminator input brightness contrast saturation mixing_space
+lua/media/images.lua TranslucentImage: discriminator input
+lua/media/images.lua RetimedImage: discriminator input start_seconds speed
+lua/media/images.lua OverlaidImage: discriminator below above blend_mode mixing_space
+lua/media/images.lua MixedImage: discriminator from to share mask mixing_space
+lua/media/images.lua ImageSequencePart: input duration_seconds
+lua/media/images.lua ImageSequence: discriminator parts
+lua/media/images.lua CalculatedImage: discriminator inputs red green blue opacity mixing_space
+lua/media/images.lua MediaImageSource: width_px height_px duration_seconds read_image
+lua/media/composition_player.lua TrackDescription: language title
+lua/media/composition_player.lua PlaybackSnapshot: image position_seconds is_playing has_ended error_message
+lua/media/composition_player.lua CompositionPlayer: duration_seconds sound_tracks subtitle_tracks chapters play pause seek_to set_volume close
+lua/media/ffprobe_output.lua ProbedStream: index duration_seconds language title width_px height_px frames_per_second samples_per_second channels pixel_format
+lua/media/ffprobe_output.lua ProbedFile: streams duration_seconds chapters metadata_tags start_seconds
+lua/media/format_detection.lua VideoFileFormat: name file_extension
+lua/media/recording.lua ImageBitrate: discriminator image_bits_per_second
+lua/media/recording.lua RecordingOptions: folder quality frames_per_second
+lua/media/recording.lua RecordingSummary: duration_seconds
 lua/media/recording.lua Recorder: name record
-lua/media/saved_projects.lua Names: picture sound texts font
-lua/media/saved_projects.lua Things: picture sound texts font
-lua/media/saved_projects.lua Reader: things fail
-lua/media/saving.lua PictureFormat: name ending bits has_opacity can_be_exact can_be_smaller
-lua/media/saving.lua Exact: discriminator
-lua/media/saving.lua AtMost: discriminator bytes
-lua/media/saving.lua Alike: discriminator
-lua/media/saving.lua PictureToSave: image format quality about exif icc_profile
-lua/media/saving.lua PictureSaver: name formats save
-lua/media/saving.lua FilmFormat: name ending has_opacity can_be_exact can_be_smaller
-lua/media/saving.lua BitsPerSecond: discriminator pictures
-lua/media/saving.lua FilmToSave: film to format quality pictures_per_second samples_per_second channels
-lua/media/saving.lua FilmSaver: name formats save
-lua/media/saving.lua FileToCut: file to from_seconds to_seconds
-lua/media/saving.lua Cut: file from_seconds to_seconds
-lua/media/saving.lua FilesToJoin: files to
-lua/media/saving.lua FilmCutter: name formats cut join
-lua/media/sounds.lua Samples: samples_per_second channels count values
-lua/media/sounds.lua Stretch: first count
-lua/media/sounds.lua SoundSource: channels samples_per_second seconds read
-lua/media/sounds.lua Given: discriminator source
+lua/media/saved_projects.lua SourceFinders: find_sound
+lua/media/saving.lua ImageFormat: name file_extension bits_per_channel has_opacity supports_lossless supports_lossy
+lua/media/saving.lua LosslessQuality: discriminator
+lua/media/saving.lua MaxSizeQuality: discriminator
+lua/media/saving.lua MinSimilarityQuality: discriminator
+lua/media/saving.lua ImageToSave: image format quality metadata_tags exif icc_profile
+lua/media/saving.lua ImageSaver: name formats
+lua/media/saving.lua VideoFormat: name file_extension has_opacity supports_lossless supports_lossy bits_per_channel bits_per_sample
+lua/media/saving.lua BitrateQuality: discriminator image_bits_per_second
+lua/media/saving.lua VideoToSave: video destination format quality frames_per_second samples_per_second channels
+lua/media/saving.lua VideoSaver: name formats
+lua/media/saving.lua VideoCut: file destination start_seconds end_seconds
+lua/media/saving.lua CutVideoFile: file start_seconds end_seconds
+lua/media/saving.lua VideoFilesToJoin: files destination
+lua/media/saving.lua VideoCutter: name cut join
+lua/media/sounds.lua SoundSamples: samples_per_second channels sample_count interleaved_samples
+lua/media/sounds.lua SampleRange: first_sample sample_count
+lua/media/sounds.lua SoundSource: channels samples_per_second duration_seconds read_samples
+lua/media/sounds.lua SourcedSound: discriminator source
 lua/media/sounds.lua Silence: discriminator
-lua/media/sounds.lua Tone: discriminator hz
-lua/media/sounds.lua Noise: discriminator seed standard_deviation
-lua/media/sounds.lua Louder: discriminator sound times
-lua/media/sounds.lua Mixed: discriminator sounds
-lua/media/sounds.lua Filtered: discriminator sound kept hz
-lua/media/sounds.lua InTime: discriminator sound from_seconds speed
-lua/media/sounds.lua Stretched: discriminator sound speed
-lua/media/sounds.lua Part: sound seconds
-lua/media/sounds.lua Sequence: discriminator parts
-lua/media/sounds.lua Rearranged: discriminator sound channels
-lua/media/animated_values.lua Point: at_seconds value
-lua/media/animated_values.lua Moving: discriminator points
-lua/media/vips_painter.lua Operation: discriminator name settings from all
-lua/media/vips_painter.lua Given: discriminator image
-lua/media/vips_painter.lua Mask: discriminator weights
-lua/media/vips_painter.lua Bilinear: discriminator
-lua/media/vips_painter.lua Drawn: discriminator content width_px height_px
-lua/media/vips_painter.lua Setting: name value
-lua/media/vips_painter.lua Stopping: is_stopped number
-lua/media/wav.lua Options: tools memory mixer
-lua/media/wav.lua Found: form rate block from count
-lua/media/wav.lua Range: file from count
-lua/media/media_tool_sandbox.lua Options: tools program place folder environment
-lua/media/media_tool_sandbox.lua Workshop: tools program place folder environment count
-lua/media/media_tool_sandbox.lua Input: ending content
-lua/media/media_tool_sandbox.lua Output: output said
-lua/media/media_tool_sandbox.lua Bench: folder place steps names name add run find tell
+lua/media/sounds.lua ToneSound: discriminator frequency_hz
+lua/media/sounds.lua NoiseSound: discriminator seed standard_deviation
+lua/media/sounds.lua AmplifiedSound: discriminator input gain
+lua/media/sounds.lua MixedSound: discriminator inputs
+lua/media/sounds.lua FilteredSound: discriminator input filter_type cutoff_hz
+lua/media/sounds.lua RetimedSound: discriminator input start_seconds speed
+lua/media/sounds.lua TimeStretchedSound: discriminator input speed
+lua/media/sounds.lua SoundSequencePart: input duration_seconds
+lua/media/sounds.lua SoundSequence: discriminator parts
+lua/media/sounds.lua ChannelMappedSound: discriminator input channel_gains
+lua/media/animated_values.lua Keyframe: at_seconds value interpolation
+lua/media/animated_values.lua KeyframeAnimation: discriminator
+lua/media/vips_renderer.lua VipsOperation: discriminator settings
+lua/media/vips_renderer.lua VipsSourceImage: discriminator image
+lua/media/vips_renderer.lua VipsMask: discriminator weights
+lua/media/vips_renderer.lua VipsBilinearInterpolator: discriminator
+lua/media/vips_renderer.lua VipsSvgImage: discriminator content width_px height_px
+lua/media/vips_renderer.lua VipsArgument: name value
+lua/media/vips_renderer.lua VipsCall: is_canceled call_number
+lua/media/vips_renderer.lua VipsPlan: steps
+lua/media/wav.lua WavSaverOptions: event_loop memory mixer
+lua/media/wav.lua WavContent: samples_per_second first_byte sample_count
+lua/media/wav.lua FileRange: file first_byte byte_count
+lua/media/media_tool_sandbox.lua ToolSandboxOptions: event_loop program path_capability folder environment
+lua/media/media_tool_sandbox.lua ToolSandbox: event_loop program path_capability folder environment max_duration_seconds
+lua/media/media_tool_sandbox.lua ToolInput: file_extension content
+lua/media/media_tool_sandbox.lua ToolOutput: output
+lua/media/media_tool_sandbox.lua ToolSession: folder path_capability add_file find_file finish
 lua/model_3d/camera.lua FileCamera: name field pose orthographic_half_height
 lua/model_3d/camera.lua View: target pitch field pose orthographic_half_height
 lua/model_3d/camera.lua Projection: light smooth
@@ -2642,7 +2629,7 @@ lua/model_3d/scene.lua Material: name base_color alpha_mode alpha_cutoff is_doub
 lua/model_3d/scene.lua Perspective: discriminator name near far
 lua/model_3d/scene.lua Orthographic: discriminator name near far
 lua/model_3d/scene.lua Skin: name root
-lua/model_3d/scene.lua Channel: node path times values
+lua/model_3d/scene.lua Channel: node path times values interpolation
 lua/model_3d/scene.lua Animation: name channels
 lua/model_3d/scene.lua SceneWarning: text count is_minor
 lua/model_3d/scene.lua Place: name roots
@@ -3259,7 +3246,7 @@ lua/image/flattened.lua FlattenedImageFormat: name label read_facts
 lua/image/flattened/krita.lua LayeredImageFacts: width height sections properties problems
 lua/image/flattened_reading.lua FlattenedImageFacts: format facts
 lua/image/flattened_reading.lua FlattenedImageReader: read_facts
-lua/image/heif_properties.lua HeifColors: primaries matrix
+lua/image/heif_properties.lua HeifColors: matrix
 lua/image/heif_properties.lua HeifImageProperties: left top right bottom exif_orientation
 lua/image/heif_properties.lua HeifPropertyBox: box_type content_position end_position
 lua/image/jpeg_reencoding.lua JpegFormRequest: is_gray quality
@@ -3636,7 +3623,7 @@ lua/audio_analysis/waveforms.lua Waveform: duration_seconds
 lua/audio_io/alsa_devices.lua Options: files recordings process event_loop
 lua/audio_io/alsa_devices.lua DeviceUser: process_id device_name program_name
 lua/audio_io/connection_store.lua EndpointIdentity: is_source endpoint_type executable_name icon_name
-lua/audio_io/connection_store.lua SavedConnection: source
+lua/audio_io/connection_store.lua SavedConnection: source destination
 lua/audio_io/connection_store.lua StoredConnections: connections
 lua/audio_io/connection_store.lua RememberedConnection: connection is_new
 lua/audio_io/connection_store.lua ConnectionStore: graph subscribe_to_changes
@@ -3677,7 +3664,7 @@ lua/audio_io/sound_graph.lua LevelsMeasured: levels
 lua/audio_io/sound_graph.lua ConnectionKeys: source_key destination_key
 lua/audio_io/sound_graph.lua SoundGraph: subscribe_to_changes connect disconnect
 lua/audio_io/sound_graph.lua SoundEndpoint: key is_source endpoint_type name stream_description icon_name process_id app_id executable_name is_active
-lua/audio_io/sound_output.lua Sound: samples_per_second channels sample_count
+lua/audio_io/sound_output.lua Sound: samples_per_second channels sample_count read_samples
 lua/audio_io/sound_output.lua PlaybackOptions: volume
 lua/audio_io/sound_output.lua Playback: set_volume stop has_ended error_message
 lua/audio_io/sound_output.lua SoundOutput: error_message play close
@@ -3710,7 +3697,7 @@ lua/svg/scene.lua Clip: is_box transform nodes clip
 lua/svg/scene.lua Mask: is_box is_content_box x y w h nodes clip mask
 lua/svg/scene.lua Primitive: name attributes style parts
 lua/svg/scene.lua Filter: is_box is_content_box x y w h steps
-lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask filters frame box ink is_isolated
+lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask frame box ink is_isolated
 lua/svg/scene.lua Scene: width height group texts pictures lacks
 lua/svg/scene.lua Corner: x y from_x from_y to_x to_y
 lua/svg/scene.lua Around: view fill stroke
@@ -4526,7 +4513,7 @@ lua/call_observer.lua ObservedListPage: items data_losses has_more
 lua/call_observer.lua ValueReceivedEvent: discriminator value
 lua/call_observer.lua SubscriptionCanceledEvent: discriminator
 lua/call_observer.lua ReturnValue: value
-lua/call_observer.lua CallLogEntry: call
+lua/call_observer.lua CallLogEntry: call call_number
 lua/call_observer.lua ValueWrapper: wrap
 lua/call_observer.lua ObservedDataLoss: lost_item_description content reason
 lua/call_observer.lua ObservedWithDataLosses: value data_losses
@@ -4912,9 +4899,14 @@ lua/audio_io/pulse_protocol.lua PropertyListEntry: key text
 lua/audio_io/pulse_protocol.lua PulseConnectionOptions: watch memory cookie app_name app_id socket on_disconnected
 lua/audio_io/sound_server_commands.lua ChangeMonitorOptions: runner
 lua/extensions/extensible.lua ExtensibleProgram: app_name
-lua/key_sounds/decoded_sounds.lua DecodedSound: sample_count
+lua/key_sounds/decoded_sounds.lua DecodedSound: sample_count interleaved_samples
+lua/key_sounds/decoded_sounds.lua DecodedSounds: find_sound
 lua/persistent_processes/message_client.lua TalkBasics: has_ended
 lua/extensions/vscode_relatives.lua Relative: command_name
 lua/players/mpd.lua ResponseField: key value
 lua/players/player.lua PlaybackState: title address duration_seconds position_seconds volume
-lua/players/player.lua MediaPlayer: name play pause stop set_volume
+lua/players/player.lua MediaPlayer: name play pause stop set_volume seek_to
+lua/media/ffmpeg_analyzer.lua -: sound_analyzer scene_analyzer
+lua/media/formula_compositing.lua FormulaCompositingOptions: bounds mixing_space
+lua/media/image_savers.lua ToolImageEncoder: name formats encode decode
+lua/pdog/viewers/sound_pack.lua SoundPackDependencies: sound_output

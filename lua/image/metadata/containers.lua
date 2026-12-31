@@ -25,7 +25,7 @@ local function create_signature_check(format_name)
 	--: returns(Function({ String }, { Boolean }))
 	return function(first_bytes)
 		--: is(first_bytes, String)
-		return format_detection.picture(first_bytes) == format_name
+		return format_detection.detect_image_format(first_bytes) == format_name
 	end
 end
 

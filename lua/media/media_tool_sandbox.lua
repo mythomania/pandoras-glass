@@ -1,252 +1,255 @@
--- Where a program works on files that are only made for that. What it reads may come from anybody, so it only runs shut in (linux.commands), without a network, and gets the files that it is
--- handed and no others. That's no option: a program that isn't shut in isn't started.
---
---   workshop.new({ tools, program, place, folder, environment }) -> a Workshop. place and folder: the same one, which is only for such work, and can be that of several
---   workshop.for_longer(workshop, seconds) -> the same one, for what takes so long. workshop.MOST_SECONDS otherwise. Every process gets at most workshop.MOST_MEMORY_BYTES
---   workshop.work(workshop, inputs, start, told) -> a Running: makes a folder in it for this alone, writes the inputs there, calls start(bench), and tells what bench.tell gets, once the folder is
---     gone again
---   workshop.ask(workshop, place, call, told) -> a Running: only runs it there; told gets { output, said }
---   Bench: steps: as in results. name(ending) -> a name that is free, for something that the program makes
---     folder, place: that of its own, where the program runs, so a name is all it needs
---     names: of the inputs, in their order. add(name, content, next): one more
---     run(call, input, next): next(output, said) once the program ended well. If not, that's told. input: what it reads, or nil
---     feed(call, more, next): the same for a program that reads more than fits in memory. more(give): give(bytes) with what comes next, or give(nil) after the last. It's called again once the
---       program has read most of what it got. It can take any time, but not if the program doesn't read any more. One that ends well before it has read all is fine, too
---     find(name, next): next(File) that the program made
---     tell(result)
-local commands = require("commands.process_runner")
+-- Runs command-line programs such as FFmpeg on temporary files. Input files can come from anybody, so a program only runs in a sandbox
+-- (linux.commands) without network access, and can only read the files that it is given. Programs without a sandbox aren't started.
+local process_runner = require("commands.process_runner")
 local files = require("files.file")
 local folders = require("folders.folder")
-local places = require("commands.path_capabilities")
+local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
-local words = require("commands.argument_list")
+local argument_list = require("commands.argument_list")
 
 local M = {}
 
--- How much a program may have before it that it hasn't read, and how often that's looked at.
-local MOST_WAITING, LOOK_MS = 2 ^ 24, 5
--- Somebody else, or this program before it died, can have left folders there.
-local MOST_TRIES = 1000
--- A picture of 16384 x 16384 px has 2 GB with 16 bits, and what changes it needs two.
-M.MOST_MEMORY_BYTES, M.MOST_SECONDS = 4 * 2 ^ 30, 600
+-- How much of the input can wait for the program. BUFFER_CHECK_INTERVAL_MS: how often this is checked.
+local MAX_BUFFERED_BYTES, BUFFER_CHECK_INTERVAL_MS = 2 ^ 24, 5
+-- Folders of other programs, or of an earlier run that crashed, can have the same names.
+local MAX_NAME_ATTEMPTS = 1000
+-- Changing an image of 16384 x 16384 px with 16 bits per channel needs twice its 2 GB.
+M.MAX_MEMORY_BYTES, M.MAX_DURATION_SECONDS = 4 * 2 ^ 30, 600
 
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, environment = List(String) }
---: Workshop = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, folder = folders.Folder, environment = List(String), most_seconds = Number, count = Number }
---: Input = { ending = String, content = String }
---: Output = { output = String, said = String }
---: function Bench(T) return { folder = folders.Folder, place = places.PathCapability, steps = results.OperationSequence, names = List(String), name = Function({ String }, { String }), add = Function({ String, String, Function({}, {}) }, {}), run = Function({ words.Call, Optional(String), Function({ String, String }, {}) }, {}), feed = Function({ words.Call, Function({ Function({ Optional(String) }, {}) }, {}), Function({ String, String }, {}) }, {}), find = Function({ String, Function({ files.File }, {}) }, {}), tell = results.ResultCallback(T) } end
+-- path_capability, folder: the same folder, only for such temporary files. Several sandboxes can share it.
+--: ToolSandboxOptions = { event_loop = results.EventLoop, program = process_runner.Program, path_capability = path_capabilities.PathCapability, folder = folders.Folder, environment = List(String) }
+--: ToolSandbox = { event_loop = results.EventLoop, program = process_runner.Program, path_capability = path_capabilities.PathCapability, folder = folders.Folder, environment = List(String), max_duration_seconds = Number, temporary_folder_count = Number }
+--: ToolInput = { file_extension = String, content = String }
+-- output: the standard output.
+--: ToolOutput = { output = String, error_output = String }
+-- folder, path_capability: a temporary folder, which is the working directory of the program, so file names are sufficient as arguments.
+-- input_names: the names of the input files, in their order.
+-- create_file_name(file_extension): returns an unused name for a file that the program will write.
+-- add_file(name, content, on_success)
+-- run_tool(call, input, on_success): on_success(output, error_output) is called if the program succeeds. Otherwise the session ends with
+-- its error. input: for the standard input, or nil.
+-- run_tool_with_streamed_input(call, request_chunk, on_success): for input that doesn't fit in memory. request_chunk(provide_chunk) is
+-- called whenever the program has read most of the input so far. Call provide_chunk(bytes) with the next chunk, at any later time, or
+-- provide_chunk(nil) after the last one. The program can succeed before it has read everything.
+-- find_file(name, on_success): gets a file that the program has written.
+-- finish(result): ends the session with this result.
+--: function ToolSession(T) return { folder = folders.Folder, path_capability = path_capabilities.PathCapability, operation_sequence = results.OperationSequence, input_names = List(String), create_file_name = Function({ String }, { String }), add_file = Function({ String, String, Function({}, {}) }, {}), run_tool = Function({ argument_list.Call, Optional(String), Function({ String, String }, {}) }, {}), run_tool_with_streamed_input = Function({ argument_list.Call, Function({ Function({ Optional(String) }, {}) }, {}), Function({ String, String }, {}) }, {}), find_file = Function({ String, Function({ files.File }, {}) }, {}), finish = results.ResultCallback(T) } end
 
-function M.new(options)
-	--: is(options, Options)
-	--: returns(Workshop)
-	return { tools = options.tools, program = options.program, place = options.place, folder = options.folder, environment = options.environment, most_seconds = M.MOST_SECONDS, count = 0 }
+function M.create_tool_sandbox(options)
+	--: is(options, ToolSandboxOptions)
+	--: returns(ToolSandbox)
+	return { event_loop = options.event_loop, program = options.program, path_capability = options.path_capability, folder = options.folder, environment = options.environment, max_duration_seconds = M.MAX_DURATION_SECONDS, temporary_folder_count = 0 }
 end
 
-function M.for_longer(workshop, seconds)
-	--: is(workshop, Workshop)
-	--: is(seconds, Number)
-	--: returns(Workshop)
-	return { tools = workshop.tools, program = workshop.program, place = workshop.place, folder = workshop.folder, environment = workshop.environment, most_seconds = math.max(M.MOST_SECONDS, seconds), count = 0 }
+-- Returns the same sandbox for operations that can take longer than MAX_DURATION_SECONDS.
+function M.extend_time_limit(tool_sandbox, max_duration_seconds)
+	--: is(tool_sandbox, ToolSandbox)
+	--: is(max_duration_seconds, Number)
+	--: returns(ToolSandbox)
+	return { event_loop = tool_sandbox.event_loop, program = tool_sandbox.program, path_capability = tool_sandbox.path_capability, folder = tool_sandbox.folder, environment = tool_sandbox.environment, max_duration_seconds = math.max(M.MAX_DURATION_SECONDS, max_duration_seconds), temporary_folder_count = 0 }
 end
 
--- Starts it, and tells how it ended. seconds: nil: whoever feeds it looks after that
-local function start_program(workshop, place, call, has_input, seconds, told)
-	--: is(workshop, Workshop)
-	--: is(place, places.PathCapability)
-	--: is(call, words.Call)
+-- Starts the program, and reports how it ended. max_duration_seconds: nil if the caller that writes the input limits the time.
+local function start_program(tool_sandbox, path_capability, tool_call, has_input, max_duration_seconds, callback)
+	--: is(tool_sandbox, ToolSandbox)
+	--: is(path_capability, path_capabilities.PathCapability)
+	--: is(tool_call, argument_list.Call)
 	--: is(has_input, Boolean)
-	--: is(seconds, Optional(Number))
-	--: is(told, results.ResultCallback(Output))
-	--: returns(Optional(commands.RunningProcess))
-	local program, output, said = workshop.program, {}, {}
-	--: is(output, List(String))
-	--: is(said, List(String))
-	local function later(trouble)
-		--: is(trouble, results.ErrorResult)
-		--: returns(Optional(commands.RunningProcess))
-		workshop.tools.schedule(function() told(trouble) end, workshop.tools.now_ms())
+	--: is(max_duration_seconds, Optional(Number))
+	--: is(callback, results.ResultCallback(ToolOutput))
+	--: returns(Optional(process_runner.RunningProcess))
+	local program, output_parts, error_output_parts = tool_sandbox.program, {}, {}
+	--: is(output_parts, List(String))
+	--: is(error_output_parts, List(String))
+	local function fail_later(error_result)
+		--: is(error_result, results.ErrorResult)
+		--: returns(Optional(process_runner.RunningProcess))
+		tool_sandbox.event_loop.schedule(function() callback(error_result) end, tool_sandbox.event_loop.now_ms())
 		return nil
 	end
-	if not program.is_sandboxed then return later(results.failed(program.name .. " isn't shut in, and it's given what may come from strangers")) end
-	local run, why, refusal = program:run(call, { process_working_directory = place, environment = workshop.environment, accepts_input = has_input, allows_network = false, records_file_changes = nil, resource_limits = { max_memory_bytes = M.MOST_MEMORY_BYTES, max_duration_seconds = seconds } }, {
-		on_output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
-			local words_said = table.concat(said):gsub("%s+$", "")
-			local all = { output = table.concat(output), said = table.concat(said) } --: is(all, Output)
-			if ending.process_exit_code == 0 then return told(results.success(all)) end
-			if ending.has_exceeded_time_limit then return told(results.failed(("%s took longer than %.0f s"):format(program.name, seconds or 0))) end
-			if ending.was_stopped then return told({ discriminator = "stopped" }) end
-			if words_said ~= "" then return told(results.failed(words_said)) end
-			told(results.failed(program.name .. " ended before it was done"))
+	if not program.is_sandboxed then return fail_later(results.failed(program.name .. " isn't shut in, and it's given what may come from strangers")) end
+	local running_program, error_message, failure_kind = program:run(tool_call, { process_working_directory = path_capability, environment = tool_sandbox.environment, accepts_input = has_input, allows_network = false, records_file_changes = nil, resource_limits = { max_memory_bytes = M.MAX_MEMORY_BYTES, max_duration_seconds = max_duration_seconds } }, {
+		on_output = function(bytes) output_parts[#output_parts + 1] = bytes end, on_stderr = function(bytes) error_output_parts[#error_output_parts + 1] = bytes end, on_exit = function(exit)
+			local error_text = table.concat(error_output_parts):gsub("%s+$", "")
+			local tool_output = { output = table.concat(output_parts), error_output = table.concat(error_output_parts) } --: is(tool_output, ToolOutput)
+			if exit.process_exit_code == 0 then return callback(results.success(tool_output)) end
+			if exit.has_exceeded_time_limit then return callback(results.failed(("%s took longer than %.0f s"):format(program.name, max_duration_seconds or 0))) end
+			if exit.was_stopped then return callback({ discriminator = "stopped" }) end
+			if error_text ~= "" then return callback(results.failed(error_text)) end
+			callback(results.failed(program.name .. " ended before it was done"))
 		end })
-	if run then return run end
-	local reason = why or "it can't be started"
-	return later(refusal == "not_now" and { discriminator = "not now", error_message = reason, retry_after_ms = nil } or results.failed(reason))
+	if running_program then return running_program end
+	local reason = error_message or "it can't be started"
+	return fail_later(failure_kind == "not_now" and { discriminator = "not now", error_message = reason, retry_after_ms = nil } or results.failed(reason))
 end
 
--- Some programs end by themselves when they are told to, with a number of their own, such as FFmpeg with 255. Nothing here lasts, so nothing is unclear then.
-local function as_stopped(steps, result)
-	--: is(steps, results.OperationSequence)
+-- Some programs handle the signal and exit with a status of their own, such as FFmpeg with 255. All output is deleted, so the outcome isn't
+-- uncertain.
+local function canceled_if_requested(operation_sequence, result)
+	--: is(operation_sequence, results.OperationSequence)
 	--: is(result, results.Result(T))
 	--: returns(results.Result(T))
-	if result.discriminator ~= "done" and steps.is_canceled() then return { discriminator = "stopped" } end
+	if result.discriminator ~= "done" and operation_sequence.is_canceled() then return { discriminator = "stopped" } end
 	return result
 end
 
-function M.ask(workshop, place, call, told)
-	--: is(workshop, Workshop)
-	--: is(place, places.PathCapability)
-	--: is(call, words.Call)
-	--: is(told, results.ResultCallback(Output))
+-- Runs the program in a folder that exists already.
+function M.run_tool(tool_sandbox, path_capability, tool_call, callback)
+	--: is(tool_sandbox, ToolSandbox)
+	--: is(path_capability, path_capabilities.PathCapability)
+	--: is(tool_call, argument_list.Call)
+	--: is(callback, results.ResultCallback(ToolOutput))
 	--: returns(results.Operation)
-	local steps = results.create_operation_sequence()
-	local run = start_program(workshop, place, call, false, workshop.most_seconds, function(result) told(as_stopped(steps, result)) end)
-	if run then
-		local own = run
-		steps.set_current_operation({ cancel = function() own:stop() end })
+	local operation_sequence = results.create_operation_sequence()
+	local running_program = start_program(tool_sandbox, path_capability, tool_call, false, tool_sandbox.max_duration_seconds, function(result) callback(canceled_if_requested(operation_sequence, result)) end)
+	if running_program then
+		local started_program = running_program
+		operation_sequence.set_current_operation({ cancel = function() started_program:stop() end })
 	end
-	return steps.operation
+	return operation_sequence.operation
 end
 
-function M.work(workshop, inputs, start, told)
-	--: is(workshop, Workshop)
-	--: is(inputs, List(Input))
-	--: is(start, Function({ Bench(T) }, {}))
-	--: is(told, results.ResultCallback(T))
+-- Creates a folder, writes the inputs there and calls start(session). The operation completes when the folder has been removed.
+function M.run_in_temporary_folder(tool_sandbox, inputs, start, callback)
+	--: is(tool_sandbox, ToolSandbox)
+	--: is(inputs, List(ToolInput))
+	--: is(start, Function({ ToolSession(T) }, {}))
+	--: is(callback, results.ResultCallback(T))
 	--: returns(results.Operation)
-	local steps, names, count, tries, is_told = results.create_operation_sequence(), {}, 0, 0, false
-	--: is(names, List(String))
-	local function begin(own, place)
-		--: is(own, folders.Subfolder)
-		--: is(place, places.PathCapability)
+	local operation_sequence, input_names, file_count, attempt_count, is_finished = results.create_operation_sequence(), {}, 0, 0, false
+	--: is(input_names, List(String))
+	local function run_session(folder, path_capability)
+		--: is(folder, folders.Subfolder)
+		--: is(path_capability, path_capabilities.PathCapability)
 		--: returns()
-		local function name(ending)
-			--: is(ending, String)
+		local function create_file_name(file_extension)
+			--: is(file_extension, String)
 			--: returns(String)
-			count = count + 1
-			return ("%d.%s"):format(count, ending)
+			file_count = file_count + 1
+			return ("%d.%s"):format(file_count, file_extension)
 		end
-		-- Nothing of this can be stopped, as then something would be left there.
-		local function tell(result)
+		-- The cleanup can't be canceled, because it would leave files behind.
+		local function finish(result)
 			--: is(result, results.Result(T))
-			if is_told then return end
-			is_told = true
-			folders.remove_with_contents(own, function() told(as_stopped(steps, result)) end)
+			if is_finished then return end
+			is_finished = true
+			folders.remove_with_contents(folder, function() callback(canceled_if_requested(operation_sequence, result)) end)
 		end
-		--: is(tell, results.ResultCallback(T))
-		local function run_it(call, seconds, has_input, next_)
-			--: is(call, words.Call)
-			--: is(seconds, Optional(Number))
+		--: is(finish, results.ResultCallback(T))
+		local function start_tool(tool_call, max_duration_seconds, has_input, on_success)
+			--: is(tool_call, argument_list.Call)
+			--: is(max_duration_seconds, Optional(Number))
 			--: is(has_input, Boolean)
-			--: is(next_, Function({ String, String }, {}))
-			--: returns(Optional(commands.RunningProcess))
-			local run = start_program(workshop, place, call, has_input, seconds, function(result)
-				if result.discriminator ~= "done" then return tell(result) end
-				next_(result.value.output, result.value.said)
+			--: is(on_success, Function({ String, String }, {}))
+			--: returns(Optional(process_runner.RunningProcess))
+			local running_program = start_program(tool_sandbox, path_capability, tool_call, has_input, max_duration_seconds, function(result)
+				if result.discriminator ~= "done" then return finish(result) end
+				on_success(result.value.output, result.value.error_output)
 			end)
-			if run then
-				local running = run
-				steps.set_current_operation({ cancel = function() running:stop() end })
+			if running_program then
+				local started_program = running_program
+				operation_sequence.set_current_operation({ cancel = function() started_program:stop() end })
 			end
-			return run
+			return running_program
 		end
-		local function add(wanted, content, next_)
-			--: is(wanted, String)
+		local function add_file(name, content, on_success)
+			--: is(name, String)
 			--: is(content, String)
-			--: is(next_, Function({}, {}))
+			--: is(on_success, Function({}, {}))
 			--: returns()
-			local add_file = own.add_file
-			if not add_file then return tell(results.failed("nothing can be added there")) end
-			steps.set_current_operation(add_file({ name = wanted, content = content }, function(added)
-				if added.discriminator ~= "done" then return tell(added) end
-				next_()
+			local add_to_folder = folder.add_file
+			if not add_to_folder then return finish(results.failed("nothing can be added there")) end
+			operation_sequence.set_current_operation(add_to_folder({ name = name, content = content }, function(add_result)
+				if add_result.discriminator ~= "done" then return finish(add_result) end
+				on_success()
 			end))
 		end
-		local bench = { folder = own, place = place, steps = steps, names = names, name = name, add = add, tell = tell, run = function(call, input, next_)
-			local run = run_it(call, workshop.most_seconds, input ~= nil, next_)
-			if not run or not input then return end
-			run:write(input)
-			run:finish_input()
-		end, feed = function(call, more, next_)
-			local is_over, tools = false, workshop.tools
-			local started = run_it(call, nil, true, function(output, said)
-				is_over = true
-				next_(output, said)
+		local session = { folder = folder, path_capability = path_capability, operation_sequence = operation_sequence, input_names = input_names, create_file_name = create_file_name, add_file = add_file, finish = finish, run_tool = function(tool_call, input, on_success)
+			local running_program = start_tool(tool_call, tool_sandbox.max_duration_seconds, input ~= nil, on_success)
+			if not running_program or not input then return end
+			running_program:write(input)
+			running_program:finish_input()
+		end, run_tool_with_streamed_input = function(tool_call, request_chunk, on_success)
+			local has_ended, event_loop = false, tool_sandbox.event_loop
+			local new_program = start_tool(tool_call, nil, true, function(output_parts, error_output)
+				has_ended = true
+				on_success(output_parts, error_output)
 			end)
-			if not started then return end
-			local run, waited, since = started, 0, tools.now_ms()
+			if not new_program then return end
+			local running_program, last_buffered_bytes, last_progress_ms = new_program, 0, event_loop.now_ms()
 			local function is_stuck()
 				--: returns(Boolean)
-				local waiting = run:get_buffered_byte_count()
-				if waiting ~= waited then waited, since = waiting, tools.now_ms() end
-				if tools.now_ms() - since < workshop.most_seconds * 1000 then return false end
-				is_over = true
-				run:stop()
-				tell(results.failed(("%s stood still for %.0f s"):format(workshop.program.name, workshop.most_seconds)))
+				local buffered_bytes = running_program:get_buffered_byte_count()
+				if buffered_bytes ~= last_buffered_bytes then last_buffered_bytes, last_progress_ms = buffered_bytes, event_loop.now_ms() end
+				if event_loop.now_ms() - last_progress_ms < tool_sandbox.max_duration_seconds * 1000 then return false end
+				has_ended = true
+				running_program:stop()
+				finish(results.failed(("%s stood still for %.0f s"):format(tool_sandbox.program.name, tool_sandbox.max_duration_seconds)))
 				return true
 			end
-			local function wait_for_end()
+			local function watch_until_end()
 				--: returns()
-				if is_over or is_told or steps.is_canceled() or is_stuck() then return end
-				tools.schedule(wait_for_end, tools.now_ms() + 1000)
+				if has_ended or is_finished or operation_sequence.is_canceled() or is_stuck() then return end
+				event_loop.schedule(watch_until_end, event_loop.now_ms() + 1000)
 			end
-			local function go_on()
+			local function write_next_chunk()
 				--: returns()
-				if is_over or is_told or steps.is_canceled() then return end
-				if run:get_buffered_byte_count() > MOST_WAITING then
+				if has_ended or is_finished or operation_sequence.is_canceled() then return end
+				if running_program:get_buffered_byte_count() > MAX_BUFFERED_BYTES then
 					if is_stuck() then return end
-					return tools.schedule(go_on, tools.now_ms() + LOOK_MS)
+					return event_loop.schedule(write_next_chunk, event_loop.now_ms() + BUFFER_CHECK_INTERVAL_MS)
 				end
-				local is_given = false
-				more(function(bytes)
-					if is_given or is_over then return end
-					is_given, since = true, tools.now_ms()
+				local has_chunk = false
+				request_chunk(function(bytes)
+					if has_chunk or has_ended then return end
+					has_chunk, last_progress_ms = true, event_loop.now_ms()
 					if not bytes then
-						run:finish_input()
-						return wait_for_end()
+						running_program:finish_input()
+						return watch_until_end()
 					end
-					run:write(bytes)
-					tools.schedule(go_on, tools.now_ms())
+					running_program:write(bytes)
+					event_loop.schedule(write_next_chunk, event_loop.now_ms())
 				end)
 			end
-			go_on()
-		end, find = function(wanted, next_)
-			steps.set_current_operation(folders.get_entry_by_name(own, wanted, function(found)
-				if found.discriminator ~= "done" then return tell(found) end
-				local entry = found.value
-				if entry.discriminator ~= "file" then return tell(results.failed("the program made something else than a file")) end
-				next_(entry.file)
+			write_next_chunk()
+		end, find_file = function(name, on_success)
+			operation_sequence.set_current_operation(folders.get_entry_by_name(folder, name, function(entry_result)
+				if entry_result.discriminator ~= "done" then return finish(entry_result) end
+				local entry = entry_result.value
+				if entry.discriminator ~= "file" then return finish(results.failed("the program made something else than a file")) end
+				on_success(entry.file)
 			end))
-		end } --: is(bench, Bench(T))
-		local function write()
+		end } --: is(session, ToolSession(T))
+		local function write_next_input()
 			--: returns()
-			if steps.is_canceled() then return tell({ discriminator = "stopped" }) end
-			local input = inputs[#names + 1]
-			if not input then return start(bench) end
-			local wanted = name(input.ending)
-			add(wanted, input.content, function()
-				names[#names + 1] = wanted
-				write()
+			if operation_sequence.is_canceled() then return finish({ discriminator = "stopped" }) end
+			local input = inputs[#input_names + 1]
+			if not input then return start(session) end
+			local name = create_file_name(input.file_extension)
+			add_file(name, input.content, function()
+				input_names[#input_names + 1] = name
+				write_next_input()
 			end)
 		end
-		write()
+		write_next_input()
 	end
-	local add_folder = workshop.folder.add_folder
-	if not add_folder then return results.deliver_later(workshop.tools, told, results.failed("nothing can be added there")) end
+	local add_folder = tool_sandbox.folder.add_folder
+	if not add_folder then return results.deliver_later(tool_sandbox.event_loop, callback, results.failed("nothing can be added there")) end
 	local add = add_folder
-	local function make()
+	local function create_folder()
 		--: returns()
-		workshop.count, tries = workshop.count + 1, tries + 1
-		local name = ("%d"):format(workshop.count)
-		steps.set_current_operation(add(name, function(added)
-			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_canceled() then return make() end
-			if added.discriminator ~= "done" then return told(added) end
-			local own, place = added.value, workshop.place.create_restricted_child(name, "write")
-			if place then return begin(own, place) end
-			folders.remove_with_contents(own, function() told(results.failed("this place can't be given to a program that writes")) end)
+		tool_sandbox.temporary_folder_count, attempt_count = tool_sandbox.temporary_folder_count + 1, attempt_count + 1
+		local name = ("%d"):format(tool_sandbox.temporary_folder_count)
+		operation_sequence.set_current_operation(add(name, function(add_result)
+			if add_result.discriminator == "failed" and attempt_count < MAX_NAME_ATTEMPTS and not operation_sequence.is_canceled() then return create_folder() end
+			if add_result.discriminator ~= "done" then return callback(add_result) end
+			local folder, path_capability = add_result.value, tool_sandbox.path_capability.create_restricted_child(name, "write")
+			if path_capability then return run_session(folder, path_capability) end
+			folders.remove_with_contents(folder, function() callback(results.failed("this place can't be given to a program that writes")) end)
 		end))
 	end
-	make()
-	return steps.operation
+	create_folder()
+	return operation_sequence.operation
 end
 
 return M
