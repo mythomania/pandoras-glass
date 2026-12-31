@@ -1,8 +1,6 @@
--- Makes the tiles of image.tiles.
---
---   making_tiles.new({ tools, open_picture (linux.system's), written (image.encoded_image_cache) }) -> a Tiles
+-- Implements the ImageTileReader of image.tiles for files on this computer.
 local files = require("files.file")
-local image_reader = require("image.image")
+local image_reader = require("image.image_reader")
 local format_detection = require("media.format_detection")
 local results = require("results")
 local video_source = require("video.video_source")
@@ -12,19 +10,21 @@ local encoded_image_cache = require("image.encoded_image_cache")
 
 local M = {}
 
--- What every browser shows, by what a Picture calls it, and its media type.
+-- The media types of the formats that all browsers support, by the format name of an OpenImage.
 local BROWSER_MEDIA_TYPES = { mjpeg = "image/jpeg", png = "image/png", apng = "image/png", gif = "image/gif", webp = "image/webp", webp_anim = "image/webp", bmp = "image/bmp", av1 = "image/avif", svg = "image/svg+xml" } --: is(BROWSER_MEDIA_TYPES, Map(String, String))
--- Up to so many pixels, a file of steps.SMALL is shown itself, as a browser decodes all of it.
+-- A browser decodes the whole file, so files with more pixels are shown in tiles.
 local MAX_DISPLAYED_FILE_PIXELS = 2 ^ 25
--- A small look is taken where it has less than this part of the bytes of the file.
+-- read_small returns the file itself unless the tile has less than this part of its bytes.
 local MIN_SIZE_REDUCTION = 0.8
--- Bytes. Anything can be asked for, as whoever asks may only know names. What doesn't begin like a picture is tried nevertheless, as some formats have nothing that says so, but only up to this size.
+-- Clients may only know the names of files, so they can request any file. Files with an unrecognized format are opened up to this size,
+-- because some image formats have no signature.
 local MAX_UNRECOGNIZED_BYTES = 2 ^ 24
--- For how long a picture stays open for its next tile (ms), and how many do. Each can have one of the four processes that the windows also need.
+-- How long an image stays open for further requests, and how many do. Each may use one of the four decoder processes, which windows also
+-- need.
 local UNUSED_IMAGE_LIFETIME_MS, MAX_OPEN_IMAGES = 10000, 2
 
 --: ImageTileReaderOptions = { event_loop = results.EventLoop, open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), encoded_image_cache = encoded_image_cache.EncodedImageCache }
--- users: how many use it now; asked: how often it was asked for
+-- user_count: The number of current users. request_count: The number of requests so far.
 --: CachedOpenImage = { file = files.File, open_image = Optional(image_reader.OpenImage), file_bytes = String, user_count = Number, request_count = Number, is_evicted = Boolean, waiting_callbacks = List(Function({ results.Result(CachedOpenImage) }, {})) }
 
 function M.create_tile_reader(options)
@@ -52,7 +52,7 @@ function M.create_tile_reader(options)
 		local request_count = cached_image.request_count
 		schedule(function() if cached_image.user_count == 0 and cached_image.request_count == request_count then evict(cached_image) end end, UNUSED_IMAGE_LIFETIME_MS)
 	end
-	-- told gets the open one, which is to be given back with done_with.
+	-- Calls callback(result) with the CachedOpenImage, which the caller has to release.
 	local function acquire_open_image(file, callback)
 		--: is(file, files.File)
 		--: is(callback, results.ResultCallback(CachedOpenImage))
@@ -82,7 +82,7 @@ function M.create_tile_reader(options)
 			local waiting_callbacks = new_image.waiting_callbacks
 			new_image.waiting_callbacks = {}
 			if result.discriminator == "done" then
-				-- Whoever asked gives it back.
+				-- Each caller releases it.
 			else
 				new_image.user_count = 0
 				evict(new_image)
@@ -103,7 +103,8 @@ function M.create_tile_reader(options)
 			end)
 		end)
 	end
-	-- Whoever stops it hears so at once, and what was opened for it can still be good for the next.
+	-- Opens the image, runs run_operation, and releases the image. Canceling reports "stopped" at once, but keeps the image open for the
+	-- next request.
 	local function run_with_open_image(file, callback, run_operation)
 		--: is(file, files.File)
 		--: is(callback, results.ResultCallback(T))
@@ -135,9 +136,9 @@ function M.create_tile_reader(options)
 		--: is(open_image, image_reader.OpenImage)
 		--: is(size_bytes, Number)
 		--: returns(Boolean)
-		-- Of an image inside another file, a browser would get that file.
+		-- For an extracted image, the browser would get the outer file.
 		if not BROWSER_MEDIA_TYPES[open_image.format] or open_image.is_extracted then return false end
-		-- A browser plays what moves, and a tile of each of its pictures would be far more.
+		-- Browsers can play animations, and tiles of each frame would be much larger.
 		return open_image.frame_count > 1 or size_bytes <= mipmap_tiles.MAX_DISPLAYED_FILE_BYTES and (open_image.finest_mipmap_level < 0 or open_image.width * open_image.height <= MAX_DISPLAYED_FILE_PIXELS)
 	end
 
@@ -153,7 +154,7 @@ function M.create_tile_reader(options)
 		end)
 	end
 
-	-- keeps: what it's kept as.
+	-- tile: nil for the whole image as a single tile.
 	local function read_encoded_tile(file, tile, cache_key, callback)
 		--: is(file, files.File)
 		--: is(tile, Optional(image_tiles.Tile))
@@ -165,7 +166,7 @@ function M.create_tile_reader(options)
 		return run_with_open_image(file, callback, function(open_image, file_bytes, operation_sequence, report_result)
 			local width, height = open_image.width, open_image.height
 			local whole_image_tile = { mipmap_level = mipmap_tiles.get_coarsest_level(width, height), column = 0, row = 0, frame_number = 0 } --: is(whole_image_tile, image_tiles.Tile)
-			-- Without pixels, it's as sharp in a list as that needs.
+			-- Render vector images as sharply as fits into one tile.
 			while whole_image_tile.mipmap_level > open_image.finest_mipmap_level and mipmap_tiles.get_side_length_at_level(math.max(width, height), whole_image_tile.mipmap_level - 1) <= mipmap_tiles.TILE_SIDE_PX do whole_image_tile.mipmap_level = whole_image_tile.mipmap_level - 1 end
 			local requested_tile = tile or whole_image_tile
 			local mipmap_level = requested_tile.mipmap_level

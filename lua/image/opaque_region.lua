@@ -1,25 +1,22 @@
--- Coarse opaque area of an animated picture with transparency, over all frames, for a window that lets the pointer through elsewhere. For still pictures, draw.opaque_region is exact.
---
---   solids.new(picture, told) -> solid; picture: one, or anything that is read like one. One that moves is there wherever one of its frames is. told(): once it's known
---   solid:rects(x, y, scale, leeway, w, h) -> where that is in a room of w by h that shows the picture from x, y on, each of its pixels as large as scale: whole numbers, `leeway` more around each, so
---     that a thin line can be had; nil: it isn't known yet, it can't be read, or there's nothing anywhere, which is no reason for it not to be had at all
---   solid:rects_of(memory, across, down, w, h, boxes) -> the same for a picture that fills this room in another way. across(x), down(y): which place of the picture is seen there. boxes: Rects in pixels of the picture that are opaque, too
---   solid:stop(): nobody wants to know any more
+-- Finds the approximate opaque region of a transparent image over all frames of its animation, for a window that lets the pointer through
+-- elsewhere. For still images, draw.opaque_region is exact.
 local memories = require("bind.memory")
 local find_opaque_rectangles = require("draw.opaque_region")
 local large_image = require("image.large_image")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local popups = require("window.popup")
 
 local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
--- It's read as large as this at most, and that many of its pixels in each direction are one cell: a line of one pixel in a picture of 4000 still makes one of these an eighth opaque.
+-- MAX_READ_SIDE_PX: The image is reduced to this size at most. A line that is 1 pixel wide in an image of 4000 pixels still makes a reduced
+-- pixel 1/8 opaque.
+-- CELL_SIDE_PX: Size of a cell in reduced pixels.
 local MAX_READ_SIDE_PX, CELL_SIDE_PX = 512, 4
--- What is less opaque than this (of 255) counts as nothing.
+-- Less opaque pixels count as transparent.
 local MIN_VISIBLE_ALPHA = 64
--- How many rectangles a window's input region gets at most.
+-- Limit for the input region of a window.
 local MAX_RECTANGLES = 1000
 
 --: local Rect = popups.Rect
@@ -27,10 +24,11 @@ local MAX_RECTANGLES = 1000
 local OpaqueRegion = {}
 OpaqueRegion.__index = OpaqueRegion
 
+-- create_opaque_region(picture, callback): Reads all frames, then calls callback(). callback() isn't called after cancel().
 function M.create_opaque_region(picture, callback)
 	--: is(picture, large_image.ImageSource); is(callback, Function({}, {}))
 	--: returns(OpaqueRegion)
-	-- cells: row after row, for those that have something.
+	-- opaque_cells: The indexes of the cells, counted row by row, that are opaque in any frame.
 	local self = setmetatable({ column_count = 0, row_count = 0, width = picture.width, height = picture.height, opaque_cells = {}, is_loaded = false, has_opaque_cells = false, request = nil, is_canceled = false }, OpaqueRegion)
 	--: is(self.opaque_cells, Set(Number))
 	--: is(self.request, Optional(large_image.CancelableRequest))
@@ -70,6 +68,11 @@ function M.create_opaque_region(picture, callback)
 	return self
 end
 
+-- list_opaque_rectangles(x, y, scale, margin, w, h): Returns the opaque rectangles in integers for an image that is displayed at x, y in an
+-- area of w x h, or nil if the region isn't loaded, can't be read, or is empty. Returning nil for an empty region keeps the image
+-- reachable.
+--   scale: Displayed size of an image pixel.
+--   margin: Added on each side, so that the pointer can hit thin lines.
 function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
 	--: is(x, Number); is(y, Number); is(scale, Number); is(margin, Number); is(w, Number); is(h, Number)
 	--: returns(Optional(List(Rect)))
@@ -86,7 +89,7 @@ function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
 				local left, right = max(0, floor(x + first_column * cell_width - margin)), min(w, ceil(x + column * cell_width + margin))
 				local top, bottom = max(0, floor(y + row * cell_height - margin)), min(h, ceil(y + (row + 1) * cell_height + margin))
 				if right > left and bottom > top then
-					-- What is as wide as the one above it is one with it.
+					-- Extend the rectangle above if it has the same columns.
 					local key = ("%d %d"):format(left, right)
 					local rectangle = rectangles_above[key]
 					if rectangle then rectangle.h = bottom - rectangle.y else
@@ -102,6 +105,10 @@ function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
 	return rectangles
 end
 
+-- list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles): Returns the opaque rectangles for an
+-- image that is displayed in an area of w x h in any arrangement, or nil if the region isn't loaded.
+--   image_x_from_x(x), image_y_from_y(y): Return the position in the image that is displayed there.
+--   opaque_rectangles: Parts of the image, in image pixels, that count as opaque in any case.
 function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles)
 	--: is(memory, memories.Memory); is(image_x_from_x, Function({ Number }, { Number })); is(image_y_from_y, Function({ Number }, { Number })); is(w, Number); is(h, Number); is(opaque_rectangles, List(Rect))
 	--: returns(Optional(List(Rect)))
@@ -130,12 +137,12 @@ function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, imag
 end
 
 function OpaqueRegion:cancel()
+	--: returns()
 	self.is_canceled = true
 	local request = self.request
 	if request then request:cancel() end
 	self.request = nil
 end
 
-M.Solid = OpaqueRegion
 
 return M

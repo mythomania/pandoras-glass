@@ -1,16 +1,16 @@
 -- Opens pictures for pdog.viewers.image by decoding the file. Web pages have their own implementation, which loads tiles.
 --
 --   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: image.metadata.image_metadata's
---     cropping: image.crop_file's. pixels(shapes, area): drawings.drawing_pixels's, with everything else given. unreadable(file): the background picture that the settings name so can't be opened
+--     cropping: image.image_cropper's. pixels(shapes, area): drawings.drawing_pixels's, with everything else given. unreadable(file): the background picture that the settings name so can't be opened
 local changes = require("object_store.change_tracking")
 local boards = require("boards.board")
 local memories = require("bind.memory")
-local crop_files = require("image.crop_file")
+local crop_files = require("image.image_cropper")
 local croppeds = require("image.cropped_reader")
 local turned = require("image.orientation")
 local in_png = require("image.metadata.in_png")
 local larges = require("image.large_image")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local on_plane = require("pdog.zoomable_viewer")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
@@ -30,13 +30,12 @@ local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
---: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
 --: extends(turned.BlockGridAxis, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.LargeImageView, shown.LargeImage)
 --: extends(pictures.OpenImage, filled.BackgroundImageSource)
 --: extends(croppeds.CroppedImageSource, larges.ImageSource)
---: extends(crop_files.RenderOverlay, filled.RenderOverlay)
 
 -- An animation (PNG, third edition, 5.6) would lose all images but the first.
 local function is_still_png(bytes)
@@ -62,10 +61,10 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local without = removing({ metadata_reader = o.reading, open = o.open, write_png = o.png, image_cropper = o.cropping })
+	local without = removing.create_metadata_remover({ metadata_reader = o.reading, open = o.open, write_png = o.png, image_cropper = o.cropping })
 	local function over_of(shapes, by)
 		--: is(shapes, List(boards.Item)); is(by, Number)
-		--: returns(Optional(crop_files.RenderOverlay))
+		--: returns(Optional(pictures.RenderOverlay))
 		if #shapes == 0 then return nil end
 		return function(area) return o.pixels(shapes, area, by) end
 	end
@@ -74,7 +73,7 @@ return function(o)
 		--: is(picture, pictures.OpenImage); is(bytes, String); is(open, Function({ String, Function({ Optional(views.OpenedImage) }, {}) }, {}))
 		--: returns(views.OpenedImage)
 		local function show(part, timers, told)
-			--: is(part, Optional(pictures.ImageRectangle))
+			--: is(part, Optional(turned.ImageRectangle))
 			--: returns(views.Showing)
 			local source = part and croppeds.create_cropped_source(picture, part) or picture --: is(source, larges.ImageSource)
 			local large = larges.create_view(source, timers)
@@ -120,7 +119,7 @@ return function(o)
 				end)
 			end)
 		end
-		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.Grid))
+		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_croppable_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.Grid))
 		if jpeg then
 			local x, y = o.cropping.get_lossless_crop_grid(picture, jpeg)
 			grid = { x = x, y = y }
@@ -130,7 +129,7 @@ return function(o)
 			return filled.create_background_image(picture, { memory = o.memory, crop_rectangle = part, render_overlay = over_of(shapes, 1), object_fit = mode, is_nine_patch_file = is_named_nine, animation_timers = timers })
 		end, reload = again, crop = function(part, as, shapes, by, give)
 			local function run(of, its, after)
-				--: is(of, pictures.OpenImage); is(its, pictures.ImageRectangle); is(after, Function({}, {}))
+				--: is(of, pictures.OpenImage); is(its, turned.ImageRectangle); is(after, Function({}, {}))
 				--: returns()
 				o.cropping.crop_image({ source_image = of, source_bytes = bytes, crop_rectangle = its, output_format = as and as.format, quality = as and { quality_preset = as.quality_preset, max_file_bytes = as.most_bytes, format_quality = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlargement_factor) }, function(made, why)
 					after()
@@ -143,7 +142,7 @@ return function(o)
 				local its = steps.enlarge_rectangle(part, new.enlargement_factor, new.width, new.height)
 				run(new, { x = its.x, y = its.y, width = its.width, height = its.height }, function() new:close() end)
 			end)
-		end, create_copy_without_metadata = function(part, shapes, give) without(bytes, part, over_of(shapes, 1), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
+		end, create_copy_without_metadata = function(part, shapes, give) without(bytes, part, over_of(shapes, 1), function(new, why) give(new and new.bytes, new ~= nil and new.is_png, new and new.removal_message or why or "") end) end, close = function() picture:close() end }
 		--: is(new, views.OpenedImage)
 		return new
 	end

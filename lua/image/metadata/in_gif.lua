@@ -1,6 +1,4 @@
--- Metadata in GIF (89a): comments and extensions of applications.
---
---   read(bytes, found), without(bytes, way): as a Container (metadata.containers)
+-- Reads and removes the metadata of GIF files (89a): comments and application extensions.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 
@@ -9,12 +7,12 @@ local M = {}
 local read_unsigned_integer = byte_functions.read_unsigned_integer
 local EXTENSION, IMAGE, TRAILER = 0x21, 0x2C, 0x3B
 local COMMENT, APPLICATION = 0xFE, 0xFF
--- How often it repeats, and its color profile.
+-- The number of repetitions, and the color profile.
 local KEPT_APPLICATION_IDS = { ["NETSCAPE2.0"] = true, ["ANIMEXTS1.0"] = true, ICCRGBG1012 = true } --: is(KEPT_APPLICATION_IDS, Set(String))
--- After an XMP packet, which isn't divided into blocks, come 256 bytes that lead any reader of blocks to the end.
+-- An XMP packet isn't divided into sub-blocks. It's followed by bytes that lead any reader of sub-blocks to the end.
 local XMP_TRAILER_BYTES = 258
 
--- kind: an extension's label, or 0 for what isn't one. data: where its blocks begin.
+-- A block of the file. extension_label: The label of an extension, or 0 for any other block. data_position: Start of its data sub-blocks.
 --: GifPart = { extension_label = Number, start_position = Number, data_position = Number, end_position = Number }
 
 local function split_parts(s, on_error)

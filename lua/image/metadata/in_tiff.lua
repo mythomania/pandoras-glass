@@ -1,13 +1,12 @@
--- Metadata in TIFF files, where it's in tags beside those that describe the pixels.
---
---   read(bytes, found), without(bytes, way): as a Container (metadata.containers). NEEDED: the numbers of the tags that `without` keeps
+-- Reads and removes the metadata of TIFF files. It's in tags beside those that describe the pixels.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local tiff_structure = require("image.metadata.tiff")
 
 local M = {}
 
--- What a reader needs for the pixels (TIFF 6.0, and the supplements for Adobe Photoshop and for JPEG), with pixel density and orientation.
+-- IMAGE_TAGS: The tags that decoders need (TIFF 6.0, and the supplements for Adobe Photoshop and for JPEG), pixel density and orientation.
+-- remove_metadata keeps only these.
 local IMAGE_TAGS = {} --: is(IMAGE_TAGS, Set(Number))
 for _, tag_number in ipairs({ 254, 255, 256, 257, 258, 259, 262, 263, 264, 265, 266, 273, 274, 277, 278, 279, 280, 281, 282, 283, 284, 290, 291, 292, 293, 296, 297, 301, 317, 318, 319, 320, 321, 322, 323, 324, 325, 332, 334, 336, 338, 339, 340, 341, 342, 347,
 	512, 513, 514, 515, 517, 518, 519, 520, 521, 529, 530, 531, 532, 34675 }) do IMAGE_TAGS[tag_number] = true end
@@ -27,7 +26,7 @@ function M.read_metadata(s, found_metadata)
 		return tag and tiff_structure.read_numbers(tiff, tag)[1] or nil
 	end
 	found_metadata.width, found_metadata.height, found_metadata.bits_per_channel = find_first_number(256), find_first_number(257), find_first_number(258)
-	-- Compressed as JPEG.
+	-- The image data is compressed as JPEG.
 	local compression = find_first_number(259)
 	if compression == 6 or compression == 7 then found_metadata.is_lossless = false end
 	for _, directory in ipairs(tiff.directories) do

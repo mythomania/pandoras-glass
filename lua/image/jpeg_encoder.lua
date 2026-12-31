@@ -1,20 +1,18 @@
--- Pictures as JPEG files, for photographs that have to be small: ITU-T T.81 (baseline, one scan), with the tables of its annex K, in the colors of JFIF 1.02.
--- FFmpeg could write them, too, but ours has only what reads (docs/media.md).
---
---   jpeg_file(memory) -> write; memory: bind.memory
---   write(image, pause) -> the bytes of the file. image: { px, w, h } as draw.png_file takes it; it can't be transparent. pause (optional): called every few ms, as
---     sandbox.lua's create_step_function has it
+-- Encodes images as baseline JPEG files with one scan (ITU-T T.81), the example tables of its annex K, and the colors of JFIF 1.02.
+-- For photos that have to be small. The included FFmpeg only has decoders (docs/media.md).
 local bit = require("bit")
 local memories = require("bind.memory")
-local create_block_transform = require("image.jpeg_blocks")
+local jpeg_block_transform = require("image.jpeg_block_transform")
 local raster = require("draw.raster")
 
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local floor, max, min = math.floor, math.max, math.min
 
--- As libjpeg counts it.
+local M = {}
+
+-- 1 to 100, on the scale of libjpeg.
 local QUALITY = 80
--- Annex K.3: how many codes there are of 1 to 16 bits, and what they are for.
+-- Annex K.3: how many codes have 1 to 16 bits, and their symbols.
 local LUMA_DC = { code_counts = "\0\1\5\1\1\1\1\1\1\0\0\0\0\0\0\0", symbols = "\0\1\2\3\4\5\6\7\8\9\10\11" } --: is(LUMA_DC, HuffmanTable)
 local CHROMA_DC = { code_counts = "\0\3\1\1\1\1\1\1\1\1\1\0\0\0\0\0", symbols = "\0\1\2\3\4\5\6\7\8\9\10\11" } --: is(CHROMA_DC, HuffmanTable)
 local LUMA_AC = { code_counts = "\0\2\1\3\3\2\4\3\5\5\4\4\0\0\1\125",
@@ -25,10 +23,15 @@ local CHROMA_AC = { code_counts = "\0\2\1\2\4\4\3\4\7\5\4\4\0\1\2\119",
 --: HuffmanTable = { code_counts = String, symbols = String }
 --: HuffmanCodes = { codes_by_symbol = memories.Int32s, lengths_by_symbol = memories.Int32s }
 
-return function(memory)
-	--: is(memory, memories.Memory)
+-- encode_jpeg(image, pause): Returns the bytes of the file. The image must be opaque.
+-- pause(): Called every few ms if it isn't nil. For create_step_function of sandbox.lua.
+--: EncodeJpeg = Function({ raster.Image, Optional(Function({}, {})) }, { String })
 
-	-- Annex C.2
+function M.create_jpeg_encoder(memory)
+	--: is(memory, memories.Memory)
+	--: returns(EncodeJpeg)
+
+	-- Annex C.2.
 	local function create_huffman_codes(huffman)
 		--: is(huffman, HuffmanTable)
 		--: returns(HuffmanCodes)
@@ -45,7 +48,7 @@ return function(memory)
 		end
 		return huffman_codes
 	end
-	local block_transform = create_block_transform(memory)
+	local block_transform = jpeg_block_transform.create_block_transform(memory)
 	local luma_table, chroma_table = block_transform.create_quantization_tables(QUALITY)
 	local luma_divisors, chroma_divisors = block_transform.create_divisors(luma_table), block_transform.create_divisors(chroma_table)
 	local luma_dc, chroma_dc, luma_ac, chroma_ac = create_huffman_codes(LUMA_DC), create_huffman_codes(CHROMA_DC), create_huffman_codes(LUMA_AC), create_huffman_codes(CHROMA_AC)
@@ -76,7 +79,7 @@ return function(memory)
 		--: is(pause, Optional(Function({}, {})))
 		local px, w, h = image.px, image.w, image.h
 		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("JPEG files can't have this size", 0) end
-		-- The colors have half the size, so 16 by 16 pixels are 6 blocks.
+		-- The chroma channels have half the resolution, so 16 x 16 pixels are 6 blocks.
 		local mcu_columns, mcu_rows = floor((w + 15) / 16), floor((h + 15) / 16)
 		local width, height = mcu_columns * 16, mcu_rows * 16
 		local luma_samples, cb_samples, cr_samples = memory.Floats(width * height), memory.Floats(width * height / 4), memory.Floats(width * height / 4)
@@ -92,7 +95,7 @@ return function(memory)
 			if pause and y % 16 == 15 then pause() end
 		end
 
-		-- A block has at most 64 codes of 16 bits with 11 more each, and each byte may need a zero after it.
+		-- A block has at most 64 codes of 16 bits followed by 11 bits, and each byte can require a zero after it.
 		local capacity = 65536
 		local bytes, count, pending_value, pending_bit_count = memory.Bytes(capacity), 0, 0, 0
 		local function write_bits(code, length)
@@ -171,3 +174,5 @@ return function(memory)
 			.. create_segment("\218", "\3\1\0\2\17\3\17\0\63\0") .. bytes:text(0, count) .. "\255\217"
 	end
 end
+
+return M

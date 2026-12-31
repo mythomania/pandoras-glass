@@ -1,9 +1,9 @@
--- SVG files for image.image, as its Drawings: what the program does for the process that draws them (svg.sandboxed_svg_renderer).
+-- SVG files for image.image_reader, as its Drawings: what the program does for the process that draws them (svg.sandboxed_svg_renderer).
 --
 --   drawings({ fonts, wake, now_ms }) -> a Drawings. fonts: of the system, as text.fonts has them; wake, now_ms: as linux.system has them
 local fonts = require("text.fonts")
 local letters = require("svg.text_outlines")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local prepared = require("svg.resolved_svg")
 local processes = require("sandboxed_process.process")
 local recognizing = require("media.format_detection")
@@ -53,7 +53,7 @@ return function(o)
 			end
 			look(1)
 		end
-		-- Never before image.image is done with what it does now.
+		-- Never before image.image_reader is done with what it does now.
 		o.schedule(some, 0)
 	end
 

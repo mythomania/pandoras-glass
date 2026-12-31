@@ -1,7 +1,5 @@
--- Reads the parts of an image file that contain metadata, without the pixels, which are most of it. For searching, where many files are read.
---
---   in_parts(file, told) -> a Running. told(bytes): a shorter file in the same format, which a Container (metadata.containers) can read, but no decoder. nil: another format, too large, or damaged at the beginning
---     It has the size of the image where the format says it before the pixels (PNG, JPEG, WebP). Previews and data after the image can be missing. A troubled read is told as it is
+-- Reads the parts of an image file that contain metadata, without the pixels, which are most of the file. For search indexes, which read
+-- many files.
 local files = require("files.file")
 local in_jpeg = require("image.metadata.in_jpeg")
 local in_png = require("image.metadata.in_png")
@@ -9,15 +7,19 @@ local byte_functions = require("image.metadata.bytes")
 local format_detection = require("media.format_detection")
 local results = require("results")
 
--- Bytes. WINDOW: read at once, as most metadata is at the beginning or the end. MOST: of metadata. MOST_WHOLE: other formats have it anywhere, so files up to this size are read whole.
+-- WINDOW_BYTES: How much is read at once. Most metadata is at the start or the end of a file.
+-- MAX_WHOLE_FILE_BYTES: Formats other than PNG, JPEG and WebP can have metadata anywhere, so files up to this size are read completely.
 local WINDOW_BYTES, MAX_METADATA_BYTES, MAX_WHOLE_FILE_BYTES = 2 ^ 16, 2 ^ 24, 2 ^ 25
--- How many parts of a file are looked at.
+-- The limit for the parts of a file that are examined.
 local MAX_PARTS = 5000
+
+local M = {}
 
 --: ReadFilePart = Function({ Number, Number, Function({ String }, {}) }, {})
 --: SegmentsReadCallback = Function({ Optional(String) }, {})
 
--- The position in `s`, which ends with the file, after the last IDAT; or nil. Compressed data can contain "IDAT" by chance, so the chunks from there on have to lead to IEND.
+-- Returns the position after the last IDAT chunk in `s`, which is the end of a file, or nil. Compressed data can contain "IDAT" by chance,
+-- so the chunks from there on must lead to IEND.
 local function find_position_after_pixels(s)
 	--: is(s, String)
 	--: returns(Optional(Number))
@@ -85,9 +87,9 @@ local function read_jpeg(file_size, read_part, callback)
 			local marker, length = header:byte(2) or 0, byte_functions.read_unsigned_integer(header, 3, 2, false)
 			if header:byte(1) ~= 0xFF then return finish() end
 			if marker == 0xFF then return read_segment(offset + 1) end
-			-- SOS, or EOI. All segments with metadata come before the image data.
+			-- SOS or EOI. All segments with metadata come before the image data.
 			if marker == 0xDA or marker == 0xD9 or length < 2 or offset + 2 + length > file_size then return finish() end
-			-- EXIF and XMP, Photoshop resources with IPTC, comments, and the frame's head, which has the size.
+			-- EXIF and XMP, Photoshop resources with IPTC, comments, and the frame header, which has the size.
 			if marker ~= 0xE1 and marker ~= 0xED and marker ~= 0xFE and not in_jpeg.is_frame_marker(marker) then return read_segment(offset + 2 + length) end
 			metadata_byte_count = metadata_byte_count + length
 			if metadata_byte_count > MAX_METADATA_BYTES then return finish() end
@@ -100,7 +102,8 @@ local function read_jpeg(file_size, read_part, callback)
 	return read_segment(2)
 end
 
--- Of the chunks with pixels, how many bytes at their beginning say the size (RFC 9649, 2.5 to 2.7): all of VP8X; of VP8 the frame tag, the start code and both sizes
+-- How many bytes at the start of the chunks with pixels contain the size (RFC 9649, 2.5 to 2.7): all of VP8X; for VP8 the frame tag, the
+-- start code and both sizes
 -- (RFC 6386, 9.1); of VP8L the signature and 4 bytes with both sizes.
 local WEBP_DIMENSION_BYTES = { VP8X = 10, ["VP8 "] = 10, VP8L = 5 } --: is(WEBP_DIMENSION_BYTES, Map(String, Number))
 
@@ -122,7 +125,7 @@ local function read_webp(file_size, read_part, callback)
 			local padded_length = 8 + length + length % 2
 			local dimension_byte_count = WEBP_DIMENSION_BYTES[chunk_type]
 			if dimension_byte_count then
-				-- A chunk of only those bytes: what reads the size looks at no more.
+				-- Shorten the chunk to those bytes, because reading the size requires no more.
 				local kept_byte_count = math.min(dimension_byte_count, length)
 				if offset + 8 + kept_byte_count > file_size then return finish() end
 				return read_part(offset + 8, kept_byte_count, function(chunk_start)
@@ -142,8 +145,12 @@ local function read_webp(file_size, read_part, callback)
 	return read_chunk(12)
 end
 
-return function(file, callback)
+-- read_metadata_segments(file, callback): Returns a shorter file in the same format, which a MetadataContainer (image.metadata.containers) can read, but
+-- an image decoder can't. It contains the size of the image if a PNG, JPEG or WebP file has it before the pixels. Previews and data after the image can be
+-- missing. The value is nil if the format isn't supported, the metadata is too large, or the start of the file is damaged.
+function M.read_metadata_segments(file, callback)
 	--: is(file, files.File); is(callback, results.ResultCallback(Optional(results.Content(String))))
+	--: returns(results.Operation)
 	local operation_sequence, file_size, window_offset, window, is_over = results.create_operation_sequence(), file.size_bytes or 0, 0, "", false
 	local function finish(metadata_bytes)
 		--: is(metadata_bytes, Optional(String))
@@ -182,3 +189,5 @@ return function(file, callback)
 	end)
 	return operation_sequence.operation
 end
+
+return M

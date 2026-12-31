@@ -19,7 +19,7 @@ return function(sys, settings, log)
 	local function quality() return settings.now().edited_jpeg_quality.value end
 	return converting.create_batch_converter({ file_system = sys.files, random_bytes = sys.random_bytes, log = log, create_converter = function()
 		if start then return apart.create_conversion_client(function() return start(quality()) end) end
-		return converting_here({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, open_image = function(from, told) return sys.open_image_source(from, told, nil) end, image_encoder = sys.image_encoder, get_new_jpeg_quality = quality }), nil
+		return converting_here.create_in_process_converter({ image_files = sys.files, memory = sys.memory, now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, open_image = function(from, told) return sys.open_image_source(from, told, nil) end, image_encoder = sys.image_encoder, get_new_jpeg_quality = quality }), nil
 	end, get_capacity = function()
 		local room = room_for_work and room_for_work()
 		if not start or not room then return 1, LEAST_PIXELS end

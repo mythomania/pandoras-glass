@@ -1,6 +1,5 @@
--- Metadata in HEIC and AVIF (ISO/IEC 14496-12 and 23008-12): items beside those of the image, and boxes of others.
---
---   read(bytes, found), without(bytes, way): as a Container (metadata.containers). `without` overwrites them in place, as every other item is found by its offset in the file
+-- Reads and removes the metadata of HEIC and AVIF files (ISO/IEC 14496-12 and 23008-12): items that aren't images, and boxes that don't
+-- belong to the image.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 
@@ -8,9 +7,9 @@ local M = {}
 
 local read_unsigned_integer, read_byte_range = byte_functions.read_unsigned_integer, byte_functions.read_byte_range
 local MAX_BOXES, MAX_ITEMS = 10000, 10000
--- What replaces EXIF and XMP: valid, and without any content. The offset before EXIF says how many bytes are skipped until TIFF begins.
+-- Valid EXIF and XMP without content, which replace the old ones. The first 4 bytes of EXIF are the offset of the TIFF header after them.
 local EMPTY_EXIF, EMPTY_XMP = "\0\0\0\0MM\0*\0\0\0\8\0\0\0\0\0\0", '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>'
--- "C2PA" as a UUID, of a box at the top.
+-- The type of a top-level uuid box with Content Credentials.
 local C2PA_BOX_UUID = "\216\254\195\214\27\14\72\60\146\151\88\40\135\126\196\129"
 
 --: HeifBox = { box_type = String, start_position = Number, content_position = Number, end_position = Number }
@@ -38,7 +37,7 @@ local function find_box(boxes, box_type)
 	return nil
 end
 
--- All that aren't images, or parts of one.
+-- Lists the items that aren't images or parts of an image.
 local function list_metadata_items(s, meta_box)
 	--: is(s, String); is(meta_box, HeifBox)
 	--: returns(List(MetadataItem))
@@ -76,7 +75,7 @@ local function list_metadata_items(s, meta_box)
 			read_next_integer(index_size)
 			local offset, length = read_next_integer(offset_size), read_next_integer(length_size)
 			if item then
-				-- 0: from the beginning of the file; 1: in "idat".
+				-- 0: Offsets count from the start of the file. 1: They count from the start of the idat box.
 				local start_position = construction_method == 0 and base_offset + offset + 1 or construction_method == 1 and item_data_box and item_data_box.content_position + base_offset + offset or 0
 				if start_position < 1 or start_position + length - 1 > #s then error("a part is outside of the file", 0) end
 				item.extents[#item.extents + 1] = { start_position = start_position, byte_count = length > 0 and length or #s - start_position + 1 }
@@ -94,7 +93,7 @@ local function read_item(s, item)
 	return table.concat(parts)
 end
 
--- Boxes at the top that are part of the image. Others are from phones, such as the video of a motion photo.
+-- Top-level boxes that belong to the image. Phones add others, such as the video of a motion photo.
 local IMAGE_BOX_TYPES = { ftyp = true, styp = true, meta = true, mdat = true, idat = true, moov = true, moof = true, free = true, skip = true, wide = true } --: is(IMAGE_BOX_TYPES, Set(String))
 local function is_foreign_box(box)
 	--: is(box, HeifBox)
@@ -140,6 +139,8 @@ function M.read_metadata(s, found_metadata)
 	end
 end
 
+-- remove_metadata(s): Returns the file with its metadata overwritten in place, because the offsets of all other items count from the start
+-- of the file.
 function M.remove_metadata(s)
 	--: is(s, String)
 	--: returns(String)

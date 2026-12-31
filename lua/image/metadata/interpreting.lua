@@ -1,11 +1,5 @@
--- What the metadata of a file means, for people. `readers` is a list to which others can be added: each gets all that was found, and adds a section.
---
---   interpret(all) -> Meaning. all: All, what was found
---     sections: what is shown (metadata.entries), without what could only be shown as empty
---     contents: what people would call it: "location", "camera", "prompt" and so on, for saying what was removed. Empty: there is no metadata, or only what says how the pixels are to be understood
---     properties: what files can be found by (search.property): "prompt", "model", "camera", "lens", "description" (also the title), "keywords", "author", "software", and "taken_at"
---       A camera's clock usually has no time zone, so "taken_at" is a Clock (times.days), not a time. Negative prompts aren't included, as a search for a word in them would mostly find images without it
---   MOST_COMMON: the sections that are to be open at first
+-- Turns the metadata of a file into sections for people and into properties for search. Each entry of METADATA_SECTION_READERS adds a
+-- section.
 local byte_functions = require("image.metadata.bytes")
 local metadata_entries = require("image.metadata.entries")
 local exif_tags = require("image.metadata.exif_tags")
@@ -24,8 +18,13 @@ local M = {}
 
 --: local Entry = metadata_entries.MetadataEntry
 --: Named = { name = String, text = String }
--- fields: texts with their keywords. A name that is there twice: the first one
+-- text_fields: Texts by keyword. If a keyword occurs several times, the first one counts.
 --: MetadataInterpretation = { found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), file_size = Number, tiff_blocks = List(tiff_structure.Tiff), xmp_blocks = List(xmp_metadata.XmpMetadata), iptc_blocks = List(iptc.IptcFields), text_fields = Map(String, String), shown_names = Set(String), shown_tags = Set(tiff_structure.TiffTag), content_labels = List(String), sections = List(Entry), properties = List(property.Property) }
+-- content_labels: What people call the content, such as "location", "camera" or "prompt", for messages about removed metadata. Empty if
+-- there is no metadata, or only some that defines what the pixels mean.
+-- properties: By which files can be found (search.property): "prompt", "model", "camera", "lens", "description" (also contains the title),
+-- "keywords", "author", "software" and "taken_at". "taken_at" is a Clock (times.days) instead of a time, because cameras usually don't
+-- store a time zone. Negative prompts aren't included, because a search for a word in them would mostly find images without it.
 --: InterpretedMetadata = { sections = List(Entry), content_labels = List(String), properties = List(property.Property) }
 --: MetadataSectionReader = { section_name = String, add_section = Function({ MetadataInterpretation }, {}) }
 
@@ -44,14 +43,14 @@ local function add_section(interpretation, name, entries)
 	if #entries > 0 then interpretation.sections[#interpretation.sections + 1] = metadata_entries.create_group_entry(name, entries) end
 end
 
--- Bytes. An index stores this for each image.
+-- An index stores this many bytes for each image.
 local MAX_SEARCH_TEXT_BYTES = 100000
 
 local function add_search_text(interpretation, name, text)
 	--: is(interpretation, MetadataInterpretation); is(name, String); is(text, Optional(String))
 	--: returns()
 	if not text or text == "" then return end
-	-- Not in the middle of a character.
+	-- Don't end in the middle of a character.
 	if #text > MAX_SEARCH_TEXT_BYTES then text = text:sub(1, MAX_SEARCH_TEXT_BYTES):gsub("[\192-\255]?[\128-\191]*$", "") end
 	interpretation.properties[#interpretation.properties + 1] = { discriminator = "text", name = name, text = text }
 end
@@ -90,7 +89,7 @@ local function add_generator_section(interpretation)
 		local tag = tiff_structure.find_tag(tiff, "Exif", 37510)
 		local comment = tag and exif_tags.format_tag_value(tiff, "Exif", tag)
 		if comment and not fields.parameters and comment:find("Steps: %d") then fields.parameters, comment_tag = comment, tag end
-		-- ComfyUI writes texts into any tags of the first list, with their names before them.
+		-- ComfyUI writes texts into arbitrary tags of the first directory, with their names in front.
 		for _, directory in ipairs(tiff.directories) do
 			for _, image_tag in ipairs(directory.name == "Image" and directory.tags or {}) do
 				local name, text = nil, nil --: is(name, Optional(String)); is(text, Optional(String))
@@ -138,7 +137,7 @@ local function add_character_card_section(interpretation)
 	interpretation.shown_names.ccv3, interpretation.shown_names.chara = true, true
 	add_section(interpretation, "Character card", entries)
 	add_content_label(interpretation, "character card")
-	-- What pdog.content_detection finds the format by, where the beginning of the file doesn't show it.
+	-- pdog.content_detection detects the format by this if the start of the file isn't sufficient.
 	add_search_text(interpretation, "contains", "character_card")
 end
 
@@ -248,7 +247,7 @@ local function add_summary_section(interpretation)
 	if clock then interpretation.properties[#interpretation.properties + 1] = { discriminator = "time", name = "taken_at", unix_seconds = clock } end
 end
 
--- Tags that lead to other lists, and those that have a section of their own.
+-- Tags that point to other directories, and those that have a section of their own.
 local SEPARATELY_SHOWN_TAGS = { [34665] = true, [34853] = true, [40965] = true, [330] = true, [700] = true, [33723] = true, [34377] = true, [34675] = true } --: is(SEPARATELY_SHOWN_TAGS, Set(Number))
 local CONTENT_LABELS_BY_TAG = { [271] = "camera", [272] = "camera", [37500] = "camera", [42033] = "camera", [42032] = "camera", [36867] = "date taken", [306] = "date changed" } --: is(CONTENT_LABELS_BY_TAG, Map(Number, String))
 
@@ -263,7 +262,7 @@ local function add_exif_section(interpretation)
 			for _, tag in ipairs(directory.tags) do
 				local tag_number = tag.tag_number
 				if is_tiff_file and in_tiff.IMAGE_TAGS[tag_number] or not is_tiff_file and tag_number == tiff_structure.ORIENTATION_TAG and directory.name == "Image" then
-					-- It only says how the pixels are to be understood.
+					-- It only defines what the pixels mean.
 				elseif CONTENT_LABELS_BY_TAG[tag_number] and not interpretation.shown_tags[tag] then add_content_label(interpretation, CONTENT_LABELS_BY_TAG[tag_number] or "")
 				elseif directory.name == "GPS" then add_content_label(interpretation, "location")
 				elseif directory.name == "Thumbnail" then add_content_label(interpretation, "thumbnail")
@@ -301,7 +300,7 @@ local function add_other_sections(interpretation)
 	add_section(interpretation, "Other data", other_entries)
 end
 
--- In the order in which they are shown. A later one only shows texts that no earlier one has taken.
+-- In the order in which the sections are shown. A later section only shows texts that no earlier one has shown.
 local section_readers = {
 	{ section_name = "Image generation", add_section = add_generator_section },
 	{ section_name = "Hidden metadata", add_section = add_pixel_metadata_section },

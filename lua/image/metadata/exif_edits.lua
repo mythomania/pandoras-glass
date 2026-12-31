@@ -1,8 +1,4 @@
--- EXIF for a cropped image.
---
---   cropped(bytes, is_file, w, h, way, leave) -> EXIF for the cropped image of w x h, as it's stored, or nil if it would be empty. way: its new orientation, 1 if it's already applied. is_file: `bytes` is a TIFF file. Raises an error if it can't be read
---     It's written from scratch with only the lists Image, Exif, GPS and Interoperability. So data that no tag points to is lost, such as a preview that only the maker note refers to
---     leave(what): called for everything that is left out because it may contain a picture
+-- Changes EXIF so that it fits a cropped image.
 local byte_functions = require("image.metadata.bytes")
 local exif_tags = require("image.metadata.exif_tags")
 local in_tiff = require("image.metadata.in_tiff")
@@ -10,15 +6,17 @@ local tiff_structure = require("image.metadata.tiff")
 
 local M = {}
 
+-- Called with a description of each content that is left out because it may contain an image.
 --: ReportRemovedContent = Function({ String }, {})
 
 local WIDTH_TAGS, HEIGHT_TAGS = { [256] = true, [40962] = true }, { [257] = true, [40963] = true } --: is(WIDTH_TAGS, Set(Number)); is(HEIGHT_TAGS, Set(Number))
--- Which lists can contain which. This also prevents cycles in damaged files.
+-- Which directories can contain which others. This also prevents cycles in damaged files.
 local CHILD_DIRECTORY_NAMES = { Image = { [34665] = "Exif", [34853] = "GPS" }, Exif = { [40965] = "Interoperability" } } --: is(CHILD_DIRECTORY_NAMES, Map(String, Map(Number, String)))
--- Outdated: the subject's position. Handled as separate blocks: XMP, IPTC and Photoshop data. Offsets of image data: strips, tiles, JPEG. Pointers to other lists are written again.
+-- Outdated after cropping: the position of the subject. Handled as separate blocks: XMP, IPTC and Photoshop data. Offsets of image data:
+-- strips, tiles, JPEG. Pointers to other directories are written again.
 local REMOVED_TAGS = { [37396] = true, [41492] = true, [700] = true, [33723] = true, [34377] = true, [34675] = true, [273] = true, [279] = true, [324] = true, [325] = true, [513] = true, [514] = true, [34665] = true, [34853] = true, [40965] = true } --: is(REMOVED_TAGS, Set(Number))
 local PICTURE_TAGS = { [330] = "other images", [37724] = "Photoshop layers", [37500] = "maker note", [50740] = "maker note" } --: is(PICTURE_TAGS, Map(Number, String))
--- Bytes. Larger values are only kept if they're text.
+-- Larger values are only kept if they are text.
 local MAX_UNCHECKED_BYTES = 1000
 
 local function is_harmless(tiff, directory_name, tag)
@@ -30,7 +28,8 @@ local function is_harmless(tiff, directory_name, tag)
 	return text and not text:find("[%z\1-\8\14-\31]") and not byte_functions.has_encoded_data(text) or false
 end
 
--- Writes a list, followed by the lists it points to; "" if it's empty. at: its offset in the new EXIF.
+-- Returns the bytes of a directory followed by those of its child directories, or "" if nothing of it is kept.
+-- directory_offset: Its offset in the new EXIF.
 local function copy_directory(tiff, directory_name, directory_offset, is_tiff_file, report_removed)
 	--: is(tiff, tiff_structure.Tiff); is(directory_name, String); is(directory_offset, Number); is(is_tiff_file, Boolean); is(report_removed, ReportRemovedContent)
 	--: returns(String)
@@ -58,7 +57,7 @@ local function copy_directory(tiff, directory_name, directory_offset, is_tiff_fi
 			directory_parts[#directory_parts + 1] = number_and_type:sub(1, 2) .. byte_functions.bytes_from_unsigned_integer(4, 2, tiff.is_little_endian) .. byte_functions.bytes_from_unsigned_integer(1, 4, tiff.is_little_endian) .. byte_functions.bytes_from_unsigned_integer(next_offset, 4, tiff.is_little_endian)
 			value_parts[#value_parts + 1], next_offset = child_bytes, next_offset + #child_bytes
 		else
-			-- Drop anything hidden after the terminating zero.
+			-- Drop anything that is hidden after the terminating zero.
 			if tag.field_type == 2 then value_bytes = tiff_structure.read_text(tiff, tag) .. "\0" end
 			directory_parts[#directory_parts + 1] = number_and_type .. byte_functions.bytes_from_unsigned_integer(tag.field_type == 2 and #value_bytes or tag.value_count, 4, tiff.is_little_endian)
 			if #value_bytes <= 4 then directory_parts[#directory_parts + 1] = value_bytes .. ("\0"):rep(4 - #value_bytes)
@@ -72,6 +71,13 @@ local function copy_directory(tiff, directory_name, directory_offset, is_tiff_fi
 	return table.concat(directory_parts) .. "\0\0\0\0" .. table.concat(value_parts)
 end
 
+-- crop_exif(s, is_tiff_file, w, h, orientation, report_removed): Returns the EXIF for a cropped image, or nil if it would be empty. Raises
+-- an error if `s` can't be parsed.
+-- The result is written from scratch with only the directories Image, Exif, GPS and Interoperability. Data that no tag points to is lost,
+-- such as a preview that only the maker note refers to.
+--   is_tiff_file: `s` is a whole TIFF file.
+--   w, h: Size of the cropped image as it's stored.
+--   orientation: EXIF orientation of the cropped image. 1 if the orientation is already applied to its pixels.
 function M.crop_exif(s, is_tiff_file, w, h, orientation, report_removed)
 	--: is(s, String); is(is_tiff_file, Boolean); is(w, Number); is(h, Number); is(orientation, Number); is(report_removed, ReportRemovedContent)
 	--: returns(Optional(String))

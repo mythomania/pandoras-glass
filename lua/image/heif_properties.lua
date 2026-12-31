@@ -1,28 +1,28 @@
--- What a HEIC or AVIF file says of a picture beside its bytes, and FFmpeg 9.1 leaves out: it forgets the colors and the cut of
--- a picture made of tiles (mov_read_colr and mov_read_clap in libavformat/mov.c only know tracks), prefers the colors in the
--- bytes, and doesn't keep the order of turning and mirroring.
+-- Reads properties of the images in HEIC and AVIF files that FFmpeg 9.1 doesn't report. For images that consist of tiles, it ignores the
+-- colors and the crop (mov_read_colr and mov_read_clap in libavformat/mov.c only support tracks). It also prefers the colors in the image
+-- data, and doesn't keep the order of rotation and mirroring.
 --
---   heif(read) -> properties_of, or nil if the file has no such pictures, or is a film, too. read(offset, count) -> String,
---     which may be shorter
---   properties_of(id) -> what is said of the item with this number, or nil if nothing is
---
--- By ISO/IEC 14496-12 (boxes, `colr`, `clap`) and 23008-12 (`ipco`, `ipma`, `irot`, `imir`).
+-- Implements ISO/IEC 14496-12 (boxes, `colr`, `clap`) and 23008-12 (`ipco`, `ipma`, `irot`, `imir`).
 
--- The most bytes of the box with everything about the pictures.
+local M = {}
+
+-- The limit for the box with the metadata of all images.
 local MAX_META_BYTES = 2 ^ 24
 
--- left, top, right, bottom: how much of it isn't shown, as it's stored. way: how it's turned, as EXIF counts it: from 1 to 8.
--- colors: the primaries, the curve and the matrix by the numbers of ITU-T H.273. is_full: black is 0, and not 16 of 255
+-- primaries, transfer_characteristics, matrix: The codes of ITU-T H.273. is_full_range: Black is 0 instead of 16 of 255.
 --: HeifColors = { primaries = Number, transfer_characteristics = Number, matrix = Number, is_full_range = Boolean }
+-- left, top, right, bottom: How many pixels are cropped on each side of the stored image. exif_orientation: 1 to 8.
 --: HeifImageProperties = { left = Number, top = Number, right = Number, bottom = Number, exif_orientation = Number, heif_colors = Optional(HeifColors) }
+-- content_position, end_position: The first and the last byte of the content, as string positions.
 --: HeifPropertyBox = { box_type = String, content_position = Number, end_position = Number }
---   from, to: its content, as places in the String: the first and the last byte
+-- find_item_properties(item_id): Returns the properties of the image with this item ID, or nil if the file has none for it.
+--: FindHeifItemProperties = Function({ Number }, { Optional(HeifImageProperties) })
 
--- Which edges of the stored picture are left and at the top.
+-- The EXIF orientations by which edges of the stored image are displayed on the left and at the top.
 local ORIENTATIONS_BY_EDGES = { ["left top"] = 1, ["right top"] = 2, ["right bottom"] = 3, ["left bottom"] = 4, ["top left"] = 5, ["bottom left"] = 6,
 	["bottom right"] = 7, ["top right"] = 8 }
 
--- A whole number of `size` bytes, or 0 where the file ends before.
+-- Returns 0 if the file ends before.
 local function read_unsigned_integer(s, position, byte_count)
 	--: is(s, String)
 	--: is(position, Number)
@@ -69,11 +69,14 @@ local function find_box(boxes, box_type)
 	return nil
 end
 
-return function(read)
+-- create_property_finder(read): Returns nil if the file has no such images, or also has video tracks.
+-- read(offset, byte_count): Returns this part of the file. Can return fewer bytes at the end of the file.
+function M.create_property_finder(read)
 	--: is(read, Function({ Number, Number }, { String }))
+	--: returns(Optional(FindHeifItemProperties))
 	local offset, meta_content = 0, nil
 	--: is(meta_content, Optional(String))
-	-- The boxes of the whole file. There are few, but a broken file can have any number.
+	-- Limit the number of boxes, because a damaged file can have any number.
 	for _ = 1, 1000 do
 		local header = read(offset, 16)
 		if #header < 8 then break end
@@ -90,7 +93,7 @@ return function(read)
 	if not meta_content then return nil end
 	local meta_bytes = meta_content
 	--: is(meta_bytes, String)
-	-- After its version and flags.
+	-- Skip the version and the flags.
 	local item_properties_box = find_box(list_boxes(meta_bytes, 5, #meta_bytes), "iprp")
 	if not item_properties_box then return nil end
 	local item_property_boxes = list_boxes(meta_bytes, item_properties_box.content_position, item_properties_box.end_position)
@@ -98,7 +101,7 @@ return function(read)
 	if not property_container_box then return nil end
 	local property_boxes = list_boxes(meta_bytes, property_container_box.content_position, property_container_box.end_position)
 
-	-- Which properties an item has, in the order in which they are meant.
+	-- Lists the properties of an item in the order in which they apply.
 	local function list_item_properties(item_id)
 		--: is(item_id, Number)
 		--: returns(List(HeifPropertyBox))
@@ -113,7 +116,7 @@ return function(read)
 					local associated_item_id, association_count = read_unsigned_integer(meta_bytes, position, item_id_size), read_unsigned_integer(meta_bytes, position + item_id_size, 1)
 					position = position + item_id_size + 1
 					for i = 0, associated_item_id == item_id and association_count - 1 or -1 do
-						-- The first bit says whether whoever doesn't know the property has to leave the picture alone.
+						-- The first bit says whether readers that don't support the property must not show the image.
 						local property_box = property_boxes[read_unsigned_integer(meta_bytes, position + i * association_size, association_size) % 2 ^ (association_size * 8 - 1)]
 						if property_box then boxes[#boxes + 1] = property_box end
 					end
@@ -131,7 +134,7 @@ return function(read)
 		local image_properties = { left = 0, top = 0, right = 0, bottom = 0, exif_orientation = 1, heif_colors = nil }
 		--: is(image_properties, HeifImageProperties)
 		local w, h = 0, 0
-		-- Which edge of the stored picture is now on each side.
+		-- Which edge of the stored image is on each side so far.
 		local left, top, right, bottom = "left", "top", "right", "bottom"
 		local cropped_pixels = { left = 0, top = 0, right = 0, bottom = 0 }
 		--: is(cropped_pixels, Map(String, Number))
@@ -140,7 +143,7 @@ return function(read)
 			if box.box_type == "ispe" and w == 0 then
 				w, h = read_unsigned_integer(meta_bytes, content_position + 4, 4), read_unsigned_integer(meta_bytes, content_position + 8, 4)
 			elseif box.box_type == "irot" then
-				-- By a quarter against the clock, up to three times.
+				-- Up to three quarter turns counterclockwise.
 				for _ = 1, read_unsigned_integer(meta_bytes, content_position, 1) % 4 do
 					left, top, right, bottom, w, h = top, right, bottom, left, h, w
 				end
@@ -150,10 +153,10 @@ return function(read)
 				local width, wide_by, height, high_by = read_signed_integer(meta_bytes, content_position), read_signed_integer(meta_bytes, content_position + 4), read_signed_integer(meta_bytes, content_position + 8), read_signed_integer(meta_bytes, content_position + 12)
 				local x, x_by, y, y_by = read_signed_integer(meta_bytes, content_position + 16), read_signed_integer(meta_bytes, content_position + 20), read_signed_integer(meta_bytes, content_position + 24), read_signed_integer(meta_bytes, content_position + 28)
 				if width > 0 and wide_by > 0 and height > 0 and high_by > 0 and x_by > 0 and y_by > 0 then
-					-- x and y: how far the middle of what is shown is from the middle of the picture.
+					-- x, y: The distance between the center of the visible part and the center of the image.
 					local a, b = (w - width / wide_by) / 2 + x / x_by, (h - height / high_by) / 2 + y / y_by
 					local c, d = w - width / wide_by - a, h - height / high_by - b
-					-- More than there is isn't cut, as FFmpeg does it, too.
+					-- Limit the crop to the image, as FFmpeg does.
 					if a >= 0 and b >= 0 and c >= 0 and d >= 0 then
 						a, b, c, d = math.floor(a), math.floor(b), math.floor(c), math.floor(d)
 						cropped_pixels[left], cropped_pixels[top] = (cropped_pixels[left] or 0) + a, (cropped_pixels[top] or 0) + b
@@ -171,3 +174,5 @@ return function(read)
 		return image_properties
 	end
 end
+
+return M

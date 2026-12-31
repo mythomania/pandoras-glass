@@ -1,29 +1,31 @@
--- Encodes pixels as a JPEG again, as closely as possible to how their file was: with its quantization tables, the resolution of its colors and its color space.
---
---   jpeg_again(memory) -> { like, group }; memory: bind.memory
---   like(jpeg, wanted) -> Form: what the new file is like. jpeg: jpeg_crop.describe's of the old one; nil: nothing is known about it
---     Wanted: is_gray: whether the pixels only have brightness. has_new_colors: whether there are some that the old file couldn't have, such as those of a drawing on a gray picture
---       quality: 1 to 100 for the usual tables instead of those of the file; nil: those of the file
---   Form: step_x, step_y: how large the blocks are that belong together (pixels). size: how many numbers they have. keeps_adobe: whether the old file's marker for its color space still holds
---   group(form, pixel, left, top, width, height, out, to): the blocks whose first pixel is left, top: their numbers go to out[to] and on, by component, as in the file
---     pixel(x, y) -> red, green, blue: from 0 to form.most. width, height: of the image; what lies beyond its edge is made like the edge
-local create_block_transform = require("image.jpeg_blocks")
+-- Encodes pixels as a JPEG that is as close as possible to an existing one: with its quantization tables, chroma subsampling and color
+-- space.
+local jpeg_block_transform = require("image.jpeg_block_transform")
 local jpeg_crop = require("image.jpeg_crop")
 local memories = require("bind.memory")
-local create_jpeg_writer = require("image.jpeg_writing")
+local jpeg_writer = require("image.jpeg_writer")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
+local M = {}
+
 local DQT, APP0, APP14 = 0xDB, 0xE0, 0xEE
--- For a file whose tables can't be read.
+-- Used if the quantization tables of the file can't be read.
 local DEFAULT_QUALITY = 90
 
+-- is_gray: The pixels only have brightness.
+-- has_added_colors: Some pixels can have colors that the old file can't represent, such as a colored drawing on a grayscale image.
+-- quality: 1 to 100 to use the default tables at this quality, or nil to use those of the file.
 --: JpegFormRequest = { is_gray = Boolean, has_added_colors = Boolean, quality = Optional(Number) }
+-- get_pixel_channels(x, y): Returns red, green and blue from 0 to max_channel_value of the JpegForm.
 --: GetPixelChannels = Function({ Number, Number }, { Number, Number, Number })
--- by: for each component, what its blocks are divided by
---: JpegForm = { mcu_width = Number, mcu_height = Number, values_per_mcu = Number, bits_per_channel = Number, max_channel_value = Number, is_stored_as_rgb = Boolean, can_keep_adobe_segment = Boolean, components = List(create_jpeg_writer.JpegComponent), quantization_segments = List(String), quantization_divisors = List(memories.Doubles) }
+-- The encoding parameters of a new file.
+-- mcu_width, mcu_height: Size of an MCU (minimum coded unit) in pixels. values_per_mcu: The number of coefficients in it.
+-- can_keep_adobe_segment: The segment of the old file that declares its color space is also correct for the new file.
+-- quantization_divisors: For each component, what the coefficients are divided by.
+--: JpegForm = { mcu_width = Number, mcu_height = Number, values_per_mcu = Number, bits_per_channel = Number, max_channel_value = Number, is_stored_as_rgb = Boolean, can_keep_adobe_segment = Boolean, components = List(jpeg_writer.JpegComponent), quantization_segments = List(String), quantization_divisors = List(memories.Doubles) }
 
--- By number: 64 numbers in the order of the file.
+-- Returns the tables by ID. Each has 64 numbers in zigzag order.
 local function read_quantization_tables(jpeg)
 	--: is(jpeg, jpeg_crop.ParsedJpeg)
 	--: returns(Map(Number, List(Number)))
@@ -43,7 +45,7 @@ local function read_quantization_tables(jpeg)
 	return tables
 end
 
--- As libjpeg decides it: whether three components are red, green and blue.
+-- Returns whether the three components are red, green and blue, by the same rules as libjpeg.
 local function has_rgb_components(jpeg)
 	--: is(jpeg, jpeg_crop.ParsedJpeg)
 	--: returns(Boolean)
@@ -57,14 +59,21 @@ local function has_rgb_components(jpeg)
 	return r ~= nil and g ~= nil and b ~= nil and r.component_id == 82 and g.component_id == 71 and b.component_id == 66
 end
 
-return function(memory)
+-- create_jpeg_form(jpeg, form_request): Returns the parameters for a new file that is like `jpeg`. jpeg: nil if nothing is known about the old file.
+-- write_mcu(form, get_pixel_channels, left, top, width, height, destination, destination_offset): Transforms the MCU whose first pixel is left, top, and
+-- writes its coefficients to destination[destination_offset] and the following numbers, first by component. width, height: The size of the image. An MCU that
+-- extends beyond it is filled with the pixels at the edge.
+--: JpegReencoder = { create_jpeg_form = Function({ Optional(jpeg_crop.ParsedJpeg), JpegFormRequest }, { JpegForm }), write_mcu = Function({ JpegForm, GetPixelChannels, Number, Number, Number, Number, memories.Int16s, Number }, {}) }
+
+function M.create_jpeg_reencoder(memory)
 	--: is(memory, memories.Memory)
-	local block_transform, jpeg_writer = create_block_transform(memory), create_jpeg_writer(memory)
+	--: returns(JpegReencoder)
+	local block_transform, writer = jpeg_block_transform.create_block_transform(memory), jpeg_writer.create_jpeg_writer(memory)
 
 	local function create_jpeg_form(jpeg, form_request)
 		--: is(jpeg, Optional(jpeg_crop.ParsedJpeg)); is(form_request, JpegFormRequest)
 		--: returns(JpegForm)
-		local luma_table_id, chroma_table_id, components, tables, quality = 0, 1, {}, {}, form_request.quality --: is(components, List(create_jpeg_writer.JpegComponent)); is(tables, Map(Number, List(Number)))
+		local luma_table_id, chroma_table_id, components, tables, quality = 0, 1, {}, {}, form_request.quality --: is(components, List(jpeg_writer.JpegComponent)); is(tables, Map(Number, List(Number)))
 		local keeps_components, bits, is_rgb = false, 8, false
 		if jpeg then
 			local count, first, second = #jpeg.components, jpeg.components[1], jpeg.components[2]
@@ -87,9 +96,9 @@ return function(memory)
 		end
 		local is_known = true
 		for _, component in ipairs(components) do is_known = is_known and tables[component.quantization_table_id] ~= nil end
-		-- The usual tables are only meant for 8 bits.
+		-- The default tables are only defined for 8 bits.
 		if not is_known or quality and bits == 8 then
-			local default_luma_table, default_chroma_table, components_with_default_tables = {}, {}, {} --: is(components_with_default_tables, List(create_jpeg_writer.JpegComponent))
+			local default_luma_table, default_chroma_table, components_with_default_tables = {}, {}, {} --: is(components_with_default_tables, List(jpeg_writer.JpegComponent))
 			default_luma_table, default_chroma_table = block_transform.create_quantization_tables(quality or DEFAULT_QUALITY)
 			tables = { [0] = default_luma_table, [1] = default_chroma_table }
 			for i, component in ipairs(components) do components_with_default_tables[i] = { component_id = component.component_id, horizontal_factor = component.horizontal_factor, vertical_factor = component.vertical_factor, quantization_table_id = (i == 1 or is_rgb) and 0 or 1 } end
@@ -105,13 +114,13 @@ return function(memory)
 				local has_16_bit_values = false
 				for _, n in ipairs(table_values) do has_16_bit_values = has_16_bit_values or n > 255 end
 				for k, n in ipairs(table_values) do value_bytes[k] = has_16_bit_values and string.char(floor(n / 256), n % 256) or string.char(n) end
-				quantizers[#quantizers + 1] = jpeg_writer.segment(DQT, string.char((has_16_bit_values and 16 or 0) + component.quantization_table_id) .. table.concat(value_bytes))
+				quantizers[#quantizers + 1] = writer.create_segment(DQT, string.char((has_16_bit_values and 16 or 0) + component.quantization_table_id) .. table.concat(value_bytes))
 			end
 		end
 		return { mcu_width = step_x * 8, mcu_height = step_y * 8, values_per_mcu = values_per_mcu, bits_per_channel = bits, max_channel_value = 2 ^ bits - 1, is_stored_as_rgb = is_rgb, can_keep_adobe_segment = keeps_components, components = components, quantization_segments = quantizers, quantization_divisors = divisors }
 	end
 
-	-- At most 4 blocks in each direction belong together (B.2.2).
+	-- An MCU has at most 4 blocks in each direction (B.2.2).
 	local MAX_MCU_SIDE_PX = 32
 	local channel_samples = { memory.Floats(MAX_MCU_SIDE_PX * MAX_MCU_SIDE_PX), memory.Floats(MAX_MCU_SIDE_PX * MAX_MCU_SIDE_PX), memory.Floats(MAX_MCU_SIDE_PX * MAX_MCU_SIDE_PX) } --: is(channel_samples, List(memories.Floats))
 	local downsampled = memory.Floats(MAX_MCU_SIDE_PX * MAX_MCU_SIDE_PX)
@@ -175,5 +184,7 @@ return function(memory)
 		end
 	end
 
-	return { like = create_jpeg_form, group = write_mcu }
+	return { create_jpeg_form = create_jpeg_form, write_mcu = write_mcu }
 end
+
+return M

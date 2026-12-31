@@ -1,7 +1,7 @@
--- How wide and high a picture gets (image.resizing), and the pixels that it then has (image.resized, through image.crop_file).
-local crop_files = require("image.crop_file")
+-- How wide and high a picture gets (image.resizing), and the pixels that it then has (image.resized_image, through image.image_cropper).
+local crop_files = require("image.image_cropper")
 local flattened_reading = require("image.flattened_reading")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local png_chunk = require("draw.png_chunk")
 local png_files = require("draw.png_file")
 local readings = require("image.metadata.image_metadata")
@@ -95,9 +95,9 @@ end
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
-local its = pictures({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = (support.locked(sockets, fail)) })
+local its = pictures.create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = (support.locked(sockets, fail)) })
 local chunk = png_chunk(memory)
-local reading = readings.create_metadata_reader({ memory = memory, open = its.open, create_png_chunk = chunk, flattened_image_reader = flattened_reading.create_flattened_image_reader({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
+local reading = readings.create_metadata_reader({ memory = memory, open = its.open_image, create_png_chunk = chunk, flattened_image_reader = flattened_reading.create_flattened_image_reader({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
 local image_cropper = crop_files.create_image_cropper({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, get_jpeg_quality = function() return 97 end, image_encoder = nil })
 local function wait(ask)
 	local value, why, is_done
@@ -114,12 +114,12 @@ local function wait(ask)
 end
 local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
 local function resized(bytes, dimensions, format, more)
-	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
+	local picture = assert(wait(function(done) its.open_image({ bytes = bytes }, done) end))
 	local wanted = { source_image = picture, source_bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
 	for key, value in pairs(more or {}) do wanted[key] = value end
 	local new = assert(wait(function(done) image_cropper.crop_image(wanted, done) end))
 	picture:close()
-	local again = assert(wait(function(done) its.open({ bytes = new.bytes }, done) end))
+	local again = assert(wait(function(done) its.open_image({ bytes = new.bytes }, done) end))
 	local image = assert(wait(function(done) again:read({ should_keep_stored_colors = true }, done) end))
 	return image, new, again
 end
@@ -201,7 +201,7 @@ function T.a_crop_says_its_format_and_refuses_unknown_ones()
 	eq(new.format, "jpeg")
 	_, new = resized(four, nil, "png")
 	eq(new.format, "png")
-	local picture = assert(wait(function(done) its.open({ bytes = four }, done) end))
+	local picture = assert(wait(function(done) its.open_image({ bytes = four }, done) end))
 	local made, why = wait(function(done) image_cropper.crop_image({ source_image = picture, source_bytes = four, crop_rectangle = { x = 0, y = 0, width = 48, height = 32 }, output_format = "tga", should_remove_hidden_data = false }, done) end)
 	eq(made, nil)
 	eq(why, "this format can't be written here")
@@ -221,7 +221,7 @@ function T.an_animation_goes_to_the_encoder_frame_by_frame()
 	end }
 	local own = crop_files.create_image_cropper({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, get_jpeg_quality = function() return nil end, image_encoder = image_encoder })
 	local bytes = test_file("anim.gif")
-	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
+	local picture = assert(wait(function(done) its.open_image({ bytes = bytes }, done) end))
 	local new = assert(wait(function(done) own.crop_image({ source_image = picture, source_bytes = bytes, crop_rectangle = { x = 2, y = 0, width = 10, height = 10 }, output_format = "webp", should_remove_hidden_data = false }, done) end))
 	picture:close()
 	eq(new.bytes, "the file")

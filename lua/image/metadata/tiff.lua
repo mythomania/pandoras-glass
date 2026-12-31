@@ -1,36 +1,34 @@
--- The structure of TIFF (6.0), which EXIF uses as well: lists of tags (IFDs) that point to their values by offset. What the tags mean is in exif_tags.
---
---   open(bytes, is_file) -> Tiff. is_file: this is a TIFF file, in which every list of the main chain is an image. In EXIF, the second one is the thumbnail
---     Raises an error if this isn't TIFF. Errors further inside are listed in `problems`, and what could be read until then is there
---   find(tiff, list, number) -> the Tag of that number in the first list with that name, or nil
---   numbers(tiff, tag) -> its values. A fraction with a denominator of 0 is 0
---   fractions(tiff, tag) -> numerators and denominators in turn, for the kinds that have them
---   text(tiff, tag) -> its bytes, up to the first zero byte if it's of the kind "text"
---   without(tiff, drops, is_blank) -> patches (metadata.bytes) that remove the tags for which drops(list, tag) is true, and overwrite their values with zeros. Tags of lists that are
---     dropped as a whole count, too. All other offsets stay valid. Raises an error if a value is shared with something that is kept
---   orientation(way) -> EXIF with nothing but this orientation
+-- Reads and changes the structure of TIFF (6.0), which EXIF also uses: directories of tags (IFDs) that point to their values by offset. The
+-- meaning of the tags is in image.metadata.exif_tags.
 local byte_functions = require("image.metadata.bytes")
 
 local M = {}
 
 local read_unsigned_integer, read_byte_range, bytes_from_unsigned_integer = byte_functions.read_unsigned_integer, byte_functions.read_byte_range, byte_functions.bytes_from_unsigned_integer
 
+-- value_position, entry_position: Positions of the value and of the 12 bytes of the tag's entry in the directory.
 --: TiffTag = { tag_number = Number, field_type = Number, value_count = Number, byte_count = Number, value_position = Number, entry_position = Number }
--- name: "Image", "Exif", "GPS", "Interoperability", "Thumbnail", or "Page 2" and so on. at: of its number of tags. from: the tag that points to it, or nil if it's in the main chain
+-- name: "Image", "Exif", "GPS", "Interoperability", "Other image", "Thumbnail", or "Page 2" and so on.
+-- directory_position: Position of the number of tags.
+-- pointing_tag: The tag that points to this directory. nil if the directory is in the main chain.
 --: TiffDirectory = { name = String, directory_position = Number, entries_end_position = Number, tags = List(TiffTag), pointing_tag = Optional(TiffTag) }
+-- structure_errors: Descriptions of the parts that can't be read.
 --: Tiff = { bytes = String, is_little_endian = Boolean, directories = List(TiffDirectory), structure_errors = List(String) }
 
 M.ORIENTATION_TAG = 274
 
--- Bytes for each value, by kind: 1 to 12 in TIFF, and 13 for the offset of a list.
+-- Bytes per value, by field type: 1 to 12 are from TIFF 6.0, 13 is the offset of a directory.
 local FIELD_TYPE_SIZES = { 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4 }
 local ASCII, RATIONAL, SRATIONAL = 2, 5, 10
 local SIGNED_VALUE_SIZES = { [6] = 1, [8] = 2, [9] = 4, [10] = 4 } --: is(SIGNED_VALUE_SIZES, Map(Number, Number))
 local MAX_DIRECTORIES, MAX_TAGS, MAX_VALUES = 64, 1000, 65536
 local CHILD_DIRECTORY_NAMES = { [34665] = "Exif", [34853] = "GPS", [40965] = "Interoperability", [330] = "Other image" } --: is(CHILD_DIRECTORY_NAMES, Map(Number, String))
--- Where the data of an image or thumbnail is, and how long it is: strips, tiles and JPEG.
+-- The tags for the offsets and the lengths of image data: strips, tiles and JPEG.
 local IMAGE_DATA_TAGS = { { 273, 279 }, { 324, 325 }, { 513, 514 } }
 
+-- parse_tiff(s, is_tiff_file): Parses a TIFF file or EXIF data. Raises an error if the header isn't TIFF. Lists errors further inside in
+-- structure_errors, and keeps what could be read.
+-- is_tiff_file: `s` is a TIFF file, in which each directory of the main chain is an image. In EXIF, the second one is the thumbnail.
 function M.parse_tiff(s, is_tiff_file)
 	--: is(s, String); is(is_tiff_file, Boolean)
 	--: returns(Tiff)
@@ -42,7 +40,7 @@ function M.parse_tiff(s, is_tiff_file)
 	local function read_directory(directory_position, name, pointing_tag)
 		--: is(directory_position, Number); is(name, String); is(pointing_tag, Optional(TiffTag))
 		--: returns(Number)
-		-- Damaged and malicious files can have circles.
+		-- Damaged and malicious files can have cycles.
 		if visited_positions[directory_position] or #tiff.directories >= MAX_DIRECTORIES then return 0 end
 		visited_positions[directory_position] = true
 		local tag_count = read_unsigned_integer(s, directory_position, 2, is_little_endian)
@@ -84,6 +82,7 @@ function M.parse_tiff(s, is_tiff_file)
 	return tiff
 end
 
+-- find_tag(tiff, directory_name, tag_number): Returns the tag from the first directory with this name, or nil.
 function M.find_tag(tiff, directory_name, tag_number)
 	--: is(tiff, Tiff); is(directory_name, String); is(tag_number, Number)
 	--: returns(Optional(TiffTag))
@@ -96,7 +95,8 @@ function M.find_tag(tiff, directory_name, tag_number)
 	return nil
 end
 
-function M.read_integers(tiff, tag)
+-- read_integers(tiff, tag): Returns the values as integers. Fractions become numerators and denominators in turn.
+local function read_integers(tiff, tag)
 	--: is(tiff, Tiff); is(tag, TiffTag)
 	--: returns(List(Number))
 	local integers, integer_size, signed_size = {}, tag.field_type == RATIONAL and 4 or tag.field_type == SRATIONAL and 4 or FIELD_TYPE_SIZES[tag.field_type] or 1, SIGNED_VALUE_SIZES[tag.field_type]
@@ -120,11 +120,12 @@ local function float_from_bits(bits, exponent_bits, fraction_bits)
 	return sign * (1 + fraction / 2 ^ fraction_bits) * 2 ^ (exponent - bias)
 end
 
+-- read_numbers(tiff, tag): Returns the values as numbers. A fraction with the denominator 0 becomes 0.
 function M.read_numbers(tiff, tag)
 	--: is(tiff, Tiff); is(tag, TiffTag)
 	--: returns(List(Number))
 	local values = {} --: is(values, List(Number))
-	-- A double has more digits than one number can hold as an integer, so it's read in halves.
+	-- As an integer, 64 bits don't fit into a Number, so a double is read in halves.
 	if tag.field_type == 12 then
 		for i = 0, math.min(tag.value_count, MAX_VALUES) - 1 do
 			local high_position, low_position = tag.value_position + i * 8 + (tiff.is_little_endian and 4 or 0), tag.value_position + i * 8 + (tiff.is_little_endian and 0 or 4)
@@ -134,7 +135,7 @@ function M.read_numbers(tiff, tag)
 		end
 		return values
 	end
-	values = M.read_integers(tiff, tag)
+	values = read_integers(tiff, tag)
 	if tag.field_type == 11 then
 		for i, bits in ipairs(values) do values[i] = float_from_bits(bits, 8, 23) end
 	elseif tag.field_type == RATIONAL or tag.field_type == SRATIONAL then
@@ -148,6 +149,7 @@ function M.read_numbers(tiff, tag)
 	return values
 end
 
+-- read_text(tiff, tag): Returns the bytes of the value. For the field type ASCII, only up to the first zero byte.
 function M.read_text(tiff, tag)
 	--: is(tiff, Tiff); is(tag, TiffTag)
 	--: returns(String)
@@ -157,6 +159,9 @@ end
 
 --: ByteRange = { start_position = Number, end_position = Number }
 
+-- create_removal_patches(tiff, should_remove): Returns patches that remove the tags for which should_remove(directory, tag) returns true,
+-- and overwrite their values with zeros. This includes all tags of directories that only a removed tag points to. All other offsets stay
+-- valid. Raises an error if a removed value overlaps with something that is kept.
 function M.create_removal_patches(tiff, should_remove)
 	--: is(tiff, Tiff); is(should_remove, Function({ TiffDirectory, TiffTag }, { Boolean }))
 	--: returns(List(byte_functions.BytePatch))
@@ -168,7 +173,7 @@ function M.create_removal_patches(tiff, should_remove)
 		--: returns()
 		if byte_count > 0 and start_position >= 1 and start_position + byte_count - 1 <= #s then ranges[#ranges + 1] = { start_position = start_position, end_position = start_position + byte_count - 1 } end
 	end
-	-- What follows each list in the main chain, once lists without any tag left are taken out of it.
+	-- The offset of the next directory in the main chain, after empty directories are taken out of it.
 	local empty_directories, next_offsets, last_kept_directory = {}, {}, nil --: is(empty_directories, Set(TiffDirectory)); is(next_offsets, Map(TiffDirectory, String)); is(last_kept_directory, Optional(TiffDirectory))
 	for i, directory in ipairs(tiff.directories) do
 		if directory.pointing_tag then continue end
@@ -194,7 +199,7 @@ function M.create_removal_patches(tiff, should_remove)
 			local offsets_tag, lengths_tag = nil, nil --: is(offsets_tag, Optional(TiffTag)); is(lengths_tag, Optional(TiffTag))
 			for _, tag in ipairs(directory.tags) do if tag.tag_number == pair[1] then offsets_tag = tag elseif tag.tag_number == pair[2] then lengths_tag = tag end end
 			if offsets_tag and lengths_tag then
-				local offsets, lengths = M.read_integers(tiff, offsets_tag), M.read_integers(tiff, lengths_tag)
+				local offsets, lengths = read_integers(tiff, offsets_tag), read_integers(tiff, lengths_tag)
 				for i, offset in ipairs(offsets) do add_range(removed_tags[offsets_tag] and removed_ranges or kept_ranges, offset + 1, lengths[i] or 0) end
 			end
 		end
@@ -229,6 +234,7 @@ function M.create_removal_patches(tiff, should_remove)
 	return patches
 end
 
+-- create_orientation_exif(orientation): Returns EXIF data that contains only this orientation.
 function M.create_orientation_exif(orientation)
 	--: is(orientation, Number)
 	--: returns(String)

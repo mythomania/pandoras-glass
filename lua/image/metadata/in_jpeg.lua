@@ -1,7 +1,4 @@
--- Metadata in JPEG (ITU-T T.81): segments before the image data, and data after its end.
---
---   read(bytes, found), without(bytes, way): as a Container (metadata.containers)
---   segments(bytes) -> all of them up to the end of the image. Raises an error if it's cut off. is_frame(marker): whether this one begins a frame, which has the size (SOF)
+-- Reads and removes the metadata of JPEG files (ITU-T T.81): segments before the image data, and data after its end.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local tiff_structure = require("image.metadata.tiff")
@@ -11,13 +8,13 @@ local M = {}
 local read_unsigned_integer = byte_functions.read_unsigned_integer
 local SOS, EOI, COM, APP0, APP15 = 0xDA, 0xD9, 0xFE, 0xE0, 0xEF
 local EXIF, XMP, EXTENDED_XMP, ICC, PHOTOSHOP = "Exif\0", "http://ns.adobe.com/xap/1.0/\0", "http://ns.adobe.com/xmp/extension/\0", "ICC_PROFILE\0", "Photoshop 3.0\0"
--- Of extended XMP, which can have whole images in it.
+-- Extended XMP can contain whole images.
 local MAX_EXTENDED_XMP_BYTES = 16 * 2 ^ 20
 
--- at: of the marker. to: the last byte, for SOS with the image data after it.
+-- marker_position: Position of the marker. end_position: Last byte of the segment. For SOS, this includes the image data after it.
 --: JpegSegment = { marker = Number, marker_position = Number, data_position = Number, end_position = Number }
 
--- Up to and with EOI; then where the rest of the file begins.
+-- Returns the segments up to and including EOI, and the position after them. Without on_error, raises an error if the file is truncated.
 local function read_segments(s, on_error)
 	--: is(s, String); is(on_error, Optional(Function({ String }, {})))
 	--: returns(List(JpegSegment), Number)
@@ -30,7 +27,7 @@ local function read_segments(s, on_error)
 		return segments, #s + 1
 	end
 	while true do
-		-- Any number of 0xFF can be before a marker.
+		-- Any number of 0xFF bytes can precede a marker.
 		position = s:match("^\255*()\255[^\255]", position) or position
 		if position + 1 > #s then return fail("the file is truncated") end
 		if s:byte(position) ~= 0xFF then return fail("a JPEG marker is missing") end
@@ -55,12 +52,14 @@ local function read_segments(s, on_error)
 	end
 end
 
+-- list_segments(s): Returns all segments up to the end of the image. Raises an error if the file is truncated.
 function M.list_segments(s)
 	--: is(s, String)
 	--: returns(List(JpegSegment))
 	return (read_segments(s, nil))
 end
 
+-- is_frame_marker(marker): Returns whether this marker starts a frame (SOF), whose header has the size of the image.
 function M.is_frame_marker(marker)
 	--: is(marker, Number)
 	--: returns(Boolean)
@@ -98,7 +97,7 @@ function M.read_metadata(s, found_metadata)
 			elseif marker == 0xE1 and data:sub(1, #EXIF) == EXIF then metadata_blocks.add_block(found_metadata, "exif", "EXIF", data:sub(#EXIF + 2))
 			elseif marker == 0xE1 and data:sub(1, #XMP) == XMP then metadata_blocks.add_block(found_metadata, "xmp", "XMP", data:sub(#XMP + 1))
 			elseif marker == 0xE1 and data:sub(1, #EXTENDED_XMP) == EXTENDED_XMP then
-				-- The hash that all parts of one have in common, its whole size, and where this part goes.
+				-- The ID that all parts of one packet have in common, the size of the packet, and the offset of this part in it.
 				local id, size, offset = data:sub(#EXTENDED_XMP + 1, #EXTENDED_XMP + 32), read_unsigned_integer(data, #EXTENDED_XMP + 33, 4, false), read_unsigned_integer(data, #EXTENDED_XMP + 37, 4, false)
 				local parts = extended_xmp_parts[id] or {} --: is(parts, List(byte_functions.BytePatch))
 				parts[#parts + 1] = { start_position = offset + 1, replacement_bytes = data:sub(#EXTENDED_XMP + 41) }

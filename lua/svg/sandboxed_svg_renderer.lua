@@ -1,4 +1,4 @@
--- What a locked process does with an SVG file: it answers the questions of image.sandboxed_image_decoder, so that image.image can ask it instead. There are no pixels in the file: any part can be asked for in any size.
+-- What a locked process does with an SVG file: it answers the questions of image.sandboxed_image_decoder, so that image.image_reader can ask it instead. There are no pixels in the file: any part can be asked for in any size.
 --
 -- It has no C library at all: what it can't make itself, texts as outlines and the pixels of pictures in the file, it asks for, and is started again with the answer (svg.resolved_svg).
 --

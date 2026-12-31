@@ -1,20 +1,16 @@
--- image.previews by freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow: the
--- format and the names are theirs. The app gives it a folder of its own as `root`, so nothing is shared with them; with $XDG_CACHE_HOME/thumbnails each would have what the others made.
+-- Implements the PreviewCache of image.preview_cache according to the Thumbnail Managing Standard 0.9.0 of freedesktop.org
+-- (specifications.freedesktop.org/thumbnail/latest), which the file managers of GNOME and KDE use, too.
 --
---   thumbnails.new({ files, memory, tools, now_unix_seconds, place_of, staying, root, own, name, most_bytes, log }) -> a Looks
---     root: $XDG_CACHE_HOME/thumbnails; with any other folder it's only ours. own: a folder that only this program has, for the list of what it made. name: what this program is called there.
---     place_of: search.indexed_source's PlaceOf. Nothing is left behind of what is encrypted, can be taken away, or of which nobody knows that. staying: which disks stay, as the person says (files.permanent_drives); nil: nobody said it of any
---     most_bytes(): of what this program made, above which goes what nobody has looked at for the longest
---
--- The files are small, so they're read and written at once.
+-- The app passes a folder of its own, so it shares nothing with them. With $XDG_CACHE_HOME/thumbnails, each program would find the
+-- thumbnails of the others. Files are read and written without slices because they are small.
 local changes = require("object_store.change_tracking")
 local hash = require("web.hash")
 local indexed_source = require("search.indexed_source")
 local create_inflate = require("inflate")
-local previews = require("image.previews")
+local previews = require("image.preview_cache")
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local results = require("results")
@@ -22,24 +18,35 @@ local permanent_drives = require("files.permanent_drives")
 
 local M = {}
 
+-- root: The folder with the thumbnails.
+-- private_folder_path: A folder that only this program uses, for the list of the thumbnails that it created.
+-- name: The name of this program in the thumbnails.
+-- get_storage_properties: Nothing is stored for files on an encrypted or removable disk, or if the properties of the disk aren't known.
+-- permanent_drives: Removable disks that the user has declared permanent, or nil.
+-- get_max_byte_count(): Returns the limit for the thumbnails that this program created. Above it, the ones that weren't used for the
+-- longest time are deleted.
 --: ThumbnailCacheOptions = { files = file_system.Files, memory = memories.Memory, event_loop = results.EventLoop, now_unix_seconds = Function({}, { Number }), get_storage_properties = indexed_source.GetStorageProperties, permanent_drives = Optional(permanent_drives.PermanentDrives), root = String, private_folder_path = String, name = String, get_max_byte_count = Function({}, { Number }), log = Function({ String }, {}) }
--- seen_at: when it was last looked at (Unix seconds), as noted once a day. disk: what it goes with, once the person takes back that this disk stays, or "-".
+-- A thumbnail that this program created.
+-- last_seen_unix_seconds: Updated at most once a day.
+-- permanent_disk_id: The disk of the original if the thumbnail is only allowed because the user declared that disk permanent, or "-".
 --: OwnThumbnail = { byte_count = Number, last_seen_unix_seconds = Number, permanent_disk_id = String }
 
 local THUMBNAIL_SIZES = { { name = "normal", side = 128 }, { name = "large", side = 256 }, { name = "x-large", side = 512 }, { name = "xx-large", side = 1024 } }
--- One is enough with so much of what is asked for.
+-- A thumbnail is large enough with this part of the requested side length.
 local MIN_SIZE_RATIO = 3 / 4
--- Raised when more kinds of files can be read, so that those that failed are tried again.
+-- Increase this when more file types are supported, so that files that failed are tried again.
 local FAILED_THUMBNAILS_VERSION = 2
--- For how long it writes until the program can do something else (ms).
+-- How long encoding runs before other code can run.
 local MAX_SLICE_MS = 4
--- What a file says about itself is no longer than that, unpacked as well; and it's in so much of its beginning.
+-- MAX_TEXT_BYTES: For each text in a PNG file, also after decompression. MAX_HEADER_BYTES: How much of the start of a file is searched for
+-- texts.
 local MAX_TEXT_BYTES, MAX_HEADER_BYTES = 16384, 65536
--- Below the limit by so much, so that not each new one makes another go.
+-- When the limit is exceeded, thumbnails are deleted down to this part of it, so that not every new one causes another deletion.
 local TARGET_FILL_RATIO = 0.9
 -- In seconds.
 local SECONDS_PER_DAY = 86400
--- What a program adds of its own begins with X- (the standard, 5.2): width, height, how many pictures, and whether it has alpha.
+-- Keywords of programs start with "X-" (section 5.2 of the standard). The value is the width, the height, the frame count, and 1 if the
+-- image has an alpha channel, otherwise 0.
 local IMAGE_INFO_KEYWORD = "X-Picture::Known"
 
 local function read_uint32(bytes, position)
@@ -50,8 +57,8 @@ local function read_uint32(bytes, position)
 	return a and b and c and d and a * 2 ^ 24 + b * 65536 + c * 256 + d or nil
 end
 
--- As GLib writes it: every program has to come to the same name.
-function M.file_uri_from_path(path)
+-- Escapes the same characters as GLib, because all programs must calculate the same file name.
+local function file_uri_from_path(path)
 	--: is(path, String)
 	--: returns(String)
 	return "file://" .. path:gsub("[^%w!$&'()*+,%-./:=@_~]", function(byte)
@@ -66,7 +73,7 @@ function M.create_thumbnail_cache(o)
 	local files, root, inflate, write_png = o.files, o.root, create_inflate(o.memory), png_file(o.memory)
 	local failed_folder = "fail/" .. o.name .. "-" .. FAILED_THUMBNAILS_VERSION
 
-	-- What a PNG says about itself before its pixels (PNG, 11.3.3). Qt packs what is long.
+	-- Returns the texts before the pixels of a PNG file by keyword (PNG, 11.3.3). Qt compresses long ones.
 	local function read_png_texts(bytes)
 		--: is(bytes, String)
 		--: returns(Map(String, String))
@@ -93,9 +100,10 @@ function M.create_thumbnail_cache(o)
 		end
 	end
 
-	-- What this program made ----------------------------------------------------------------------
+	-- Thumbnails that this program created ---------------------------------------------------------
 
-	-- "x-large/<name>": what is known of it. As a list of its own, since the folder has everybody's, and can have a great many. The last line about one counts.
+	-- By path below the root, such as "x-large/<name>". Stored in a list of its own, because the folder can contain very many thumbnails of
+	-- other programs. The last line for a thumbnail counts.
 	local own_thumbnails, total_byte_count, list_file = nil, 0, nil
 	--: is(own_thumbnails, Optional(Map(String, OwnThumbnail))); is(total_byte_count, Number); is(list_file, Optional(file_system.File))
 	local function create_list_line(name, own_thumbnail)
@@ -119,7 +127,7 @@ function M.create_thumbnail_cache(o)
 			lines[#lines + 1] = create_list_line(name, own_thumbnail)
 		end
 		own_thumbnails = thumbnails
-		-- Without what is said twice. What is written later goes to the end of the same file.
+		-- Rewrite the list without outdated lines. Later changes are appended to the same file.
 		local new_list_path = o.private_folder_path .. "/made.new"
 		if files.status(new_list_path) then files.remove(new_list_path) end
 		local ok, error_message = files.make_private(o.private_folder_path)
@@ -142,7 +150,7 @@ function M.create_thumbnail_cache(o)
 		thumbnails[name], total_byte_count = own_thumbnail, total_byte_count - (old_thumbnail and old_thumbnail.byte_count or 0) + (own_thumbnail and own_thumbnail.byte_count or 0)
 		if list_file then list_file:write(o.memory.view(create_list_line(name, own_thumbnail or { byte_count = 0, last_seen_unix_seconds = 0, permanent_disk_id = "-" }))) end
 	end
-	-- Another program may have put its own there since.
+	-- Returns whether the file is still ours. Another program may have replaced it.
 	local function is_own_file(name)
 		--: is(name, String)
 		--: returns(Boolean)
@@ -174,9 +182,9 @@ function M.create_thumbnail_cache(o)
 		end
 	end
 
-	-- Where nothing may be left behind ------------------------------------------------------------
+	-- Files for which nothing may be stored ---------------------------------------------------------
 
-	-- Nil if nothing may be. Else the disk that it's from, if the person's word about that disk may be why, or "-".
+	-- Returns nil if nothing may be stored for this file. Otherwise returns the permanent_disk_id for its thumbnail.
 	local function get_storage_permission(path)
 		--: is(path, String)
 		--: returns(Optional(String))
@@ -189,7 +197,7 @@ function M.create_thumbnail_cache(o)
 		return disk_id and drives and drives.is_permanent(disk_id) and disk_id or "-"
 	end
 
-	-- A person has taken back that a disk stays: at once, or before this program ended.
+	-- Runs at the start and whenever the list of permanent disks changes.
 	local change_reader = nil --: is(change_reader, Optional(changes.ChangeReader))
 	local function remove_thumbnails_of_impermanent_disks()
 		local is_disk_permanent = {} --: is(is_disk_permanent, Map(String, Boolean))
@@ -205,7 +213,7 @@ function M.create_thumbnail_cache(o)
 		for _, name in ipairs(names) do remove_thumbnail(name) end
 	end
 
-	-- The looks -----------------------------------------------------------------------------------
+	-- Finding and storing -------------------------------------------------------------------------
 
 	local temporary_file_count = 0
 	local function save_thumbnail(folder, name, bytes, path)
@@ -214,11 +222,12 @@ function M.create_thumbnail_cache(o)
 		--: is(bytes, String)
 		--: is(path, String)
 		--: returns()
-		-- Asked again, as making it took a while.
+		-- Check again, because creating the preview took a while.
 		local disk_id = get_storage_permission(path)
 		if not disk_id then return end
 		temporary_file_count = temporary_file_count + 1
-		-- Each of them, as the standard asks for: what make_private makes on the way there others can look into.
+		-- Create each folder separately, because the standard requires all of them to be private, and make_private creates parent folders
+		-- that others can read.
 		local ok, error_message = files.make_private(root)
 		if ok and folder == failed_folder then ok, error_message = files.make_private(root .. "/fail") end
 		if ok then ok, error_message = files.make_private(root .. "/" .. folder) end
@@ -251,9 +260,9 @@ function M.create_thumbnail_cache(o)
 		end
 		local folder, thumbnail_side_px = thumbnail_size and thumbnail_size.name or "xx-large", thumbnail_size and thumbnail_size.side or 1024
 		local status = files.stat(path)
-		-- The standard: of what is in these folders, none are made.
+		-- According to the standard, thumbnails themselves don't get thumbnails.
 		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return callback({ bytes = nil, image_info = nil, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = nil }) end
-		local file_uri, changed_at, file_size = M.file_uri_from_path(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
+		local file_uri, changed_at, file_size = file_uri_from_path(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
 		local name = hash.hex_from_bytes(hash.md5(file_uri)) .. ".png"
 		local image_info = nil --: is(image_info, Optional(pictures.ImageInfo))
 		local function read_matching_thumbnail(folder_name)
@@ -303,14 +312,14 @@ function M.create_thumbnail_cache(o)
 			write_slice()
 		end
 		--: is(store_preview, previews.StorePreview)
-		-- With bytes as well, as they may be damaged.
+		-- Pass store_preview even if there are bytes, because these may be damaged.
 		callback({ bytes = bytes, image_info = image_info, has_failed = false, requested_side_px = thumbnail_side_px, store_preview = store_preview })
 	end
 
 	local function forget_previews(path)
 		--: is(path, String)
 		--: returns()
-		local name = hash.hex_from_bytes(hash.md5(M.file_uri_from_path(path))) .. ".png"
+		local name = hash.hex_from_bytes(hash.md5(file_uri_from_path(path))) .. ".png"
 		local folders = { failed_folder } --: is(folders, List(String))
 		for _, thumbnail_size in ipairs(THUMBNAIL_SIZES) do folders[#folders + 1] = thumbnail_size.name end
 		for _, folder in ipairs(folders) do

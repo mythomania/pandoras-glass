@@ -1,38 +1,48 @@
--- Makes copies of many picture files in another format: finds them first, then converts several at a time (docs/converting.md, "Many at once"). Originals are only read.
---
---   converting.new(options) -> ManyConverting. options:
---     new_converter() -> a ImageConverter, or nil and why. converting_room() -> how many of them work at a time, at least 1, and how many pixels all pictures that they convert have together, unless a single one has more. part_files: files.file_system's. random_text(count): so many bytes that nobody can guess
---   ManyConverting:
---     look_for_images(what, hearing) -> stop. Nothing is heard after stop
---     convert_images(all, how, heard, told) -> stop. heard(ConvertOutcome): of each, in the order in which they're done, which is another one than in `all`. told(): once, when nothing is being done any more, also after stop. What was
---       finished until then stays
---   PickedForConverting: picked_paths: of files and folders. Of a folder, the pictures directly in it. has_subfolders: also those in all folders below it. A link to a folder isn't followed
---   LookingResults: called in this order, each any number of times but all_found and look_ended
---     to_convert(ImageToConvert). not_convertible(path, why): it won't be converted, and why, for people. not_images(count): so many more files in the folders aren't pictures
---     all_found(): that was all of what is converted
---     in_subfolders(pictures, folders): there are so many pictures in so many folders below the given ones, as far as they were counted. Only if has_subfolders is false
---     look_ended(why): nothing more comes. why: nil, or why it couldn't be finished
---   ImageToConvert: copy_folder, copy_name: where the copy goes. is_copy_numbered: its name has a number, as the one without is taken. image_pixels: at most of the original and its copy; nil: not known without decoding it. image_width, image_height: as it's seen, nil: likewise.
---     is_already_so: it already has the format and the quality that are wanted, so only other dimensions are a reason to convert it
---   ConvertedCopy: written_name: another one than copy_name if that was taken meanwhile. copy_lacks: what it lacks, one per line, or nil. failed_why: nil, or why there is no copy, and then the others are nil. is_folder_closed: nothing can be written into the folder, so it isn't only this picture's fault
---
---   Converter: does one thing at a time.
---     look_through(what, hearing). convert_image(image, how, part, told): part: what the file is called until it's complete. told(ConvertedCopy)
---     stop_image(told): gives up the conversion that it does. told(): nothing is written any more, and no unfinished file is left. If the copy was finished before that, its ConvertedCopy is still told first
---     close_converter(). converter_lost: set by whoever has it: called with why when it's gone by itself
+-- Copies many image files into another format: first finds the images, then converts several at a time (docs/converting.md, "Many at
+-- once"). Only reads the originals.
 local file_system = require("files.file_system")
 local hash = require("web.hash")
 local image_formats = require("pdog.image_formats")
 
 local M = {}
 
+-- copy_folder, copy_name: Where the copy goes.
+-- is_copy_name_numbered: The name has a number because the one without a number is taken.
+-- max_pixel_count: Upper limit for the pixels of the original and the copy. nil if it isn't known without decoding the image.
+-- original_width, original_height: Displayed size. nil if it isn't known without decoding the image.
+-- has_requested_format: The original already has the requested format and quality, so only other dimensions are a reason to convert it.
 --: ImageToConvert = { original_path = String, copy_folder = String, copy_name = String, is_copy_name_numbered = Boolean, max_pixel_count = Optional(Number), original_width = Optional(Number), original_height = Optional(Number), has_requested_format = Boolean }
+-- selected_paths: Files and folders. For a folder, the images directly in it. Links to folders aren't followed.
+-- includes_subfolders: Include the images in all folders below the selected ones.
 --: ImageSelection = { selected_paths = List(String), includes_subfolders = Boolean, format_options = image_formats.ImageFormatOptions }
+-- on_convertible_image(image): Called for each image that can be converted.
+-- on_unconvertible_image(path, error_message): Called for each file that is skipped.
+-- on_other_files(count): So many more files in the folders aren't images.
+-- on_all_images_found(): Called once, after the last on_convertible_image.
+-- on_subfolder_images_counted(image_count, folder_count): The images below the selected folders that were counted so far. Only called if
+-- includes_subfolders is false.
+-- on_search_ended(error_message): Called last. error_message: Why the search couldn't finish, or nil.
 --: ImageSearchCallbacks = { on_convertible_image = Function({ ImageToConvert }, {}), on_unconvertible_image = Function({ String, String }, {}), on_other_files = Function({ Number }, {}), on_all_images_found = Function({}, {}), on_subfolder_images_counted = Function({ Number, Number }, {}), on_search_ended = Function({ Optional(String) }, {}) }
+-- final_name: Differs from copy_name if that name was taken in the meantime.
+-- data_loss_message: What the copy lacks, one item per line, or nil.
+-- error_message: Why there is no copy, or nil. If set, the fields above are nil.
+-- is_folder_unwritable: Nothing can be written into the folder, so other images for it will fail, too.
 --: ConvertedCopy = { final_name = Optional(String), copy_byte_count = Optional(Number), data_loss_message = Optional(String), error_message = Optional(String), is_folder_unwritable = Boolean }
 --: ConversionOutcome = { original_image = ImageToConvert, converted_copy = ConvertedCopy }
+-- Does one thing at a time.
+-- convert_image(image, format_options, partial_file_name, callback): The copy has the name partial_file_name until it's complete.
+-- cancel_conversion(callback): Cancels the current conversion. Calls callback() when nothing is being written any more and no partial file
+-- is left. If the copy was completed before that, its ConvertedCopy is still reported first.
+-- on_converter_exit: Set by the owner. Called with the error message if the converter ends by itself.
 --: ImageConverter = { find_images = Function({ ImageSelection, ImageSearchCallbacks }, {}), convert_image = Function({ ImageToConvert, image_formats.ImageFormatOptions, String, Function({ ConvertedCopy }, {}) }, {}), cancel_conversion = Function({ Function({}, {}) }, {}), close = Function({}, {}), on_converter_exit = Optional(Function({ String }, {})) }
+-- get_capacity(): Returns how many converters may work at a time (at least 1), and how many pixels the images that they are converting may
+-- have in total. A single image can have more.
+-- random_bytes(count): Returns bytes that nobody can predict.
 --: BatchConverterOptions = { create_converter = Function({}, { Optional(ImageConverter), Optional(String) }), get_capacity = Function({}, { Number, Number }), file_system = file_system.Files, random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
+-- find_images(selection, callbacks): Returns a function that stops the search. No callback is called after that.
+-- convert_images(images, format_options, callback, on_finished): Returns a function that stops the conversion. Calls callback(outcome) for
+-- each image in the order in which they are done. Calls on_finished() once when nothing is being done any more, also after a stop. Copies
+-- that were finished before a stop remain.
 --: BatchConverter = { find_images = Function({ ImageSelection, ImageSearchCallbacks }, { Function({}, {}) }), convert_images = Function({ List(ImageToConvert), image_formats.ImageFormatOptions, Function({ ConversionOutcome }, {}), Function({}, {}) }, { Function({}, {}) }) }
 --: ConversionJob = { image = ImageToConvert, attempt_count = Number }
 --: BusyConverter = { converter = ImageConverter, current_job = Optional(ConversionJob), reserved_pixels = Number, partial_file_name = String }
@@ -86,7 +96,7 @@ function M.create_batch_converter(o)
 			held_pixels = held_pixels - busy_converter.reserved_pixels
 			busy_converter.reserved_pixels = 0
 		end
-		-- The next one that can be converted, without those whose folder can't be written to.
+		-- Returns the next image, and reports those whose folder is known to be unwritable as failed.
 		local function find_next_job()
 			--: returns(Optional(ConversionJob))
 			while true do
@@ -107,7 +117,7 @@ function M.create_batch_converter(o)
 			--: returns()
 			part_count = part_count + 1
 			local image = job.image
-			-- Such as ".sea.jpg.part-…", as other files that aren't complete are called. Cut, as a name can have at most 255 bytes.
+			-- Such as ".sea.jpg.part-…", the pattern of all partial files. Shortened, because a name can have at most 255 bytes.
 			busy_converter.current_job, busy_converter.partial_file_name = job, "." .. image.copy_name:sub(1, 200) .. ".part-" .. random_suffix .. ("-%d"):format(part_count)
 			busy_converter.reserved_pixels = image.max_pixel_count or max_pixels
 			held_pixels = held_pixels + busy_converter.reserved_pixels
@@ -131,11 +141,11 @@ function M.create_batch_converter(o)
 				remove_converter(busy_converter)
 				converter.close()
 				if job then
-					-- It can have been in the middle of writing. Nobody else has a file of this name.
+					-- The converter may have been writing. No other program has a file with this name.
 					o.file_system.remove(job.image.copy_folder .. "/" .. busy_converter.partial_file_name)
 					job.attempt_count = job.attempt_count + 1
 					if not is_stopped then
-						-- Once more, as another program can have ended it, for example to have memory.
+						-- Try once more, because the converter may have been killed from outside, for example to free memory.
 						if job.attempt_count < 2 then jobs_to_retry[#jobs_to_retry + 1] = job else fail(job.image, "The converter ended: " .. exit_error_message) end
 					end
 				end
@@ -147,7 +157,7 @@ function M.create_batch_converter(o)
 		local is_starting_jobs = false
 		function start_next_jobs()
 			--: returns()
-			-- What is told at once, as by a hand in this process, would call this within itself.
+			-- A converter in this process reports some results immediately, which would call this function recursively.
 			if is_starting_jobs or is_finished then return end
 			is_starting_jobs = true
 			while not is_stopped do
@@ -166,7 +176,7 @@ function M.create_batch_converter(o)
 					if jobs_to_retry[1] then table.remove(jobs_to_retry, 1) else next_image_index = next_image_index + 1 end
 					start_job(idle_converter, job)
 				elseif count > 0 then
-					-- Those that work go on.
+					-- The converters that are running continue.
 					o.log("cannot start another converter: " .. (start_error or ""))
 					break
 				else

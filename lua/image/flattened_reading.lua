@@ -1,21 +1,12 @@
--- Reads the files of image.flattened: takes the image out of one, for image.image, and reads what it says about itself. The archive is read by files.formats.zip, in the program and
--- in memory, with the limits of every archive; the image in it is as untrusted as any other, and whoever asked for it has it decoded in a locked process.
---
---   flattened_reading.new(tools) -> a Reading. tools: those of files.formats.zip
---   Reading:
---     begins(first) -> whether a file that begins so is one
---     take(file, fit, done): the image in it, as the bytes of its own file. file: of files.file_system, open; fit: nil for the full one; { width, height }: the small preview is enough if it has
---       3/4 of that width or height. done(bytes, why, taken)
---     read_facts(file, told): told(Found), or told(nil, why) if it isn't such a file or can't be read. file: a files.file File
---     read_facts_of(bytes, told): the same of a file's content
---   Taken: note: what of the file isn't shown, a fragment, or nil. width, height: of the full image, if the bytes are those of the small one instead
---   Found: format: image.flattened's. facts: its Facts
+-- Extracts the flattened image from files of drawing programs (image.flattened) for image.image_reader, and reads what they say about
+-- themselves. files.formats.zip reads the archive in memory in this process, with the usual limits for archives. The image is as untrusted
+-- as any other, so callers decode it in a sandboxed process.
 local archives = require("documents.archive")
 local files = require("files.file")
 local flattened = require("image.flattened")
 local krita = require("image.flattened.krita")
 local file_system = require("files.file_system")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local results = require("results")
 local zip_format = require("files.formats.zip")
 
@@ -24,6 +15,11 @@ local M = {}
 --: local Size = pictures.ImageSize
 --: local Taken = pictures.ExtractedImageInfo
 --: FlattenedImageFacts = { format = flattened.FlattenedImageFormat, facts = krita.LayeredImageFacts }
+-- extract_image(file, requested_size, callback): Calls callback(bytes, error_message, extracted_info) with the content of the image file.
+-- If requested_size is nil, extracts the full image. Otherwise the small preview is enough if its width or height is at least 3/4 of the
+-- requested one.
+-- read_facts(file, callback), read_facts_from_bytes(bytes, callback): Call callback(facts), or callback(nil, error_message) if the file has
+-- another format or can't be read.
 --: FlattenedImageReader = {
 --:   can_extract_from = Function({ String }, { Boolean }),
 --:   extract_image = Function({ file_system.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
@@ -32,11 +28,12 @@ local M = {}
 --: }
 --: extends(FlattenedImageReader, pictures.EmbeddedImageExtractor)
 
--- Bytes, unpacked: of a small preview, of all entries that say something about the file, and of the entry `mimetype`.
+-- Limits for the decompressed size of the preview, of all entries in facts_paths together, and of the entry `mimetype`.
 local MAX_PREVIEW_BYTES, MAX_FACTS_BYTES, MAX_MIMETYPE_ENTRY_BYTES = 2 ^ 24, 2 ^ 25, 256
--- A small preview is enough with so much of what is asked for, as a kept thumbnail is (image.thumbnails).
+-- A preview is large enough with this part of the requested width or height. The same as for cached thumbnails (image.thumbnails).
 local MIN_PREVIEW_RATIO = 3 / 4
--- A PNG file begins with its signature and the chunk IHDR, whose first two numbers are the width and the height (PNG, third edition, 5.2 and 11.2.1).
+-- A PNG file starts with its signature and the chunk IHDR, whose first two numbers are the width and the height (PNG third edition, 5.2 and
+-- 11.2.1).
 local PNG_SIGNATURE, PNG_HEADER_BYTES = "\137PNG\r\n\26\n", 24
 
 local function read_png_dimensions(first_bytes)
@@ -59,7 +56,7 @@ function M.create_flattened_image_reader(dependencies)
 	--: is(dependencies, zip_format.ZipFormatDependencies)
 	--: returns(FlattenedImageReader)
 
-	-- An open file of the disk as the File that the archive's reader takes. Only what that asks for is read.
+	-- Adapts an open file to the File interface that the archive reader needs. Reads only the parts that are requested.
 	local function file_from_opened_file(file)
 		--: is(file, file_system.File)
 		--: returns(files.File)
@@ -77,7 +74,7 @@ function M.create_flattened_image_reader(dependencies)
 		return adapted_file
 	end
 
-	-- told(format, archive), or told(nil, nil, why).
+	-- Calls callback(format, archive), or callback(nil, nil, error_message).
 	local function open_archive(operation_sequence, file, callback)
 		--: is(operation_sequence, results.OperationSequence); is(file, files.File); is(callback, Function({ Optional(flattened.FlattenedImageFormat), Optional(archives.Archive), Optional(String) }, {}))
 		--: returns()
@@ -95,7 +92,8 @@ function M.create_flattened_image_reader(dependencies)
 		end))
 	end
 
-	-- told(content), or told(nil, why). most: bytes, as the archive says them; reading fails if it has more than it says.
+	-- Calls callback(content), or callback(nil, error_message). max_byte_count: Limit for the size that the archive declares. Reading fails
+	-- if the entry is larger than declared.
 	local function read_entry(operation_sequence, entry, max_byte_count, callback)
 		--: is(operation_sequence, results.OperationSequence); is(entry, files.File); is(max_byte_count, Number); is(callback, Function({ Optional(String), Optional(String) }, {}))
 		--: returns()
@@ -128,7 +126,7 @@ function M.create_flattened_image_reader(dependencies)
 				if not full_image_entry then return callback(bytes, nil, { display_warning = "preview only: the file has no full-size image" }) end
 				local preview_size = read_png_dimensions(bytes)
 				if not preview_size or not requested_size or preview_size.width < requested_size.width * MIN_PREVIEW_RATIO and preview_size.height < requested_size.height * MIN_PREVIEW_RATIO then return extract_full_image() end
-				-- What the full image begins with says how large it is, and nothing more of it is unpacked for that.
+				-- The first bytes of the full image have its size. Nothing else of it is decompressed.
 				operation_sequence.set_current_operation(full_image_entry.read_part({ from_byte = 0, count_bytes = PNG_HEADER_BYTES }, function(header_result)
 					local full_size = header_result.discriminator == "done" and read_png_dimensions(header_result.value) or nil
 					if not full_size then return extract_full_image() end

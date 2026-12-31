@@ -1,38 +1,31 @@
--- Which tiles of which step of a picture are needed, for windows, pages and the graphics card alike. docs/media.md, "Pictures in steps", has the reasons.
+-- Calculates which tiles of which mipmap level of an image are needed. Used by windows, pages and the GPU renderer alike. docs/media.md,
+-- "Pictures in steps", explains the design.
 --
---   Step s is the picture made smaller by 2^s, so 0 is the original; the last is the first that fits into one tile. A pixel of it covers 2^s pixels of the original in
---   each direction, also the last one in a row or column, which then goes beyond the edge.
---   A picture without pixels, such as a drawing, also has steps below 0, each twice as large as the one after it. The first one is its `finest`: 0 with pixels, and -9 at least, so that a tile is always
---   made of whole pixels of the original.
---   Tile: step; column, row: from 0 at the upper left; number: which picture, of several
---
---   steps.SMALL: a file with no more bytes is shown itself, if a browser can: opening a photograph or a screenshot in a window of 1200x800 and zooming in once takes about
---     that much in tiles
---
---   steps.last(width, height) -> the last step
---   steps.size(length, step) -> how many pixels a side of the original has in that step
---   steps.enough(last, scale, share, finest) -> the coarsest step that is enough. scale: how many places on the screen a pixel of the original gets. share: how many pixels a
---     step needs for each of these: 1: it's never enlarged. finest: 0 if it's left out
---   steps.place(width, height, tile) -> a Place: its upper left corner and its size in the original, which can go beyond the edge, and its size in its own pixels
---   steps.in_sight(width, height, step, seen, number) -> the tiles that have a part of `seen`, a Box in the original; those in the middle first
---   steps.enlargement(finest, shows, part, width, height) -> how many times as large a copy of this part is: 1 if the picture has pixels, otherwise as large as it's shown (shows: as scale), but not
---     smaller than it is, and with at most MOST_ENLARGED pixels
---   steps.enlarged(part, by, width, height) -> the part in the pixels of the picture so many times as large, which has this width and height
---   steps.name(tile) -> a text that no other tile of the picture has
+-- Mipmap level n is the image reduced by 2^n, so 0 is the original. A pixel of it covers 2^n pixels of the original in each direction. This
+-- includes the last one in a row or column, which can therefore extend beyond the edge. The coarsest level is the first one that fits into
+-- one tile. An image without pixels, such as an SVG, also has negative levels, each twice as large as the next one. Its finest level is -9
+-- at least, so that a tile always covers whole pixels of the original.
+local image_orientation = require("image.orientation")
+
 local M = {}
 
 local TILE_SIDE = 512
 M.TILE_SIDE_PX = TILE_SIDE
+-- Files up to this size are sent to a browser as they are, if it supports the format. Opening a photo in a window of 1200 x 800 and zooming
+-- in once takes about as much in tiles.
 M.MAX_DISPLAYED_FILE_BYTES = 500000
 M.MAX_ENLARGED_PIXELS = 2 ^ 26
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
+-- column, row: From 0 at the top left.
 --: MipmapTile = { mipmap_level = Number, column = Number, row = Number, frame_number = Number }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
+-- x, y, w, h: The area that the tile covers in the original, which can extend beyond the edge. tile_width_px, tile_height_px: The size of
+-- the tile.
 --: TilePlacement = { x = Number, y = Number, w = Number, h = Number, tile_width_px = Number, tile_height_px = Number }
 
+-- get_side_length_at_level(length, mipmap_level): Returns the length of a side of the original in this level.
 function M.get_side_length_at_level(length, mipmap_level)
 	--: is(length, Number); is(mipmap_level, Number)
 	--: returns(Number)
@@ -48,6 +41,9 @@ function M.get_coarsest_level(width, height)
 	return mipmap_level
 end
 
+-- find_sufficient_level(coarsest_level, scale, min_pixels_per_screen_pixel, finest_level): Returns the coarsest level that is sharp enough.
+--   scale: Screen pixels per pixel of the original.
+--   min_pixels_per_screen_pixel: How many pixels the level needs per screen pixel. With 1, it's never enlarged.
 function M.find_sufficient_level(coarsest_level, scale, min_pixels_per_screen_pixel, finest_level)
 	--: is(coarsest_level, Number)
 	--: is(scale, Number)
@@ -55,7 +51,7 @@ function M.find_sufficient_level(coarsest_level, scale, min_pixels_per_screen_pi
 	--: is(finest_level, Optional(Number))
 	--: returns(Number)
 	local mipmap_level = finest_level or 0
-	-- What is as good as enough is: sides are whole numbers of places.
+	-- Tolerate a small difference, because displayed sizes are rounded to whole screen pixels.
 	while mipmap_level < coarsest_level and 0.5 ^ (mipmap_level + 1) >= scale * min_pixels_per_screen_pixel * 0.995 do mipmap_level = mipmap_level + 1 end
 	return mipmap_level
 end
@@ -70,6 +66,8 @@ function M.get_tile_placement(width, height, tile)
 	return { x = left * scale, y = top * scale, w = tile_width * scale, h = tile_height * scale, tile_width_px = tile_width, tile_height_px = tile_height }
 end
 
+-- list_visible_tiles(width, height, mipmap_level, visible_box, frame_number): Returns the tiles that overlap the visible box, which is in
+-- pixels of the original. Those closest to its center come first.
 function M.list_visible_tiles(width, height, mipmap_level, visible_box, frame_number)
 	--: is(width, Number)
 	--: is(height, Number)
@@ -94,21 +92,26 @@ function M.list_visible_tiles(width, height, mipmap_level, visible_box, frame_nu
 	return tiles
 end
 
+-- get_enlargement_factor(finest_level, scale, rectangle, width, height): Returns by how much a copy of this part of an image is enlarged.
+-- Returns 1 if the image has pixels. Otherwise returns the displayed scale, but at least 1, and at most what gives MAX_ENLARGED_PIXELS.
 function M.get_enlargement_factor(finest_level, scale, rectangle, width, height)
-	--: is(finest_level, Number); is(scale, Number); is(rectangle, ImageRectangle); is(width, Number); is(height, Number)
+	--: is(finest_level, Number); is(scale, Number); is(rectangle, image_orientation.ImageRectangle); is(width, Number); is(height, Number)
 	--: returns(Number)
 	if finest_level >= 0 then return 1 end
 	return max(1, min(scale, 2 ^ -finest_level, (M.MAX_ENLARGED_PIXELS / (rectangle.width * rectangle.height)) ^ 0.5, 2 ^ 20 / max(width, height)))
 end
 
+-- enlarge_rectangle(rectangle, enlargement_factor, width, height): Returns the rectangle in the enlarged image, whose size is width x
+-- height.
 function M.enlarge_rectangle(rectangle, enlargement_factor, width, height)
-	--: is(rectangle, ImageRectangle); is(enlargement_factor, Number); is(width, Number); is(height, Number)
-	--: returns(ImageRectangle)
+	--: is(rectangle, image_orientation.ImageRectangle); is(enlargement_factor, Number); is(width, Number); is(height, Number)
+	--: returns(image_orientation.ImageRectangle)
 	local function enlarge_and_round(value) return floor(value * enlargement_factor + 0.5) end
 	local x, y = min(enlarge_and_round(rectangle.x), width - 1), min(enlarge_and_round(rectangle.y), height - 1)
 	return { x = x, y = y, width = max(1, min(enlarge_and_round(rectangle.x + rectangle.width), width) - x), height = max(1, min(enlarge_and_round(rectangle.y + rectangle.height), height) - y) }
 end
 
+-- get_tile_key(tile): Returns a string that is unique among the tiles of an image.
 function M.get_tile_key(tile)
 	--: is(tile, MipmapTile)
 	--: returns(String)

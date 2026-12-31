@@ -73,7 +73,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 
 ## Pictures
 
-`sys.open_picture` opens a picture for repeated reads and keeps it decoded in its process. `sys.read_picture` opens, reads and closes it, for lists. The header of `lua/image/image.lua` describes the options: a part, a size, one of several pictures, or the stored values without color conversion.
+`sys.open_picture` opens a picture for repeated reads and keeps it decoded in its process. `sys.read_picture` opens, reads and closes it, for lists. The header of `lua/image/image_reader.lua` describes the options: a part, a size, one of several pictures, or the stored values without color conversion.
 
 `lua/draw/png.lua` is a separate PNG reader without color profiles, for the program's own resources, such as color emoji. Files of users always go through FFmpeg in the sandbox.
 
@@ -83,7 +83,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 |---|---|---|
 | Orientation (EXIF; `irot` and `imir` of AVIF and HEIC) | only reports it | applied; all 8 match ImageMagick |
 | Tiles (HEIC from phones, large AVIF) | decodes them separately | assembled in `lua/image/sandboxed_image_decoder.lua` |
-| Colors, crop (`clap`) and the order of transformations in HEIC and AVIF | ignores the first two for tiled pictures, uses the colors in the bitstream, and loses the order | read by `lua/image/heif.lua`. By the standard, the colors in the container take precedence |
+| Colors, crop (`clap`) and the order of transformations in HEIC and AVIF | ignores the first two for tiled pictures, uses the colors in the bitstream, and loses the order | read by `lua/image/heif_properties.lua`. By the standard, the colors in the container take precedence |
 | ICC profiles with a matrix and curves, and gray | only passes them on | `lua/image/colors.lua`, at most 1/255 from lcms2 (11 profiles, 17,129 pixels each) |
 | ICC profiles with tables, and for CMYK | ignores them | not applied, and `picture.problem` says so. FFmpeg converts CMYK with a simple formula |
 | Named color spaces (Display P3, BT.2020, PQ, HLG, linear) | converts them to sRGB on request | requested. Pictures without a color space are sRGB, or linear if they have floating-point values |
@@ -144,7 +144,7 @@ A Krita document (`.kra`, `.krz`) and an OpenRaster image (`.ora`) are zips that
   | Krita | `application/x-krita` | `mergedimage.png` | `preview.png` (at most 256 px) | `maindoc.xml`, `documentinfo.xml` |
   | OpenRaster | `image/openraster` | `mergedimage.png` | `Thumbnails/thumbnail.png` (at most 256 px) | `stack.xml` |
 
-- **The rest of the program sees one more `Picture`.** `image.image` gets `containers` (`lua/image/flattened_reading.lua`): when a file begins as one of these, the image inside replaces the file before the locked process starts, in memory, so that process decodes a PNG as any other and nothing is written to disk. Thumbnails, the window, the side preview, the magnifier, copies in other formats and the tiles for a page follow from that. `picture.is_packed` says that the file itself isn't an image a browser shows, so a page gets tiles and never the file.
+- **The rest of the program sees one more `Picture`.** `image.image_reader` gets `containers` (`lua/image/flattened_reading.lua`): when a file begins as one of these, the image inside replaces the file before the locked process starts, in memory, so that process decodes a PNG as any other and nothing is written to disk. Thumbnails, the window, the side preview, the magnifier, copies in other formats and the tiles for a page follow from that. `picture.is_packed` says that the file itself isn't an image a browser shows, so a page gets tiles and never the file.
 - **Which image:** for a thumbnail or a tile, the small one if its width or height is at least 3/4 of what's asked (the rule of `image.thumbnails`), and then only the first 24 bytes of the full one are read, for the size the image really has. Otherwise the full one. A file without a full image (`.krz` by design) shows the small one, and its window says "Preview only: the file has no full-size image." for as long as it's open.
 - **Recognized by content,** by the ending only where a name is all there is (`files.file_categories`, which files get metadata read for search). The `mimetype` entry has to be the first one and stored, as both formats require. A file with the ending but without that entry opens as the archive it is.
 - **The facts** (docs/metadata.md) are read from the XML with `net.xml`: size, resolution, color model, depth and profile, title, author, dates, and the tree of layers.
@@ -215,7 +215,7 @@ KB transferred for opening a file in a 1200×800 window, enlarging it to 1920×1
 
 ### Thumbnails
 
-Small versions for lists are kept on disk (`lua/image/previews.lua`). On Linux they follow freedesktop.org's **Thumbnail Managing Standard** 0.9.0 (`lua/image/thumbnails.lua`), but in `thumbnails/` of the app's own cache folder: sharing them with the file managers of GNOME and KDE takes only `root` in `linux.system`'s `small_looks`. On Windows they're also in our own folder, only for files on the same disk. Kept are images and video frames (`Way.keeps_small`), not what depends on settings; audio files have `peaks/`. Using Explorer's cache (`IThumbnailCache`) isn't built. *The user hasn't confirmed sharing them.*
+Small versions for lists are kept on disk (`lua/image/preview_cache.lua`). On Linux they follow freedesktop.org's **Thumbnail Managing Standard** 0.9.0 (`lua/image/thumbnails.lua`), but in `thumbnails/` of the app's own cache folder: sharing them with the file managers of GNOME and KDE takes only `root` in `linux.system`'s `small_looks`. On Windows they're also in our own folder, only for files on the same disk. Kept are images and video frames (`Way.keeps_small`), not what depends on settings; audio files have `peaks/`. Using Explorer's cache (`IThumbnailCache`) isn't built. *The user hasn't confirmed sharing them.*
 
 - **Sizes** are 128, 256, 512 and 1024 pixels. The smallest one with at least 3/4 of the requested size is used, if its address, modification time and file size match. Otherwise one is created. Pictures that fit in the requested size have none.
 - They're decoded in the sandbox like other files, since any program can write them.

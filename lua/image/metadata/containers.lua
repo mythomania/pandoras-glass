@@ -1,9 +1,4 @@
--- The kinds of image files whose metadata can be found and removed. Another one is another entry in the list.
---
---   containers(inflate, chunk) -> List(Container). inflate: metadata.bytes' inflater. chunk(kind, data): a chunk of a PNG, as draw.png_chunk makes it
---   Container: label: what people call it. is(begins): whether a file is of that kind, by its first bytes
---     read(bytes, found): adds what is there to it (metadata.found). An error is about what comes after that
---     without(bytes, way) -> the same image without metadata. way: how it's turned (EXIF, 1 to 8), to be said in it again. A format that says this in another way ignores it. Raises an error if it isn't possible
+-- Lists the image formats whose metadata can be read and removed.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local in_gif = require("image.metadata.in_gif")
@@ -14,7 +9,16 @@ local in_tiff = require("image.metadata.in_tiff")
 local in_webp = require("image.metadata.in_webp")
 local format_detection = require("media.format_detection")
 
+local M = {}
+
+-- format_label: The name for people.
+-- has_signature(first_bytes): Returns whether a file that starts with these bytes has this format.
+-- read_metadata(bytes, found_metadata): Adds the metadata of the file. If it raises an error, the metadata before the damaged part was
+-- added.
+-- remove_metadata(bytes, orientation): Returns the file without metadata. orientation: The EXIF orientation (1 to 8) to write into the new
+-- file. Ignored by formats that store the orientation elsewhere. Raises an error if it isn't possible.
 --: MetadataContainer = { format_label = String, has_signature = Function({ String }, { Boolean }), read_metadata = Function({ String, metadata_blocks.FoundMetadata }, {}), remove_metadata = Function({ String, Number }, { String }) }
+--: extends(MetadataContainer, in_webp.WebpContainer)
 
 local function create_signature_check(format_name)
 	--: is(format_name, String)
@@ -25,10 +29,13 @@ local function create_signature_check(format_name)
 	end
 end
 
-return function(inflate, create_png_chunk)
+-- create_containers(inflate, create_png_chunk): Returns the supported formats.
+-- create_png_chunk(chunk_type, data): Returns the bytes of a PNG chunk, like draw.png_chunk.
+function M.create_containers(inflate, create_png_chunk)
 	--: is(inflate, byte_functions.Inflate); is(create_png_chunk, Function({ String, String }, { String }))
+	--: returns(List(MetadataContainer))
 	local png = in_png.create_png_container(inflate)
-	local webp = in_webp(function(found_metadata, s, chunks) png.read_chunks(found_metadata, s, chunks) end)
+	local webp = in_webp.create_webp_container(function(found_metadata, s, chunks) png.read_chunks(found_metadata, s, chunks) end)
 	local containers = {
 		{ format_label = "PNG", has_signature = create_signature_check("PNG"), read_metadata = png.read_metadata, remove_metadata = function(s, way) return png.remove_metadata(s, way, create_png_chunk) end },
 		{ format_label = "JPEG", has_signature = create_signature_check("JPEG"), read_metadata = in_jpeg.read_metadata, remove_metadata = in_jpeg.remove_metadata },
@@ -40,3 +47,5 @@ return function(inflate, create_png_chunk)
 	} --: is(containers, List(MetadataContainer))
 	return containers
 end
+
+return M

@@ -1,13 +1,10 @@
--- A picture at another width and height, for who writes a file of it (image.crop_file): made from the values that are stored, with up to 16 bits per color, some rows at a time.
+-- Resizes images for files that are written from them (image.image_cropper). Works on the stored color values with up to 16 bits per
+-- channel, a few rows at a time.
 --
---   resized.new(tools, picture, part, plan) -> a ResizedPart: this part of the picture, as the ResizePlan (image.resizing) says. It's upright, however the file is turned. tools: pixel_memory; run_in_slices(f, told): runs f(pause) a few ms at a time
---     read_resized(wanted, done): as Picture:read, but only of its own size, and only as it's stored
---     resize_plan: the plan
---   resized.over(tools, over, part, plan) -> the same for what is drawn over the picture (image.crop_file's Over)
---
--- Colors count as much as they're opaque: otherwise those of transparent pixels, which nobody has seen, would be at every edge.
+-- Colors are weighted by their opacity. Otherwise the invisible colors of transparent pixels would appear at every edge.
+local image_orientation = require("image.orientation")
 local memories = require("bind.memory")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local resizing = require("image.resizing")
 local resampling = require("draw.resampling")
 
@@ -15,19 +12,24 @@ local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
--- The pixels that are read at once, if a single row doesn't need more.
+-- How many source pixels are read at once. A single row can need more.
 local MAX_BAND_PIXELS = 2 ^ 21
 local WHITE = 0xffffffff
 local BICUBIC_FILTER = resampling.bicubic.larger
 
+-- run_in_slices(f, callback): Runs f(pause) for a few ms at a time, then calls callback(error_message).
 --: ResizingDependencies = { pixel_memory = memories.Memory, run_in_slices = Function({ Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {}) }
+-- read_resized(read_options, callback): Like OpenImage:read, but only at the size of the resize_plan, and only the stored colors.
 --: ResizedPart = { resize_plan = resizing.ResizePlan, read_resized = Function({ pictures.ImageReadOptions, pictures.ImageReadCallback }, {}) }
--- Pixel i is the sum of `pixels_each` ones of the source, from first_pixels[i] on, times pixel_weights[i * pixels_each...].
+-- Output pixel i is the weighted sum of weights_per_pixel source pixels, starting at first_source_pixels[i]. Its weights start at
+-- pixel_weights[i * weights_per_pixel].
 --: ResampledAxis = { first_source_pixels = memories.Int32s, pixel_weights = memories.Doubles, weights_per_pixel = Number }
--- argb_pixels: 0xAARRGGBB, or deep_channels: red, green, blue, alpha.
+-- packed_pixels: 0xAARRGGBB. rgba16_channels: Four values per pixel, used instead of packed_pixels if there.
 --: SourcePixels = { packed_pixels = memories.UInt32s, rgba16_channels = Optional(memories.UInt16s) }
--- fetch_pixels(x, y, width, height, told): these pixels of the source.
--- begins_x, begins_y: where the scaled picture begins in the result, negative where it's cut. beside_argb: the value of what is beside it. is_unmultiplied: the colors aren't premultiplied
+-- offset_x, offset_y: Where the scaled image starts in the result. Negative where it's cut.
+-- border_argb: The color around the image.
+-- has_straight_alpha: The colors aren't premultiplied.
+-- fetch_pixels(x, y, width, height, callback): Reads these source pixels.
 --: ResamplingJob = { axis_across = ResampledAxis, axis_down = ResampledAxis, offset_x = Number, offset_y = Number, scaled_width_px = Number, scaled_height_px = Number, border_argb = Number, may_be_transparent = Boolean, has_straight_alpha = Boolean, fetch_pixels = Function({ Number, Number, Number, Number, Function({ Optional(SourcePixels), Optional(String) }, {}) }, {}) }
 
 local function create_resampled_axis(memory, source_length, output_length)
@@ -53,14 +55,14 @@ local function create_resampled_axis(memory, source_length, output_length)
 	return { first_source_pixels = first_source_pixels, pixel_weights = weights, weights_per_pixel = weight_count }
 end
 
--- The pixels of an area of the result, into argb_pixels or deep_channels.
+-- Calculates the pixels of an area of the result.
 local function resample_area(tools, job, area, has_16_bit_channels, callback)
-	--: is(tools, ResizingDependencies); is(job, ResamplingJob); is(area, pictures.ImageRectangle); is(has_16_bit_channels, Boolean); is(callback, Function({ Optional(SourcePixels), Optional(String) }, {}))
+	--: is(tools, ResizingDependencies); is(job, ResamplingJob); is(area, image_orientation.ImageRectangle); is(has_16_bit_channels, Boolean); is(callback, Function({ Optional(SourcePixels), Optional(String) }, {}))
 	--: returns()
 	local memory, width = tools.pixel_memory, area.width
 	local px, rgba16_channels = memory.UInt32s(has_16_bit_channels and 0 or width * area.height), has_16_bit_channels and memory.UInt16s(width * area.height * 4) or nil
 	local border = job.border_argb
-	-- The columns that show something of the picture, counted in the scaled one, and where its first one goes.
+	-- The range of columns of the scaled image that are visible in the area, and where the first one goes.
 	local left, right = max(0, area.x - job.offset_x), min(job.scaled_width_px, area.x + width - job.offset_x)
 	local to_x, columns = left + job.offset_x - area.x, max(0, right - left)
 	local across, down = job.axis_across, job.axis_down
@@ -119,7 +121,7 @@ local function resample_area(tools, job, area, has_16_bit_channels, callback)
 					end
 					pause()
 				end
-				-- From here on in what the result has: with 16 bits everything is read with 16.
+				-- From here on, values have the range of the result, because everything is read with 16 bits if the result has 16.
 				local all = columns * 4
 				local sums = memory.Doubles(all)
 				for y = first_row, end_row - 1 do
@@ -133,7 +135,7 @@ local function resample_area(tools, job, area, has_16_bit_channels, callback)
 					local out = (y + job.offset_y - area.y) * width + to_x
 					for x = 0, columns - 1 do
 						local a = has_alpha and max(0, min(most, floor(sums:get(x * 4 + 3) + 0.5))) or most
-						-- The cubic weights go below 0 beside an edge.
+						-- Bicubic weights can be negative, so values beside an edge can leave the valid range.
 						local r, g, b = sums:get(x * 4), sums:get(x * 4 + 1), sums:get(x * 4 + 2)
 						local highest = a
 						if has_alpha and is_straight then
@@ -171,7 +173,7 @@ end
 local function get_scaled_offset(plan)
 	--: is(plan, resizing.ResizePlan)
 	--: returns(Number, Number)
-	-- Whole pixels, also if it's cut on the left and has a border at the top.
+	-- Integers, even if the image is cut on the left and has a border at the top.
 	local function get_centered_offset(full_length, scaled_length)
 		--: is(full_length, Number); is(scaled_length, Number)
 		return floor((full_length - scaled_length) / 2)
@@ -180,22 +182,24 @@ local function get_scaled_offset(plan)
 end
 
 
+-- create_resized_image(tools, picture, source_rectangle, plan): Returns this part of the image as the ResizePlan describes it. The result
+-- is upright, whatever the EXIF orientation of the file is.
 function M.create_resized_image(tools, picture, source_rectangle, plan)
-	--: is(tools, ResizingDependencies); is(picture, pictures.OpenImage); is(source_rectangle, pictures.ImageRectangle); is(plan, resizing.ResizePlan)
+	--: is(tools, ResizingDependencies); is(picture, pictures.OpenImage); is(source_rectangle, image_orientation.ImageRectangle); is(plan, resizing.ResizePlan)
 	--: returns(ResizedPart)
-	-- One without pixels, such as an SVG, is drawn larger, so that it's as sharp as it can be.
+	-- Render vector images such as SVG larger, so that they are as sharp as possible.
 	local enlargement_factor = max(1, min(2 ^ -picture.finest_mipmap_level, ceil(max(plan.scaled_width / source_rectangle.width, plan.scaled_height / source_rectangle.height))))
 	local horizontal_axis, vertical_axis = create_resampled_axis(tools.pixel_memory, source_rectangle.width * enlargement_factor, plan.scaled_width), create_resampled_axis(tools.pixel_memory, source_rectangle.height * enlargement_factor, plan.scaled_height)
 	local x, y = get_scaled_offset(plan)
 	local function read_resized(read_options, read_callback)
 		--: is(read_options, pictures.ImageReadOptions); is(read_callback, pictures.ImageReadCallback)
 		--: returns()
-		local full_rectangle = { x = 0, y = 0, width = plan.result_width, height = plan.result_height } --: is(full_rectangle, pictures.ImageRectangle)
+		local full_rectangle = { x = 0, y = 0, width = plan.result_width, height = plan.result_height } --: is(full_rectangle, image_orientation.ImageRectangle)
 		local area, is_deep = read_options.crop_rectangle or full_rectangle, read_options.should_read_16_bit_channels == true
 		local length, lengths = nil, nil --: is(length, Optional(Number)); is(lengths, Optional(List(Number)))
 		resample_area(tools, { axis_across = horizontal_axis, axis_down = vertical_axis, offset_x = x, offset_y = y, scaled_width_px = plan.scaled_width, scaled_height_px = plan.scaled_height, border_argb = WHITE, may_be_transparent = picture.has_alpha, has_straight_alpha = true, fetch_pixels = function(from_x, from_y, width, height, callback)
 			if picture.is_closed then return callback(nil, "the image is closed") end
-			-- Whole pixels of the picture, of which each is `by` ones here.
+			-- Whole pixels of the original, each of which has enlargement_factor pixels in each direction here.
 			local left, top = floor(from_x / enlargement_factor), floor(from_y / enlargement_factor)
 			local own_wide, own_high = ceil((from_x + width) / enlargement_factor) - left, ceil((from_y + height) / enlargement_factor) - top
 			local request = { frame_number = read_options.frame_number, crop_rectangle = { x = source_rectangle.x + left, y = source_rectangle.y + top, width = own_wide, height = own_high }, output_size = { width = own_wide * enlargement_factor, height = own_high * enlargement_factor }, should_keep_stored_colors = true, should_read_16_bit_channels = is_deep and enlargement_factor == 1 } --: is(request, pictures.ImageReadOptions)
@@ -215,13 +219,15 @@ function M.create_resized_image(tools, picture, source_rectangle, plan)
 	return { resize_plan = plan, read_resized = read_resized }
 end
 
+-- resize_overlay(tools, over, part, plan): Returns a RenderOverlay (image.image_reader) that resizes the result of another one in the same
+-- way as the image.
 function M.resize_overlay(tools, over, part, plan)
-	--: is(tools, ResizingDependencies); is(over, Function({ pictures.ImageRectangle }, { memories.UInt32s })); is(part, pictures.ImageRectangle); is(plan, resizing.ResizePlan)
-	--: returns(Function({ pictures.ImageRectangle }, { memories.UInt32s }))
+	--: is(tools, ResizingDependencies); is(over, Function({ image_orientation.ImageRectangle }, { memories.UInt32s })); is(part, image_orientation.ImageRectangle); is(plan, resizing.ResizePlan)
+	--: returns(Function({ image_orientation.ImageRectangle }, { memories.UInt32s }))
 	local memory = tools.pixel_memory
 	local across, down = create_resampled_axis(memory, part.width, plan.scaled_width), create_resampled_axis(memory, part.height, plan.scaled_height)
 	local x, y = get_scaled_offset(plan)
-	-- At once, as whoever asks wants it.
+	-- Not in slices, because a RenderOverlay returns its pixels immediately.
 	local at_once = { pixel_memory = memory, run_in_slices = function(f, callback)
 		f(function() end)
 		callback(nil)

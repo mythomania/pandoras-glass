@@ -1,7 +1,5 @@
--- What a Krita document (.kra, .krz) says about itself: maindoc.xml has the image and its layers, documentinfo.xml who made it and when.
--- The names are those of Krita's plugins/impex/libkra/kis_kra_tags.h and libs/pigment/KoColorModelStandardIds.cpp.
---
---   krita.read_facts(texts) -> a Facts of image.flattened. texts: the content of each entry that is there, by its path
+-- Reads what a Krita document (.kra, .krz) says about itself. maindoc.xml describes the image and its layers, documentinfo.xml the author
+-- and the dates. The names are those of Krita's plugins/impex/libkra/kis_kra_tags.h and libs/pigment/KoColorModelStandardIds.cpp.
 local metadata_entries = require("image.metadata.entries")
 local exif_tags = require("image.metadata.exif_tags")
 local property = require("search.property")
@@ -11,19 +9,22 @@ local M = {}
 
 --: local Entry = metadata_entries.MetadataEntry
 --: local Element = xml.Element
+-- width, height: In pixels, or nil if the file doesn't say.
+-- sections: For the metadata view.
+-- properties: What the file can be found by, except the width and height.
+-- problems: Descriptions of what can't be read.
 --: LayeredImageFacts = { width = Optional(Number), height = Optional(Number), sections = List(Entry), properties = List(property.Property), problems = List(String) }
 
--- More layers than this aren't listed.
 M.MAX_LISTED_LAYERS = 10000
 
 local LAYER_TYPE_LABELS = { paintlayer = "Paint layer", grouplayer = "Group layer", adjustmentlayer = "Filter layer", generatorlayer = "Fill layer", clonelayer = "Clone layer", shapelayer = "Vector layer", filelayer = "File layer",
 	referenceimages = "Reference images", transparencymask = "Transparency mask", filtermask = "Filter mask", transformmask = "Transform mask", selectionmask = "Selection mask", colorizemask = "Colorize mask" } --: is(LAYER_TYPE_LABELS, Map(String, String))
--- The ids of the color spaces begin with their model. Longer ones first, as "GRAYA" begins with "GRAY".
+-- Color space IDs start with the color model. Longer prefixes come first, because "GRAYA" starts with "GRAY".
 local COLOR_MODEL_LABELS = { { "YCBCRA", "YCbCr/Alpha" }, { "YCBCR", "YCbCr/Alpha" }, { "CMYKA", "CMYK/Alpha" }, { "GRAYA", "Grayscale/Alpha" }, { "CMYK", "CMYK/Alpha" }, { "RGBA", "RGB/Alpha" }, { "LABA", "L*a*b*/Alpha" }, { "XYZA", "XYZ/Alpha" }, { "GRAY", "Grayscale" } } --: is(COLOR_MODEL_LABELS, List(List(String)))
 local BIT_DEPTH_LABELS = { F16 = "16-bit float", F32 = "32-bit float", F64 = "64-bit float", U16 = "16-bit integer", ["16"] = "16-bit integer", U8 = "8-bit integer", ["8"] = "8-bit integer" } --: is(BIT_DEPTH_LABELS, Map(String, String))
 
--- "RGBAF16" -> "RGB/Alpha", "16-bit float". Without a depth in it, an id is of 8 bits, but for "LABA", which is of 16.
-function M.find_color_space_labels(id)
+-- Returns "RGB/Alpha" and "16-bit float" for "RGBAF16". IDs without a bit depth have 8 bits, except "LABA", which has 16.
+local function find_color_space_labels(id)
 	--: is(id, String)
 	--: returns(Optional(String), Optional(String))
 	local upper = id:upper()
@@ -38,8 +39,8 @@ function M.find_color_space_labels(id)
 	return nil, nil
 end
 
--- "2024-07-04T18:30:05" as other metadata writes a time.
-function M.format_time(text)
+-- Formats "2024-07-04T18:30:05" in the same way as the times of other metadata.
+local function format_time(text)
 	--: is(text, String)
 	--: returns(String)
 	local year, month, day, clock = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)[T ](%d%d:%d%d:%d%d)")
@@ -56,7 +57,8 @@ local function format_duration(seconds)
 	return math.floor(seconds) .. " s"
 end
 
--- "Paint layer · visible · 100% · normal". opacity: 0 to 1, or nil if the file doesn't say it.
+-- describe_layer(layer_type, is_visible, opacity, blend_mode): Returns a text such as "Paint layer · visible · 100% · normal". opacity:
+-- 0 to 1, or nil if the file doesn't say.
 function M.describe_layer(layer_type, is_visible, opacity, blend_mode)
 	--: is(layer_type, String); is(is_visible, Boolean); is(opacity, Optional(Number)); is(blend_mode, Optional(String))
 	--: returns(String)
@@ -68,7 +70,8 @@ end
 
 --: LayerListLimit = { remaining_layer_count = Number, omitted_layer_count = Number }
 
--- The layers in `element`, and under each its masks and the layers in it, as they are in the file: the first one is on top.
+-- Lists the layers in `element`. The masks and child layers of each layer are its child entries. The first layer is the top one, as in the
+-- file.
 local function list_layers(element, list_limit)
 	--: is(element, Element); is(list_limit, LayerListLimit)
 	--: returns(List(Entry))
@@ -85,7 +88,7 @@ local function list_layers(element, list_limit)
 			local name, layer_type = attributes.name or "", attributes.nodetype or ""
 			local opacity = tonumber(attributes.opacity or "")
 			local blend_mode = attributes.passthrough == "1" and "pass through" or attributes.compositeop
-			-- A mask has no blend mode and no opacity of its own.
+			-- Masks have no blend mode and no opacity.
 			local description = M.describe_layer(LAYER_TYPE_LABELS[layer_type] or layer_type, attributes.visible ~= "0", container_name == "layers" and opacity and opacity / 255 or nil, container_name == "layers" and blend_mode or nil)
 			local child_entries = list_layers(layer, list_limit)
 			if name == "" then name = "(unnamed)" end
@@ -100,7 +103,7 @@ local function list_layers(element, list_limit)
 	return out
 end
 
--- The text of each element in `element` that has some, by its name.
+-- Returns the texts of the child elements by element name, without empty ones.
 local function collect_texts(element)
 	--: is(element, Optional(Element))
 	--: returns(Map(String, String))
@@ -112,6 +115,7 @@ local function collect_texts(element)
 	return texts
 end
 
+-- read_facts(texts_by_path): Returns the facts. texts_by_path: The contents of the entries that exist.
 function M.read_facts(texts_by_path)
 	--: is(texts_by_path, Map(String, String))
 	--: returns(LayeredImageFacts)
@@ -133,7 +137,7 @@ function M.read_facts(texts_by_path)
 		if width and height and width >= 1 and height >= 1 and width % 1 == 0 and height % 1 == 0 and width < 2 ^ 31 and height < 2 ^ 31 then
 			facts.width, facts.height = width, height
 		end
-		-- Pixels per inch (kis_kra_saver.cpp writes the resolution in points times 72).
+		-- In pixels per inch (kis_kra_saver.cpp writes the resolution in points times 72).
 		local horizontal_ppi, vertical_ppi = tonumber(attributes["x-res"] or ""), tonumber(attributes["y-res"] or "")
 		if horizontal_ppi and vertical_ppi and horizontal_ppi > 0 and vertical_ppi > 0 then
 			local function round(value)
@@ -144,7 +148,7 @@ function M.read_facts(texts_by_path)
 			metadata_entries.add_text(image_entries, "Resolution", (horizontal_ppi == vertical_ppi and round(horizontal_ppi) or round(horizontal_ppi) .. " × " .. round(vertical_ppi)) .. " ppi")
 		end
 		local color_space_id = attributes.colorspacename or ""
-		local model, depth = M.find_color_space_labels(color_space_id)
+		local model, depth = find_color_space_labels(color_space_id)
 		metadata_entries.add_text(image_entries, "Color model", model or color_space_id)
 		metadata_entries.add_text(image_entries, "Bit depth", depth)
 		metadata_entries.add_text(image_entries, "Color profile", attributes.profile)
@@ -172,8 +176,8 @@ function M.read_facts(texts_by_path)
 		metadata_entries.add_text(document_entries, "Keywords", about_texts.keyword)
 		metadata_entries.add_text(document_entries, "Author", name)
 		metadata_entries.add_text(document_entries, "First author", about_texts["initial-creator"] ~= name and about_texts["initial-creator"] or nil)
-		metadata_entries.add_text(document_entries, "Created", created and M.format_time(created))
-		metadata_entries.add_text(document_entries, "Modified", changed and M.format_time(changed))
+		metadata_entries.add_text(document_entries, "Created", created and format_time(created))
+		metadata_entries.add_text(document_entries, "Modified", changed and format_time(changed))
 		metadata_entries.add_text(document_entries, "Editing time", seconds and seconds > 0 and format_duration(seconds) or nil)
 		metadata_entries.add_text(document_entries, "Revisions", about_texts["editing-cycles"])
 		metadata_entries.add_text(document_entries, "License", about_texts.license)

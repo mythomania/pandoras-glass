@@ -3,7 +3,7 @@ local converting = require("image.batch_conversion")
 local converting_here = require("image.in_process_converter")
 local converting_pictures = require("pdog.image_conversion")
 local picture_formats = require("pdog.image_formats")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local png_files = require("draw.png_file")
 local support = ...
 local eq, memory, files = support.eq, support.memory, support.files
@@ -12,10 +12,10 @@ local T = {}
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
-local its = pictures({ files = files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = (support.locked(sockets, fail)) })
-local function open(from, told) return its.open(from, told) end
+local its = pictures.create_image_reader({ files = files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = (support.locked(sockets, fail)) })
+local function open(from, told) return its.open_image(from, told) end
 local function new_hand(own_files)
-	return converting_here({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, open_image = open, image_encoder = nil, get_new_jpeg_quality = function() return nil end })
+	return converting_here.create_in_process_converter({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, open_image = open, image_encoder = nil, get_new_jpeg_quality = function() return nil end })
 end
 local function new(start, own_files)
 	return converting.create_batch_converter({ file_system = own_files or files, random_bytes = function(count) return ("r"):rep(count) end, log = fail, create_converter = start or function() return new_hand(own_files or files) end, get_capacity = function() return 2, 2 ^ 24 end })

@@ -1,7 +1,5 @@
--- What programs that generate images write about how they did it, as named texts: in PNG, in EXIF, or in the lowest bits of the pixels. Another program is another entry in `programs`.
---
---   read(fields, taken) -> what is shown of it (metadata.entries), or nil if no program here writes such fields. taken: gets the names of the fields that are shown
---   fields_in(text) -> the fields that a JSON object of texts has, or those of a text that sd-webui writes; nil: it's neither
+-- Reads the metadata that image generation programs write as named texts: in PNG, in EXIF, or in the lowest bits of the pixels. To support
+-- another program, add an entry to `programs`.
 local metadata_entries = require("image.metadata.entries")
 local json = require("web.json")
 local tag_labels = require("image.metadata.tag_labels")
@@ -36,9 +34,9 @@ local function get_string(value)
 	return type(value) == "string" and value or nil
 end
 
--- sd-webui (AUTOMATIC1111, Forge, and others that write the same): infotext_utils.py ---------------------------------
+-- sd-webui (AUTOMATIC1111, Forge, and others with the same format): infotext_utils.py ---------------------------------
 
--- "Steps: 20, Sampler: Euler a, Lora hashes: "a: 1, b: 2"", after the last line break
+-- Parses the last line, such as: Steps: 20, Sampler: Euler a, Lora hashes: "a: 1, b: 2"
 local function parse_settings(line)
 	--: is(line, String)
 	--: returns(Optional(List(Entry)))
@@ -72,7 +70,7 @@ local function read_webui(fields, shown_names)
 	local parameters = fields.parameters
 	if not parameters then return nil end
 	shown_names.parameters = true
-	-- Some programs write JSON there.
+	-- Some programs write JSON in this field.
 	local json_text = parameters:find("^%s*{") and metadata_entries.json_from_text(parameters)
 	if json_text then return { metadata_entries.create_json_entry("Settings", json_text) } end
 	local prompts, settings_line = parameters:match("^(.*)\n([^\n]*Steps: [^\n]*)%s*$")
@@ -116,7 +114,7 @@ local function read_novelai(fields, shown_names)
 	local entries, settings = {}, {} --: is(entries, List(Entry)); is(settings, List(Entry))
 	metadata_entries.add_text(entries, "Prompt", positive or get_string(parameters.prompt) or fields.Description)
 	metadata_entries.add_text(entries, "Negative prompt", negative or get_string(parameters.uc))
-	-- The two lists belong together by their order.
+	-- The two lists have the same order.
 	for i, character_json in ipairs(positive_characters) do
 		local character_entries, positive_character = {}, get_object_fields(character_json) --: is(character_entries, List(Entry))
 		local negative_character = get_object_fields(negative_characters[i])
@@ -140,7 +138,8 @@ end
 
 -- ComfyUI --------------------------------------------------------------------------------------------------------------
 --
--- "prompt" is what was run: { [id] = { class_type, inputs } }, where an input that comes from another node is a list { id, number of its output }. "workflow" is the graph as it was on the screen.
+-- "prompt" is what was run: { [id] = { class_type, inputs } }. An input that comes from another node is a list { id, output index }.
+-- "workflow" is the graph as it was on the screen.
 
 local MAX_FOLLOWED_NODES = 30
 
@@ -154,7 +153,7 @@ local function get_node(nodes, id)
 	return inputs and class and { node_class = class, node_inputs = inputs } or nil
 end
 
--- The prompt that leads to this input, along the nodes between.
+-- Returns the prompt that reaches this input through any nodes in between.
 local function find_prompt_from_input(nodes, value, name, depth)
 	--: is(nodes, Map(String, Json)); is(value, Optional(Json)); is(name, String); is(depth, Number)
 	--: returns(Optional(String))
@@ -165,7 +164,7 @@ local function find_prompt_from_input(nodes, value, name, depth)
 	for _, input in ipairs({ "text", "text_g", "text_l", "clip_l", "t5xxl", "prompt", "string", "value", "wildcard_text" }) do
 		local input_value = node.node_inputs[input]
 		local input_text = input_value ~= nil and find_prompt_from_input(nodes, input_value, name, depth + 1) or nil
-		-- The two parts of SDXL's prompt are often the same.
+		-- The two parts of an SDXL prompt are often the same.
 		if input_text and input_text ~= "" and texts[#texts] ~= input_text then texts[#texts + 1] = input_text end
 	end
 	if #texts > 0 then return table.concat(texts, "\n") end
@@ -177,7 +176,7 @@ local function find_prompt_from_input(nodes, value, name, depth)
 	return nil
 end
 
--- From the graph alone: the first value of a node that is directly connected.
+-- Finds the prompt from the graph alone: the first value of a node that is directly connected.
 local function find_prompt_in_graph(graph, name)
 	--: is(graph, Map(String, Json)); is(name, String)
 	--: returns(Optional(String))
@@ -214,7 +213,7 @@ local function read_comfyui(fields, shown_names)
 	local prompt, workflow = fields.prompt, fields.workflow
 	local prompt_json, workflow_json = prompt and metadata_entries.json_from_text(prompt) or nil, workflow and metadata_entries.json_from_text(workflow) or nil
 	local nodes, graph = get_object_fields(prompt_json and (json.parse(metadata_entries.quote_long_integers(prompt_json)))), get_object_fields(workflow_json and (json.parse(workflow_json)))
-	-- "prompt" alone can be another program's.
+	-- A field "prompt" alone can be from another program.
 	local has_nodes = false
 	for id in pairs(nodes or {}) do has_nodes = has_nodes or nodes ~= nil and get_node(nodes, id) ~= nil end
 	if not has_nodes and not graph then return nil end
@@ -235,7 +234,7 @@ local function read_comfyui(fields, shown_names)
 	for _, id in ipairs(ids) do
 		local node = nodes and get_node(nodes, id)
 		if not nodes or not node or not (node.node_inputs.positive ~= nil or node.node_inputs.guider ~= nil or node.node_class:find("Guider", 1, true)) then continue end
-		-- An image that is refined has several samplers, usually with the same prompt.
+		-- A refined image has several samplers, usually with the same prompt.
 		positive = positive or find_prompt_from_input(nodes, node.node_inputs.positive or node.node_inputs.guider or node.node_inputs.conditioning, "positive", 0)
 		negative = negative or find_prompt_from_input(nodes, node.node_inputs.negative or node.node_inputs.guider, "negative", 0)
 	end
@@ -257,13 +256,15 @@ local function read_comfyui(fields, shown_names)
 	return entries
 end
 
--- In the order in which they are asked. NovelAI's fields have usual names, and are told by "Software".
+-- The first one that recognizes the fields is used. NovelAI's fields have common names, and are recognized by the field "Software".
 local programs = {
 	{ label = "Stable Diffusion WebUI", read = read_webui },
 	{ label = "NovelAI", read = read_novelai },
 	{ label = "ComfyUI", read = read_comfyui },
 } --: is(programs, List(GeneratorProgram))
 
+-- read_generator_metadata(fields, shown_names): Returns the entries to show, or nil if no known program writes such fields. Adds the names
+-- of the fields that the entries include to shown_names.
 function M.read_generator_metadata(fields, shown_names)
 	--: is(fields, TextFields); is(shown_names, Set(String))
 	--: returns(Optional(List(Entry)))
@@ -277,6 +278,7 @@ function M.read_generator_metadata(fields, shown_names)
 	return nil
 end
 
+-- fields_from_text(text): Returns the fields of a JSON object, or of a text in the format of sd-webui. Returns nil if the text is neither.
 function M.fields_from_text(text)
 	--: is(text, String)
 	--: returns(Optional(TextFields))

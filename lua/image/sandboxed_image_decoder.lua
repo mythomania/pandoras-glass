@@ -1,10 +1,10 @@
--- What a locked process does with the file of pictures that it gets: sandboxed_process.process starts it, and image.image asks.
+-- What a locked process does with the file of pictures that it gets: sandboxed_process.process starts it, and image.image_reader asks.
 -- Nothing here can be relied on by the side that asks, since a broken file may have taken this over.
 --
 -- Everything here is as it's stored: not turned, with the colors of the file, and transparent pixels with their own colors. The other side
 -- does the rest, because Lua is slow in here (docs/media.md, "Pictures").
 --
---   "about" wide, high, is_small -> size, size of the profile, lacks. Written: what is in it (image.image reads it), each text followed by a zero byte,
+--   "about" wide, high, is_small -> size, size of the profile, lacks. Written: what is in it (image.image_reader reads it), each text followed by a zero byte,
 --     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller.
 --     is_small: 1 if this process has the small FFmpeg. If the full one may do better, lacks isn't 0, and nothing is written: 1: this can't
 --     read such a file, 2: it can't decode what is in it
@@ -14,9 +14,9 @@
 --   "rows" from, count, is_alpha -> bytes. Written: these rows of the piece, 4 bytes for a pixel: blue, green, red, alpha; or
 --     with is_alpha 1 byte, of the picture that has the alpha for this one. With 16 bits per color: red, green, blue, alpha, little-endian
 local ffmpeg = require("c.ffmpeg")
-local heif = require("image.heif")
+local heif_properties = require("image.heif_properties")
 local memories = require("bind.memory")
-local message = require("sandboxed_process.message")
+local sandbox_child = require("sandboxed_process.child")
 local video_track = require("video.video_track")
 
 -- FFmpeg gets no more than this at once (bytes): one color of the largest picture, or all of them. It's what an int can say.
@@ -45,6 +45,7 @@ end
 
 return function(sys)
 	--: is(sys, video_track.System)
+	--: returns(sandbox_child.PrepareRequestHandler)
 	local f, memory = sys.libraries.ffmpeg, sys.memory
 
 	return function()
@@ -58,13 +59,13 @@ return function(sys)
 		-- past: the pictures before this one that are still there, the oldest first.
 		-- Of a picture made of tiles, only the frame is there. profile, matrix: what FFmpeg says of the whole of it.
 		--: PastFrame = { frame_number = Number, frame = ffmpeg.AVFrame, byte_count = Number }
-		--: ImageTrackDecoder = { past_frames = List(PastFrame), track_index = Number, format_context = Optional(ffmpeg.AVFormatContext), codec_context = Optional(ffmpeg.AVCodecContext), frame = Optional(ffmpeg.AVFrame), frame_number = Number, halving_count = Number, has_read_all = Boolean, properties = Optional(heif.HeifImageProperties), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
+		--: ImageTrackDecoder = { past_frames = List(PastFrame), track_index = Number, format_context = Optional(ffmpeg.AVFormatContext), codec_context = Optional(ffmpeg.AVCodecContext), frame = Optional(ffmpeg.AVFrame), frame_number = Number, halving_count = Number, has_read_all = Boolean, properties = Optional(heif_properties.HeifImageProperties), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
 		-- streams: which track each tile is, in the order in which they are put on each other. x, y: where, in the picture that is
 		-- shown. An offset can be below 0. w, h: its size. background: red, green, blue and alpha, from 0 to 255. colors: what the file says of those of each, by its track.
 		-- problem: what can't be shown of it
-		--: TileLayout = { track_indices = List(Number), tile_x = List(Number), tile_y = List(Number), width = Number, height = Number, background_rgba = List(Number), colors_by_track = Map(Number, heif.HeifColors), display_warning = Optional(String), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
+		--: TileLayout = { track_indices = List(Number), tile_x = List(Number), tile_y = List(Number), width = Number, height = Number, background_rgba = List(Number), colors_by_track = Map(Number, heif_properties.HeifColors), display_warning = Optional(String), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
 		-- properties: what a file with single pictures says of this one, or nil
-		--: DecodedImageSource = { track_index = Number, tile_layout = Optional(TileLayout), properties = Optional(heif.HeifImageProperties) }
+		--: DecodedImageSource = { track_index = Number, tile_layout = Optional(TileLayout), properties = Optional(heif_properties.HeifImageProperties) }
 
 		local function allocate_packet()
 			--: returns(ffmpeg.AVPacket)
@@ -111,7 +112,7 @@ return function(sys)
 		-- FFmpeg goes by the colors in the bytes. But "colr" is what counts in such a file.
 		local function set_frame_colors(frame, colors)
 			--: is(frame, ffmpeg.AVFrame)
-			--: is(colors, Optional(heif.HeifColors))
+			--: is(colors, Optional(heif_properties.HeifColors))
 			--: returns()
 			if not colors then return end
 			f.AVFrame_set_color_range(frame, colors.is_full_range and f.AVCOL_RANGE_JPEG or f.AVCOL_RANGE_MPEG)
@@ -124,7 +125,7 @@ return function(sys)
 		-- What of it is shown.
 		local function crop_frame(frame, image_properties)
 			--: is(frame, ffmpeg.AVFrame)
-			--: is(image_properties, heif.HeifImageProperties)
+			--: is(image_properties, heif_properties.HeifImageProperties)
 			--: returns()
 			if image_properties.left + image_properties.top + image_properties.right + image_properties.bottom == 0 then return end
 			f.AVFrame_set_crop_left(frame, image_properties.left)
@@ -222,7 +223,7 @@ return function(sys)
 		-- How a picture is put together from tiles, if the group says that.
 		local function read_tile_layout(group, find_item_properties)
 			--: is(group, ffmpeg.AVStreamGroup)
-			--: is(find_item_properties, Optional(Function({ Number }, { Optional(heif.HeifImageProperties) })))
+			--: is(find_item_properties, Optional(Function({ Number }, { Optional(heif_properties.HeifImageProperties) })))
 			--: returns(TileLayout)
 			local tile_layout = { track_indices = {}, tile_x = {}, tile_y = {}, width = f.AVStreamGroup_params_tile_grid_width(group) or 0,
 				height = f.AVStreamGroup_params_tile_grid_height(group) or 0, background_rgba = {}, colors_by_track = {}, display_warning = nil, profile = nil, matrix = nil }
@@ -296,7 +297,7 @@ return function(sys)
 				end
 			end
 			-- FFmpeg gives a track or group the number of its item (mov_read_infe and mov_parse_tiles in libavformat/mov.c).
-			local find_item_properties = format:find("mov", 1, true) and heif(opener.read) or nil
+			local find_item_properties = format:find("mov", 1, true) and heif_properties.create_property_finder(opener.read) or nil
 			local function create_source(source_track_index, source_group_index)
 				--: is(source_track_index, Optional(Number))
 				--: is(source_group_index, Optional(Number))

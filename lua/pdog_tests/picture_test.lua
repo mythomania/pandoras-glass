@@ -1,4 +1,4 @@
--- Pictures by image.image, as a program sees them. FFmpeg runs in locked processes.
+-- Pictures by image.image_reader, as a program sees them. FFmpeg runs in locked processes.
 --
 -- The files in data/tests/picture/ were made with ImageMagick and avifenc from nothing that is somebody's. four.jpg, alpha.* and p3.avif have 48x32
 -- pixels: red 200 30 40 at the upper left, green 30 180 60 at the upper right, blue 40 60 210 at the lower left, and light gray
@@ -7,7 +7,7 @@
 -- for a pixel, all white but 3, 2.
 local colors = require("image.colors")
 local cropped_reader = require("image.cropped_reader")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 
@@ -17,7 +17,7 @@ local idle, other_end = pair()
 local function read_file(path) return (support.files.read_file(path)) end
 local start, signal = support.locked(sockets, fail)
 local started = {}
-local its = pictures({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = function(work)
+local its = pictures.create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = function(work)
 	local process, why = start(work)
 	started[#started + 1] = process
 	return process, why
@@ -42,7 +42,7 @@ local function wait(ask)
 	return value, why
 end
 local function path_of(name) return support.root .. "/data/tests/picture/" .. name end
-local function open(from) return assert(wait(function(done) its.open(type(from) == "string" and { path = path_of(from) } or from, done) end)) end
+local function open(from) return assert(wait(function(done) its.open_image(type(from) == "string" and { path = path_of(from) } or from, done) end)) end
 local function read(picture, options) return assert(wait(function(done) picture:read(options or {}, done) end)) end
 
 -- Alpha, red, green and blue of a pixel.
@@ -275,16 +275,16 @@ function T.a_broken_tile_leaves_the_others()
 	is_near(at(image, 12, 8), COLORS.R, 3, "what is there")
 	is_near(at(image, 60, 8), { 255, 0, 0, 0 }, 3, "what isn't")
 	local none, why = wait(function(done)
-		its.open({ bytes = made_of({ { kind = "grid", about = grid(1, 1, 48, 32), of = { 2 }, has = { "size", "three" } }, { kind = "broken", has = TILE.has } }) }, done)
+		its.open_image({ bytes = made_of({ { kind = "grid", about = grid(1, 1, 48, 32), of = { 2 }, has = { "size", "three" } }, { kind = "broken", has = TILE.has } }) }, done)
 	end)
 	eq(none, nil)
 	assert(why:find("a tile can't be decoded", 1, true), why)
 end
 
 function T.what_a_file_says_of_a_picture()
-	local heif = support.library("image.heif")
+	local heif = support.library("image.heif_properties")
 	local function about(bytes, id)
-		local properties_of = heif(function(from, count) return bytes:sub(from + 1, from + count) end)
+		local properties_of = heif.create_property_finder(function(from, count) return bytes:sub(from + 1, from + count) end)
 		return properties_of and properties_of(id or 1)
 	end
 	local function of(...)
@@ -458,10 +458,10 @@ end
 
 function T.what_cant_be_read()
 	local function refused(from, wanted)
-		local picture, why = wait(function(done) its.open(from, done) end)
+		local picture, why = wait(function(done) its.open_image(from, done) end)
 		eq(picture, nil)
 		assert(why:find(wanted, 1, true), why)
-		picture, why = wait(function(done) its.read(from, {}, done) end)
+		picture, why = wait(function(done) its.read_image(from, {}, done) end)
 		eq(picture, nil)
 		assert(why:find(wanted, 1, true), why)
 	end
@@ -473,7 +473,7 @@ end
 
 function T.half_a_file_shows_what_is_there()
 	local jpeg = assert(read_file(path_of("four.jpg")))
-	local image, why = wait(function(done) its.read({ bytes = jpeg:sub(1, #jpeg - 20) }, {}, done) end)
+	local image, why = wait(function(done) its.read_image({ bytes = jpeg:sub(1, #jpeg - 20) }, {}, done) end)
 	assert(image, why)
 	is_near(at(image, 12, 8), COLORS.R, 4, "what is there")
 	local picture = open({ bytes = jpeg:sub(1, #jpeg - 20) })
@@ -486,7 +486,7 @@ function T.many_at_once()
 	local count, most = 0, 0
 	local requests = {}
 	for i = 1, 14 do
-		requests[i] = its.read({ path = path_of("four.jpg") }, { max_output_size = { width = 24, height = 24 } }, function(image, why)
+		requests[i] = its.read_image({ path = path_of("four.jpg") }, { max_output_size = { width = 24, height = 24 } }, function(image, why)
 			assert(image, why)
 			assert(i ~= 13, "it was cancelled")
 			count = count + 1

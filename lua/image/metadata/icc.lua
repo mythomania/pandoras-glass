@@ -1,8 +1,4 @@
--- What a color profile (ICC.1) says about itself.
---
---   name(profile) -> its description, or nil
---   space(profile) -> the colors that it's for, such as "RGB", "GRAY" and "CMYK"
---   chunk(profile) -> for a PNG file (third edition, 11.3.2.3), compressed as blocks that are only stored (RFC 1950 and 1951)
+-- Reads what an ICC profile (ICC.1) says about itself, and embeds profiles in PNG files.
 local byte_functions = require("image.metadata.bytes")
 
 local png_file = require("draw.png_file")
@@ -11,6 +7,7 @@ local M = {}
 
 local MAX_TAGS, ENGLISH_LANGUAGE_CODE = 200, "en"
 
+-- find_profile_name(profile): Returns the description of the profile, or nil.
 function M.find_profile_name(profile)
 	--: is(profile, String)
 	--: returns(Optional(String))
@@ -23,7 +20,7 @@ function M.find_profile_name(profile)
 			local tag_type = read_byte_range(profile, tag_position, 4)
 			if tag_type == "desc" then return byte_functions.utf8_from_utf8_or_latin1((read_byte_range(profile, tag_position + 12, read_unsigned_integer(profile, tag_position + 8, 4, false)):gsub("%z.*$", ""))) end
 			if tag_type ~= "mluc" then return nil end
-			-- One text for each language.
+			-- There is one text for each language.
 			local first_text = nil --: is(first_text, Optional(String))
 			for record_index = 0, math.min(MAX_TAGS, read_unsigned_integer(profile, tag_position + 8, 4, false)) - 1 do
 				local record_position = tag_position + 16 + record_index * 12
@@ -39,12 +36,15 @@ function M.find_profile_name(profile)
 	return name
 end
 
+-- get_color_space(profile): Returns the color space of the image data that the profile is for, such as "RGB", "GRAY" or "CMYK".
 function M.get_color_space(profile)
 	--: is(profile, String)
 	--: returns(String)
 	return (profile:sub(17, 20):gsub("%s+$", ""))
 end
 
+-- create_png_profile_chunk(profile): Returns an iCCP chunk (PNG third edition, 11.3.2.3). The profile is in stored blocks, without
+-- compression (RFC 1950 and 1951).
 function M.create_png_profile_chunk(profile)
 	--: is(profile, String)
 	--: returns(png_file.Chunk)

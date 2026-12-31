@@ -1,23 +1,17 @@
--- What is shown of metadata: names with values, in the order in which they are meant to be read, and written as JSON for the view of data files.
---
---   text(name, value), source(name, json), group(name, entries) -> Entry. json: valid JSON, whose order and numbers stay as they are
---   value(name, text) -> the same as `source` if the text is a JSON object or array, otherwise the same as `text`
---   json_of(text) -> the text if it's valid JSON, or nil. ComfyUI writes Python's NaN, which becomes null
---   exact(json) -> the same with integers of 16 digits or more as texts, as a Number would lose their last digits. ComfyUI's seeds have up to 20
---   text_of(entries, name) -> the text of the first entry with that name, or nil
---   add(entries, name, value): adds a text unless the value is nil or empty
---   write(entries) -> JSON. A name that is there twice gets a number
+-- Builds the names and values that the app shows of a file's metadata, in the order in which they are meant to be read, and serializes them
+-- as JSON.
 local byte_functions = require("image.metadata.bytes")
 local json = require("web.json")
 
 local M = {}
 
 --: MetadataEntry = { name = String, json_text = Optional(String), child_entries = Optional(List(MetadataEntry)) }
--- What a file says about itself, for a view of data: as JSON, and the keys of what is open in it at first.
+-- What a file says about itself, for the view of data files. json: The document. open: The keys that are expanded at first.
 --: JsonDocumentView = { json = String, open = List(String) }
 
 local INDENT = "  "
 
+-- create_json_entry(name, json_text): Returns an entry with valid JSON, whose key order and number formatting are kept.
 function M.create_json_entry(name, json_text)
 	--: is(name, String); is(json_text, String)
 	--: returns(MetadataEntry)
@@ -36,7 +30,7 @@ function M.create_group_entry(name, child_entries)
 	return { name = name, json_text = nil, child_entries = child_entries }
 end
 
--- Changes JSON outside of its texts.
+-- Changes JSON outside of its strings.
 local function replace_outside_strings(json_text, replace_part)
 	--: is(json_text, String); is(replace_part, Function({ String }, { String }))
 	--: returns(String)
@@ -63,12 +57,15 @@ local function replace_nan_with_null(json_text)
 	return replace_outside_strings(json_text, function(part) return (part:gsub("%-?Infinity", "null"):gsub("NaN", "null")) end)
 end
 
+-- quote_long_integers(json_text): Turns integers of 16 or more digits into strings, because a Number would lose their last digits.
+-- ComfyUI's seeds have up to 20 digits.
 function M.quote_long_integers(json_text)
 	--: is(json_text, String)
 	--: returns(String)
 	return replace_outside_strings(json_text, function(part) return (part:gsub("%f[%w%-%.]%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d+%f[^%w%.]", '"%0"')) end)
 end
 
+-- json_from_text(text): Returns the text if it's valid JSON, or nil. Replaces NaN, which ComfyUI writes, with null.
 function M.json_from_text(text)
 	--: is(text, String)
 	--: returns(Optional(String))
@@ -76,6 +73,7 @@ function M.json_from_text(text)
 	return json.parse(text) ~= nil and text or nil
 end
 
+-- create_entry_from_text(name, text): Returns a JSON entry if the text is a JSON object or array, and a text entry otherwise.
 function M.create_entry_from_text(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(MetadataEntry)
@@ -83,6 +81,7 @@ function M.create_entry_from_text(name, text)
 	return json_text and M.create_json_entry(name, json_text) or M.create_text_entry(name, text)
 end
 
+-- find_text(entries, name): Returns the text of the first entry with this name, or nil.
 function M.find_text(entries, name)
 	--: is(entries, List(MetadataEntry)); is(name, String)
 	--: returns(Optional(String))
@@ -93,6 +92,7 @@ function M.find_text(entries, name)
 	return nil
 end
 
+-- add_text(entries, name, value): Adds a text entry unless the value is nil or empty.
 function M.add_text(entries, name, value)
 	--: is(entries, List(MetadataEntry)); is(name, String); is(value, Optional(String))
 	--: returns()
@@ -117,6 +117,7 @@ local function serialize_object(entries, indent)
 	return "{\n" .. table.concat(parts, ",\n") .. "\n" .. indent .. "}"
 end
 
+-- serialize_entries(entries): Returns the entries as a JSON object. Repeated names get a number.
 function M.serialize_entries(entries)
 	--: is(entries, List(MetadataEntry))
 	--: returns(String)

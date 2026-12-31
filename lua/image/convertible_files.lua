@@ -1,12 +1,11 @@
--- Finds and converts pictures on the disk, one after the other: a ImageConverter of image.batch_conversion. Reading and writing files blocks, so on Linux it works in processes of its own (image.conversion_worker).
+-- Finds and converts image files, one after the other, as an ImageConverter of image.batch_conversion. Reading and writing files blocks, so
+-- on Linux this runs in processes of its own (image.conversion_worker).
 --
---   converting_files.new(tools, cropping, chunk) -> a Converter. tools: image_files: files.file_system's; open_to_convert: linux.system's open_picture; the rest as in computer.platform_interface. cropping: image.crop_file's. chunk: draw.png_chunk's
---
--- A picture is only written once it's complete in memory, in one go, so between two events there is never an unfinished file.
+-- A copy is complete in memory before it's written, and written without a break, so there is never a partial file while other code runs.
 local byte_functions = require("image.metadata.bytes")
-local metadata_containers = require("image.metadata.containers")
+local containers = require("image.metadata.containers")
 local batch_conversion = require("image.batch_conversion")
-local crop_file = require("image.crop_file")
+local crop_file = require("image.image_cropper")
 local files = require("files.file")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local file_categories = require("files.file_categories")
@@ -15,39 +14,40 @@ local file_system = require("files.file_system")
 local archive_writer = require("files.archive_writer")
 local path = require("path")
 local image_formats = require("pdog.image_formats")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local format_detection = require("media.format_detection")
 local video_source = require("video.video_source")
 local tiff_structure = require("image.metadata.tiff")
 
 local M = {}
 
--- For how long it looks for pictures until something else can happen (ms), and what it reads of each: enough for the size, which most formats have at the beginning (bytes).
+-- MAX_SLICE_MS: How long the search runs before other code can run.
+-- READ_START_BYTES: How much of each image is read. Enough for the size, which most formats have at the beginning.
 local MAX_SLICE_MS, READ_START_BYTES = 10, 2 ^ 16
--- As other new files (files.disk_worker_tasks): read by everybody, written by the user.
+-- The same as for other new files (files.disk_worker_tasks): readable by everyone, writable by the user.
 local NEW_FILE_PERMISSIONS = 420
 
 --: FileConverterDependencies = { image_files = file_system.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }) }
 --: extends(FileConverterDependencies, archive_writer.ArchiveWriterDependencies)
--- taken_names: in this folder, with those of the copies that are planned. closed_why: nothing can be written there
+-- taken_names: The names in this folder, including those of the planned copies. write_error: Why nothing can be written there, or nil.
 --: CopyFolder = { taken_names = Set(String), write_error = Optional(String) }
--- is_subfolder: it's below a folder that was given
+-- is_subfolder: The folder is below a selected one.
 --: FolderToSearch = { folder_path = String, is_subfolder = Boolean }
 
 function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 	--: is(dependencies, FileConverterDependencies); is(image_cropper, crop_file.ImageCropper); is(create_png_chunk, Function({ String, String }, { String }))
 	--: returns(batch_conversion.ImageConverter)
 	local disk = dependencies.image_files
-	local all_containers = metadata_containers(byte_functions.create_inflate_function(dependencies.memory), create_png_chunk)
+	local all_containers = containers.create_containers(byte_functions.create_inflate_function(dependencies.memory), create_png_chunk)
 
-	-- What the system said, without the path before it, which is said beside it: then many with the same reason can be told together.
+	-- Returns the error of the system without the path in front, which is shown separately. Then files with the same error can be grouped.
 	local function describe_failure(summary, error_message)
 		--: is(summary, String); is(error_message, Optional(String))
 		--: returns(String)
 		local reason = error_message and error_message:match(": ([^:]+)$") or error_message
 		return summary .. (reason and ": " .. reason or "") .. "."
 	end
-	-- How it begins, or nil and why. Never a device or a pipe, which could keep it waiting forever.
+	-- Returns the first bytes, or nil and the error message. Never opens a device or a pipe, which could block forever.
 	local function read_first_bytes(path_to_read)
 		--: is(path_to_read, String)
 		--: returns(Optional(String), Optional(String), Number)
@@ -61,7 +61,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		file:close()
 		return first_bytes, not first_bytes and describe_failure("Can't be read", read_error) or nil, status.size
 	end
-	-- How wide and high it's seen, if its format says so at the beginning.
+	-- Returns the displayed width and height, if the first bytes contain them.
 	local function find_displayed_dimensions(first_bytes)
 		--: is(first_bytes, String)
 		--: returns(Optional(Number), Optional(Number))
@@ -93,7 +93,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		--: returns()
 		local format_options, copy_folders = selection.format_options, {} --: is(copy_folders, Map(String, CopyFolder))
 		local extension = image_formats.find_file_extension(false, format_options.format) or format_options.format
-		-- Folders are gone through in the order in which they're found, with what is in the current one.
+		-- Folders are searched in the order in which they're found. current_folder is the one being searched.
 		local folders_to_search, next_folder_index, directory_entries, next_entry_index = {}, 1, {}, 1 --: is(folders_to_search, List(FolderToSearch)); is(directory_entries, List(path.DirectoryEntry))
 		local current_folder = nil --: is(current_folder, Optional(FolderToSearch))
 		local next_path_index, has_reported_all_found, other_file_count = 1, false, 0
@@ -110,16 +110,16 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			copy_folders[folder] = copy_folder
 			return copy_folder
 		end
-		-- One file. is_given: it was named, so it's also said if it isn't a picture. is_counted: it's only counted.
+		-- is_given: The file itself was selected, so it's reported even if it isn't an image. is_counted: Only count the file.
 		local function check_file(folder, name, is_given, is_counted)
 			--: is(folder, String); is(name, String); is(is_given, Boolean); is(is_counted, Boolean)
 			--: returns()
 			local file_path, category_id = path.join(folder, name), file_categories.category_id_from_file_name(name)
 			local first_bytes, read_error, byte_count = nil, nil, 0 --: is(first_bytes, Optional(String)); is(read_error, Optional(String)); is(byte_count, Number)
-			-- By its name where that says it, as very many files can be there. SVG and others begin like texts.
+			-- Go by the name if possible, because there can be very many files. SVG and other formats start like text files.
 			if category_id == "image" or category_id == "other" then first_bytes, read_error, byte_count = read_first_bytes(file_path) end
 			local format = first_bytes and format_detection.picture(first_bytes)
-			-- One that is broken from its first byte on is still one that somebody wants to have converted.
+			-- A selected file with a damaged start is still one that the user wants to convert.
 			if category_id ~= "image" and not format then
 				if is_given then callbacks.on_unconvertible_image(file_path, read_error or "Not a picture.") elseif not is_counted then other_file_count = other_file_count + 1 end
 				return
@@ -139,7 +139,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 				copy_name = stem .. (number > 1 and " " .. number or "") .. "." .. extension
 				number = number + 1
 			until not copy_folder.taken_names[copy_name]
-			-- Whether it's converted is decided later. If it is, it takes the next free name.
+			-- Whether it's converted is decided later. If so, it gets the next free name.
 			if not is_already then copy_folder.taken_names[copy_name] = true end
 			local width, height = find_displayed_dimensions(first_bytes)
 			local image = { original_path = file_path, copy_folder = folder, copy_name = copy_name, is_copy_name_numbered = number > 2, max_pixel_count = width and height and width * height, original_width = width, original_height = height, has_requested_format = is_already } --: is(image, batch_conversion.ImageToConvert)
@@ -150,7 +150,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			if other_file_count > 0 then callbacks.on_other_files(other_file_count) end
 			other_file_count = 0
 		end
-		-- One thing more. Returns whether there was one.
+		-- Handles one more file or folder. Returns whether there was one.
 		local function search_next()
 			--: returns(Boolean)
 			local entry, folder = directory_entries[next_entry_index], current_folder
@@ -159,7 +159,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 				local entry_path = path.join(folder.folder_path, entry.name)
 				if entry.name:sub(1, 1) == "." then return true end
 				if entry.file_type == "dir" then folders_to_search[#folders_to_search + 1] = { folder_path = entry_path, is_subfolder = true }
-				-- What a link leads to can be a folder, which could lead back here.
+				-- A link can lead to a folder that contains this one.
 				elseif entry.file_type ~= "link" or disk.find_file_type(entry_path) == "file" then check_file(folder.folder_path, entry.name, false, folder.is_subfolder and not selection.includes_subfolders) end
 				return true
 			end
@@ -170,7 +170,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 				return true
 			end
 			current_folder = folders_to_search[next_folder_index]
-			-- The given ones come first, as those below them are added behind.
+			-- The selected folders come first, because subfolders are added at the end.
 			if not has_reported_all_found and not selection.includes_subfolders and (not current_folder or current_folder.is_subfolder) then
 				has_reported_all_found = true
 				report_other_files()
@@ -203,11 +203,10 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		dependencies.schedule(search_slice, 0)
 	end
 
-	-- The conversion that is being done.
 	--: CurrentConversion = { is_canceled = Boolean, opening_request = Optional(pictures.Request), opened_picture = Optional(pictures.OpenImage) }
 	local current_conversion = nil --: is(current_conversion, Optional(CurrentConversion))
 
-	-- All of it or nothing.
+	-- Writes the complete file or nothing.
 	local function write_copy(image, partial_file_name, bytes)
 		--: is(image, batch_conversion.ImageToConvert); is(partial_file_name, String); is(bytes, String)
 		--: returns(Optional(String), Optional(String), Boolean)
@@ -222,7 +221,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			disk.remove(part_path)
 			return nil, describe_failure("The copy can't be saved", write_error), true
 		end
-		-- The planned name, unless it was taken since. Then the next free number.
+		-- Use the planned name unless it was taken in the meantime. Then use the next free number.
 		local stem, extension = image.copy_name:match("^(.+)(%.[^.]+)$")
 		local name, number = image.copy_name, 1
 		while true do
@@ -235,7 +234,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			number = number + 1
 			name = (stem or image.copy_name) .. " " .. number .. (extension or "")
 		end
-		-- The copy is there. That its name lasts through a power cut can't be had everywhere.
+		-- The copy exists. Not every file system can guarantee that its name survives a power failure.
 		disk.sync_dir(image.copy_folder)
 		return name, nil, false
 	end

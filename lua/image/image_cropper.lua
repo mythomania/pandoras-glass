@@ -18,15 +18,15 @@ local cropping = require("image.metadata.cropping")
 local image_orientation = require("image.orientation")
 local icc_profile = require("image.metadata.icc")
 local in_png = require("image.metadata.in_png")
-local create_jpeg_reencoder = require("image.jpeg_again")
-local create_jpeg_cropper = require("image.jpeg_crop")
-local create_jpeg_writer = require("image.jpeg_writing")
+local jpeg_reencoding = require("image.jpeg_reencoding")
+local jpeg_crop = require("image.jpeg_crop")
+local jpeg_writer = require("image.jpeg_writer")
 local memories = require("bind.memory")
-local image_reader = require("image.image")
+local image_reader = require("image.image_reader")
 local png_file = require("draw.png_file")
 local create_png_row_encoder = require("draw.png_rows")
 local image_metadata = require("image.metadata.image_metadata")
-local resized_image = require("image.resized")
+local resized_image = require("image.resized_image")
 local resizing = require("image.resizing")
 local tiff_structure = require("image.metadata.tiff")
 local image_encoder = require("image.image_encoder")
@@ -54,15 +54,14 @@ local ADDITIONAL_FORMATS = {
 local ENCODING_EFFORT = 5
 
 --: ImageCropperOptions = { memory = memories.Memory, metadata_reader = image_metadata.MetadataReader, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Number }, {}), get_jpeg_quality = Function({}, { Optional(Number) }), image_encoder = Optional(image_encoder.ImageEncoder) }
---: RenderOverlay = Function({ image_reader.ImageRectangle }, { memories.UInt32s })
 --: CropQuality = { quality_preset = Optional(String), max_file_bytes = Optional(Number), format_quality = Optional(Number) }
---: CropRequest = { part_dimensions = Optional(resizing.WantedDimensions), source_image = image_reader.OpenImage, source_bytes = String, crop_rectangle = image_reader.ImageRectangle, output_format = Optional(String), quality = Optional(CropQuality), should_remove_hidden_data = Boolean, render_overlay = Optional(RenderOverlay) }
+--: CropRequest = { part_dimensions = Optional(resizing.WantedDimensions), source_image = image_reader.OpenImage, source_bytes = String, crop_rectangle = image_orientation.ImageRectangle, output_format = Optional(String), quality = Optional(CropQuality), should_remove_hidden_data = Boolean, render_overlay = Optional(image_reader.RenderOverlay) }
 -- parsed_jpeg: nil if the file isn't a JPEG whose blocks can be copied, and if the part is resized.
 -- resized_part: what is encoded, if it has other dimensions than in the picture. The request's crop_rectangle is all of it then.
---: CropJob = { crop_request = CropRequest, encoded_format = String, parsed_jpeg = Optional(create_jpeg_cropper.ParsedJpeg), resized_part = Optional(resized_image.ResizedPart) }
+--: CropJob = { crop_request = CropRequest, encoded_format = String, parsed_jpeg = Optional(jpeg_crop.ParsedJpeg), resized_part = Optional(resized_image.ResizedPart) }
 --: CroppedImageFile = { bytes = String, format = String, data_loss_message = Optional(String) }
 --: CroppedImageCallback = Function({ Optional(CroppedImageFile), Optional(String) }, {})
---: ImageCropper = { parse_jpeg = Function({ String }, { Optional(create_jpeg_cropper.ParsedJpeg) }), get_lossless_crop_grid = Function({ image_reader.OpenImage, create_jpeg_cropper.ParsedJpeg }, { image_orientation.BlockGridAxis, image_orientation.BlockGridAxis }), is_jpeg = Function({ String }, { Boolean }), list_additional_formats = Function({}, { List(String) }), crop_image = Function({ CropRequest, CroppedImageCallback }, {}) }
+--: ImageCropper = { parse_croppable_jpeg = Function({ String }, { Optional(jpeg_crop.ParsedJpeg) }), get_lossless_crop_grid = Function({ image_reader.OpenImage, jpeg_crop.ParsedJpeg }, { image_orientation.BlockGridAxis, image_orientation.BlockGridAxis }), is_jpeg = Function({ String }, { Boolean }), list_additional_formats = Function({}, { List(String) }), crop_image = Function({ CropRequest, CroppedImageCallback }, {}) }
 
 -- How large the parts are that something has where one color is put over another. Neither color is premultiplied.
 local function blend_alpha(under_alpha, alpha)
@@ -117,7 +116,7 @@ end
 function M.create_image_cropper(options)
 	--: is(options, ImageCropperOptions)
 	--: returns(ImageCropper)
-	local jpeg_cropper, jpeg_reencoder, jpeg_writer, create_row_encoder = create_jpeg_cropper(options.memory), create_jpeg_reencoder(options.memory), create_jpeg_writer(options.memory), create_png_row_encoder(options.memory)
+	local jpeg_cropper, jpeg_reencoder, writer, create_row_encoder = jpeg_crop.create_jpeg_cropper(options.memory), jpeg_reencoding.create_jpeg_reencoder(options.memory), jpeg_writer.create_jpeg_writer(options.memory), create_png_row_encoder(options.memory)
 	-- Runs f a few ms at a time.
 	local function run_in_slices(run_task, callback)
 		--: is(run_task, Function({ Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
@@ -135,13 +134,13 @@ function M.create_image_cropper(options)
 	end
 
 	local function get_lossless_crop_grid(source_image, parsed_jpeg)
-		--: is(source_image, image_reader.OpenImage); is(parsed_jpeg, create_jpeg_cropper.ParsedJpeg)
+		--: is(source_image, image_reader.OpenImage); is(parsed_jpeg, jpeg_crop.ParsedJpeg)
 		--: returns(image_orientation.BlockGridAxis, image_orientation.BlockGridAxis)
-		return image_orientation.grid(source_image.exif_orientation, parsed_jpeg.width, parsed_jpeg.height, parsed_jpeg.mcu_width, parsed_jpeg.mcu_height)
+		return image_orientation.get_displayed_block_grid(source_image.exif_orientation, parsed_jpeg.width, parsed_jpeg.height, parsed_jpeg.mcu_width, parsed_jpeg.mcu_height)
 	end
 	-- Calls each(image, pause) for the part, some rows at a time.
 	local function read_bands(job, rectangle, has_16_bit_channels, handle_band, callback)
-		--: is(job, CropJob); is(rectangle, image_reader.ImageRectangle); is(has_16_bit_channels, Boolean); is(handle_band, Function({ image_reader.Image, Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
+		--: is(job, CropJob); is(rectangle, image_orientation.ImageRectangle); is(has_16_bit_channels, Boolean); is(handle_band, Function({ image_reader.Image, Function({}, {}) }, {})); is(callback, Function({ Optional(String) }, {}))
 		--: returns()
 		local band_height = max(1, floor(MAX_BAND_PIXELS / rectangle.width))
 		local function read_band(y)
@@ -149,7 +148,7 @@ function M.create_image_cropper(options)
 			--: returns()
 			if y >= rectangle.height then return callback(nil) end
 			local height = min(band_height, rectangle.height - y)
-			local band_rectangle = { x = rectangle.x, y = rectangle.y + y, width = rectangle.width, height = height } --: is(band_rectangle, image_reader.ImageRectangle)
+			local band_rectangle = { x = rectangle.x, y = rectangle.y + y, width = rectangle.width, height = height } --: is(band_rectangle, image_orientation.ImageRectangle)
 			local read_options = { crop_rectangle = band_rectangle, output_size = { width = rectangle.width, height = height }, should_keep_stored_colors = true, should_read_16_bit_channels = has_16_bit_channels } --: is(read_options, image_reader.ImageReadOptions)
 			read_part(job, read_options, function(image, error_message)
 				if not image then return callback(error_message or "the image can't be read") end
@@ -302,9 +301,9 @@ function M.create_image_cropper(options)
 		local source_image, parsed_jpeg, render_overlay, exif_orientation = crop_request.source_image, job.parsed_jpeg, crop_request.render_overlay, job.resized_part and 1 or crop_request.source_image.exif_orientation
 		local resized_part = job.resized_part
 		local displayed_width, displayed_height = resized_part and resized_part.resize_plan.result_width or source_image.width, resized_part and resized_part.resize_plan.result_height or source_image.height
-		local jpeg_header = parsed_jpeg or not resized_part and jpeg_cropper.describe(crop_request.source_bytes) or nil
+		local jpeg_header = parsed_jpeg or not resized_part and jpeg_cropper.parse_jpeg_header(crop_request.source_bytes) or nil
 		local stored_width, stored_height = jpeg_header and jpeg_header.width or exif_orientation > 4 and displayed_height or displayed_width, jpeg_header and jpeg_header.height or exif_orientation > 4 and displayed_width or displayed_height
-		local stored_rectangle, component_count = image_orientation.as_stored(exif_orientation, stored_width, stored_height, crop_request.crop_rectangle), jpeg_header and #jpeg_header.components or source_image.is_grayscale and 1 or 3
+		local stored_rectangle, component_count = image_orientation.stored_from_displayed_rectangle(exif_orientation, stored_width, stored_height, crop_request.crop_rectangle), jpeg_header and #jpeg_header.components or source_image.is_grayscale and 1 or 3
 		local icc_profile_bytes, data_loss_messages, metadata_segments = source_image.icc_profile_bytes, {}, "" --: is(data_loss_messages, List(String))
 		local color_space = icc_profile_bytes and icc_profile.get_color_space(icc_profile_bytes) or ""
 		-- What is drawn can have any color, and only one or three components can.
@@ -326,7 +325,7 @@ function M.create_image_cropper(options)
 
 		-- Encodes the blocks for which is_wanted(x, y, drawn) says so, by rows: x, y: which blocks, counted from the beginning of the area. drawn: whether something is drawn there. each(x, y): they are in `out` from to() on now
 		local function encode_mcus(jpeg_form, should_encode_mcu, get_destination, get_destination_offset, handle_mcu, encoded_callback)
-			--: is(jpeg_form, create_jpeg_reencoder.JpegForm); is(should_encode_mcu, Function({ Number, Number, Boolean }, { Boolean })); is(get_destination, Function({}, { memories.Int16s })); is(get_destination_offset, Function({}, { Number })); is(handle_mcu, Function({ Number, Number }, {})); is(encoded_callback, Function({ Optional(String) }, {}))
+			--: is(jpeg_form, jpeg_reencoding.JpegForm); is(should_encode_mcu, Function({ Number, Number, Boolean }, { Boolean })); is(get_destination, Function({}, { memories.Int16s })); is(get_destination_offset, Function({}, { Number })); is(handle_mcu, Function({ Number, Number }, {})); is(encoded_callback, Function({ Optional(String) }, {}))
 			--: returns()
 			local mcu_width, mcu_height, has_16_bit_channels = jpeg_form.mcu_width, jpeg_form.mcu_height, source_image.bits_per_channel > 8
 			local mcu_columns, band_height = ceil(stored_rectangle.width / mcu_width), max(1, floor(MAX_BAND_PIXELS / stored_rectangle.width / mcu_height)) * mcu_height
@@ -335,9 +334,9 @@ function M.create_image_cropper(options)
 				--: returns()
 				if top >= stored_rectangle.height then return encoded_callback(nil) end
 				local height = min(band_height, stored_rectangle.height - top)
-				local displayed_rectangle = image_orientation.as_seen(exif_orientation, stored_width, stored_height, { x = stored_rectangle.x, y = stored_rectangle.y + top, width = stored_rectangle.width, height = height })
-				local band_rectangle = { x = displayed_rectangle.x, y = displayed_rectangle.y, width = displayed_rectangle.width, height = displayed_rectangle.height } --: is(band_rectangle, image_reader.ImageRectangle)
-				local first_offset, column_step, row_step = image_orientation.spread(exif_orientation, stored_rectangle.width, height)
+				local displayed_rectangle = image_orientation.displayed_from_stored_rectangle(exif_orientation, stored_width, stored_height, { x = stored_rectangle.x, y = stored_rectangle.y + top, width = stored_rectangle.width, height = height })
+				local band_rectangle = { x = displayed_rectangle.x, y = displayed_rectangle.y, width = displayed_rectangle.width, height = displayed_rectangle.height } --: is(band_rectangle, image_orientation.ImageRectangle)
+				local first_offset, column_step, row_step = image_orientation.get_pixel_steps(exif_orientation, stored_rectangle.width, height)
 				local overlay_pixels = render_overlay and render_overlay(band_rectangle)
 				local mcu_indices = {} --: is(mcu_indices, List(Number))
 				run_in_slices(function(pause)
@@ -380,12 +379,12 @@ function M.create_image_cropper(options)
 							if overlay_argb >= 2 ^ 24 then r, g, b = blend_pixel(overlay_argb, r, g, b, max_channel_value, max_channel_value) end
 							return r * scale, g * scale, b * scale
 						end
-						--: is(get_pixel_channels, create_jpeg_reencoder.GetPixelChannels)
+						--: is(get_pixel_channels, jpeg_reencoding.GetPixelChannels)
 						run_in_slices(function(pause)
 							for i, mcu_index in ipairs(mcu_indices) do
 								local x = mcu_index % mcu_columns
 								local y = (mcu_index - x) / mcu_columns
-								jpeg_reencoder.group(jpeg_form, get_pixel_channels, x * mcu_width, y * mcu_height, stored_rectangle.width, height, get_destination(), get_destination_offset())
+								jpeg_reencoder.write_mcu(jpeg_form, get_pixel_channels, x * mcu_width, y * mcu_height, stored_rectangle.width, height, get_destination(), get_destination_offset())
 								handle_mcu(x, top / mcu_height + y)
 								if i % 16 == 0 then pause() end
 							end
@@ -407,9 +406,9 @@ function M.create_image_cropper(options)
 		local function reencode_completely()
 			local should_keep_profile = icc_profile_bytes ~= nil and (component_count == 1 and not must_add_colors or component_count == 3 and color_space ~= "GRAY")
 			if component_count == 4 then data_loss_messages[#data_loss_messages + 1] = "CMYK colors are converted to RGB." elseif must_add_colors and icc_profile_bytes then data_loss_messages[#data_loss_messages + 1] = "The grayscale color profile is removed." end
-			local jpeg_form = jpeg_reencoder.like(jpeg_header, { is_gray = source_image.is_grayscale, has_added_colors = must_add_colors, quality = jpeg_quality or options.get_jpeg_quality() })
-			local components, mcu_width, mcu_height, mcu_values, write_symbol, replay_symbols = jpeg_form.components, jpeg_form.mcu_width, jpeg_form.mcu_height, options.memory.Int16s(jpeg_form.values_per_mcu), jpeg_writer.recorder()
-			local write_block = jpeg_writer.blocks(write_symbol, jpeg_form.bits_per_channel)
+			local jpeg_form = jpeg_reencoder.create_jpeg_form(jpeg_header, { is_gray = source_image.is_grayscale, has_added_colors = must_add_colors, quality = jpeg_quality or options.get_jpeg_quality() })
+			local components, mcu_width, mcu_height, mcu_values, write_symbol, replay_symbols = jpeg_form.components, jpeg_form.mcu_width, jpeg_form.mcu_height, options.memory.Int16s(jpeg_form.values_per_mcu), writer.create_symbol_recorder()
+			local write_block = writer.create_block_writer(write_symbol, jpeg_form.bits_per_channel)
 			encode_mcus(jpeg_form, function() return true end, function() return mcu_values end, function() return 0 end, function(x, y)
 				local value_offset = 0
 				for i, component in ipairs(components) do
@@ -424,7 +423,7 @@ function M.create_image_cropper(options)
 			end, function(error_message)
 				if error_message then return callback(nil, error_message) end
 				local density_segment, color_segments = "", ""
-				if jpeg_header then density_segment, color_segments = jpeg_writer.kept(jpeg_header, jpeg_form.can_keep_adobe_segment, should_keep_profile)
+				if jpeg_header then density_segment, color_segments = writer.copy_density_and_color_segments(jpeg_header, { includes_adobe_segment = jpeg_form.can_keep_adobe_segment, includes_icc_profile = should_keep_profile })
 				elseif icc_profile_bytes and should_keep_profile then
 					-- ICC.1:2010, B.4: in pieces that fit a segment, each with its number and how many there are.
 					local segment_count = ceil(#icc_profile_bytes / MAX_ICC_SEGMENT_BYTES)
@@ -437,20 +436,20 @@ function M.create_image_cropper(options)
 				end
 				local bytes = ""
 				run_in_slices(function(pause)
-					bytes = jpeg_writer.file({ width = stored_rectangle.width, height = stored_rectangle.height, bits_per_channel = jpeg_form.bits_per_channel, components = components, quantization_segments = jpeg_form.quantization_segments, density_segment = density_segment, metadata_segments = metadata_segments, color_segments = color_segments }, replay_symbols, pause)
+					bytes = writer.write_jpeg({ width = stored_rectangle.width, height = stored_rectangle.height, bits_per_channel = jpeg_form.bits_per_channel, components = components, quantization_segments = jpeg_form.quantization_segments, density_segment = density_segment, metadata_segments = metadata_segments, color_segments = color_segments }, replay_symbols, pause)
 				end, function(write_error)
 					if write_error then callback(nil, write_error) else report_jpeg(bytes) end
 				end)
 			end)
 		end
 		if jpeg_quality or not parsed_jpeg or stored_rectangle.x % parsed_jpeg.mcu_width > 0 or stored_rectangle.y % parsed_jpeg.mcu_height > 0 then return reencode_completely() end
-		local hidden_pixel_count = jpeg_cropper.hidden(parsed_jpeg, stored_rectangle)
+		local hidden_pixel_count = jpeg_cropper.count_hidden_pixels(parsed_jpeg, stored_rectangle)
 		local should_clear_hidden_pixels = hidden_pixel_count > 0 and crop_request.should_remove_hidden_data
 		if (render_overlay or should_clear_hidden_pixels) and (must_add_colors or component_count ~= 1 and component_count ~= 3) then return reencode_completely() end
 
 		-- The rest of the blocks is copied.
 		local function copy_with_replaced_mcus(jpeg_form, should_encode_mcu)
-			--: is(jpeg_form, Optional(create_jpeg_reencoder.JpegForm)); is(should_encode_mcu, Function({ Number, Number, Boolean }, { Boolean }))
+			--: is(jpeg_form, Optional(jpeg_reencoding.JpegForm)); is(should_encode_mcu, Function({ Number, Number, Boolean }, { Boolean }))
 			--: returns()
 			local values_per_mcu, mcu_capacity = jpeg_form and jpeg_form.values_per_mcu or 64, 1
 			local mcu_values, mcu_indices, mcu_columns = options.memory.Int16s(values_per_mcu), {}, ceil(stored_rectangle.width / parsed_jpeg.mcu_width) --: is(mcu_indices, List(Number))
@@ -460,7 +459,7 @@ function M.create_image_cropper(options)
 				if error_message then return callback(nil, error_message) end
 				local bytes = ""
 				run_in_slices(function(pause)
-					bytes = jpeg_cropper.crop(parsed_jpeg, stored_rectangle, metadata_segments, pause, { mcu_indices = mcu_indices, mcu_values = mcu_values, values_per_mcu = values_per_mcu })
+					bytes = jpeg_cropper.crop_jpeg(parsed_jpeg, stored_rectangle, metadata_segments, pause, { mcu_indices = mcu_indices, mcu_values = mcu_values, values_per_mcu = values_per_mcu })
 				end, function(copy_error)
 					-- FFmpeg shows what it can of a damaged file.
 					if copy_error then return reencode_completely() end
@@ -481,7 +480,7 @@ function M.create_image_cropper(options)
 		if not render_overlay and not should_clear_hidden_pixels then return copy_with_replaced_mcus(nil, function() return false end) end
 		local last_mcu_column, last_mcu_row = ceil(stored_rectangle.width / parsed_jpeg.mcu_width) - 1, ceil(stored_rectangle.height / parsed_jpeg.mcu_height) - 1
 		-- Blocks that also have hidden pixels are made of what is seen of them.
-		copy_with_replaced_mcus(jpeg_reencoder.like(parsed_jpeg, { is_gray = source_image.is_grayscale, has_added_colors = false, quality = nil }), function(x, y, has_overlay) return has_overlay or should_clear_hidden_pixels and (x == last_mcu_column or y == last_mcu_row) end)
+		copy_with_replaced_mcus(jpeg_reencoder.create_jpeg_form(parsed_jpeg, { is_gray = source_image.is_grayscale, has_added_colors = false, quality = nil }), function(x, y, has_overlay) return has_overlay or should_clear_hidden_pixels and (x == last_mcu_column or y == last_mcu_row) end)
 	end
 
 	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
@@ -546,7 +545,7 @@ function M.create_image_cropper(options)
 					return encode_frame(frame_number + 1)
 				end
 				local height = min(band_height, rectangle.height - y)
-				local band_rectangle = { x = rectangle.x, y = rectangle.y + y, width = rectangle.width, height = height } --: is(band_rectangle, image_reader.ImageRectangle)
+				local band_rectangle = { x = rectangle.x, y = rectangle.y + y, width = rectangle.width, height = height } --: is(band_rectangle, image_orientation.ImageRectangle)
 				local read_options = { frame_number = frame_number, crop_rectangle = band_rectangle, output_size = { width = rectangle.width, height = height }, should_keep_stored_colors = true } --: is(read_options, image_reader.ImageReadOptions)
 				read_part(job, read_options, function(band_image, read_error)
 					if not band_image then return fail_encoding(read_error) end
@@ -615,7 +614,7 @@ function M.create_image_cropper(options)
 		if not resize_plan then return nil, callback, error_message end
 		if not resizing.changes_dimensions(resize_plan, rectangle.width, rectangle.height) then return job, callback, nil end
 		local resizing_dependencies = { pixel_memory = options.memory, run_in_slices = run_in_slices } --: is(resizing_dependencies, resized_image.ResizingDependencies)
-		local render_resized_overlay = nil --: is(render_resized_overlay, Optional(RenderOverlay))
+		local render_resized_overlay = nil --: is(render_resized_overlay, Optional(image_reader.RenderOverlay))
 		if render_overlay then
 			local resized_overlay = resized_image.resize_overlay(resizing_dependencies, render_overlay, rectangle, resize_plan)
 			render_resized_overlay = function(area) return resized_overlay(area) end
@@ -636,7 +635,7 @@ function M.create_image_cropper(options)
 		--: returns()
 		local encoded_format = crop_request.output_format or is_jpeg(crop_request.source_bytes) and "jpeg" or "png"
 		if encoded_format ~= "png" and encoded_format ~= "jpeg" and not ADDITIONAL_FORMATS[encoded_format] then return callback(nil, "this format can't be written here") end
-		local unresized_job = { crop_request = crop_request, encoded_format = encoded_format, parsed_jpeg = jpeg_cropper.look(crop_request.source_bytes), resized_part = nil } --: is(unresized_job, CropJob)
+		local unresized_job = { crop_request = crop_request, encoded_format = encoded_format, parsed_jpeg = jpeg_cropper.parse_croppable_jpeg(crop_request.source_bytes), resized_part = nil } --: is(unresized_job, CropJob)
 		local resized_job, job_callback, resize_error = create_resized_job(unresized_job, callback)
 		if not resized_job then return callback(nil, resize_error) end
 		local job = resized_job
@@ -662,7 +661,7 @@ function M.create_image_cropper(options)
 		for _, format_name in ipairs({ "webp", "avif", "gif" }) do if encoder and encoder.can_write_format(format_name) then format_names[#format_names + 1] = format_name end end
 		return format_names
 	end
-	return { parse_jpeg = jpeg_cropper.look, get_lossless_crop_grid = get_lossless_crop_grid, is_jpeg = is_jpeg, list_additional_formats = list_additional_formats, crop_image = crop_image }
+	return { parse_croppable_jpeg = jpeg_cropper.parse_croppable_jpeg, get_lossless_crop_grid = get_lossless_crop_grid, is_jpeg = is_jpeg, list_additional_formats = list_additional_formats, crop_image = crop_image }
 end
 
 return M

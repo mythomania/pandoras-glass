@@ -1,29 +1,27 @@
--- What the colors of a picture are on a screen of sRGB, by the ICC profile that says what they are in the picture.
+-- Converts the colors of an image to sRGB and back, according to the image's ICC profile.
 --
---   colors(profile, memory) -> Change, or nil and why: "it's sRGB already" is nil without a reason
---   Change: { curves, matrix, out, is_gray, known }: from 0 to 255 to light, by a curve for each color; the light by the matrix to that of sRGB; and
---     this back by `out`, whose index is the light from 0 to STEPS
---   apply(change, r, g, b) -> r, g, b: whole numbers from 0 to 255
---   of(change, color) -> color: the same for 0xRRGGBB, and faster for photos. known: two numbers for each color that it remembers: 1 more
---     than the color, and what it becomes
---
--- Profiles with a matrix and curves, as those of cameras, phones and screens, and for gray. Those with tables (printers, some scanners)
--- and for CMYK aren't. What sRGB can't show is cut off. The format: ICC.1:2022 (https://www.color.org/specification/ICC.1-2022-05.pdf),
--- 7.2 (header), 9.2 (tags), 10.6 (curv), 10.18 (para), 10.31 (XYZ).
+-- Supports profiles with a matrix and curves, which cameras, phones and screens use, and grayscale profiles. Doesn't support profiles with
+-- lookup tables (printers, some scanners) or for CMYK. Colors that sRGB can't represent are clipped. The format is ICC.1:2022
+-- (https://www.color.org/specification/ICC.1-2022-05.pdf), 7.2 (header), 9.2 (tags), 10.6 (curv), 10.18 (para), 10.31 (XYZ).
 local bit = require("bit")
 local memories = require("bind.memory")
 
 local floor, max, min = math.floor, math.max, math.min
 local band, bxor, rshift = bit.band, bit.bxor, bit.rshift
--- How many colors a Change remembers: a power of 2.
+-- How many converted colors a ColorConversion caches. Must be a power of 2.
 local CACHED_COLOR_COUNT = 2 ^ 15
 
 local LIGHT_STEPS = 4095
--- From XYZ, as profiles have it (for a white of D50), to the light of sRGB: the inverse of the colorants of sRGB adapted to D50 by Bradford's
+-- Converts XYZ with the white point D50, which profiles use, to linear sRGB. This is the inverse of the sRGB colorants adapted to D50 by
+-- Bradford's
 -- method, which are in every sRGB profile (0.43607 0.38515 0.14307, 0.22249 0.71687 0.06061, 0.01392 0.09708 0.71410).
 local LINEAR_SRGB_FROM_XYZ = { 3.13406, -1.61729, -0.49070, -0.97877, 1.91628, 0.03345, 0.07195, -0.22897, 1.40526 }
 
 --: ToneCurve = Function({ Number }, { Number })
+-- tone_curves: For each channel, the linear light of the values 0 to 255.
+-- light_matrix: Converts linear light to linear sRGB.
+-- srgb_values: The sRGB values for linear light from 0 to LIGHT_STEPS.
+-- cached_colors: Two numbers per slot: a color plus 1, and the converted color.
 --: ColorConversion = { tone_curves = List(memories.Doubles), light_matrix = List(Number), srgb_values = memories.Bytes, is_gray = Boolean, cached_colors = memories.UInt32s }
 
 local function read_uint16(s, offset)
@@ -38,7 +36,7 @@ local function read_uint32(s, offset)
 	--: returns(Number)
 	return read_uint16(s, offset) * 65536 + read_uint16(s, offset + 2)
 end
--- 16 bits before the point and 16 after it, with a sign.
+-- Reads an s15Fixed16Number.
 local function read_fixed_point(s, offset)
 	--: is(s, String)
 	--: is(offset, Number)
@@ -76,7 +74,7 @@ local function create_tone_curve(curve_tag)
 		if function_type == 0 then
 			return function(x) return x ^ g end
 		elseif function_type < 3 then
-			-- Below -b/a it's 0, or c.
+			-- Below -b/a, the result is 0 or c.
 			return function(x) return a * x + b >= 0 and (a * x + b) ^ g + c or c end
 		else
 			return function(x) return x >= d and max(0, a * x + b) ^ g + e or c * x + f end
@@ -85,7 +83,7 @@ local function create_tone_curve(curve_tag)
 	error("its color profile has an unknown type of curve", 0)
 end
 
--- The light of sRGB from 0 to 1 as it's stored (IEC 61966-2-1).
+-- Converts linear light from 0 to 1 to an sRGB value from 0 to 1 (IEC 61966-2-1).
 local function srgb_from_linear(x) return x <= 0.0031308 and 12.92 * x or 1.055 * x ^ (1 / 2.4) - 0.055 end
 
 local function srgb_value_from_light(color_conversion, light)
@@ -95,6 +93,7 @@ local function srgb_value_from_light(color_conversion, light)
 	return color_conversion.srgb_values:get(light > 0 and (light < 1 and floor(light * LIGHT_STEPS + 0.5) or LIGHT_STEPS) or 0)
 end
 
+-- convert_channels(color_conversion, r, g, b): Converts an image color to sRGB. The values are integers from 0 to 255.
 local function convert_channels(color_conversion, r, g, b)
 	--: is(color_conversion, ColorConversion)
 	--: is(r, Number)
@@ -114,7 +113,8 @@ local function convert_channels(color_conversion, r, g, b)
 		srgb_value_from_light(color_conversion, red * (m[7] or 0) + green * (m[8] or 0) + blue * (m[9] or 0))
 end
 
--- The same for 0xRRGGBB. Photos have the same colors again and again, near each other, so the last ones are kept.
+-- srgb_from_profile_rgb(color_conversion, color): Converts 0xRRGGBB. Faster than convert_channels for photos, because it caches colors, and
+-- neighboring pixels often have the same ones.
 local function srgb_from_profile_rgb(color_conversion, color)
 	--: is(color_conversion, ColorConversion)
 	--: is(color, Number)
@@ -129,7 +129,7 @@ local function srgb_from_profile_rgb(color_conversion, color)
 	return converted
 end
 
--- Whether nobody sees a difference.
+-- Returns whether the conversion changes no color visibly.
 local function is_identity(color_conversion)
 	--: is(color_conversion, ColorConversion)
 	--: returns(Boolean)
@@ -171,7 +171,7 @@ local function read_profile(profile, memory)
 		local tone_curve, values = create_tone_curve(curve_tag), memory.Doubles(256)
 		for v = 0, 255 do
 			local x = tone_curve(v / 255)
-			-- What isn't a number, or endless.
+			-- Replace NaN, and limit infinite values.
 			values:set(v, x == x and max(-1, min(2, x)) or 0)
 		end
 		curves[i] = values
@@ -187,6 +187,8 @@ local function read_profile(profile, memory)
 	return { tone_curves = curves, light_matrix = matrix, srgb_values = srgb_values, is_gray = is_gray, cached_colors = memory.UInt32s(CACHED_COLOR_COUNT * 2) }
 end
 
+-- create_color_conversion(profile, memory): Returns the ColorConversion for an ICC profile. Returns nil without an error message if the
+-- colors are already sRGB, and nil and the error message if the profile isn't supported.
 local function create_color_conversion(profile, memory)
 	--: is(profile, String)
 	--: is(memory, memories.Memory)
@@ -198,7 +200,7 @@ local function create_color_conversion(profile, memory)
 	return color_conversion
 end
 
--- Where in one of the profile's curves this light is, from 0 to 1. Curves never fall.
+-- Returns the value from 0 to 1 whose light is closest according to this curve. Requires a curve that never decreases.
 local function find_curve_position(curve_values, light)
 	--: is(curve_values, memories.Doubles); is(light, Number)
 	--: returns(Number)
@@ -212,7 +214,8 @@ local function find_curve_position(curve_values, light)
 end
 local function linear_from_srgb(value) return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4 end
 
--- The other way: the values in the colors of the profile, from 0 to 1, for 0xRRGGBB of sRGB. Colors that it doesn't have become the nearest value of each channel.
+-- profile_rgb_from_srgb(color_conversion, color): Converts 0xRRGGBB in sRGB to the color space of the profile. Returns the channels from 0
+-- to 1. Colors outside of that space get the nearest value of each channel.
 local function profile_rgb_from_srgb(color_conversion, color)
 	--: is(color_conversion, ColorConversion); is(color, Number)
 	--: returns(Number, Number, Number)

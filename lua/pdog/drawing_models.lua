@@ -252,7 +252,7 @@ function M.new(o)
 		o.opening.create_thumbnail(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
-			steps.set_current_operation(o.written.encode(image, told, true))
+			steps.set_current_operation(o.written.encode_as_png(image, told))
 		end)
 		return steps.operation
 	end } --: is(own, views.ModelViews)

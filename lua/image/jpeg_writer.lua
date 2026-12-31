@@ -1,13 +1,4 @@
--- Writes JPEG files (ITU-T T.81) from blocks of numbers that are already divided by the quantization tables: sequential, in one scan, with Huffman tables for just what is in them.
---
---   jpeg_writing(memory) -> Writing; memory: bind.memory
---     file(what, replay, pause) -> its bytes. replay(sink, pause): sends all of the image; it's called twice, with the same result
---       What: width, height, bits. components: as in the file, in the order of the scan. quantizers: DQT segments. density, head, colors: segments for the beginning, or ""
---       Sink(which, symbol, value, size): a symbol of table `which`, and `size` more bits
---     blocks(sink, bits) -> add(i, values, from): the next block of component i: 64 numbers, from values[from] on. values: nil: a block without anything in it
---     recorder() -> sink, replay: keeps what the sink gets
---     kept(jpeg, has_adobe, has_profile) -> density, colors: the segments of another file that say how large a pixel is and what the colors mean
---     segment(marker, data) -> bytes
+-- Writes JPEG files (ITU-T T.81) from quantized coefficients: sequential, with one scan and optimal Huffman tables.
 local bit = require("bit")
 local in_jpeg = require("image.metadata.in_jpeg")
 local memories = require("bind.memory")
@@ -15,18 +6,34 @@ local memories = require("bind.memory")
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local floor, min = math.floor, math.min
 
+local M = {}
+
 local SOF0, SOF1, DHT, SOS, DQT, APP0, APP2, APP14 = 0xC0, 0xC1, 0xC4, 0xDA, 0xDB, 0xE0, 0xE2, 0xEE
--- How many symbols are kept together.
+-- How many symbols a buffer of the recorder has.
 local RECORDED_SYMBOLS_PER_PART = 2 ^ 18
 
+-- As in the frame header (B.2.2).
 --: JpegComponent = { component_id = Number, horizontal_factor = Number, vertical_factor = Number, quantization_table_id = Number }
+-- components: In the order of the scan. quantization_segments: DQT segments.
+-- density_segment, metadata_segments, color_segments: Segments for the start of the file, or "".
 --: JpegFileContent = { width = Number, height = Number, bits_per_channel = Number, components = List(JpegComponent), quantization_segments = List(String), density_segment = String, metadata_segments = String, color_segments = String }
+-- write_symbol(table_index, symbol, value, bit_count): Writes a Huffman symbol of this table, then the lowest bit_count bits of the value.
 --: WriteJpegSymbol = Function({ Number, Number, Number, Number }, {})
+-- replay(write_symbol, pause): Sends all symbols of the image. Called twice, and must send the same symbols each time.
 --: ReplayJpegSymbols = Function({ WriteJpegSymbol, Function({}, {}) }, {})
+-- write_block(component_index, values, offset): Writes the next block of this component: 64 coefficients starting at values[offset].
+-- values: nil for an empty block.
 --: WriteJpegBlock = Function({ Number, Optional(memories.Int16s), Number }, {})
+--: CopyColorSegmentsOptions = { includes_adobe_segment = Boolean, includes_icc_profile = Boolean }
 --: JpegSource = { bytes = String, segments = List(in_jpeg.JpegSegment) }
---: JpegWriter = { write_jpeg = Function({ JpegFileContent, ReplayJpegSymbols, Function({}, {}) }, { String }), create_block_writer = Function({ WriteJpegSymbol, Number }, { WriteJpegBlock }), create_symbol_recorder = Function({}, { WriteJpegSymbol, ReplayJpegSymbols }), copy_density_and_color_segments = Function({ JpegSource, Boolean, Boolean }, { String, String }), create_segment = Function({ Number, String }, { String }) }
--- lengths, codes: by symbol.
+-- write_jpeg(content, replay, pause): Returns the bytes of the file. pause(): Called every few ms.
+-- create_block_writer(write_symbol, bits_per_channel): Returns a WriteJpegBlock that sends its symbols to write_symbol.
+-- create_symbol_recorder(): Returns a WriteJpegSymbol that records, and the function that replays the record.
+-- copy_density_and_color_segments(jpeg, copy_options): Returns the segments of another file that define its pixel density, and those that define what
+-- the colors mean.
+-- create_segment(marker, data): Returns the bytes of a segment.
+--: JpegWriter = { write_jpeg = Function({ JpegFileContent, ReplayJpegSymbols, Function({}, {}) }, { String }), create_block_writer = Function({ WriteJpegSymbol, Number }, { WriteJpegBlock }), create_symbol_recorder = Function({}, { WriteJpegSymbol, ReplayJpegSymbols }), copy_density_and_color_segments = Function({ JpegSource, CopyColorSegmentsOptions }, { String, String }), create_segment = Function({ Number, String }, { String }) }
+-- lengths, codes: Indexed by symbol.
 --: OptimalHuffmanCodes = { code_counts = String, symbols = String, lengths = memories.Int32s, codes = memories.Int32s }
 
 local function uint16_bytes_from_number(n)
@@ -40,10 +47,11 @@ local function create_segment(marker, data)
 	return "\255" .. string.char(marker) .. uint16_bytes_from_number(#data + 2) .. data
 end
 
-return function(memory)
+function M.create_jpeg_writer(memory)
 	--: is(memory, memories.Memory)
+	--: returns(JpegWriter)
 
-	-- Annex K.2, for the symbols that occur. No code has only ones, as 256 is a symbol that is never written.
+	-- Annex K.2, for the symbols that occur. The unused symbol 256 ensures that no code consists only of ones.
 	local function create_optimal_codes(symbol_counts)
 		--: is(symbol_counts, memories.Int32s)
 		--: returns(OptimalHuffmanCodes)
@@ -117,7 +125,7 @@ return function(memory)
 		--: is(write_symbol, WriteJpegSymbol); is(bits_per_channel, Number)
 		--: returns(WriteJpegBlock)
 		local last_dc_values, max_bit_count = memory.Int32s(4), bits_per_channel + 3
-		-- Tables 0 and 1 are for brightness, 2 and 3 for colors.
+		-- Tables 0 and 1 are for luma, 2 and 3 for chroma.
 		local function write_value(table_index, zeros, value)
 			--: is(table_index, Number); is(zeros, Number); is(value, Number)
 			--: returns()
@@ -129,7 +137,7 @@ return function(memory)
 		return function(component_index, values, offset)
 			local table_index = component_index == 1 and 0 or 2
 			if not values then
-				-- The brightness of the one before it, as A.2.4 recommends.
+				-- Repeat the DC value of the previous block, as A.2.4 recommends.
 				write_symbol(table_index, 0, 0, 0)
 				return write_symbol(table_index + 1, 0, 0, 0)
 			end
@@ -153,7 +161,7 @@ return function(memory)
 
 	local function create_symbol_recorder()
 		--: returns(WriteJpegSymbol, ReplayJpegSymbols)
-		-- Each: the size (4 bits), the table (2), the symbol (8) and the value (16).
+		-- Each number has bit_count (4 bits), table_index (2 bits), the symbol (8 bits) and the value (16 bits).
 		local parts, count, current_part = {}, RECORDED_SYMBOLS_PER_PART, memory.Int32s(1) --: is(parts, List(memories.Int32s))
 		return function(table_index, symbol, value, bit_count)
 			if count == RECORDED_SYMBOLS_PER_PART then
@@ -218,26 +226,28 @@ return function(memory)
 		for i, table_codes in ipairs(codes) do
 			huffman_data = huffman_data .. string.char(floor((i - 1) / 2) + (i - 1) % 2 * 16) .. table_codes.code_counts .. table_codes.symbols
 		end
-		-- Baseline only has 8 bits, and tables of 8 bits (B.2.2).
+		-- Baseline files only have 8 bits per channel and 8-bit quantization tables (B.2.2).
 		local is_baseline = content.bits_per_channel == 8
 		for _, quantization_segment in ipairs(content.quantization_segments) do if (quantization_segment:byte(5) or 0) >= 16 then is_baseline = false end end
 		return "\255\216" .. content.density_segment .. content.metadata_segments .. content.color_segments .. table.concat(content.quantization_segments) .. create_segment(is_baseline and SOF0 or SOF1, frame_data) .. create_segment(DHT, huffman_data)
 			.. create_segment(SOS, scan_data .. "\0\63\0") .. table.concat(parts) .. "\255\217"
 	end
 
-	local function copy_density_and_color_segments(jpeg, has_adobe, has_profile)
-		--: is(jpeg, JpegSource); is(has_adobe, Boolean); is(has_profile, Boolean)
+	local function copy_density_and_color_segments(jpeg, copy_options)
+		--: is(jpeg, JpegSource); is(copy_options, CopyColorSegmentsOptions)
 		--: returns(String, String)
 		local s, density_segment, color_segments = jpeg.bytes, "", ""
 		for _, jpeg_segment in ipairs(jpeg.segments) do
 			local marker, data_position, size = jpeg_segment.marker, jpeg_segment.data_position, jpeg_segment.end_position - jpeg_segment.data_position + 1
-			-- The last two bytes are the size of a thumbnail.
+			-- The last two bytes are the size of the thumbnail.
 			if marker == APP0 and density_segment == "" and s:sub(data_position, data_position + 4) == "JFIF\0" and size >= 14 then density_segment = create_segment(APP0, s:sub(data_position, data_position + 11) .. "\0\0")
-			elseif marker == APP14 and has_adobe and s:sub(data_position, data_position + 4) == "Adobe" and size >= 12 then color_segments = color_segments .. create_segment(APP14, s:sub(data_position, data_position + 11))
-			elseif marker == APP2 and has_profile and s:sub(data_position, data_position + 11) == "ICC_PROFILE\0" then color_segments = color_segments .. create_segment(APP2, s:sub(data_position, jpeg_segment.end_position)) end
+			elseif marker == APP14 and copy_options.includes_adobe_segment and s:sub(data_position, data_position + 4) == "Adobe" and size >= 12 then color_segments = color_segments .. create_segment(APP14, s:sub(data_position, data_position + 11))
+			elseif marker == APP2 and copy_options.includes_icc_profile and s:sub(data_position, data_position + 11) == "ICC_PROFILE\0" then color_segments = color_segments .. create_segment(APP2, s:sub(data_position, jpeg_segment.end_position)) end
 		end
 		return density_segment, color_segments
 	end
 
-	return { file = write_jpeg, blocks = create_block_writer, recorder = create_symbol_recorder, kept = copy_density_and_color_segments, segment = create_segment }
+	return { write_jpeg = write_jpeg, create_block_writer = create_block_writer, create_symbol_recorder = create_symbol_recorder, copy_density_and_color_segments = copy_density_and_color_segments, create_segment = create_segment }
 end
+
+return M

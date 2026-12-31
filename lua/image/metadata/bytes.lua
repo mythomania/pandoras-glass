@@ -1,14 +1,4 @@
--- Reading numbers and texts from the bytes of a file. Places are counted from 1, as in Lua's strings.
---
---   number(s, at, size, is_little) -> a whole number without a sign. Raises an error if the bytes aren't all there
---   part(s, at, count) -> so many bytes, or an error as above
---   write(value, size, is_little) -> the bytes of a number
---   text(s) -> UTF-8: s itself if it's valid, otherwise s read as Latin-1
---   utf16(s, is_little) -> UTF-8. A byte order mark takes precedence
---   patched(s, patches) -> s with these parts replaced by others of the same length. Where patches overlap, it's undefined which one wins
---   has_data(text) -> whether it contains encoded data, such as a picture in Base64: more than 1000 characters of these alphabets in a row, ignoring line breaks
---   without_data(text) -> the text without such parts
---   inflater(memory) -> inflate(data, most) -> decompressed zlib or gzip data. Raises an error if that is damaged or longer than `most` bytes
+-- Reads and writes the numbers and texts of binary file formats. Positions are counted from 1, as in Lua strings.
 local create_inflate = require("inflate")
 local json = require("web.json")
 local memories = require("bind.memory")
@@ -21,6 +11,8 @@ local M = {}
 
 local TRUNCATED_DATA_ERROR = "the data is truncated"
 
+-- read_unsigned_integer(s, position, byte_count, is_little_endian): Returns an unsigned integer. Raises an error if not all of its bytes
+-- exist.
 function M.read_unsigned_integer(s, position, byte_count, is_little_endian)
 	--: is(s, String); is(position, Number); is(byte_count, Number); is(is_little_endian, Boolean)
 	--: returns(Number)
@@ -30,6 +22,7 @@ function M.read_unsigned_integer(s, position, byte_count, is_little_endian)
 	return value
 end
 
+-- read_byte_range(s, position, count): Returns `count` bytes. Raises an error if not all of them exist.
 function M.read_byte_range(s, position, count)
 	--: is(s, String); is(position, Number); is(count, Number)
 	--: returns(String)
@@ -37,6 +30,7 @@ function M.read_byte_range(s, position, count)
 	return s:sub(position, position + count - 1)
 end
 
+-- bytes_from_unsigned_integer(value, byte_count, is_little_endian): Returns the bytes of an unsigned integer.
 function M.bytes_from_unsigned_integer(value, byte_count, is_little_endian)
 	--: is(value, Number); is(byte_count, Number); is(is_little_endian, Boolean)
 	--: returns(String)
@@ -49,6 +43,7 @@ function M.bytes_from_unsigned_integer(value, byte_count, is_little_endian)
 	return encoded
 end
 
+-- utf8_from_utf8_or_latin1(s): Returns `s` if it's valid UTF-8. Otherwise decodes it as Latin-1.
 function M.utf8_from_utf8_or_latin1(s)
 	--: is(s, String)
 	--: returns(String)
@@ -59,6 +54,7 @@ function M.utf8_from_utf8_or_latin1(s)
 	end))
 end
 
+-- utf8_from_utf16(s, is_little_endian): Converts UTF-16 to UTF-8. A byte order mark takes precedence over is_little_endian.
 function M.utf8_from_utf16(s, is_little_endian)
 	--: is(s, String); is(is_little_endian, Boolean)
 	--: returns(String)
@@ -79,6 +75,8 @@ function M.utf8_from_utf16(s, is_little_endian)
 	return table.concat(parts)
 end
 
+-- apply_patches(s, patches): Returns `s` with each range of bytes replaced by others of the same length. If patches overlap, it's undefined
+-- which one wins.
 function M.apply_patches(s, patches)
 	--: is(s, String); is(patches, List(BytePatch))
 	--: returns(String)
@@ -102,6 +100,9 @@ end
 -- The pattern matches Base64, base64url and hexadecimal, with line breaks and "/" optionally escaped as in JSON.
 local MAX_PLAIN_RUN_LENGTH = 1000
 
+-- remove_encoded_data(text): Returns the text without encoded data, such as an image in Base64.
+-- Encoded data is a run of more than 1000 characters of Base64, base64url or hexadecimal digits. Line breaks and "/" can be escaped as in
+-- JSON.
 function M.remove_encoded_data(text)
 	--: is(text, String)
 	--: returns(String)
@@ -113,12 +114,15 @@ function M.remove_encoded_data(text)
 		return run:match("\\+$") or ""
 	end))
 end
+-- has_encoded_data(text): Returns whether the text contains encoded data as remove_encoded_data defines it.
 function M.has_encoded_data(text)
 	--: is(text, String)
 	--: returns(Boolean)
 	return M.remove_encoded_data(text) ~= text
 end
 
+-- create_inflate_function(memory): Returns inflate(data, max_byte_count), which decompresses zlib and gzip data.
+-- inflate raises an error if the data is damaged, or longer than max_byte_count when decompressed.
 function M.create_inflate_function(memory)
 	--: is(memory, memories.Memory)
 	--: returns(Inflate)

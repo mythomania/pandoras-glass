@@ -1,6 +1,5 @@
--- What an OpenRaster file (.ora) says about itself in stack.xml (the Layer Stack Specification, openraster.org/baseline/layer-stack-spec.html): its size, its resolution and its layers.
---
---   openraster.read_facts(texts) -> a Facts of image.flattened. texts: the content of each entry that is there, by its path
+-- Reads what an OpenRaster file (.ora) says about itself in stack.xml: its size, its resolution and its layers (Layer Stack Specification,
+-- openraster.org/baseline/layer-stack-spec.html).
 local metadata_entries = require("image.metadata.entries")
 local krita = require("image.flattened.krita")
 local xml = require("net.xml")
@@ -10,7 +9,7 @@ local M = {}
 --: local Entry = metadata_entries.MetadataEntry
 --: local Element = xml.Element
 
--- The first element of a stack is the uppermost layer. What the file leaves out has the specification's default.
+-- The first element of a stack is the top layer. Missing attributes have the defaults of the specification.
 local function list_layers(stack, list_limit)
 	--: is(stack, Element); is(list_limit, krita.LayerListLimit)
 	--: returns(List(Entry))
@@ -37,6 +36,7 @@ local function list_layers(stack, list_limit)
 	return out
 end
 
+-- read_facts(texts_by_path): Returns the facts. texts_by_path: The contents of the entries that exist.
 function M.read_facts(texts)
 	--: is(texts, Map(String, String))
 	--: returns(krita.LayeredImageFacts)
@@ -52,7 +52,7 @@ function M.read_facts(texts)
 	if width and height and width >= 1 and height >= 1 and width % 1 == 0 and height % 1 == 0 and width < 2 ^ 31 and height < 2 ^ 31 then
 		facts.width, facts.height = width, height
 	end
-	-- Pixels per inch, 72 if the file doesn't say.
+	-- In pixels per inch. The default is 72.
 	local across, down = tonumber(attributes.xres or "") or 72, tonumber(attributes.yres or "") or 72
 	if across >= 1 and down >= 1 then metadata_entries.add_text(image_entries, "Resolution", (across == down and tostring(across) or across .. " × " .. down) .. " ppi") end
 	metadata_entries.add_text(image_entries, "OpenRaster version", attributes.version)

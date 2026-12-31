@@ -1,10 +1,4 @@
--- The tags of EXIF (CIPA DC-008, "Exif 3.0") and TIFF 6.0, with names and values as people write them.
---
---   label(list, number) -> its name, or "Tag 37510" if it isn't known
---   value(tiff, list, tag) -> a text for people, or nil if it's data that nobody can read, such as a maker note
---   is_text(list, tag) -> whether it's a text by its kind, or by what the tag is for
---   clock(text) -> the same as a Clock (times.days), or nil if it isn't a date. Hours can be missing, as in some XMP
---   date(text) -> "2024:07:04 18:30:05" as "Jul 4, 2024 18:30:05". Anything else stays as it is
+-- Describes the tags of EXIF (CIPA DC-008, "Exif 3.0") and TIFF 6.0: their names, and their values as people write them.
 local days = require("times.days")
 local byte_functions = require("image.metadata.bytes")
 local tiff_structure = require("image.metadata.tiff")
@@ -15,7 +9,7 @@ local M = {}
 --: TagDescription = { tag_label = String, format_value = Optional(FormatTagValue), encoding = Optional(String) }
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
--- So many values of a tag are shown, and so many bytes of a text.
+-- Limits of what is shown of one tag.
 local MAX_SHOWN_VALUES, MAX_TEXT_BYTES = 32, 2 ^ 20
 
 local function round(value, digits)
@@ -134,11 +128,12 @@ local function find_tag_description(directory_name, tag_number)
 	--: returns(Optional(TagDescription))
 	if directory_name == "GPS" then return GPS_TAGS[tag_number] end
 	if directory_name == "Interoperability" then return INTEROPERABILITY_TAGS[tag_number] end
-	-- Some programs write tags into the wrong list.
+	-- Some programs write tags into the wrong directory.
 	if directory_name == "Exif" then return EXIF_TAGS[tag_number] or IMAGE_TAGS[tag_number] end
 	return IMAGE_TAGS[tag_number] or EXIF_TAGS[tag_number]
 end
 
+-- get_tag_label(directory_name, tag_number): Returns the name of a tag, or "Tag 37510" if it's unknown.
 function M.get_tag_label(directory_name, tag_number)
 	--: is(directory_name, String); is(tag_number, Number)
 	--: returns(String)
@@ -146,6 +141,7 @@ function M.get_tag_label(directory_name, tag_number)
 	return description and description.tag_label or "Tag " .. tag_number
 end
 
+-- is_text_tag(directory_name, tag): Returns whether the value is text, according to its field type or to the purpose of the tag.
 function M.is_text_tag(directory_name, tag)
 	--: is(directory_name, String); is(tag, tiff_structure.TiffTag)
 	--: returns(Boolean)
@@ -153,6 +149,8 @@ function M.is_text_tag(directory_name, tag)
 	return tag.field_type == 2 or description ~= nil and (description.encoding == "comment" or description.encoding == "utf16")
 end
 
+-- clock_from_exif_date(text): Returns the date and time as a Clock (times.days), or nil if the text isn't a date. The time can be missing,
+-- as in some XMP.
 function M.clock_from_exif_date(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
@@ -163,6 +161,7 @@ function M.clock_from_exif_date(text)
 	return days.clock_from_date_and_time(day, tonumber(hour or "") or 0, tonumber(minute or "") or 0, tonumber(second or "") or 0)
 end
 
+-- format_exif_date(text): Formats "2024:07:04 18:30:05" as "Jul 4, 2024 18:30:05". Returns any other text unchanged.
 function M.format_exif_date(text)
 	--: is(text, String)
 	--: returns(String)
@@ -177,7 +176,7 @@ local function decode_comment(tiff, comment_bytes)
 	--: returns(Optional(String))
 	local charset, content = comment_bytes:sub(1, 8), comment_bytes:sub(9)
 	if charset == "UNICODE\0" then
-		-- The order should be that of the TIFF, but many programs write another one. In Latin text, the high bytes are zero.
+		-- The byte order should be that of the TIFF, but many programs write another one. In Latin text, the high bytes are zero.
 		local zero_high_bytes_first, zero_high_bytes_second = 0, 0
 		for i = 1, math.min(#content, 400) - 1, 2 do
 			if content:byte(i) == 0 then zero_high_bytes_first = zero_high_bytes_first + 1 end
@@ -191,6 +190,8 @@ local function decode_comment(tiff, comment_bytes)
 	return (byte_functions.utf8_from_utf8_or_latin1((comment_bytes:gsub("[%z ]+$", ""))))
 end
 
+-- format_tag_value(tiff, directory_name, tag): Returns the value as text for people, or nil if it's data that isn't readable, such as a
+-- maker note.
 function M.format_tag_value(tiff, directory_name, tag)
 	--: is(tiff, tiff_structure.Tiff); is(directory_name, String); is(tag, tiff_structure.TiffTag)
 	--: returns(Optional(String))
@@ -207,7 +208,7 @@ function M.format_tag_value(tiff, directory_name, tag)
 		local text = byte_functions.utf8_from_utf8_or_latin1(tiff_structure.read_text(tiff, tag)):gsub("%s+$", "")
 		return encoding == "date" and M.format_exif_date(text) or text
 	end
-	-- Kind 7 is data of any form. Up to 4 bytes it's usually numbers.
+	-- Field type 7 is arbitrary data. Up to 4 bytes of it are usually numbers.
 	if tag.field_type == 7 and tag.byte_count > 4 and not format_value then
 		local text = tiff_structure.read_text(tiff, tag):gsub("%z+$", "")
 		return not text:find("[%z\1-\8\11\12\14-\31\127-\255]") and text ~= "" and text or nil

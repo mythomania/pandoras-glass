@@ -1,13 +1,10 @@
--- IPTC metadata as IIM (Information Interchange Model, 4.2) has it.
---
---   read(bytes) -> its fields: Map from the number of a field of the second record to its texts
---   without_pictures(bytes, leave) -> IIM without previews and large unknown fields; leave(what) is called for these. Only records 1 and 2 are kept, which describe the image
---   entries(fields) -> all of them (metadata.entries)
+-- Reads and changes IPTC metadata in the format IIM (Information Interchange Model, 4.2).
 local byte_functions = require("image.metadata.bytes")
 local metadata_entries = require("image.metadata.entries")
 
 local M = {}
 
+-- The texts of each dataset of record 2, by dataset number.
 --: IptcFields = Map(Number, List(String))
 
 local FIELD_NAMES = { [3] = "Object type", [4] = "Object attribute", [5] = "Title", [7] = "Edit status", [10] = "Urgency", [12] = "Subject", [15] = "Category", [20] = "Supplemental categories", [22] = "Fixture", [25] = "Keywords", [26] = "Location code", [27] = "Location name", [30] = "Release date", [35] = "Release time", [37] = "Expiration date", [38] = "Expiration time",
@@ -15,10 +12,10 @@ local FIELD_NAMES = { [3] = "Object type", [4] = "Object attribute", [5] = "Titl
 	[103] = "Reference", [105] = "Headline", [110] = "Credit", [115] = "Source", [116] = "Copyright", [118] = "Contact", [120] = "Description", [122] = "Description writer", [221] = "Prefs", [228] = "Document notes" } --: is(FIELD_NAMES, Map(Number, String))
 local MAX_FIELDS = 5000
 
--- 2:200 to 2:202 contain a preview. LARGE: bytes; larger unknown fields may contain one, too.
+-- Datasets 2:200 to 2:202 contain a preview. Unknown datasets above this size (bytes) may contain one, too.
 local PREVIEW_FIELDS, MAX_UNCHECKED_BYTES = { [200] = true, [201] = true, [202] = true }, 1000 --: is(PREVIEW_FIELDS, Set(Number))
 
--- take(record, field, from, size, begins): called for each field. from, size: its data. begins: where its header starts.
+-- Calls callback(record, dataset, data position, data size, header position) for each dataset.
 local function read_each_field(s, callback)
 	--: is(s, String); is(callback, Function({ Number, Number, Number, Number, Number }, {}))
 	--: returns()
@@ -27,7 +24,7 @@ local function read_each_field(s, callback)
 		if position + 4 > #s or s:byte(position) ~= 0x1C then break end
 		local header_position, record, field_number, byte_count = position, s:byte(position + 1) or 0, s:byte(position + 2) or 0, byte_functions.read_unsigned_integer(s, position + 3, 2, false)
 		position = position + 5
-		-- Above that, these two bytes say how many bytes the size has.
+		-- Above that, these two bytes are the number of bytes of the size.
 		if byte_count >= 0x8000 then
 			local size_bytes = byte_count - 0x8000
 			if size_bytes > 4 then error("a field is damaged", 0) end
@@ -52,6 +49,8 @@ function M.parse_iptc(s)
 	return fields
 end
 
+-- remove_pictures(s, report_removed): Returns the IIM data without previews and without large unknown datasets, and calls report_removed
+-- for each of them. Only keeps records 1 and 2, which describe the image.
 function M.remove_pictures(s, report_removed)
 	--: is(s, String); is(report_removed, Function({ String }, {}))
 	--: returns(String)

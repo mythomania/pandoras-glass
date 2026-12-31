@@ -1,11 +1,4 @@
--- The metadata of an image file, whatever format it has. docs/metadata.md has the design.
---
---   reading({ memory, open (linux.system's open_picture), chunk (draw.png_chunk's), flattened }) -> Reading. open: nil where pictures can't be decoded: then `read` finds nothing in the pixels
---     flattened: a image.flattened_reading, for files that hold a flattened image and say about themselves what their own program wrote; nil: those aren't read
---   read(bytes, told): told(Read). The image is only decoded if it can have metadata in its pixels
---   properties: a files.file_search ReadProperties: what images can be found by. It never decodes an image, so metadata hidden in the pixels isn't included, and it only reads the parts of the file that contain metadata
---   json(read) -> what is shown of it, for the view of data files. Names are in the order in which they're meant to be read
---   Read: container: nil if the format isn't known here. found: metadata.found's. hidden: metadata.stealth's. sections, contents: metadata.interpreting's
+-- Reads the metadata of image files of any format. docs/metadata.md explains the design.
 local byte_functions = require("image.metadata.bytes")
 local containers = require("image.metadata.containers")
 local entries = require("image.metadata.entries")
@@ -14,11 +7,11 @@ local files = require("files.file")
 local flattened = require("image.flattened")
 local flattened_reading = require("image.flattened_reading")
 local metadata_blocks = require("image.metadata.metadata_blocks")
-local read_metadata_segments = require("image.metadata.metadata_segments")
+local metadata_segments = require("image.metadata.metadata_segments")
 local interpreting = require("image.metadata.interpreting")
 local file_categories = require("files.file_categories")
 local memories = require("bind.memory")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local property = require("search.property")
 local results = require("results")
 local video_source = require("video.video_source")
@@ -26,24 +19,25 @@ local stealth_pnginfo = require("image.metadata.stealth_pnginfo")
 
 local M = {}
 
+-- container: nil if the format isn't supported.
+-- pixel_metadata: Metadata that is hidden in the pixels, or nil.
 --: ImageMetadata = { container = Optional(containers.MetadataContainer), found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), sections = List(entries.MetadataEntry), content_labels = List(String) }
+-- open: nil if images can't be decoded. Then metadata in the pixels isn't found.
+-- flattened_image_reader: nil to not read what files of drawing programs say about themselves.
 --: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.FlattenedImageReader) }
+-- property_reader: Provides the properties by which images can be found. Never decodes an image, so metadata hidden in the pixels isn't
+-- included. Only reads the parts of the file that contain metadata.
+-- read_metadata(bytes, callback): Only decodes the image if it can have metadata in its pixels.
 --: MetadataReader = { property_reader = file_finding.ReadProperties, read_metadata = Function({ String, Function({ ImageMetadata }, {}) }, {}) }
 
--- Has to change when `properties` returns something else for the same file.
+-- Change this whenever property_reader returns different properties for the same file.
 local VERSION = "image metadata 4"
-
-function M.json(read)
-	--: is(read, ImageMetadata)
-	--: returns(String)
-	return entries.serialize_entries(read.sections)
-end
 
 function M.create_metadata_reader(o)
 	--: is(o, ImageMetadataReaderOptions)
 	--: returns(MetadataReader)
 	local inflate = byte_functions.create_inflate_function(o.memory)
-	local known_containers = containers(inflate, o.create_png_chunk)
+	local known_containers = containers.create_containers(inflate, o.create_png_chunk)
 	local function read_container_metadata(s)
 		--: is(s, String)
 		--: returns(Optional(containers.MetadataContainer), metadata_blocks.FoundMetadata)
@@ -56,7 +50,7 @@ function M.create_metadata_reader(o)
 		end
 		return container, found_metadata
 	end
-	-- Of a file with a flattened image: what its format says, then what every file has. size: of the file, in bytes.
+	-- Returns the metadata of a file with a flattened image: first the facts from its format, then those that every file has.
 	local function interpret_flattened_file(flattened_file, error_message, byte_count)
 		--: is(flattened_file, Optional(flattened_reading.FlattenedImageFacts)); is(error_message, Optional(String)); is(byte_count, Number)
 		--: returns(metadata_blocks.FoundMetadata, List(entries.MetadataEntry), List(property.Property))
@@ -120,10 +114,10 @@ function M.create_metadata_reader(o)
 				callback(results.success(flattened_file and properties or nil))
 			end)
 		end
-		-- By its name, or without one by how it begins: a search reads each image, and one more read of each would be felt.
+		-- Go by the name if there is one, otherwise by the first bytes. One more read for each image would slow down a search noticeably.
 		if flattened_reader and name and flattened.has_flattened_image_extension(name) then return read_flattened_properties(flattened_reader) end
 		local operation_sequence = results.create_operation_sequence()
-		operation_sequence.set_current_operation(read_metadata_segments(file, function(segments_result)
+		operation_sequence.set_current_operation(metadata_segments.read_metadata_segments(file, function(segments_result)
 			-- Without metadata, the file can still be found by its name.
 			if segments_result.discriminator == "failed" then return callback(results.success(nil)) end
 			if segments_result.discriminator ~= "done" then return callback(segments_result) end

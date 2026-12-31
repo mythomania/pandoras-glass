@@ -1,25 +1,28 @@
--- What encoders of JPEG files share (ITU-T T.81): blocks of 8 by 8 samples as numbers, and the usual tables by which these are divided.
---
---   jpeg_blocks(memory) -> Blocks; memory: bind.memory
---     tables(quality) -> light, color: the tables of annex K at this quality, 1 to 100, as libjpeg counts it: 64 whole numbers each, in the order of the file
---     divisors(list) -> such a table for `turn`
---     turn(samples, at, row, by, to, out): the samples of a block, centered on 0, whose first one is at `at` and whose rows are `row` apart, to 64 numbers in the order of the file, from out[to] on
+-- Transforms and quantizes blocks of 8 x 8 samples for JPEG encoders (ITU-T T.81).
 local memories = require("bind.memory")
 
 local floor, max, min = math.floor, math.max, math.min
 
--- Annex K.1 and K.2, by rows.
+local M = {}
+
+-- Annex K.1 and K.2, row by row.
 local LUMA_QUANTIZATION = { 16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
 	18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99 }
 local CHROMA_QUANTIZATION = { 17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99,
 	99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99 }
 
+-- create_quantization_tables(quality): Returns the luma and the chroma table of annex K, scaled for a quality from 1 to 100 in the same way
+-- as in libjpeg. Each has 64 integers in zigzag order.
+-- create_divisors(table_values): Converts such a table for transform_block.
+-- transform_block(samples, first_offset, row_length, divisors, destination_offset, destination): Writes the 64 quantized coefficients of a
+-- block in zigzag order. The samples are centered on 0.
 --: JpegBlockTransform = { create_quantization_tables = Function({ Number }, { List(Number), List(Number) }), create_divisors = Function({ List(Number) }, { memories.Doubles }), transform_block = Function({ memories.Floats, Number, Number, memories.Doubles, Number, memories.Int16s }, {}) }
 
-return function(memory)
+function M.create_block_transform(memory)
 	--: is(memory, memories.Memory)
+	--: returns(JpegBlockTransform)
 
-	-- For each place in the zigzag of figure 5, the place in a block.
+	-- For each index in the zigzag order of figure 5, the index in a block.
 	local block_index_by_zigzag_index = memory.Int32s(64)
 	do
 		local x, y, is_up = 0, 0, true
@@ -32,7 +35,7 @@ return function(memory)
 			end
 		end
 	end
-	-- Annex A.3.3, one direction: by frequency, then by place.
+	-- The cosine transform of annex A.3.3 in one direction, by frequency and then by position.
 	local cosines = memory.Doubles(64)
 	for u = 0, 7 do
 		for x = 0, 7 do cosines:set(u * 8 + x, (u == 0 and 0.5 ^ 0.5 or 1) / 2 * math.cos((2 * x + 1) * u * math.pi / 16)) end
@@ -70,3 +73,5 @@ return function(memory)
 	end } --: is(transform, JpegBlockTransform)
 	return transform
 end
+
+return M

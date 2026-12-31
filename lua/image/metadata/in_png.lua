@@ -1,10 +1,4 @@
--- Metadata in PNG (third edition), and in the chunks of one that a WebP file has in "PNGC".
---
---   png(inflate) -> a Container (metadata.containers); besides:
---     chunks(bytes, at) -> the chunks from there on, up to IEND. Raises an error at the first one that is cut off, unless `failed` is given: then it's called with the reason
---     read_chunks(found, chunks)
---     kept(bytes) -> the chunks that say how the pixels are to be understood, for a file with the same pixels: colors and pixel density. Of a file that is cut off, those that are there
---   chunk(kind, data): one that draw.png_file writes
+-- Reads and removes metadata in PNG files (third edition), and in the PNG chunks that some WebP files contain.
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local png_file = require("draw.png_file")
@@ -18,11 +12,13 @@ local M = {}
 M.SIGNATURE = "\137PNG\r\n\26\n"
 local read_unsigned_integer, read_byte_range = byte_functions.read_unsigned_integer, byte_functions.read_byte_range
 local XMP_KEYWORD = "XML:com.adobe.xmp"
--- What a file needs to be seen as before: the pixels, transparency, animation, colors, and how large it is meant to be.
+-- The chunks that affect how the image is displayed: pixels, transparency, animation, colors and pixel density.
 local COLOR_CHUNK_TYPES = { gAMA = true, cHRM = true, sRGB = true, iCCP = true, cICP = true, mDCV = true, cLLI = true } --: is(COLOR_CHUNK_TYPES, Set(String))
 local IMAGE_CHUNK_TYPES = { IHDR = true, PLTE = true, IDAT = true, IEND = true, tRNS = true, bKGD = true, sBIT = true, hIST = true, pHYs = true, acTL = true, fcTL = true, fdAT = true } --: is(IMAGE_CHUNK_TYPES, Set(String))
 local CHUNK_NAMES = { tIME = "Modification time", caBX = "Content Credentials (C2PA)", sPLT = "Suggested palette", vpAg = "Virtual page", oFFs = "Offset" } --: is(CHUNK_NAMES, Map(String, String))
 
+-- list_chunks(s, position, on_error): Returns the chunks from this position up to IEND. If a chunk is truncated, calls
+-- on_error(error_message) and returns the chunks before it. Raises an error if on_error is nil.
 function M.list_chunks(s, position, on_error)
 	--: is(s, String); is(position, Number); is(on_error, Optional(Function({ String }, {})))
 	--: returns(List(PngChunkPosition), Number)
@@ -46,7 +42,7 @@ end
 function M.create_png_container(inflate)
 	--: is(inflate, byte_functions.Inflate)
 	--: returns({ read_chunks = Function({ metadata_blocks.FoundMetadata, String, List(PngChunkPosition) }, {}), read_metadata = Function({ String, metadata_blocks.FoundMetadata }, {}), remove_metadata = Function({ String, Number, Function({ String, String }, { String }) }, { String }) })
-	-- The keyword and the text of a chunk (11.3.3).
+	-- Returns the keyword and the text of a chunk (11.3.3).
 	local function read_text(chunk_type, data)
 		--: is(chunk_type, String); is(data, String)
 		--: returns(String, String)
@@ -105,6 +101,8 @@ function M.create_png_container(inflate)
 	end }
 end
 
+-- list_color_and_density_chunks(s): Returns the chunks that define what the pixel values mean and the pixel density, for a new file with
+-- the same pixels. Returns those before the damage if the file is truncated.
 function M.list_color_and_density_chunks(s)
 	--: is(s, String)
 	--: returns(List(Chunk))

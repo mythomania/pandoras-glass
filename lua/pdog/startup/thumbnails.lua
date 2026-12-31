@@ -3,7 +3,7 @@
 --   thumbnails({ sys, settings, log, path_of, ways }) -> a smalls.Kept, or nil if there is no place for them
 --     path_of(at): the path of a file on this computer, or nil: nothing is kept of others. ways: the one with the id "picture" reads what was kept
 local abilities = require("computer.platform_interface")
-local looks = require("image.previews")
+local looks = require("image.preview_cache")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
 local results = require("results")
@@ -19,7 +19,7 @@ local way = require("pdog.viewer")
 --:   ways = List(way.Viewer),
 --: }
 
--- What image.previews keeps are PNG files.
+-- What image.preview_cache keeps are PNG files.
 local PNG = "\137PNG\r\n\26\n"
 
 return function(o)

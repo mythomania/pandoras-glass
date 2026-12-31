@@ -1,21 +1,19 @@
--- Metadata in the lowest bits of an image's pixels ("stealth pnginfo"), as an extension of sd-webui and NovelAI write it: column by column, from the top left, either 1 bit in the alpha of each pixel, or 3 bits in red, green and blue.
--- First come 15 bytes that say which of these it is and whether the content is compressed with gzip, then its length in bits as 32 bits, then the content. The highest bit of each byte comes first.
---
---   read(picture, inflate, told): told(hidden, why): hidden is nil if there is nothing. why: what is there can't be read
---   Hidden: text (UTF-8). is_alpha. bits: how many there are, with those before the content
---   size_of(picture) -> width and height as stored in the file, as `clear` counts pixels
---   clear(px, w, h, way, hidden): clears the bits in a whole image (0xAARRGGBB, not premultiplied), w x h as it's seen
+-- Reads and clears metadata in the least significant bits of an image's pixels ("stealth pnginfo"), as an extension of sd-webui and NovelAI
+-- write it: column by column from the top left, with either 1 bit in the alpha of each pixel or 3 bits in its red, green and blue.
+-- The data starts with 15 bytes that identify the channels and whether the content is compressed with gzip. Then follow the length of the
+-- content in bits (32 bits) and the content. Bytes start with their most significant bit.
 local bit = require("bit")
 local byte_functions = require("image.metadata.bytes")
 local image_orientation = require("image.orientation")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local memories = require("bind.memory")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 
 local band, ceil, floor, max, min, rshift = bit.band, math.ceil, math.floor, math.max, math.min, bit.rshift
 
 local M = {}
 
+-- text: UTF-8. bit_count: The number of bits used, including those before the content.
 --: PixelMetadata = { text = String, is_in_alpha = Boolean, bit_count = Number }
 --: StealthFormat = { uses_alpha = Boolean, is_compressed = Boolean }
 
@@ -32,25 +30,24 @@ local function get_stored_size(picture)
 	local has_swapped_axes = (picture.exif_orientation or 1) > 4
 	return has_swapped_axes and picture.height or picture.width, has_swapped_axes and picture.width or picture.height
 end
-M.size_of = get_stored_size
 
--- The part of the seen image that these columns of the stored one are in.
+-- Returns the part of the displayed image that contains these columns of the stored image.
 local function rectangle_from_stored_columns(picture, column_count)
 	--: is(picture, pictures.OpenImage); is(column_count, Number)
-	--: returns(pictures.ImageRectangle)
+	--: returns(image_orientation.ImageRectangle)
 	local w, h = get_stored_size(picture)
-	local first_offset, column_step, row_step = image_orientation.spread(picture.exif_orientation or 1, w, h)
+	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(picture.exif_orientation or 1, w, h)
 	local last_offset, width = first_offset + (column_count - 1) * column_step + (h - 1) * row_step, picture.width
 	local x, y, to_x, to_y = first_offset % width, floor(first_offset / width), last_offset % width, floor(last_offset / width)
 	return { x = min(x, to_x), y = min(y, to_y), width = math.abs(to_x - x) + 1, height = math.abs(to_y - y) + 1 }
 end
 
--- count bytes from so many bits on, of an image that has the first `columns` columns as they're stored.
+-- Reads byte_count bytes from start_bit on. The image has the first column_count columns of the stored image.
 local function read_hidden_bytes(image, orientation, column_count, height, is_in_alpha, start_bit, byte_count)
 	--: is(image, pictures.Image); is(orientation, Number); is(column_count, Number); is(height, Number); is(is_in_alpha, Boolean); is(start_bit, Number); is(byte_count, Number)
 	--: returns(String)
 	local px, parts = image.px, {} --: is(parts, List(String))
-	local first_offset, column_step, row_step = image_orientation.spread(orientation, column_count, height)
+	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(orientation, column_count, height)
 	for i = 0, byte_count - 1 do
 		local value = 0
 		for bit_index = start_bit + i * 8, start_bit + i * 8 + 7 do
@@ -63,6 +60,8 @@ local function read_hidden_bytes(image, orientation, column_count, height, is_in
 	return table.concat(parts)
 end
 
+-- read_pixel_metadata(picture, inflate, callback): Calls callback(pixel_metadata, error_message). pixel_metadata is nil if there is none.
+-- error_message: Why metadata that exists can't be read.
 function M.read_pixel_metadata(picture, inflate, callback)
 	--: is(picture, pictures.OpenImage); is(inflate, byte_functions.Inflate); is(callback, Function({ Optional(PixelMetadata), Optional(String) }, {}))
 	--: returns()
@@ -108,18 +107,20 @@ function M.read_pixel_metadata(picture, inflate, callback)
 	end)
 end
 
+-- clear_pixel_metadata(px, w, h, orientation, pixel_metadata): Clears the bits in a whole image (0xAARRGGBB, not premultiplied) of the
+-- displayed size w x h.
 function M.clear_pixel_metadata(px, w, h, orientation, pixel_metadata)
 	--: is(px, memories.UInt32s); is(w, Number); is(h, Number); is(orientation, Number); is(pixel_metadata, PixelMetadata)
 	--: returns()
 	local width, height = orientation > 4 and h or w, orientation > 4 and w or h
-	local first_offset, column_step, row_step = image_orientation.spread(orientation, width, height)
+	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(orientation, width, height)
 	local count = pixel_metadata.is_in_alpha and width * height or min(width * height, ceil(pixel_metadata.bit_count / 3))
 	for i = 0, count - 1 do
 		local offset = first_offset + floor(i / height) * column_step + i % height * row_step
 		local color = px:get(offset)
 		if pixel_metadata.is_in_alpha then
 			local alpha = floor(color / 2 ^ 24)
-			-- What was opaque or transparent before the bits were written is so again.
+			-- Pixels that were fully opaque or transparent before the bits were written are so again.
 			alpha = alpha >= 254 and 255 or alpha <= 1 and 0 or alpha - alpha % 2
 			px:set(offset, alpha * 2 ^ 24 + color % 2 ^ 24)
 		else

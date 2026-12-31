@@ -1,15 +1,16 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and pdog.startup.main are the places that know which there are.
 --
---   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, wave_color, log, properties }) -> list: the Ways. metadata: image.metadata.image_metadata. cropping: image.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, wave_color, log, properties }) -> list: the Ways. metadata: image.metadata.image_metadata. cropping: image.image_cropper. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
 --     open(at, title): shows what is at an address. at_of_path(path) -> the address of a file or folder of the disk
 --     things: pdog.address_resolution's. where_is(at) -> what a list says of where a thing is that is in no folder
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); pdog.startup.main makes those tiles again when it changes
 --     saving: a files.save_queue. letters(size): how text in a picture is written
 --     repositories: of pdog.startup.repositories, or nil. text_help: of pdog.startup.text_checkers, or nil. run_way: of pdog.startup.script_runner, or nil. schemas, loading: of pdog.startup.schemas. families: of pdog.startup.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as pdog.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil
+local image_orientation = require("image.orientation")
 local abilities = require("computer.platform_interface")
 local also = require("pdog.viewers.alternative_views")
 local boards = require("boards.board")
-local crop_files = require("image.crop_file")
+local crop_files = require("image.image_cropper")
 local declared_settings = require("pdog.settings_schema")
 local display = require("draw.list")
 local document_ways = require("pdog.viewers.data")
@@ -31,7 +32,7 @@ local one_playing = require("pdog.exclusive_playback")
 local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
 local paints = require("draw.gradients_and_images")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local readings = require("image.metadata.image_metadata")
 local repository_signs = require("pdog.repository_signs")
 local results = require("results")
@@ -57,7 +58,7 @@ local web_loading = require("pdog.web_loading")
 --:   spectrograms = Spectrograms,
 --:   metadata = readings.MetadataReader,
 --:   cropping = crop_files.ImageCropper,
---:   pixels_of = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }),
+--:   pixels_of = Function({ List(boards.Item), image_orientation.ImageRectangle, Number }, { memories.UInt32s }),
 --:   letters = Function({ Number }, { layouts.TextStyle }),
 --:   blank = paints.Image,
 --: }
@@ -238,7 +239,7 @@ return function(o)
 		spectrograms.restyle()
 		return {}
 	end)
-	local cropping = require("image.crop_file").create_image_cropper({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, get_jpeg_quality = function() return settings.now().edited_jpeg_quality.value end, image_encoder = sys.image_encoder })
+	local cropping = require("image.image_cropper").create_image_cropper({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, get_jpeg_quality = function() return settings.now().edited_jpeg_quality.value end, image_encoder = sys.image_encoder })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size)
 		--: is(size, Number)
@@ -246,7 +247,7 @@ return function(o)
 		return { fonts = person.style(16).fonts, size = size }
 	end
 	local function pixels_of(items, area, by)
-		--: is(items, List(boards.Item)); is(area, pictures.ImageRectangle); is(by, Number)
+		--: is(items, List(boards.Item)); is(area, image_orientation.ImageRectangle); is(by, Number)
 		--: returns(memories.UInt32s)
 		return require("drawings.drawing_pixels").pixels(sys.memory, sys.glyphs, items, { x = area.x, y = area.y, w = area.width, h = area.height }, by, letters)
 	end

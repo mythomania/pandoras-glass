@@ -44,7 +44,6 @@ local files = require("files.file_system")
 local display_conversion = require("image.display_conversion")
 local image_orientation = require("image.orientation")
 local memories = require("bind.memory")
-local message = require("sandboxed_process.message")
 local sandboxed_process = require("sandboxed_process.process")
 local raster = require("draw.raster")
 local event_loop = require("event_loop")
@@ -52,6 +51,8 @@ local video_libraries = require("video.libraries")
 local open_media_source = require("video.video_source")
 
 local floor, max, min = math.floor, math.max, math.min
+
+local M = {}
 
 -- For how long a process may calculate until it's ready, and for one question (ms, all threads together).
 local MAX_START_CPU_MS, MAX_REQUEST_CPU_MS = 20000, 120000
@@ -78,10 +79,11 @@ local MIN_VECTOR_MIPMAP_LEVEL = -9
 --: ReadEmbeddedImage = Function({ String, ImageSize, Function({ Optional(Image) }, {}) }, {})
 --: VectorImageRenderer = { module_name = String, process_limits = sandboxed_process.SandboxLimits, max_request_cpu_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare_file = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
 --: ImageSize = { width = Number, height = Number }
---: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
---: extends(ImageRectangle, image_orientation.Area)
 --: local Limits = sandboxed_process.SandboxLimits
---: ImageReadOptions = { frame_number = Optional(Number), crop_rectangle = Optional(ImageRectangle), output_size = Optional(ImageSize), max_output_size = Optional(ImageSize), should_keep_stored_colors = Optional(Boolean), should_average_pixels = Optional(Boolean), should_read_16_bit_channels = Optional(Boolean) }
+-- render_overlay(area): Returns the pixels to draw over this area of an image, in pixels as displayed. Premultiplied 0xAARRGGBB in sRGB, one for each pixel
+-- of the image.
+--: RenderOverlay = Function({ image_orientation.ImageRectangle }, { memories.UInt32s })
+--: ImageReadOptions = { frame_number = Optional(Number), crop_rectangle = Optional(image_orientation.ImageRectangle), output_size = Optional(ImageSize), max_output_size = Optional(ImageSize), should_keep_stored_colors = Optional(Boolean), should_average_pixels = Optional(Boolean), should_read_16_bit_channels = Optional(Boolean) }
 --: ImageInfo = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number) }
 --: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, frame_number = Number, frame_duration_seconds = Optional(Number), frame_durations_seconds = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
 --: extends(Image, raster.Image)
@@ -95,6 +97,7 @@ local function create_request()
 	return setmetatable({ is_canceled = false, on_cancel = nil }, Request)
 end
 function Request:cancel()
+	--: returns()
 	if self.is_canceled then return end
 	self.is_canceled = true
 	local on_cancel = self.on_cancel
@@ -235,6 +238,7 @@ local function start_job(self)
 	-- What nobody else wants needn't come to its end.
 	if self.is_once then
 		job.request.on_cancel = function()
+			--: returns()
 			stop_process(self)
 			finish_job()
 		end
@@ -408,10 +412,10 @@ end
 local function get_requested_rectangle(self, options)
 	--: is(self, OpenImage)
 	--: is(options, ImageReadOptions)
-	--: returns(ImageRectangle, Number, Number)
+	--: returns(image_orientation.ImageRectangle, Number, Number)
 	check_integer(options.frame_number or 0, 0, self.frame_count - 1, "the number of a picture")
 	local full_rectangle = { x = 0, y = 0, width = self.width, height = self.height }
-	--: is(full_rectangle, ImageRectangle)
+	--: is(full_rectangle, image_orientation.ImageRectangle)
 	local crop_rectangle = options.crop_rectangle or full_rectangle
 	check_integer(crop_rectangle.x, 0, self.width - 1, "the left of a part") check_integer(crop_rectangle.y, 0, self.height - 1, "the top of a part")
 	check_integer(crop_rectangle.width, 1, self.width - crop_rectangle.x, "the width of a part") check_integer(crop_rectangle.height, 1, self.height - crop_rectangle.y, "the height of a part")
@@ -497,8 +501,8 @@ function read_pixels(self, process, options, request, callback)
 	-- From here on as it's stored: turned the other way.
 	local stored_output_width, stored_output_height, stored_part_width, stored_part_height = output_width, output_height, crop_rectangle.width, crop_rectangle.height
 	if exif_orientation > 4 then stored_output_width, stored_output_height, stored_part_width, stored_part_height = output_height, output_width, stored_part_height, stored_part_width end
-	local stored_rectangle = image_orientation.as_stored(exif_orientation, self.stored_width, self.stored_height, crop_rectangle)
-	local first_offset, column_step, row_step = image_orientation.spread(exif_orientation, stored_output_width, stored_output_height)
+	local stored_rectangle = image_orientation.stored_from_displayed_rectangle(exif_orientation, self.stored_width, self.stored_height, crop_rectangle)
+	local first_offset, column_step, row_step = image_orientation.get_pixel_steps(exif_orientation, stored_output_width, stored_output_height)
 
 	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
 	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
@@ -507,9 +511,16 @@ function read_pixels(self, process, options, request, callback)
 	local should_check_transparency = is_downscaled and not should_downscale_here
 	local requested_width, requested_height = should_downscale_here and stored_part_width or stored_output_width, should_downscale_here and stored_part_height or stored_output_height
 	local px = memory.UInt32s(has_16_bit_channels and 0 or output_width * output_height)
-	local downscaler = should_downscale_here and display_conversion.reducer(memory, stored_part_width, stored_part_height, stored_output_width, stored_output_height) or nil
+	local downscaler = should_downscale_here and display_conversion.create_image_reducer(memory, stored_part_width, stored_part_height, stored_output_width, stored_output_height) or nil
 	local band_height = max(1, floor(MAX_BAND_PIXELS / requested_width))
 
+	-- alpha_row: The alpha if it's stored separately, or nil. offset: Where the first pixel goes.
+	local function write_row(argb_row, alpha_row, count, offset)
+		--: is(argb_row, memories.UInt32s); is(alpha_row, Optional(memories.Bytes)); is(count, Number); is(offset, Number)
+		--: returns()
+		if options.should_keep_stored_colors then return display_conversion.write_stored_row(argb_row, alpha_row, count, px, offset, column_step) end
+		display_conversion.write_displayed_row(argb_row, alpha_row, count, color_conversion, px, offset, column_step)
+	end
 	local function report_image()
 		local frame_number, frame_durations_seconds, full_size = options.frame_number or 0, self.frame_durations_seconds, self.full_size
 		callback({ rgba16_pixels = rgba16_pixels, px = px, w = output_width, h = output_height, frame_number = frame_number, frame_duration_seconds = frame_durations_seconds and frame_durations_seconds[frame_number + 1] or nil, frame_durations_seconds = frame_durations_seconds, full_width = full_size and full_size.width or self.width, full_height = full_size and full_size.height or self.height,
@@ -541,7 +552,7 @@ function read_pixels(self, process, options, request, callback)
 		if request.is_canceled then return callback(nil) end
 		if first_row >= requested_height then
 			if not downscaler then return report_image() end
-			return process_rows(stored_output_height, function(y) display_conversion.finish(downscaler.output_pixels:subarray(y * stored_output_width, stored_output_width), nil, stored_output_width, color_conversion, px, first_offset + y * row_step, column_step, options.should_keep_stored_colors) end, stored_output_width, report_image)
+			return process_rows(stored_output_height, function(y) write_row(downscaler.output_pixels:subarray(y * stored_output_width, stored_output_width), nil, stored_output_width, first_offset + y * row_step) end, stored_output_width, report_image)
 		end
 		local row_count = min(band_height, requested_height - first_row)
 		if rgba16_pixels then
@@ -552,7 +563,7 @@ function read_pixels(self, process, options, request, callback)
 		end
 		read_rows(self, process, first_row, row_count, requested_width, function(argb_rows, alpha_rows, error_message)
 			if not argb_rows then return callback(nil, error_message) end
-			if should_check_transparency and display_conversion.is_mixed(argb_rows, row_count * requested_width) then
+			if should_check_transparency and display_conversion.has_partial_transparency(argb_rows, row_count * requested_width) then
 				self.has_partly_transparent_pixels = true
 				return read_pixels(self, process, options, request, callback)
 			end
@@ -561,7 +572,7 @@ function read_pixels(self, process, options, request, callback)
 				if downscaler then
 					downscaler:add_row(argb_row, alpha_row)
 				else
-					display_conversion.finish(argb_row, alpha_row, requested_width, color_conversion, px, first_offset + (first_row + y) * row_step, column_step, options.should_keep_stored_colors)
+					write_row(argb_row, alpha_row, requested_width, first_offset + (first_row + y) * row_step)
 				end
 			end, requested_width, function() read_band(first_row + row_count) end)
 		end)
@@ -608,6 +619,7 @@ function OpenImage:read(options, callback)
 end
 
 function OpenImage:close()
+	--: returns()
 	if self.is_closed then return end
 	self.is_closed, self.jobs = true, {}
 	local running_request = self.running
@@ -646,8 +658,17 @@ local function create_open_image(pool, media_source, is_once, is_embedded)
 	return self
 end
 
-return function(reader_options)
+-- open_image(media_source, callback, expected_image_info): Calls callback(image) or callback(nil, error_message). The caller closes the image, which keeps the
+-- file open, and possibly a process with the decoded image. expected_image_info: What an earlier read reported, or nil. If set, the image is opened immediately,
+-- and only decoded when it's read. The fields format, frame_durations_seconds, icc_profile_bytes and display_warning are only set after the first read. If the
+-- file turns out to be another image, reading fails.
+-- read_image(media_source, options, callback): Opens an image, reads it once and closes it. Faster if many images are read at a small size, such as for a list,
+-- because they can be decoded smaller.
+--: ImageReader = { open_image = Function({ open_media_source.MediaSource, ImageOpenedCallback, Optional(ImageInfo) }, { Request }), read_image = Function({ open_media_source.MediaSource, ImageReadOptions, ImageReadCallback }, { Request }) }
+
+function M.create_image_reader(reader_options)
 	--: is(reader_options, ImageReaderOptions)
+	--: returns(ImageReader)
 	local pool = { options = reader_options, waiting_images = {}, images_with_process = {} }
 	--: is(pool, ImageReaderPool)
 	local function read_embedded_image(bytes, max_output_size, callback)
@@ -685,5 +706,7 @@ return function(reader_options)
 		new_image.read_embedded_image = read_embedded_image
 		return add_read_job(new_image, options, callback)
 	end
-	return { open = open_image, read = read_image }
+	return { open_image = open_image, read_image = read_image }
 end
+
+return M

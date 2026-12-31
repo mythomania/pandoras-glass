@@ -1,7 +1,7 @@
--- Opens pictures and films with this repository's own libraries (image.image, video.video): FFmpeg in locked processes, whatever is in the file.
+-- Opens pictures and films with this repository's own libraries (image.image_reader, video.video): FFmpeg in locked processes, whatever is in the file.
 --
 --   library_opener({ tools, memory, copies, open_picture, open_film, play_film }) -> { pictures, films }: a PictureOpener and a FilmOpener (media.open_media)
---     open_picture, open_film: as image.image and video.video give them. copies: media.temporary_copies, where a film is while it's open
+--     open_picture, open_film: as image.image_reader and video.video give them. copies: media.temporary_copies, where a film is while it's open
 --     play_film: as video.player gives it, or nil: opened films then have no player of their own
 --   It gives pictures with 8 bits. It doesn't tell EXIF, and can't open SVG
 local copies_of = require("media.temporary_copies")
@@ -13,7 +13,7 @@ local library_player = require("media.library_player")
 local memories = require("bind.memory")
 local mixing = require("media.audio_mixing")
 local opening = require("media.open_media")
-local picture_library = require("image.image")
+local picture_library = require("image.image_reader")
 local pictures = require("media.images")
 local players = require("video.player")
 local playing = require("media.playing")

@@ -1,11 +1,5 @@
--- The metadata for a cropped image: without outdated values such as dimensions, and without anything that may still show what was cropped off (docs/metadata.md).
--- It works as an allowlist: only what is known to be harmless is copied.
---
---   kept(read, w, h, way) -> parts, said. read: what metadata.reading read of the original; w, h: the size of the cropped image, as it's stored
---     way: the orientation if the cropped image is a JPEG that is still turned; nil: it's a PNG, and the orientation is already applied
---     said: a message for the user about what was left out because it may contain a picture or is damaged, or nil
---   turned(way) -> a part that only has this orientation
---   chunks(parts) -> for draw.png_file. segments(parts) -> the segments for a JPEG file
+-- Selects the metadata for a cropped image: without outdated values such as dimensions, and without anything that may still show what was
+-- cropped off (docs/metadata.md). Works as an allowlist: only copies what is known to be harmless.
 local byte_functions = require("image.metadata.bytes")
 local exif_edits = require("image.metadata.exif_edits")
 local metadata_blocks = require("image.metadata.metadata_blocks")
@@ -27,9 +21,9 @@ local M = {}
 -- ImageMagick also writes EXIF values as separate texts.
 local STALE_TEXT_NAMES = { "^exif:Orientation$", "^exif:Pixel[XY]Dimension$", "^exif:Image[WL]%a+$", "^exif:SubjectArea$", "^date:", "^png:", "^tiff:Orientation$" }
 local PICTURE_TEXT_NAMES = { "^exif:Thumbnail", "^exif:MakerNote$", "^Thumb::" }
--- Bytes. Smaller unknown parts are dropped without a message, because they're too small for a recognizable picture.
+-- Smaller unknown parts are dropped without a message, because they're too small for a recognizable picture.
 local MAX_UNREPORTED_BYTES = 1000
--- What a segment of a JPEG file can hold besides its name (T.81, B.1.1.4).
+-- The limit for the content of a JPEG segment after its identifier (T.81, B.1.1.4).
 local MAX_SEGMENT_DATA_BYTES = 65535 - 2 - 40
 
 local function matches_any_pattern(name, patterns)
@@ -57,7 +51,7 @@ local function create_text_chunk(name, text)
 	return { chunk_type = "tEXt", data = png_keyword_from_name(name) .. "\0" .. text }
 end
 
--- Removes pictures in Base64, which some ComfyUI nodes have as an input. JSON stays valid.
+-- Removes pictures in Base64, which are inputs of some ComfyUI nodes. JSON stays valid.
 local function remove_encoded_pictures(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(String)
@@ -67,12 +61,17 @@ local function remove_encoded_pictures(name, text)
 	return cleaned_content == content and text or hash.base64_from_bytes(cleaned_content)
 end
 
+-- create_orientation_part(orientation): Returns EXIF metadata that only contains this orientation.
 function M.create_orientation_part(orientation)
 	--: is(orientation, Number)
 	--: returns(MetadataPart)
 	return { block_type = "exif", name = "", bytes = tiff_structure.create_orientation_exif(orientation) }
 end
 
+-- filter_for_cropped_image(metadata, w, h, orientation): Returns the parts to copy, and a message for the user about what was left out
+-- because it may contain a picture or is damaged, or nil.
+--   w, h: The size of the cropped image as it's stored.
+--   orientation: The EXIF orientation of the cropped image if it's a JPEG. nil for other formats, whose pixels are stored upright.
 function M.filter_for_cropped_image(metadata, w, h, orientation)
 	--: is(metadata, image_metadata.ImageMetadata); is(w, Number); is(h, Number); is(orientation, Optional(Number))
 	--: returns(List(MetadataPart), Optional(String))
@@ -124,7 +123,7 @@ function M.filter_for_cropped_image(metadata, w, h, orientation)
 		end
 		if error_message then damaged_names[#damaged_names + 1] = block.name end
 	end
-	-- Report unreadable parts, as they aren't copied.
+	-- Report unreadable parts, because they aren't copied.
 	for _, problem in ipairs(metadata.container and metadata.found_metadata.problems or {}) do if problem.part_name ~= "Color profile" and problem.part_name ~= "Metadata in the pixels" and #damaged_names == 0 then damaged_names[1] = "damaged metadata" end end
 	-- Cropping destroys metadata hidden in the pixels, so it's written as text.
 	local pixel_metadata = metadata.pixel_metadata
@@ -139,6 +138,7 @@ function M.filter_for_cropped_image(metadata, w, h, orientation)
 	return parts, #messages > 0 and table.concat(messages, "\n") or nil
 end
 
+-- png_chunks_from_parts(parts): Returns the chunks in the form that draw.png_file writes.
 function M.png_chunks_from_parts(parts)
 	--: is(parts, List(MetadataPart))
 	--: returns(List(Chunk))
@@ -155,7 +155,7 @@ function M.jpeg_segments_from_parts(parts)
 	--: returns(String)
 	local segments = {} --: is(segments, List(String))
 	for i, part in ipairs(parts) do
-		-- JPEG has no names for texts.
+		-- JPEG comments have no names.
 		local marker, data = "\254", part.bytes
 		if part.block_type == "exif" then marker, data = "\225", "Exif\0\0" .. data
 		elseif part.block_type == "xmp" then marker, data = "\225", "http://ns.adobe.com/xap/1.0/\0" .. data

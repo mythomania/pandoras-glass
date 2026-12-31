@@ -480,7 +480,7 @@ lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -3263,12 +3263,12 @@ lua/people/people.lua PersonChanged: discriminator person
 lua/people/people.lua PersonRemoved: discriminator person
 lua/people/people.lua AddressBook: name list_people find_one subscribe_to_changes
 lua/image/colors.lua ColorConversion: is_gray
-lua/image/crop_file.lua AdditionalFormat: format_label
-lua/image/crop_file.lua ImageCropperOptions: memory metadata_reader now_ms schedule image_encoder
-lua/image/crop_file.lua CropQuality: quality_preset
-lua/image/crop_file.lua CropRequest: crop_rectangle quality render_overlay
-lua/image/crop_file.lua CroppedImageFile: bytes format data_loss_message
-lua/image/crop_file.lua ImageCropper: is_jpeg
+lua/image/image_cropper.lua AdditionalFormat: format_label
+lua/image/image_cropper.lua ImageCropperOptions: memory metadata_reader now_ms schedule image_encoder
+lua/image/image_cropper.lua CropQuality: quality_preset
+lua/image/image_cropper.lua CropRequest: crop_rectangle quality render_overlay
+lua/image/image_cropper.lua CroppedImageFile: bytes format data_loss_message
+lua/image/image_cropper.lua ImageCropper: is_jpeg parse_croppable_jpeg
 lua/image/background_pixels.lua BackgroundImageSource: width height frame_count read
 lua/image/background_pixels.lua BackgroundImageOptions: memory crop_rectangle render_overlay
 lua/image/background_pixels.lua BackgroundImage: changes width height error_message release
@@ -3276,28 +3276,28 @@ lua/image/flattened.lua FlattenedImageFormat: name label read_facts
 lua/image/flattened/krita.lua LayeredImageFacts: width height sections properties problems
 lua/image/flattened_reading.lua FlattenedImageFacts: format facts
 lua/image/flattened_reading.lua FlattenedImageReader: read_facts
-lua/image/heif.lua HeifColors: primaries matrix
-lua/image/heif.lua HeifImageProperties: left top right bottom exif_orientation
-lua/image/heif.lua HeifPropertyBox: box_type content_position end_position
-lua/image/jpeg_again.lua JpegFormRequest: is_gray quality
-lua/image/jpeg_again.lua JpegForm: mcu_width mcu_height values_per_mcu bits_per_channel components quantization_segments
+lua/image/heif_properties.lua HeifColors: primaries matrix
+lua/image/heif_properties.lua HeifImageProperties: left top right bottom exif_orientation
+lua/image/heif_properties.lua HeifPropertyBox: box_type content_position end_position
+lua/image/jpeg_reencoding.lua JpegFormRequest: is_gray quality
+lua/image/jpeg_reencoding.lua JpegForm: mcu_width mcu_height values_per_mcu bits_per_channel components quantization_segments
 lua/image/jpeg_crop.lua ReplacedBlocks: values_per_mcu
 lua/image/jpeg_crop.lua ParsedJpeg: width height mcu_width mcu_height bits_per_channel components
 lua/image/jpeg_crop.lua ComponentBlocks: column_count row_count
-lua/image/jpeg_file.lua HuffmanTable: code_counts symbols
-lua/image/jpeg_writing.lua JpegFileContent: width height bits_per_channel components quantization_segments
-lua/image/jpeg_writing.lua JpegSource: bytes segments
-lua/image/jpeg_writing.lua OptimalHuffmanCodes: code_counts symbols codes
+lua/image/jpeg_encoder.lua HuffmanTable: code_counts symbols
+lua/image/jpeg_writer.lua JpegFileContent: width height bits_per_channel components quantization_segments
+lua/image/jpeg_writer.lua JpegSource: bytes segments
+lua/image/jpeg_writer.lua OptimalHuffmanCodes: code_counts symbols codes
 lua/image/large_image.lua CancelableRequest: cancel
 lua/image/large_image.lua ImageSource: width height frame_count has_alpha finest_mipmap_level read
 lua/image/libraries.lua ImageEncoderBuild: sha256 byte_count
 lua/image/libraries.lua LibraryFinderOptions: files root architecture folder
-lua/image/previews.lua CachedPreview: bytes image_info
-lua/image/previews.lua CreatedPreview: image_info
-lua/image/making_tiles.lua ImageTileReaderOptions: event_loop open_image
-lua/image/making_tiles.lua CachedOpenImage: file open_image file_bytes waiting_callbacks
+lua/image/preview_cache.lua CachedPreview: bytes image_info
+lua/image/preview_cache.lua CreatedPreview: image_info
+lua/image/tile_reader.lua ImageTileReaderOptions: event_loop open_image
+lua/image/tile_reader.lua CachedOpenImage: file open_image file_bytes waiting_callbacks
 lua/image/metadata/bytes.lua BytePatch: start_position
-lua/image/metadata/containers.lua MetadataContainer: read_metadata remove_metadata format_label
+lua/image/metadata/containers.lua MetadataContainer: format_label
 lua/image/metadata/cropping.lua MetadataPart: block_type name bytes
 lua/image/metadata/entries.lua MetadataEntry: name
 lua/image/metadata/entries.lua JsonDocumentView: json open
@@ -3327,13 +3327,13 @@ lua/image/metadata/tiff.lua TiffDirectory: name tags
 lua/image/metadata/tiff.lua Tiff: bytes directories
 lua/image/metadata/tiff.lua ByteRange: start_position end_position
 lua/image/metadata/xmp.lua XmpProperty: name text
-lua/image/image.lua ImageReaderOptions: files memory root event_loop start_process now_ms libraries
-lua/image/image.lua ExtractedImageInfo: display_warning width height
-lua/image/image.lua ImageSize: width height
-lua/image/image.lua ImageReadOptions: frame_number crop_rectangle max_output_size should_keep_stored_colors should_average_pixels should_read_16_bit_channels
-lua/image/image.lua ImageInfo: width height frame_count has_alpha finest_mipmap_level
-lua/image/image.lua Image: frame_number image_info
-lua/image/image.lua ImageReadJob: request max_output_size
+lua/image/image_reader.lua ImageReaderOptions: files memory root event_loop start_process now_ms libraries
+lua/image/image_reader.lua ExtractedImageInfo: display_warning width height
+lua/image/image_reader.lua ImageSize: width height
+lua/image/image_reader.lua ImageReadOptions: frame_number crop_rectangle max_output_size should_keep_stored_colors should_average_pixels should_read_16_bit_channels
+lua/image/image_reader.lua ImageInfo: width height frame_count has_alpha finest_mipmap_level
+lua/image/image_reader.lua Image: frame_number image_info
+lua/image/image_reader.lua ImageReadJob: request max_output_size
 lua/image/tiled_image.lua CachedTile: is_requested
 lua/image/tiled_image.lua TileSource: width height frame_count has_alpha finest_mipmap_level
 lua/image/tiled_image.lua TiledImage: width height finest_mipmap_level frame_count has_alpha changes release
@@ -3343,7 +3343,6 @@ lua/image/tiled_image.lua VisibleTile: tile image tile_placement box
 lua/image/tiled_image.lua TiledImageView: release
 lua/image/mipmap_tiles.lua MipmapTile: column row frame_number
 lua/image/mipmap_tiles.lua Box: x y w h
-lua/image/mipmap_tiles.lua ImageRectangle: x y width height
 lua/image/mipmap_tiles.lua TilePlacement: x y w h
 lua/image/mipmap_tiles.lua -: tile far
 lua/image/thumbnails.lua ThumbnailCacheOptions: files memory event_loop now_unix_seconds get_storage_properties root name log permanent_drives
@@ -3351,7 +3350,6 @@ lua/image/thumbnails.lua OwnThumbnail: byte_count
 lua/image/tiles.lua TiledImageInfo: width height frame_count has_alpha media_type finest_mipmap_level shows_preview display_warning
 lua/image/tiles.lua TileRequest: file tile
 lua/image/tiles.lua ImageTileReader: read_info
-lua/image/orientation.lua Area: x y width height
 lua/image/sandboxed_image_decoder.lua PastFrame: frame_number frame byte_count
 lua/image/sandboxed_image_decoder.lua ImageTrackDecoder: track_index codec_context frame frame_number properties profile matrix
 lua/image/sandboxed_image_decoder.lua TileLayout: width height display_warning profile matrix
@@ -4923,9 +4921,13 @@ lua/image/batch_conversion.lua ConversionJob: image
 lua/image/convertible_files.lua CopyFolder: write_error
 lua/image/convertible_files.lua FolderToSearch: folder_path
 lua/image/convertible_files.lua CurrentConversion: is_canceled
-lua/image/image.lua VectorImageRenderer: module_name max_request_cpu_ms
-lua/image/image.lua ImageReaderPool: options
+lua/image/image_reader.lua VectorImageRenderer: module_name max_request_cpu_ms
+lua/image/image_reader.lua ImageReaderPool: options
 lua/image/in_process_converter.lua InProcessConverterDependencies: image_encoder
 lua/image/batch_conversion.lua BatchConverter: find_images
 lua/sandboxed_process/process.lua PendingRequest: max_request_cpu_ms
 lua/image/convertible_files.lua FileConverterDependencies: open_image
+lua/image/metadata/in_webp.lua WebpContainer: read_metadata remove_metadata
+lua/image/metadata/remove_metadata.lua ImageWithoutMetadata: bytes is_png
+lua/image/image_reader.lua ImageReader: open_image read_image
+lua/image/jpeg_crop.lua JpegCropper: parse_croppable_jpeg

@@ -16,6 +16,7 @@ local ERROR_MESSAGES = { [-1] = "this build can't write such a file", [-2] = "th
 
 return function(sys)
 	--: is(sys, System)
+	--: returns(sandbox_child.PrepareRequestHandler)
 	local encoder, memory, input_file = sys.libraries.write, sys.memory, sys.input_file
 
 	return function()

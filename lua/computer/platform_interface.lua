@@ -22,7 +22,7 @@ local indexed_source = require("search.indexed_source")
 local installed_programs = require("commands.installed_programs")
 local global_shortcuts = require("keys.global_shortcuts")
 local languages = require("writing.languages")
-local previews = require("image.previews")
+local previews = require("image.preview_cache")
 local memories = require("bind.memory")
 local model_reader = require("model_3d.model_reader")
 local file_system = require("files.file_system")
@@ -30,7 +30,7 @@ local app_folders = require("files.app_folders")
 local other_windows = require("wayland.other_windows")
 local open_pdf = require("pdf.open_pdf")
 local image_encoder = require("image.image_encoder")
-local image = require("image.image")
+local image = require("image.image_reader")
 local window_role = require("window.window_role")
 local player = require("video.player")
 local power_supply = require("power.power_supply")
@@ -128,9 +128,9 @@ local windows = require("window.window")
 -- open_database(path): Opens an SQLite database, which may be untrusted, in separate processes (linux.databases).
 --
 -- Images, video, documents and fonts:
--- open_image_source, read_image: `open` and `read` of image.image, for images of every type. image_encoder: For the formats that need a
+-- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that need a
 --   library.
--- open_preview_cache(options): The stored previews of files (image.previews), or nil and the error.
+-- open_preview_cache(options): The stored previews of files (image.preview_cache), or nil and the error.
 -- open_video(source, callback): Opens a video or audio file (video.video). The callback runs while the program waits.
 -- play_video(film, options): Plays it (video.player) through sound_output_device.
 -- pdf_support: Includes downloading the PDF library, which is needed once.

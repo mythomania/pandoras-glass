@@ -1,28 +1,6 @@
--- A picture in steps and tiles (image.mipmap_tiles) as what shows it knows it, wherever the tiles are from: what is there, what is wanted, and what stands in until that comes.
--- For windows, pages and the graphics card alike. I is what one tile is: pixels in a window, an address in a page. docs/media.md, "Pictures in steps", has the reasons.
---
---   stepped.new({ source, room, at_once }) -> Stepped. source: get(tile, done) begins to fetch one, and gives back what ends that: done(image, why) is called later, once,
---     or never if it was ended; finest: its first step, 0 if it's left out; let_go(image): it's forgotten; bytes(tile): what it takes. room: of stepped.room, for all pictures of a program. at_once: how many are fetched
---     at a time
---   stepped.room(most_bytes) -> a Room: beyond that, the tiles that weren't used for the longest are forgotten, but none that is wanted, and no picture's last step
---   Stepped:
---     last: the number of the last step; finest: of the first one; count: how many pictures it has, one after the other
---     tile(tile) -> its image, or nil: it never waits. The same one as long as it's there, and never changed. It counts as use
---     want(who, tiles, later): instead of what this one wanted before, the most urgent first. who: any table. later: tiles that will be needed soon, which are only fetched when nobody is
---       waiting for others. It ends with an empty list
---     changes: steps.name of a tile that has come is written there, and "" for anything new to draw: not for a tile that is only wanted for later, and for the later pictures of an
---       animation only once all tiles of one are there
---     why() -> what went wrong last, or nil. What went wrong once isn't tried again
---     stop(): all is forgotten, and nothing is fetched any more
---
---   stepped.viewer({ of, share, is_far }) -> a Viewer, for one place where it's seen. share() -> how many pixels a step needs for each place on the screen, 1: it's never
---     enlarged. is_far: what is fetched costs something, so only what is in sight is
---   Viewer:
---     look(seen, scale, number, is_moving, ahead) -> what to draw, and whether all of `number` is there. seen: a steps.Box in the original's pixels; scale: how many places on the
---       screen one of these gets; number: which picture: until all of it is there, the one before is seen. is_moving: somebody is zooming, so from afar nothing is fetched yet.
---       ahead: how many of the pictures after this one are fetched as well, 0 by default
---     stop()
---   Piece: tile: which one it is, whose image has the place `at`; and box: the part of the original that it's for, which can be less
+-- Loads the tiles of an image (image.mipmap_tiles) from any source, caches them, and selects what to draw until all of them are loaded.
+-- Used by windows, pages and the GPU renderer alike. The type parameter I is the content of a tile: pixels in a window, an address in a
+-- page. docs/media.md, "Pictures in steps", explains the design.
 local changes = require("object_store.change_tracking")
 local mipmap_tiles = require("image.mipmap_tiles")
 
@@ -30,27 +8,53 @@ local M = {}
 
 local floor, max, min = math.floor, math.max, math.min
 
--- What is there already is enough with this much less than what would be fetched: another step costs all of it again.
+-- A loaded coarser level is used if it has at least this part of the required resolution, because another level would have to be fetched
+-- completely.
 local REUSED_TILE_RESOLUTION_RATIO = 0.8
--- How much more than what is seen is wanted on each side if it's near, in parts of that.
+-- For local images, tiles around the visible box are loaded in advance: this part of its size on each side.
 local PREFETCH_MARGIN_RATIO = 0.5
 
 --: local Tile = mipmap_tiles.MipmapTile
 --: local Box = mipmap_tiles.Box
+-- last_use: The value of use_count when the tile was used last.
 --: CachedTile = { cached_byte_count = Number, last_use = Number, is_requested = Function({}, { Boolean }), evict = Function({}, {}) }
 --: TileCache = { max_cached_bytes = Number, cached_bytes = Number, use_count = Number, cached_tiles = List(CachedTile) }
+-- fetch_tile(tile, callback): Starts to fetch a tile and returns a function that cancels this. Calls callback(image, error_message) later
+-- and once, or never if it was canceled.
+-- release_image(image): Called when a tile is removed from the cache.
+-- finest_mipmap_level: 0 if missing.
 --: function TileSource(I) return { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number), fetch_tile = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), release_image = Function({ I }, {}), get_tile_byte_count = Function({ Tile }, { Number }) } end
+-- find_tile(tile): Returns the image of a loaded tile, or nil. Returns the same image as long as the tile is loaded. Counts as use.
+-- request_tiles(requester, visible_tiles, upcoming_tiles): Replaces the previous request of this requester. The most urgent tiles come
+-- first. Upcoming tiles are only fetched if no visible ones are missing. An empty list ends the request.
+-- changes: Records the key of each tile that is loaded, and "" when there is something new to draw. This excludes upcoming tiles. For later
+-- frames of an animation, "" is only recorded when all visible tiles of a frame are loaded.
+-- get_last_error_message(): Returns the error of the last fetch, or nil. Tiles that failed aren't fetched again.
+-- release(): Discards all tiles and cancels all fetches.
 --: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, find_tile = Function({ Tile }, { Optional(I) }), request_tiles = Function({ TileRequester, List(Tile), Optional(List(Tile)) }, {}), changes = changes.Changes, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
 --: function TiledImageOptions(I) return { source = TileSource(I), tile_cache = TileCache, max_concurrent_fetches = Number } end
--- Whoever wants something is told apart by which table it is.
+-- Requesters are distinguished by the identity of this table.
 --: TileRequester = {}
 --: function TileEntry(I) return { image = I, cached_tile = CachedTile } end
 --: RequestedTiles = { requester = TileRequester, visible_tiles = List(Tile), upcoming_tiles = List(Tile) }
 --: TileFetch = { tile_key = String, cancel_fetch = Function({}, {}), is_fetch_finished = Boolean }
+-- tile: The tile that the image is from. It can be a substitute from another level.
+-- tile_placement: The area of that tile.
+-- box: The part of the original for which it's drawn, which can be smaller.
 --: function VisibleTile(I) return { tile = Tile, image = I, tile_placement = mipmap_tiles.TilePlacement, box = Box } end
+-- select_tiles(visible_box, scale, frame_number, is_moving, upcoming_frame_count): Returns what to draw, and whether all visible tiles of
+-- the frame are loaded. Until they are, returns tiles of the previous frame. Also requests the missing tiles.
+--   visible_box: In pixels of the original.
+--   scale: Screen pixels per pixel of the original.
+--   is_moving: The user is zooming, so nothing is fetched for remote images yet.
+--   upcoming_frame_count: How many of the next frames to fetch as well. 0 if missing.
 --: function TiledImageView(I) return { select_tiles = Function({ Box, Number, Number, Boolean, Optional(Number) }, { List(VisibleTile(I)), Boolean }), release = Function({}, {}) } end
+-- get_pixels_per_screen_pixel(): Returns how many pixels a level needs per screen pixel. With 1, it's never enlarged.
+-- is_remote: Fetching is expensive, so only visible tiles are fetched.
 --: function TiledImageViewOptions(I) return { tiled_image = TiledImage(I), get_pixels_per_screen_pixel = Function({}, { Number }), is_remote = Boolean } end
 
+-- create_tile_cache(max_cached_bytes): Returns a cache that several images can share. Above the limit, it removes the least recently used
+-- tiles, except requested ones and the coarsest level of each image.
 function M.create_tile_cache(max_cached_bytes)
 	--: is(max_cached_bytes, Number)
 	--: returns(TileCache)
@@ -105,7 +109,7 @@ function M.create_tiled_image(options)
 		end
 		return false
 	end
-	-- Whether something can be drawn now that couldn't be before this tile came.
+	-- Returns whether something can be drawn now that couldn't be drawn before this tile was loaded.
 	local function completes_visible_image(tile)
 		--: is(tile, Tile)
 		--: returns(Boolean)
@@ -263,7 +267,7 @@ function M.create_view(options)
 		local tile_placement = mipmap_tiles.get_tile_placement(width, height, tile)
 		return { x = tile_placement.x, y = tile_placement.y, w = min(tile_placement.w, width - tile_placement.x), h = min(tile_placement.h, height - tile_placement.y) }
 	end
-	-- The tile, or the four of the next finer step, or a part of the finest coarser one that is there.
+	-- Adds the tile, or the four tiles of the next finer level, or a part of the next coarser tile that is loaded.
 	local function add_tile_or_substitutes(visible_tiles, tile)
 		--: is(visible_tiles, List(VisibleTile(I)))
 		--: is(tile, Tile)
@@ -292,7 +296,7 @@ function M.create_view(options)
 		local pixels_per_screen_pixel = options.get_pixels_per_screen_pixel()
 		local sufficient_level = mipmap_tiles.find_sufficient_level(coarsest_level, scale, pixels_per_screen_pixel, finest_level)
 		if not options.is_remote or has_all_tiles(list_visible_tiles(sufficient_level, visible_box, frame_number)) then return sufficient_level end
-		-- What is there already costs nothing.
+		-- Use a finer level that is already loaded.
 		if sufficient_level > finest_level and has_all_tiles(list_visible_tiles(sufficient_level - 1, visible_box, frame_number)) then return sufficient_level - 1 end
 		local coarser_level = pixels_per_screen_pixel < 1 and mipmap_tiles.find_sufficient_level(coarsest_level, scale, pixels_per_screen_pixel * REUSED_TILE_RESOLUTION_RATIO, finest_level) or sufficient_level
 		return coarser_level > sufficient_level and has_all_tiles(list_visible_tiles(coarser_level, visible_box, frame_number)) and coarser_level or sufficient_level
@@ -309,7 +313,7 @@ function M.create_view(options)
 		local tiles, requested_tiles = list_visible_tiles(mipmap_level, visible_box, frame_number), {}
 		--: is(requested_tiles, List(Tile))
 		local is_complete = has_all_tiles(tiles)
-		-- Something to see comes first.
+		-- Load the coarsest level first, so that there is something to see.
 		local whole_image_tile = { mipmap_level = coarsest_level, column = 0, row = 0, frame_number = frame_number }
 		--: is(whole_image_tile, Tile)
 		if mipmap_level ~= coarsest_level and #tiles > 0 and (tiled_image.frame_count == 1 or displayed_frame == nil) then requested_tiles[1] = whole_image_tile end
@@ -320,7 +324,7 @@ function M.create_view(options)
 				for _, tile in ipairs(list_visible_tiles(mipmap_level, visible_box, (frame_number + i) % tiled_image.frame_count)) do upcoming_tiles[#upcoming_tiles + 1] = tile end
 			end
 		end
-		-- What is beside the current picture of an animation is out of date before anybody gets there.
+		-- Not for animations: the frame is over before the user gets there.
 		if not options.is_remote and tiled_image.frame_count == 1 and #tiles > 0 then
 			local margin_x, margin_y = visible_box.w * PREFETCH_MARGIN_RATIO, visible_box.h * PREFETCH_MARGIN_RATIO
 			local extended_box = { x = visible_box.x - margin_x, y = visible_box.y - margin_y, w = visible_box.w + 2 * margin_x, h = visible_box.h + 2 * margin_y }

@@ -1,11 +1,9 @@
--- Where the library is that writes pictures in more formats than the program does itself (WebP, AVIF, GIF): lua/built_from_source/image_encoder_build.lua builds it into the person's data folder, as it's too large
--- to come with the program (docs/converting.md, section 7).
---
---   libraries.find({ files, root, architecture, folder }) -> find() -> the library as linux.lua takes it, or nil and what to tell the person. folder: where it's put; nil: nowhere
---     It's looked for each time, so nothing has to be restarted after it was built
+-- Finds the library that writes the image formats that the app has no encoder for (WebP, AVIF, GIF).
+-- lua/built_from_source/image_encoder_build.lua builds it into the user's data folder, because it's too large to come with the app
+-- (docs/converting.md, section 7).
 local file_system = require("files.file_system")
 
--- As lua/built_from_source/image_encoder_build.lua builds it: its SHA-256, which is its file's name, too, and its size in bytes. lua/built_from_source/image_encoder_build.lua reads this line.
+-- The libraries that lua/built_from_source/image_encoder_build.lua builds. sha256 is also the name of the file.
 --: ImageEncoderBuild = { sha256 = String, byte_count = Number }
 local BUILDS = {
 	x86_64 = { sha256 = "1bf566e0c74e2ef53bd5fce035d3961b4b203f5d63f67ab1de8eefd3cfc93023", byte_count = 6557120 },
@@ -14,15 +12,18 @@ local BUILDS = {
 
 local M = {}
 
+-- folder: Where the built library is, or nil if nothing can be installed.
 --: LibraryFinderOptions = { files = file_system.Files, root = String, architecture = String, folder = Optional(String) }
 
+-- create_library_finder(options): Returns find(), which returns the library in the form that linux.lua loads, or nil and a message for the
+-- user. find() checks the folder each time, so a newly built library works without a restart.
 function M.create_library_finder(o)
 	--: is(o, LibraryFinderOptions)
 	--: returns(Function({}, { Optional(String), Optional(String) }))
 	return function()
 		local build, folder = BUILDS[o.architecture], o.folder
 		if not build or not folder then return nil, "Writing WebP, AVIF and GIF isn't supported on this platform." end
-		-- What it consists of was compared when it was put there. lua/bind looks at all of it again whenever it's loaded.
+		-- The hash was verified when the file was installed. lua/bind verifies it again whenever the library is loaded.
 		local path = folder .. "/" .. build.sha256 .. ".so"
 		local file_status = o.files.stat(path)
 		if file_status and file_status.size == build.byte_count then return "write=" .. path end

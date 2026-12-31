@@ -1,20 +1,11 @@
--- A picture that is read as it is seen, so that also one much larger than the screen is as sharp as it can be, and takes no more room than what is seen of it: in the tiles
--- of its steps (image.tiled_image). What is there already stands in its place until the rest comes. For what ui.window_renderer calls `large`.
---
---   larges.new(picture, timers) -> large; picture: a image.image Picture, which its owner closes, or anything that is read like one, such as a part of one
---     (image.cropped_reader); timers: ui.timer's, for one that moves. All that show the same picture at a time share its tiles
---   large:draw(list, w, h, seen, scale): as ui.window_renderer's Large. What is missing is asked for when the list is drawn
---   large.scaling: how it's made larger and smaller (draw.resampling), or nil
---   large.why: what went wrong when it was read last, or nil. changes: "" when there is something else to see
---   large:stop(): nobody wants to see it any more
---   larges.say_first(picture, begin): begin(told) gets a small one of the whole, such as what is kept of it (image.previews): told(image or nil), once. That is seen until something of the
---     picture itself is there. It's asked when somebody shows it
---   larges.say_part(source, picture, part): it's this part of that one, so it has the same tiles
+-- Draws an image at the resolution at which it's visible, so that images much larger than the screen are sharp but only need memory for the
+-- visible tiles (image.tiled_image). Shows tiles of other levels until the right ones are loaded. ui.window_renderer draws it as `large`.
+local image_orientation = require("image.orientation")
 local controls = require("ui.control")
 local display_list = require("draw.list")
 local resampled_image = require("draw.resampled_image")
 local resampling = require("draw.resampling")
-local image_reader = require("image.image")
+local image_reader = require("image.image_reader")
 local tiled_images = require("image.tiled_image")
 local mipmap_tiles = require("image.mipmap_tiles")
 local timers = require("ui.timer")
@@ -23,37 +14,43 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- For the tiles of all pictures (bytes).
+-- For the tiles of all images together.
 local MAX_CACHED_TILE_BYTES = 2 ^ 28
--- Browsers show the pictures of an animation that are meant to be seen for up to 10 ms for 100 ms, and many files are made for that: Firefox in image/FrameTimeout.h, Chromium in
--- platform/graphics/deferred_image_decoder.cc.
+-- Browsers show animation frames with a duration of up to 10 ms for 100 ms, and many files rely on that. See image/FrameTimeout.h in
+-- Firefox and
+-- platform/graphics/deferred_image_decoder.cc in Chromium.
 local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
--- The next pictures are fetched for this long ahead (ms), but no more than this many bytes of them, and at least one.
+-- How far ahead (ms) the next frames are fetched, and how many bytes of them at most. At least one frame is fetched.
 local PREFETCH_MS, MAX_PREFETCHED_BYTES = 300, 2 ^ 25
--- An animation that is later than this (ms) goes on from where it is instead of catching up. It wasn't seen meanwhile, or this computer is too slow for it.
+-- An animation with a longer delay than this continues from its current frame instead of skipping frames. Either it wasn't visible, or this
+-- computer is too slow for it.
 local MAX_CATCH_UP_MS = 1000
 
--- What a Source's `read` gives back: cancel() makes that nobody hears of it any more. For a Source that isn't a file's picture, such as a spectrogram.
+-- The result of ImageSource.read. After cancel(), the callback isn't called.
 --: CancelableRequest = { cancel = Method({}, {}) }
 --: extends(image_reader.Request, CancelableRequest)
+-- An image that can be read in parts: an open image file, a part of one (image.cropped_reader), or a generated image such as a spectrogram.
 --: ImageSource = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Number, read = Method({ image_reader.ImageReadOptions, image_reader.ImageReadCallback }, { CancelableRequest }) }
 --: extends(image_reader.OpenImage, ImageSource)
 --: extends(controls.Box, mipmap_tiles.Box)
+-- Calls callback(image) once with a small version of the whole image, such as a cached preview, or with nil.
 --: PlaceholderReader = Function({ Function({ Optional(image_reader.Image) }, {}) }, {})
 --: extends(image_reader.Image, resampled_image.Image)
---: CropOrigin = { uncropped_source = ImageSource, cropped_rectangle = image_reader.ImageRectangle }
+--: CropOrigin = { uncropped_source = ImageSource, cropped_rectangle = image_orientation.ImageRectangle }
 
 local tile_cache = tiled_images.create_tile_cache(MAX_CACHED_TILE_BYTES)
 
 local LargeImageView = {}
 LargeImageView.__index = LargeImageView
 
--- shown: all that show it now. first: what is seen before anything else is there.
+-- viewing_images: All views of the same source. placeholder_image: Shown until the first tile is loaded.
 --: SharedTiles = { shared_tiled_image = tiled_images.TiledImage(image_reader.Image), viewing_images = List(LargeImageView), placeholder_image = Optional(image_reader.Image) }
 local shared_tiles_by_source = weak_map() --: is(shared_tiles_by_source, Map(ImageSource, SharedTiles))
 local crop_origins = weak_map() --: is(crop_origins, Map(ImageSource, CropOrigin))
 local placeholder_readers = weak_map() --: is(placeholder_readers, Map(ImageSource, PlaceholderReader))
 
+-- set_placeholder_reader(image_source, read_placeholder): Sets how to get a small version of the image, which is shown until its first tile
+-- is loaded. Called when the image is shown for the first time.
 function M.set_placeholder_reader(image_source, read_placeholder)
 	--: is(image_source, ImageSource)
 	--: is(read_placeholder, PlaceholderReader)
@@ -61,10 +58,12 @@ function M.set_placeholder_reader(image_source, read_placeholder)
 	placeholder_readers[image_source] = read_placeholder
 end
 
+-- register_cropped_source(source, uncropped_source, crop_rectangle): Declares that `source` is a part of another source, so that both share
+-- tiles.
 function M.register_cropped_source(source, uncropped_source, crop_rectangle)
 	--: is(source, ImageSource)
 	--: is(uncropped_source, ImageSource)
-	--: is(crop_rectangle, image_reader.ImageRectangle)
+	--: is(crop_rectangle, image_orientation.ImageRectangle)
 	--: returns()
 	crop_origins[source] = { uncropped_source = uncropped_source, cropped_rectangle = crop_rectangle }
 end
@@ -98,7 +97,8 @@ local function get_shared_tiles(image_source)
 	if read_placeholder then
 		read_placeholder(function(image)
 			if not image then return end
-			-- Another program may have put something around it, or made it of another picture. Its sides are whole pixels, so they are off by up to one.
+			-- Another program may have added a border, or made it from another image. The sides are rounded, so the proportions can differ
+			-- by up to one pixel.
 			if math.abs(image.w * image_source.height - image.h * image_source.width) > max(image_source.width, image_source.height) then return end
 			shared_tiles.placeholder_image = image
 			shared_tiles.shared_tiled_image.changes:record_change("")
@@ -107,25 +107,29 @@ local function get_shared_tiles(image_source)
 	return shared_tiles
 end
 
+-- create_view(image_source, timer_queue): Returns a LargeImageView. The caller closes the source. All views of the same source share its
+-- tiles.
 function M.create_view(image_source, timer_queue)
 	--: is(image_source, ImageSource)
 	--: is(timer_queue, timers.Timers)
 	--: returns(LargeImageView)
 	local uncropped_source, crop_rectangle, crop_origin = image_source, { x = 0, y = 0, width = image_source.width, height = image_source.height }, crop_origins[image_source]
-	--: is(crop_rectangle, image_reader.ImageRectangle)
+	--: is(crop_rectangle, image_orientation.ImageRectangle)
 	if crop_origin then uncropped_source, crop_rectangle = crop_origin.uncropped_source, crop_origin.cropped_rectangle end
 	local shared_tiles = get_shared_tiles(uncropped_source)
 	local large_image = setmetatable({ part = crop_rectangle, whole = uncropped_source, timers = timer_queue, viewer = tiled_images.create_view({ tiled_image = shared_tiles.shared_tiled_image, get_pixels_per_screen_pixel = function() return 1 end, is_remote = false }),
 		shared = shared_tiles, timer = nil, frame_number = 0, frame_end_ms = nil, frame_durations_seconds = nil, bytes = 0, error_message = nil, scaling = nil, changes = shared_tiles.shared_tiled_image.changes, steps = nil }, LargeImageView)
 	--: is(large_image.timer, Optional(timers.Timer))
-	-- ends: when the time of the picture is over, on the clock of the timers; nil: nothing has played yet. bytes: of what is seen of one picture
+	-- frame_end_ms: When the current frame ends, on the clock of the timers. nil if nothing has been played yet.
+	-- bytes: The size of the visible tiles of one frame.
+	-- error_message: The error of the last read, or nil. scaling: The resampling methods (draw.resampling), or nil for the default.
 	--: is(large_image.frame_end_ms, Optional(Number))
 	--: is(large_image.frame_durations_seconds, Optional(List(Number)))
 	--: is(large_image.error_message, Optional(String))
 	--: is(large_image.scaling, Optional(resampling.Scaling))
 	--: is(large_image.steps, Optional(resampled_image.ImagePyramid))
 	local tiled_image = shared_tiles.shared_tiled_image
-	-- What draws it asks here, so it's also known then whether the next of several can come.
+	-- The renderer requests its tiles here, so this also shows when the next frame of an animation can start.
 	local image_pyramid = { is_animated = uncropped_source.frame_count > 1, width = tiled_image.width, height = tiled_image.height, last_level = tiled_image.coarsest_mipmap_level, changes = tiled_image.changes, tile = tiled_image.find_tile, request_visible_tiles = function(visible_box, scale, frame_number, is_moving)
 		local visible_tiles, is_complete = large_image.viewer.select_tiles(visible_box, scale, frame_number, is_moving, large_image:count_frames_to_prefetch())
 		local tile_images = {}
@@ -146,6 +150,7 @@ function M.create_view(image_source, timer_queue)
 	return large_image
 end
 
+-- draw(drawing_list, w, h, visible_box, scale): Adds the visible part to the list. The tiles are requested when the list is drawn.
 function LargeImageView:draw(drawing_list, w, h, visible_box, scale)
 	--: is(drawing_list, display_list.DisplayList)
 	--: is(w, Number)
@@ -155,11 +160,11 @@ function LargeImageView:draw(drawing_list, w, h, visible_box, scale)
 	--: returns()
 	local crop_rectangle, uncropped_source, image_pyramid = self.part, self.whole, self.steps
 	if not image_pyramid or w <= 0 or h <= 0 or visible_box.w <= 0 or visible_box.h <= 0 then return end
-	-- How many of the picture's pixels there are for a logical one.
+	-- Pixels of the original per logical pixel.
 	local source_px_per_x, source_px_per_y = crop_rectangle.width / w, crop_rectangle.height / h
 	local left, top, right, bottom = max(0, visible_box.x * source_px_per_x), max(0, visible_box.y * source_px_per_y), min(crop_rectangle.width, (visible_box.x + visible_box.w) * source_px_per_x), min(crop_rectangle.height, (visible_box.y + visible_box.h) * source_px_per_y)
 	local visible_source_box = { x = crop_rectangle.x + left, y = crop_rectangle.y + top, w = right - left, h = bottom - top }
-	-- Until the first tile is there. Not below one, since transparent parts would show both.
+	-- The placeholder is only drawn until the first tile is loaded. Below a transparent tile, both would be visible.
 	local placeholder_image = self.shared.placeholder_image
 	if placeholder_image then drawing_list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = placeholder_image, x = -crop_rectangle.x / source_px_per_x, y = -crop_rectangle.y / source_px_per_y, w = uncropped_source.width / source_px_per_x, h = uncropped_source.height / source_px_per_y }) end
 	--: is(visible_source_box, mipmap_tiles.Box)
@@ -167,7 +172,6 @@ function LargeImageView:draw(drawing_list, w, h, visible_box, scale)
 		visible_source_box = visible_source_box, scaling = self.scaling })
 end
 
--- How long one of the pictures is seen (ms).
 function LargeImageView:get_frame_duration_ms(frame_number)
 	--: is(frame_number, Number)
 	--: returns(Number)
@@ -176,7 +180,6 @@ function LargeImageView:get_frame_duration_ms(frame_number)
 	return duration_ms <= MIN_FRAME_DURATION_MS and REPLACED_FRAME_DURATION_MS or duration_ms
 end
 
--- How many of the next pictures are fetched now.
 function LargeImageView:count_frames_to_prefetch()
 	--: returns(Number)
 	local frame_count, total_ms = 0, 0
@@ -188,8 +191,8 @@ function LargeImageView:count_frames_to_prefetch()
 	return frame_count
 end
 
--- Goes on to the picture whose time it is. The times are on a clock that began with the first picture, so one that was late doesn't delay those after it, and those whose time has
--- passed are left out.
+-- Switches to the frame that is due. Due times are counted from the first frame, so a late frame doesn't delay the following ones. Frames
+-- whose time has passed are skipped.
 local function show_next_frame(large_image)
 	--: is(large_image, LargeImageView)
 	--: returns()
@@ -204,8 +207,9 @@ local function show_next_frame(large_image)
 	large_image.changes:record_change("")
 end
 
--- Called when all of the current picture is drawn, so nothing goes on while the window can't be seen.
+-- Called when all of the current frame is drawn, so an animation stops while its window isn't visible.
 function LargeImageView:schedule_next_frame()
+	--: returns()
 	if self.whole.frame_count < 2 or self.timer or not self.frame_durations_seconds then return end
 	local frame_end_ms = self.frame_end_ms
 	local function run_timer() show_next_frame(self) end
@@ -213,6 +217,7 @@ function LargeImageView:schedule_next_frame()
 end
 
 function LargeImageView:release()
+	--: returns()
 	local shared_tiles, timer = self.shared, self.timer
 	if timer then self.timers:cancel_timer(timer) end
 	self.timer = nil
@@ -229,6 +234,5 @@ function LargeImageView:release()
 	end
 end
 
-M.Large = LargeImageView
 
 return M

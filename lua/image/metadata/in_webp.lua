@@ -1,6 +1,4 @@
--- Metadata in WebP (RFC 9649).
---
---   webp(png) -> a Container (metadata.containers). png: metadata.in_png's, as a program that converts PNG to WebP keeps the chunks of the PNG in one called "PNGC" (chub-mirrorer)
+-- Reads and removes metadata in WebP files (RFC 9649).
 local byte_functions = require("image.metadata.bytes")
 local metadata_blocks = require("image.metadata.metadata_blocks")
 local in_png = require("image.metadata.in_png")
@@ -8,11 +6,14 @@ local tiff_structure = require("image.metadata.tiff")
 
 local read_unsigned_integer, read_byte_range = byte_functions.read_unsigned_integer, byte_functions.read_byte_range
 local IMAGE_CHUNK_TYPES = { VP8X = true, ["VP8 "] = true, VP8L = true, ALPH = true, ANIM = true, ANMF = true, ICCP = true } --: is(IMAGE_CHUNK_TYPES, Set(String))
--- Bits in the first byte of VP8X: which chunks there are.
+-- Bits in the first byte of VP8X, which declare the chunks in the file.
 local XMP_FLAG, EXIF_FLAG, ANIMATION_FLAG = 4, 8, 2
 
+local M = {}
+
 --: WebpChunk = { chunk_type = String, start_position = Number, byte_count = Number }
---: ReadChunks = Function({ metadata_blocks.FoundMetadata, String, List(in_png.PngChunkPosition) }, {})
+--: ReadPngChunks = Function({ metadata_blocks.FoundMetadata, String, List(in_png.PngChunkPosition) }, {})
+--: WebpContainer = { read_metadata = Function({ String, metadata_blocks.FoundMetadata }, {}), remove_metadata = Function({ String, Number }, { String }) }
 
 local function list_chunks(s, on_error)
 	--: is(s, String); is(on_error, Optional(Function({ String }, {})))
@@ -31,8 +32,11 @@ local function list_chunks(s, on_error)
 	return chunks, end_position + 1
 end
 
-return function(read_png_chunks)
-	--: is(read_png_chunks, ReadChunks)
+-- create_webp_container(read_png_chunks): read_png_chunks(found_metadata, s, chunks): Reads the PNG chunks that programs such as chub-mirrorer keep in
+-- the chunk "PNGC" when they convert a PNG file.
+function M.create_webp_container(read_png_chunks)
+	--: is(read_png_chunks, ReadPngChunks)
+	--: returns(WebpContainer)
 	return { read_metadata = function(s, found_metadata)
 		--: is(s, String); is(found_metadata, metadata_blocks.FoundMetadata)
 		local chunks, end_position = list_chunks(s, function(error_message) metadata_blocks.add_problem(found_metadata, "File", error_message) end)
@@ -81,3 +85,5 @@ return function(read_png_chunks)
 		return "RIFF" .. byte_functions.bytes_from_unsigned_integer(#chunk_bytes + 4, 4, true) .. "WEBP" .. chunk_bytes
 	end }
 end
+
+return M
