@@ -39,7 +39,7 @@ try {
 	await sees(two, "here: From one, B, C", "it's seen by the other");
 	await sees(one, "here: From one, B, C", "and by itself");
 	is(await two.evaluate('rename("b", "")'), "refused A title can't be empty.", "a change that is refused");
-	is((await two.evaluate('rename("b", "boom")')).startsWith("refused Failed."), true, "a change that fails");
+	is((await two.evaluate('rename("b", "boom")')).startsWith("unknown"), true, "a change that fails halfway");
 	is(await two.evaluate("ask(true)"), "a,b,c", "a question");
 	is(await two.evaluate("ask(false)"), "a,b,c", "a question that takes a while");
 	await one.evaluate("void setTimeout(() => location.reload())");
