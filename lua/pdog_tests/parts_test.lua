@@ -294,9 +294,9 @@ end
 
 -- While a list of the past is being made, what it's about moves away.
 function T.a_list_of_the_past_finds_parts_that_are_moved_meanwhile()
-	local amounts = require("object_store.query_results").AMOUNTS
+	local amounts = require("object_store.query_results").WORK_LIMITS
 	local before = {}
-	for name, value in pairs({ rows = 2, walked = 2, read = 1, first = 0 }) do before[name], amounts[name] = amounts[name], value end
+	for name, value in pairs({ rows_per_step = 2, scanned_objects_per_step = 2, checked_objects_per_step = 1, initial_step_count = 0 }) do before[name], amounts[name] = amounts[name], value end
 	-- At which moment it matters depends on how the pieces are cut, so all are tried.
 	local ok, why = pcall(function()
 		for moment = 0, 40 do
@@ -396,7 +396,7 @@ function T.random_parts_are_found_as_by_looking_at_all()
 		return from + state % (to - from + 1)
 	end
 	local found = require("object_store.query_results")
-	local before = found.AMOUNTS
+	local before = found.WORK_LIMITS
 	local amounts = {}
 	for name, value in pairs(before) do amounts[name] = value end
 	local step = 0
@@ -439,8 +439,8 @@ function T.random_parts_are_found_as_by_looking_at_all()
 		end
 		for _ = 1, support.setting("COUNT", 250) do
 			step = step + 1
-			for name, sizes in pairs({ few = { 1, 3, 64 }, rows = { 2, 5, 2000 }, walked = { 3, 50000 }, read = { 1, 2, 50 }, parts = { 1, 4, 500 }, first = { 0, 1, 6 } }) do
-				found.AMOUNTS[name] = sizes[random_of(#sizes)]
+			for name, sizes in pairs({ max_updated_objects = { 1, 3, 64 }, rows_per_step = { 2, 5, 2000 }, scanned_objects_per_step = { 3, 50000 }, checked_objects_per_step = { 1, 2, 50 }, max_checked_parts = { 1, 4, 500 }, initial_step_count = { 0, 1, 6 } }) do
+				found.WORK_LIMITS[name] = sizes[random_of(#sizes)]
 			end
 			local function act()
 				local one, other = things[random_of(#things)], things[random_of(#things)]

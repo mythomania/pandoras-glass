@@ -3031,7 +3031,7 @@ lua/pages/inline_formatting.lua AtomPiece: discriminator style element atom
 lua/pages/inline_formatting.lua BreakPiece: discriminator element
 lua/pages/inline_formatting.lua Options: fonts is_old language
 lua/pages/inline_formatting.lua InlineBox: id style element outer is_start is_end font size
-lua/pages/inline_formatting.lua Span: style box atom element font size meets is_mark is_opaque language
+lua/pages/inline_formatting.lua Span: style box atom element font size is_mark is_opaque language
 lua/pages/inline_formatting.lua Shaped: glyphs unsafe width
 lua/pages/inline_formatting.lua Item: first last span face level script glyphs
 lua/pages/inline_formatting.lua Para: cps text spans items item_at adv unsafe levels opens closes start is_ended
@@ -4100,14 +4100,13 @@ lua/object_store/content_files.lua ContentFilesOptions: files memory directory r
 lua/object_store/query_results.lua QueryResult: is_complete ids
 lua/object_store/query_results.lua LinkCondition: field id
 lua/object_store/query_results.lua IndexedCondition: condition
-lua/object_store/query_results.lua ObjectQuery: links with_parts meets
+lua/object_store/query_results.lua ObjectQuery: links
 lua/object_store/query_results.lua ObjectNumberList: count
 lua/object_store/query_results.lua ListBuildJob: step
 lua/object_store/query_results.lua SortedObjectStream: advance
 lua/object_store/query_results.lua NamedObjectList: object_list
 lua/object_store/query_results.lua ObjectListSnapshot: object_list
 lua/object_store/query_results.lua -: add streams one stream
-lua/object_store/query_results.lua Way: more given number
 lua/object_store/store_worker_tasks.lua StoreWorkerTaskOptions: library memory path contents random_bytes now_unix_seconds now_ms
 lua/object_store/open_store.lua OpenStoreOptions: start_worker_process memory library schedule files random_bytes now_unix_seconds now_ms log
 lua/object_store/store_database.lua StoreDatabaseOptions: library memory path random_bytes now_unix_seconds now_ms
@@ -4149,7 +4148,7 @@ lua/object_store/store.lua Back: changed left change
 lua/object_store/store.lua Doing: change says step
 lua/object_store/store.lua Doings: says step
 lua/object_store/store.lua StoredObject: id text number flag link links content list_child_objects is_deleted said look set delete restore before after change doing was at log put_back
-lua/object_store/store.lua Query: links with_parts conditions order
+lua/object_store/store.lua Query: links conditions order
 lua/object_store/store.lua Then: find_object find_objects
 lua/object_store/store.lua Store: receive find_object named change doing find_objects within log at put_back
 lua/object_store/store.lua StoreManager: person notice work take_in path_of erase waiting settle close

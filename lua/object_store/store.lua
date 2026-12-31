@@ -1308,8 +1308,8 @@ local function asked(scope, query)
 			return nil
 		end
 	end
-	return { object_type_name = kind, sort_field = query.order, links = links, with_parts = with_parts, indexed_conditions = leading, has_unindexed_conditions = has_more, root_object_id = root, trying = trying, meets = meets,
-		can_reach = function(thing) return inside(scope, kept:get_object_id(thing)) end }
+	return { object_type_name = kind, sort_field = query.order, links = links, includes_parts = with_parts, indexed_conditions = leading, has_unindexed_conditions = has_more, root_object_id = root, create_match_step_function = trying, object_meets_requirement = meets,
+		is_object_accessible = function(thing) return inside(scope, kept:get_object_id(thing)) end }
 end
 
 function store_of(scope)

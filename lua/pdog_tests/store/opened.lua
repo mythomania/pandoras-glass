@@ -104,7 +104,7 @@ end
 -- Runs f with everything in pieces as small as these.
 local function in_small_pieces(f)
 	local before = {}
-	for amounts, small in pairs({ [require("object_store.query_results").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
+	for amounts, small in pairs({ [require("object_store.query_results").WORK_LIMITS] = { max_updated_objects = 2, rows_per_step = 4, scanned_objects_per_step = 3, checked_objects_per_step = 2, initial_step_count = 1 },
 		[require("object_store.store_database").AMOUNTS] = { things = 2, pieces = 1 } }) do
 		local usual = {}
 		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
