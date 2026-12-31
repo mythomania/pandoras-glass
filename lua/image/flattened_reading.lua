@@ -76,12 +76,12 @@ function M.create_flattened_image_reader(dependencies)
 
 	-- Calls callback(format, archive), or callback(nil, nil, error_message).
 	local function open_archive(operation_sequence, file, callback)
-		--: is(operation_sequence, results.OperationSequence); is(file, files.File); is(callback, Function({ Optional(flattened.FlattenedImageFormat), Optional(archives.Archive), Optional(String) }, {}))
+		--: is(operation_sequence, results.OperationSequence); is(file, files.File); is(callback, Function({ Optional(flattened.FlattenedImageFormat), Optional(archives.ZipArchive), Optional(String) }, {}))
 		--: returns()
-		operation_sequence.set_current_operation(archives.open_file(dependencies, file, function(opened)
+		operation_sequence.set_current_operation(archives.open_zip_file(dependencies, file, function(opened)
 			if opened.discriminator ~= "done" then return callback(nil, nil, results.error_message_from_result(opened)) end
 			local archive = opened.value
-			local mimetype_entry = archive.files.mimetype
+			local mimetype_entry = archive.file_by_path.mimetype
 			if not mimetype_entry or (mimetype_entry.size_bytes or MAX_MIMETYPE_ENTRY_BYTES + 1) > MAX_MIMETYPE_ENTRY_BYTES then return callback(nil, nil, "it has no entry “mimetype”") end
 			operation_sequence.set_current_operation(mimetype_entry.read(function(mimetype_result)
 				if mimetype_result.discriminator ~= "done" then return callback(nil, nil, results.error_message_from_result(mimetype_result)) end
@@ -111,7 +111,7 @@ function M.create_flattened_image_reader(dependencies)
 		local operation_sequence = results.create_operation_sequence()
 		open_archive(operation_sequence, file_from_opened_file(file), function(format, archive, error_message)
 			if not format or not archive then return callback(nil, error_message, nil) end
-			local full_image_entry, preview_entry = format.full_image_path and archive.files[format.full_image_path] or nil, format.preview_image_path and archive.files[format.preview_image_path] or nil
+			local full_image_entry, preview_entry = format.full_image_path and archive.file_by_path[format.full_image_path] or nil, format.preview_image_path and archive.file_by_path[format.preview_image_path] or nil
 			local function extract_full_image()
 				--: returns()
 				if not full_image_entry then return callback(nil, "it has no flattened image", nil) end
@@ -152,7 +152,7 @@ function M.create_flattened_image_reader(dependencies)
 					if not worked then return callback(nil, facts_or_why) end
 					return callback({ format = format, facts = facts_or_why }, nil)
 				end
-				local entry = archive.files[path]
+				local entry = archive.file_by_path[path]
 				if not entry then return read_entries_from(path_index + 1) end
 				read_entry(operation_sequence, entry, remaining_byte_count, function(text)
 					if text then texts[path], remaining_byte_count = text, remaining_byte_count - #text end

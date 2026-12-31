@@ -5,7 +5,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | Interface | What it is for | Impls |
 |---|---|---|
 | `documents.document`: DocumentReader, Document, DocumentWriter | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
-| `documents.document_converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
+| `documents.document_converter`: DocumentConverter | from one format to another | pandoc, LibreOffice, any DocumentReader with any DocumentWriter |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
 | `writing.language_assistant`: LanguageAssistant | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
@@ -37,16 +37,16 @@ What's left is making a new one: `writer.write_document`. Its name says that not
 the one to the other.
 
 **Tracked changes.** `document.suggest_changes` puts new texts beside the old ones, by somebody. They are the marks "insertion" and "deletion", and accepting or rejecting one is a
-change like any other. `comparing.new_texts` makes suggestions of what is different between two versions.
+change like any other. `document_diff.create_text_changes` makes such new texts of the differences between two versions.
 
 **Losses are found by looking.** Programs that convert say little of what they leave out: pandoc turns a citation into plain text on the way to docx, without
-a word. So what was written is read again and compared: `comparing.lost` counts what was in it before and after. What can't be read again has
-`is_checked = false`: nobody knows. `target` says beforehand what an impl can do for a format: contents, numbered headings, another document whose look it takes.
+a word. So what was written is read again and compared: `document_diff.find_data_losses` counts what was in it before and after. What can't be read again has
+`is_compared = false`: nobody knows. A `ConversionTarget` says beforehand what an impl can do for a format: contents, numbered headings, another document whose look it takes.
 
-**A parser is made of functions.** `documents/markdown.lua` takes a list of functions for blocks and one for what's in a text. Each gets the source and a place, and
+**A parser is made of functions.** `documents/markdown.lua` takes a `MarkdownSyntax`: a list of rules for blocks and one for what's in a text. Each gets the source and a place, and
 says what is there or nothing. The first that does wins, and since it's a list, the order is there to be read. There is no
 registry, and no function gets the parser: what it needs of it, such as reading what is inside, it's handed.
-The same with writing: `own` in these Parts says how marks are written that only this kind of Markdown has, such as links between notes (docs/notes.md).
+The same with writing: its `serializer_extension` says how marks are written that only this kind of Markdown has, such as links between notes (docs/notes.md).
 
 **Our Markdown** agrees with 596 of the 652 examples of CommonMark 0.31. What it reads in another way than the others: code with tabs right after the sign of a list
 or a quote, rare names of signs in HTML, titles of links over several lines, HTML that is interrupted by empty lines.

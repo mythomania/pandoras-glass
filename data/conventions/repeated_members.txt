@@ -492,7 +492,7 @@ lua/data/safe_split_points.lua Line: from name
 lua/data/safe_split_points.lua Section: from name is_many
 lua/data/declared.lua Change: names value
 lua/data/declared.lua NameSuggestion: name description
-lua/data/declared.lua TableContext: names layers is_wrong inner fields wrong said rules
+lua/data/declared.lua TableContext: names layers inner fields wrong said rules
 lua/data/declared.lua Setting: value create_change
 lua/data/declared.lua Entries: value create_change
 lua/data/declared.lua NamedTables: names
@@ -641,21 +641,20 @@ lua/disks/udisks.lua Options: event_loop bus user_id get_folder open_image
 lua/disks/udisks.lua Mounted: path at
 lua/disks/udisks.lua Place: path identity part
 lua/disks/udisks.lua -: places is_divided is_open
-lua/documents/archive.lua Archive: files read write
-lua/documents/archive.lua Holder: content
-lua/documents/chat_markdown.lua Values: names by_name
-lua/documents/document_diff.lua DifferentPart: discriminator text
-lua/documents/document_diff.lua Same: discriminator before after
-lua/documents/document_diff.lua Changed: discriminator before after parts
-lua/documents/document_diff.lua Removed: discriminator before
-lua/documents/document_diff.lua Added: discriminator after
-lua/documents/document_diff.lua Step: discriminator before after
-lua/documents/document_diff.lua Counts: order count named content
-lua/documents/document_converter.lua Target: format looks has_contents has_numbered_headings
-lua/documents/document_converter.lua Citing: entries style
-lua/documents/document_converter.lua Order: original target title look has_contents has_numbered_headings pictures
-lua/documents/document_converter.lua Converted: content format is_checked
-lua/documents/document_converter.lua Converter: sources targets convert
+lua/documents/archive.lua ZipArchive: read write
+lua/documents/archive.lua MemoryFileContent: content
+lua/documents/chat_markdown.lua PlaceholderValues: names value_by_name
+lua/documents/document_diff.lua TextDifference: discriminator text
+lua/documents/document_diff.lua UnchangedBlock: discriminator before after
+lua/documents/document_diff.lua ChangedBlock: discriminator before after parts
+lua/documents/document_diff.lua RemovedBlock: discriminator before
+lua/documents/document_diff.lua AddedBlock: discriminator after
+lua/documents/document_diff.lua EditStep: discriminator
+lua/documents/document_diff.lua FeatureCounts: keys
+lua/documents/document_converter.lua ConversionTarget: format has_contents has_numbered_headings
+lua/documents/document_converter.lua ConversionRequest: original target title has_contents has_numbered_headings
+lua/documents/document_converter.lua ConvertedDocument: content format
+lua/documents/document_converter.lua DocumentConverter: targets convert
 lua/documents/document.lua DocumentFormat: name file_extension
 lua/documents/document.lua StyleMark: discriminator start_byte end_byte text_style
 lua/documents/document.lua CodeMark: discriminator start_byte end_byte
@@ -676,7 +675,7 @@ lua/documents/document.lua ParagraphBlock: discriminator text marks
 lua/documents/document.lua HeadingBlock: discriminator text marks level name
 lua/documents/document.lua CodeBlock: discriminator text marks language
 lua/documents/document.lua ListItem: blocks is_checked
-lua/documents/document.lua ListBlock: discriminator items
+lua/documents/document.lua ListBlock: discriminator items is_ordered first_item_number
 lua/documents/document.lua QuoteBlock: discriminator blocks
 lua/documents/document.lua GroupBlock: discriminator blocks
 lua/documents/document.lua DocumentTableCell: blocks align
@@ -699,75 +698,74 @@ lua/documents/document.lua SerializedDocument: content format
 lua/documents/document.lua DocumentReader: supported_formats
 lua/documents/document.lua NewDocument: format title blocks
 lua/documents/document.lua DocumentWriter: supported_formats
-lua/documents/docx.lua Style: name level list looks
-lua/documents/docx.lua Level: is_numbered first
-lua/documents/docx.lua Field: code is_result from_byte from inner_from
-lua/documents/docx.lua -: part element order text
-lua/documents/docx.lua Open: list id level at
-lua/documents/docx.lua Paragraph: block list level is_quote
-lua/documents/docx.lua Range: part from to how properties
+lua/documents/docx.lua Style: name heading_level numbering_id numbering_level inline_styles
+lua/documents/docx.lua NumberingLevel: is_ordered first_item_number
+lua/documents/docx.lua ComplexField: is_result start_byte source_start_byte inner_start_byte
+lua/documents/docx.lua -: part_index element order text
+lua/documents/docx.lua OpenList: numbering_id numbering_level
+lua/documents/docx.lua ParsedParagraph: block numbering_id numbering_level is_quote
+lua/documents/docx.lua RunRange: part_index source_start_byte source_end_byte
+lua/documents/html.lua InlineContent: text_builder
 lua/documents/html.lua -: name blocks
-lua/documents/text_merge.lua Conflict: was theirs
-lua/documents/libreoffice.lua Options: tools program work reader
-lua/documents/lua_syntax.lua Parsed: type from to name nodes
-lua/documents/lua_syntax.lua Mistake: message from to
-lua/documents/lua_syntax.lua Token: kind from to
-lua/documents/lua_syntax.lua Parser: read
-lua/documents/markdown.lua Line: text pad to is_lazy
-lua/documents/markdown.lua LinkTo: address title
-lua/documents/markdown.lua NoteText: lines from to is_used
-lua/documents/markdown.lua Inside: put fill blocks reading source links notes before ends_paragraph
-lua/documents/markdown.lua BlockRule: read ends_paragraph
-lua/documents/markdown.lua InlineParser: text at first last inside can_link
-lua/documents/markdown.lua SpanRule: read
-lua/documents/markdown.lua MarkdownSerializerExtension: guard
-lua/documents/markdown.lua Parts: blocks
+lua/documents/text_merge.lua MergeConflict: original theirs
+lua/documents/libreoffice.lua LibreOfficeOptions: event_loop program working_directory comparison_reader
+lua/documents/lua_syntax.lua ParsedNode: type from to name nodes
+lua/documents/lua_syntax.lua ParseError: message from to
+lua/documents/lua_syntax.lua LuaToken: kind from to
+lua/documents/lua_syntax.lua LuaParser: read
+lua/documents/markdown.lua SourceLine: text source_start_byte source_end_byte
+lua/documents/markdown.lua LinkDefinition: destination title
+lua/documents/markdown.lua FootnoteDefinition: lines source_start_byte source_end_byte is_used
+lua/documents/markdown.lua BlockParser: parsed_document source line_prefix ends_paragraph
+lua/documents/markdown.lua BlockRule: parse ends_paragraph
+lua/documents/markdown.lua InlineParser: text can_link
+lua/documents/markdown.lua InlineRule: parse
 lua/documents/markdown.lua Marker: sign number width is_empty
-lua/documents/markdown.lua Bit: text kind from to is_exact sign size
-lua/documents/markdown.lua Marked: make first last from inner_from inner_to to
+lua/documents/markdown.lua InlineSegment: text segment_context source_start_byte source_end_byte is_exact
+lua/documents/markdown.lua PendingMark: source_start_byte inner_start_byte inner_end_byte source_end_byte
 lua/documents/markdown.lua -: mark of number
-lua/documents/nested_markup.lua Written: opening closing instead
-lua/documents/odt.lua Style: name above is_named looks list level
-lua/documents/odt.lua Level: is_numbered first
-lua/documents/odt.lua Changed: by at_unix_seconds element
-lua/documents/odt.lua Parts: content styles about
-lua/documents/odt.lua -: from_byte element
-lua/documents/odt.lua Kind: is_quote is_code level looks
-lua/documents/org.lua Headline: word is_done priority from_byte to_byte
-lua/documents/pandoc.lua Options: tools program work reader
-lua/documents/pandoc.lua Known: reads writes looks has_contents has_numbered_headings
-lua/documents/pandoc.lua Beside: folder path before
-lua/documents/pandoc_tree.lua Read: blocks title author_names
-lua/documents/pandoc_tree.lua Text: text marks
-lua/documents/pandoc_tree.lua Attributes: id classes values
-lua/documents/pdf.lua Options: tools program place
-lua/documents/searchable_text.lua Sheet: format open
-lua/documents/searchable_text.lua Options: tools reader sheets most_bytes
-lua/documents/searchable_text.lua Texts: read_text
-lua/documents/searchable_text.lua Read: format content
-lua/documents/short_markdown.lua Run: text text_style
-lua/documents/short_markdown.lua Part: block_type depth sign runs
-lua/documents/source_mapped_document.lua SourceSegment: start_byte end_byte part_index source_start_byte source_end_byte is_exact
+lua/documents/nested_markup.lua MarkMarkup: opening closing replacement
+lua/documents/odt.lua Style: name is_named inline_styles heading_level
+lua/documents/odt.lua ListLevel: is_ordered first_item_number
+lua/documents/odt.lua TrackedChange: author_name changed_at_unix_seconds element
+lua/documents/odt.lua -: start_byte element
+lua/documents/odt.lua ParagraphKind: is_quote is_code heading_level inline_styles
+lua/documents/odt.lua OpenCode: text_builder
+lua/documents/org.lua Headline: is_done priority start_byte end_byte
+lua/documents/pandoc.lua PandocOptions: event_loop program working_directory comparison_reader
+lua/documents/pandoc.lua PandocFormat: has_contents has_numbered_headings
+lua/documents/pandoc.lua ImageDirectory: folder path
+lua/documents/pandoc_tree.lua PandocDocument: blocks title author_names
+lua/documents/pandoc_tree.lua TextWithMarks: text marks
+lua/documents/pandoc_tree.lua Attributes: id classes value_by_name
+lua/documents/pdf.lua PdfOptions: event_loop program working_directory
+lua/documents/searchable_text.lua SpreadsheetFormat: format
+lua/documents/searchable_text.lua SearchableTextOptions: event_loop
+lua/documents/searchable_text.lua SearchableTextReader: read_text
+lua/documents/searchable_text.lua RecognizedFile: format content
+lua/documents/short_markdown.lua StyledRun: text text_style
+lua/documents/short_markdown.lua FlatBlock: block_type depth runs
+lua/documents/source_mapped_document.lua SourceSegment: start_byte end_byte part_index source_start_byte source_end_byte is_exact segment_context
 lua/documents/source_mapped_document.lua MarkPlace: part_index source_start_byte inner_start_byte inner_end_byte source_end_byte
 lua/documents/source_mapped_document.lua TextPlace: source_segments part_index syntax_context line_prefix
 lua/documents/source_mapped_document.lua BlockPlace: part_index source_start_byte source_end_byte line_prefix
+lua/documents/source_mapped_document.lua DocumentSyntax: parse
 lua/documents/source_mapped_document.lua SourceEdit: part_index source_start_byte source_end_byte text syntax_context
 lua/documents/source_mapped_document.lua ParsedDocument: blocks title author_names
-lua/documents/source_mapped_document.lua SourceMappedContent: content is_text
+lua/documents/source_mapped_document.lua SourceMappedContent: content parsed_document is_text
 lua/documents/source_mapped_document.lua TextBuilder: marks source_segments
 lua/documents/source_mapped_document.lua ExpectedText: discriminator text marks block
 lua/documents/source_mapped_document.lua ReplacedRange: from_byte to_byte text
 lua/documents/source_mapped_document.lua TextEnd: source_end_byte block
-lua/documents/syntax.lua Node: node_type called from_byte to_byte name is_wrong nodes
-lua/documents/syntax.lua Problem: from_byte to_byte message
-lua/documents/syntax.lua Syntax: tree problems
-lua/documents/syntax.lua SyntaxReader: read
+lua/documents/syntax.lua SyntaxNode: node_type start_byte end_byte name child_nodes
+lua/documents/syntax.lua SyntaxError: start_byte end_byte message
+lua/documents/syntax.lua SyntaxReader: parse
 lua/documents/source_mapped_xml.lua SourceText: discriminator start_byte end_byte
-lua/documents/source_mapped_xml.lua SourceElement: discriminator name prefix attributes start_byte inner_start_byte inner_end_byte end_byte
-lua/documents/tesseract.lua Options: tools program place languages
-lua/documents/tree_sitter.lua Language: name called kinds
-lua/documents/tree_sitter.lua Options: tools program place language
-lua/documents/temporary_files.lua Work: folder place
+lua/documents/source_mapped_xml.lua SourceElement: discriminator name prefix attributes child_nodes start_byte inner_start_byte inner_end_byte end_byte
+lua/documents/tesseract.lua TesseractOptions: event_loop program working_directory languages
+lua/documents/tree_sitter.lua TreeSitterLanguage: name library_name
+lua/documents/tree_sitter.lua TreeSitterOptions: event_loop program working_directory language
+lua/documents/temporary_files.lua WorkingDirectory: folder path_capability
 lua/downloads/aria2.lua Options: tools ask secret folder directory poll_ms
 lua/downloads/aria2.lua Known: id state next_id is_over
 lua/downloads/download.lua LoadedFile: path size_bytes done_bytes
@@ -2820,7 +2818,7 @@ lua/notes/day_names.lua Names: write read
 lua/notes/day_names.lua Token: write pattern sets of
 lua/notes/front_matter.lua Rules: lists written
 lua/notes/front_matter.lua Entry: name from_byte to_byte value
-lua/notes/front_matter.lua Front: entries inner_from inner_to ends
+lua/notes/front_matter.lua Front: entries ends
 lua/notes/front_matter.lua LinkThere: name address from_source to_source
 lua/notes/note_folder.lua Options: tools now_unix_seconds folder is_note is_hidden trash
 lua/notes/note_folder.lua Followed: folder running
@@ -3786,7 +3784,7 @@ lua/tables/xlsx.lua Options: dependencies has_names
 lua/tables/xlsx.lua Sheet: name path is_hidden number
 lua/tables/xlsx.lua CellLook: code is_moment seen
 lua/tables/xlsx.lua Shared: list is_over trouble ensure
-lua/tables/xlsx.lua Book: styles file sheets shared looks parts
+lua/tables/xlsx.lua Book: styles file sheets shared parts
 lua/tables/xlsx.lua Cell: column from to look value is_shared shared
 lua/tables/xlsx.lua Line: from inner to number is_single is_hidden points is_high_fixed
 lua/tables/xlsx.lua Mark: piece at
@@ -4073,7 +4071,7 @@ lua/text/regular_expression.lua Match: groups
 lua/text/regular_expression.lua Range: from to
 lua/text/regular_expression.lua Set_: discriminator ranges is_not
 lua/text/regular_expression.lua At: discriminator what
-lua/text/regular_expression.lua Several: discriminator of least most is_lazy
+lua/text/regular_expression.lua Several: discriminator of least most
 lua/text/regular_expression.lua Group: discriminator of number
 lua/text/regular_expression.lua Row: discriminator all
 lua/text/regular_expression.lua Either: discriminator all
@@ -4292,7 +4290,7 @@ lua/ui/grid_shown.lua Colors: background_color
 lua/ui/grid_shown.lua Small: size height_px corner_radius_px
 lua/ui/grid_shown.lua Options: person ui_state colors name size
 lua/ui/grid_shown.lua Region: what x y w h columns rows dx dy
-lua/ui/grid_shown.lua Measures: style bold again letter base line head gap pad
+lua/ui/grid_shown.lua Measures: style bold again letter base line head gap
 lua/ui/grid_shown.lua Box: x y w h wanted most
 lua/ui/grid_shown.lua Laid: by count
 lua/ui/grid_shown.lua Sides: above below left right

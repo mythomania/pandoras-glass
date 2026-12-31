@@ -9,25 +9,25 @@ function M.archive_tools(world)
 end
 function M.archived(world, files)
 	local archives, tools = require("documents.archive"), M.archive_tools(world)
-	local empty = world.value(function(told) return archives.open(tools, NO_ARCHIVE, told) end)
+	local empty = world.value(function(told) return archives.open_zip_content(tools, NO_ARCHIVE, told) end)
 	return world.value(function(told) return empty.write(files, told) end)
 end
 -- The files in it that aren't the same in both.
 function M.changed_files(world, before, after)
 	local archives, tools, changed = require("documents.archive"), M.archive_tools(world), {}
-	local a = world.value(function(told) return archives.open(tools, before, told) end)
-	local b = world.value(function(told) return archives.open(tools, after, told) end)
-	for path in pairs(b.files) do
+	local a = world.value(function(told) return archives.open_zip_content(tools, before, told) end)
+	local b = world.value(function(told) return archives.open_zip_content(tools, after, told) end)
+	for path in pairs(b.file_by_path) do
 		local new = world.value(function(told) return b.read(path, told) end)
-		local old = a.files[path] and world.value(function(told) return a.read(path, told) end) or ""
+		local old = a.file_by_path[path] and world.value(function(told) return a.read(path, told) end) or ""
 		if new ~= old then changed[#changed + 1] = { path = path, before = old, after = new } end
 	end
-	for path in pairs(a.files) do assert(b.files[path], path .. " is gone") end
+	for path in pairs(a.file_by_path) do assert(b.file_by_path[path], path .. " is gone") end
 	return changed
 end
 
 M.FORMATS.markdown = function(world)
-	return { reader = require("documents.markdown").reader(world.tools), format = "Markdown", is_text = true, has_suggestions = true, content = [[
+	return { reader = require("documents.markdown").create_reader(world.tools), format = "Markdown", is_text = true, has_suggestions = true, content = [[
 ---
 title: Made up
 ---
@@ -84,7 +84,7 @@ M.FORMATS.epub = function(world)
 	local first, second = HTML_BODY:sub(1, cut - 1), HTML_BODY:sub(cut)
 	local note = second:match("<aside.-</aside>\n")
 	second = second:gsub("<aside.-</aside>\n", "")
-	return { reader = require("documents.epub").reader(M.archive_tools(world)), format = "EPUB", has_suggestions = true, note_is_early = true, content = M.archived(world, { mimetype = "application/epub+zip",
+	return { reader = require("documents.epub").create_reader(M.archive_tools(world)), format = "EPUB", has_suggestions = true, note_is_early = true, content = M.archived(world, { mimetype = "application/epub+zip",
 		["META-INF/container.xml"] = '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
 		["OPS/package.opf"] = '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">x</dc:identifier><dc:title>Made up</dc:title><dc:language>en</dc:language></metadata>' ..
 			'<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="a" href="text/one.xhtml" media-type="application/xhtml+xml"/><item id="b" href="text/two%20.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>',
@@ -107,7 +107,7 @@ M.FORMATS.docx = function(world)
 		'<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>' .. cell("Name") .. cell("Count") .. "</w:tr><w:tr>" .. cell("Pear") .. cell("3") .. "</w:tr></w:tbl>" ..
 		p(r("Quoted words."), '<w:pStyle w:val="Quote"/>') .. p(r("return 1"), '<w:pStyle w:val="SourceCode"/>') .. "<!-- kept as it is -->" .. '<w:p w:rsidR="00AB12CD"><w:r><w:t>Last words &amp; more.</w:t></w:r></w:p><w:sectPr/>'
 	local OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
-	return { reader = require("documents.docx").reader(M.archive_tools(world)), format = "Word (docx)", has_suggestions = true, content = M.archived(world, {
+	return { reader = require("documents.docx").create_reader(M.archive_tools(world)), format = "Word (docx)", has_suggestions = true, content = M.archived(world, {
 		["[Content_Types].xml"] = '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
 		["_rels/.rels"] = '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' .. OFFICE .. 'officeDocument" Target="word/document.xml"/></Relationships>',
 		["docProps/core.xml"] = '<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Made up</dc:title></cp:coreProperties>',

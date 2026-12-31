@@ -764,7 +764,7 @@ function CHECKS_OF.notion(world, own, eq)
 	local function set(title, one) return world.ask(function(told) return notebooks.set(book, called(world, book, title), one, told) end) end
 	for _, one in ipairs({ { discriminator = "text", name = "When", text = "2026-02-30" }, { discriminator = "text", name = "Count", text = "3" }, { discriminator = "text", name = "Stage", text = "a, b" }, { discriminator = "text", name = "nowhere", text = "x" } }) do eq(set("Sub", one).discriminator, "failed", one.name) end
 	set("Sub", { discriminator = "time", name = "When", unix_seconds = NOW })
-	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.timestamps").write(NOW), "a time")
+	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.timestamps").serialize(NOW), "a time")
 	local long = ("ä"):rep(3000)
 	eq(set("Sub", { discriminator = "text", name = "Kind", text = long }).discriminator, "done", "a long text")
 	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.Kind, long, "all of it")

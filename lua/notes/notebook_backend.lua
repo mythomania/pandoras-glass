@@ -26,7 +26,7 @@
 local boards = require("boards.board")
 local days = require("times.days")
 local documents = require("documents.document")
-local html = require("documents.html")
+local nested_markup = require("documents.nested_markup")
 local notebooks = require("notes.notebook")
 local property = require("search.property")
 local results = require("results")
@@ -56,7 +56,7 @@ local M = {}
 --: Meaning = OneOf(MeansNote, MeansFile, MeansAddress, MeansNothing, MeansUnknown)
 --: Placed = { key = Optional(String), content = String }
 --: NewText = { title = Optional(String), day = Optional(days.Day), text = String, properties = List(property.Property), board = Optional(String) }
---: Notation = { board_format = Optional(String), read = Function({ String, String }, { Optional(Read), Optional(String) }), names_of = Function({ String, Read }, { List(String) }), meaning = Function({ Index, String, String }, { Meaning }), find_part = Function({ Read, String }, { Optional(documents.DocumentBlock) }), name_part = Function({ String, Read, documents.DocumentBlock }, { Optional(String), Optional(String), Optional(String) }), link = Function({ Index, String, Meaning, String, Boolean }, { Optional(String), Optional(String) }), relink = Function({ Index, String, String, Meaning }, { Optional(String), Optional(String) }), retitle = Function({ Index, Head, String }, { Optional(Placed), Optional(String) }), set = Function({ Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) }), add = Function({ Index, NewText }, { Optional(Placed), Optional(String) }), write_blocks = Function({ List(documents.DocumentBlock), html.DataLossCallback }, { String }), jot = Function({ Index, String }, { Optional(Placed), Optional(String) }), has_days = Boolean, say = Function({ String, Read, documents.DocumentBlock, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) }), do_task = Function({ String, RawTask, Doing }, { Optional(String), Optional(String) }) }
+--: Notation = { board_format = Optional(String), read = Function({ String, String }, { Optional(Read), Optional(String) }), names_of = Function({ String, Read }, { List(String) }), meaning = Function({ Index, String, String }, { Meaning }), find_part = Function({ Read, String }, { Optional(documents.DocumentBlock) }), name_part = Function({ String, Read, documents.DocumentBlock }, { Optional(String), Optional(String), Optional(String) }), link = Function({ Index, String, Meaning, String, Boolean }, { Optional(String), Optional(String) }), relink = Function({ Index, String, String, Meaning }, { Optional(String), Optional(String) }), retitle = Function({ Index, Head, String }, { Optional(Placed), Optional(String) }), set = Function({ Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) }), add = Function({ Index, NewText }, { Optional(Placed), Optional(String) }), write_blocks = Function({ List(documents.DocumentBlock), nested_markup.DataLossCallback }, { String }), jot = Function({ Index, String }, { Optional(Placed), Optional(String) }), has_days = Boolean, say = Function({ String, Read, documents.DocumentBlock, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) }), do_task = Function({ String, RawTask, Doing }, { Optional(String), Optional(String) }) }
 
 -- Kept as it was given.
 function M.create_write_result(key)

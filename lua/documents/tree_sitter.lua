@@ -1,123 +1,123 @@
--- How programs are built, by tree-sitter (https://tree-sitter.github.io), which knows a language by a library made from its grammar.
+-- Reads the syntax of programs with the command of tree-sitter (https://tree-sitter.github.io). It continues after an error.
 --
---   tree_sitter.reader({ tools, program, place, language }) -> a syntax.SyntaxReader. program: tree-sitter. place: where it runs; it needs nothing there
---     language: { name, called, parser, kinds }: called: as the library calls it, such as "lua". parser: the place of the library: it runs as a part of tree-sitter, and can do all that this can. kinds: what the names
---     in the grammar mean, such as tree_sitter.LUA or tree_sitter.PYTHON: what isn't there is "other"
---
--- It goes on after a mistake. It's a program of its own and not a library in this one, as its library gives one node at a time.
+-- It runs as a program of its own because the library gives one node at a time.
 local commands = require("commands.process_runner")
-local made = require("commands.made.tree-sitter")
-local places = require("commands.path_capabilities")
+local tree_sitter_command = require("commands.made.tree-sitter")
+local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 local syntax = require("documents.syntax")
 
 local M = {}
 
---: local Node = syntax.Node
---: Language = { name = String, called = String, parser = places.PathCapability, kinds = Map(String, syntax.What) }
---: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, language = Language }
+--: local Node = syntax.SyntaxNode
+-- library_name: The name in the library's functions, such as "lua". parser_library: Runs as part of tree-sitter and can do everything that
+-- it can.
+-- node_type_by_grammar_name: Such as LUA_NODE_TYPES. Any other name is "other".
+--: TreeSitterLanguage = { name = String, library_name = String, parser_library = path_capabilities.PathCapability, node_type_by_grammar_name = Map(String, syntax.SyntaxNodeType) }
+-- program: tree-sitter. working_directory: It needs no files there.
+--: TreeSitterOptions = { event_loop = results.EventLoop, program = commands.Program, working_directory = path_capabilities.PathCapability, language = TreeSitterLanguage }
 
-local parse = made.parse
+local parse = tree_sitter_command.parse
 
-M.LUA = { chunk = "file", function_declaration = "function", function_definition = "function", variable_declaration = "variable", function_call = "call", identifier = "name", string = "text", number = "number", comment = "comment", if_statement = "condition", while_statement = "loop", for_statement = "loop", repeat_statement = "loop", return_statement = "result", block = "block" }
---: is(M.LUA, Map(String, syntax.What))
-M.PYTHON = { module = "file", function_definition = "function", lambda = "function", class_definition = "type", assignment = "variable", call = "call", identifier = "name", string = "text", integer = "number", float = "number", comment = "comment", if_statement = "condition", conditional_expression = "condition", while_statement = "loop", for_statement = "loop", return_statement = "result", block = "block" }
---: is(M.PYTHON, Map(String, syntax.What))
+M.LUA_NODE_TYPES = { chunk = "file", function_declaration = "function", function_definition = "function", variable_declaration = "variable", function_call = "call", identifier = "name", string = "text", number = "number", comment = "comment", if_statement = "condition", while_statement = "loop", for_statement = "loop", repeat_statement = "loop", return_statement = "result", block = "block" }
+--: is(M.LUA_NODE_TYPES, Map(String, syntax.SyntaxNodeType))
+M.PYTHON_NODE_TYPES = { module = "file", function_definition = "function", lambda = "function", class_definition = "type", assignment = "variable", call = "call", identifier = "name", string = "text", integer = "number", float = "number", comment = "comment", if_statement = "condition", conditional_expression = "condition", while_statement = "loop", for_statement = "loop", return_statement = "result", block = "block" }
+--: is(M.PYTHON_NODE_TYPES, Map(String, syntax.SyntaxNodeType))
 
-local function read_tree(text, output, kinds)
-	--: is(text, String); is(output, String); is(kinds, Map(String, syntax.What))
-	--: returns(Optional(syntax.Syntax))
-	local starts, count = { [0] = 0 }, 0
-	--: is(starts, Map(Number, Number))
-	for at in text:gmatch("\n()") do
-		if type(at) == "number" then
-			count = count + 1
-			starts[count] = at - 1
+local function parse_output(text, output_parts, node_type_by_grammar_name)
+	--: is(text, String); is(output_parts, String); is(node_type_by_grammar_name, Map(String, syntax.SyntaxNodeType))
+	--: returns(Optional(syntax.SyntaxTree))
+	local line_start_bytes, line_count = { [0] = 0 }, 0
+	--: is(line_start_bytes, Map(Number, Number))
+	for next_line_position in text:gmatch("\n()") do
+		if type(next_line_position) == "number" then
+			line_count = line_count + 1
+			line_start_bytes[line_count] = next_line_position - 1
 		end
 	end
-	local function byte_of(row, column)
+	local function get_byte_offset(row, column)
 		--: is(row, Optional(String)); is(column, Optional(String))
 		--: returns(Number)
-		return math.min(#text, (starts[tonumber(row) or 0] or #text) + (tonumber(column) or 0))
+		return math.min(#text, (line_start_bytes[tonumber(row) or 0] or #text) + (tonumber(column) or 0))
 	end
-	local open, top, problems = {}, nil, {}
-	--: is(open, List(Node)); is(top, Optional(Node)); is(problems, List(syntax.Problem))
-	for line in output:gmatch("[^\n]+") do
-		local role, kind, from_row, from_column, to_row, to_column, ends = line:match("^%s*([%w_]*):?%s*%(([%w_]+) %[(%d+), (%d+)%] %- %[(%d+), (%d+)%](%)*)")
-		if not kind then
-			-- What is missing isn't in the tree, but in the line about it, and only the first of them.
-			local what, row, column = line:match("^/dev/stdin\t.*%(MISSING (.-) %[(%d+), (%d+)%]")
-			if what then
-				local at = byte_of(row, column)
-				problems[#problems + 1] = { from_byte = at, to_byte = at, message = what:gsub('^"(.*)"$', "%1") .. " is missing" }
+	local open_nodes, root_node, syntax_errors = {}, nil, {}
+	--: is(open_nodes, List(Node)); is(root_node, Optional(Node)); is(syntax_errors, List(syntax.SyntaxError))
+	for line in output_parts:gmatch("[^\n]+") do
+		local field_name, grammar_name, start_row, start_column, end_row, end_column, closing_brackets = line:match("^%s*([%w_]*):?%s*%(([%w_]+) %[(%d+), (%d+)%] %- %[(%d+), (%d+)%](%)*)")
+		if not grammar_name then
+			-- The tree doesn't contain missing tokens. A separate line names only the first one.
+			local missing_token, row, column = line:match("^/dev/stdin\t.*%(MISSING (.-) %[(%d+), (%d+)%]")
+			if missing_token then
+				local missing_byte = get_byte_offset(row, column)
+				syntax_errors[#syntax_errors + 1] = { start_byte = missing_byte, end_byte = missing_byte, message = missing_token:gsub('^"(.*)"$', "%1") .. " is missing" }
 			end
 		else
-			local node = { node_type = kinds[kind] or "other", called = kind, from_byte = byte_of(from_row, from_column), to_byte = byte_of(to_row, to_column), name = nil, is_wrong = false, nodes = {} }
+			local node = { node_type = node_type_by_grammar_name[grammar_name] or "other", grammar_name = grammar_name, start_byte = get_byte_offset(start_row, start_column), end_byte = get_byte_offset(end_row, end_column), name = nil, has_error = false, child_nodes = {} }
 			--: is(node, Node)
-			local above = open[#open]
-			if above then
-				above.nodes[#above.nodes + 1] = node
-				if role == "name" and (above.node_type == "function" or above.node_type == "type") then above.name = text:sub(node.from_byte + 1, node.to_byte) end
-				if kind == "ERROR" then
-					above.is_wrong = true
-					problems[#problems + 1] = { from_byte = node.from_byte, to_byte = node.to_byte, message = "this isn't allowed here" }
+			local parent_node = open_nodes[#open_nodes]
+			if parent_node then
+				parent_node.child_nodes[#parent_node.child_nodes + 1] = node
+				if field_name == "name" and (parent_node.node_type == "function" or parent_node.node_type == "type") then parent_node.name = text:sub(node.start_byte + 1, node.end_byte) end
+				if grammar_name == "ERROR" then
+					parent_node.has_error = true
+					syntax_errors[#syntax_errors + 1] = { start_byte = node.start_byte, end_byte = node.end_byte, message = "this isn't allowed here" }
 				end
-			elseif not top then
-				top = node
-				-- It leaves out what is empty at both ends.
-				node.from_byte, node.to_byte, node.node_type = 0, #text, "file"
+			elseif not root_node then
+				root_node = node
+				-- The root node of tree-sitter doesn't include the spaces at both ends.
+				node.start_byte, node.end_byte, node.node_type = 0, #text, "file"
 			end
-			open[#open + 1] = node
-			for _ = 1, #(ends or "") do table.remove(open) end
+			open_nodes[#open_nodes + 1] = node
+			for _ = 1, #(closing_brackets or "") do table.remove(open_nodes) end
 		end
 	end
-	if not top then return nil end
-	-- Of a variable the name stands deeper.
-	local function name(node)
+	if not root_node then return nil end
+	-- The name of a variable is in a nested node.
+	local function set_variable_names(node)
 		--: is(node, Node)
 		--: returns()
 		if node.node_type == "variable" then
-			local at = node
-			while at do
-				local first = at.nodes[1]
-				if first and first.node_type == "name" and not node.name then node.name = text:sub(first.from_byte + 1, first.to_byte) end
-				at = first
+			local descendant = node
+			while descendant do
+				local first_child = descendant.child_nodes[1]
+				if first_child and first_child.node_type == "name" and not node.name then node.name = text:sub(first_child.start_byte + 1, first_child.end_byte) end
+				descendant = first_child
 			end
 		end
-		for _, one in ipairs(node.nodes) do name(one) end
+		for _, child_node in ipairs(node.child_nodes) do set_variable_names(child_node) end
 	end
-	name(top)
-	table.sort(problems, function(a, b) return a.from_byte < b.from_byte end)
-	return { tree = top, problems = problems }
+	set_variable_names(root_node)
+	table.sort(syntax_errors, function(a, b) return a.start_byte < b.start_byte end)
+	return { root_node = root_node, syntax_errors = syntax_errors }
 end
 
-function M.reader(options)
-	--: is(options, Options)
+function M.create_reader(options)
+	--: is(options, TreeSitterOptions)
 	--: returns(syntax.SyntaxReader)
-	local language, tools = options.language, options.tools
-	return { language_name = language.name, read = function(text, told)
-		--: is(text, String); is(told, results.ResultCallback(syntax.Syntax))
-		local output, said = {}, {}
-		--: is(output, List(String)); is(said, List(String))
-		local call = parse.call({ parse.lib_path(language.parser), parse.lang_name(language.called), parse.raw("/dev/stdin") })
-		local run, why, refusal = options.program:run(call, { process_working_directory = options.place, environment = nil, accepts_input = true, allows_network = false, records_file_changes = nil }, {
-			on_output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
-				if ending.was_stopped then return told({ discriminator = "stopped" }) end
-				-- It returns 1 also when there is a mistake in the text.
-				local read = (ending.process_exit_code == 0 or ending.process_exit_code == 1) and read_tree(text, table.concat(output), language.kinds)
-				if read then return told(results.success(read)) end
-				if not ending.process_exit_code then return told({ discriminator = "not now", error_message = "tree-sitter was ended", retry_after_ms = nil }) end
-				told(results.failed(table.concat(said):match("^%s*(.-)%s*$") or ""))
+	local language, event_loop = options.language, options.event_loop
+	return { language_name = language.name, parse = function(text, callback)
+		--: is(text, String); is(callback, results.ResultCallback(syntax.SyntaxTree))
+		local output_parts, error_output_parts = {}, {}
+		--: is(output_parts, List(String)); is(error_output_parts, List(String))
+		local command_call = parse.call({ parse.lib_path(language.parser_library), parse.lang_name(language.library_name), parse.raw("/dev/stdin") })
+		local process, error_message, refusal = options.program:run(command_call, { process_working_directory = options.working_directory, environment = nil, accepts_input = true, allows_network = false, records_file_changes = nil }, {
+			on_output = function(output_bytes) output_parts[#output_parts + 1] = output_bytes end, on_stderr = function(output_bytes) error_output_parts[#error_output_parts + 1] = output_bytes end, on_exit = function(exit_status)
+				if exit_status.was_stopped then return callback({ discriminator = "stopped" }) end
+				-- The exit code is also 1 if the text has a syntax error.
+				local syntax_tree = (exit_status.process_exit_code == 0 or exit_status.process_exit_code == 1) and parse_output(text, table.concat(output_parts), language.node_type_by_grammar_name)
+				if syntax_tree then return callback(results.success(syntax_tree)) end
+				if not exit_status.process_exit_code then return callback({ discriminator = "not now", error_message = "tree-sitter was ended", retry_after_ms = nil }) end
+				callback(results.failed(table.concat(error_output_parts):match("^%s*(.-)%s*$") or ""))
 			end })
-		if not run then
-			local reason = why or "it can't be started"
-			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, retry_after_ms = nil }) end
-			return results.deliver_later(tools, told, results.failed(reason))
+		if not process then
+			local failure_reason = error_message or "it can't be started"
+			if refusal == "not_now" then return results.deliver_later(event_loop, callback, { discriminator = "not now", error_message = failure_reason, retry_after_ms = nil }) end
+			return results.deliver_later(event_loop, callback, results.failed(failure_reason))
 		end
-		local running = run
-		running:write(text)
-		running:finish_input()
-		return { cancel = function() running:stop() end }
+		local running_process = process
+		running_process:write(text)
+		running_process:finish_input()
+		return { cancel = function() running_process:stop() end }
 	end }
 end
 

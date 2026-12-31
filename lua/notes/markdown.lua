@@ -26,7 +26,7 @@ local source = require("documents.source_mapped_document")
 
 local M = {}
 
---: local SpanRule = markdown.SpanRule
+--: local SpanRule = markdown.InlineRule
 --: local BlockRule = markdown.BlockRule
 --: Form = { is_embedded = Boolean, is_wiki = Boolean, target = String, part = Optional(String), text = Optional(String), tail = String }
 --: Box = { block = documents.DocumentBlock, is_done = Boolean, from_source = Number, to_source = Number, text = String, before = String }
@@ -60,12 +60,12 @@ local function read_wikilink(text, at, run)
 	run.add_inline_text(text:sub(from, to - 1), from, to, true, "wiki")
 	return ends + 2
 end
-M.wikilink = { trigger_characters = "[!", read = read_wikilink } --: is(M.wikilink, SpanRule)
+M.wikilink = { trigger_characters = "[!", parse = read_wikilink } --: is(M.wikilink, SpanRule)
 
 function M.highlight(sign)
 	--: is(sign, String)
 	--: returns(SpanRule)
-	return { trigger_characters = sign:sub(1, 1), read = function(text, at, run)
+	return { trigger_characters = sign:sub(1, 1), parse = function(text, at, run)
 		if text:sub(at, at + #sign - 1) ~= sign or text:find("^%s", at + #sign) or text:sub(at + #sign, at + #sign) == sign:sub(1, 1) then return nil end
 		local ends = text:find(sign, at + #sign + 1, true)
 		if not ends or text:sub(ends - 1, ends - 1):find("%s") then return nil end
@@ -74,7 +74,7 @@ function M.highlight(sign)
 	end }
 end
 
-M.comment = { trigger_characters = "%", read = function(text, at, run)
+M.comment = { trigger_characters = "%", parse = function(text, at, run)
 	local inner, ends = text:match("^%%%%(.-)%%%%()", at)
 	if not inner or not ends then return nil end
 	run.add_inline_mark(function(from_byte) return { discriminator = "comment", start_byte = from_byte, end_byte = from_byte, author_name = nil, text = inner:match("^%s*(.-)%s*$") or "" } end, at, ends, ends, ends)
@@ -84,7 +84,7 @@ end } --: is(M.comment, SpanRule)
 function M.tag(take)
 	--: is(take, Function({ String, Number }, { Optional(String), Optional(Number) }))
 	--: returns(SpanRule)
-	return { trigger_characters = "#", read = function(text, at, run)
+	return { trigger_characters = "#", parse = function(text, at, run)
 		if at > 1 and not text:find("^[%s(]", at - 1) then return nil end
 		local name, ends = take(text, at + 1)
 		if not name or not ends then return nil end
@@ -95,7 +95,7 @@ function M.tag(take)
 	end }
 end
 
-M.block_name = { trigger_characters = " \n^", read = function(text, at, run)
+M.block_name = { trigger_characters = " \n^", parse = function(text, at, run)
 	local ends = text:match("^[ \n]*%^[%w%-]+[ \t]*()$", at) or text:match("^ *%^[%w%-]+[ \t]*()\n", at)
 	if not ends or at > 1 and text:sub(at, at) == "^" and not text:find("^%]%]", at - 2) then return nil end
 	-- Nothing of it is said, but the rule has done something.
@@ -107,7 +107,7 @@ local function never()
 	--: returns(Boolean)
 	return false
 end
-M.comment_block = { read = function(lines, number)
+M.comment_block = { parse = function(lines, number)
 	local line = lines[number]
 	if not line or not line.text:find("^%%%%") or line.text:find("%%%%", 3) then return nil end
 	local last = number + 1
@@ -121,17 +121,17 @@ end, ends_paragraph = never } --: is(M.comment_block, BlockRule)
 local function around(mark, under, _, lose)
 	if mark.discriminator == "style" then
 		if mark.text_style ~= "highlighted" or under:find("^%s") or under:find("%s$") or under:find("==", 1, true) then return nil end
-		return { opening = "==", closing = "==", instead = nil }
-	elseif mark.discriminator == "tag" then return { opening = "", closing = "", instead = under }
+		return { opening = "==", closing = "==", replacement = nil }
+	elseif mark.discriminator == "tag" then return { opening = "", closing = "", replacement = under }
 	elseif mark.discriminator == "embed" or mark.discriminator == "link" or mark.discriminator == "image" then
 		local target = mark.destination:match("^%[%[(.*)%]%]$")
 		if not target then
 			if mark.discriminator ~= "embed" then return nil end
 			lose("the embedded content of " .. mark.destination, "it isn't a note here")
-			return { opening = "", closing = "", instead = nil }
+			return { opening = "", closing = "", replacement = nil }
 		end
 		local text = under ~= target and under ~= "" and "|" .. under:gsub("[|%[%]\n]", " ") or ""
-		return { opening = (mark.discriminator == "link" and "" or "!") .. "[[" .. target .. text .. "]]", closing = "", instead = "" }
+		return { opening = (mark.discriminator == "link" and "" or "!") .. "[[" .. target .. text .. "]]", closing = "", replacement = "" }
 	else return nil end
 end
 --: is(around, markdown.MarkSerializer)
@@ -139,19 +139,19 @@ M.delimiters_from_mark = around
 
 function M.create_syntax_rules(blocks, spans, own_signs, has_front)
 	--: is(blocks, List(BlockRule)); is(spans, List(SpanRule)); is(own_signs, markdown.MarkdownSerializerExtension); is(has_front, Boolean)
-	--: returns(markdown.Parts)
-	local own = { blocks = {}, inline_rules = {}, serializer_extension = own_signs, is_front_certain = has_front } --: is(own, markdown.Parts)
-	for _, one in ipairs(blocks) do own.blocks[#own.blocks + 1] = one end
-	for _, one in ipairs(markdown.default_syntax.blocks) do own.blocks[#own.blocks + 1] = one end
+	--: returns(markdown.MarkdownSyntax)
+	local own = { block_rules = {}, inline_rules = {}, serializer_extension = own_signs, is_front_matter_certain = has_front } --: is(own, markdown.MarkdownSyntax)
+	for _, one in ipairs(blocks) do own.block_rules[#own.block_rules + 1] = one end
+	for _, one in ipairs(markdown.default_syntax.block_rules) do own.block_rules[#own.block_rules + 1] = one end
 	for _, one in ipairs(spans) do own.inline_rules[#own.inline_rules + 1] = one end
 	for _, one in ipairs(markdown.default_syntax.inline_rules) do own.inline_rules[#own.inline_rules + 1] = one end
 	return own
 end
 
 function M.open(tools, content, parts)
-	--: is(tools, results.EventLoop); is(content, String); is(parts, markdown.Parts)
+	--: is(tools, results.EventLoop); is(content, String); is(parts, markdown.MarkdownSyntax)
 	--: returns(Optional(documents.Document), Optional(source.ParsedDocument), Optional(String))
-	local language = markdown.language(parts)
+	local language = markdown.create_syntax(parts)
 	local reading, why = language.parse({ content })
 	if not reading then return nil, nil, why end
 	return source.create_document(tools, markdown.FORMAT, language, { content = content, part_texts = { content }, parsed_document = reading, pack_parts = source.pack_text(tools), add_format_functions = function() end, is_text = true }), reading, nil
@@ -256,9 +256,9 @@ function M.percent_encode_external_url(address)
 end
 -- What a line of Markdown says.
 function M.plain_text_from_line(line, parts)
-	--: is(line, String); is(parts, markdown.Parts)
+	--: is(line, String); is(parts, markdown.MarkdownSyntax)
 	--: returns(String)
-	local reading = markdown.language(parts).parse({ line })
+	local reading = markdown.create_syntax(parts).parse({ line })
 	local first = reading and documents.list_text_blocks(reading.blocks)[1]
 	return first and first.text or line
 end

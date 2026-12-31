@@ -1,74 +1,73 @@
--- Files that a program needs while it runs, in a folder of their own that is gone afterwards. For impls.
---
---   working.with_files(work, files, steps, told, start): writes them, and calls start(folder, place, finish). finish(Result): removes the folder with all that is in it, and tells the result.
---     work: { folder, place }: the same place, as a folder.Folder and as what programs are given. files: by their names
---   working.read(folder, name, steps, fail, next): next(the content of the file with this name)
+-- Gives a program files to work with, in a temporary folder that is removed afterwards.
 local folders = require("folders.folder")
-local places = require("commands.path_capabilities")
+local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 
 local M = {}
 
---: Work = { folder = folders.Folder, place = places.PathCapability }
+-- Both fields are the same folder: one for this program, one to give to other programs.
+--: WorkingDirectory = { folder = folders.Folder, path_capability = path_capabilities.PathCapability }
 
-local count = 0
+local created_folder_count = 0
 
-function M.with_files(work, files, steps, told, start)
-	--: is(work, Work); is(files, Map(String, String)); is(steps, results.OperationSequence); is(told, results.ResultCallback(T))
-	--: is(start, Function({ folders.Folder, places.PathCapability, Function({ results.Result(T) }, {}) }, {}))
+-- Writes the files into a new folder and calls run(folder, path_capability, finish). finish(result) removes the folder with its contents
+-- and passes the result to the callback.
+function M.run_with_files(working_directory, content_by_name, operation_sequence, callback, run)
+	--: is(working_directory, WorkingDirectory); is(content_by_name, Map(String, String)); is(operation_sequence, results.OperationSequence); is(callback, results.ResultCallback(T))
+	--: is(run, Function({ folders.Folder, path_capabilities.PathCapability, Function({ results.Result(T) }, {}) }, {}))
 	--: returns()
-	local tries = 0
-	local add_folder = work.folder.add_folder
-	local function begin()
+	local attempt_count = 0
+	local add_folder = working_directory.folder.add_folder
+	local function create_folder()
 		--: returns()
-		if not add_folder then return told(results.failed("there is no place to work in")) end
-		count, tries = count + 1, tries + 1
-		local name = "working-" .. count
-		steps.set_current_operation(add_folder(name, function(added)
-			-- Another program may have one of that name.
-			if added.discriminator == "failed" and tries < 100 then return begin() end
-			if added.discriminator ~= "done" then return told(added) end
-			local own, place = added.value, work.place.create_child(name)
+		if not add_folder then return callback(results.failed("there is no place to work in")) end
+		created_folder_count, attempt_count = created_folder_count + 1, attempt_count + 1
+		local name = "working-" .. created_folder_count
+		operation_sequence.set_current_operation(add_folder(name, function(adding_result)
+			-- Another program can have created a folder with this name.
+			if adding_result.discriminator == "failed" and attempt_count < 100 then return create_folder() end
+			if adding_result.discriminator ~= "done" then return callback(adding_result) end
+			local temporary_folder, path_capability = adding_result.value, working_directory.path_capability.create_child(name)
 			local function finish(result)
 				--: is(result, results.Result(T))
 				--: returns()
-				-- What became of the work is what counts, also if the folder can't be removed.
-				folders.remove_with_contents(own, function() told(result) end)
+				-- The result counts even if the folder can't be removed.
+				folders.remove_with_contents(temporary_folder, function() callback(result) end)
 			end
-			if not place then return finish(results.failed("this place can't be given to a program")) end
-			local add_file = own.add_file
+			if not path_capability then return finish(results.failed("this place can't be given to a program")) end
+			local add_file = temporary_folder.add_file
 			if not add_file then return finish(results.failed("there is no place to work in")) end
-			local names = {}
-			--: is(names, List(String))
-			for one in pairs(files) do names[#names + 1] = one end
-			table.sort(names)
-			local function write(i)
-				--: is(i, Number)
+			local file_names = {}
+			--: is(file_names, List(String))
+			for file_name in pairs(content_by_name) do file_names[#file_names + 1] = file_name end
+			table.sort(file_names)
+			local function write_next_file(file_index)
+				--: is(file_index, Number)
 				--: returns()
-				local one = names[i]
-				if steps.is_canceled() then return finish({ discriminator = "stopped" }) end
-				if not one then return start(own, place, finish) end
-				steps.set_current_operation(add_file({ name = one, content = files[one] or "" }, function(written)
-					if written.discriminator ~= "done" then return finish(written) end
-					write(i + 1)
+				local file_name = file_names[file_index]
+				if operation_sequence.is_canceled() then return finish({ discriminator = "stopped" }) end
+				if not file_name then return run(temporary_folder, path_capability, finish) end
+				operation_sequence.set_current_operation(add_file({ name = file_name, content = content_by_name[file_name] or "" }, function(writing_result)
+					if writing_result.discriminator ~= "done" then return finish(writing_result) end
+					write_next_file(file_index + 1)
 				end))
 			end
-			write(1)
+			write_next_file(1)
 		end))
 	end
-	begin()
+	create_folder()
 end
 
-function M.read(folder, name, steps, fail, next_)
-	--: is(folder, folders.Folder); is(name, String); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
+function M.read_file(folder, name, operation_sequence, on_error, on_read)
+	--: is(folder, folders.Folder); is(name, String); is(operation_sequence, results.OperationSequence); is(on_error, Function({ results.ErrorResult }, {})); is(on_read, Function({ String }, {}))
 	--: returns()
-	steps.set_current_operation(folders.get_entry_by_name(folder, name, function(found)
-		if found.discriminator ~= "done" then return fail(found) end
-		local entry = found.value
-		if entry.discriminator ~= "file" then return fail(results.failed(name .. " isn't a file")) end
-		steps.set_current_operation(entry.file.read(function(content)
-			if content.discriminator ~= "done" then return fail(content) end
-			next_(content.value)
+	operation_sequence.set_current_operation(folders.get_entry_by_name(folder, name, function(entry_result)
+		if entry_result.discriminator ~= "done" then return on_error(entry_result) end
+		local entry = entry_result.value
+		if entry.discriminator ~= "file" then return on_error(results.failed(name .. " isn't a file")) end
+		operation_sequence.set_current_operation(entry.file.read(function(reading_result)
+			if reading_result.discriminator ~= "done" then return on_error(reading_result) end
+			on_read(reading_result.value)
 		end))
 	end))
 end

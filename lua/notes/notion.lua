@@ -177,7 +177,7 @@ local function value_for(kind, all)
 	elseif kind == "checkbox" then value = first ~= nil and first.discriminator == "yes or no" and first.is_true
 	elseif not first then value = NOTHING
 	elseif first.discriminator == "number" then value = first.number
-	elseif first.discriminator == "time" then value = object({ start = dates.write(first.unix_seconds) })
+	elseif first.discriminator == "time" then value = object({ start = dates.serialize(first.unix_seconds) })
 	elseif first.discriminator == "yes or no" then value = first.is_true
 	elseif kind == "select" or kind == "status" then value = object({ name = first.text })
 	elseif kind == "date" then value = object({ start = first.text })
@@ -200,7 +200,7 @@ end
 
 -- <mention url="…">Name</mention>, and what else leads somewhere in one line.
 local LEADS = { mention = true, page = true, database = true, folder = true } --: is(LEADS, Set(String))
-local tag = { trigger_characters = "<", read = function(text, at, run)
+local tag = { trigger_characters = "<", parse = function(text, at, run)
 	local name, more = text:match("^<(%l+)( [^<>]*)>", at)
 	local after = at + (name and more and #name + #more + 2 or 0)
 	local address = more and (" " .. more):match(' url="([^"]*)"')
@@ -217,17 +217,17 @@ local tag = { trigger_characters = "<", read = function(text, at, run)
 	local ends = after + #called_so
 	run.add_inline_mark(make, at, after, ends, ends + #closing)
 	return ends + #closing
-end } --: is(tag, markdown.SpanRule)
-local usual_paragraph = markdown.rules.paragraph
+end } --: is(tag, markdown.InlineRule)
+local usual_paragraph = markdown.block_rules.paragraph
 -- A page inside of this one stands alone in a line, and isn't HTML that nobody reads.
-local page_inside = { read = function(lines, number, inside)
+local page_inside = { parse = function(lines, number, inside)
 	local line = lines[number]
 	local name = line and line.text:match("^<(%l+) [^<>]*url=")
 	if not name or not LEADS[name] or not usual_paragraph then return nil end
-	return usual_paragraph.read(lines, number, inside)
+	return usual_paragraph.parse(lines, number, inside)
 end, ends_paragraph = function() return false end } --: is(page_inside, markdown.BlockRule)
 
-local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	return (text:gsub("%[%^", "\\[^"))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
 local PARTS = noted.create_syntax_rules({ page_inside }, { tag }, OWN, true)

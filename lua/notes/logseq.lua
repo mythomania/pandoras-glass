@@ -11,9 +11,9 @@
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local documents = require("documents.document")
+local nested_markup = require("documents.nested_markup")
 local folders = require("folders.folder")
 local hash = require("web.hash")
-local html = require("documents.html")
 local in_folder = require("notes.note_folder")
 local keepings = require("notes.notebook_backend")
 local kept = require("notes.notebook_implementation")
@@ -254,7 +254,7 @@ local function hide(run, from, to)
 	run.add_inline_mark(function() return nil end, from, to, to, to)
 	return to
 end
-local hidden = { trigger_characters = LETTERS, read = function(text, at, run)
+local hidden = { trigger_characters = LETTERS, parse = function(text, at, run)
 	local is_first = at == 1
 	if not is_first and text:sub(at, at) ~= "\n" then return nil end
 	local from, last = is_first and 1 or at + 1, nil
@@ -269,7 +269,7 @@ local hidden = { trigger_characters = LETTERS, read = function(text, at, run)
 	local word = marker_of(text)
 	if not word then return nil end
 	return hide(run, 1, text:match("^[%u%-]+%s+%[#[ABC]%]%s*()") or text:match("^[%u%-]+%s*()") or 1)
-end } --: is(hidden, markdown.SpanRule)
+end } --: is(hidden, markdown.InlineRule)
 
 local function link_mark(address, is_embedded)
 	--: is(address, String); is(is_embedded, Boolean)
@@ -279,7 +279,7 @@ local function link_mark(address, is_embedded)
 		return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil }
 	end
 end
-local references = { trigger_characters = "[({", read = function(text, at, run)
+local references = { trigger_characters = "[({", parse = function(text, at, run)
 	-- [text]([[Page]]) and [text](((id)))
 	local inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%[%[[^%[%]\n]+%]%])%s*%)()", at)
 	if not target then inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%(%([%x%-]+%)%))%s*%)()", at) end
@@ -300,7 +300,7 @@ local references = { trigger_characters = "[({", read = function(text, at, run)
 	run.add_inline_mark(link_mark(target, true), at, at, after, after)
 	run.add_inline_text(target:sub(3, -3), at, after, false, "wiki")
 	return after
-end } --: is(references, markdown.SpanRule)
+end } --: is(references, markdown.InlineRule)
 
 local function take_tag(text, at)
 	--: is(text, String); is(at, Number)
@@ -314,9 +314,9 @@ local function take_tag(text, at)
 end
 
 -- The first lines of the page say something about it.
-local first_lines = { read = function(lines, number)
+local first_lines = { parse = function(lines, number)
 	local line = lines[number]
-	if number ~= 1 or not line or line.text_start_byte ~= 0 then return nil end
+	if number ~= 1 or not line or line.source_start_byte ~= 0 then return nil end
 	while line and line.text:find("^[%w_][%w_./%-]*::") do
 		number = number + 1
 		line = lines[number]
@@ -325,19 +325,19 @@ local first_lines = { read = function(lines, number)
 end, ends_paragraph = function() return false end } --: is(first_lines, markdown.BlockRule)
 
 local OWN = { serialize_mark = function(mark, under, text, lose)
-	if mark.discriminator == "tag" then return { opening = "", closing = "", instead = under } end
+	if mark.discriminator == "tag" then return { opening = "", closing = "", replacement = under } end
 	local target = nil
 	--: is(target, Optional(String))
 	if mark.discriminator == "link" then target = mark.destination elseif mark.discriminator == "embed" then target = mark.destination else target = nil end
 	if target then
 		if target:find("^%[%[.*%]%]$") or target:find("^%(%(.*%)%)$") then
-			if mark.discriminator == "embed" then return { opening = "{{embed " .. target .. "}}", closing = "", instead = "" } end
-			if under == target:sub(3, -3) then return { opening = target, closing = "", instead = "" } end
-			return { opening = "[", closing = "](" .. target .. ")", instead = nil }
+			if mark.discriminator == "embed" then return { opening = "{{embed " .. target .. "}}", closing = "", replacement = "" } end
+			if under == target:sub(3, -3) then return { opening = target, closing = "", replacement = "" } end
+			return { opening = "[", closing = "](" .. target .. ")", replacement = nil }
 		end
 	end
 	return noted.delimiters_from_mark(mark, under, text, lose)
-end, guard = function(text)
+end, escape_syntax_characters = function(text)
 	-- "\[ … \]" would be a formula, so only the opening one is guarded.
 	local said = text:gsub("\\%]", "]"):gsub("%f[^%s%z(]#(%S)", "\\#%1"):gsub("%(%(", "\\(("):gsub("{{", "\\{{"):gsub("==", "\\=\\="):gsub("%^%^", "\\^^")
 	said = ("\n" .. said):gsub("(\n[%w_][%w_./%-]*)::", "%1\\::")
@@ -409,7 +409,7 @@ local WEEKDAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local PRIORITIES = { A = "high", B = "normal", C = "low" } --: is(PRIORITIES, Map(String, tasks.Priority))
 
 local function outlined(blocks, lose)
-	--: is(blocks, List(documents.DocumentBlock)); is(lose, html.DataLossCallback)
+	--: is(blocks, List(documents.DocumentBlock)); is(lose, nested_markup.DataLossCallback)
 	--: returns(String)
 	local out = {}
 	--: is(out, List(String))

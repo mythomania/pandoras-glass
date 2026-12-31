@@ -1,153 +1,151 @@
--- What is written in a file, so that it can be found by it (docs/finding.md). A File doesn't say what it is: that is told by the name, if it has one here, or else by how it begins.
---
---   searching.new({ tools, reader, sheets, most_bytes }) -> Texts:
---     read_text(file, name, told): a files.file_search.ReadText: all that is written in it. nil: nobody here can read it as a text, such as a picture. It fails if it's in a format that can be read, but
---       can't be, as it's broken, locked or larger than most_bytes
---     read_document(file, name, told): the Document, to say where in it something is, or nil likewise: document.find has the passages. Fails for a spreadsheet
---       A text that goes on from one paragraph to the next is found in the file, but is no passage
---   reader: for all formats of documents. sheets: what has tables, by its format. open(file): its Tables. Of these, the values are read, and the names of the tables
---   searching.format(begins, name, formats) -> which of these it is, or nil. begins: the first searching.BEGINS bytes, or all if it has fewer
---
--- Each search with these reads everything again; search.indexed_source files the texts instead. What stands in pictures isn't found, unless the reader reads them. A text without a name for its format has to be UTF-8.
+-- Reads the text of files so that a search can find them by it (docs/finding.md). Each call reads the file again; search.indexed_source
+-- stores the texts.
 local documents = require("documents.document")
 local files = require("files.file")
 local is_utf8 = require("web.json").is_utf8
-local known = require("documents.formats")
+local document_formats = require("documents.formats")
 local results = require("results")
-local tables = require("tables.table")
+local table_interface = require("tables.table")
 
 local M = {}
 
---: local Running = results.Operation
---: Sheet = { format = documents.DocumentFormat, open = Function({ files.File }, { tables.Tables }) }
---: Options = { tools = results.EventLoop, reader = documents.DocumentReader, sheets = List(Sheet), most_bytes = Number }
---: Texts = { read_text = Function({ files.File, Optional(String), results.ResultCallback(Optional(results.Content(String))) }, { Running }), read_document_from_file = Function({ files.File, Optional(String), results.ResultCallback(Optional(documents.Document)) }, { Running }) }
---: Read = { format = documents.DocumentFormat, content = String }
+-- Only the values and the names of the tables are read.
+--: SpreadsheetFormat = { format = documents.DocumentFormat, open_tables = Function({ files.File }, { table_interface.Tables }) }
+--: SearchableTextOptions = { event_loop = results.EventLoop, document_reader = documents.DocumentReader, spreadsheet_formats = List(SpreadsheetFormat), max_byte_count = Number }
+-- Both give nil for a file that isn't text in a known format, such as an image, unless document_reader reads it. They fail if the format is
+-- known, but the file is broken, locked or larger than max_byte_count.
+-- read_document_from_file: For the place of a match in the file. It fails for a spreadsheet. A match that spans two paragraphs is in the
+-- text, but not in any block.
+--: SearchableTextReader = { read_text = Function({ files.File, Optional(String), results.ResultCallback(Optional(results.Content(String))) }, { results.Operation }), read_document_from_file = Function({ files.File, Optional(String), results.ResultCallback(Optional(documents.Document)) }, { results.Operation }) }
+--: RecognizedFile = { format = documents.DocumentFormat, content = String }
 
-M.BEGINS = 4096
+local FORMAT_DETECTION_BYTE_COUNT = 4096
 
--- "mimetype" is the first file in EPUB (OCF 3.3, 4.3) and OpenDocument (1.3, part 2, 3.3), and isn't packed. In Office Open XML, "[Content_Types].xml" is somewhere, and the folder says which one it is.
-local function packed_name(begins)
-	--: is(begins, String)
+-- "mimetype" is the first file in EPUB (OCF 3.3, 4.3) and OpenDocument (1.3, part 2, 3.3) and isn't compressed. In Office Open XML, the
+-- folder name says which format it is.
+local function detect_zip_format(first_bytes)
+	--: is(first_bytes, String)
 	--: returns(Optional(String))
-	local function has(text)
+	local function contains(text)
 		--: is(text, String)
 		--: returns(Boolean)
-		return begins:find(text, 1, true) ~= nil
+		return first_bytes:find(text, 1, true) ~= nil
 	end
-	if has("mimetypeapplication/epub+zip") then return "epub" end
-	if has("mimetypeapplication/vnd.oasis.opendocument.text") then return "odt" end
-	if has("mimetypeapplication/vnd.oasis.opendocument.spreadsheet") then return "ods" end
-	if has("mimetypeapplication/vnd.oasis.opendocument.presentation") then return "odp" end
-	if has("word/") then return "docx" end
-	if has("xl/") then return "xlsx" end
-	if has("ppt/") then return "pptx" end
+	if contains("mimetypeapplication/epub+zip") then return "epub" end
+	if contains("mimetypeapplication/vnd.oasis.opendocument.text") then return "odt" end
+	if contains("mimetypeapplication/vnd.oasis.opendocument.spreadsheet") then return "ods" end
+	if contains("mimetypeapplication/vnd.oasis.opendocument.presentation") then return "odp" end
+	if contains("word/") then return "docx" end
+	if contains("xl/") then return "xlsx" end
+	if contains("ppt/") then return "pptx" end
 	return nil
 end
 
-local function name_of(begins)
-	--: is(begins, String)
+local function detect_format_id(first_bytes)
+	--: is(first_bytes, String)
 	--: returns(Optional(String))
-	if begins:sub(1, 4) == "PK\3\4" then return packed_name(begins) end
-	if begins:sub(1, 5) == "%PDF-" then return "pdf" end
-	if begins:sub(1, 5) == "{\\rtf" then return "rtf" end
-	-- The last letter may go on after what is known here.
-	local whole = #begins < M.BEGINS and begins or begins:gsub("[\192-\255][\128-\191]*$", "")
-	if begins:find("\0", 1, true) or not is_utf8(whole) then return nil end
-	local first = begins:gsub("^\239\187\191", ""):match("^%s*(<!?%a+[^>]*)")
-	if first and (first:lower():find("^<!doctype%s+html") or first:lower():find("^<html")) then return "html" end
+	if first_bytes:sub(1, 4) == "PK\3\4" then return detect_zip_format(first_bytes) end
+	if first_bytes:sub(1, 5) == "%PDF-" then return "pdf" end
+	if first_bytes:sub(1, 5) == "{\\rtf" then return "rtf" end
+	-- The last character can be cut off.
+	local complete_characters = #first_bytes < FORMAT_DETECTION_BYTE_COUNT and first_bytes or first_bytes:gsub("[\192-\255][\128-\191]*$", "")
+	if first_bytes:find("\0", 1, true) or not is_utf8(complete_characters) then return nil end
+	local first_tag = first_bytes:gsub("^\239\187\191", ""):match("^%s*(<!?%a+[^>]*)")
+	if first_tag and (first_tag:lower():find("^<!doctype%s+html") or first_tag:lower():find("^<html")) then return "html" end
 	return "plain"
 end
 
-function M.format(begins, name, formats)
-	--: is(begins, String); is(name, Optional(String)); is(formats, List(documents.DocumentFormat))
+-- The file extension decides if it belongs to one of the formats. first_bytes: The first 4096 bytes, or the whole file if it's smaller.
+-- Text in no other known format has to be UTF-8.
+function M.detect_format(first_bytes, name, formats)
+	--: is(first_bytes, String); is(name, Optional(String)); is(formats, List(documents.DocumentFormat))
 	--: returns(Optional(documents.DocumentFormat))
-	local ending = name and name:match("%.([^.]+)$")
-	if ending then for _, one in ipairs(formats) do if one.file_extension == ending:lower() then return one end end end
-	local by_content = known[name_of(begins) or ""]
-	return by_content and documents.find_format_by_name(formats, by_content.name)
+	local file_extension = name and name:match("%.([^.]+)$")
+	if file_extension then for _, format in ipairs(formats) do if format.file_extension == file_extension:lower() then return format end end end
+	local detected_format = document_formats[detect_format_id(first_bytes) or ""]
+	return detected_format and documents.find_format_by_name(formats, detected_format.name)
 end
 
-function M.new(options)
-	--: is(options, Options)
-	--: returns(Texts)
-	local tools, reader, most_bytes = options.tools, options.reader, options.most_bytes
+function M.create_reader(options)
+	--: is(options, SearchableTextOptions)
+	--: returns(SearchableTextReader)
+	local event_loop, document_reader, max_byte_count = options.event_loop, options.document_reader, options.max_byte_count
 	local formats = {}
 	--: is(formats, List(documents.DocumentFormat))
-	for _, one in ipairs(reader.supported_formats) do formats[#formats + 1] = one end
-	for _, one in ipairs(options.sheets) do formats[#formats + 1] = one.format end
+	for _, format in ipairs(document_reader.supported_formats) do formats[#formats + 1] = format end
+	for _, spreadsheet_format in ipairs(options.spreadsheet_formats) do formats[#formats + 1] = spreadsheet_format.format end
 
-	-- What it is, and all of it; next_(nil) if it's nothing of all this.
-	local function recognize(steps, file, name, fail, next_)
-		--: is(steps, results.OperationSequence); is(file, files.File); is(name, Optional(String))
-		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Read) }, {}))
+	-- Calls on_recognized(nil) if the file has none of the formats.
+	local function recognize(operation_sequence, file, name, on_error, on_recognized)
+		--: is(operation_sequence, results.OperationSequence); is(file, files.File); is(name, Optional(String))
+		--: is(on_error, Function({ results.ErrorResult }, {})); is(on_recognized, Function({ Optional(RecognizedFile) }, {}))
 		--: returns()
-		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = M.BEGINS }, function(first)
-			if first.discriminator ~= "done" then return fail(first) end
-			local begins = first.value
-			local format, size = M.format(begins, name, formats), file.size_bytes
-			if not format then return next_(nil) end
-			if #begins < M.BEGINS and #begins <= most_bytes then return next_({ format = format, content = begins }) end
-			if size and size > most_bytes then return fail(results.failed("it's too large to be searched")) end
-			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(all)
-				if all.discriminator ~= "done" then return fail(all) end
-				if #all.value > most_bytes then return fail(results.failed("it's too large to be searched")) end
-				next_({ format = format, content = all.value })
+		operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = FORMAT_DETECTION_BYTE_COUNT }, function(first_part)
+			if first_part.discriminator ~= "done" then return on_error(first_part) end
+			local first_bytes = first_part.value
+			local format, size_bytes = M.detect_format(first_bytes, name, formats), file.size_bytes
+			if not format then return on_recognized(nil) end
+			if #first_bytes < FORMAT_DETECTION_BYTE_COUNT and #first_bytes <= max_byte_count then return on_recognized({ format = format, content = first_bytes }) end
+			if size_bytes and size_bytes > max_byte_count then return on_error(results.failed("it's too large to be searched")) end
+			operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = max_byte_count + 1 }, function(content_result)
+				if content_result.discriminator ~= "done" then return on_error(content_result) end
+				if #content_result.value > max_byte_count then return on_error(results.failed("it's too large to be searched")) end
+				on_recognized({ format = format, content = content_result.value })
 			end))
 		end))
 	end
 
-	local function read_document(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(documents.Document)))
-		--: returns(Running)
-		local steps = results.create_operation_sequence()
-		recognize(steps, file, name, told, function(read)
-			if not read then return told(results.success(nil)) end
-			steps.set_current_operation(reader.read_document({ content = read.content, format = read.format }, function(document)
-				if document.discriminator ~= "done" then return told(document) end
-				told(results.success(document.value.value))
+	local function read_document(file, name, callback)
+		--: is(file, files.File); is(name, Optional(String)); is(callback, results.ResultCallback(Optional(documents.Document)))
+		--: returns(results.Operation)
+		local operation_sequence = results.create_operation_sequence()
+		recognize(operation_sequence, file, name, callback, function(recognized_file)
+			if not recognized_file then return callback(results.success(nil)) end
+			operation_sequence.set_current_operation(document_reader.read_document({ content = recognized_file.content, format = recognized_file.format }, function(reading_result)
+				if reading_result.discriminator ~= "done" then return callback(reading_result) end
+				callback(results.success(reading_result.value.value))
 			end))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 
-	local function read_sheet(steps, sheet, file, told)
-		--: is(steps, results.OperationSequence); is(sheet, Sheet); is(file, files.File); is(told, results.ResultCallback(Optional(String)))
+	local function read_spreadsheet_text(operation_sequence, spreadsheet_format, file, callback)
+		--: is(operation_sequence, results.OperationSequence); is(spreadsheet_format, SpreadsheetFormat); is(file, files.File); is(callback, results.ResultCallback(Optional(String)))
 		--: returns()
-		steps.set_current_operation(tables.open_all(sheet.open(file), function(listed)
-			if listed.discriminator ~= "done" then return told(listed) end
-			local lines, at = {}, 0
+		operation_sequence.set_current_operation(table_interface.open_all(spreadsheet_format.open_tables(file), function(listing_result)
+			if listing_result.discriminator ~= "done" then return callback(listing_result) end
+			local lines, table_index = {}, 0
 			--: is(lines, List(String))
-			local function next_one()
+			local function read_next_table()
 				--: returns()
-				at = at + 1
-				local one = listed.value[at]
-				if not one then return told(results.success(table.concat(lines, "\n"))) end
-				lines[#lines + 1] = one.name
-				steps.set_current_operation(results.list_all_ignoring_data_losses(tables.list_rows(one, {}), function(rows)
-					--: is(rows, results.Result(List(tables.Row)))
-					if rows.discriminator ~= "done" then return told(rows) end
-					for _, row in ipairs(rows.value) do for _, value in ipairs(row.values) do lines[#lines + 1] = tables.text(value) end end
-					next_one()
+				table_index = table_index + 1
+				local table_ = listing_result.value[table_index]
+				if not table_ then return callback(results.success(table.concat(lines, "\n"))) end
+				lines[#lines + 1] = table_.name
+				operation_sequence.set_current_operation(results.list_all_ignoring_data_losses(table_interface.list_rows(table_, {}), function(rows_result)
+					--: is(rows_result, results.Result(List(table_interface.Row)))
+					if rows_result.discriminator ~= "done" then return callback(rows_result) end
+					for _, row in ipairs(rows_result.value) do for _, value in ipairs(row.values) do lines[#lines + 1] = table_interface.text(value) end end
+					read_next_table()
 				end))
 			end
-			next_one()
+			read_next_table()
 		end))
 	end
 
-	return { read_document_from_file = read_document, read_text = function(file, name, told)
-		local steps = results.create_operation_sequence()
-		recognize(steps, file, name, told, function(read)
-			if not read then return told(results.success(nil)) end
-			for _, one in ipairs(options.sheets) do if one.format.name == read.format.name then return read_sheet(steps, one, file, told) end end
-			steps.set_current_operation(reader.read_document({ content = read.content, format = read.format }, function(document)
-				if document.discriminator ~= "done" then return told(document) end
-				local text = documents.plain_text_from_blocks(document.value.value.blocks)
-				if not is_utf8(text) then return told(results.failed("its text isn't UTF-8")) end
-				told(results.success(text))
+	return { read_document_from_file = read_document, read_text = function(file, name, callback)
+		local operation_sequence = results.create_operation_sequence()
+		recognize(operation_sequence, file, name, callback, function(recognized_file)
+			if not recognized_file then return callback(results.success(nil)) end
+			for _, spreadsheet_format in ipairs(options.spreadsheet_formats) do if spreadsheet_format.format.name == recognized_file.format.name then return read_spreadsheet_text(operation_sequence, spreadsheet_format, file, callback) end end
+			operation_sequence.set_current_operation(document_reader.read_document({ content = recognized_file.content, format = recognized_file.format }, function(reading_result)
+				if reading_result.discriminator ~= "done" then return callback(reading_result) end
+				local text = documents.plain_text_from_blocks(reading_result.value.value.blocks)
+				if not is_utf8(text) then return callback(results.failed("its text isn't UTF-8")) end
+				callback(results.success(text))
 			end))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end
 

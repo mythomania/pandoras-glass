@@ -16,9 +16,7 @@ local M = {}
 --: local Block = documents.DocumentBlock
 --: local Mark = documents.InlineMark
 --: local Element = source_mapped_xml.SourceElement
---: local Reading = source_mapped_document.ParsedDocument
--- Called with the description of a lost item, the reason, and optionally its content, as in results.DataLoss.
---: DataLossCallback = Function({ String, String, Optional(String) }, {})
+--: local ParsedDocument = source_mapped_document.ParsedDocument
 
 M.FORMAT = { name = "HTML", file_extension = "html" } --: is(M.FORMAT, documents.DocumentFormat)
 
@@ -63,7 +61,7 @@ end
 -- Adds the content of a page to a ParsedDocument. Returns the reason if the page can't be parsed, otherwise nil.
 -- is_xhtml: As in source_mapped_xml.parse().
 function M.add_page(parsed_document, part_index, text, is_xhtml)
-	--: is(parsed_document, Reading); is(part_index, Number); is(text, String); is(is_xhtml, Boolean)
+	--: is(parsed_document, ParsedDocument); is(part_index, Number); is(text, String); is(is_xhtml, Boolean)
 	--: returns(Optional(String))
 	local root, error_message = source_mapped_xml.parse(text, true, is_xhtml)
 	if not root then return error_message end
@@ -206,8 +204,8 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 			if style then add_mark({ discriminator = "style", start_byte = start_byte, end_byte = end_byte, text_style = style })
 			elseif CODE_ELEMENTS[name] then add_mark({ discriminator = "code", start_byte = start_byte, end_byte = end_byte })
 			elseif name == "a" and attributes.href then add_mark({ discriminator = "link", start_byte = start_byte, end_byte = end_byte, destination = attributes.href, title = attributes.title })
-			elseif name == "ins" then add_mark({ discriminator = "insertion", start_byte = start_byte, end_byte = end_byte, author_name = attributes["data-by"], suggested_at_unix_seconds = timestamps.read(attributes.datetime or "") })
-			elseif name == "del" then add_mark({ discriminator = "deletion", start_byte = start_byte, end_byte = end_byte, author_name = attributes["data-by"], suggested_at_unix_seconds = timestamps.read(attributes.datetime or "") })
+			elseif name == "ins" then add_mark({ discriminator = "insertion", start_byte = start_byte, end_byte = end_byte, author_name = attributes["data-by"], suggested_at_unix_seconds = timestamps.parse(attributes.datetime or "") })
+			elseif name == "del" then add_mark({ discriminator = "deletion", start_byte = start_byte, end_byte = end_byte, author_name = attributes["data-by"], suggested_at_unix_seconds = timestamps.parse(attributes.datetime or "") })
 			elseif name == "span" and attributes["data-cites"] then
 				local cited_sources = {}
 				--: is(cited_sources, List(documents.CitedSource))
@@ -403,7 +401,7 @@ local function serialize_author_attributes(mark)
 	local author_name, suggested_at_unix_seconds = nil, nil
 	--: is(author_name, Optional(String)); is(suggested_at_unix_seconds, Optional(Number))
 	if mark.discriminator == "insertion" then author_name, suggested_at_unix_seconds = mark.author_name, mark.suggested_at_unix_seconds elseif mark.discriminator == "deletion" then author_name, suggested_at_unix_seconds = mark.author_name, mark.suggested_at_unix_seconds else return "" end
-	return (author_name and ' data-by="' .. source_mapped_xml.escape_text(author_name) .. '"' or "") .. (suggested_at_unix_seconds and ' datetime="' .. timestamps.write(suggested_at_unix_seconds) .. '"' or "")
+	return (author_name and ' data-by="' .. source_mapped_xml.escape_text(author_name) .. '"' or "") .. (suggested_at_unix_seconds and ' datetime="' .. timestamps.serialize(suggested_at_unix_seconds) .. '"' or "")
 end
 
 local function serialize_title_attribute(title)
@@ -422,24 +420,24 @@ end
 -- Returns the markup around the text of a mark, or nil if HTML has none. Calls report_data_loss if something is lost. Footnotes aren't
 -- supported here, because their text goes elsewhere.
 function M.serialize_mark(mark, marked_text, report_data_loss)
-	--: is(mark, Mark); is(marked_text, String); is(report_data_loss, DataLossCallback)
-	--: returns(Optional(nested_markup.Written))
+	--: is(mark, Mark); is(marked_text, String); is(report_data_loss, nested_markup.DataLossCallback)
+	--: returns(Optional(nested_markup.MarkMarkup))
 	local function create_element_markup(name, attributes)
 		--: is(name, String); is(attributes, Optional(String))
-		--: returns(nested_markup.Written)
-		return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", instead = nil }
+		--: returns(nested_markup.MarkMarkup)
+		return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", replacement = nil }
 	end
 	if mark.discriminator == "style" then return create_element_markup(ELEMENT_NAME_BY_STYLE[mark.text_style] or "span")
 	elseif mark.discriminator == "code" then return create_element_markup("code")
 	elseif mark.discriminator == "link" then return create_element_markup("a", ' href="' .. source_mapped_xml.escape_text(mark.destination) .. '"' .. serialize_title_attribute(mark.title))
-	elseif mark.discriminator == "image" then return { opening = '<img src="' .. source_mapped_xml.escape_text(mark.destination) .. '" alt="', closing = '"' .. serialize_title_attribute(mark.title) .. serialize_size_attributes(mark) .. "/>", instead = source_mapped_xml.escape_text(marked_text) }
+	elseif mark.discriminator == "image" then return { opening = '<img src="' .. source_mapped_xml.escape_text(mark.destination) .. '" alt="', closing = '"' .. serialize_title_attribute(mark.title) .. serialize_size_attributes(mark) .. "/>", replacement = source_mapped_xml.escape_text(marked_text) }
 	elseif mark.discriminator == "formula" then
-		if mark.notation == "MathML" then return { opening = "", closing = "", instead = mark.source } end
+		if mark.notation == "MathML" then return { opening = "", closing = "", replacement = mark.source } end
 		if mark.notation == "Office" then
 			report_data_loss("a formula", "HTML has no such formulas", marked_text)
 			return nil
 		end
-		return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", instead = source_mapped_xml.escape_text((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
+		return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", replacement = source_mapped_xml.escape_text((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
 	elseif mark.discriminator == "citation" then
 		local keys = {}
 		--: is(keys, List(String))
@@ -466,7 +464,7 @@ end
 
 -- Returns the blocks as HTML. Footnotes are numbered from first_footnote_number.
 function M.serialize(blocks, report_data_loss, first_footnote_number)
-	--: is(blocks, List(Block)); is(report_data_loss, DataLossCallback); is(first_footnote_number, Number)
+	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback); is(first_footnote_number, Number)
 	--: returns(String)
 	local html_segments, footnote_number = {}, first_footnote_number - 1
 	--: is(html_segments, List(String))
@@ -483,12 +481,12 @@ function M.serialize(blocks, report_data_loss, first_footnote_number)
 			if text_block then
 				local footnotes = {}
 				--: is(footnotes, List({ name = String, blocks = List(Block) }))
-				local text = nested_markup.nested(text_block.text, text_block.marks, text_block.discriminator == "code" and source_mapped_xml.escape_text or serialize_text, function(mark, marked_text)
+				local text = nested_markup.serialize_nested_marks(text_block.text, text_block.marks, text_block.discriminator == "code" and source_mapped_xml.escape_text or serialize_text, function(mark, marked_text)
 					if mark.discriminator == "footnote" then
 						footnote_number = footnote_number + 1
 						local name = "note-" .. footnote_number
 						footnotes[#footnotes + 1] = { name = name, blocks = mark.blocks }
-						return { opening = serialize_footnote_reference(name), closing = "", instead = nil }
+						return { opening = serialize_footnote_reference(name), closing = "", replacement = nil }
 					else return M.serialize_mark(mark, marked_text, report_data_loss) end
 				end)
 				if text_block.discriminator == "heading" then
@@ -558,7 +556,7 @@ end
 function M.create_suggestion_edits(place, change, suggestion, escaped_text)
 	--: is(place, source_mapped_document.TextPlace); is(change, documents.ReplaceTextChange); is(suggestion, documents.SuggestedReplacements); is(escaped_text, String)
 	--: returns(Optional(List(source_mapped_document.SourceEdit)), Optional(String))
-	local author_attributes = ' data-by="' .. source_mapped_xml.escape_text(suggestion.author_name) .. '"' .. (suggestion.suggested_at_unix_seconds and ' datetime="' .. timestamps.write(suggestion.suggested_at_unix_seconds) .. '"' or "")
+	local author_attributes = ' data-by="' .. source_mapped_xml.escape_text(suggestion.author_name) .. '"' .. (suggestion.suggested_at_unix_seconds and ' datetime="' .. timestamps.serialize(suggestion.suggested_at_unix_seconds) .. '"' or "")
 	local insertion_markup, edits = "<ins" .. author_attributes .. ">" .. escaped_text .. "</ins>", {}
 	--: is(edits, List(source_mapped_document.SourceEdit))
 	if change.start_byte == change.end_byte then
@@ -583,7 +581,7 @@ end
 
 -- Creates the DocumentSyntax for HTML. parse: Parses the parts of the document, because EPUB has several.
 function M.create_syntax(parse)
-	--: is(parse, Function({ List(String) }, { Optional(Reading), Optional(String) }))
+	--: is(parse, Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
 	--: returns(source_mapped_document.DocumentSyntax)
 	local function serialize_without_losses(blocks, first_footnote_number)
 		--: is(blocks, List(Block)); is(first_footnote_number, Number)
@@ -626,7 +624,7 @@ function M.create_syntax(parse)
 			local marked_text = block.text:sub(mark.start_byte + 1, mark.end_byte)
 			local mark_markup = M.serialize_mark(mark, marked_text, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
 			if not mark_markup or data_loss_message then return nil, data_loss_message or "HTML has nothing for this" end
-			local replacement = mark_markup.instead
+			local replacement = mark_markup.replacement
 			if not replacement then return source_mapped_document.create_wrapping_edits(parts, block, place, mark, parsed_document, mark_markup.opening, mark_markup.closing) end
 			return source_mapped_document.create_replacing_edits(parts, block, place, mark, parsed_document, mark_markup.opening .. replacement .. mark_markup.closing)
 		end,
@@ -652,7 +650,7 @@ end
 
 local function parse(parts)
 	--: is(parts, List(String))
-	--: returns(Optional(Reading), Optional(String))
+	--: returns(Optional(ParsedDocument), Optional(String))
 	local parsed_document, text = source_mapped_document.create_parsed_document(), parts[1] or ""
 	local error_message = M.add_page(parsed_document, 1, text, text:find("^%s*<%?xml") ~= nil)
 	if error_message then return nil, error_message end

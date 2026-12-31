@@ -1,664 +1,654 @@
--- Org (https://orgmode.org/worg/org-syntax.html), as Emacs writes it. It's read by the rules of documents.markdown, which don't know what they read, with others for blocks and texts.
+-- Reads and writes Org documents (https://orgmode.org/worg/org-syntax.html), which can be changed in place. Uses the parser of
+-- documents.markdown with rules for Org.
 --
---   org.reader(tools) -> a Reader whose Documents can be changed in place. org.writer(tools) -> a Writer. org.FORMAT
---   org.written(blocks, lose) -> the blocks as Org
--- For others that are written in Org, such as notes:
---   org.language() -> a Language. org.look_at(text) -> what a heading says besides its text: a Headline: word: "TODO" and the like; is_done; priority: "A"; tag_names; from_byte, to_byte: its text in what was given
---   org.open(tools, content) -> a Document and its Reading, or nil, nil and why. org.guarded(text): a text of which nothing is a sign in Org
---
--- Hidden in the Document, as it's about the text and not in it: lines with "#+name:", "<<name>>", comments, drawers such as ":PROPERTIES:", when something is planned, and the word, priority and tags of a heading.
--- "[fn:1]" and what isn't known here are texts as they stand there. In Org, a zero-width space separates a sign from what it would mean. It's not in the text here.
--- A link has the address that Org has: "file:a.org::*Heading", "id:…", "*Heading", "https://…".
+-- These aren't in the Document, but stay in the source: lines with "#+name:", "<<target>>", comments, drawers such as ":PROPERTIES:",
+-- planning lines, and the keyword, priority and tags of a heading. Syntax that isn't supported, such as "[fn:1]", is read as text.
+-- A zero-width space separates a character from what would make it markup. It isn't in the texts.
+-- The destination of a link is as in Org: "file:a.org::*Heading", "id:…", "*Heading", "https://…".
 local documents = require("documents.document")
 local html = require("documents.html")
 local markdown = require("documents.markdown")
-local nesting = require("documents.nested_markup")
+local nested_markup = require("documents.nested_markup")
 local results = require("results")
-local source = require("documents.source_mapped_document")
+local source_mapped_document = require("documents.source_mapped_document")
 
 local M = {}
 
 --: local Block = documents.DocumentBlock
 --: local TextBlock = documents.TextBlock
---: local Line = markdown.Line
---: local Inside = markdown.Inside
+--: local SourceLine = markdown.SourceLine
+--: local BlockParser = markdown.BlockParser
 --: local BlockRule = markdown.BlockRule
---: local SpanRule = markdown.SpanRule
---: Headline = { word = Optional(String), is_done = Boolean, priority = Optional(String), tag_names = List(String), from_byte = Number, to_byte = Number }
+--: local InlineRule = markdown.InlineRule
+-- What a heading has besides its title.
+-- start_byte, end_byte: The title.
+-- todo_keyword: Such as "TODO". priority: Such as "A".
+--: Headline = { todo_keyword = Optional(String), is_done = Boolean, priority = Optional(String), tag_names = List(String), start_byte = Number, end_byte = Number }
 
 M.FORMAT = { name = "Org", file_extension = "org" } --: is(M.FORMAT, documents.DocumentFormat)
 
--- A zero-width space, U+200B
-local NOTHING = "\226\128\139"
--- Those that Org has without anybody saying so are TODO and DONE; the others are what most people add. "#+TODO:" isn't looked at.
-local OPEN = { TODO = true, NEXT = true, WAITING = true, WAIT = true, STARTED = true, HOLD = true, DOING = true } --: is(OPEN, Set(String))
-local OVER = { DONE = true, CANCELLED = true, CANCELED = true } --: is(OVER, Set(String))
-local LOOKS = { ["*"] = "strong", ["/"] = "emphasized", _ = "underlined", ["+"] = "struck" } --: is(LOOKS, Map(String, documents.InlineStyle))
-local PICTURES = { png = true, jpg = true, jpeg = true, gif = true, svg = true, webp = true, avif = true, bmp = true } --: is(PICTURES, Set(String))
+local ZERO_WIDTH_SPACE = "\226\128\139"
+-- Org itself only defines TODO and DONE. The others are common additions. "#+TODO:" lines aren't read.
+local OPEN_KEYWORDS = { TODO = true, NEXT = true, WAITING = true, WAIT = true, STARTED = true, HOLD = true, DOING = true } --: is(OPEN_KEYWORDS, Set(String))
+local DONE_KEYWORDS = { DONE = true, CANCELLED = true, CANCELED = true } --: is(DONE_KEYWORDS, Set(String))
+local STYLE_BY_MARKER = { ["*"] = "strong", ["/"] = "emphasized", _ = "underlined", ["+"] = "struck" } --: is(STYLE_BY_MARKER, Map(String, documents.InlineStyle))
+local IMAGE_FILE_EXTENSIONS = { png = true, jpg = true, jpeg = true, gif = true, svg = true, webp = true, avif = true, bmp = true } --: is(IMAGE_FILE_EXTENSIONS, Set(String))
 
-local function after(line, at)
-	--: is(line, Line); is(at, Number)
-	--: returns(Line)
-	return { text = line.text:sub(at), text_start_byte = line.text_start_byte + math.max(0, at - 1 - line.pad), pad = math.max(0, line.pad - at + 1), to = line.to }
+local function slice_line(line, position)
+	--: is(line, SourceLine); is(position, Number)
+	--: returns(SourceLine)
+	return { text = line.text:sub(position), source_start_byte = line.source_start_byte + math.max(0, position - 1 - line.virtual_space_count), virtual_space_count = math.max(0, line.virtual_space_count - position + 1), source_end_byte = line.source_end_byte }
 end
-local function trimmed(line)
-	--: is(line, Line)
-	--: returns(Line)
-	local own = after(line, line.text:find("[^ \t]") or #line.text + 1)
-	own.text = own.text:match("^(.-)[ \t]*$") or ""
-	return own
+local function trim_line(line)
+	--: is(line, SourceLine)
+	--: returns(SourceLine)
+	local trimmed_line = slice_line(line, line.text:find("[^ \t]") or #line.text + 1)
+	trimmed_line.text = trimmed_line.text:match("^(.-)[ \t]*$") or ""
+	return trimmed_line
 end
-local function never()
+local function never_ends_paragraph()
 	--: returns(Boolean)
 	return false
 end
-local function always()
-	--: returns(Boolean)
-	return true
-end
 
-function M.look_at(text)
+-- text: A heading without its stars.
+function M.parse_headline(text)
 	--: is(text, String)
 	--: returns(Headline)
-	local at, word, is_done = 1, nil, false
-	--: is(word, Optional(String))
-	local first, next_at = text:match("^(%u+)%f[ \t%z][ \t]*()")
-	if first and next_at and (OPEN[first] or OVER[first]) then word, is_done, at = first, OVER[first] == true, next_at end
-	local priority, behind = text:match("^%[#(%w)%][ \t]*()", at)
-	if behind then at = behind end
-	local tags, names, ends = text:match("[ \t]:([%w_@#%%:\128-\255]+):[ \t]*$", at - 1), {}, #text
-	--: is(names, List(String))
-	if not tags and at == 1 then tags = text:match("^:([%w_@#%%:\128-\255]+):[ \t]*$") end
+	local position, todo_keyword, is_done = 1, nil, false
+	--: is(todo_keyword, Optional(String))
+	local first_word, next_position = text:match("^(%u+)%f[ \t%z][ \t]*()")
+	if first_word and next_position and (OPEN_KEYWORDS[first_word] or DONE_KEYWORDS[first_word]) then todo_keyword, is_done, position = first_word, DONE_KEYWORDS[first_word] == true, next_position end
+	local priority, after_priority_position = text:match("^%[#(%w)%][ \t]*()", position)
+	if after_priority_position then position = after_priority_position end
+	local tags, tag_names, text_end_byte = text:match("[ \t]:([%w_@#%%:\128-\255]+):[ \t]*$", position - 1), {}, #text
+	--: is(tag_names, List(String))
+	if not tags and position == 1 then tags = text:match("^:([%w_@#%%:\128-\255]+):[ \t]*$") end
 	if tags then
-		for one in tags:gmatch("[^:]+") do names[#names + 1] = one end
-		ends = (text:find("[ \t]*:[%w_@#%%:\128-\255]+:[ \t]*$") or #text + 1) - 1
+		for tag_name in tags:gmatch("[^:]+") do tag_names[#tag_names + 1] = tag_name end
+		text_end_byte = (text:find("[ \t]*:[%w_@#%%:\128-\255]+:[ \t]*$") or #text + 1) - 1
 	end
-	return { word = word, is_done = is_done, priority = priority, tag_names = names, from_byte = math.min(at - 1, ends), to_byte = ends }
+	return { todo_keyword = todo_keyword, is_done = is_done, priority = priority, tag_names = tag_names, start_byte = math.min(position - 1, text_end_byte), end_byte = text_end_byte }
 end
 
-local look_at = M.look_at
-local heading = { read = function(lines, number, inside)
-	local line = lines[number]
-	if not line or inside.before ~= "" then return nil end
-	local stars, at = line.text:match("^(%*+)[ \t]+()")
-	if not stars or not at then return nil end
-	local own = trimmed(after(line, at))
-	local look = look_at(own.text)
-	local text = after(own, look.from_byte + 1)
-	text.text = own.text:sub(look.from_byte + 1, look.to_byte)
+local parse_headline = M.parse_headline
+local heading_rule = { parse = function(lines, line_number, block_parser)
+	local line = lines[line_number]
+	if not line or block_parser.line_prefix ~= "" then return nil end
+	local stars, text_position = line.text:match("^(%*+)[ \t]+()")
+	if not stars or not text_position then return nil end
+	local headline = trim_line(slice_line(line, text_position))
+	local headline_parts = parse_headline(headline.text)
+	local title_line = slice_line(headline, headline_parts.start_byte + 1)
+	title_line.text = headline.text:sub(headline_parts.start_byte + 1, headline_parts.end_byte)
 	local block = { discriminator = "heading", text = "", marks = {}, level = #stars, name = nil } --: is(block, TextBlock)
-	inside.fill(block, { text }, "heading")
-	-- What is hidden below it belongs to it.
-	local last = number
+	block_parser.queue_inline_parsing(block, { title_line }, "heading")
+	-- The planning line and the drawers below a heading are part of it.
+	local last_line_number = line_number
 	while true do
-		local below = lines[last + 1]
-		if not below then break end
-		if below.text:find("^[ \t]*%u+: *[<%[]") and (below.text:find("DEADLINE:", 1, true) or below.text:find("SCHEDULED:", 1, true) or below.text:find("CLOSED:", 1, true)) then last = last + 1
-		elseif below.text:find("^[ \t]*:[%w_-]+:[ \t]*$") then
-			local ends = last + 2
-			while lines[ends] and not (lines[ends] or line).text:lower():find("^[ \t]*:end:[ \t]*$") do ends = ends + 1 end
-			if not lines[ends] then break end
-			last = ends
+		local next_line = lines[last_line_number + 1]
+		if not next_line then break end
+		if next_line.text:find("^[ \t]*%u+: *[<%[]") and (next_line.text:find("DEADLINE:", 1, true) or next_line.text:find("SCHEDULED:", 1, true) or next_line.text:find("CLOSED:", 1, true)) then last_line_number = last_line_number + 1
+		elseif next_line.text:find("^[ \t]*:[%w_-]+:[ \t]*$") then
+			local drawer_end_number = last_line_number + 2
+			while lines[drawer_end_number] and not (lines[drawer_end_number] or line).text:lower():find("^[ \t]*:end:[ \t]*$") do drawer_end_number = drawer_end_number + 1 end
+			if not lines[drawer_end_number] then break end
+			last_line_number = drawer_end_number
 		else break end
 	end
-	inside.put(block, number, last)
-	return last + 1
-end, ends_paragraph = function(line) return line.text:find("^%*+[ \t]") ~= nil end } --: is(heading, BlockRule)
+	block_parser.add_block(block, line_number, last_line_number)
+	return last_line_number + 1
+end, ends_paragraph = function(line) return line.text:find("^%*+[ \t]") ~= nil end } --: is(heading_rule, BlockRule)
 
--- What nobody reads: "#+title: …", "# …", ":NAME: … :END:", and planned times that stand elsewhere.
-local hidden = { read = function(lines, number)
-	local line = lines[number]
+-- Skips keywords such as "#+title: …", comments ("# …") and drawers (":NAME: … :END:").
+local hidden_line_rule = { parse = function(lines, line_number)
+	local line = lines[line_number]
 	if not line then return nil end
-	if line.text:find("^[ \t]*#%+[%w_%-]+%[?[^ \t:]*:") or line.text:find("^[ \t]*#[ \t]") or line.text:find("^[ \t]*#$") then return number + 1 end
+	if line.text:find("^[ \t]*#%+[%w_%-]+%[?[^ \t:]*:") or line.text:find("^[ \t]*#[ \t]") or line.text:find("^[ \t]*#$") then return line_number + 1 end
 	if not line.text:find("^[ \t]*:[%w_-]+:[ \t]*$") then return nil end
-	local ends = number + 1
+	local drawer_end_number = line_number + 1
 	while true do
-		local own = lines[ends]
-		if not own or own.text:find("^%*+[ \t]") then return nil end
-		if own.text:lower():find("^[ \t]*:end:[ \t]*$") then return ends + 1 end
-		ends = ends + 1
+		local next_line = lines[drawer_end_number]
+		if not next_line or next_line.text:find("^%*+[ \t]") then return nil end
+		if next_line.text:lower():find("^[ \t]*:end:[ \t]*$") then return drawer_end_number + 1 end
+		drawer_end_number = drawer_end_number + 1
 	end
-end, ends_paragraph = function(line) return line.text:find("^[ \t]*#%+[%w_%-]+") ~= nil or line.text:find("^[ \t]*:[%w_-]+:[ \t]*$") ~= nil end } --: is(hidden, BlockRule)
+end, ends_paragraph = function(line) return line.text:find("^[ \t]*#%+[%w_%-]+") ~= nil or line.text:find("^[ \t]*:[%w_-]+:[ \t]*$") ~= nil end } --: is(hidden_line_rule, BlockRule)
 
-local function code_of(lines, first, last, cut, language, inside)
-	--: is(lines, List(Line)); is(first, Number); is(last, Number); is(cut, Function({ Line }, { Line })); is(language, Optional(String)); is(inside, Inside)
+local function create_code_block(lines, first_line_number, last_line_number, remove_indentation, language, block_parser)
+	--: is(lines, List(SourceLine)); is(first_line_number, Number); is(last_line_number, Number); is(remove_indentation, Function({ SourceLine }, { SourceLine })); is(language, Optional(String)); is(block_parser, BlockParser)
 	--: returns(TextBlock)
-	local own, start = source.create_text_builder(1, inside.reading.mark_places), lines[first - 1]
-	for i = first, last do
-		local line, following = lines[i], lines[i + 1]
+	local text_builder, opening_line = source_mapped_document.create_text_builder(1, block_parser.parsed_document.mark_places), lines[first_line_number - 1]
+	for line_index = first_line_number, last_line_number do
+		local line, next_line = lines[line_index], lines[line_index + 1]
 		if line then
-			local text = cut(line)
-			-- "," stands before what would be a sign of Org.
-			local from = text.text_start_byte
-			if text.text:find("^[ \t]*,+%*") or text.text:find("^[ \t]*,+#%+") then
-				local comma = text.text:find(",", 1, true) or 1
-				own.add_text(text.text:sub(1, comma - 1), from, from + comma - 1, true, "code")
-				own.add_text(text.text:sub(comma + 1), from + comma, from + #text.text, true, "code")
-			else own.add_text(text.text, from, from + #text.text, true, "code") end
-			if i < last and following then own.add_text("\n", line.to, cut(following).text_start_byte, cut(following).text_start_byte == line.to + 1, "code") end
+			local content_line = remove_indentation(line)
+			-- In code, a comma escapes a "*" or "#+" at the beginning of a line.
+			local source_start_byte = content_line.source_start_byte
+			if content_line.text:find("^[ \t]*,+%*") or content_line.text:find("^[ \t]*,+#%+") then
+				local comma_position = content_line.text:find(",", 1, true) or 1
+				text_builder.add_text(content_line.text:sub(1, comma_position - 1), source_start_byte, source_start_byte + comma_position - 1, true, "code")
+				text_builder.add_text(content_line.text:sub(comma_position + 1), source_start_byte + comma_position, source_start_byte + #content_line.text, true, "code")
+			else text_builder.add_text(content_line.text, source_start_byte, source_start_byte + #content_line.text, true, "code") end
+			if line_index < last_line_number and next_line then text_builder.add_text("\n", line.source_end_byte, remove_indentation(next_line).source_start_byte, remove_indentation(next_line).source_start_byte == line.source_end_byte + 1, "code") end
 		end
 	end
-	local block = { discriminator = "code", text = own.get_text(), marks = own.marks, language = language } --: is(block, TextBlock)
-	inside.reading.text_places[block] = own.create_text_place("fenced", first > last and start and start.to or nil, inside.before)
+	local block = { discriminator = "code", text = text_builder.get_text(), marks = text_builder.marks, language = language } --: is(block, TextBlock)
+	block_parser.parsed_document.text_places[block] = text_builder.create_text_place("fenced", first_line_number > last_line_number and opening_line and opening_line.source_end_byte or nil, block_parser.line_prefix)
 	return block
 end
 
-local surrounded = { read = function(lines, number, inside)
-	local line = lines[number]
+local block_rule = { parse = function(lines, line_number, block_parser)
+	local line = lines[line_number]
 	if not line then return nil end
-	local name, more = line.text:match("^[ \t]*#%+[bB][eE][gG][iI][nN]_(%S+)[ \t]*(.-)[ \t]*$")
-	if not name or not more then return nil end
+	local name, parameters = line.text:match("^[ \t]*#%+[bB][eE][gG][iI][nN]_(%S+)[ \t]*(.-)[ \t]*$")
+	if not name or not parameters then return nil end
 	name = name:lower()
-	local last = number + 1
+	local last_line_number = line_number + 1
 	while true do
-		local own = lines[last]
-		if not own then return nil end
-		if own.text:lower():match("^[ \t]*#%+end_(%S+)[ \t]*$") == name then break end
-		last = last + 1
+		local next_line = lines[last_line_number]
+		if not next_line then return nil end
+		if next_line.text:lower():match("^[ \t]*#%+end_(%S+)[ \t]*$") == name then break end
+		last_line_number = last_line_number + 1
 	end
 	if name == "src" or name == "example" or name == "export" then
-		-- All lines are indented as the first one is, if they are.
-		local first = lines[number + 1]
-		local spaces = first and last > number + 1 and first.text:match("^[ ]*") or ""
-		for i = number + 1, last - 1 do
-			local own = lines[i]
-			if own and own.text:find("%S") and own.text:sub(1, #spaces) ~= spaces then spaces = "" end
+		-- The indentation of the first line isn't part of the code if all other lines have it, too.
+		local first_line = lines[line_number + 1]
+		local indentation = first_line and last_line_number > line_number + 1 and first_line.text:match("^[ ]*") or ""
+		for i = line_number + 1, last_line_number - 1 do
+			local content_line = lines[i]
+			if content_line and content_line.text:find("%S") and content_line.text:sub(1, #indentation) ~= indentation then indentation = "" end
 		end
-		inside.put(code_of(lines, number + 1, last - 1, function(own) return after(own, math.min(#spaces, #own.text) + 1) end, name ~= "example" and more:match("^[%w_+#%-]+") or nil, inside), number, last)
+		block_parser.add_block(create_code_block(lines, line_number + 1, last_line_number - 1, function(content_line) return slice_line(content_line, math.min(#indentation, #content_line.text) + 1) end, name ~= "example" and parameters:match("^[%w_+#%-]+") or nil, block_parser), line_number, last_line_number)
 	else
-		local inner = {}
-		--: is(inner, List(Line))
-		for i = number + 1, last - 1 do inner[#inner + 1] = lines[i] end
-		local blocks = inside.blocks(inner, inside.before)
-		if name == "quote" then inside.put({ discriminator = "quote", blocks = blocks }, number, last) elseif name == "comment" then return last + 1 else inside.put({ discriminator = "group", group_role = name, blocks = blocks }, number, last) end
+		local content_lines = {}
+		--: is(content_lines, List(SourceLine))
+		for i = line_number + 1, last_line_number - 1 do content_lines[#content_lines + 1] = lines[i] end
+		local blocks = block_parser.parse_blocks(content_lines, block_parser.line_prefix)
+		if name == "quote" then block_parser.add_block({ discriminator = "quote", blocks = blocks }, line_number, last_line_number) elseif name == "comment" then return last_line_number + 1 else block_parser.add_block({ discriminator = "group", group_role = name, blocks = blocks }, line_number, last_line_number) end
 	end
-	return last + 1
-end, ends_paragraph = never } --: is(surrounded, BlockRule)
+	return last_line_number + 1
+end, ends_paragraph = never_ends_paragraph } --: is(block_rule, BlockRule)
 
-local fixed = { read = function(lines, number, inside)
-	local last = number
-	while lines[last] and (lines[last] or { text = "" }).text:find("^[ \t]*:%f[ \t%z]") do last = last + 1 end
-	if last == number then return nil end
-	inside.put(code_of(lines, number, last - 1, function(own) return after(own, own.text:match("^[ \t]*: ?()") or 1) end, nil, inside), number, last - 1)
-	return last
-end, ends_paragraph = function(line) return line.text:find("^[ \t]*:%f[ \t%z]") ~= nil end } --: is(fixed, BlockRule)
+local fixed_width_rule = { parse = function(lines, line_number, block_parser)
+	local next_line_number = line_number
+	while lines[next_line_number] and (lines[next_line_number] or { text = "" }).text:find("^[ \t]*:%f[ \t%z]") do next_line_number = next_line_number + 1 end
+	if next_line_number == line_number then return nil end
+	block_parser.add_block(create_code_block(lines, line_number, next_line_number - 1, function(content_line) return slice_line(content_line, content_line.text:match("^[ \t]*: ?()") or 1) end, nil, block_parser), line_number, next_line_number - 1)
+	return next_line_number
+end, ends_paragraph = function(line) return line.text:find("^[ \t]*:%f[ \t%z]") ~= nil end } --: is(fixed_width_rule, BlockRule)
 
-local line_across = { read = function(lines, number, inside)
-	local line = lines[number]
+local horizontal_rule = { parse = function(lines, line_number, block_parser)
+	local line = lines[line_number]
 	if not line or not line.text:find("^[ \t]*%-%-%-%-%-+[ \t]*$") then return nil end
-	inside.put({ discriminator = "thematic break" }, number, number)
-	return number + 1
-end, ends_paragraph = function(line) return line.text:find("^[ \t]*%-%-%-%-%-+[ \t]*$") ~= nil end } --: is(line_across, BlockRule)
+	block_parser.add_block({ discriminator = "thematic break" }, line_number, line_number)
+	return line_number + 1
+end, ends_paragraph = function(line) return line.text:find("^[ \t]*%-%-%-%-%-+[ \t]*$") ~= nil end } --: is(horizontal_rule, BlockRule)
 
-local rows = { read = function(lines, number, inside)
-	local all, at, are_heads = {}, number, true
-	--: is(all, List(List(documents.DocumentTableCell)))
+local table_rule = { parse = function(lines, line_number, block_parser)
+	local table_rows, next_line_number, is_before_first_rule = {}, line_number, true
+	--: is(table_rows, List(List(documents.DocumentTableCell)))
 	while true do
-		local line = lines[at]
+		local line = lines[next_line_number]
 		if not line or not line.text:find("^[ \t]*|") then break end
 		if line.text:find("^[ \t]*|%-") then
-			-- What is above the first line across are headings.
-			if are_heads and #all > 0 then for _, row in ipairs(all) do for _, cell in ipairs(row) do cell.is_header = true end end end
-			are_heads = false
+			-- The rows above the first rule are the header.
+			if is_before_first_rule and #table_rows > 0 then for _, row in ipairs(table_rows) do for _, cell in ipairs(row) do cell.is_header = true end end end
+			is_before_first_rule = false
 		else
-			local row, own = {}, trimmed(line)
+			local row, row_line = {}, trim_line(line)
 			--: is(row, List(documents.DocumentTableCell))
-			own = after(own, 2)
-			local from = 1
-			while from <= #own.text do
-				local stop = own.text:find("|", from, true) or #own.text + 1
-				local cell = after(own, from)
-				cell.text = cell.text:sub(1, stop - from)
-				cell = trimmed(cell)
+			row_line = slice_line(row_line, 2)
+			local cell_position = 1
+			while cell_position <= #row_line.text do
+				local cell_end_position = row_line.text:find("|", cell_position, true) or #row_line.text + 1
+				local cell_line = slice_line(row_line, cell_position)
+				cell_line.text = cell_line.text:sub(1, cell_end_position - cell_position)
+				cell_line = trim_line(cell_line)
 				local block = { discriminator = "paragraph", text = "", marks = {} } --: is(block, TextBlock)
-				inside.fill(block, { cell }, "cell")
-				row[#row + 1] = { blocks = cell.text ~= "" and { block } or {}, is_header = false, column_span = 1, row_span = 1 }
-				from = stop + 1
+				block_parser.queue_inline_parsing(block, { cell_line }, "cell")
+				row[#row + 1] = { blocks = cell_line.text ~= "" and { block } or {}, is_header = false, column_span = 1, row_span = 1 }
+				cell_position = cell_end_position + 1
 			end
-			all[#all + 1] = row
+			table_rows[#table_rows + 1] = row
 		end
-		at = at + 1
+		next_line_number = next_line_number + 1
 	end
-	if at == number then return nil end
-	inside.put({ discriminator = "table", rows = all }, number, at - 1)
-	return at
-end, ends_paragraph = function(line) return line.text:find("^[ \t]*|") ~= nil end } --: is(rows, BlockRule)
+	if next_line_number == line_number then return nil end
+	block_parser.add_block({ discriminator = "table", rows = table_rows }, line_number, next_line_number - 1)
+	return next_line_number
+end, ends_paragraph = function(line) return line.text:find("^[ \t]*|") ~= nil end } --: is(table_rule, BlockRule)
 
--- As in Markdown, but that nothing at the beginning of a line with "*" is an item.
-local usual_list = markdown.rules.list
-local list = { read = function(lines, number, inside)
-	local line = lines[number]
-	if not usual_list or not line or line.text:find("^[ \t]*%*") then return nil end
-	local spaces = line.text:match("^[ ]*") or ""
-	if #spaces > 3 then
-		-- Deeper than Markdown allows for the first one.
-		local own = {}
-		--: is(own, List(Line))
-		for i, one in ipairs(lines) do own[i] = i >= number and one.text:sub(1, #spaces) == spaces and after(one, #spaces + 1) or one end
-		return usual_list.read(own, number, inside)
+-- Lists are as in Markdown, but "*" doesn't begin an item.
+local markdown_list_rule = markdown.block_rules.list
+local list_rule = { parse = function(lines, line_number, block_parser)
+	local line = lines[line_number]
+	if not markdown_list_rule or not line or line.text:find("^[ \t]*%*") then return nil end
+	local indentation = line.text:match("^[ ]*") or ""
+	if #indentation > 3 then
+		-- In Markdown, the first item can be indented by at most three spaces.
+		local adjusted_lines = {}
+		--: is(adjusted_lines, List(SourceLine))
+		for i, original_line in ipairs(lines) do adjusted_lines[i] = i >= line_number and original_line.text:sub(1, #indentation) == indentation and slice_line(original_line, #indentation + 1) or original_line end
+		return markdown_list_rule.parse(adjusted_lines, line_number, block_parser)
 	end
-	return usual_list.read(lines, number, inside)
-end, ends_paragraph = function(line) return line.text:find("^[ \t]*[-+][ \t]") ~= nil or line.text:find("^[ \t]*%d+[.)][ \t]") ~= nil end } --: is(list, BlockRule)
+	return markdown_list_rule.parse(lines, line_number, block_parser)
+end, ends_paragraph = function(line) return line.text:find("^[ \t]*[-+][ \t]") ~= nil or line.text:find("^[ \t]*%d+[.)][ \t]") ~= nil end } --: is(list_rule, BlockRule)
 
-local paragraph = { read = function(lines, number, inside)
-	local own, at = {}, number
-	--: is(own, List(Line))
+local paragraph_rule = { parse = function(lines, line_number, block_parser)
+	local content_lines, next_line_number = {}, line_number
+	--: is(content_lines, List(SourceLine))
 	while true do
-		local line = lines[at]
+		local line = lines[next_line_number]
 		if not line or not line.text:find("[^ \t]") then break end
-		if at > number and inside.ends_paragraph(line) then break end
-		own[#own + 1] = after(line, line.text:find("[^ \t]") or 1)
-		at = at + 1
+		if next_line_number > line_number and block_parser.ends_paragraph(line) then break end
+		content_lines[#content_lines + 1] = slice_line(line, line.text:find("[^ \t]") or 1)
+		next_line_number = next_line_number + 1
 	end
-	local last = own[#own]
-	if last then last.text = last.text:match("^(.-)[ \t]*$") or "" end
+	local last_content_line = content_lines[#content_lines]
+	if last_content_line then last_content_line.text = last_content_line.text:match("^(.-)[ \t]*$") or "" end
 	local block = { discriminator = "paragraph", text = "", marks = {} } --: is(block, TextBlock)
-	inside.fill(block, own, "paragraph")
-	inside.put(block, number, at - 1)
-	return at
-end, ends_paragraph = never } --: is(paragraph, BlockRule)
+	block_parser.queue_inline_parsing(block, content_lines, "paragraph")
+	block_parser.add_block(block, line_number, next_line_number - 1)
+	return next_line_number
+end, ends_paragraph = never_ends_paragraph } --: is(paragraph_rule, BlockRule)
 
--- Texts
+local zero_width_space_rule = { trigger_characters = "\226", parse = function(text, position, inline_parser)
+	if text:sub(position, position + 2) ~= ZERO_WIDTH_SPACE then return nil end
+	inline_parser.add_inline_mark(function() return nil end, position, position + 3, position + 3, position + 3)
+	return position + 3
+end } --: is(zero_width_space_rule, InlineRule)
 
-local nothing = { trigger_characters = "\226", read = function(text, at, run)
-	if text:sub(at, at + 2) ~= NOTHING then return nil end
-	run.add_inline_mark(function() return nil end, at, at + 3, at + 3, at + 3)
-	return at + 3
-end } --: is(nothing, SpanRule)
-
--- What is in another mark or in a link is read as if nothing else was around it.
-local function can_begin(text, at, run)
-	--: is(text, String); is(at, Number); is(run, markdown.InlineParser)
+-- At the beginning of another mark's content, markup can begin whatever is before it.
+local function can_begin_markup(text, position, inline_parser)
+	--: is(text, String); is(position, Number); is(inline_parser, markdown.InlineParser)
 	--: returns(Boolean)
-	return at == run.first or text:find("^[%s%-({'\"\139]", at - 1) ~= nil
+	return position == inline_parser.first_parsed_position or text:find("^[%s%-({'\"\139]", position - 1) ~= nil
 end
-local function ends_at(text, at, sign, run)
-	--: is(text, String); is(at, Number); is(sign, String); is(run, markdown.InlineParser)
+local function find_closing_marker(text, position, marker, inline_parser)
+	--: is(text, String); is(position, Number); is(marker, String); is(inline_parser, markdown.InlineParser)
 	--: returns(Optional(Number))
-	local from = at + 1
-	if not text:find("^%S", from) or text:sub(from, from + 2) == NOTHING then return nil end
+	local search_position = position + 1
+	if not text:find("^%S", search_position) or text:sub(search_position, search_position + 2) == ZERO_WIDTH_SPACE then return nil end
 	while true do
-		local found = text:find(sign, from + 1, true)
-		if not found or found > run.last then return nil end
-		-- At most one line break is in between.
-		if text:sub(at, found):find("\n[^\n]*\n") then return nil end
-		if not text:find("^%s", found - 1) and (found == run.last or text:find("^[%s%-.,;:!?'\")}%[\\\226|]", found + 1)) then return found end
-		from = found
+		local marker_position = text:find(marker, search_position + 1, true)
+		if not marker_position or marker_position > inline_parser.last_parsed_position then return nil end
+		-- Emphasis can contain at most one line break.
+		if text:sub(position, marker_position):find("\n[^\n]*\n") then return nil end
+		if not text:find("^%s", marker_position - 1) and (marker_position == inline_parser.last_parsed_position or text:find("^[%s%-.,;:!?'\")}%[\\\226|]", marker_position + 1)) then return marker_position end
+		search_position = marker_position
 	end
 end
-local emphasis = { trigger_characters = "*/_+", read = function(text, at, run)
-	local sign = text:sub(at, at)
-	local look, ends = LOOKS[sign], can_begin(text, at, run) and ends_at(text, at, sign, run) or nil
-	if not look or not ends then return nil end
-	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "style", start_byte = from_byte, end_byte = to_byte, text_style = look } end, at, at + 1, ends, ends + 1)
-	return ends + 1
-end } --: is(emphasis, SpanRule)
-local verbatim = { trigger_characters = "=~", read = function(text, at, run)
-	local ends = can_begin(text, at, run) and ends_at(text, at, text:sub(at, at), run) or nil
-	if not ends then return nil end
-	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "code", start_byte = from_byte, end_byte = to_byte } end, at, at + 1, ends, ends + 1)
-	run.add_inline_text(text:sub(at + 1, ends - 1), at + 1, ends, true, "code")
-	return ends + 1
-end } --: is(verbatim, SpanRule)
+local emphasis_rule = { trigger_characters = "*/_+", parse = function(text, position, inline_parser)
+	local marker = text:sub(position, position)
+	local style, closing_position = STYLE_BY_MARKER[marker], can_begin_markup(text, position, inline_parser) and find_closing_marker(text, position, marker, inline_parser) or nil
+	if not style or not closing_position then return nil end
+	inline_parser.add_inline_mark(function(start_byte, end_byte) return { discriminator = "style", start_byte = start_byte, end_byte = end_byte, text_style = style } end, position, position + 1, closing_position, closing_position + 1)
+	return closing_position + 1
+end } --: is(emphasis_rule, InlineRule)
+local verbatim_rule = { trigger_characters = "=~", parse = function(text, position, inline_parser)
+	local closing_position = can_begin_markup(text, position, inline_parser) and find_closing_marker(text, position, text:sub(position, position), inline_parser) or nil
+	if not closing_position then return nil end
+	inline_parser.add_inline_mark(function(start_byte, end_byte) return { discriminator = "code", start_byte = start_byte, end_byte = end_byte } end, position, position + 1, closing_position, closing_position + 1)
+	inline_parser.add_inline_text(text:sub(position + 1, closing_position - 1), position + 1, closing_position, true, "code")
+	return closing_position + 1
+end } --: is(verbatim_rule, InlineRule)
 
-local link = { trigger_characters = "[", read = function(text, at, run)
-	local target, behind = text:match("^%[%[([^%[%]]+)()%]", at)
-	if not target or not behind or not run.can_link then return nil end
-	local address = target:gsub("%s*\n%s*", " ")
-	if text:sub(behind, behind + 1) == "]]" then
-		-- Without one of these before it, a name isn't that of a file.
-		local ending = (target:find("^file:") or target:find("^https?:") or target:find("^%.*/") or target:find("^~/")) and target:match("%.(%w+)$")
-		local is_picture = ending ~= nil and PICTURES[ending:lower()] == true
-		run.add_inline_mark(function(from_byte, to_byte)
-			if is_picture then return { discriminator = "image", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil } end
-			return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil }
-		end, at, at + 2, behind, behind + 2)
-		run.add_inline_text(target, at + 2, behind, true, "address")
-		return behind + 2
+local link_rule = { trigger_characters = "[", parse = function(text, position, inline_parser)
+	local raw_destination, destination_end_position = text:match("^%[%[([^%[%]]+)()%]", position)
+	if not raw_destination or not destination_end_position or not inline_parser.can_link then return nil end
+	local destination = raw_destination:gsub("%s*\n%s*", " ")
+	if text:sub(destination_end_position, destination_end_position + 1) == "]]" then
+		-- Only these are links to files. Without a prefix, a link searches for a heading or target in the document.
+		local file_extension = (raw_destination:find("^file:") or raw_destination:find("^https?:") or raw_destination:find("^%.*/") or raw_destination:find("^~/")) and raw_destination:match("%.(%w+)$")
+		local is_image = file_extension ~= nil and IMAGE_FILE_EXTENSIONS[file_extension:lower()] == true
+		inline_parser.add_inline_mark(function(start_byte, end_byte)
+			if is_image then return { discriminator = "image", start_byte = start_byte, end_byte = end_byte, destination = destination, title = nil } end
+			return { discriminator = "link", start_byte = start_byte, end_byte = end_byte, destination = destination, title = nil }
+		end, position, position + 2, destination_end_position, destination_end_position + 2)
+		inline_parser.add_inline_text(raw_destination, position + 2, destination_end_position, true, "address")
+		return destination_end_position + 2
 	end
-	if text:sub(behind, behind + 1) ~= "][" then return nil end
-	local ends = text:find("]]", behind + 2, true)
-	if not ends or ends == behind + 2 then return nil end
-	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = address, title = nil } end, at, behind + 2, ends, ends + 2)
-	return ends + 2
-end } --: is(link, SpanRule)
+	if text:sub(destination_end_position, destination_end_position + 1) ~= "][" then return nil end
+	local closing_position = text:find("]]", destination_end_position + 2, true)
+	if not closing_position or closing_position == destination_end_position + 2 then return nil end
+	inline_parser.add_inline_mark(function(start_byte, end_byte) return { discriminator = "link", start_byte = start_byte, end_byte = end_byte, destination = destination, title = nil } end, position, destination_end_position + 2, closing_position, closing_position + 2)
+	return closing_position + 2
+end } --: is(link_rule, InlineRule)
 
--- <<name>>, which links can lead to
-local target = { trigger_characters = "<", read = function(text, at, run)
-	local ends = text:match("^<<[^<>\n]+>>[ \t]?()", at)
-	if not ends then return nil end
-	run.add_inline_mark(function() return nil end, at, ends, ends, ends)
-	return ends
-end } --: is(target, SpanRule)
+-- Skips targets for links, such as "<<name>>".
+local target_rule = { trigger_characters = "<", parse = function(text, position, inline_parser)
+	local end_position = text:match("^<<[^<>\n]+>>[ \t]?()", position)
+	if not end_position then return nil end
+	inline_parser.add_inline_mark(function() return nil end, position, end_position, end_position, end_position)
+	return end_position
+end } --: is(target_rule, InlineRule)
 
--- An address that stands in the text, with or without "<" and ">".
-local address_there = { trigger_characters = "<hm", read = function(text, at, run)
-	if not run.can_link then return nil end
-	local is_in = text:sub(at, at) == "<"
-	if not is_in and at > 1 and text:find("^[%w]", at - 1) then return nil end
-	local from = is_in and at + 1 or at
-	local found = text:match("^https?://[^%s<>%[%]]+", from) or text:match("^mailto:[^%s<>%[%]]+", from)
-	if not found then return nil end
-	if not is_in then found = found:gsub("[.,;:!?'\")]+$", "") elseif text:sub(from + #found, from + #found) ~= ">" then return nil end
-	local own, ends = found, from + #found
-	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "link", start_byte = from_byte, end_byte = to_byte, destination = own, title = nil } end, at, from, ends, is_in and ends + 1 or ends)
-	run.add_inline_text(own, from, ends, true, "address")
-	return is_in and ends + 1 or ends
-end } --: is(address_there, SpanRule)
+-- A URL in the text, with or without "<" and ">".
+local plain_link_rule = { trigger_characters = "<hm", parse = function(text, position, inline_parser)
+	if not inline_parser.can_link then return nil end
+	local is_in_angle_brackets = text:sub(position, position) == "<"
+	if not is_in_angle_brackets and position > 1 and text:find("^[%w]", position - 1) then return nil end
+	local url_position = is_in_angle_brackets and position + 1 or position
+	local matched_url = text:match("^https?://[^%s<>%[%]]+", url_position) or text:match("^mailto:[^%s<>%[%]]+", url_position)
+	if not matched_url then return nil end
+	if not is_in_angle_brackets then matched_url = matched_url:gsub("[.,;:!?'\")]+$", "") elseif text:sub(url_position + #matched_url, url_position + #matched_url) ~= ">" then return nil end
+	local url, url_end_position = matched_url, url_position + #matched_url
+	inline_parser.add_inline_mark(function(start_byte, end_byte) return { discriminator = "link", start_byte = start_byte, end_byte = end_byte, destination = url, title = nil } end, position, url_position, url_end_position, is_in_angle_brackets and url_end_position + 1 or url_end_position)
+	inline_parser.add_inline_text(url, url_position, url_end_position, true, "address")
+	return is_in_angle_brackets and url_end_position + 1 or url_end_position
+end } --: is(plain_link_rule, InlineRule)
 
-local formula = { trigger_characters = "\\$", read = function(text, at, run)
-	local inner, ends, is_alone = nil, nil, false
-	--: is(inner, Optional(String)); is(ends, Optional(Number))
-	if text:sub(at, at + 1) == "\\(" then inner, ends = text:match("^(.-)\\%)()", at + 2)
-	elseif text:sub(at, at + 1) == "\\[" then
-		inner, ends = text:match("^(.-)\\%]()", at + 2)
-		is_alone = true
-	elseif text:sub(at, at + 1) == "$$" then
-		inner, ends = text:match("^([^$]+)%$%$()", at + 2)
-		is_alone = true
-	elseif text:sub(at, at) == "$" and not text:find("^[%s$]", at + 1) and (at == 1 or not text:find("^[%w$]", at - 1)) then
-		inner, ends = text:match("^([^$\n]+)%$()", at + 1)
-		if inner and ends and (inner:find("%s$") or text:find("^%w", ends)) then inner = nil end
+local formula_rule = { trigger_characters = "\\$", parse = function(text, position, inline_parser)
+	local matched_source, end_position, is_display = nil, nil, false
+	--: is(matched_source, Optional(String)); is(end_position, Optional(Number))
+	if text:sub(position, position + 1) == "\\(" then matched_source, end_position = text:match("^(.-)\\%)()", position + 2)
+	elseif text:sub(position, position + 1) == "\\[" then
+		matched_source, end_position = text:match("^(.-)\\%]()", position + 2)
+		is_display = true
+	elseif text:sub(position, position + 1) == "$$" then
+		matched_source, end_position = text:match("^([^$]+)%$%$()", position + 2)
+		is_display = true
+	elseif text:sub(position, position) == "$" and not text:find("^[%s$]", position + 1) and (position == 1 or not text:find("^[%w$]", position - 1)) then
+		matched_source, end_position = text:match("^([^$\n]+)%$()", position + 1)
+		if matched_source and end_position and (matched_source:find("%s$") or text:find("^%w", end_position)) then matched_source = nil end
 	end
-	if not inner or not ends then return nil end
-	local own = inner
-	run.add_inline_mark(function(from_byte, to_byte) return { discriminator = "formula", start_byte = from_byte, end_byte = to_byte, notation = "TeX", source = own, is_display = is_alone } end, at, ends, ends, ends)
-	run.add_inline_text(own, at, ends, false, "formula")
-	return ends
-end } --: is(formula, SpanRule)
+	if not matched_source or not end_position then return nil end
+	local formula_source = matched_source
+	inline_parser.add_inline_mark(function(start_byte, end_byte) return { discriminator = "formula", start_byte = start_byte, end_byte = end_byte, notation = "TeX", source = formula_source, is_display = is_display } end, position, end_position, end_position, end_position)
+	inline_parser.add_inline_text(formula_source, position, end_position, false, "formula")
+	return end_position
+end } --: is(formula_rule, InlineRule)
 
-local ENTITIES = { ["\\dollar{}"] = "$", ["\\vert{}"] = "|" } --: is(ENTITIES, Map(String, String))
-local line_break = { trigger_characters = "\\\n", read = function(text, at, run)
-	local entity = text:match("^\\%a+{}", at)
-	local sign = entity and ENTITIES[entity]
-	if entity and sign then
-		run.add_inline_text(sign, at, at + #entity, false)
-		return at + #entity
+local CHARACTER_BY_ENTITY = { ["\\dollar{}"] = "$", ["\\vert{}"] = "|" } --: is(CHARACTER_BY_ENTITY, Map(String, String))
+local line_break_rule = { trigger_characters = "\\\n", parse = function(text, position, inline_parser)
+	local entity = text:match("^\\%a+{}", position)
+	local character = entity and CHARACTER_BY_ENTITY[entity]
+	if entity and character then
+		inline_parser.add_inline_text(character, position, position + #entity, false)
+		return position + #entity
 	end
-	local ends = text:match("^\\\\[ \t]*\n[ \t]*()", at)
-	if ends then
-		run.add_inline_text("\n", at, ends, false)
-		return ends
+	local end_position = text:match("^\\\\[ \t]*\n[ \t]*()", position)
+	if end_position then
+		inline_parser.add_inline_text("\n", position, end_position, false)
+		return end_position
 	end
-	if text:sub(at, at) ~= "\n" then return nil end
-	run.add_inline_text(" ", at, at + 1, false)
-	return at + 1
-end } --: is(line_break, SpanRule)
+	if text:sub(position, position) ~= "\n" then return nil end
+	inline_parser.add_inline_text(" ", position, position + 1, false)
+	return position + 1
+end } --: is(line_break_rule, InlineRule)
 
-local PARTS = { blocks = { heading, surrounded, hidden, fixed, line_across, rows, list, paragraph }, inline_rules = { nothing, line_break, formula, link, target, address_there, verbatim, emphasis }, serializer_extension = nil, is_front_certain = false } --: is(PARTS, markdown.Parts)
+local ORG_SYNTAX = { block_rules = { heading_rule, block_rule, hidden_line_rule, fixed_width_rule, horizontal_rule, table_rule, list_rule, paragraph_rule }, inline_rules = { zero_width_space_rule, line_break_rule, formula_rule, link_rule, target_rule, plain_link_rule, verbatim_rule, emphasis_rule }, serializer_extension = nil, is_front_matter_certain = false } --: is(ORG_SYNTAX, markdown.MarkdownSyntax)
 
--- Writing
-
--- No sign in the middle of a line.
-local function escaped(text)
+local function escape_inline_syntax(text)
 	--: is(text, String)
 	--: returns(String)
-	local said = (" " .. text):gsub("([%s%-({'\"])([*/_+=~])(%S)", "%1%2" .. NOTHING .. "%3"):gsub("%[%[", "[" .. NOTHING .. "["):gsub("\\([(%[])", "\\" .. NOTHING .. "%1"):gsub("\\\\", "\\" .. NOTHING .. "\\")
-	said = said:sub(2)
-	-- One alone begins nothing.
-	if said:find("%$.*%$") then said = said:gsub("%$", "\\dollar{}") end
-	said = said:gsub("<<", "<" .. NOTHING .. "<"):gsub("%f[%w](https?)(://)", "%1" .. NOTHING .. "%2"):gsub("%f[%w]mailto:", "mailto" .. NOTHING .. ":")
-	return said
+	local escaped_text = (" " .. text):gsub("([%s%-({'\"])([*/_+=~])(%S)", "%1%2" .. ZERO_WIDTH_SPACE .. "%3"):gsub("%[%[", "[" .. ZERO_WIDTH_SPACE .. "["):gsub("\\([(%[])", "\\" .. ZERO_WIDTH_SPACE .. "%1"):gsub("\\\\", "\\" .. ZERO_WIDTH_SPACE .. "\\")
+	escaped_text = escaped_text:sub(2)
+	-- A single "$" isn't markup.
+	if escaped_text:find("%$.*%$") then escaped_text = escaped_text:gsub("%$", "\\dollar{}") end
+	escaped_text = escaped_text:gsub("<<", "<" .. ZERO_WIDTH_SPACE .. "<"):gsub("%f[%w](https?)(://)", "%1" .. ZERO_WIDTH_SPACE .. "%2"):gsub("%f[%w]mailto:", "mailto" .. ZERO_WIDTH_SPACE .. ":")
+	return escaped_text
 end
--- Nor at its beginning.
-local function guarded(line)
+-- Escapes what would begin another kind of block.
+local function escape_line_start(line)
 	--: is(line, String)
 	--: returns(String)
-	if line:find("^%*+%s") or line:find("^[-+]%s") or line:find("^[-+]$") or line:find("^%d+[.)]%s") or line:find("^#") or line:find("^:") or line:find("^|") or line:find("^%-%-%-%-%-") then return NOTHING .. line end
+	if line:find("^%*+%s") or line:find("^[-+]%s") or line:find("^[-+]$") or line:find("^%d+[.)]%s") or line:find("^#") or line:find("^:") or line:find("^|") or line:find("^%-%-%-%-%-") then return ZERO_WIDTH_SPACE .. line end
 	return line
 end
-function M.guarded(text)
+-- Escapes a text for a paragraph, so that nothing in it is markup.
+function M.escape_text(text)
 	--: is(text, String)
 	--: returns(String)
-	return (("\n" .. escaped(text)):gsub("\n([^\n]*)", function(line)
+	return (("\n" .. escape_inline_syntax(text)):gsub("\n([^\n]*)", function(line)
 		--: is(line, String)
-		return "\\\\\n" .. guarded(line)
+		return "\\\\\n" .. escape_line_start(line)
 	end):sub(4))
 end
 
-local SIGNS = { strong = "*", emphasized = "/", underlined = "_", struck = "+" } --: is(SIGNS, Map(String, String))
--- What is around a text for a mark. before, behind: what is next to it
-local function around(mark, under, before, behind, lose)
-	--: is(mark, documents.InlineMark); is(under, String); is(before, String); is(behind, String); is(lose, html.DataLossCallback)
-	--: returns(Optional(nesting.Written))
-	-- A sign is one only between spaces and the like.
-	local first = (before == "" or before:find("^[%s%-({'\"]")) and "" or NOTHING
-	local last = (behind == "" or behind:find("^[%s%-.,;:!?'\")}%[]")) and "" or NOTHING
+local MARKER_BY_STYLE = { strong = "*", emphasized = "/", underlined = "_", struck = "+" } --: is(MARKER_BY_STYLE, Map(String, String))
+local function serialize_mark(mark, marked_text, preceding_character, following_character, report_data_loss)
+	--: is(mark, documents.InlineMark); is(marked_text, String); is(preceding_character, String); is(following_character, String); is(report_data_loss, nested_markup.DataLossCallback)
+	--: returns(Optional(nested_markup.MarkMarkup))
+	-- Markers only count next to whitespace or punctuation.
+	local opening_separator = (preceding_character == "" or preceding_character:find("^[%s%-({'\"]")) and "" or ZERO_WIDTH_SPACE
+	local closing_separator = (following_character == "" or following_character:find("^[%s%-.,;:!?'\")}%[]")) and "" or ZERO_WIDTH_SPACE
 	if mark.discriminator == "style" then
-		local sign = SIGNS[mark.text_style]
-		if not sign then
-			lose("that a text is " .. mark.text_style, "Org has nothing for that", under)
+		local marker = MARKER_BY_STYLE[mark.text_style]
+		if not marker then
+			report_data_loss("that a text is " .. mark.text_style, "Org has nothing for that", marked_text)
 			return nil
 		end
-		if under == "" or under:find("^%s") or under:find("%s$") then
-			lose("that a text is " .. mark.text_style, "in Org a mark can't begin or end with a space", under)
+		if marked_text == "" or marked_text:find("^%s") or marked_text:find("%s$") then
+			report_data_loss("that a text is " .. mark.text_style, "in Org a mark can't begin or end with a space", marked_text)
 			return nil
 		end
-		return { opening = first .. sign, closing = sign .. last, instead = nil }
+		return { opening = opening_separator .. marker, closing = marker .. closing_separator, replacement = nil }
 	elseif mark.discriminator == "code" then
-		if under == "" or under:find("^%s") or under:find("%s$") or under:find("\n", 1, true) then
-			lose("that a text is code", "in Org it can't begin or end with a space", under)
+		if marked_text == "" or marked_text:find("^%s") or marked_text:find("%s$") or marked_text:find("\n", 1, true) then
+			report_data_loss("that a text is code", "in Org it can't begin or end with a space", marked_text)
 			return nil
 		end
-		local sign = not under:find("=", 1, true) and "=" or not under:find("~", 1, true) and "~" or nil
-		if not sign then
-			lose("that a text is code", "it has both signs that Org has for that", under)
+		local marker = not marked_text:find("=", 1, true) and "=" or not marked_text:find("~", 1, true) and "~" or nil
+		if not marker then
+			report_data_loss("that a text is code", "it has both signs that Org has for that", marked_text)
 			return nil
 		end
-		return { opening = first .. sign, closing = sign .. last, instead = under }
+		return { opening = opening_separator .. marker, closing = marker .. closing_separator, replacement = marked_text }
 	elseif mark.discriminator == "link" then
-		local address = mark.destination:gsub("[%[%]]", function(sign) return ("%%%02X"):format(sign:byte() or 0) end)
-		if under == address then return { opening = "[[" .. address .. "]]", closing = "", instead = "" } end
-		if under == "" or under:find("%]%]") then
-			lose("where a text leads", "it can't be a link in Org", mark.destination)
+		local destination = mark.destination:gsub("[%[%]]", function(bracket) return ("%%%02X"):format(bracket:byte() or 0) end)
+		if marked_text == destination then return { opening = "[[" .. destination .. "]]", closing = "", replacement = "" } end
+		if marked_text == "" or marked_text:find("%]%]") then
+			report_data_loss("where a text leads", "it can't be a link in Org", mark.destination)
 			return nil
 		end
-		return { opening = "[[" .. address .. "][", closing = "]]", instead = nil }
+		return { opening = "[[" .. destination .. "][", closing = "]]", replacement = nil }
 	elseif mark.discriminator == "image" then
-		if under ~= "" and under ~= mark.destination then lose("what a picture is called", "Org has nothing for that", under) end
-		if mark.html_width or mark.html_height then lose("the size of a picture", "it isn't written here in Org yet", mark.destination) end
-		return { opening = "[[" .. ((mark.destination:find("^[%w+]+:") or mark.destination:find("^%.*/")) and "" or "file:") .. mark.destination .. "]]", closing = "", instead = "" }
+		if marked_text ~= "" and marked_text ~= mark.destination then report_data_loss("what a picture is called", "Org has nothing for that", marked_text) end
+		if mark.html_width or mark.html_height then report_data_loss("the size of a picture", "it isn't written here in Org yet", mark.destination) end
+		return { opening = "[[" .. ((mark.destination:find("^[%w+]+:") or mark.destination:find("^%.*/")) and "" or "file:") .. mark.destination .. "]]", closing = "", replacement = "" }
 	elseif mark.discriminator == "formula" then
-		if mark.notation ~= "TeX" then lose("a formula", "Org has only those of TeX", mark.source) end
-		return { opening = mark.is_display and "\\[" or "\\(", closing = mark.is_display and "\\]" or "\\)", instead = mark.source }
-	elseif mark.discriminator == "tag" then return { opening = "", closing = "", instead = nil }
-	elseif mark.discriminator == "footnote" then lose("a note", "it isn't written here in Org yet", documents.plain_text_from_blocks(mark.blocks))
-	elseif mark.discriminator == "citation" then lose("that something is cited", "it isn't written here in Org yet", under)
-	elseif mark.discriminator == "insertion" then lose("that something is only suggested", "Org has nothing for that", under)
-	elseif mark.discriminator == "deletion" then lose("that something is suggested to go", "Org has nothing for that", under)
-	elseif mark.discriminator == "comment" then lose("a comment", "Org has none in a text", mark.text)
-	elseif mark.discriminator == "embed" then lose("embedded content", "Org shows nothing from elsewhere", mark.destination)
-	elseif mark.discriminator == "placeholder" then lose("that a placeholder was written", "Org has nothing for that", mark.placeholder)
-	else lose("something", "it wasn't understood when it was read", mark.description) end
+		if mark.notation ~= "TeX" then report_data_loss("a formula", "Org has only those of TeX", mark.source) end
+		return { opening = mark.is_display and "\\[" or "\\(", closing = mark.is_display and "\\]" or "\\)", replacement = mark.source }
+	elseif mark.discriminator == "tag" then return { opening = "", closing = "", replacement = nil }
+	elseif mark.discriminator == "footnote" then report_data_loss("a note", "it isn't written here in Org yet", documents.plain_text_from_blocks(mark.blocks))
+	elseif mark.discriminator == "citation" then report_data_loss("that something is cited", "it isn't written here in Org yet", marked_text)
+	elseif mark.discriminator == "insertion" then report_data_loss("that something is only suggested", "Org has nothing for that", marked_text)
+	elseif mark.discriminator == "deletion" then report_data_loss("that something is suggested to go", "Org has nothing for that", marked_text)
+	elseif mark.discriminator == "comment" then report_data_loss("a comment", "Org has none in a text", mark.text)
+	elseif mark.discriminator == "embed" then report_data_loss("embedded content", "Org shows nothing from elsewhere", mark.destination)
+	elseif mark.discriminator == "placeholder" then report_data_loss("that a placeholder was written", "Org has nothing for that", mark.placeholder)
+	else report_data_loss("something", "it wasn't understood when it was read", mark.description) end
 	return nil
 end
 
-local function inline(own, lose)
-	--: is(own, TextBlock); is(lose, html.DataLossCallback)
+local function serialize_inline_content(text_block, report_data_loss)
+	--: is(text_block, TextBlock); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(String)
-	return nesting.nested(own.text, own.marks, function(text) return (escaped(text):gsub("\n", "\\\\\n")) end, function(mark, under)
-		return around(mark, under, own.text:sub(mark.start_byte, mark.start_byte), own.text:sub(mark.end_byte + 1, mark.end_byte + 1), lose)
+	return nested_markup.serialize_nested_marks(text_block.text, text_block.marks, function(text) return (escape_inline_syntax(text):gsub("\n", "\\\\\n")) end, function(mark, marked_text)
+		return serialize_mark(mark, marked_text, text_block.text:sub(mark.start_byte, mark.start_byte), text_block.text:sub(mark.end_byte + 1, mark.end_byte + 1), report_data_loss)
 	end)
 end
-local function indented(text, first, others)
-	--: is(text, String); is(first, String); is(others, String)
+local function indent_text(text, first_prefix, other_prefix)
+	--: is(text, String); is(first_prefix, String); is(other_prefix, String)
 	--: returns(String)
-	return first .. text:gsub("\n([^\n])", "\n" .. others .. "%1")
+	return first_prefix .. text:gsub("\n([^\n])", "\n" .. other_prefix .. "%1")
 end
 
-function M.serialize(blocks, lose)
-	--: is(blocks, List(Block)); is(lose, html.DataLossCallback)
+function M.serialize(blocks, report_data_loss)
+	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(String)
-	local out = {}
-	--: is(out, List(String))
+	local serialized_blocks = {}
+	--: is(serialized_blocks, List(String))
 	for _, block in ipairs(blocks) do
-		local own, text = documents.text_block_from_block(block), nil
+		local text_block, text = documents.text_block_from_block(block), nil
 		--: is(text, Optional(String))
-		if own and own.discriminator == "code" then
-			local inner = own.text:gsub("^([ \t]*)(,*%*)", "%1,%2"):gsub("(\n[ \t]*)(,*%*)", "%1,%2"):gsub("^([ \t]*)(,*#%+)", "%1,%2"):gsub("(\n[ \t]*)(,*#%+)", "%1,%2")
-			local name = own.language and "src" or "example"
-			text = "#+begin_" .. name .. (own.language and " " .. own.language or "") .. "\n" .. inner .. (inner ~= "" and "\n" or "") .. "#+end_" .. name
-		elseif own and own.discriminator == "heading" then
-			local said = inline(own, lose):gsub("\\\\\n", " ")
-			local look = M.look_at(said)
-			if look.word or look.priority then said = NOTHING .. said end
-			if #look.tag_names > 0 then said = said .. NOTHING end
-			text = ("*"):rep(own.level) .. " " .. said
-		elseif own then
-			if own.text ~= "" or #own.marks > 0 then text = (("\n" .. inline(own, lose)):gsub("\n([^\n]*)", function(line)
+		if text_block and text_block.discriminator == "code" then
+			local escaped_code = text_block.text:gsub("^([ \t]*)(,*%*)", "%1,%2"):gsub("(\n[ \t]*)(,*%*)", "%1,%2"):gsub("^([ \t]*)(,*#%+)", "%1,%2"):gsub("(\n[ \t]*)(,*#%+)", "%1,%2")
+			local name = text_block.language and "src" or "example"
+			text = "#+begin_" .. name .. (text_block.language and " " .. text_block.language or "") .. "\n" .. escaped_code .. (escaped_code ~= "" and "\n" or "") .. "#+end_" .. name
+		elseif text_block and text_block.discriminator == "heading" then
+			local headline = serialize_inline_content(text_block, report_data_loss):gsub("\\\\\n", " ")
+			local headline_parts = M.parse_headline(headline)
+			if headline_parts.todo_keyword or headline_parts.priority then headline = ZERO_WIDTH_SPACE .. headline end
+			if #headline_parts.tag_names > 0 then headline = headline .. ZERO_WIDTH_SPACE end
+			text = ("*"):rep(text_block.level) .. " " .. headline
+		elseif text_block then
+			if text_block.text ~= "" or #text_block.marks > 0 then text = (("\n" .. serialize_inline_content(text_block, report_data_loss)):gsub("\n([^\n]*)", function(line)
 				--: is(line, String)
-				return "\n" .. (guarded(line))
+				return "\n" .. (escape_line_start(line))
 			end):sub(2)) end
 		elseif block.discriminator == "list" then
 			local items = {}
 			--: is(items, List(String))
 			for i, item in ipairs(block.items) do
-				local sign = block.is_ordered and block.first_item_number + i - 1 .. ". " or "- "
-				local box = item.is_checked == true and "[X] " or item.is_checked == false and "[ ] " or ""
-				local go, inner, is_tight = M.serialize, "", true
-				for k, one in ipairs(item.blocks) do if one.discriminator == "list" then continue else is_tight = is_tight and k == 1 end end
+				local list_marker = block.is_ordered and block.first_item_number + i - 1 .. ". " or "- "
+				local checkbox = item.is_checked == true and "[X] " or item.is_checked == false and "[ ] " or ""
+				local serialize_blocks, item_text, is_tight = M.serialize, "", true
+				for block_index, child_block in ipairs(item.blocks) do if child_block.discriminator == "list" then continue else is_tight = is_tight and block_index == 1 end end
 				if is_tight then
-					local parts = {}
-					--: is(parts, List(String))
-					for k, one in ipairs(item.blocks) do parts[k] = go({ one }, lose) end
-					inner = table.concat(parts, "\n")
-				else inner = go(item.blocks, lose) end
-				items[i] = indented(box .. inner, sign, (" "):rep(#sign))
+					local serialized_children = {}
+					--: is(serialized_children, List(String))
+					for block_index, child_block in ipairs(item.blocks) do serialized_children[block_index] = serialize_blocks({ child_block }, report_data_loss) end
+					item_text = table.concat(serialized_children, "\n")
+				else item_text = serialize_blocks(item.blocks, report_data_loss) end
+				items[i] = indent_text(checkbox .. item_text, list_marker, (" "):rep(#list_marker))
 			end
 			text = table.concat(items, "\n")
-		elseif block.discriminator == "quote" then text = "#+begin_quote\n" .. M.serialize(block.blocks, lose) .. "\n#+end_quote"
-		elseif block.discriminator == "group" then text = M.serialize(block.blocks, lose)
+		elseif block.discriminator == "quote" then text = "#+begin_quote\n" .. M.serialize(block.blocks, report_data_loss) .. "\n#+end_quote"
+		elseif block.discriminator == "group" then text = M.serialize(block.blocks, report_data_loss)
 		elseif block.discriminator == "thematic break" then text = "-----"
 		elseif block.discriminator == "table" then
 			local lines = {}
 			--: is(lines, List(String))
 			for i, row in ipairs(block.rows) do
-				local cells, is_head = {}, #row > 0
+				local cells, is_header_row = {}, #row > 0
 				--: is(cells, List(String))
-				for k, cell in ipairs(row) do
-					local first = cell.blocks[1]
-					local its = first and documents.text_block_from_block(first)
-					if #cell.blocks > 1 or first and not its or cell.column_span > 1 or cell.row_span > 1 then lose("how a table is divided", "in Org each cell is a text of its own") end
-					cells[k] = its and inline(its, lose):gsub("\\\\\n", " "):gsub("|", "\\vert{}") or ""
-					is_head = is_head and cell.is_header
+				for column_index, cell in ipairs(row) do
+					local first_block = cell.blocks[1]
+					local cell_text_block = first_block and documents.text_block_from_block(first_block)
+					if #cell.blocks > 1 or first_block and not cell_text_block or cell.column_span > 1 or cell.row_span > 1 then report_data_loss("how a table is divided", "in Org each cell is a text of its own") end
+					cells[column_index] = cell_text_block and serialize_inline_content(cell_text_block, report_data_loss):gsub("\\\\\n", " "):gsub("|", "\\vert{}") or ""
+					is_header_row = is_header_row and cell.is_header
 				end
 				lines[#lines + 1] = "| " .. table.concat(cells, " | ") .. " |"
-				if i == 1 and is_head then lines[#lines + 1] = "|" .. ("---+"):rep(#row):sub(1, -2) .. "|" end
+				if i == 1 and is_header_row then lines[#lines + 1] = "|" .. ("---+"):rep(#row):sub(1, -2) .. "|" end
 			end
 			text = table.concat(lines, "\n")
-		elseif block.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
+		elseif block.discriminator == "unknown" then report_data_loss("something", "it wasn't understood when it was read", block.description)
 		else text = nil end
-		if text then out[#out + 1] = text end
+		if text then serialized_blocks[#serialized_blocks + 1] = text end
 	end
-	return table.concat(out, "\n\n")
+	return table.concat(serialized_blocks, "\n\n")
 end
 
-function M.language()
-	--: returns(source.DocumentSyntax)
-	local in_html, reading_of = html.create_syntax(function() return nil, nil end), markdown.language(PARTS)
-	local function write(text, place, kind)
-		--: is(text, String); is(place, source.TextPlace); is(kind, String)
+function M.create_syntax()
+	--: returns(source_mapped_document.DocumentSyntax)
+	local html_syntax, markdown_syntax = html.create_syntax(function() return nil, nil end), markdown.create_syntax(ORG_SYNTAX)
+	local function serialize_new_text(text, place, segment_context)
+		--: is(text, String); is(place, source_mapped_document.TextPlace); is(segment_context, String)
 		--: returns(Optional(String), Optional(String))
 		if place.syntax_context == "fenced" then
 			if ("\n" .. text):find("\n[ \t]*,*%*") or ("\n" .. text):find("\n[ \t]*,*#%+") then return nil, "a line of code that begins like that can't be written here" end
 			return text, nil
 		end
-		if kind == "code" then
+		if segment_context == "code" then
 			if text:find("[=~\n]") then return nil, "this can't be in code in a line of text" end
 			return text, nil
 		end
-		if kind ~= "text" then return nil, "this can only be changed as a whole: take the " .. kind .. " away and add another" end
+		if segment_context ~= "text" then return nil, "this can only be changed as a whole: take the " .. segment_context .. " away and add another" end
 		if text:find("\n", 1, true) and place.syntax_context ~= "paragraph" then return nil, "this is only one line in Org" end
 		if place.syntax_context == "cell" and text:find("|", 1, true) then return nil, "\"|\" can't be in a table in Org" end
-		local said = escaped(text):gsub("\n", "\\\\\n")
+		local escaped_text = escape_inline_syntax(text):gsub("\n", "\\\\\n")
 		if place.syntax_context == "heading" then
-			local look = M.look_at(said)
-			if look.word or look.priority then said = NOTHING .. said end
-			if #look.tag_names > 0 then said = said .. NOTHING end
+			local headline_parts = M.parse_headline(escaped_text)
+			if headline_parts.todo_keyword or headline_parts.priority then escaped_text = ZERO_WIDTH_SPACE .. escaped_text end
+			if #headline_parts.tag_names > 0 then escaped_text = escaped_text .. ZERO_WIDTH_SPACE end
 		end
-		return said, nil
+		return escaped_text, nil
 	end
-	local function strict(blocks)
+	local function serialize_without_losses(blocks)
 		--: is(blocks, List(Block))
 		--: returns(Optional(String), Optional(String))
-		local lost = nil
-		--: is(lost, Optional(String))
-		local text = M.serialize(blocks, function(what, why) lost = lost or what .. ": " .. why end)
-		if lost then return nil, lost end
+		local data_loss_message = nil
+		--: is(data_loss_message, Optional(String))
+		local text = M.serialize(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
+		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
 	return { parse = function(texts)
-		local reading, why = reading_of.parse(texts)
-		if reading then
-			-- What the file says about itself.
+		local parsed_document, error_message = markdown_syntax.parse(texts)
+		if parsed_document then
 			for name, value in ("\n" .. (texts[1] or "")):gmatch("\n#%+(%a+):[ \t]*([^\r\n]*)") do
-				if name:lower() == "title" and not reading.title then reading.title = value elseif name:lower() == "author" and value ~= "" then reading.author_names[#reading.author_names + 1] = value end
+				if name:lower() == "title" and not parsed_document.title then parsed_document.title = value elseif name:lower() == "author" and value ~= "" then parsed_document.author_names[#parsed_document.author_names + 1] = value end
 			end
 		end
-		return reading, why
-	end, escape_text = function(text, place, piece) return write(text, place, piece.segment_context) end, escape_first_text = function(text, place) return write(text, place, "text") end, create_mark_edits = function(texts, block, place, mark, reading)
+		return parsed_document, error_message
+	end, escape_text = function(text, place, source_segment) return serialize_new_text(text, place, source_segment.segment_context) end, escape_first_text = function(text, place) return serialize_new_text(text, place, "text") end, create_mark_edits = function(texts, block, place, mark, parsed_document)
 		if place.syntax_context == "fenced" then return nil, "a block of code has no marks in Org" end
-		local lost = nil
-		--: is(lost, Optional(String))
-		local own = around(mark, block.text:sub(mark.start_byte + 1, mark.end_byte), block.text:sub(mark.start_byte, mark.start_byte), block.text:sub(mark.end_byte + 1, mark.end_byte + 1), function(what, why) lost = lost or what .. ": " .. why end)
-		if not own or lost then return nil, lost or "Org has nothing for this" end
-		local instead = own.instead
-		if instead then return source.create_replacing_edits(texts, block, place, mark, reading, own.opening .. instead .. own.closing) end
-		return source.create_wrapping_edits(texts, block, place, mark, reading, own.opening, own.closing)
-	end, create_unmark_edits = function(texts, block, place, mark, reading, has_text_kept) return in_html.create_unmark_edits(texts, block, place, mark, reading, has_text_kept) end, serialize_blocks = function(_, blocks, at)
-		local text, why = strict(blocks)
-		if not text then return nil, why end
-		if not at then return text .. "\n\n", nil end
-		return "\n\n" .. at.line_prefix .. text:gsub("\n([^\n])", "\n" .. at.line_prefix .. "%1"), nil
+		local data_loss_message = nil
+		--: is(data_loss_message, Optional(String))
+		local mark_markup = serialize_mark(mark, block.text:sub(mark.start_byte + 1, mark.end_byte), block.text:sub(mark.start_byte, mark.start_byte), block.text:sub(mark.end_byte + 1, mark.end_byte + 1), function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
+		if not mark_markup or data_loss_message then return nil, data_loss_message or "Org has nothing for this" end
+		local replacement = mark_markup.replacement
+		if replacement then return source_mapped_document.create_replacing_edits(texts, block, place, mark, parsed_document, mark_markup.opening .. replacement .. mark_markup.closing) end
+		return source_mapped_document.create_wrapping_edits(texts, block, place, mark, parsed_document, mark_markup.opening, mark_markup.closing)
+	end, create_unmark_edits = function(texts, block, place, mark, parsed_document, keeps_text) return html_syntax.create_unmark_edits(texts, block, place, mark, parsed_document, keeps_text) end, serialize_blocks = function(_, blocks, previous_block_place)
+		local text, error_message = serialize_without_losses(blocks)
+		if not text then return nil, error_message end
+		if not previous_block_place then return text .. "\n\n", nil end
+		return "\n\n" .. previous_block_place.line_prefix .. text:gsub("\n([^\n])", "\n" .. previous_block_place.line_prefix .. "%1"), nil
 	end, create_suggestion_edits = nil, complete_edits = function(texts, edits)
 		local text = texts[1] or ""
 		for _, edit in ipairs(edits) do
-			local start = edit.source_start_byte
-			local from = start
-			while from > 0 and text:sub(from, from) ~= "\n" do from = from - 1 end
-			-- What makes it an item of a list is before it.
-			local before = text:sub(from + 1, start):gsub("^[ \t]*[-+*][ \t]+", ""):gsub("^[ \t]*%d+[.)][ \t]+", ""):gsub("^%[[ X-]%][ \t]+", "")
-			if edit.syntax_context == "paragraph" and not before:find("[^ \t]") then
-				local follows = text:match("^[^\n]*", edit.source_end_byte + 1) or ""
-				if guarded(edit.text .. follows) ~= edit.text .. follows then edit.text = NOTHING .. edit.text end
+			local edit_byte = edit.source_start_byte
+			local line_start_byte = edit_byte
+			while line_start_byte > 0 and text:sub(line_start_byte, line_start_byte) ~= "\n" do line_start_byte = line_start_byte - 1 end
+			-- The marker and checkbox of a list item don't count as text.
+			local text_before = text:sub(line_start_byte + 1, edit_byte):gsub("^[ \t]*[-+*][ \t]+", ""):gsub("^[ \t]*%d+[.)][ \t]+", ""):gsub("^%[[ X-]%][ \t]+", "")
+			if edit.syntax_context == "paragraph" and not text_before:find("[^ \t]") then
+				local text_after = text:match("^[^\n]*", edit.source_end_byte + 1) or ""
+				if escape_line_start(edit.text .. text_after) ~= edit.text .. text_after then edit.text = ZERO_WIDTH_SPACE .. edit.text end
 			end
 		end
 		return edits
 	end }
 end
 
-function M.open(tools, content)
-	--: is(tools, results.EventLoop); is(content, String)
-	--: returns(Optional(documents.Document), Optional(source.ParsedDocument), Optional(String))
-	local language = M.language()
-	local reading, why = language.parse({ content })
-	if not reading then return nil, nil, why end
-	return source.create_document(tools, M.FORMAT, language, { content = content, part_texts = { content }, parsed_document = reading, pack_parts = source.pack_text(tools), add_format_functions = function() end, is_text = true }), reading, nil
+-- Returns the document with its ParsedDocument, or nil, nil and why the content can't be read.
+function M.open(event_loop, content)
+	--: is(event_loop, results.EventLoop); is(content, String)
+	--: returns(Optional(documents.Document), Optional(source_mapped_document.ParsedDocument), Optional(String))
+	local syntax = M.create_syntax()
+	local parsed_document, error_message = syntax.parse({ content })
+	if not parsed_document then return nil, nil, error_message end
+	return source_mapped_document.create_document(event_loop, M.FORMAT, syntax, { content = content, part_texts = { content }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function() end, is_text = true }), parsed_document, nil
 end
 
-function M.reader(tools)
-	--: is(tools, results.EventLoop)
+function M.create_reader(event_loop)
+	--: is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentReader)
-	return { supported_formats = { M.FORMAT }, read_document = function(original, told)
-		--: is(original, documents.SerializedDocument); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local document, _, why = M.open(tools, original.content)
-		local none = {}
-		--: is(none, List(results.DataLoss))
-		if not document then return results.deliver_later(tools, told, results.failed(why or "")) end
-		return results.deliver_later(tools, told, results.success_with_data_losses(document, none))
+	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
+		--: is(serialized_document, documents.SerializedDocument); is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
+		local document, _, error_message = M.open(event_loop, serialized_document.content)
+		local data_losses = {}
+		--: is(data_losses, List(results.DataLoss))
+		if not document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
+		return results.deliver_later(event_loop, callback, results.success_with_data_losses(document, data_losses))
 	end }
 end
 
-function M.writer(tools)
-	--: is(tools, results.EventLoop)
+function M.create_writer(event_loop)
+	--: is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentWriter)
-	return { supported_formats = { M.FORMAT }, write_document = function(new, told)
-		--: is(new, documents.NewDocument); is(told, results.ResultCallback(results.WithDataLosses(String)))
-		local losses, title = {}, new.title
-		--: is(losses, List(results.DataLoss))
-		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end)
+	return { supported_formats = { M.FORMAT }, write_document = function(new_document, callback)
+		--: is(new_document, documents.NewDocument); is(callback, results.ResultCallback(results.WithDataLosses(String)))
+		local data_losses, title = {}, new_document.title
+		--: is(data_losses, List(results.DataLoss))
+		local text = M.serialize(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end)
 		if title then text = "#+title: " .. title:gsub("\n", " ") .. "\n\n" .. text end
-		return results.deliver_later(tools, told, results.success_with_data_losses(text .. "\n", losses))
+		return results.deliver_later(event_loop, callback, results.success_with_data_losses(text .. "\n", data_losses))
 	end }
 end
 

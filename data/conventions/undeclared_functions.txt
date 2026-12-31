@@ -73,7 +73,6 @@ lua/deflate.lua: return
 lua/disks/drive_list.lua: return
 lua/disks/image_file.lua: return
 lua/disks/udisks.lua: return
-lua/documents/markdown.lua: M.heading M.line M.fenced_code M.formula M.quote M.list M.indented_code M.html M.link_target M.note_text M.table M.paragraph M.escape_sign M.line_break M.entity M.code M.address M.html_span M.citation M.parse_footnote_reference M.link M.formula_span M.emphasis
 lua/downloads/aria2.lua: return
 lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return

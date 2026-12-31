@@ -40,10 +40,10 @@ end
 function M.readers(tools)
 	--: is(tools, zips.ZipFormatDependencies)
 	--: returns(Map(String, Reading))
-	local chat = chat_markdown.reader(tools)
-	local out = { markdown = { reader = markdown.reader(tools, nil), format = markdown.FORMAT }, html = { reader = html.create_reader(tools), format = html.FORMAT }, org = { reader = org.reader(tools), format = org.FORMAT },
-		docx = { reader = docx.reader(tools), format = docx.FORMAT }, epub = { reader = epub.reader(tools), format = epub.FORMAT },
-		odt = { reader = odt.reader(tools), format = odt.FORMAT }, chat_markdown = { reader = chat, format = chat_markdown.FORMAT },
+	local chat = chat_markdown.create_reader(tools)
+	local out = { markdown = { reader = markdown.create_reader(tools, nil), format = markdown.FORMAT }, html = { reader = html.create_reader(tools), format = html.FORMAT }, org = { reader = org.create_reader(tools), format = org.FORMAT },
+		docx = { reader = docx.create_reader(tools), format = docx.FORMAT }, epub = { reader = epub.create_reader(tools), format = epub.FORMAT },
+		odt = { reader = odt.create_reader(tools), format = odt.FORMAT }, chat_markdown = { reader = chat, format = chat_markdown.FORMAT },
 		character_card = { reader = card_reader(chat), format = chat_markdown.FORMAT } } --: is(out, Map(String, Reading))
 	return out
 end

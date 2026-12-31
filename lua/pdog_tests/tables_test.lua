@@ -74,7 +74,7 @@ end
 local function archive_tools(world) return { now_ms = world.tools.now_ms, schedule = world.tools.schedule, now_unix_seconds = world.tools.now_unix_seconds, memory = support.memory } end
 -- An archive that is made with our own ZIP, from an empty one.
 local function archived(world, files)
-	local empty = world.value(function(told) return archives.open(archive_tools(world), "PK\5\6" .. ("\0"):rep(18), told) end)
+	local empty = world.value(function(told) return archives.open_zip_content(archive_tools(world), "PK\5\6" .. ("\0"):rep(18), told) end)
 	return world.value(function(told) return empty.write(files, told) end)
 end
 local function workbook(world, sheet, more)

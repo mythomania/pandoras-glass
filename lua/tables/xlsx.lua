@@ -30,7 +30,7 @@ local M = {}
 --: Shared = { list = List(String), is_over = Boolean, trouble = Optional(results.ErrorResult), ensure = walked.Ensure }
 -- looks: by the number that a cell has. starts_1904: which day is 0. parts: the text of those that were read whole, and "main": the path of the workbook
 -- styles: the path of the part with the looks. new_looks: those that are to be added there, by the number of their format
---: Book = { styles = String, new_looks = Map(Number, Number), file = files.File, archive = archives.Archive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
+--: Book = { styles = String, new_looks = Map(Number, Number), file = files.File, archive = archives.ZipArchive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
 -- Where a cell is in a text, from its first byte to its last. shared: the text that isn't known yet.
 --: Cell = { column = Number, from = Number, to = Number, look = Number, value = Value, is_shared = Boolean, shared = Optional(Number) }
 -- A row in a text: from: its tag, inner: behind that, to: its last byte. is_single: it has no end tag
@@ -377,7 +377,7 @@ local function open(options, steps, fail, next_)
 	steps.set_current_operation(options.get_current_file(function(found)
 		if found.discriminator ~= "done" then return fail(found) end
 		local file = found.value
-		steps.set_current_operation(archives.open_file(options.dependencies, file, function(opened)
+		steps.set_current_operation(archives.open_zip_file(options.dependencies, file, function(opened)
 			if opened.discriminator ~= "done" then return fail(opened) end
 			local archive = opened.value
 			local parts = {}
@@ -385,7 +385,7 @@ local function open(options, steps, fail, next_)
 			local function read(path, go_on)
 				--: is(path, String); is(go_on, Function({ Optional(Element) }, {}))
 				--: returns()
-				if not archive.files[path] then return go_on(nil) end
+				if not archive.file_by_path[path] then return go_on(nil) end
 				steps.set_current_operation(archive.read(path, function(text)
 					if text.discriminator ~= "done" then return fail(text) end
 					parts[path] = text.value
@@ -414,7 +414,7 @@ local function open(options, steps, fail, next_)
 						local about, views = tags.find_child_element(workbook, "workbookPr"), tags.find_child_element(workbook, "bookViews")
 						local since, view = about and tags.find_attribute_by_local_name(about, "date1904"), views and tags.find_child_element(views, "workbookView")
 						local active = tonumber(view and tags.find_attribute_by_local_name(view, "activeTab") or "") or 0
-						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.dependencies, archive.files[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
+						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.dependencies, archive.file_by_path[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
 						--: is(book, Book)
 						for i, one in ipairs(tags.list_child_elements(sheets, "sheet")) do
 							local target, state = targets[tags.find_attribute_by_local_name(one, "id") or ""], tags.find_attribute_by_local_name(one, "state")
@@ -750,7 +750,7 @@ local function add_looks(book, texts, steps, fail, next_)
 		local own, linked = book.parts[links] or "", 0
 		texts[types] = read.value:gsub("</([%w_]*:?)Types>", '<%1Override PartName="/' .. path .. '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></%1Types>', 1)
 		texts[links], linked = own:gsub("</([%w_]*:?)Relationships>", '<%1Relationship Id="looks" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></%1Relationships>', 1)
-		if linked == 0 or book.archive.files[path] then return fail(results.failed("this file has no date format: the date would show as a number")) end
+		if linked == 0 or book.archive.file_by_path[path] then return fail(results.failed("this file has no date format: the date would show as a number")) end
 		texts[path] = styles_with(book)
 		next_()
 	end))
@@ -772,7 +772,7 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 		texts[path] = text
 		-- The order in which Excel calculated: a cell in it without a formula is an error to it.
 		local chain = (path:match("^(.*/)") or "") .. "calcChain.xml"
-		if not next(gone) or not book.archive.files[chain] then return next_() end
+		if not next(gone) or not book.archive.file_by_path[chain] then return next_() end
 		steps.set_current_operation(book.archive.read(chain, function(read)
 			if read.discriminator ~= "done" then return fail(read) end
 			local sheet = nil
@@ -1041,7 +1041,7 @@ function M.tables(options)
 		tools.schedule(function()
 			book_of(steps, told, function(book)
 				local sheet = sheet_of(book, name)
-				local file = sheet and book.archive.files[sheet.path]
+				local file = sheet and book.archive.file_by_path[sheet.path]
 				if not sheet or not file then return told(results.failed("there is no table " .. name)) end
 				local held = hold(tools, file)
 				steps.set_current_operation(read_between(tools, book, held, 1, GUESSED_BY, function(rows)

@@ -16,7 +16,7 @@ local M = {}
 --: local Mark = documents.InlineMark
 -- colored: how the text of a block of code is built, nil: it isn't known, or not yet.
 -- instead(address): a link that stands where the picture with that address would be: what it says after the text of the picture, and where it leads, or nil: nowhere; nil: the picture is there. nil: always.
---: Options = { colored = Function({ documents.CodeBlock }, { Optional(syntax.Node) }), instead = Optional(GetImageReplacement) }
+--: Options = { colored = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), instead = Optional(GetImageReplacement) }
 --: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
 --: ImageReplacementLink = { label = String, target_url = Optional(String) }
 -- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil. spoken: of what somebody says; nil: as links. is_part: it's shown inside something else, such as a cell, which has the space around it.
@@ -253,7 +253,7 @@ function M.page(document, options)
 
 	-- What of a program's text has a color, from its first byte on.
 	local function add_colored(into, text, node)
-		--: is(into, Element); is(text, String); is(node, syntax.Node)
+		--: is(into, Element); is(text, String); is(node, syntax.SyntaxNode)
 		--: returns()
 		local at = 0
 		local function put(from, to, class)
@@ -267,16 +267,16 @@ function M.page(document, options)
 			at = to
 		end
 		local function walk(one, depth)
-			--: is(one, syntax.Node); is(depth, Number)
+			--: is(one, syntax.SyntaxNode); is(depth, Number)
 			--: returns()
-			if one.node_type == "text" or one.node_type == "number" or one.node_type == "comment" then put(one.from_byte, one.to_byte, "s-" .. one.node_type) return end
+			if one.node_type == "text" or one.node_type == "number" or one.node_type == "comment" then put(one.start_byte, one.end_byte, "s-" .. one.node_type) return end
 			if one.node_type == "function" or one.node_type == "type" then
 				local name = one.name and one.name
-				local found = name and name ~= "" and text:find(name, one.from_byte + 1, true)
-				if name and found and found + #name - 1 <= one.to_byte then put(found - 1, found - 1 + #name, "s-name") end
+				local found = name and name ~= "" and text:find(name, one.start_byte + 1, true)
+				if name and found and found + #name - 1 <= one.end_byte then put(found - 1, found - 1 + #name, "s-name") end
 			end
 			-- As deep as somebody writes by hand.
-			if depth < 200 then for _, inner in ipairs(one.nodes) do walk(inner, depth + 1) end end
+			if depth < 200 then for _, inner in ipairs(one.child_nodes) do walk(inner, depth + 1) end end
 		end
 		walk(node, 0)
 		if at < #text then tree.append_child(into, tree.text(text:sub(at + 1))) end

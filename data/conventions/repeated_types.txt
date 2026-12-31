@@ -66,7 +66,7 @@ lua/icalendar_vcard/in_file.lua: Kind Options Block Whole
 lua/icalendar_vcard/in_folder.lua: Tools Options
 lua/character_cards/card.lua: Text Message Card
 lua/chat_logs/sillytavern.lua: Header Message
-lua/chats/chat.lua: NewFile Reaction Message Said Edited Removed TakenBack Happening Person Several
+lua/chats/chat.lua: NewFile Reaction Message Said Edited TakenBack Happening Person Several
 lua/chats/irc.lua: Tools Options
 lua/chats/matrix.lua: Tools Options Event Kept
 lua/clipboard/history.lua: Source Described Options How History
@@ -132,27 +132,11 @@ lua/disks/image_file.lua: Options Found Seen
 lua/disks/drive_list.lua: Options Known
 lua/disks/disk_usage.lua: Node State Within Begin Look
 lua/disks/udisks.lua: Options Place
-lua/documents/archive.lua: Archive Holder
-lua/documents/chat_markdown.lua: Values
-lua/documents/document_diff.lua: Changed Removed Added Difference Step Counts
-lua/documents/document_converter.lua: Target Order
 lua/documents/document.lua: Document
-lua/documents/docx.lua: Style Level Field Open Paragraph Range
-lua/documents/text_merge.lua: Conflict
-lua/documents/libreoffice.lua: Options
-lua/documents/lua_syntax.lua: Mistake Token Parser
-lua/documents/markdown.lua: Line Inside Parts Marker Marked
-lua/documents/nested_markup.lua: Written
-lua/documents/odt.lua: Style Level Changed Parts Kind
-lua/documents/pandoc.lua: Options Known Beside
-lua/documents/pandoc_tree.lua: Read Text Attributes
-lua/documents/pdf.lua: Options
-lua/documents/searchable_text.lua: Sheet Options Texts Read
-lua/documents/short_markdown.lua: Run Part
-lua/documents/syntax.lua: What Node Problem
-lua/documents/tesseract.lua: Options
-lua/documents/tree_sitter.lua: Language Options
-lua/documents/temporary_files.lua: Work
+lua/documents/docx.lua: Style
+lua/documents/markdown.lua: Marker
+lua/documents/odt.lua: Style
+lua/documents/pandoc_tree.lua: Attributes
 lua/downloads/aria2.lua: Options Known Fail
 lua/downloads/download.lua: Stage State
 lua/downloads/folder_download.lua: Options Piece Record
@@ -240,7 +224,7 @@ lua/pdog/note_files.lua: Kind Folder
 lua/pdog/notes_source.lua: Read Options
 lua/pdog/notice_window.lua: Options
 lua/pdog/available_actions.lua: Group
-lua/pdog/exclusive_playback.lua: Handed Holder Remote Told Stage
+lua/pdog/exclusive_playback.lua: Handed Remote Told Stage
 lua/pdog/open_text.lua: Join Text File State
 lua/pdog/open_windows.lua: Window
 lua/pdog/resource_opener.lua: Where Inside Place Opener
@@ -285,7 +269,7 @@ lua/pdog/sharing.lua: Settings Options
 lua/pdog/sharing_window.lua: Options Names
 lua/pdog/shelf.lua: Options Whole Left Kept
 lua/pdog/shelf_folder.lua: Item Options
-lua/pdog/default_configuration.lua: Beside Counts Person Source
+lua/pdog/default_configuration.lua: Beside Person Source
 lua/pdog/side_preview.lua: Current Facts
 lua/pdog/thumbnails.lua: Kept Options One
 lua/pdog/sound_connections.lua: Thing Connection Graph Shown Tile Pair Line Group Laid Others Unit
@@ -666,7 +650,7 @@ lua/pages/formulas/mathml.lua: Length Outside Attributes Properties
 lua/pages/formulas/office.lua: Reader Maker
 lua/pages/formulas/operators.lua: Properties
 lua/pages/formulas/symbols.lua: Symbol
-lua/pages/formulas/tex.lua: Atom Wanted State Parser Command Column Table Kind
+lua/pages/formulas/tex.lua: Atom Wanted State Command Column Table Kind
 lua/pages/from_document.lua: Options Open
 lua/pages/html_tokens.lua: Within Kind
 lua/pages/html_tree.lua: Language Format
@@ -728,7 +712,7 @@ lua/repositories/git_objects_work.lua: System Said
 lua/repositories/jj.lua: Author Options Bookmark Done
 lua/repositories/repository_implementation.lua: Found Part Names Side Branches Sources Program Options
 lua/repositories/pijul.lua: Options Entry Files Logged Status Clash Merging
-lua/repositories/repository.lua: Line Change Version Conflict Branches Got Source Sources Repository
+lua/repositories/repository.lua: Line Change Version Branches Got Source Sources Repository
 lua/repositories/command_queue.lua: Options How
 lua/repositories/svn.lua: Layout Options Info Status Clash Logged
 lua/results.lua: Failed Result Progress Operation Content Key EventLoop
@@ -795,7 +779,7 @@ lua/svg/resolved_svg.lua: Wants Picture
 lua/svg/scene.lua: Stop Pattern View Paint Stroke Shape Image Clip Primitive Group Node Scene Corner Around
 lua/svg/stroke.lua: Options
 lua/svg/css_cascade.lua: Style Said Rule Sheets
-lua/svg/text_layout.lua: Glyph Shaped Box Piece Size Place Run Lists Placed Paragraph
+lua/svg/text_layout.lua: Glyph Shaped Box Piece Size Place Run Lists Placed
 lua/svg/sandboxed_svg_renderer.lua: System
 lua/tables/table_edits.lua: Options Entry New Group Part Step Names
 lua/tables/html_cells.lua: Cells
@@ -829,7 +813,7 @@ lua/text/comparison.lua: Run Words Edit
 lua/text/difference.lua: Region Range Span Ids Known Side Link
 lua/text/edit.lua: Going Selection State Edit Hearing Showing Joined Options
 lua/text/edit_set.lua: Check Placed Step Done
-lua/text/editor.lua: Token Tokens Shown Preedit Deletion Update Pressed Block Across Changes Marked Rect Input
+lua/text/editor.lua: Token Tokens Shown Preedit Deletion Update Pressed Block Across Changes Rect Input
 lua/text/folding.lua: Fold Reach Open
 lua/text/font_choice.lua: Choice
 lua/text/font_file.lua: File Tables

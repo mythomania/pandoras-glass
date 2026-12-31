@@ -125,8 +125,8 @@ local function outline_of(read_)
 		local from, text_to = noted.line(content, begin_of(content, at))
 		local line = content:sub(from + 1, text_to)
 		local raw_at = line:match("^%*+[ \t]+()") or 1
-		local look = org.look_at(line:sub(raw_at))
-		local own = { block = block, level = block.level, raw = line:sub(raw_at + look.from_byte, raw_at + look.to_byte - 1), look = look, from_source = from, raw_from = from + raw_at - 1 + look.from_byte, text_to = text_to, planned_to = text_to, put_at = 0, drawer = nil } --: is(own, Headed)
+		local look = org.parse_headline(line:sub(raw_at))
+		local own = { block = block, level = block.level, raw = line:sub(raw_at + look.start_byte, raw_at + look.end_byte - 1), look = look, from_source = from, raw_from = from + raw_at - 1 + look.start_byte, text_to = text_to, planned_to = text_to, put_at = 0, drawer = nil } --: is(own, Headed)
 		local next_at = content:match("^\r?\n()", text_to + 1)
 		if next_at and content:find("^[ \t]*%u+:[ \t]*[<%[]", next_at) and (content:find("^[ \t]*DEADLINE:", next_at) or content:find("^[ \t]*SCHEDULED:", next_at) or content:find("^[ \t]*CLOSED:", next_at)) then
 			local _, ends = noted.line(content, next_at - 1)
@@ -383,7 +383,7 @@ function M.notation(options)
 				look_for_links(its.lines)
 			end
 			if #said > 0 then own.sayings[#own.sayings + 1] = { block = headed.block, properties = said } end
-			if headed.look.word then
+			if headed.look.todo_keyword then
 				local line = content:sub(headed.text_to + 1, headed.planned_to)
 				local due_day, hour, minute, more = stamp("DEADLINE", line)
 				local due = nil
@@ -686,7 +686,7 @@ function M.notation(options)
 		if not target then return nil, why end
 		if is_embedded then return "[[" .. target .. "]]", nil end
 		if text == "" or text:find("\n", 1, true) or text:find("]]", 1, true) or text:find("%]$") then return nil, "this text can't be in a link in Org" end
-		return "[[" .. target .. "][" .. org.guarded(text) .. "]]", nil
+		return "[[" .. target .. "][" .. org.escape_text(text) .. "]]", nil
 	end, relink = function(index, key, written, meant)
 		local target, why = target_of(index, key, meant)
 		if not target then return nil, why end
@@ -745,7 +745,7 @@ function M.notation(options)
 		local own = nil
 		--: is(own, Optional(Headed))
 		for _, one in ipairs(outline_of(made)) do if one.from_source == task.from_source then own = one end end
-		local word = own and own.look.word
+		local word = own and own.look.todo_keyword
 		if not own or not word then return nil, "this isn't a task" end
 		local word_at = content:find(word, own.from_source + 1, true) or own.from_source + 1
 		local function with_word(text, new)

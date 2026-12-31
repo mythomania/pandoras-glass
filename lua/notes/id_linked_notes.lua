@@ -28,7 +28,7 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Scheme = { written = Function({ String, Boolean }, { String }), read = Function({ String }, { Optional(String) }), nothing = Optional(Function({ String }, { String })), title_in = Optional(Function({ String }, { Optional(String) })) }
---: Options = { tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
+--: Options = { tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
 
 --: Called = { name = String, block = documents.DocumentBlock }
 

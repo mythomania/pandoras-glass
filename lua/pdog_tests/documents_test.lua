@@ -254,7 +254,7 @@ tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(wor
 		if world.ask(function(told) return document.create_changed_document({ new_text(only(document, "Last"), new) }, told) end).discriminator == "failed" then failed = failed + 1 end
 	end
 	assert(failed > 0, "something fails")
-	local writer = require("documents.document_observer").DocumentWriter(require("documents.plain_text").writer(world.tools), world.watcher)
+	local writer = require("documents.document_observer").DocumentWriter(require("documents.plain_text").create_writer(world.tools), world.watcher)
 	local written = world.value(function(told) return writer.write_document({ format = writer.supported_formats[1], title = nil, blocks = document.blocks }, told) end)
 	assert(#written.data_losses > 3, "a text alone loses a lot")
 	local text = world.texts_in_log()
@@ -272,7 +272,7 @@ tests.two_versions_become_suggestions = with_world(function(world, eq)
 		local own = FORMATS[name](world)
 		local before = read(world, own)
 		local counts, whole = { same = 0, changed = 0, added = 0, removed = 0 }, {}
-		local differences = comparing.compare(before.blocks, newer.blocks)
+		local differences = comparing.compare_blocks(before.blocks, newer.blocks)
 		for _, one in ipairs(differences) do
 			counts[one.discriminator] = counts[one.discriminator] + 1
 			if one.discriminator == "changed" then
@@ -290,10 +290,10 @@ tests.two_versions_become_suggestions = with_world(function(world, eq)
 eq(counts.changed .. " " .. counts.added .. " " .. counts.removed, "2 2 2", name .. ": what is different")
 		-- How a citation is said is calculated in some formats, so nobody can suggest what Markdown has there.
 		local other = change(world, before, new_text(only(before, "a strong word"), "a very strong term"), new_text(only(before, "Quoted words"), "Quoted words, and more"), new_text(only(before, "link"), "")).value
-		differences, whole = comparing.compare(before.blocks, other.blocks), {}
+		differences, whole = comparing.compare_blocks(before.blocks, other.blocks), {}
 		for _, one in ipairs(differences) do if one.discriminator == "changed" then whole[#whole + 1] = one.after.text end end
 		eq(#whole, 2, "of the same format")
-		local suggested = world.value(function(told) return before.suggest_changes({ text_replacements = comparing.new_texts(differences), author_name = "Somebody", suggested_at_unix_seconds = 1700000000 }, told) end).value
+		local suggested = world.value(function(told) return before.suggest_changes({ text_replacements = comparing.create_text_changes(differences), author_name = "Somebody", suggested_at_unix_seconds = 1700000000 }, told) end).value
 		local all = {}
 		for _, block in ipairs(documents.list_text_blocks(suggested.blocks)) do all[documents.get_text_with_suggestions_accepted(block)] = true end
 		for _, text in ipairs(whole) do assert(all[text], name .. ": it isn't suggested: " .. text) end

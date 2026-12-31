@@ -45,7 +45,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Pictures** are files that the text names, read when they come into view. A picture on the web is only loaded if a rule allows it (web_access.md), as its server learns when the file is opened and from which network address. Otherwise a link stands there, which offers to load it once, or always
   for the file, the folder, the host or everything.
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
-- **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
+- **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `align="center"`, except `width` and `height` of pictures. In place of a picture that is missing, its `alt` text is shown.
 
 **Krita and OpenRaster files** show as images (docs/media.md, "Files with a flattened image inside"). "Show as archive" shows what's inside one as a folder, in the same window (the Way `contents` in `pdog/startup/viewers.lua`, which is the archive Way asked for by an action).
 

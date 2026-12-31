@@ -127,7 +127,7 @@ function M.elements(text, o)
 	--: is(text, String); is(o, Options)
 	--: returns(List(elements.Element))
 	local known = described
-	return known and known(short_markdown.blocks(text), o, { left = o.most_bytes }) or {}
+	return known and known(short_markdown.parse_blocks(text), o, { left = o.most_bytes }) or {}
 end
 
 

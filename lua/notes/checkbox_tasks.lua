@@ -49,7 +49,7 @@ local function take_date(text, name)
 end
 
 function M.read(box, parts, take_tag)
-	--: is(box, noted.Box); is(parts, markdown.Parts); is(take_tag, Take)
+	--: is(box, noted.Box); is(parts, markdown.MarkdownSyntax); is(take_tag, Take)
 	--: returns(keepings.RawTask)
 	local due, rest = take_date(box.text, "due")
 	local done, again = nil, rest:find(AGAIN, 1, true) ~= nil

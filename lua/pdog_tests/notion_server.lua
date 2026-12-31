@@ -60,7 +60,7 @@ function M.new(tools, secret, columns, now)
 			if value == nil then value = EMPTY[kind] end
 			properties[name] = object({ id = name:lower(), type = kind, [kind] = value == nil and NULL or SHOW[kind] and SHOW[kind](value) or value })
 		end
-		return object({ object = "page", id = page.id, url = "https://www.notion.so/" .. page.id:gsub("%-", ""), in_trash = page.is_in_trash, last_edited_time = dates.write(math.floor(page.edited / 60) * 60), properties = object(properties) })
+		return object({ object = "page", id = page.id, url = "https://www.notion.so/" .. page.id:gsub("%-", ""), in_trash = page.is_in_trash, last_edited_time = dates.serialize(math.floor(page.edited / 60) * 60), properties = object(properties) })
 	end
 	function own.new_page(values, text)
 		local page = { id = ("%08x-1111-4111-8111-%012x"):format(#order + 1, #order + 1), values = values, text = normal(text), is_in_trash = false, edited = now() }

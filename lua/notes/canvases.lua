@@ -42,7 +42,7 @@ local function sources(written)
 end
 
 function M.read(tools, reader, content, parts)
-	--: is(tools, results.EventLoop); is(reader, readers.BoardCodec); is(content, String); is(parts, markdown.Parts)
+	--: is(tools, results.EventLoop); is(reader, readers.BoardCodec); is(content, String); is(parts, markdown.MarkdownSyntax)
 	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.ParsedDocument), Optional(List(keepings.RawLink)), Optional(String))
 	local board, why = reader.read(content)
 	local root = json_places.read(content)

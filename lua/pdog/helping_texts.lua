@@ -28,7 +28,7 @@ return function(helper_of, tools)
 		for i, one in ipairs(short_markdown.parse_flat_blocks(about, MOST_ABOUT)) do
 			local runs = {} --: is(runs, List(text_helping.Run))
 			for j, run in ipairs(one.runs) do runs[j] = { text = run.text, how = run.text_style } end
-			out[i] = { kind = one.block_type, depth = one.depth, sign = one.sign, runs = runs }
+			out[i] = { kind = one.block_type, depth = one.depth, sign = one.list_marker, runs = runs }
 		end
 		return out
 	end

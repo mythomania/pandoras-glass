@@ -58,7 +58,7 @@ local MOST = 1200
 local function plain(text)
 	--: is(text, String)
 	--: returns(String)
-	return short_markdown.plain(text, MOST)
+	return short_markdown.get_plain_text(text, MOST)
 end
 
 -- Only an explanation is Markdown: the message of a problem can have a "*" or "_" that means itself.

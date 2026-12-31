@@ -7,7 +7,6 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Operation
 -- content: The text to check, which can differ from the content of the file.
 --: TextToOpen = { relative_path = String, content = results.Content(String) }
 -- Replaces a range of a file. All edits of a list refer to the files as they are before the first one.
@@ -24,7 +23,7 @@ local M = {}
 -- Another place that explains a problem. relation_description: What it has to do with the problem, for the user.
 --: RelatedLocation = { related_location = FileTextRange, relation_description = results.Content(String) }
 -- list_fixes(callback): Each fix solves the problem by itself.
---: TextProblem = { start_byte = Number, end_byte = Number, diagnostic_severity = DiagnosticSeverity, message = results.Content(String), related_locations = Optional(List(RelatedLocation)), list_fixes = results.ReadOnly(Function({ results.ResultCallback(List(ProblemFix)) }, { Running })) }
+--: TextProblem = { start_byte = Number, end_byte = Number, diagnostic_severity = DiagnosticSeverity, message = results.Content(String), related_locations = Optional(List(RelatedLocation)), list_fixes = results.ReadOnly(Function({ results.ResultCallback(List(ProblemFix)) }, { results.Operation })) }
 -- label, explanation: For the user. explanation is Markdown.
 --: Completion = { label = results.Content(String), explanation = Optional(results.Content(String)), file_edits = List(FileEdit) }
 --: RenameRequest = { byte_offset = Number, new_name = results.Content(String) }
@@ -41,9 +40,9 @@ local M = {}
 -- find_references(byte_offset, callback): Returns where its name is, including the definition.
 -- explain(byte_offset, callback): Returns Markdown, or "" if there is nothing to say.
 -- rename(request, callback): Returns the edits that rename the thing at this place everywhere.
---: OpenText = { relative_path = String, content = results.Content(String), list_problems = Function({ results.ResultCallback(List(TextProblem)) }, { Running }), replace_content = results.Idempotent(Function({ results.Content(String), results.ResultCallback(OpenText) }, { Running })), apply_text_edits = Optional(results.Idempotent(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { Running }))), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })), complete = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(Completion)) }, { Running }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { Running }))), find_references = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { Running }))), explain = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(results.Content(String)) }, { Running }))), rename = Optional(results.ReadOnly(Function({ RenameRequest, results.ResultCallback(List(FileEdit)) }, { Running }))) }
+--: OpenText = { relative_path = String, content = results.Content(String), list_problems = Function({ results.ResultCallback(List(TextProblem)) }, { results.Operation }), replace_content = results.Idempotent(Function({ results.Content(String), results.ResultCallback(OpenText) }, { results.Operation })), apply_text_edits = Optional(results.Idempotent(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { results.Operation }))), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), complete = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(Completion)) }, { results.Operation }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { results.Operation }))), find_references = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { results.Operation }))), explain = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation }))), rename = Optional(results.ReadOnly(Function({ RenameRequest, results.ResultCallback(List(FileEdit)) }, { results.Operation }))) }
 -- close(callback): Also closes all texts.
---: LanguageAssistant = { open = Function({ TextToOpen, results.ResultCallback(OpenText) }, { Running }), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
+--: LanguageAssistant = { open = Function({ TextToOpen, results.ResultCallback(OpenText) }, { results.Operation }), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 
 -- Returns the content with those edits that are for this file, or nil and an error message if they overlap or are outside of the content.
 function M.apply_file_edits(content, relative_path, file_edits)

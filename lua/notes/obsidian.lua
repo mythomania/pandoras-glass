@@ -89,7 +89,7 @@ function M.take_tag(text, at)
 end
 --: is(M.take_tag, boxes.Take)
 
-local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	local said = (" " .. text):gsub("([%s(])#(%S)", "%1\\#%2"):gsub("==", "\\=\\="):gsub("%%%%", "\\%%\\%%"):gsub("%^([%w%-]+)$", "\\^%1"):gsub("%^([%w%-]+\n)", "\\^%1")
 	return said:sub(2)
 end } --: is(OWN, markdown.MarkdownSerializerExtension)

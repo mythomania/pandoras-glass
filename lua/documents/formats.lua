@@ -1,4 +1,4 @@
--- The formats of documents by a short name, so that two impls that know the same one say the same.
+-- Lists document formats by a short ID, so that readers and writers of the same format use the same name for it.
 local documents = require("documents.document")
 
 local M = {}

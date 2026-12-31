@@ -374,6 +374,10 @@ Documents:
 | `source_segment` | a part of a block's text with the part of the source that it comes from |
 | `part` of a document | one of the texts in its content, such as an XML file in a docx file |
 | `syntax_context`, `segment_context` | what a format needs to know about a place to write text there |
+| `DocumentSyntax` | the functions of a format that can be changed in place: parsing it and writing changes into its source |
+| `BlockRule`, `InlineRule` | one kind of block or inline syntax that the Markdown or Org parser recognizes |
+| `style_document` | a document or style sheet whose look a converted document gets |
+| `SyntaxNode`: `node_type`, `grammar_name` | a node of a program's syntax tree: its type in any language, and the one in the grammar |
 
 Help while editing and highlighting, with the terms of tree-sitter and the Language Server Protocol where they exist:
 

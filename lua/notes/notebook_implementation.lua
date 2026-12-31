@@ -12,8 +12,8 @@
 -- notes of 4 KB: 1,000 take 3.5 s and 0.5 GB, 10,000 over 20 s and 2 GB, about 50 times their size. `find` lists the folder, puts the links of all notes together and makes the plain text of each, every time.
 -- That is what links, renaming and undoing need of a notebook. Whoever only wants to find notes asks the files instead (pdog.note_files).
 local days = require("times.days")
-local html = require("documents.html")
 local documents = require("documents.document")
+local nested_markup = require("documents.nested_markup")
 local joining = require("documents.text_merge")
 local keepings = require("notes.notebook_backend")
 local changes = require("search.change_detection")
@@ -683,7 +683,7 @@ return function(options)
 			--: is(current, Optional(Index))
 			--: is(items, List(Item)); is(by_key, Map(String, Item)); is(losses, List(results.DataLoss))
 			local function lose(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end
-			--: is(lose, html.DataLossCallback)
+			--: is(lose, nested_markup.DataLossCallback)
 			local function item_of(head)
 				--: is(head, Head)
 				--: returns(Item)
@@ -887,9 +887,9 @@ return function(options)
 					local known = notes_told[edit.page.note]
 					local head = known and before.by_key[keys[known.who] or ""]
 					if edit.should_merge and known and head and head.content ~= known.content and not by_key[head.key] then
-						local both, conflicts = joining.join(known.content, edit.document.content, head.content)
+						local both, conflicts = joining.merge_texts(known.content, edit.document.content, head.content)
 						local first = conflicts[1]
-						if not both then return next_("the same text was also changed elsewhere: " .. (first and (first.theirs ~= "" and first.theirs or first.was) or "")) end
+						if not both then return next_("the same text was also changed elsewhere: " .. (first and (first.theirs ~= "" and first.theirs or first.original) or "")) end
 						local own = item_of(head)
 						own.is_goal = true
 						return next_(put(own, { key = own.key, content = both }, nil))

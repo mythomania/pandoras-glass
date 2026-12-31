@@ -17,19 +17,18 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Running = results.Operation
 -- on_files_changed(relative_paths): The editor has reported that files or folders were changed, added or deleted.
 -- read_unopened_text(relative_path, callback): Returns the content of a file that isn't open, as the assistant sees it. It's needed to
 -- convert byte offsets to lines.
 -- send_bytes(bytes): Sends data to the editor.
 -- on_editor_disconnected(is_expected, error_message): Called once. is_expected: The editor has sent "shutdown" before.
---: LanguageServerListener = { on_files_changed = Function({ List(String) }, {}), read_unopened_text = Function({ String, results.ResultCallback(results.Content(String)) }, { Running }), send_bytes = Function({ String }, {}), on_editor_disconnected = Function({ Boolean, Optional(String) }, {}) }
+--: LanguageServerListener = { on_files_changed = Function({ List(String) }, {}), read_unopened_text = Function({ String, results.ResultCallback(results.Content(String)) }, { results.Operation }), send_bytes = Function({ String }, {}), on_editor_disconnected = Function({ Boolean, Optional(String) }, {}) }
 -- line_starts: As language_server_protocol.list_line_starts returns them. is_unreadable: The file couldn't be read.
 --: IndexedText = { full_text = String, line_starts = List(Number), is_unreadable = Optional(Boolean) }
 -- A file that is open in the editor or was until now. editor_text: The content in the editor, or nil after it was closed. editor_version:
 -- As the editor has sent it. assistant_text: What the assistant has. is_changing: A change is being sent to the assistant. is_rejected: The
 -- assistant can't open the file. on_assistant_text_current: Called when the assistant has the content of the editor or can't get it.
---: EditorText = { relative_path = String, editor_uri = String, editor_version = Optional(Number), editor_text = Optional(IndexedText), assistant_text = Optional(language_assistants.OpenText), is_changing = Boolean, is_rejected = Boolean, on_assistant_text_current = List(Function({}, {})), problem_request = Optional(Running) }
+--: EditorText = { relative_path = String, editor_uri = String, editor_version = Optional(Number), editor_text = Optional(IndexedText), assistant_text = Optional(language_assistants.OpenText), is_changing = Boolean, is_rejected = Boolean, on_assistant_text_current = List(Function({}, {})), problem_request = Optional(results.Operation) }
 
 -- Error codes of the protocol: InvalidRequest, ServerNotInitialized, RequestFailed, ContentModified, RequestCancelled.
 local INVALID_REQUEST, SERVER_NOT_INITIALIZED, REQUEST_FAILED, CONTENT_MODIFIED, REQUEST_CANCELLED = -32600, -32002, -32803, -32801, -32800
@@ -76,7 +75,7 @@ function M.create_language_server(event_loop, language_assistant, folder_path, l
 	local server_state, is_utf8, has_markdown, can_watch = "new", false, true, false
 	--: is(server_state, OneOf("new", "ready", "done", "over"))
 	local editor_texts = {} --: is(editor_texts, Map(String, EditorText))
-	local running_requests = {} --: is(running_requests, Map(Json, Running))
+	local running_requests = {} --: is(running_requests, Map(Json, results.Operation))
 	local last_changed_path = nil --: is(last_changed_path, Optional(String))
 	local current_peer = nil --: is(current_peer, Optional(rpc.Peer))
 	local function send_notification(method, params)

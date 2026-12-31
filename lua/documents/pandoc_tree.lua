@@ -1,14 +1,9 @@
--- The tree that pandoc reads documents into (pandoc-types 1.23, as JSON), and Blocks.
---
---   pandoc_tree.read(text) -> { blocks, title, author_names }, or nil and why
---   pandoc_tree.DEEPEST: for json.read
---   pandoc_tree.pictures(value) -> the pictures in that JSON, as they are in it: changing them changes it
---   pandoc_tree.write(blocks, title, lose) -> the JSON. lose(what, why, content): something for which there is no place in it, as in a Loss of results
-local dates = require("documents.timestamps")
+-- Converts between the JSON of pandoc's syntax tree (pandoc-types 1.23) and document blocks.
+local timestamps = require("documents.timestamps")
 local documents = require("documents.document")
 local json = require("web.json")
-local nesting = require("documents.nested_markup")
-local schema = require("net.schema")
+local nested_markup = require("documents.nested_markup")
+local json_schema = require("net.schema")
 
 local M = {}
 
@@ -16,480 +11,478 @@ local M = {}
 --: local TextBlock = documents.TextBlock
 --: local Mark = documents.InlineMark
 --: local Json = json.Json
---: Read = { blocks = List(Block), title = Optional(String), author_names = List(String) }
---: Lose = Function({ String, String, Optional(String) }, {})
---: Text = { text = String, marks = List(Mark) }
+--: PandocDocument = { blocks = List(Block), title = Optional(String), author_names = List(String) }
+--: TextWithMarks = { text = String, marks = List(Mark) }
 
--- Deeper than what strangers may send, since every table and list is several levels.
-M.DEEPEST = 400
-local LOOKS = { Emph = "emphasized", Strong = "strong", Strikeout = "struck", Underline = "underlined", Superscript = "raised", Subscript = "lowered" }
---: is(LOOKS, Map(String, documents.InlineStyle))
-local TAGS = { emphasized = "Emph", strong = "Strong", struck = "Strikeout", underlined = "Underline", raised = "Superscript", lowered = "Subscript" }
---: is(TAGS, Map(documents.InlineStyle, String))
-local CHECKED, UNCHECKED = "\226\152\146", "\226\152\144"
+-- The default limit of web.json is meant for data from strangers. Every table and list adds several levels here.
+M.MAX_JSON_DEPTH = 400
+local STYLE_BY_NODE_TYPE = { Emph = "emphasized", Strong = "strong", Strikeout = "struck", Underline = "underlined", Superscript = "raised", Subscript = "lowered" }
+--: is(STYLE_BY_NODE_TYPE, Map(String, documents.InlineStyle))
+local NODE_TYPE_BY_STYLE = { emphasized = "Emph", strong = "Strong", struck = "Strikeout", underlined = "Underline", raised = "Superscript", lowered = "Subscript" }
+--: is(NODE_TYPE_BY_STYLE, Map(documents.InlineStyle, String))
+local CHECKED_BOX, UNCHECKED_BOX = "\226\152\146", "\226\152\144"
 
-local fields, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
-local function items(value)
+local get_fields, get_items, get_text, get_number = json_schema.fields, json_schema.items, json_schema.text, json_schema.number
+local function get_items_or_empty(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return items_of(value) or {}
+	return get_items(value) or {}
 end
 
--- What a node is, and what is in it.
-local function node_of(value)
+-- Returns the node's type and content.
+local function get_node(value)
 	--: is(value, Optional(Json))
 	--: returns(String, Optional(Json))
-	local own = fields(value)
-	return own and text_of(own.t) or "", own and own.c
+	local node_fields = get_fields(value)
+	return node_fields and get_text(node_fields.t) or "", node_fields and node_fields.c
 end
 
---: Attributes = { id = String, classes = List(String), values = Map(String, String) }
-local function attributes_of(value)
+--: Attributes = { id = String, classes = List(String), value_by_name = Map(String, String) }
+local function parse_attributes(value)
 	--: is(value, Optional(Json))
 	--: returns(Attributes)
-	local own, classes, values = items(value), {}, {}
-	--: is(classes, List(String)); is(values, Map(String, String))
-	for _, one in ipairs(items(own[2])) do classes[#classes + 1] = text_of(one) end
-	for _, one in ipairs(items(own[3])) do
-		local pair = items(one)
-		values[text_of(pair[1]) or ""] = text_of(pair[2])
+	local attribute_items, classes, value_by_name = get_items_or_empty(value), {}, {}
+	--: is(classes, List(String)); is(value_by_name, Map(String, String))
+	for _, class in ipairs(get_items_or_empty(attribute_items[2])) do classes[#classes + 1] = get_text(class) end
+	for _, key_value_pair in ipairs(get_items_or_empty(attribute_items[3])) do
+		local key_and_value = get_items_or_empty(key_value_pair)
+		value_by_name[get_text(key_and_value[1]) or ""] = get_text(key_and_value[2])
 	end
-	return { id = text_of(own[1]) or "", classes = classes, values = values }
+	return { id = get_text(attribute_items[1]) or "", classes = classes, value_by_name = value_by_name }
 end
 
-local blocks_of = nil
---: is(blocks_of, Optional(Function({ List(Json) }, { List(Block) })))
+local parse_blocks = nil
+--: is(parse_blocks, Optional(Function({ List(Json) }, { List(Block) })))
 
-local function text_in(list)
-	--: is(list, List(Json))
-	--: returns(Text)
-	local out, marks, length = {}, {}, 0
-	--: is(out, List(String)); is(marks, List(Mark))
-	local comments = {}
-	--: is(comments, Map(String, documents.CommentMark))
-	local function say(text)
+local function parse_inlines(inline_nodes)
+	--: is(inline_nodes, List(Json))
+	--: returns(TextWithMarks)
+	local text_parts, marks, byte_length = {}, {}, 0
+	--: is(text_parts, List(String)); is(marks, List(Mark))
+	local comment_by_id = {}
+	--: is(comment_by_id, Map(String, documents.CommentMark))
+	local function add_text(text)
 		--: is(text, String)
 		--: returns()
-		out[#out + 1] = text
-		length = length + #text
+		text_parts[#text_parts + 1] = text
+		byte_length = byte_length + #text
 	end
-	local add = nil
-	--: is(add, Optional(Function({ List(Json) }, {})))
-	local function one_inline(value)
+	local add_inlines = nil
+	--: is(add_inlines, Optional(Function({ List(Json) }, {})))
+	local function add_inline(value)
 		--: is(value, Json)
 		--: returns()
-		local kind, inside = node_of(value)
-		local own, from_byte = items(inside), length
-		local function go(list_)
-			--: is(list_, List(Json))
+		local node_type, node_content = get_node(value)
+		local content_items, start_byte = get_items_or_empty(node_content), byte_length
+		local function add_child_inlines(child_nodes)
+			--: is(child_nodes, List(Json))
 			--: returns()
-			if add then add(list_) end
+			if add_inlines then add_inlines(child_nodes) end
 		end
-		local look = LOOKS[kind]
-		if look then
-			go(own)
-			marks[#marks + 1] = { discriminator = "style", start_byte = from_byte, end_byte = length, text_style = look }
-		elseif kind == "Str" then say(text_of(inside) or "")
-		elseif kind == "Space" or kind == "SoftBreak" then say(" ")
-		elseif kind == "LineBreak" then say("\n")
-		elseif kind == "SmallCaps" then go(own)
-		elseif kind == "Quoted" then
-			local is_single = node_of(own[1]) == "SingleQuote"
-			say(is_single and "\226\128\152" or "\226\128\156")
-			go(items(own[2]))
-			say(is_single and "\226\128\153" or "\226\128\157")
-		elseif kind == "Code" then
-			say(text_of(own[2]) or "")
-			marks[#marks + 1] = { discriminator = "code", start_byte = from_byte, end_byte = length }
-		elseif kind == "Math" then
-			say(text_of(own[2]) or "")
-			marks[#marks + 1] = { discriminator = "formula", start_byte = from_byte, end_byte = length, notation = "TeX", source = text_of(own[2]) or "", is_display = node_of(own[1]) == "DisplayMath" }
-		elseif kind == "RawInline" then marks[#marks + 1] = { discriminator = "unknown", start_byte = from_byte, end_byte = from_byte, description = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
-		elseif kind == "Link" or kind == "Image" then
-			go(items(own[2]))
-			local target = items(own[3])
-			local address, title = text_of(target[1]) or "", text_of(target[2]) or ""
-			if kind == "Link" then marks[#marks + 1] = { discriminator = "link", start_byte = from_byte, end_byte = length, destination = address, title = title ~= "" and title or nil }
+		local inline_style = STYLE_BY_NODE_TYPE[node_type]
+		if inline_style then
+			add_child_inlines(content_items)
+			marks[#marks + 1] = { discriminator = "style", start_byte = start_byte, end_byte = byte_length, text_style = inline_style }
+		elseif node_type == "Str" then add_text(get_text(node_content) or "")
+		elseif node_type == "Space" or node_type == "SoftBreak" then add_text(" ")
+		elseif node_type == "LineBreak" then add_text("\n")
+		elseif node_type == "SmallCaps" then add_child_inlines(content_items)
+		elseif node_type == "Quoted" then
+			local is_single = get_node(content_items[1]) == "SingleQuote"
+			add_text(is_single and "\226\128\152" or "\226\128\156")
+			add_child_inlines(get_items_or_empty(content_items[2]))
+			add_text(is_single and "\226\128\153" or "\226\128\157")
+		elseif node_type == "Code" then
+			add_text(get_text(content_items[2]) or "")
+			marks[#marks + 1] = { discriminator = "code", start_byte = start_byte, end_byte = byte_length }
+		elseif node_type == "Math" then
+			add_text(get_text(content_items[2]) or "")
+			marks[#marks + 1] = { discriminator = "formula", start_byte = start_byte, end_byte = byte_length, notation = "TeX", source = get_text(content_items[2]) or "", is_display = get_node(content_items[1]) == "DisplayMath" }
+		elseif node_type == "RawInline" then marks[#marks + 1] = { discriminator = "unknown", start_byte = start_byte, end_byte = start_byte, description = (get_text(content_items[1]) or "") .. ": " .. (get_text(content_items[2]) or "") }
+		elseif node_type == "Link" or node_type == "Image" then
+			add_child_inlines(get_items_or_empty(content_items[2]))
+			local link_target = get_items_or_empty(content_items[3])
+			local destination, title = get_text(link_target[1]) or "", get_text(link_target[2]) or ""
+			if node_type == "Link" then marks[#marks + 1] = { discriminator = "link", start_byte = start_byte, end_byte = byte_length, destination = destination, title = title ~= "" and title or nil }
 			else
-				local values = attributes_of(own[1]).values
-				marks[#marks + 1] = { discriminator = "image", start_byte = from_byte, end_byte = length, destination = address, title = title ~= "" and title or nil, html_width = values.width, html_height = values.height }
+				local value_by_name = parse_attributes(content_items[1]).value_by_name
+				marks[#marks + 1] = { discriminator = "image", start_byte = start_byte, end_byte = byte_length, destination = destination, title = title ~= "" and title or nil, html_width = value_by_name.width, html_height = value_by_name.height }
 			end
-		elseif kind == "Note" then
-			local inner = blocks_of and blocks_of(own) or {}
-			marks[#marks + 1] = { discriminator = "footnote", start_byte = from_byte, end_byte = from_byte, blocks = inner }
-		elseif kind == "Cite" then
-			go(items(own[2]))
-			local cited = {}
-			--: is(cited, List(documents.CitedSource))
-			for _, one in ipairs(items(own[1])) do
-				local its = fields(one)
-				if its then cited[#cited + 1] = { key = text_of(its.citationId) or "", prefix = text_in(items(its.citationPrefix)).text, suffix = text_in(items(its.citationSuffix)).text:match("^,?%s*(.-)%s*$") or "" } end
+		elseif node_type == "Note" then
+			local note_blocks = parse_blocks and parse_blocks(content_items) or {}
+			marks[#marks + 1] = { discriminator = "footnote", start_byte = start_byte, end_byte = start_byte, blocks = note_blocks }
+		elseif node_type == "Cite" then
+			add_child_inlines(get_items_or_empty(content_items[2]))
+			local cited_sources = {}
+			--: is(cited_sources, List(documents.CitedSource))
+			for _, citation in ipairs(get_items_or_empty(content_items[1])) do
+				local citation_fields = get_fields(citation)
+				if citation_fields then cited_sources[#cited_sources + 1] = { key = get_text(citation_fields.citationId) or "", prefix = parse_inlines(get_items_or_empty(citation_fields.citationPrefix)).text, suffix = parse_inlines(get_items_or_empty(citation_fields.citationSuffix)).text:match("^,?%s*(.-)%s*$") or "" } end
 			end
-			marks[#marks + 1] = { discriminator = "citation", start_byte = from_byte, end_byte = length, cited_sources = cited }
-		elseif kind == "Span" then
-			local about = attributes_of(own[1])
-			local class, id = about.classes[1] or "", about.values.id or ""
-			local by, at_unix_seconds = about.values.author, dates.read(about.values.date or "")
-			if class == "comment-start" then comments[id] = { discriminator = "comment", start_byte = length, end_byte = length, author_name = by, text = text_in(items(own[2])).text }
+			marks[#marks + 1] = { discriminator = "citation", start_byte = start_byte, end_byte = byte_length, cited_sources = cited_sources }
+		elseif node_type == "Span" then
+			local span_attributes = parse_attributes(content_items[1])
+			local class, id = span_attributes.classes[1] or "", span_attributes.value_by_name.id or ""
+			local author_name, changed_at_unix_seconds = span_attributes.value_by_name.author, timestamps.parse(span_attributes.value_by_name.date or "")
+			if class == "comment-start" then comment_by_id[id] = { discriminator = "comment", start_byte = byte_length, end_byte = byte_length, author_name = author_name, text = parse_inlines(get_items_or_empty(content_items[2])).text }
 			elseif class == "comment-end" then
-				local comment = comments[id]
+				local comment = comment_by_id[id]
 				if comment then
-					comment.end_byte = length
+					comment.end_byte = byte_length
 					marks[#marks + 1] = comment
 				end
 			else
-				go(items(own[2]))
-				if class == "insertion" then marks[#marks + 1] = { discriminator = "insertion", start_byte = from_byte, end_byte = length, author_name = by, suggested_at_unix_seconds = at_unix_seconds }
-				elseif class == "deletion" then marks[#marks + 1] = { discriminator = "deletion", start_byte = from_byte, end_byte = length, author_name = by, suggested_at_unix_seconds = at_unix_seconds }
-				elseif class == "mark" then marks[#marks + 1] = { discriminator = "style", start_byte = from_byte, end_byte = length, text_style = "highlighted" } end
+				add_child_inlines(get_items_or_empty(content_items[2]))
+				if class == "insertion" then marks[#marks + 1] = { discriminator = "insertion", start_byte = start_byte, end_byte = byte_length, author_name = author_name, suggested_at_unix_seconds = changed_at_unix_seconds }
+				elseif class == "deletion" then marks[#marks + 1] = { discriminator = "deletion", start_byte = start_byte, end_byte = byte_length, author_name = author_name, suggested_at_unix_seconds = changed_at_unix_seconds }
+				elseif class == "mark" then marks[#marks + 1] = { discriminator = "style", start_byte = start_byte, end_byte = byte_length, text_style = "highlighted" } end
 			end
 		end
 	end
-	add = function(values) for _, value in ipairs(values) do one_inline(value) end end
-	add(list)
-	return { text = table.concat(out), marks = marks }
+	add_inlines = function(nodes) for _, value in ipairs(nodes) do add_inline(value) end end
+	add_inlines(inline_nodes)
+	return { text = table.concat(text_parts), marks = marks }
 end
 
-local function rows_of(list, is_heading, heading_columns, out)
-	--: is(list, List(Json)); is(is_heading, Boolean); is(heading_columns, Number); is(out, List(List(documents.DocumentTableCell)))
+local function add_table_rows(row_nodes, is_header, header_column_count, table_rows)
+	--: is(row_nodes, List(Json)); is(is_header, Boolean); is(header_column_count, Number); is(table_rows, List(List(documents.DocumentTableCell)))
 	--: returns()
-	for _, row in ipairs(list) do
+	for _, row in ipairs(row_nodes) do
 		local cells = {}
 		--: is(cells, List(documents.DocumentTableCell))
-		for i, one in ipairs(items(items(row)[2])) do
-			local cell = items(one)
-			cells[i] = { blocks = blocks_of and blocks_of(items(cell[5])) or {}, is_header = is_heading or i <= heading_columns, row_span = number_of(cell[3]) or 1, column_span = number_of(cell[4]) or 1 }
+		for i, cell_node in ipairs(get_items_or_empty(get_items_or_empty(row)[2])) do
+			local cell_items = get_items_or_empty(cell_node)
+			cells[i] = { blocks = parse_blocks and parse_blocks(get_items_or_empty(cell_items[5])) or {}, is_header = is_header or i <= header_column_count, row_span = get_number(cell_items[3]) or 1, column_span = get_number(cell_items[4]) or 1 }
 		end
-		out[#out + 1] = cells
+		table_rows[#table_rows + 1] = cells
 	end
 end
 
-local function one_block(value, out)
-	--: is(value, Json); is(out, List(Block))
+local function add_block(value, block_list)
+	--: is(value, Json); is(block_list, List(Block))
 	--: returns()
-	local kind, inside = node_of(value)
-	local own = items(inside)
-	local function inner(list)
-		--: is(list, List(Json))
+	local node_type, node_content = get_node(value)
+	local content_items = get_items_or_empty(node_content)
+	local function parse_child_blocks(block_nodes)
+		--: is(block_nodes, List(Json))
 		--: returns(List(Block))
-		return blocks_of and blocks_of(list) or {}
+		return parse_blocks and parse_blocks(block_nodes) or {}
 	end
-	local function group(what, blocks)
-		--: is(what, String); is(blocks, List(Block))
+	local function add_group(group_role, blocks)
+		--: is(group_role, String); is(blocks, List(Block))
 		--: returns()
-		if #blocks > 0 then out[#out + 1] = { discriminator = "group", group_role = what, blocks = blocks } end
+		if #blocks > 0 then block_list[#block_list + 1] = { discriminator = "group", group_role = group_role, blocks = blocks } end
 	end
-	if kind == "Para" or kind == "Plain" then
-		local text = text_in(own)
-		out[#out + 1] = { discriminator = "paragraph", text = text.text, marks = text.marks }
-	elseif kind == "LineBlock" then
-		local all = {}
-		--: is(all, List(Json))
-		for i, line in ipairs(own) do
-			if i > 1 then all[#all + 1] = { discriminator = "object", fields = { t = "LineBreak" } } end
-			for _, one in ipairs(items(line)) do all[#all + 1] = one end
+	if node_type == "Para" or node_type == "Plain" then
+		local inline_content = parse_inlines(content_items)
+		block_list[#block_list + 1] = { discriminator = "paragraph", text = inline_content.text, marks = inline_content.marks }
+	elseif node_type == "LineBlock" then
+		local inline_nodes = {}
+		--: is(inline_nodes, List(Json))
+		for i, line in ipairs(content_items) do
+			if i > 1 then inline_nodes[#inline_nodes + 1] = { discriminator = "object", fields = { t = "LineBreak" } } end
+			for _, inline_node in ipairs(get_items_or_empty(line)) do inline_nodes[#inline_nodes + 1] = inline_node end
 		end
-		local text = text_in(all)
-		out[#out + 1] = { discriminator = "paragraph", text = text.text, marks = text.marks }
-	elseif kind == "Header" then
-		local text, id = text_in(items(own[3])), attributes_of(own[2]).id
-		out[#out + 1] = { discriminator = "heading", text = text.text, marks = text.marks, level = number_of(own[1]) or 1, name = id ~= "" and id or nil }
-	elseif kind == "CodeBlock" then out[#out + 1] = { discriminator = "code", text = text_of(own[2]) or "", marks = {}, language = attributes_of(own[1]).classes[1] }
-	elseif kind == "RawBlock" then out[#out + 1] = { discriminator = "unknown", description = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
-	elseif kind == "BlockQuote" then out[#out + 1] = { discriminator = "quote", blocks = inner(own) }
-	elseif kind == "BulletList" or kind == "OrderedList" then
-		local list = {}
-		--: is(list, List(documents.ListItem))
-		for i, one in ipairs(kind == "BulletList" and own or items(own[2])) do
-			local blocks, is_checked = inner(items(one)), nil
+		local inline_content = parse_inlines(inline_nodes)
+		block_list[#block_list + 1] = { discriminator = "paragraph", text = inline_content.text, marks = inline_content.marks }
+	elseif node_type == "Header" then
+		local inline_content, id = parse_inlines(get_items_or_empty(content_items[3])), parse_attributes(content_items[2]).id
+		block_list[#block_list + 1] = { discriminator = "heading", text = inline_content.text, marks = inline_content.marks, level = get_number(content_items[1]) or 1, name = id ~= "" and id or nil }
+	elseif node_type == "CodeBlock" then block_list[#block_list + 1] = { discriminator = "code", text = get_text(content_items[2]) or "", marks = {}, language = parse_attributes(content_items[1]).classes[1] }
+	elseif node_type == "RawBlock" then block_list[#block_list + 1] = { discriminator = "unknown", description = (get_text(content_items[1]) or "") .. ": " .. (get_text(content_items[2]) or "") }
+	elseif node_type == "BlockQuote" then block_list[#block_list + 1] = { discriminator = "quote", blocks = parse_child_blocks(content_items) }
+	elseif node_type == "BulletList" or node_type == "OrderedList" then
+		local list_items = {}
+		--: is(list_items, List(documents.ListItem))
+		for i, item_node in ipairs(node_type == "BulletList" and content_items or get_items_or_empty(content_items[2])) do
+			local blocks, is_checked = parse_child_blocks(get_items_or_empty(item_node)), nil
 			--: is(is_checked, Optional(Boolean))
-			local first = blocks[1]
-			local text = first and documents.text_block_from_block(first)
-			local box = text and text.text:sub(1, 4)
-			if text and (box == CHECKED .. " " or box == UNCHECKED .. " ") then
-				is_checked = box == CHECKED .. " "
-				text.text = text.text:sub(5)
-				for _, mark in ipairs(text.marks) do mark.start_byte, mark.end_byte = math.max(0, mark.start_byte - 4), math.max(0, mark.end_byte - 4) end
+			local first_block = blocks[1]
+			local first_text_block = first_block and documents.text_block_from_block(first_block)
+			local checkbox = first_text_block and first_text_block.text:sub(1, 4)
+			if first_text_block and (checkbox == CHECKED_BOX .. " " or checkbox == UNCHECKED_BOX .. " ") then
+				is_checked = checkbox == CHECKED_BOX .. " "
+				first_text_block.text = first_text_block.text:sub(5)
+				for _, mark in ipairs(first_text_block.marks) do mark.start_byte, mark.end_byte = math.max(0, mark.start_byte - 4), math.max(0, mark.end_byte - 4) end
 			end
-			list[i] = { blocks = blocks, is_checked = is_checked }
+			list_items[i] = { blocks = blocks, is_checked = is_checked }
 		end
-		out[#out + 1] = { discriminator = "list", items = list, is_ordered = kind == "OrderedList", first_item_number = kind == "OrderedList" and number_of(items(own[1])[1]) or 1 }
-	elseif kind == "DefinitionList" then
+		block_list[#block_list + 1] = { discriminator = "list", items = list_items, is_ordered = node_type == "OrderedList", first_item_number = node_type == "OrderedList" and get_number(get_items_or_empty(content_items[1])[1]) or 1 }
+	elseif node_type == "DefinitionList" then
 		local blocks = {}
 		--: is(blocks, List(Block))
-		for _, one in ipairs(own) do
-			local pair = items(one)
-			local term = text_in(items(pair[1]))
-			blocks[#blocks + 1] = { discriminator = "group", group_role = "term", blocks = { { discriminator = "paragraph", text = term.text, marks = term.marks } } }
-			for _, definition in ipairs(items(pair[2])) do blocks[#blocks + 1] = { discriminator = "group", group_role = "definition", blocks = inner(items(definition)) } end
+		for _, definition_node in ipairs(content_items) do
+			local term_and_definitions = get_items_or_empty(definition_node)
+			local term_content = parse_inlines(get_items_or_empty(term_and_definitions[1]))
+			blocks[#blocks + 1] = { discriminator = "group", group_role = "term", blocks = { { discriminator = "paragraph", text = term_content.text, marks = term_content.marks } } }
+			for _, definition in ipairs(get_items_or_empty(term_and_definitions[2])) do blocks[#blocks + 1] = { discriminator = "group", group_role = "definition", blocks = parse_child_blocks(get_items_or_empty(definition)) } end
 		end
-		group("definitions", blocks)
-	elseif kind == "HorizontalRule" then out[#out + 1] = { discriminator = "thematic break" }
-	elseif kind == "Table" then
+		add_group("definitions", blocks)
+	elseif node_type == "HorizontalRule" then block_list[#block_list + 1] = { discriminator = "thematic break" }
+	elseif node_type == "Table" then
 		local rows = {}
 		--: is(rows, List(List(documents.DocumentTableCell)))
-		rows_of(items(items(own[4])[2]), true, 0, rows)
-		for _, one in ipairs(items(own[5])) do
-			local body = items(one)
-			rows_of(items(body[3]), true, 0, rows)
-			rows_of(items(body[4]), false, number_of(body[2]) or 0, rows)
+		add_table_rows(get_items_or_empty(get_items_or_empty(content_items[4])[2]), true, 0, rows)
+		for _, body_node in ipairs(get_items_or_empty(content_items[5])) do
+			local body_items = get_items_or_empty(body_node)
+			add_table_rows(get_items_or_empty(body_items[3]), true, 0, rows)
+			add_table_rows(get_items_or_empty(body_items[4]), false, get_number(body_items[2]) or 0, rows)
 		end
-		rows_of(items(items(own[6])[2]), false, 0, rows)
-		out[#out + 1] = { discriminator = "table", rows = rows }
-		group("caption", inner(items(items(own[2])[2])))
-	elseif kind == "Figure" then
-		local blocks = inner(items(own[3]))
-		local caption = inner(items(items(own[2])[2]))
-		-- The same text is often there twice, as what is said instead of the picture, too.
+		add_table_rows(get_items_or_empty(get_items_or_empty(content_items[6])[2]), false, 0, rows)
+		block_list[#block_list + 1] = { discriminator = "table", rows = rows }
+		add_group("caption", parse_child_blocks(get_items_or_empty(get_items_or_empty(content_items[2])[2])))
+	elseif node_type == "Figure" then
+		local blocks = parse_child_blocks(get_items_or_empty(content_items[3]))
+		local caption = parse_child_blocks(get_items_or_empty(get_items_or_empty(content_items[2])[2]))
+		-- The caption is often the alt text as well.
 		if #caption > 0 and documents.plain_text_from_blocks(caption) ~= documents.plain_text_from_blocks(blocks) then blocks[#blocks + 1] = { discriminator = "group", group_role = "caption", blocks = caption } end
-		group("figure", blocks)
-	elseif kind == "Div" then group(attributes_of(own[1]).classes[1] or "part", inner(items(own[2])))
-	elseif kind ~= "Null" then out[#out + 1] = { discriminator = "unknown", description = kind } end
+		add_group("figure", blocks)
+	elseif node_type == "Div" then add_group(parse_attributes(content_items[1]).classes[1] or "part", parse_child_blocks(get_items_or_empty(content_items[2])))
+	elseif node_type ~= "Null" then block_list[#block_list + 1] = { discriminator = "unknown", description = node_type } end
 end
-blocks_of = function(list)
-	--: is(list, List(Json))
+parse_blocks = function(block_nodes)
+	--: is(block_nodes, List(Json))
 	--: returns(List(Block))
-	local out = {}
-	--: is(out, List(Block))
-	for _, one in ipairs(list) do one_block(one, out) end
-	return out
+	local block_list = {}
+	--: is(block_list, List(Block))
+	for _, block_node in ipairs(block_nodes) do add_block(block_node, block_list) end
+	return block_list
 end
 
--- The text of a value of the metadata, however it's said.
-local function said_in(value)
+local function get_metadata_text(value)
 	--: is(value, Optional(Json))
 	--: returns(String)
-	local kind, inside = node_of(value)
-	if kind == "MetaInlines" then return text_in(items(inside)).text
-	elseif kind == "MetaString" then return text_of(inside) or ""
-	elseif kind == "MetaBlocks" then return documents.plain_text_from_blocks(blocks_of and blocks_of(items(inside)) or {}) else return "" end
+	local node_type, node_content = get_node(value)
+	if node_type == "MetaInlines" then return parse_inlines(get_items_or_empty(node_content)).text
+	elseif node_type == "MetaString" then return get_text(node_content) or ""
+	elseif node_type == "MetaBlocks" then return documents.plain_text_from_blocks(parse_blocks and parse_blocks(get_items_or_empty(node_content)) or {}) else return "" end
 end
 
-function M.read(text)
+function M.parse(text)
 	--: is(text, String)
-	--: returns(Optional(Read), Optional(String))
-	local value, why = json.parse(text, M.DEEPEST)
-	local top = fields(value)
-	if not top or not top.blocks then return nil, why or "this isn't what pandoc writes" end
-	local meta, names = fields(top.meta), {}
-	--: is(names, List(String))
-	local author = meta and meta.author
-	local kind, inside = node_of(author)
-	for _, one in ipairs(kind == "MetaList" and items(inside) or { author }) do
-		local name = said_in(one)
-		if name ~= "" then names[#names + 1] = name end
+	--: returns(Optional(PandocDocument), Optional(String))
+	local value, error_message = json.parse(text, M.MAX_JSON_DEPTH)
+	local document_fields = get_fields(value)
+	if not document_fields or not document_fields.blocks then return nil, error_message or "this isn't what pandoc writes" end
+	local metadata, author_names = get_fields(document_fields.meta), {}
+	--: is(author_names, List(String))
+	local author_value = metadata and metadata.author
+	local node_type, node_content = get_node(author_value)
+	for _, author_node in ipairs(node_type == "MetaList" and get_items_or_empty(node_content) or { author_value }) do
+		local author_name = get_metadata_text(author_node)
+		if author_name ~= "" then author_names[#author_names + 1] = author_name end
 	end
-	local title = said_in(meta and meta.title)
-	return { blocks = blocks_of and blocks_of(items(top.blocks)) or {}, title = title ~= "" and title or nil, author_names = names }, nil
+	local title = get_metadata_text(metadata and metadata.title)
+	return { blocks = parse_blocks and parse_blocks(get_items_or_empty(document_fields.blocks)) or {}, title = title ~= "" and title or nil, author_names = author_names }, nil
 end
 
--- All pictures in a tree: their fields, whose address is the first item of the third.
-function M.pictures(value)
+-- Lists the fields of all image nodes. Changing them changes the tree. The address is the first item of the third item of `c`.
+function M.list_image_nodes(value)
 	--: is(value, Json)
-	--: returns(List(schema.Fields))
-	local found = {}
-	--: is(found, List(schema.Fields))
-	local function look(one)
-		--: is(one, Json)
+	--: returns(List(json_schema.Fields))
+	local image_nodes = {}
+	--: is(image_nodes, List(json_schema.Fields))
+	local function search(json_value)
+		--: is(json_value, Json)
 		--: returns()
-		local list, own = items_of(one), fields(one)
-		if list then for _, inner in ipairs(list) do look(inner) end
-		elseif own then
-			if own.t == "Image" then found[#found + 1] = own end
-			for _, inner in pairs(own) do look(inner) end
+		local array_items, object_fields = get_items(json_value), get_fields(json_value)
+		if array_items then for _, child_value in ipairs(array_items) do search(child_value) end
+		elseif object_fields then
+			if object_fields.t == "Image" then image_nodes[#image_nodes + 1] = object_fields end
+			for _, child_value in pairs(object_fields) do search(child_value) end
 		end
 	end
-	look(value)
-	return found
+	search(value)
+	return image_nodes
 end
 
--- Each node ends with a sign that JSON never has in it as such, which becomes the comma between two of them.
-local NEXT = "\1"
-local function joined(text)
+-- Ends each serialized node and becomes the comma between two nodes. JSON text never contains this byte unescaped.
+local NODE_SEPARATOR = "\1"
+local function serialize_array(text)
 	--: is(text, String)
 	--: returns(String)
 	return "[" .. (text:gsub("\1$", ""):gsub("\1%]", "]"):gsub("\1", ",")) .. "]"
 end
-local function node(kind, inside)
-	--: is(kind, String); is(inside, Optional(String))
+local function serialize_node(node_type, serialized_content)
+	--: is(node_type, String); is(serialized_content, Optional(String))
 	--: returns(String)
-	return '{"t":"' .. kind .. '"' .. (inside and ',"c":' .. inside or "") .. "}" .. NEXT
+	return '{"t":"' .. node_type .. '"' .. (serialized_content and ',"c":' .. serialized_content or "") .. "}" .. NODE_SEPARATOR
 end
-local function attributes(id, class, values)
-	--: is(id, String); is(class, Optional(String)); is(values, Optional(List(List(String))))
+local function serialize_attributes(id, class, key_value_pairs)
+	--: is(id, String); is(class, Optional(String)); is(key_value_pairs, Optional(List(List(String))))
 	--: returns(String)
-	local pairs_ = {}
-	--: is(pairs_, List(String))
-	for i, one in ipairs(values or {}) do pairs_[i] = "[" .. json.serialize_text(one[1] or "") .. "," .. json.serialize_text(one[2] or "") .. "]" end
-	return "[" .. json.serialize_text(id) .. ",[" .. (class and json.serialize_text(class) or "") .. "],[" .. table.concat(pairs_, ",") .. "]]"
+	local serialized_pairs = {}
+	--: is(serialized_pairs, List(String))
+	for i, key_value_pair in ipairs(key_value_pairs or {}) do serialized_pairs[i] = "[" .. json.serialize_text(key_value_pair[1] or "") .. "," .. json.serialize_text(key_value_pair[2] or "") .. "]" end
+	return "[" .. json.serialize_text(id) .. ",[" .. (class and json.serialize_text(class) or "") .. "],[" .. table.concat(serialized_pairs, ",") .. "]]"
 end
 
-local function inlines(text)
+local function serialize_plain_text(text)
 	--: is(text, String)
 	--: returns(String)
-	local out, at = {}, 1
-	--: is(out, List(String))
-	while at <= #text do
-		local piece = text:match("^[^ \n\t]+", at) or text:match("^[ \t]+", at) or text:sub(at, at)
-		if piece == "\n" then out[#out + 1] = node("LineBreak")
-		elseif piece == " " then out[#out + 1] = node("Space")
-		else out[#out + 1] = node("Str", json.serialize_text(piece)) end
-		at = at + #piece
+	local serialized_nodes, position = {}, 1
+	--: is(serialized_nodes, List(String))
+	while position <= #text do
+		local text_part = text:match("^[^ \n\t]+", position) or text:match("^[ \t]+", position) or text:sub(position, position)
+		if text_part == "\n" then serialized_nodes[#serialized_nodes + 1] = serialize_node("LineBreak")
+		elseif text_part == " " then serialized_nodes[#serialized_nodes + 1] = serialize_node("Space")
+		else serialized_nodes[#serialized_nodes + 1] = serialize_node("Str", json.serialize_text(text_part)) end
+		position = position + #text_part
 	end
-	return table.concat(out)
+	return table.concat(serialized_nodes)
 end
 
-function M.write(blocks, title, lose)
-	--: is(blocks, List(Block)); is(title, Optional(String)); is(lose, Lose)
+function M.serialize(blocks, title, report_data_loss)
+	--: is(blocks, List(Block)); is(title, Optional(String)); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(String)
-	local comments, written = 0, nil
-	--: is(written, Optional(Function({ List(Block) }, { String })))
-	local function inner(list)
-		--: is(list, List(Block))
+	local comment_count, serialize_blocks = 0, nil
+	--: is(serialize_blocks, Optional(Function({ List(Block) }, { String })))
+	local function serialize_child_blocks(blocks_to_write)
+		--: is(blocks_to_write, List(Block))
 		--: returns(String)
-		return written and written(list) or ""
+		return serialize_blocks and serialize_blocks(blocks_to_write) or ""
 	end
-	local function around(kind, before)
-		--: is(kind, String); is(before, Optional(String))
-		--: returns(nesting.Written)
-		return { opening = '{"t":"' .. kind .. '","c":' .. (before and "[" .. before .. "," or "") .. "[", closing = "]" .. (before and "]" or "") .. "}" .. NEXT, instead = nil }
+	local function create_node_markup(node_type, serialized_attributes)
+		--: is(node_type, String); is(serialized_attributes, Optional(String))
+		--: returns(nested_markup.MarkMarkup)
+		return { opening = '{"t":"' .. node_type .. '","c":' .. (serialized_attributes and "[" .. serialized_attributes .. "," or "") .. "[", closing = "]" .. (serialized_attributes and "]" or "") .. "}" .. NODE_SEPARATOR, replacement = nil }
 	end
-	local function who(by, at_unix_seconds, id)
-		--: is(by, Optional(String)); is(at_unix_seconds, Optional(Number)); is(id, Optional(String))
+	local function create_change_attributes(author_name, changed_at_unix_seconds, id)
+		--: is(author_name, Optional(String)); is(changed_at_unix_seconds, Optional(Number)); is(id, Optional(String))
 		--: returns(List(List(String)))
-		local values = {}
-		--: is(values, List(List(String)))
-		if id then values[1] = { "id", id } end
-		if by then values[#values + 1] = { "author", by } end
-		if at_unix_seconds then values[#values + 1] = { "date", dates.write(at_unix_seconds) } end
-		return values
+		local key_value_pairs = {}
+		--: is(key_value_pairs, List(List(String)))
+		if id then key_value_pairs[1] = { "id", id } end
+		if author_name then key_value_pairs[#key_value_pairs + 1] = { "author", author_name } end
+		if changed_at_unix_seconds then key_value_pairs[#key_value_pairs + 1] = { "date", timestamps.serialize(changed_at_unix_seconds) } end
+		return key_value_pairs
 	end
-	local function text_of_block(block)
+	local function serialize_inlines(block)
 		--: is(block, TextBlock)
 		--: returns(String)
-		local text = nesting.nested(block.text, block.marks, inlines, function(mark, under)
-			if mark.discriminator == "style" and mark.text_style == "highlighted" then return around("Span", attributes("", "mark"))
-			elseif mark.discriminator == "style" then return around(TAGS[mark.text_style] or "Emph")
-			elseif mark.discriminator == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.serialize_text(under) .. "]") }
+		local text = nested_markup.serialize_nested_marks(block.text, block.marks, serialize_plain_text, function(mark, marked_text)
+			if mark.discriminator == "style" and mark.text_style == "highlighted" then return create_node_markup("Span", serialize_attributes("", "mark"))
+			elseif mark.discriminator == "style" then return create_node_markup(NODE_TYPE_BY_STYLE[mark.text_style] or "Emph")
+			elseif mark.discriminator == "code" then return { opening = "", closing = "", replacement = serialize_node("Code", "[" .. serialize_attributes("") .. "," .. json.serialize_text(marked_text) .. "]") }
 			elseif mark.discriminator == "link" or mark.discriminator == "image" then
-				local size = {}
-				--: is(size, List(List(String)))
+				local size_attributes = {}
+				--: is(size_attributes, List(List(String)))
 				if mark.discriminator == "image" then
 					local width, height = mark.html_width, mark.html_height
-					if width then size[1] = { "width", width } end
-					if height then size[#size + 1] = { "height", height } end
+					if width then size_attributes[1] = { "width", width } end
+					if height then size_attributes[#size_attributes + 1] = { "height", height } end
 				else end
-				local own = around(mark.discriminator == "link" and "Link" or "Image", attributes("", nil, size))
-				return { opening = own.opening, closing = "],[" .. json.serialize_text(mark.destination) .. "," .. json.serialize_text(mark.title or "") .. "]]}" .. NEXT, instead = nil }
+				local node_markup = create_node_markup(mark.discriminator == "link" and "Link" or "Image", serialize_attributes("", nil, size_attributes))
+				return { opening = node_markup.opening, closing = "],[" .. json.serialize_text(mark.destination) .. "," .. json.serialize_text(mark.title or "") .. "]]}" .. NODE_SEPARATOR, replacement = nil }
 			elseif mark.discriminator == "formula" then
 				if mark.notation ~= "TeX" then
-					lose("a formula", "it isn't in TeX", under)
+					report_data_loss("a formula", "it isn't in TeX", marked_text)
 					return nil
 				end
-				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_display and "DisplayMath" or "InlineMath") .. '"},' .. json.serialize_text(mark.source) .. "]") }
-			elseif mark.discriminator == "footnote" then return { opening = node("Note", joined(inner(mark.blocks))), closing = "", instead = nil }
+				return { opening = "", closing = "", replacement = serialize_node("Math", '[{"t":"' .. (mark.is_display and "DisplayMath" or "InlineMath") .. '"},' .. json.serialize_text(mark.source) .. "]") }
+			elseif mark.discriminator == "footnote" then return { opening = serialize_node("Note", serialize_array(serialize_child_blocks(mark.blocks))), closing = "", replacement = nil }
 			elseif mark.discriminator == "citation" then
-				local cited = {}
-				--: is(cited, List(String))
-				for i, one in ipairs(mark.cited_sources) do
-					cited[i] = '{"citationId":' .. json.serialize_text(one.key) .. ',"citationPrefix":' .. joined(inlines(one.prefix)) .. ',"citationSuffix":' .. joined(inlines(one.suffix ~= "" and ", " .. one.suffix or "")) ..
+				local serialized_citations = {}
+				--: is(serialized_citations, List(String))
+				for i, cited_source in ipairs(mark.cited_sources) do
+					serialized_citations[i] = '{"citationId":' .. json.serialize_text(cited_source.key) .. ',"citationPrefix":' .. serialize_array(serialize_plain_text(cited_source.prefix)) .. ',"citationSuffix":' .. serialize_array(serialize_plain_text(cited_source.suffix ~= "" and ", " .. cited_source.suffix or "")) ..
 						',"citationMode":{"t":"NormalCitation"},"citationNoteNum":1,"citationHash":0}'
 				end
-				return around("Cite", "[" .. table.concat(cited, ",") .. "]")
-			elseif mark.discriminator == "insertion" then return around("Span", attributes("", "insertion", who(mark.author_name, mark.suggested_at_unix_seconds, nil)))
-			elseif mark.discriminator == "deletion" then return around("Span", attributes("", "deletion", who(mark.author_name, mark.suggested_at_unix_seconds, nil)))
+				return create_node_markup("Cite", "[" .. table.concat(serialized_citations, ",") .. "]")
+			elseif mark.discriminator == "insertion" then return create_node_markup("Span", serialize_attributes("", "insertion", create_change_attributes(mark.author_name, mark.suggested_at_unix_seconds, nil)))
+			elseif mark.discriminator == "deletion" then return create_node_markup("Span", serialize_attributes("", "deletion", create_change_attributes(mark.author_name, mark.suggested_at_unix_seconds, nil)))
 			elseif mark.discriminator == "comment" then
-				comments = comments + 1
-				local id = tostring(comments)
-				return { opening = node("Span", "[" .. attributes("", "comment-start", who(mark.author_name or "", nil, id)) .. "," .. joined(inlines(mark.text)) .. "]"), closing = node("Span", "[" .. attributes("", "comment-end", who(nil, nil, id)) .. ",[]]"), instead = nil }
+				comment_count = comment_count + 1
+				local id = tostring(comment_count)
+				return { opening = serialize_node("Span", "[" .. serialize_attributes("", "comment-start", create_change_attributes(mark.author_name or "", nil, id)) .. "," .. serialize_array(serialize_plain_text(mark.text)) .. "]"), closing = serialize_node("Span", "[" .. serialize_attributes("", "comment-end", create_change_attributes(nil, nil, id)) .. ",[]]"), replacement = nil }
 			elseif mark.discriminator == "tag" then
-				lose("that " .. mark.name .. " is a tag", "pandoc has none")
+				report_data_loss("that " .. mark.name .. " is a tag", "pandoc has none")
 				return nil
 			elseif mark.discriminator == "embed" then
-				lose("the embedded content of " .. mark.destination, "it can't be found without the original location")
+				report_data_loss("the embedded content of " .. mark.destination, "it can't be found without the original location")
 				return nil
 			elseif mark.discriminator == "placeholder" then
-				lose("that a placeholder was written", "pandoc has nothing for that", mark.placeholder)
+				report_data_loss("that a placeholder was written", "pandoc has nothing for that", mark.placeholder)
 				return nil
 			else
-				lose("something", "it wasn't understood when it was read", mark.description)
+				report_data_loss("something", "it wasn't understood when it was read", mark.description)
 				return nil
 			end
 		end)
 		return text
 	end
-	-- A single paragraph in a cell or an item is written without space around it.
-	local function tight(list)
-		--: is(list, List(Block))
+	-- A "Plain" node has no space around it, unlike "Para".
+	local function serialize_tight_blocks(blocks_to_write)
+		--: is(blocks_to_write, List(Block))
 		--: returns(String)
-		local first = list[1]
-		if first and first.discriminator == "paragraph" then
-			local rest = {}
-			--: is(rest, List(Block))
-			for i = 2, #list do rest[#rest + 1] = list[i] end
-			return joined(node("Plain", joined(text_of_block(first))) .. inner(rest))
+		local first_block = blocks_to_write[1]
+		if first_block and first_block.discriminator == "paragraph" then
+			local other_blocks = {}
+			--: is(other_blocks, List(Block))
+			for i = 2, #blocks_to_write do other_blocks[#other_blocks + 1] = blocks_to_write[i] end
+			return serialize_array(serialize_node("Plain", serialize_array(serialize_inlines(first_block))) .. serialize_child_blocks(other_blocks))
 		end
-		return joined(inner(list))
+		return serialize_array(serialize_child_blocks(blocks_to_write))
 	end
-	written = function(list)
-		--: is(list, List(Block))
+	serialize_blocks = function(blocks_to_write)
+		--: is(blocks_to_write, List(Block))
 		--: returns(String)
-		local out = {}
-		--: is(out, List(String))
-		for _, block in ipairs(list) do
-			if block.discriminator == "paragraph" then out[#out + 1] = node("Para", joined(text_of_block(block)))
-			elseif block.discriminator == "heading" then out[#out + 1] = node("Header", "[" .. block.level .. "," .. attributes(block.name or "") .. "," .. joined(text_of_block(block)) .. "]")
+		local serialized_blocks = {}
+		--: is(serialized_blocks, List(String))
+		for _, block in ipairs(blocks_to_write) do
+			if block.discriminator == "paragraph" then serialized_blocks[#serialized_blocks + 1] = serialize_node("Para", serialize_array(serialize_inlines(block)))
+			elseif block.discriminator == "heading" then serialized_blocks[#serialized_blocks + 1] = serialize_node("Header", "[" .. block.level .. "," .. serialize_attributes(block.name or "") .. "," .. serialize_array(serialize_inlines(block)) .. "]")
 			elseif block.discriminator == "code" then
-				for _, mark in ipairs(block.marks) do lose(documents.get_type_label(mark.discriminator) .. " in code", "pandoc has nothing for this") end
-				out[#out + 1] = node("CodeBlock", "[" .. attributes("", block.language) .. "," .. json.serialize_text(block.text:gsub("\n$", "")) .. "]")
-			elseif block.discriminator == "quote" then out[#out + 1] = node("BlockQuote", joined(inner(block.blocks)))
-			elseif block.discriminator == "thematic break" then out[#out + 1] = node("HorizontalRule")
-			elseif block.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
+				for _, mark in ipairs(block.marks) do report_data_loss(documents.get_type_label(mark.discriminator) .. " in code", "pandoc has nothing for this") end
+				serialized_blocks[#serialized_blocks + 1] = serialize_node("CodeBlock", "[" .. serialize_attributes("", block.language) .. "," .. json.serialize_text(block.text:gsub("\n$", "")) .. "]")
+			elseif block.discriminator == "quote" then serialized_blocks[#serialized_blocks + 1] = serialize_node("BlockQuote", serialize_array(serialize_child_blocks(block.blocks)))
+			elseif block.discriminator == "thematic break" then serialized_blocks[#serialized_blocks + 1] = serialize_node("HorizontalRule")
+			elseif block.discriminator == "unknown" then report_data_loss("something", "it wasn't understood when it was read", block.description)
 			elseif block.discriminator == "list" then
-				local all = {}
-				--: is(all, List(String))
+				local serialized_items = {}
+				--: is(serialized_items, List(String))
 				for i, item in ipairs(block.items) do
-					local own = item.blocks
+					local item_blocks = item.blocks
 					if item.is_checked ~= nil then
-						local first, box = own[1], (item.is_checked and CHECKED or UNCHECKED) .. " "
-						local text = first and documents.text_block_from_block(first)
-						local copy = { { discriminator = "paragraph", text = box .. (text and text.text or ""), marks = {} } }
-						--: is(copy, List(Block))
-						for k = text and 2 or 1, #own do copy[#copy + 1] = own[k] end
-						if text and #text.marks > 0 then
-							-- Before the text with its marks, as those count from its beginning.
-							all[i] = joined(node("Plain", joined(inlines(box) .. text_of_block(text))) .. inner({ unpack(own, 2) }))
-						else all[i] = tight(copy) end
-					else all[i] = tight(own) end
+						local first_block, checkbox = item_blocks[1], (item.is_checked and CHECKED_BOX or UNCHECKED_BOX) .. " "
+						local first_text_block = first_block and documents.text_block_from_block(first_block)
+						local blocks_with_checkbox = { { discriminator = "paragraph", text = checkbox .. (first_text_block and first_text_block.text or ""), marks = {} } }
+						--: is(blocks_with_checkbox, List(Block))
+						for block_index = first_text_block and 2 or 1, #item_blocks do blocks_with_checkbox[#blocks_with_checkbox + 1] = item_blocks[block_index] end
+						if first_text_block and #first_text_block.marks > 0 then
+							-- The checkbox is a separate node because the marks count from the start of the text.
+							serialized_items[i] = serialize_array(serialize_node("Plain", serialize_array(serialize_plain_text(checkbox) .. serialize_inlines(first_text_block))) .. serialize_child_blocks({ unpack(item_blocks, 2) }))
+						else serialized_items[i] = serialize_tight_blocks(blocks_with_checkbox) end
+					else serialized_items[i] = serialize_tight_blocks(item_blocks) end
 				end
-				if block.is_ordered then out[#out + 1] = node("OrderedList", "[[" .. block.first_item_number .. ',{"t":"Decimal"},{"t":"Period"}],[' .. table.concat(all, ",") .. "]]")
-				else out[#out + 1] = node("BulletList", "[" .. table.concat(all, ",") .. "]") end
+				if block.is_ordered then serialized_blocks[#serialized_blocks + 1] = serialize_node("OrderedList", "[[" .. block.first_item_number .. ',{"t":"Decimal"},{"t":"Period"}],[' .. table.concat(serialized_items, ",") .. "]]")
+				else serialized_blocks[#serialized_blocks + 1] = serialize_node("BulletList", "[" .. table.concat(serialized_items, ",") .. "]") end
 			elseif block.discriminator == "table" then
-				local columns, headings, bodies = 0, {}, {}
-				--: is(headings, List(String)); is(bodies, List(String))
+				local column_count, header_rows, body_rows = 0, {}, {}
+				--: is(header_rows, List(String)); is(body_rows, List(String))
 				for _, row in ipairs(block.rows) do
-					local cells, width, is_heading = {}, 0, #row > 0 and #bodies == 0
-					--: is(cells, List(String))
+					local serialized_cells, row_width, is_header_row = {}, 0, #row > 0 and #body_rows == 0
+					--: is(serialized_cells, List(String))
 					for i, cell in ipairs(row) do
-						is_heading, width = is_heading and cell.is_header, width + cell.column_span
-						cells[i] = "[" .. attributes("") .. ',{"t":"AlignDefault"},' .. cell.row_span .. "," .. cell.column_span .. "," .. tight(cell.blocks) .. "]"
+						is_header_row, row_width = is_header_row and cell.is_header, row_width + cell.column_span
+						serialized_cells[i] = "[" .. serialize_attributes("") .. ',{"t":"AlignDefault"},' .. cell.row_span .. "," .. cell.column_span .. "," .. serialize_tight_blocks(cell.blocks) .. "]"
 					end
-					columns = math.max(columns, width)
-					local text = "[" .. attributes("") .. ",[" .. table.concat(cells, ",") .. "]]"
-					if is_heading then headings[#headings + 1] = text else bodies[#bodies + 1] = text end
+					column_count = math.max(column_count, row_width)
+					local serialized_row = "[" .. serialize_attributes("") .. ",[" .. table.concat(serialized_cells, ",") .. "]]"
+					if is_header_row then header_rows[#header_rows + 1] = serialized_row else body_rows[#body_rows + 1] = serialized_row end
 				end
-				local widths = {}
-				--: is(widths, List(String))
-				for i = 1, columns do widths[i] = '[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]' end
-				out[#out + 1] = node("Table", "[" .. attributes("") .. ",[null,[]],[" .. table.concat(widths, ",") .. "],[" .. attributes("") .. ",[" .. table.concat(headings, ",") .. "]],[[" .. attributes("") .. ",0,[],[" .. table.concat(bodies, ",") .. "]]],[" .. attributes("") .. ",[]]]")
-			elseif block.discriminator == "group" then out[#out + 1] = node("Div", "[" .. attributes("", block.group_role) .. "," .. joined(inner(block.blocks)) .. "]")
+				local column_specifications = {}
+				--: is(column_specifications, List(String))
+				for i = 1, column_count do column_specifications[i] = '[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]' end
+				serialized_blocks[#serialized_blocks + 1] = serialize_node("Table", "[" .. serialize_attributes("") .. ",[null,[]],[" .. table.concat(column_specifications, ",") .. "],[" .. serialize_attributes("") .. ",[" .. table.concat(header_rows, ",") .. "]],[[" .. serialize_attributes("") .. ",0,[],[" .. table.concat(body_rows, ",") .. "]]],[" .. serialize_attributes("") .. ",[]]]")
+			elseif block.discriminator == "group" then serialized_blocks[#serialized_blocks + 1] = serialize_node("Div", "[" .. serialize_attributes("", block.group_role) .. "," .. serialize_array(serialize_child_blocks(block.blocks)) .. "]")
 			else continue end
 		end
-		return table.concat(out)
+		return table.concat(serialized_blocks)
 	end
-	local meta = title and '{"title":{"t":"MetaString","c":' .. json.serialize_text(title) .. "}}" or "{}"
-	local text = joined(inner(blocks))
-	return '{"pandoc-api-version":[1,23,1],"meta":' .. meta .. ',"blocks":' .. text .. "}"
+	local metadata = title and '{"title":{"t":"MetaString","c":' .. json.serialize_text(title) .. "}}" or "{}"
+	local serialized_content = serialize_array(serialize_child_blocks(blocks))
+	return '{"pandoc-api-version":[1,23,1],"meta":' .. metadata .. ',"blocks":' .. serialized_content .. "}"
 end
 
 return M
