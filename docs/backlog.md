@@ -405,6 +405,13 @@ might as well think carefully about it".
   esp. based on declared aliases/synonyms of the words in the name". The assistant's: synonyms are declared once for each word, not for each function; docs/vocabulary.md is
   a start, but not each word that a term replaces is a synonym; matches through a synonym come below those with the word itself; checking names could use the same list.
   Needs the declared types that the cleanup adds.
+- **Choosing a color.** The user: "why no picker alongside the preset list (and isn't it more standard to have a grid than a list)", and on the
+  assistant's proposal: "up to u". So: one small window that opens from the button, for color, fill and the background behind transparent pictures. On top the presets
+  as a grid with their names on hover, then the colors used last; below them a field for lightness and strength, sliders for hue and transparency, and the code to type
+  or copy. An eyedropper takes the place of "Pick from screen", and "Other…" goes: in a window it only asks for a code. What is selected changes while dragging. The user
+  tries it before it's final. To fix along with it, both in the tools for drawing over a picture: after a color or fill is chosen with the keyboard, the first stroke
+  draws nothing; and clicking elsewhere throws away text typed with the text tool, which only Enter keeps.
+- **A website,** "which we do want". Nothing about it has been discussed yet.
 
 ## LuaJIT
 

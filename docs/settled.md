@@ -19,6 +19,8 @@ when: git has the earlier versions. What is wanted or decided but not built is i
   they understood, they *can't*". Dragging is one way to: "how do you make a new button": "drag and drop".
 - "why can't every verb be surfaced if the entire codebase is *there*". A verb belongs with "*whatever the user thinks about when they think
   about it*".
+- "one goal of this repo is virality/100% spread everywhere". Our own code is under the ISC license (`LICENSE`), which lets anybody use, change and sell it.
+  What we ship from others keeps its own license (`licenses/`).
 - There is one program: "nothing was supposed to be its own program". No kind of thing gets its own window class, launcher, storage or settings.
   A document viewer or a terminal is a component that can go anywhere. Mail, music or a calendar are kinds of things in it, not apps.
 - The checker, the tools and the tests are in it as well: "the app *is* everything, any scripts outside of it is a clear violation". Only what starts
