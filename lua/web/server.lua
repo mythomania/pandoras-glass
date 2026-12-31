@@ -880,12 +880,12 @@ function M.new(options)
 end
 
 -- Starts to serve a site. If only some of the addresses fail, serves the others, and error_messages of the result has the errors. Returns
--- nil and an error message if none works. Raises an error if site_name or a base URL is invalid.
+-- nil and an error message if none works, or if site_name or a base URL is invalid.
 function WebServer:host_site(site)
 	--: is(site, SiteOptions)
 	--: returns(Optional(HostedSite), Optional(String))
 	local options = self.options
-	if not site.site_name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. site.site_name, 0) end
+	if not site.site_name:find("^[a-z][a-z0-9-]*$") then return nil, "Not a valid site name: " .. site.site_name end
 	local on_connection = function() end
 	--: is(on_connection, Function({ Connection }, {}))
 	local listeners, error_messages, port, is_reachable_from_network = {}, {}, site.port, false
@@ -905,7 +905,12 @@ function WebServer:host_site(site)
 	--: is(base_urls, List(BaseUrl))
 	--: is(http_connections, List(HttpConnection))
 	for index, base_url_text in ipairs(site.get_base_urls(port)) do
-		base_urls[index] = parse_base_url(base_url_text) or error("not an address: " .. base_url_text, 0)
+		local base_url = parse_base_url(base_url_text)
+		if not base_url then
+			for _, listener in ipairs(listeners) do listener:close() end
+			return nil, "Not a valid address: " .. base_url_text
+		end
+		base_urls[index] = base_url
 	end
 	local devices_of_site = device_registry.new({ random_bytes = options.random_bytes, now_ms = options.now_ms, now_unix_seconds = options.now_unix_seconds, initial_devices = site.saved_devices, on_devices_changed = site.save_devices })
 	local compressed_bodies = {}
