@@ -111,9 +111,9 @@ function M.new(grid, around)
 	end })
 	local function starts_over()
 		typed = nil
-		if contains:text() == "" then return end
+		if contains:get_text() == "" then return end
 		contains.edited_text:start_over("")
-		contains:touched()
+		contains:record_change()
 	end
 	-- The condition that the values ticked in a column are in: one value, or any of several.
 	local function ticked(id)
@@ -171,7 +171,7 @@ function M.new(grid, around)
 			return one and grids.get_column_label(one) .. (is_down and " ↓" or " ↑") or nil
 		end, is_always_visible = function() return false end, clear_value = by and unsorted or nil, list_groups = function()
 			grid.changes:read("")
-			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", discriminator = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
+			return { choices_of(grid, wanted:get_text(), by, "type a name"), { label = "", discriminator = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
 		end, select_choice = function(id)
 			local index = tonumber((id:match("^column (%d+)$")))
 			if index then return grid:sort(index, is_down and "down" or "up") end

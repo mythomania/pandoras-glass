@@ -40,12 +40,12 @@ local function here(field, files)
 	--: returns(LeftPlace)
 	local on, help = field.edited_text, field.help
 	local from, to = on.caret, on.caret
-	if help then from, to = help:word_at(on.caret) end
+	if help then from, to = help:get_word_range_at(on.caret) end
 	return { of_path = files and files.path or "", left_place = { from_byte = from, to_byte = to, text = on:get_text_range(from, to) } }
 end
 
 local function go(field, files, spot)
-	--: is(field, fields.Field); is(files, Optional(way.Files)); is(spot, field_help.TextSpot)
+	--: is(field, fields.Field); is(files, Optional(way.Files)); is(spot, field_help.TextLocation)
 	--: returns()
 	local path, place, left = spot.spot_path, spot.spot_place, here(field, files)
 	local function arrived(there)
@@ -57,7 +57,7 @@ local function go(field, files, spot)
 	end
 	if not path then
 		arrived(field)
-		field:show_place({ from_byte = place.from_byte, to_byte = place.to_byte, text = field.edited_text:get_text_range(place.from_byte, place.to_byte) })
+		field:select_quoted_text({ from_byte = place.from_byte, to_byte = place.to_byte, text = field.edited_text:get_text_range(place.from_byte, place.to_byte) })
 	elseif files then
 		local seen = place.source_excerpt
 		local text = seen and seen.name_text or ""
@@ -66,7 +66,7 @@ local function go(field, files, spot)
 end
 
 function M.visit(field, around, spots, title)
-	--: is(field, fields.Field); is(around, way.ViewerContext); is(spots, List(field_help.TextSpot)); is(title, String)
+	--: is(field, fields.Field); is(around, way.ViewerContext); is(spots, List(field_help.TextLocation)); is(title, String)
 	--: returns()
 	local first, choose, files = spots[1], around.choose_among, around.files
 	if not first then return end
@@ -99,7 +99,7 @@ function M.revisit(field, files, is_forth)
 		end
 		if not files or to.of_path == files.path then
 			arrived(field)
-			field:show_place(to.left_place)
+			field:select_quoted_text(to.left_place)
 		else files.open(to.of_path, to.left_place, arrived) end
 	end
 end

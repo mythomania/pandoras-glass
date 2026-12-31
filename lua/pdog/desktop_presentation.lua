@@ -303,11 +303,11 @@ local function open_window(o, options, over, is_added)
 		if not now or not on or not done then return nothing() end
 		-- At an item it covers the name that it has now.
 		local style, colors = person.get_text_style(15), now.at and options.get_theme().opaque or colors_now()
-		local ed = typing.wear(on, style)
+		local ed = typing.prepare_editor(on, style)
 		local field = { discriminator = "text", key = "field", text = on.edited_text:text(), style = style, color = colors.text_color, text_halo = colors.text_halo, editor = ed, editor_revision = on:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.selected_text_outline_color, caret_color = colors.text_color,
-			control = typing.edit({ name = now.label, field = on, on_editing_ended = function(how)
+			control = typing.create_text_field_control({ accessible_name = now.label, text_field = on, on_editing_ended = function(how)
 				if how == "left" then return end
-				local text = on:text()
+				local text = on:get_text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
 		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
@@ -349,7 +349,7 @@ local function open_window(o, options, over, is_added)
 		local field = now and now.chooser and now.chooser.text_field
 		if field then
 			field:select(0, field.edited_text:length())
-			field:ask()
+			field:request_focus()
 		end
 		noted:record_change("open")
 	end
@@ -865,7 +865,7 @@ local function open_window(o, options, over, is_added)
 			if as and drops then drops.take(e.data_offer, index) else e.data_offer.finish_reading() end
 			return true
 		end
-		local helps = help_popups.new({ person = person, colors = function() return options.get_theme().panel end, scale = function() return win.scale end, open = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
+		local helps = help_popups.new({ user_preferences = person, get_colors = function() return options.get_theme().panel end, get_pixels_per_unit = function() return win.scale end, open_popup = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
 		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
@@ -1057,7 +1057,7 @@ local function open_window(o, options, over, is_added)
 				if near.is_closed then marks:close() end
 				return true
 			end
-			if helps:event(e) then return true end
+			if helps:handle_event(e) then return true end
 			local open_panel = panel
 			if open_panel and open_panel:handle_event(e) then
 				if open_panel.is_closed then open_chooser(nil) end
@@ -1104,7 +1104,7 @@ local function open_window(o, options, over, is_added)
 			if tip then tip:add_backdrop_areas(out) end
 			if hover then hover:add_backdrop_areas(out) end
 			if panel then panel:add_backdrop_areas(out) end
-			helps:backs(out)
+			helps:add_backdrop_areas(out)
 			local near = marks.attached_popup
 			if near then near:add_backdrop_areas(out) end
 			return out
@@ -1113,7 +1113,7 @@ local function open_window(o, options, over, is_added)
 			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and (not hover or hover:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, get_ms_until_next_event = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:get_ms_until_next_event() or math.huge, marks:get_ms_until_shown() or math.huge, shown_now:get_ms_until_next_event() or math.huge, marks.attached_popup and marks.attached_popup:get_ms_until_next_event() or math.huge, panel and panel:get_ms_until_next_event() or math.huge, tip and tip:get_ms_until_next_event() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:get_ms_until_next_event() or math.huge, marks:get_ms_until_shown() or math.huge, shown_now:get_ms_until_next_event() or math.huge, marks.attached_popup and marks.attached_popup:get_ms_until_next_event() or math.huge, panel and panel:get_ms_until_next_event() or math.huge, tip and tip:get_ms_until_next_event() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:get_ms_until_next_event() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least

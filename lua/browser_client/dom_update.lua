@@ -56,7 +56,7 @@ function M.new(browser, native)
 		elseif from.discriminator ~= "thing" then return end
 		local thing = from.page_element
 		if thing.discriminator == "field" then
-			local text, now = thing.text_field:text(), input and input.value
+			local text, now = thing.text_field:get_text(), input and input.value
 			local area = browser.HTMLTextAreaElement.of(node)
 			if area then now = area.value end
 			if now and now ~= text then

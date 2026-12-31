@@ -303,7 +303,7 @@ local function select(shown, anchor, caret)
 	--: is(caret, Number)
 	--: returns(Boolean)
 	shown.on:select(byte_of(shown, anchor), byte_of(shown, caret), nil)
-	shown.field:touched()
+	shown.field:record_change()
 	return true
 end
 
@@ -591,7 +591,7 @@ local TEXT = {
 local function edited(shown)
 	--: is(shown, Shown)
 	--: returns(Answered)
-	shown.field:touched()
+	shown.field:record_change()
 	return flag(true)
 end
 

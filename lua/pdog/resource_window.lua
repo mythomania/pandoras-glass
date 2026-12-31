@@ -689,11 +689,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local proposes = param.get_initial_text
 		local begins = proposes and proposes(asking.arguments) or person and person.begins_with == "name" and old_name or ""
 		beside_kept:discard_state("typed")
-		local field = beside_kept:get_text_field("typed", { text = begins, now_ms = program.now_ms, password = param.value_type == "password" or nil })
+		local field = beside_kept:get_text_field("typed", { text = begins, now_ms = program.now_ms, is_password = param.value_type == "password" or nil })
 		-- What comes after the last dot says what it is, and is rarely what somebody wants to change. "photos.tar.gz" is a "photos.tar" that was packed once more.
 		local stem = begins:match("^(.+)%.tar%.[^.]+$") or begins:match("^(.+)%.[^.]+$") or begins
 		field:select(0, texts.size(stem))
-		if not is_offering then field:ask() end
+		if not is_offering then field:request_focus() end
 		local label = param.label or person and (person.asks or person.label) or ""
 		local own_things, now_open, at = view and view.things, opened, nil --: is(at, Optional(presentations.Box))
 		if own_things and now_open and person and person.begins_with and first_one ~= mine.address then
@@ -717,12 +717,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {}))); is(is_secret, Optional(Boolean))
 		--: returns()
 		beside_kept:discard_state("typed")
-		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms, password = is_secret or nil, on_text_changed = typing and function(read)
+		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms, is_password = is_secret or nil, on_text_changed = typing and function(read)
 			--: is(read, Function({}, { String }))
 			typing(read())
 		end or nil })
 		field:select(0, texts.size(text))
-		field:ask()
+		field:request_focus()
 		local new = { at = at, is_wide = false, label = label, field = field, got = function(value) if type(value) == "string" then got(value) elseif typing then typing(nil) end end } --: is(new, Typed)
 		typed = new
 		noted:record_change("typed")
@@ -745,7 +745,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		beside_kept:discard_state("typed")
 		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms })
 		field:select(0, texts.size(text))
-		field:ask()
+		field:request_focus()
 		local new = { at = nil, is_wide = true, label = label, field = field, got = function() end } --: is(new, Typed)
 		typed = new
 		noted:record_change("typed")
@@ -994,7 +994,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		-- Only where the program draws the text itself.
 		local own_text = now_view.text and now_view.text() or nil
 		if own_text then
-			local editor, is_code = look.get_theme("text", key).editor, own_text.code ~= nil
+			local editor, is_code = look.get_theme("text", key).editor, own_text.code_options ~= nil
 			local function in_code(value)
 				--: is(value, Optional(Boolean))
 				--: returns(Boolean)
@@ -1347,7 +1347,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if not now_open then return end
 			-- As the keys do: what is selected in the text comes before the file.
 			local field = is_self and own and own.text()
-			local text = field and field:lift(verb == "take")
+			local text = field and field:copy_selection(verb == "take")
 			if text then return now_open.copy(selections.create_text_source(text)) end
 			local offered = offered_of(what, verb)
 			if verb == "take" then
@@ -1946,16 +1946,16 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if not now or not now.is_offered then return false end
 			now.is_offered = false
 			local field = now.field
-			local whole = field:text()
+			local whole = field:get_text()
 			local stem = whole:match("^(.+)%.[^.]+$") or whole
 			if text then
-				field:replace_with(text .. (whole:match("^.+(%.[^.]+)$") or ""))
+				field:update_text(text .. (whole:match("^.+(%.[^.]+)$") or ""))
 				field:select(texts.size(text), texts.size(text))
 			-- As in a field in which this is selected.
 			elseif press == "left" or press == "home" then field:select(0, 0)
 			elseif press == "right" then field:select(texts.size(stem), texts.size(stem))
 			elseif press == "end" then field:select(texts.size(whole), texts.size(whole)) end
-			field:ask()
+			field:request_focus()
 			noted:record_change("typed")
 			return true
 		end }
@@ -2013,7 +2013,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		out["say how to edit"] = { run = function()
 			local tools, get = tools_here(), view and view.text
 			local field = get and get()
-			if not field or field:can_change() then return false end
+			if not field or field:is_editable() then return false end
 			local key = key_of("edit")
 			say(not tools and "This file is read-only" or key and "View only. Press " .. key .. " to edit." or "View only. Choose “" .. label_of("edit") .. "” to edit.")
 			return true
@@ -2172,7 +2172,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local new = beside_kept:get_text_field("place", { text = placing.name, now_ms = program.now_ms })
 				-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
 				new:select(0, texts.size(placing.name:match("^(.+)%.[^.]+$") or placing.name))
-				new:ask()
+				new:request_focus()
 				field, place_field, place_of = new, new, placing
 			end
 			out[#out + 1] = { id = "typed", label = placing.label, lines = {}, is_kept = true, is_wide = false, field = field, on_editing_finished = function(text)
@@ -2341,7 +2341,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			options, nester = nest_in({ options = options, person = person_here, window = function() return opened end, close = close, open = function(one, windows, hear)
 				open_inside(one, windows, function(other, why)
 					local field = other and other.text()
-					hear(other ~= nil, why, field and function() field:ask() end or nil)
+					hear(other ~= nil, why, field and function() field:request_focus() end or nil)
 				end)
 			end })
 		end

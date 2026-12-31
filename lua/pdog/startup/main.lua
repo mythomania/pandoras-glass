@@ -380,7 +380,7 @@ return function(outside, start)
 	for _, name in ipairs({ "folder", "picture", "film", "model", "data", "text", "unknown" }) do add_known(known_types, name) end
 	do
 		local seen = {}
-		for _, list in ipairs({ shipped.bindings, require("ui.text_commands").bindings }) do for _, one in ipairs(list) do
+		for _, list in ipairs({ shipped.bindings, require("ui.text_commands").key_bindings }) do for _, one in ipairs(list) do
 			if not seen[one.id] then add_known(known_commands, one.id) end
 			seen[one.id] = true
 		end end
@@ -582,8 +582,8 @@ return function(outside, start)
 	-- What a text can do by keys. The text runs these itself (ui.text_field_renderer); here they get their labels, and show their keys.
 	local keys, commands = {}, require("ui.text_commands")
 	for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
-	for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
-	for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
+	for _, one in ipairs(commands.key_bindings) do keys[#keys + 1] = one end
+	for _, one in ipairs(commands.commands) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 	local copies = copying.new({ mark = "application/x-pdog-copy-" .. sys.random_bytes(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end), others = clipboard.others, switch = clipboard.switch, history = history, reach = reach, path_of = on_disk.path_from_address, shown = sys.files.native_path_from_path, read_file = sys.files.read_file, file_with = given.address_with, open_list = function(list) return app().open_list(list) end, open = function(at, name) app().open(at, name) end, confirm = function(asked) app().confirm(asked) end, settings = open_settings,
 		say = function(text) app().say(text) end, front = function() return app().front() end, place_of = function(path) return sys.get_storage_properties(path, state) end, clear_clipboard = function() windows:clear_clipboard() end, small = function(at) return app().small(at) end,

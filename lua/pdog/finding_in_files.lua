@@ -27,7 +27,7 @@ local way = require("pdog.viewer")
 -- What an entry replaces, as its replacement changes with what is typed.
 --: Matched = { match = pattern.Match, content = String }
 -- code: nil if it's no code.
---: Language = { name = String, outer = Optional(String), code = Optional(fields.Code) }
+--: Language = { name = String, outer = Optional(String), code = Optional(fields.CodeOptions) }
 
 -- WAITS_MS: after typing, until it's searched. SHOWS_MS: how often more matches are shown. SAID: how much of what was replaced is repeated
 local WAITS_MS, SHOWS_MS, SAID = 200, 100, 30
@@ -67,7 +67,7 @@ return function(o)
 		-- review: what is shown, perhaps of the search before. names: how its texts are called. matched: by entry. searched: what found them.
 		-- in_list: the texts of review.
 		local review, names, matched, spoken, in_list, searched = nil, {}, {}, {}, {}, nil
-		--: is(in_list, List(edit_set.EditedText)); is(review, Optional(edit_reviews.Review)); is(names, Map(String, String)); is(matched, List(Matched)); is(spoken, Map(Number, Language)); is(searched, Optional(matching.Matching))
+		--: is(in_list, List(edit_set.EditedText)); is(review, Optional(edit_reviews.EditReview)); is(names, Map(String, String)); is(matched, List(Matched)); is(spoken, Map(Number, Language)); is(searched, Optional(matching.Matching))
 		local wrong, skipped, is_searching, has_more, is_applying = nil, nil, false, false, false --: is(wrong, Optional(String)); is(skipped, Optional(file_search.Skipped))
 
 		-- checking: the index looks for newer changes. last: what was searched for last.
@@ -79,7 +79,7 @@ return function(o)
 			--: is(id, String)
 			--: returns(String)
 			local field = typed[id]
-			return field and field:text() or ""
+			return field and field:get_text() or ""
 		end
 		local function replaces()
 			--: returns(Boolean)
@@ -107,7 +107,7 @@ return function(o)
 			if known or not text then return known end
 			local language, outer = languages.find_by_file(o.coloring.languages, text.address:match("[^/]*$") or "", text.content)
 			local new = { name = language and language.name or "", outer = outer and outer.name, code = nil } --: is(new, Language)
-			if language and not PROSE[language.name] then new.code = { line = language.line, block_comment_markers = language.block_comment_markers, indent = nil } end
+			if language and not PROSE[language.name] then new.code = { line_comment_marker = language.line, block_comment_markers = language.block_comment_markers, default_indentation = nil } end
 			spoken[index] = new
 			return new
 		end
@@ -118,15 +118,15 @@ return function(o)
 			local part = entry.edit_parts[1]
 			if not part then return end
 			part.replacement = with.replaced(own.content, own.match, by)
-			entry.label = by == "" and edit_reviews.line(own.content, own.match.start_byte, own.match.end_byte, own.content:sub(own.match.start_byte + 1, own.match.end_byte)) or nil
+			entry.label = by == "" and edit_reviews.format_changed_line(own.content, own.match.start_byte, own.match.end_byte, own.content:sub(own.match.start_byte + 1, own.match.end_byte)) or nil
 		end
 		local function open_match(index)
 			--: is(index, Number)
 			--: returns()
 			local own, one = review, matched[index]
-			local entry = own and own.set.entries[index]
+			local entry = own and own.edit_set.entries[index]
 			local part = entry and entry.edit_parts[1]
-			local text = own and part and own.set.texts[part.text]
+			local text = own and part and own.edit_set.texts[part.text]
 			if not one or not text then return end
 			of_folder.open(text.address, { from_byte = one.match.start_byte, to_byte = one.match.end_byte, text = one.content:sub(one.match.start_byte + 1, one.match.end_byte) })
 		end
@@ -139,7 +139,7 @@ return function(o)
 				end_review()
 				searched = with
 			end
-			local first = review and #review.set.texts or 0
+			local first = review and #review.edit_set.texts or 0
 			for i, one in ipairs(found) do
 				names[one.path] = one.name
 				new_texts[i] = { address = one.path, content = one.content }
@@ -155,11 +155,11 @@ return function(o)
 			if now then now:add_entries(new_texts, entries)
 			elseif #entries > 0 then
 				in_list = new_texts
-				review = edit_reviews.new({ set = { title = "Matches", texts = new_texts, entries = entries, validate_content = nil }, proposes = replaces(), open = open_match, now_ms = around.now_ms, ui_state = around.kept, name = function(address) return names[address] or address end, colors = function(index, read)
+				review = edit_reviews.new({ edit_set = { title = "Matches", texts = new_texts, entries = entries, validate_content = nil }, is_proposal = replaces(), open_entry = open_match, now_ms = around.now_ms, ui_state = around.kept, get_text_name = function(address) return names[address] or address end, create_highlighting_session = function(index, read)
 					local language = language_of(index)
 					if not language or language.name == "" then return nil end
 					return o.coloring.colorer.open(language.name, read, language.outer)
-				end, code = function(index)
+				end, get_code_options = function(index)
 					local language = language_of(index)
 					return language and language.code
 				end })
@@ -218,11 +218,11 @@ return function(o)
 		local function show_replacements()
 			local own, with, by = review, searched, typed_in("replace")
 			if not own or not with then return end
-			for i, entry in ipairs(own.set.entries) do
+			for i, entry in ipairs(own.edit_set.entries) do
 				local one = matched[i]
 				if one then put_replacement(entry, one, with, by) end
 			end
-			own:propose(replaces())
+			own:set_proposal(replaces())
 			own:refresh()
 		end
 		local function set_deletes(so)
@@ -259,7 +259,7 @@ return function(o)
 			local own = review
 			if not own or is_applying or is_searching or not replaces() then return end
 			local chosen, count, in_texts, texts_count = {}, 0, {}, 0 --: is(chosen, edit_set.SelectedEntryIndices); is(in_texts, Set(Number))
-			for i, entry in ipairs(own.set.entries) do
+			for i, entry in ipairs(own.edit_set.entries) do
 				local part, one = entry.edit_parts[1], matched[i]
 				-- What is replaced by itself isn't a change.
 				if part and one and own:get_selected_entries()[i] and part.replacement ~= one.content:sub(one.match.start_byte + 1, one.match.end_byte) then
@@ -271,7 +271,7 @@ return function(o)
 			local find, by = short(typed_in("find")), short(typed_in("replace"))
 			is_applying = true
 			noted:record_change("page")
-			texts.apply(own.set, chosen, function(back, why)
+			texts.apply(own.edit_set, chosen, function(back, why)
 				is_applying = false
 				noted:record_change("page")
 				if not back then return around.show_message("Can't replace: " .. (why or "")) end
@@ -300,7 +300,7 @@ return function(o)
 			if wrong then return wrong end
 			local own, out = review, {} --: is(out, List(String))
 			if typed_in("find") == "" then return "" end
-			if own then out[1] = own:status() elseif is_searching then out[1] = "Searching…" else out[1] = "No matches" end
+			if own then out[1] = own:get_status_text() elseif is_searching then out[1] = "Searching…" else out[1] = "No matches" end
 			if own and is_searching then out[#out + 1] = "searching…" end
 			if has_more then out[#out + 1] = "only the first " .. file_search.MOST .. " matches are shown" end
 			local now = skipped
@@ -374,13 +374,13 @@ return function(o)
 			local trouble = own and own:find_error_message()
 			if trouble then top[#top + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.status, text = trouble, live_region_politeness = "alert" } end
 			if not own then return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "text", key = "nothing", text = "" } } end
-			return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = own:main(), sidebar = own:create_side_panel(sheet.row) }
+			return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = own:create_preview_element(), sidebar = own:create_side_panel(sheet.row) }
 		end
 
 		local first = typed.find
 		if first then
-			first:select(0, #first:text())
-			first:ask()
+			first:select(0, #first:get_text())
+			first:request_focus()
 		end
 		if typed_in("find") ~= "" then search() end
 		local own = { set_text = function(text)
@@ -388,7 +388,7 @@ return function(o)
 			if not field then return end
 			field.edited_text:set_text(text)
 			field.edited_text:select_all()
-			field:touched()
+			field:record_change()
 		end, page = page, out = function()
 			local out = {} --: is(out, Map(String, Json))
 			for _, id in ipairs(TYPED) do out[id] = typed_in(id) end
@@ -406,11 +406,11 @@ return function(o)
 				end }
 			end
 			if can_apply() then add("apply_changes", apply) elseif is_ready() then add("delete_matches", function() set_deletes(true) end) end
-			local active = review and review:active()
+			local active = review and review:get_active_entry_index()
 			if active then add("open_match", function() open_match(active) end) end
 			add("close_search", close)
 			return out
-		end, ask = function() if first then first:ask() end end, again = search_soon, close = function()
+		end, ask = function() if first then first:request_focus() end end, again = search_soon, close = function()
 			if not is_on then return end
 			is_on = false
 			stop()

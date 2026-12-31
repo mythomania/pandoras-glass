@@ -799,8 +799,8 @@ local function create_editor_element(self)
 	if typed ~= self.edited_cell then
 		self.edited_cell, self.edit_field = typed, nil
 		if typed then
-			local field = text_fields.new({ text = typed.text, multiline = true, now_ms = grid.grid_options.event_loop.now_ms }, nil)
-			field:ask()
+			local field = text_fields.new({ text = typed.text, is_multiline = true, now_ms = grid.grid_options.event_loop.now_ms }, nil)
+			field:request_focus()
 			self.edit_field = field
 		end
 	end
@@ -823,10 +823,10 @@ local function create_editor_element(self)
 	end
 	local box = self.editor_box
 	if not box then return nil end
-	local ed = text_field_renderer.wear(field, m.text_style)
+	local ed = text_field_renderer.prepare_editor(field, m.text_style)
 	box.preferred_width = ceil(ed.layout.width) + 2 * m.horizontal_padding_px + 2
-	local is, on = text_field_renderer.edit({ name = column and column.column.name or "", field = field, on_editing_ended = function(how)
-		if how == "escape" then grid:cancel_cell_edit() elseif grid.edited_cell == typed then grid:finish_cell_edit(field:text(), "away") end
+	local is, on = text_field_renderer.create_text_field_control({ accessible_name = column and column.column.name or "", text_field = field, on_editing_ended = function(how)
+		if how == "escape" then grid:cancel_cell_edit() elseif grid.edited_cell == typed then grid:finish_cell_edit(field:get_text(), "away") end
 	end }), field.edited_text
 	local key = is.on_key
 	is.should_capture_key = function(e) return e.key_name == "tab" and not e.is_ctrl_pressed end
@@ -834,18 +834,18 @@ local function create_editor_element(self)
 		if e.key_name == "enter" and not e.is_super_pressed then
 			if e.is_alt_pressed or e.is_ctrl_pressed then
 				on:type_text("\n")
-				field:touched()
-			elseif not e.is_repeat then grid:finish_cell_edit(field:text(), e.is_shift_pressed and "up" or "down") end
+				field:record_change()
+			elseif not e.is_repeat then grid:finish_cell_edit(field:get_text(), e.is_shift_pressed and "up" or "down") end
 			return true
 		elseif e.key_name == "tab" and not e.is_ctrl_pressed then
-			grid:finish_cell_edit(field:text(), e.is_shift_pressed and "left" or "right")
+			grid:finish_cell_edit(field:get_text(), e.is_shift_pressed and "left" or "right")
 			return true
 		end
 		if key and key(e) then return true end
 		-- While a cell is edited, undo and redo apply to its text.
 		return e.is_ctrl_pressed and (e.key_name == "z" or e.key_name == "y")
 	end
-	local text = { discriminator = "text", key = "field", text = on:text(), style = m.text_style, color = colors.text_color, editor = ed, editor_revision = field:get_edit_revision(), highlight_revision = field:colored(), selection_color = apply_opacity(colors.accent_color, 0.35), caret_color = colors.text_color, control = is }
+	local text = { discriminator = "text", key = "field", text = on:text(), style = m.text_style, color = colors.text_color, editor = ed, editor_revision = field:get_edit_revision(), highlight_revision = field:get_highlight_revision(), selection_color = apply_opacity(colors.accent_color, 0.35), caret_color = colors.text_color, control = is }
 	--: is(text, elements.Element)
 	local children = { { discriminator = "group", key = "cell", layout_manager = self.editor_padding_layout, clip_border = { border_width_px = 0, corner_radius_px = 0 }, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_editor_background, draw_arguments = { colors.opaque_background_color, colors.accent_color } }, text } } }
 	--: is(children, List(elements.Element))
@@ -1149,7 +1149,7 @@ end
 function GridView:finish_cell_edit()
 	--: returns(Boolean)
 	local grid, field = self.grid, self.edit_field
-	if grid.edited_cell and grid.edited_cell == self.edited_cell and field then grid:finish_cell_edit(field:text(), "stay") end
+	if grid.edited_cell and grid.edited_cell == self.edited_cell and field then grid:finish_cell_edit(field:get_text(), "stay") end
 	return grid.edited_cell == nil
 end
 

@@ -126,11 +126,11 @@ function M.new(opener)
 				say("fetching", "Downloading…")
 				button("stop", "Cancel", opener.stop)
 			elseif needs_password then
-				local field = around.kept:get_text_field("pdf password", { password = true, now_ms = around.now_ms })
+				local field = around.kept:get_text_field("pdf password", { is_password = true, now_ms = around.now_ms })
 				local function try()
-					local password = field:text()
+					local password = field:get_text()
 					-- If it's wrong, the next one replaces it.
-					field:select(0, field:size())
+					field:select(0, field:get_byte_count())
 					begin_here(password)
 				end
 				say("password", is_wrong and "The password is incorrect." or "This file is protected with a password.")

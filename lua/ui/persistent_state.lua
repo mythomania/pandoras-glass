@@ -130,14 +130,14 @@ end
 function UiState:get_text_field(name, options, linked_field)
 	--: is(linked_field, Optional(text_fields.Field))
 	--: is(name, String)
-	--: is(options, text_fields.Options)
+	--: is(options, text_fields.TextFieldOptions)
 	--: returns(text_fields.Field)
 	local store = self.store
 	name = self.name_prefix .. name
 	local field = store.text_fields[name]
 	if not field then
 		field = text_fields.new(options, not linked_field and store.unused_saved_state.text_fields[name] or nil, linked_field)
-		if not options.password then
+		if not options.is_password then
 			local new_field = field
 			new_field.edited_text.on_edit_history_changed = function(edit_event, edit)
 				local on_field_edited = store.on_field_edited
@@ -146,7 +146,7 @@ function UiState:get_text_field(name, options, linked_field)
 		end
 		store.text_fields[name], store.unused_saved_state.text_fields[name] = field, nil
 	else
-		field:adopt(options)
+		field:update_options(options)
 	end
 	return field
 end
@@ -266,7 +266,7 @@ function UiState:create_saved_state()
 	--: returns(SavedUiState)
 	local store, saved_state = self.store, self:create_saved_state_without_text_fields()
 	for name, value in pairs(store.unused_saved_state.text_fields) do saved_state.text_fields[name] = value end
-	for name, field in pairs(store.text_fields) do saved_state.text_fields[name] = field:out() end
+	for name, field in pairs(store.text_fields) do saved_state.text_fields[name] = field:create_saved_state() end
 	return saved_state
 end
 

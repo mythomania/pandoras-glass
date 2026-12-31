@@ -662,7 +662,7 @@ function M.new(o)
 					local shown = field and field()
 					if not is_there then return around.show_message("This file can't be shown as text.") end
 					switch(true)
-					if shown then shown:ask() end
+					if shown then shown:request_focus() end
 					noted:record_change("as")
 					around.on_state_changed()
 				end)
@@ -670,7 +670,7 @@ function M.new(o)
 			local own = text
 			local field = own and own.text
 			local shown = field and field()
-			read(shown and shown:text() or nil, function(why)
+			read(shown and shown:get_text() or nil, function(why)
 				if why then return around.show_message("Can't show this text as a board: " .. why .. ".") end
 				switch(false)
 				plane:request_focus()

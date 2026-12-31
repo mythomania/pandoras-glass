@@ -40,7 +40,7 @@ local function app(world, programs)
 	end
 	local help = code_help(sys, settings, languages.shipped(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder)
 	function own.open(path, content)
-		local field = fields.new({ text = content or assert(support.files.read_file(path)), multiline = true, can_change = false, now_ms = world.tools.now_ms }, nil)
+		local field = fields.new({ text = content or assert(support.files.read_file(path)), is_multiline = true, is_editable = false, now_ms = world.tools.now_ms }, nil)
 		local around = { is_derived = false, is_draft = false, get_address = function() return path end, resource = { name = path:match("[^/]*$") }, show_message = function(text) own.said[#own.said + 1] = text end,
 			get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end, choose_among = function(title, items) own.list = { title = title, items = items } end,
 			files = { path = path, open = function(where, place) own.opened[#own.opened + 1] = { path = where, place = place } end } }
@@ -56,13 +56,13 @@ local function pause(world, ms)
 	world.run(function() return is_over end)
 end
 local function put_caret(field, before, word)
-	local content = field:text()
+	local content = field:get_text()
 	local at = select(2, assert(content:find(before .. word, 1, true))) - #word
 	field.edited_text:select(at + 1, at + 1)
 end
 local function messages(field)
 	local all = {}
-	for i, one in ipairs(field.help:marks(0, #field:text())) do all[i] = one.problem.message end
+	for i, one in ipairs(field.help:marks(0, #field:get_text())) do all[i] = one.problem.message end
 	return all
 end
 -- How many programs of this test run in bwrap.
@@ -96,12 +96,12 @@ tests.the_type_checker_of_this_repository = with_world(function(world, eq)
 	wait(world, function() return #own.opened > 0 or #own.said > 0 end, "definition")
 	eq(own.opened[1] and own.opened[1].path, ROOT .. "/lua/ui/text_field.lua", table.concat(own.said, "; "))
 	-- A mistake that is typed.
-	field:let_change(true)
-	field.edited_text:select(#field:text(), #field:text())
+	field:set_editable(true)
+	field.edited_text:select(#field:get_text(), #field:get_text())
 	field.edited_text:type_text("\nlocal n = 1 .. nil .. {}\n")
 	wait(world, function() return #messages(field) > 0 end, "a problem")
 	-- With the last text, it ends.
-	field:help_with(nil)
+	field:set_help(nil)
 	wait(world, function() return count_running(world, ROOT) == before end, "it ends")
 end)
 
@@ -116,7 +116,7 @@ for how, said in pairs(BAD) do
 		local helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "Bad", program = program, call = words.create_call(program.name, {}, { words.create_raw_argument(ROOT .. LUAJIT[2]), words.create_raw_argument(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.create_raw_argument(how),
 			{ words = {}, required_path_capabilities = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
 		local heard = {}
-		local field = fields.new({ text = "one two\n", multiline = true, now_ms = world.tools.now_ms }, nil)
+		local field = fields.new({ text = "one two\n", is_multiline = true, now_ms = world.tools.now_ms }, nil)
 		local help = text_help({ resource = { name = "a.txt" }, show_message = function(text) if text ~= "" and text ~= "Searching…" then heard[#heard + 1] = text end end, get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, world.tools, field, "text")
 		help:add_helper(helper, "a.txt", own.path, true)
 		field.edited_text:select(0, 0)
@@ -127,7 +127,7 @@ for how, said in pairs(BAD) do
 			local now = world.tools.now_ms()
 			longest, last = math.max(longest, now - last), now
 		end
-		eq(field:text(), ("x"):rep(30) .. "one two\n", "what was typed")
+		eq(field:get_text(), ("x"):rep(30) .. "one two\n", "what was typed")
 		eq(longest < 250, true, "typing waited " .. longest .. " ms")
 		for _, command in ipairs({ "go_to_definition", "list_uses", "go_to_definition", "explain", "complete", "go_to_definition", "list_uses", "go_to_definition" }) do
 			local count = #heard
@@ -137,8 +137,8 @@ for how, said in pairs(BAD) do
 				eq(heard[#heard]:sub(1, #said) == said or heard[#heard] == "Bad keeps ending unexpectedly", true, command .. " said: " .. heard[#heard])
 			else pause(world, 100) end
 		end
-		eq(field:text(), ("x"):rep(30) .. "one two\n", "still")
-		field:help_with(nil)
+		eq(field:get_text(), ("x"):rep(30) .. "one two\n", "still")
+		field:set_help(nil)
 		wait(world, function() return count_running(world, own.path) == 0 end, "it ends")
 	end)
 end
@@ -164,8 +164,8 @@ for variable, case in pairs(OTHERS) do
 		put_caret(field, case.before, case.word)
 		local function heard() return table.concat(own.said, "; ") end
 		field.help:go_to_definition()
-		wait(world, function() return #own.opened > 0 or own.list or field:selection() ~= field.edited_text.caret or #own.said > 0 and own.said[#own.said] ~= "Searching…" end, "definition")
-		local there = own.opened[1] and own.opened[1].path:match("[^/]*$") or field:selection() ~= select(2, field:selection()) and case.open
+		wait(world, function() return #own.opened > 0 or own.list or field:get_selection() ~= field.edited_text.caret or #own.said > 0 and own.said[#own.said] ~= "Searching…" end, "definition")
+		local there = own.opened[1] and own.opened[1].path:match("[^/]*$") or field:get_selection() ~= select(2, field:get_selection()) and case.open
 		eq(there == case.definition or there == case.declaration, true, "definition: " .. tostring(there) .. " " .. heard())
 		-- One that reads the other files in the background knows more a little later.
 		local count = 0
@@ -173,13 +173,13 @@ for variable, case in pairs(OTHERS) do
 			put_caret(field, case.before, case.word)
 			own.said, own.opened, own.list = {}, {}, nil
 			field.help:list_uses()
-			wait(world, function() return own.list or #own.opened > 0 or #own.said > 0 and own.said[#own.said] ~= "Searching…" or select(2, field:selection()) ~= field:selection() end, "uses")
+			wait(world, function() return own.list or #own.opened > 0 or #own.said > 0 and own.said[#own.said] ~= "Searching…" or select(2, field:get_selection()) ~= field:get_selection() end, "uses")
 			count = own.list and #own.list.items or 1
 			if count == case.uses then break end
 			pause(world, 200)
 		end
 		eq(count, case.uses, "uses: " .. heard())
-		field:let_change(true)
+		field:set_editable(true)
 		local function has(part) for _, one in ipairs(messages(field)) do if one:find(part, 1, true) then return true end end return false end
 		wait(world, function() return has(case.problem) end, "the problem: " .. table.concat(messages(field), "; "))
 		if case.later then
@@ -188,13 +188,13 @@ for variable, case in pairs(OTHERS) do
 			folder.write(case.later[1], case.files[case.later[1]])
 		end
 		if case.typed then
-			field.edited_text:select(#field:text(), #field:text())
+			field.edited_text:select(#field:get_text(), #field:get_text())
 			field.edited_text:type_text(case.typed)
 			pause(world, 1500)
-			field.help:complete()
+			field.help:show_completions()
 			wait(world, function() return field.help.popup or #own.said > 0 and own.said[#own.said]:find("^No") end, "completion")
 			local all = {}
-			for i, one in ipairs(field.help.popup and field.help.popup.items or {}) do all[i] = one.label end
+			for i, one in ipairs(field.help.popup and field.help.popup.popup_items or {}) do all[i] = one.label end
 			eq(table.concat(all, "|"):find(case.complete, 1, true) ~= nil, true, "completion: " .. table.concat(all, "|") .. heard())
 		end
 		-- Switched off, it ends, and its problems go.

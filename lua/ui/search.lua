@@ -59,13 +59,13 @@ local function get_search_field(self)
 			searched.set_search_text(text())
 		end
 	end }
-	--: is(options, text_fields.Options)
+	--: is(options, text_fields.TextFieldOptions)
 	return self.ui_state:get_text_field("\0search", options)
 end
 
 local function get_replacement_field(self)
 	--: is(self, Search)
-	local options = { now_ms = return_zero } --: is(options, text_fields.Options)
+	local options = { now_ms = return_zero } --: is(options, text_fields.TextFieldOptions)
 	return self.ui_state:get_text_field("\0replace", options)
 end
 
@@ -74,7 +74,7 @@ local function get_line_field(self)
 	local options = { now_ms = return_zero, on_text_changed = function(text)
 		local editing = self.searchable_content and self.searchable_content.editable_content
 		if editing and self.mode == "line" and text() ~= "" then editing.go_to_line(text()) end
-	end } --: is(options, text_fields.Options)
+	end } --: is(options, text_fields.TextFieldOptions)
 	return self.ui_state:get_text_field("\0line", options)
 end
 
@@ -94,20 +94,20 @@ function Search:open(name, searched, mode)
 		self.restore_caret = editing.create_caret_restorer()
 		local line = get_line_field(self)
 		line.edited_text:set_text("")
-		line:touched()
-		line:ask()
+		line:record_change()
+		line:request_focus()
 		return
 	end
 	local is_new = before ~= searched or was == "line"
 	if editing and is_new then editing.start_at_caret() end
 	-- Where somebody has selected something that isn't a match that the bar went to, that is what to look for.
 	local selected = editing and (is_new or searched.get_state().current_match_index == nil) and editing.get_selected_text() or nil
-	if selected and selected ~= field:text() then
+	if selected and selected ~= field:get_text() then
 		field.edited_text:set_text(selected)
-		field:touched()
-	elseif is_new then searched.set_search_text(field:text()) end
+		field:record_change()
+	elseif is_new then searched.set_search_text(field:get_text()) end
 	field.edited_text:select_all()
-	field:ask()
+	field:request_focus()
 end
 
 function Search:close()
@@ -159,7 +159,7 @@ function Search:create_search_bar(own)
 	if not searched then return nil end
 	local field = get_search_field(self)
 	field:get_edit_revision()
-	local text, none, editing = field:text(), false, searched.editable_content
+	local text, none, editing = field:get_text(), false, searched.editable_content
 	if editing and self.mode == "line" then return create_line_bar(self, editing, own) end
 	local state = searched.get_state()
 	none = state.match_count == 0
@@ -178,16 +178,16 @@ function Search:create_search_bar(own)
 	if self.mode == "replace" and editing.can_replace() then
 		local by = get_replacement_field(self)
 		local function replace_all()
-			local count = editing.replace_all(by:text())
+			local count = editing.replace_all(by:get_text())
 			self.replacement_message = count == 1 and "Replaced 1 match" or ("Replaced %d matches"):format(count)
 			self.changes:record_change("")
 		end
 		rows[2] = { discriminator = "group", key = "replace", style_rule = own.search_bar or DEFAULT_STYLE_SHEET.search, children = {
 			{ discriminator = "field", key = "by", style_rule = own.search_field, accessible_name = "Replace with", text_field = by, on_editing_ended = function(how)
 				--: is(how, String)
-				if how == "enter" then editing.replace_current_match(by:text()) elseif how == "escape" then self:close() end
+				if how == "enter" then editing.replace_current_match(by:get_text()) elseif how == "escape" then self:close() end
 			end },
-			{ discriminator = "button", key = "one", style_rule = own.search_button, text = "Replace", is_disabled = none, press = function() editing.replace_current_match(by:text()) end },
+			{ discriminator = "button", key = "one", style_rule = own.search_button, text = "Replace", is_disabled = none, press = function() editing.replace_current_match(by:get_text()) end },
 			{ discriminator = "button", key = "all", style_rule = own.search_button, text = "Replace all", is_disabled = none or not state.is_complete, shortcuts = { "ctrl+alt+enter" }, press = replace_all },
 		} }
 	end

@@ -372,7 +372,7 @@ function M.new(o)
 		local own = searched or fields.new({ text = "", now_ms = around.now_ms }, nil)
 		searched = own
 		own.edited_text:select_all()
-		own:ask()
+		own:request_focus()
 		o.wrote()
 	end, end_search = end_search, copy_value = function()
 		local text, said = copied()
@@ -398,8 +398,8 @@ function M.new(o)
 		if now then
 			all[#all + 1] = { discriminator = "field", key = "search", accessible_name = "Find", text_field = now, is_search_field = true, on_editing_ended = function(how)
 				if how == "enter" then
-					find(now:text())
-					now:ask()
+					find(now:get_text())
+					now:request_focus()
 					o.wrote()
 				elseif how == "escape" then end_search() end
 			end }

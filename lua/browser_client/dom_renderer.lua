@@ -522,7 +522,7 @@ function M.new(browser, native, o)
 	root.listen.keydown(function(e)
 		local node = browser.Element.of(e.target)
 		local field = node and node.localName == "input" and field_of(node) or nil
-		if node and field and keys.is_typing(keys.key_from_event(e), false, field:can_change()) then port.uncover(node) end
+		if node and field and keys.is_typing(keys.key_from_event(e), false, field:is_editable()) then port.uncover(node) end
 	end, {})
 	-- Sets what a slider stands for.
 	local function slide(node, is_dragged)
@@ -638,7 +638,7 @@ function M.new(browser, native, o)
 	root.listen.dblclick(function(e)
 		local node, area = browser.Element.of(e.target), browser.HTMLTextAreaElement.of(e.target)
 		local field = field_of(node)
-		local opens = field and not field:can_change() and field.try_begin_editing
+		local opens = field and not field:is_editable() and field.try_begin_editing
 		if not area or not opens or not opens() then return end
 		area.setSelectionRange(area.selectionStart, area.selectionStart, "none")
 		settle()
@@ -663,11 +663,11 @@ function M.new(browser, native, o)
 		local name = key.key_name or ""
 		if thing.discriminator == "field" then
 			local tell, field = thing.on_editing_ended, thing.text_field
-			if tell and (name == "escape" or name == "enter" and not field:has_lines() and not key.is_repeat) then
+			if tell and (name == "escape" or name == "enter" and not field:is_multiline() and not key.is_repeat) then
 				tell(name)
 				return true, true
 			end
-			return false, keys.is_typing(key, field:has_lines(), field:can_change())
+			return false, keys.is_typing(key, field:is_multiline(), field:is_editable())
 		elseif thing.discriminator == "table" then
 			local list, by = thing.list_box, steps_of(node.id, thing, name)
 			local is = list and list:get_grid_control()

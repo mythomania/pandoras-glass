@@ -857,7 +857,7 @@ local function others(sheet, kept)
 	cell.name, last.name = "first", "second"
 	local spread = looks.merge_rules(sheet.beside, nil)
 	spread.name, spread.should_show_all_options = "beside", true
-	local long = kept:get_text_field("long", { text = "Some words\nand more", now_ms = function() return 0 end, multiline = true })
+	local long = kept:get_text_field("long", { text = "Some words\nand more", now_ms = function() return 0 end, is_multiline = true })
 	local function items()
 		--: returns(List(things.MenuItem))
 		return { { key = "new", text = "New", press = nothing }, { key = "off", text = "Not now", is_disabled = true, press = nothing },
@@ -1537,7 +1537,7 @@ function any_other(made, path, around, deep)
 		if deep < 3 then like_a_field(rule) end
 		targets(path .. "/all/all/field")
 		return { discriminator = "field", key = key, style_rule = rule, state_names = states, accessible_name = key,
-			text_field = made.kept:get_text_field(key, { text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
+			text_field = made.kept:get_text_field(key, { text = "abc\ndef", now_ms = function() return 0 end, is_multiline = true }) }
 	elseif kind == "unfold" then
 		local inner = { key, "unfold" }
 		--: is(inner, List(String))
@@ -1864,7 +1864,7 @@ local function side_cases()
 				end
 				all.sidebar = { discriminator = "group", key = "beside", style_rule = sheet.beside, children = children }
 				if main == "plane" then all.main_element = { discriminator = "plane", key = "map", accessible_name = "Map", content_width = 400, content_height = 640, picture_name = "cat", plane_view = kept:get_plane_view("map") }
-				else all.main_element = { discriminator = "field", key = "writing", accessible_name = "Writing", text_field = kept:get_text_field("writing", { text = ("Many more words. "):rep(4), multiline = true, now_ms = function() return 0 end }) } end
+				else all.main_element = { discriminator = "field", key = "writing", accessible_name = "Writing", text_field = kept:get_text_field("writing", { text = ("Many more words. "):rep(4), is_multiline = true, now_ms = function() return 0 end }) } end
 				return all
 			end }
 		end

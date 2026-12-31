@@ -324,7 +324,7 @@ return function(browser, parts)
 		had_unsaved[own] = true
 		if not typed then return end
 		local now = {} --: is(now, Map(String, String))
-		for name, field in pairs(typed) do now[name] = field:text() end
+		for name, field in pairs(typed) do now[name] = field:get_text() end
 		if not_saved.keep(at, out, now) or is_told then return end
 		is_told = true
 		own.show_message("This browser can't keep unsaved changes. Save them before you close the page.")
@@ -694,7 +694,7 @@ return function(browser, parts)
 			wake(save, now_ms() + KEEP_MS)
 		end, texts = function(at)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.SavedFieldState))
-			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} } end
+			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.create_content_from_text(content), anchor = 0, caret = 0, affinity = "down", undo_stack = {}, redo_stack = {} } end
 			return out
 		end, adopt = function() end, open_look = function() end, open_licenses = nil, history = nil --[[ a page's windows are not in the record of steps ]], open_history = nil, open_as = function(one, as) if open_at then open_at(one.address, as, nil, 0) end end, buttons = { max_button_count = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.identity_layout,
 		undoable_actions = work, find_thumbnail = smalls.find_thumbnail, refresh_thumbnails = smalls.refresh_thumbnails, usage = usage, slots = slots.create_slot_assigner({ is_manual_placement_only = function(id)
@@ -706,7 +706,7 @@ return function(browser, parts)
 		end, slot_count = 8, usage_tracker = usage, slots_by_context = {}, on_slots_changed = function() end }), windows = shown.own,
 		person_of = parts.person_of, now_ms = now_ms, log = log, save = save, open = function(one) go(one.address) end, open_command_palette = function(from) find(from, nil, nil, nil) end, go_to_symbol = function(from)
 			local field = from.text()
-			local list = field and symbols.create_symbol_list(field, function(place) field:show_place(place) end)
+			local list = field and symbols.create_symbol_list(field, function(place) field:select_quoted_text(place) end)
 			return list and function() find(from, nil, list, nil) end
 		end, pick_folder = function(from, got) find(from, got, nil, nil) end, choose = function(from, list) find(from, nil, list, nil) end, folders = function()
 			local many = 0

@@ -242,7 +242,7 @@ function M.new(browser, bridge, shared)
 			if main.discriminator == "field" then
 				local field = main.text_field
 				local difference = nil --: is(difference, Optional(parts.Difference))
-				if field:has_lines() then difference = bridge.difference(field) end
+				if field:is_multiline() then difference = bridge.difference(field) end
 				if difference then
 					side = bars.changes(difference, function(line)
 						local node = root.querySelector("main > textarea, section > textarea")
@@ -250,7 +250,7 @@ function M.new(browser, bridge, shared)
 					end, rule)
 				end
 				-- What can never be changed is a text, and no field.
-				if not field:can_change() and not field.try_begin_editing then main = bridge.read_only(main) end
+				if not field:is_editable() and not field.try_begin_editing then main = bridge.read_only(main) end
 			else end
 			local out = { title = own.title, style_sheet = sheet, header_elements = top, main_element = main, sidebar = side, dialogs = dialogs, list_menu_items = own.list_menu_items } --: is_whole(out, things.Page)
 			return out

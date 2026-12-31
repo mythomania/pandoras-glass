@@ -291,7 +291,7 @@ function M.new(picture_of)
 			elseif one.id == "typed" and field then
 				bar[#bar + 1] = { discriminator = "field", key = "typed", style_rule = rule("bar_field"), accessible_name = one.label, text_field = field, on_editing_ended = function(how)
 					local text = nil --: is(text, Optional(String))
-					if how == "enter" then text = field:text() end
+					if how == "enter" then text = field:get_text() end
 					if done then done(text) end
 				end }
 			elseif one.id == "tabs" and one.tabs then

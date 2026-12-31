@@ -4,59 +4,59 @@
 --   own.field: the one to show and edit; own.base: the other one
 --   own:swap(). It's also the field's command "swap_sides" (ui.text_commands)
 --   own:close(): ends the comparison; the fields stay open
-local colorers = require("writing.syntax_highlighter")
+local syntax_highlighter = require("writing.syntax_highlighter")
 local difference = require("text.difference")
-local fields = require("ui.text_field")
+local text_fields = require("ui.text_field")
 
 local M = {}
 
-local Compared = {}
-Compared.__index = Compared
+local FieldComparison = {}
+FieldComparison.__index = FieldComparison
 
---: Colors = Function({ fields.Field }, { Optional(colorers.HighlightingSession) })
+--: CreateHighlightingSessionFunction = Function({ text_fields.Field }, { Optional(syntax_highlighter.HighlightingSession) })
 
 -- Compares self.field with self.base, in their current roles.
-local function begin(self)
-	--: is(self, Compared)
+local function start_comparison(self)
+	--: is(self, FieldComparison)
 	--: returns()
-	local field, base = self.field, self.base
-	field:compare(base.edited_text.content, self.how, self.colors(base))
+	local field, base = self.edited_field, self.base_field
+	field:compare_with(base.edited_text.content, self.difference_options, self.create_highlighting_session(base))
 	local comparison = field.comparison
 	if not comparison then return end
-	comparison.swap = function() self:swap() end
+	comparison.swap = function() self:swap_sides() end
 	-- The base can change without being visible, for example when its file changes.
-	self.unfollow = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
+	self.stop_following_base = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
 end
 
-function M.new(field, other_field, how, colors, callback)
-	--: is(field, fields.Field); is(other_field, fields.Field); is(how, difference.DifferenceOptions); is(colors, Colors)
-	--: is(callback, Function({}, {}))
-	--: returns(Compared)
-	local self = setmetatable({ field = field, base = other_field, how = how, colors = colors, told = callback, unfollow = function() end }, Compared)
-	begin(self)
+function M.new(edited_field, base_field, difference_options, create_highlighting_session, on_sides_swapped)
+	--: is(edited_field, text_fields.Field); is(base_field, text_fields.Field); is(difference_options, difference.DifferenceOptions); is(create_highlighting_session, CreateHighlightingSessionFunction)
+	--: is(on_sides_swapped, Function({}, {}))
+	--: returns(FieldComparison)
+	local self = setmetatable({ edited_field = edited_field, base_field = base_field, difference_options = difference_options, create_highlighting_session = create_highlighting_session, on_sides_swapped = on_sides_swapped, stop_following_base = function() end }, FieldComparison)
+	start_comparison(self)
 	return self
 end
 
-function Compared:swap()
-	local field, base = self.field, self.base
+function FieldComparison:swap_sides()
+	local field, base = self.edited_field, self.base_field
 	local comparison = field.comparison
 	if comparison then
-		self.how = comparison.difference_options
+		self.difference_options = comparison.difference_options
 		local at = comparison:in_base(field.edited_text.caret)
 		base.edited_text:select(at, at)
 	end
 	self:close()
-	self.field, self.base = base, field
-	begin(self)
-	self.field:ask()
-	self.told()
+	self.edited_field, self.base_field = base, field
+	start_comparison(self)
+	self.edited_field:request_focus()
+	self.on_sides_swapped()
 end
 
-function Compared:close()
-	self.unfollow()
-	self.field:compare(nil, nil, nil)
+function FieldComparison:close()
+	self.stop_following_base()
+	self.edited_field:compare_with(nil, nil, nil)
 end
 
-M.Compared = Compared
+M.Compared = FieldComparison
 
 return M

@@ -561,7 +561,7 @@ function M.new(o)
 		local own_keys, own_pointer = settings.key_bindings.value, settings.pointer_bindings.value
 		local new = bindings.create_binding_index(key_setting.with_own(o.shipped.bindings, key_setting.named(own_keys, own_pointer), function(id) return o.shipped.people[key_setting.action_of(id)] ~= nil end), own_keys, own_pointer)
 		bound.bindings_by_input, bound.first_key_by_command_id, bound.applies_in_text_by_command_id, bound.active_while_pressed_command_ids, bound.pointer_inputs_by_key = new.bindings_by_input, new.first_key_by_command_id, new.applies_in_text_by_command_id, new.active_while_pressed_command_ids, new.pointer_inputs_by_key
-		typing.bind(own_keys)
+		typing.set_key_bindings(own_keys)
 		return {}
 	end)
 	local windows = o.present(bound)
@@ -2149,7 +2149,7 @@ function M.new(o)
 		--: is(from, Own)
 		--: returns(Optional(Function({}, {})))
 		local field = from.text()
-		local list = field and symbols.create_symbol_list(field, function(place) field:show_place(place) end)
+		local list = field and symbols.create_symbol_list(field, function(place) field:select_quoted_text(place) end)
 		if not list then return nil end
 		return function() open_finder(from, "all", "", function() end, list) end
 	end
@@ -2403,7 +2403,7 @@ function M.new(o)
 				open_at(disk.entry_address_from_path(reach, which), name_of(which), nil, function(own, trouble)
 					local field = own and own.go_to_text()
 					if field and own then
-						field:show_place(place)
+						field:select_quoted_text(place)
 						if told then told(field) end
 						-- Not that it was open already.
 						own.show_message("")

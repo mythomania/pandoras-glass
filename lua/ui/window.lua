@@ -591,7 +591,7 @@ local function open_content(system, o, where, heard, uses, native)
 			local field = input:get_focused_text_field()
 			if field then
 				text_field_renderer.get_editor(field):ime(preedit_from_event(e))
-				field:touched()
+				field:record_change()
 			end
 		else
 			-- A frame can be drawn again, or a resize follows.

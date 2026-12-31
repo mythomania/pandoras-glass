@@ -10,7 +10,7 @@ local eq = support.eq
 local T = {}
 
 local function new(text)
-	local field = fields.new({ text = text, multiline = true, now_ms = function() return 0 end })
+	local field = fields.new({ text = text, is_multiline = true, now_ms = function() return 0 end })
 	field:select(0, 0)
 	local running = timers.new()
 	local own = field_search.new(field, running)
@@ -22,7 +22,7 @@ end
 local function chosen(field)
 	--: is(field, fields.Field)
 	--: returns(String)
-	local anchor, caret = field:selection()
+	local anchor, caret = field:get_selection()
 	return anchor .. "-" .. caret
 end
 
@@ -46,7 +46,7 @@ function T.searching_follows_edits()
 	local field, own = new("a b a")
 	own.set_search_text("a")
 	field.edited_text:replace(0, 0, "a ", "type")
-	field:touched()
+	field:record_change()
 	eq(own.get_state().match_count, 3)
 end
 
@@ -58,17 +58,17 @@ function T.replacing()
 	eq(chosen(field), "16-19")
 	own.move_by_matches(-1)
 	editing.replace_current_match("1")
-	eq(field:text(), "one two 1 two one")
+	eq(field:get_text(), "one two 1 two one")
 	eq(chosen(field), "14-17")
 	eq(editing.replace_all("three"), 2)
-	eq(field:text(), "three two 1 two three")
+	eq(field:get_text(), "three two 1 two three")
 	field:undo_or_redo(false)
-	eq(field:text(), "one two 1 two one")
+	eq(field:get_text(), "one two 1 two one")
 	field.edited_text:set_text(("ab\n"):rep(500))
 	editing.set_option("pattern", true)
 	own.set_search_text("(a)b")
 	eq(editing.replace_all("$1c"), 500)
-	eq(field:text(), ("ac\n"):rep(500))
+	eq(field:get_text(), ("ac\n"):rep(500))
 end
 
 function T.going_to_a_line()

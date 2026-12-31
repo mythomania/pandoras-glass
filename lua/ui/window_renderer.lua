@@ -655,15 +655,15 @@ function M.new(options)
 		local rule = get_resolved_rule(element_style, active_conditions)
 		local text_style = derive_text_style(surroundings.inherited_text_style, rule)
 		local style = styler.get_layout_text_style(text_style, page_element.font_family, page_element.tab_width, page_element.should_indent_wrapped_lines)
-		local ed = text_field_renderer.wear(field, style)
+		local ed = text_field_renderer.prepare_editor(field, style)
 		if several and not field.edited_text.password then field.finds = function(how) open_field_search(page_element.accessible_name, field, how) end end
 		local selection, selection_line = style_sheets.compute_selection_colors(text_style.text_color.value, text_style.text_halo and text_style.text_halo.color)
 		if rule.selected_text_background_color then selection, selection_line = rule.selected_text_background_color.value, rule.selected_text_outline_color and rule.selected_text_outline_color.value or nil end
 		-- For lines that aren't wrapped.
 		local across = several and page_element.display_options and not page_element.display_options.should_wrap_lines and get_scroll_bar_state(path .. "/across") or nil
 		local text = { discriminator = "text", key = "field", text = several and "" or field.edited_text:text(), style = style, color = text_style.text_color.value, text_halo = text_style.text_halo, editor = ed,
-			editor_revision = field:get_edit_revision(), highlight_revision = field:colored(), highlight_colors = field.coloring and (page_element.highlight_colors or code_colors.get_syntax_colors(text_style.text_color.value)) or nil, selection_color = selection, selection_outline_color = selection_line, caret_color = field:can_change() and text_style.text_color.value or nil, horizontal_scroll_bar = across, display_options = several and page_element.display_options or nil, line_number_color = several and page_element.has_line_numbers and window_styles.apply_opacity(text_style.text_color.value, 0.6) or nil,
-			control = text_field_renderer.edit({ name = page_element.accessible_name, field = field, on_editing_ended = page_element.on_editing_ended }) }
+			editor_revision = field:get_edit_revision(), highlight_revision = field:get_highlight_revision(), highlight_colors = field.live_highlighting and (page_element.highlight_colors or code_colors.get_syntax_colors(text_style.text_color.value)) or nil, selection_color = selection, selection_outline_color = selection_line, caret_color = field:is_editable() and text_style.text_color.value or nil, horizontal_scroll_bar = across, display_options = several and page_element.display_options or nil, line_number_color = several and page_element.has_line_numbers and window_styles.apply_opacity(text_style.text_color.value, 0.6) or nil,
+			control = text_field_renderer.create_text_field_control({ accessible_name = page_element.accessible_name, text_field = field, on_editing_ended = page_element.on_editing_ended }) }
 		--: is(text, elements.Element)
 		local own = { style.size * MIN_FIELD_WIDTH_EM, style.size * FIELD_WIDTH_EM }
 		if not several then

@@ -204,7 +204,7 @@ function M.read(value)
 			return one
 		end),
 		text_fields = each(value, "fields", function(own)
-			local one = { content = fields.version(values.expect_text(own.text)), anchor = values.expect_number(own.anchor), caret = values.expect_number(own.caret), affinity = values.expect_text(own.affinity), undo_stack = read_edits(own.done), redo_stack = read_edits(own.undone) }
+			local one = { content = fields.create_content_from_text(values.expect_text(own.text)), anchor = values.expect_number(own.anchor), caret = values.expect_number(own.caret), affinity = values.expect_text(own.affinity), undo_stack = read_edits(own.done), redo_stack = read_edits(own.undone) }
 			--: is(one, fields.SavedFieldState)
 			return one
 		end),

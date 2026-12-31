@@ -129,7 +129,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local chosen = nil --: is(chosen, Optional(String))
 			for _, one in ipairs({ "text", "tree", "table", "graph" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
-			local is_large = wanted == nil and format.is_large(text.field:version())
+			local is_large = wanted == nil and format.is_large(text.field:get_content())
 			local is_text = wanted == "text" or is_large
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))
@@ -363,7 +363,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local own = searched or fields.new({ text = "", now_ms = around.now_ms }, nil)
 				searched = own
 				own.edited_text:select_all()
-				own:ask()
+				own:request_focus()
 				noted:record_change("page")
 			end
 			-- The schema ------------------------------------------------------------------------------
@@ -417,7 +417,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					structure.describe(described)
 				end
 				local help = text.field.help
-				if help and (before and before.description) ~= now.description then help:ask_again() end
+				if help and (before and before.description) ~= now.description then help:request_problems_again() end
 				local all = {} --: is(all, List(String))
 				for _, one in ipairs(now.missing_schema_urls) do if schemas_.known.is_always(one) and not tried[one] then tried[one], all[#all + 1] = true, one end end
 				if #all > 0 then get(all, nil) end
@@ -467,8 +467,8 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if now then
 					top[#top + 1] = { discriminator = "field", key = "search", accessible_name = "Find", text_field = now, is_search_field = true, on_editing_ended = function(how)
 						if how == "enter" then
-							structure.find(now:text())
-							now:ask()
+							structure.find(now:get_text())
+							now:request_focus()
 							noted:record_change("page")
 						elseif how == "escape" then end_search() end
 					end }
@@ -617,7 +617,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if as == "text" then
 					opened = structure.out()
 					structure.to_text()
-					text.field:ask()
+					text.field:request_focus()
 				end
 				local was_text = is_text
 				is_text, is_large, chosen = as == "text", false, as
@@ -656,7 +656,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				structure.from_text()
 				local one = type(saved.graph) == "string" and structure.entry_of(saved.graph) or graph_here()
 				if not one or not open_graph(one) then chosen = "tree" end
-			elseif is_text then text.field:ask() else structure.from_text() end
+			elseif is_text then text.field:request_focus() else structure.from_text() end
 			structure.show_unset(shows_unset)
 			if is_text then help_with_text(true) end
 			told_schema()
@@ -741,7 +741,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				stop_following()
 				for _, one in pairs(documents) do one.drawn.close() end
 				structure.close()
-				text.field:help_with(nil)
+				text.field:set_help(nil)
 				text.close(tell)
 			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, notes = function()
 				noted:read("page")
@@ -767,7 +767,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				return text.out(fields_)
 			end, actions = function()
 				local out, of_text = {}, {} --: is(out, List(invoking.Action)); is(of_text, Set(String))
-				if not is_text then for _, one in ipairs(typing.actions(text.field)) do of_text[one.id] = true end end
+				if not is_text then for _, one in ipairs(typing.list_available_commands(text.field)) do of_text[one.id] = true end end
 				for _, one in ipairs(text.actions()) do if not of_text[one.id] then out[#out + 1] = one end end
 				local function add(id, run)
 					--: is(id, String); is(run, Function({}, {}))
@@ -894,7 +894,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local value, setting_of = id == "as_structure" and "tree" or id == "as_text" and "text" or nil, around.view_setting
 				local setting = setting_of and setting_of(format.id)
 				if not value or not setting then return nil end
-				local usual = setting.value or format.is_large(text.field:version()) and "text" or "tree"
+				local usual = setting.value or format.is_large(text.field:get_content()) and "text" or "tree"
 				local out = { label = format.label, is_now = usual == value, set = function() setting.set(value) end } --: is(out, way.Default)
 				return out
 			end } --: is(made, way.View)

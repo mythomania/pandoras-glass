@@ -92,9 +92,9 @@ local function field_element(key, field, done)
 	--: is(field, fields.Field)
 	--: is(done, Optional(Function({ String }, {})))
 	--: returns(elements.Element)
-	return { discriminator = "text", key = key, text = field.edited_text:text(), style = body, color = INK, editor = typing.wear(field, body),
+	return { discriminator = "text", key = key, text = field.edited_text:text(), style = body, color = INK, editor = typing.prepare_editor(field, body),
 		editor_revision = field:get_edit_revision(), selection_color = 0xff8888ff, caret_color = 0xffff0000,
-		control = typing.edit({ name = key, field = field, on_editing_ended = done }) }
+		control = typing.create_text_field_control({ accessible_name = key, text_field = field, on_editing_ended = done }) }
 end
 
 local function zero()
@@ -260,16 +260,16 @@ end
 function T.a_text_that_cant_be_changed()
 	--: returns()
 	local kept = keeping.new(nil)
-	local field = kept:get_text_field("f", { text = "one two", can_change = false, now_ms = zero })
+	local field = kept:get_text_field("f", { text = "one two", is_editable = false, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:press_key("tab") eq(t:press_key("left", "ctrl shift"), true) t:press_key("c", "ctrl") eq(t.copied.clipboard, "two")
 	t.copied.clipboard = "three"
 	t:press_key("x", "ctrl") t:press_key("v", "ctrl") eq(t.copied.clipboard, "three")
 	for _, key in ipairs({ "backspace", "delete", "enter" }) do eq(t:press_key(key), false, key) end
 	t:type_text("x") eq(field.edited_text:text(), "one two") eq(#field.edited_text.undo_stack, 0)
-	field:let_change(true) t:process_pending_changes()
+	field:set_editable(true) t:process_pending_changes()
 	t:type_text("x") eq(field.edited_text:text(), "one x")
-	kept:get_text_field("f", { can_change = false, now_ms = zero }) t:process_pending_changes()
+	kept:get_text_field("f", { is_editable = false, now_ms = zero }) t:process_pending_changes()
 	eq(t:press_key("z", "ctrl"), false) eq(field.edited_text:text(), "one x")
 end
 
@@ -281,9 +281,9 @@ function T.selecting_with_the_mouse_is_shown()
 	local mouse = { device = "mouse", is_shift_pressed = false, is_ctrl_pressed = false, time_ms = 0 }
 	--: is(mouse, inputs.PointerModifiers)
 	t.input:press_button(1, 10, "left", mouse) t:process_pending_changes()
-	local stamp = field.stamp
+	local stamp = field.edit_revision
 	t.input:move_pointer(60, 10)
-	assert(field.stamp > stamp, "told that it is another")
+	assert(field.edit_revision > stamp, "told that it is another")
 	t:process_pending_changes()
 	t.input:release_button(60, 10) t:process_pending_changes()
 	assert(((field.edited_text:selected_text() or ""):find("^some")))
@@ -313,7 +313,7 @@ end
 function T.a_password_is_kept_from_everybody()
 	--: returns()
 	local kept = keeping.new(nil)
-	local field = kept:get_text_field("f", { password = true, now_ms = zero })
+	local field = kept:get_text_field("f", { is_password = true, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:press_key("tab") t:type_text("secret") t:press_key("a", "ctrl") t:press_key("c", "ctrl")
 	eq(field.edited_text:text(), "secret") eq(t.copied.clipboard, "")
@@ -326,8 +326,8 @@ end
 function T.a_text_of_code()
 	--: returns()
 	local kept = keeping.new(nil)
-	local field = kept:get_text_field("f", { text = "one(\n\ttwo)\n", multiline = true, now_ms = zero })
-	field:write_as({ line = "--", block_comment_markers = nil, indent = nil })
+	local field = kept:get_text_field("f", { text = "one(\n\ttwo)\n", is_multiline = true, now_ms = zero })
+	field:set_code_options({ line_comment_marker = "--", block_comment_markers = nil, default_indentation = nil })
 	local t = start(function()
 		local el = field_element("f", field)
 		if el.discriminator == "text" then el.line_number_color = INK else error("a field is a text", 0) end
@@ -337,26 +337,26 @@ function T.a_text_of_code()
 	local node = t:get_node("textbox", "f")
 	assert(tree.get_hidden_start_width(node) < -16, "room for the numbers")
 	t:press_key("home", "ctrl")
-	t:press_key("/", "ctrl") eq(field:text(), "-- one(\n\ttwo)\n")
-	t:press_key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
-	t:press_key("tab") eq(field:text(), "\tone(\n\ttwo)\n") t:press_key("tab", "shift")
-	t:press_key("down", "ctrl alt") t:type_text("x") eq(field:text(), "xone(\nx\ttwo)\n") eq(#field.edited_text.selected, 2)
+	t:press_key("/", "ctrl") eq(field:get_text(), "-- one(\n\ttwo)\n")
+	t:press_key("z", "ctrl") eq(field:get_text(), "one(\n\ttwo)\n")
+	t:press_key("tab") eq(field:get_text(), "\tone(\n\ttwo)\n") t:press_key("tab", "shift")
+	t:press_key("down", "ctrl alt") t:type_text("x") eq(field:get_text(), "xone(\nx\ttwo)\n") eq(#field.edited_text.selected, 2)
 	t:press_key("escape") eq(#field.edited_text.selected, 1)
-	t:press_key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
-	field.edited_text:select(3, 3) field:touched() t:process_pending_changes()
+	t:press_key("z", "ctrl") eq(field:get_text(), "one(\n\ttwo)\n")
+	field.edited_text:select(3, 3) field:record_change() t:process_pending_changes()
 	eq(#typing.get_editor(field):visible(0, 100).pair, 2)
-	for _, action in ipairs(typing.actions(field)) do
+	for _, action in ipairs(typing.list_available_commands(field)) do
 		if action.id == "go_to_bracket" then action.run() eq(field.edited_text.caret, 9) end
 		if action.id == "move_lines_up" then
 			action.run()
-			eq(field:text(), "\ttwo)\none(\n")
+			eq(field:get_text(), "\ttwo)\none(\n")
 		end
 	end
 	-- A press with Alt adds a caret where it is, beside the numbers' room.
-	field.edited_text:select(0, 0) field:touched() t:process_pending_changes()
+	field.edited_text:select(0, 0) field:record_change() t:process_pending_changes()
 	t:press_at(node.drawn_x - tree.get_hidden_start_width(node) + 1, node.drawn_y + 25, { is_alt_pressed = true })
 	eq(#field.edited_text.selected, 2) eq(field.edited_text.caret, 6)
-	t:press_key("tab", "ctrl") t:type_text("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
+	t:press_key("tab", "ctrl") t:type_text("y") eq(field:get_text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
 end
 
 -- What a screen reader gets of a comparison, which is only drawn.
@@ -367,9 +367,9 @@ function T.a_comparison_is_said()
 	local before = table.concat(lines)
 	lines[2] = "new\nnewer\n"
 	table.remove(lines, 29)
-	local field = kept:get_text_field("f", { text = table.concat(lines), multiline = true, now_ms = zero })
+	local field = kept:get_text_field("f", { text = table.concat(lines), is_multiline = true, now_ms = zero })
 	field.edited_text:select(0, 0)
-	field:compare(pieces.from_text(before), nil, nil)
+	field:compare_with(pieces.from_text(before), nil, nil)
 	local t = start(function() return column({ field_element("f", field) }) end, kept, 300, 2000)
 	local said = meanings.new(t.ui)
 	local id = t:get_node("textbox", "f").path
@@ -392,7 +392,7 @@ function T.a_comparison_is_said()
 	assert(box and said:at(box.x + 20, box.y + 5) == fold, "it is where it is drawn")
 	assert(said:press(fold)) t:process_pending_changes()
 	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|deletion Removed before line 30: line 29")
-	field:compare(nil, nil, nil) t:process_pending_changes()
+	field:compare_with(nil, nil, nil) t:process_pending_changes()
 	eq(all(), "")
 end
 
@@ -400,16 +400,16 @@ end
 function T.swapping_the_sides()
 	--: returns()
 	local kept, told = keeping.new(nil), 0
-	local one = kept:get_text_field("one", { text = "a\nb\nc\n", multiline = true, now_ms = zero })
-	local other = kept:get_text_field("other", { text = "a\nx\ny\nc\n", multiline = true, now_ms = zero })
+	local one = kept:get_text_field("one", { text = "a\nb\nc\n", is_multiline = true, now_ms = zero })
+	local other = kept:get_text_field("other", { text = "a\nx\ny\nc\n", is_multiline = true, now_ms = zero })
 	local own = compared.new(one, other, { ignores_space = false }, function() return nil end, function() told = told + 1 end)
 	local function run(id)
 		--: is(id, String)
 		--: returns()
-		for _, action in ipairs(typing.actions(own.field)) do if action.id == id then action.run() return end end
+		for _, action in ipairs(typing.list_available_commands(own.edited_field)) do if action.id == id then action.run() return end end
 		error("no action " .. id)
 	end
-	typing.wear(one, body) typing.wear(other, body)
+	typing.prepare_editor(one, body) typing.prepare_editor(other, body)
 	one.edited_text:select(4, 4) one.edited_text:type_text("1")
 	-- The base can change while it isn't shown.
 	other.edited_text:replace(0, 1, "A", "type", 1, 1)
@@ -417,7 +417,7 @@ function T.swapping_the_sides()
 	local region = regions[1]
 	eq(#regions, 1) eq(region and region.before_end_byte, 8)
 	run("swap_sides")
-	eq(own.field, other) eq(told, 1) eq(one.comparison, nil) eq(other.is_focus_requested, true)
+	eq(own.edited_field, other) eq(told, 1) eq(one.comparison, nil) eq(other.is_focus_requested, true)
 	eq(other.edited_text.caret, 6 - 1) eq(one.edited_text:text(), "a\nb\n1c\n") eq(other.edited_text:text(), "A\nx\ny\nc\n")
 	other.edited_text:undo() eq(other.edited_text:text(), "a\nx\ny\nc\n")
 	other.edited_text:select(3, 3) run("revert_change") eq(other.edited_text:text(), "a\nb\n1c\n")
@@ -434,9 +434,9 @@ function T.folds_change_no_edit()
 	lines[30] = "other\n"
 	local text = table.concat(lines)
 	local places = {} --: is(places, List(List(Number)))
-	local field = kept:get_text_field("f", { text = text, multiline = true, now_ms = zero })
+	local field = kept:get_text_field("f", { text = text, is_multiline = true, now_ms = zero })
 	field.edited_text:select(#text, #text)
-	field:compare(pieces.from_text(before), nil, nil)
+	field:compare_with(pieces.from_text(before), nil, nil)
 	local comparison = field.comparison or error("compared")
 	local region = comparison.regions[1] or error("a change")
 	comparison.on:select(region.from_after, region.from_after)
@@ -445,14 +445,14 @@ function T.folds_change_no_edit()
 	local function run(command, at, is_wide, is_compared)
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_compared, Boolean)
 		--: returns(fields.Field, editors.Editor)
-		local one = kept:get_text_field("g" .. edits_of, { text = text, multiline = true, now_ms = zero })
+		local one = kept:get_text_field("g" .. edits_of, { text = text, is_multiline = true, now_ms = zero })
 		edits_of = edits_of + 1
-		one:write_as({ line = "--", block_comment_markers = nil, indent = nil })
-		if is_compared then one:compare(pieces.from_text(before), nil, nil) end
+		one:set_code_options({ line_comment_marker = "--", block_comment_markers = nil, default_indentation = nil })
+		if is_compared then one:compare_with(pieces.from_text(before), nil, nil) end
 		local all = {} --: is(all, List(texts.Selection))
 		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
 		one.edited_text:select_several(all)
-		local ed = typing.wear(one, body)
+		local ed = typing.prepare_editor(one, body)
 		ed:set_width(400) ed:set_visible_range(0, 3000)
 		if is_compared then assert(ed.virtualized_layout and #ed.virtualized_layout.rows > 1, "something is folded") end
 		command.run(ed, one, nil)
@@ -460,11 +460,11 @@ function T.folds_change_no_edit()
 		return one, ed
 	end
 	local commands = {} --: is(commands, List(text_commands.Command))
-	for _, one in ipairs(text_commands.list) do if one.changes and not one.compares then commands[#commands + 1] = one end end
+	for _, one in ipairs(text_commands.commands) do if one.requires_editable_text and not one.requires_comparison then commands[#commands + 1] = one end end
 	local function by_hand(id, go)
 		--: is(id, String); is(go, Function({ fields.Field }, {}))
 		--: returns()
-		commands[#commands + 1] = { id = id, keys = {}, changes = true, lines = true, code = false, compares = false, swaps = false, label = nil, run = function(_, one) go(one) return true end }
+		commands[#commands + 1] = { id = id, default_key_inputs = {}, requires_editable_text = true, requires_multiline_text = true, requires_code = false, requires_comparison = false, requires_swappable_comparison = false, label = nil, run = function(_, one) go(one) return true end }
 	end
 	by_hand("typing", function(one) one.edited_text:type_text("x") end) by_hand("pasting", function(one) one.edited_text:paste("some\nlines\n") end)
 	local changed = 0
@@ -494,22 +494,22 @@ function T.code_folds_change_no_edit()
 		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_folded, Boolean)
 		--: returns(fields.Field, editors.Editor)
 		count = count + 1
-		local one = kept:get_text_field("c" .. count, { text = text, multiline = true, now_ms = zero })
-		one:write_as({ line = "--", block_comment_markers = nil, indent = nil })
+		local one = kept:get_text_field("c" .. count, { text = text, is_multiline = true, now_ms = zero })
+		one:set_code_options({ line_comment_marker = "--", block_comment_markers = nil, default_indentation = nil })
 		local folding = one.folding or error("it's code")
 		if is_folded then folding:fold_all() end
 		local all = {} --: is(all, List(texts.Selection))
 		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
 		one.edited_text:select_several(all)
-		local ed = typing.wear(one, body)
+		local ed = typing.prepare_editor(one, body)
 		ed:set_width(400) ed:set_visible_range(0, 3000)
 		command.run(ed, one, nil)
 		ed:set_visible_range(0, 3000)
 		return one, ed
 	end
 	local first, last = (text:find("then", 1, true) or 0) + 3, (text:find("do", 1, true) or 0) + 1
-	for _, command in ipairs(text_commands.list) do
-		if command.changes and not command.compares then
+	for _, command in ipairs(text_commands.commands) do
+		if command.requires_editable_text and not command.requires_comparison then
 			for _, at in ipairs({ { first }, { last }, { first, last }, { (text:find("\nend", 1, true) or 0) + 4 }, { (text:find("for", 1, true) or 0) + 2, #text - 1 }, { #text } }) do
 				for _, is_wide in ipairs({ false, true }) do
 					local what = command.id .. " at " .. table.concat(at, ",") .. (is_wide and " with a selection" or "")
@@ -533,8 +533,8 @@ end
 function T.copying_from_the_base()
 	--: returns()
 	local kept = keeping.new(nil)
-	local field = kept:get_text_field("f", { text = "one\nnew\nthree\n", multiline = true, now_ms = zero })
-	field:compare(pieces.from_text("one\nold\nthree\n"), nil, nil)
+	local field = kept:get_text_field("f", { text = "one\nnew\nthree\n", is_multiline = true, now_ms = zero })
+	field:compare_with(pieces.from_text("one\nold\nthree\n"), nil, nil)
 	local t = start(function() return column({ field_element("f", field) }) end, kept, 1800, 200)
 	local node = t:get_node("textbox", "f")
 	local parts = typing.get_editor(field).virtualized_layout
@@ -549,7 +549,7 @@ end
 function T.a_text_of_several_lines()
 	--: returns()
 	local kept = keeping.new(nil)
-	local field = kept:get_text_field("f", { text = ("a line\n"):rep(5000), multiline = true, now_ms = zero })
+	local field = kept:get_text_field("f", { text = ("a line\n"):rep(5000), is_multiline = true, now_ms = zero })
 	local source = { count_items = function() return 1 end, find_key_at = function() return "text" end,
 		find_index_of = function() return 1, true end, get_name = function() return "" end }
 	--: is(source, controls.ItemSource)
@@ -580,7 +580,7 @@ function T.a_text_of_several_lines()
 		assert(y and node.drawn_y + y >= 0 and node.drawn_y + y <= 400 - 16)
 	end
 	-- With less text than room, a press below it still goes to it.
-	field.edited_text:set_text("short") field:touched() t:process_pending_changes()
+	field.edited_text:set_text("short") field:record_change() t:process_pending_changes()
 	t:press_at(100, 390) eq(field.edited_text.caret, 5)
 end
 

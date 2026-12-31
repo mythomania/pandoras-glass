@@ -153,10 +153,10 @@ local function field_of(on, el, id)
 	--: is(el, things.FieldElement)
 	--: is(id, String)
 	--: returns(HtmlNode)
-	local all, text = attributes():add("id", id):add("class", class(el.style_rule, el.state_names)), el.text_field:text()
-	all:on("readonly", not el.text_field:can_change())
+	local all, text = attributes():add("id", id):add("class", class(el.style_rule, el.state_names)), el.text_field:get_text()
+	all:on("readonly", not el.text_field:is_editable())
 	if el.text_field.is_focus_requested then on.asks = all end
-	if el.text_field:has_lines() then return element("textarea", all:add("aria-label", el.accessible_name):add("data-letters", el.font_family).list, { words(text) }, { discriminator = "thing", page_element = el, id_prefix = on.before }) end
+	if el.text_field:is_multiline() then return element("textarea", all:add("aria-label", el.accessible_name):add("data-letters", el.font_family).list, { words(text) }, { discriminator = "thing", page_element = el, id_prefix = on.before }) end
 	local input = element("input", all:add("type", el.text_field.edited_text.password and "password" or el.is_search_field and "search" or "text"):add("aria-label", el.accessible_name):add("value", text):add("autocomplete", "off").list, {}, { discriminator = "thing", page_element = el, id_prefix = on.before })
 	return el.is_search_field and element("search", {}, { input }) or input
 end

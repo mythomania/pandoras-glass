@@ -724,7 +724,7 @@ function M.new(o, around, feed)
 		around.on_state_changed()
 	end })
 	-- A name with its value that the filter compares is shown as a token; the text stays what is typed and kept.
-	words:mark_tokens(function(text)
+	words:set_token_reader(function(text)
 		local pieces, out = has.supply.pieces, {} --: is(out, List(editors.Token))
 		for _, piece in ipairs(pieces and pieces(text) or {}) do
 			local colon = piece.colon
@@ -738,9 +738,9 @@ function M.new(o, around, feed)
 		--: is(new, Map(String, String))
 		--: returns()
 		filter = new
-		if words:text() ~= (new.text or "") then
+		if words:get_text() ~= (new.text or "") then
 			words.edited_text:set_text(new.text or "")
-			words:touched()
+			words:record_change()
 		end
 		arrange(true)
 		read_to_sort(false)
@@ -938,13 +938,13 @@ function M.new(o, around, feed)
 		filter_by({})
 	end, list_completions = function()
 		words:get_edit_revision()
-		local suggest, _, caret = has.supply.suggest, words:selection()
-		offered = suggest and suggest(words:text(), caret) or {}
+		local suggest, _, caret = has.supply.suggest, words:get_selection()
+		offered = suggest and suggest(words:get_text(), caret) or {}
 		local out = {} --: is(out, List(choosers.ChooserChoice))
 		for i, one in ipairs(offered) do out[i] = { id = tostring(i), label = one.label, secondary_text = one.note, is_checked = false } end
 		return out
 	end, accept_completion = function(id)
-		for i, one in ipairs(offered) do if tostring(i) == id and words:replace(one.from_byte, one.to_byte, one.text) then words:ask() end end
+		for i, one in ipairs(offered) do if tostring(i) == id and words:replace_range(one.from_byte, one.to_byte, one.text) then words:request_focus() end end
 	end, list_groups = function()
 		noted:read("all")
 		local out = {} --: is(out, List(choosers.ChoiceGroup))

@@ -18,7 +18,7 @@ local LONGEST = 200
 function M.create_symbol_list(field, go)
 	--: is(field, fields.Field); is(go, Function({ fields.QuotedTextRange }, {}))
 	--: returns(Optional(finders.SearchableList))
-	local outline = field.outline
+	local outline = field.read_outline
 	if not outline then return nil end
 	local known, is_asked, waits = nil, false, nil
 	--: is(known, Optional(List(palettes.PaletteItem))); is(is_asked, Boolean); is(waits, Optional(Function({}, {})))
@@ -32,7 +32,7 @@ function M.create_symbol_list(field, go)
 				local spot = spots[i]
 				if spot then
 					local place = spot.text_range
-					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), secondary_text = ("%s · Line %d"):format(outlines.label(one.name), spot.line), run = function() go(place) end }
+					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), secondary_text = ("%s · Line %d"):format(outlines.label(one.name), spot.line_number), run = function() go(place) end }
 				end
 			end
 			known = all

@@ -180,9 +180,9 @@ function M.new(o)
 		ask(text(), true)
 	end })
 	own = field
-	field:mark_tokens(o.find_tokens)
-	field:ask()
-	ask(field:text(), false)
+	field:set_token_reader(o.find_tokens)
+	field:request_focus()
+	ask(field:get_text(), false)
 	local function go(by)
 		--: is(by, Number)
 		--: returns()
@@ -217,23 +217,23 @@ function M.new(o)
 		if item and press then hint = { style_rule = look.hint or EMPTY_STYLE_RULE, page_element = { discriminator = "button", key = "key", style_rule = look.key, text = said or o.add_shortcut_label or "", press = function()
 			press()
 			-- The keyboard stays with the text.
-			field:ask()
+			field:request_focus()
 		end } } end
 		return { cell, { style_rule = look.label or EMPTY_STYLE_RULE, state_names = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
 	end
-	return { get_active_item = active, list_items = function() return order end, cancel_search = stop, get_text = function() return field:text() end, set_text = function(text)
+	return { get_active_item = active, list_items = function() return order end, cancel_search = stop, get_text = function() return field:get_text() end, set_text = function(text)
 		field.edited_text:set_text(text)
-		field:touched()
+		field:record_change()
 	end, get_caret_offset = function() return field.edited_text.caret end, replace_text = function(from, to, text)
-		if field:replace(from, to, text) then field:ask() end
-	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() ask(field:text(), false) end, invalidate_page = function() noted:record_change("all") end, get_page = function()
+		if field:replace_range(from, to, text) then field:request_focus() end
+	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() ask(field:get_text(), false) end, invalidate_page = function() noted:record_change("all") end, get_page = function()
 		noted:read("all")
 		local look = o.get_style_sheet()
 		local like = { { style_rule = look.small or EMPTY_STYLE_RULE, page_element = { discriminator = "picture", key = "picture", style_rule = look.seen, picture_name = "", alternative_text = "" } }, { style_rule = look.label or EMPTY_STYLE_RULE, text = "" }, { style_rule = look.note or EMPTY_STYLE_RULE, text = "" }, { style_rule = look.hint or EMPTY_STYLE_RULE, text = "" } } --: is(like, List(page_description.TableCell))
 		local main = { discriminator = "table", key = "all", sample_cells = like, style_rule = look.table, row_style_rule = look.row, accessible_name = o.accessible_name, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, item_source = source, create_row_cells = row, list_box = list } --: is(main, page_description.PageElement)
-		if #order == 0 then main = { discriminator = "text", key = "nothing", style_rule = look.nothing, text = o.get_no_results_message(field:text()), live_region_politeness = "status" } end
+		if #order == 0 then main = { discriminator = "text", key = "nothing", style_rule = look.nothing, text = o.get_no_results_message(field:get_text()), live_region_politeness = "status" } end
 		local top = { { discriminator = "field", key = "words", style_rule = look.words, accessible_name = o.accessible_name, text_field = field } } --: is(top, List(page_description.PageElement))
-		if field:text() == "" then top[2] = { discriminator = "text", key = "help", style_rule = look.help, text = o.help_text } end
+		if field:get_text() == "" then top[2] = { discriminator = "text", key = "help", style_rule = look.help, text = o.help_text } end
 		-- Under the field while there are items: without any, `nothing` has the place for it.
 		local status = #order > 0 and o.get_status_text and o.get_status_text() or nil
 		if status then top[#top + 1] = { discriminator = "text", key = "status", style_rule = look.help, text = status, live_region_politeness = "status" } end

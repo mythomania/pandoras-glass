@@ -99,7 +99,7 @@ local function start(listening, password, as_table, says)
 		open_items = function() end })
 	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
-	local field = kept:get_text_field("find", { password = password, now_ms = function() return clock.now_ms end })
+	local field = kept:get_text_field("find", { is_password = password, now_ms = function() return clock.now_ms end })
 	local function button(name, disabled)
 		--: is(name, String)
 		--: is(disabled, Boolean)
@@ -119,9 +119,9 @@ local function start(listening, password, as_table, says)
 		local is = as_table and list:get_grid_control() or list:get_list_control()
 		if as_table then is.column_names = { "First name" } end
 		local children = {
-			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.prepare_editor(field, style),
 				editor_revision = field:get_edit_revision(), selection_color = 0xff8888ff, caret_color = 0xffff0000,
-				control = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
+				control = typing.create_text_field_control({ accessible_name = "Find", text_field = field, on_editing_ended = nil }) },
 			button("Go", false), button("Stop", true),
 			{ discriminator = "view", key = "people", scrolling_layout = arrange.scrolling_list_layout, item_source = source, create_item_element = item, control = is },
 		}

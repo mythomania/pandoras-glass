@@ -511,7 +511,7 @@ function M.new(o)
 		if now_open then to_open = now_open end
 		local made, after = parts.with_line_ends(field.edited_text.content, edit.parts, edit.after)
 		field.edited_text:change(made, kind, { { anchor = after, caret = after } })
-		field:touched()
+		field:record_change()
 		again()
 		if edit.key then
 			reveal(after)
@@ -529,7 +529,7 @@ function M.new(o)
 		--: returns()
 		local own = fields.new({ text = text, now_ms = o.now_ms }, nil)
 		own.edited_text:select(0, #text)
-		own:ask()
+		own:request_focus()
 		typing = { key = key, edited_part = what, field = own, entry = entry, new = new, unset = unset }
 		noted:record_change("typing")
 		again()
@@ -631,7 +631,7 @@ function M.new(o)
 	local function commit(now)
 		--: is(now, InlineEdit)
 		--: returns(Boolean)
-		local text, one, new = now.field:text(), now.entry, now.new
+		local text, one, new = now.field:get_text(), now.entry, now.new
 		if new then
 			local typed_source, why = o.language.source_of(text, "")
 			if not typed_source then
@@ -664,7 +664,7 @@ function M.new(o)
 		--: returns()
 		local now = typing
 		if not now then return end
-		local new, text = now.new, now.field:text()
+		local new, text = now.new, now.field:get_text()
 		if how == "escape" then
 			stop_typing()
 			if new then choice:set_active_key(key_at(math.min(last_index, source.count_items()))) end
@@ -676,7 +676,7 @@ function M.new(o)
 			for _, other in ipairs(language.entries(doc.get_container_content(new.in_at, new.in_key))) do
 				if other.name == text then
 					o.show_message("“" .. text .. "” already exists.")
-					now.field:ask()
+					now.field:request_focus()
 					return again()
 				end
 			end
@@ -688,7 +688,7 @@ function M.new(o)
 			stop_typing()
 			if how ~= "left" then ask_list() end
 		else
-			now.field:ask()
+			now.field:request_focus()
 			again()
 		end
 	end
@@ -979,7 +979,7 @@ function M.new(o)
 		--: is(all, List(edits.TextReplacement)); is(after, Number); is(kind, String)
 		local made, place = parts.with_line_ends(field.edited_text.content, all, after)
 		field.edited_text:change(made, kind, { { anchor = place, caret = place } })
-		field:touched()
+		field:record_change()
 		again()
 	end, go_to = function(key)
 		--: is(key, String)

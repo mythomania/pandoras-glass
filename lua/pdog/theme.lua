@@ -375,7 +375,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			table_lay, row_lay = nil, { discriminator = "places", gap_rem = 0.75, columns = columns, area_names_by_row = { line } }
 			head_lay = { discriminator = "places", gap_rem = 0.75, columns = columns, area_names_by_row = { head } }
 		end
-		local status_marks = code_colors.marks(ink)
+		local status_marks = code_colors.get_change_mark_colors(ink)
 		local rules = {
 			page = { background_color = ground, text_color = inked, text_halo = window_edge, font_size_rem = letters, padding_inline_rem = 0.5 * space, padding_block_rem = 0.5 * space },
 			table = { layout = table_lay, padding_block_rem = 0.25, conditional_styles = { { is_focused = true, outline_color = looks.NONE }, { state_name = "over", background_color = soft } } },

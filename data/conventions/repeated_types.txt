@@ -136,7 +136,7 @@ lua/documents/archive.lua: Archive Holder
 lua/documents/chat_markdown.lua: Values
 lua/documents/document_diff.lua: Changed Removed Added Difference Step Counts
 lua/documents/document_converter.lua: Target Order
-lua/documents/document.lua: Format Notation Look Link Picture Formula Note Deletion Comment Tag Embedded Mark Paragraph Heading Code Item Group Cell Line Unknown Block Span Lead NewText Removal Change Suggestion Document New Writer
+lua/documents/document.lua: Format Notation Look Link Picture Formula Note Deletion Comment Tag Embedded Mark Paragraph Heading Item Group Cell Line Unknown Block Span Lead NewText Removal Change Suggestion Document New Writer
 lua/documents/docx.lua: Style Level Field Open Paragraph Range
 lua/documents/html.lua: Flow
 lua/documents/text_merge.lua: Conflict
@@ -848,7 +848,7 @@ lua/svg/pixel_layers.lua: Layer
 lua/svg/text_outlines.lua: Listed
 lua/svg/scene_painter.lua: Seen Source Level
 lua/svg/paths.lua: Path Line
-lua/svg/resolved_svg.lua: Wants Picture
+lua/svg/resolved_svg.lua: Picture
 lua/svg/scene.lua: Stop Gradient Pattern View Paint Stroke Shape Image Clip Mask Primitive Group Node Scene Corner Around
 lua/svg/stroke.lua: Options
 lua/svg/css_cascade.lua: Style Said Rule Sheets
@@ -896,7 +896,7 @@ lua/text/glyphs.lua: Entry
 lua/text/harfbuzz.lua: Axis Colors Take Point Color Stop Stops Solid Picture Paint Variations
 lua/text/language.lua: Tag
 lua/text/layout.lua: Fonts Stops Style Begun Glyph Shaped Item Line Origin Piece Segment Cluster Rect
-lua/text/line_edits.lua: Block Marks Blocks Line
+lua/text/line_edits.lua: Block Blocks Line
 lua/text/virtualized_layout.lua: Top Row
 lua/text/find_and_replace.lua: Step
 lua/text/one_glyph.lua: Bytes Reader Index Place
@@ -922,18 +922,13 @@ lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Lo
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box
 lua/ui/input_bindings.lua: Binding Command
-lua/ui/code_colors.lua: Group Changed Marks
-lua/ui/compared.lua: Colors
 lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
 lua/ui/window_border.lua: Of
-lua/ui/edit_review.lua: Options Row
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
 lua/ui/window_fade.lua: Hole
-lua/ui/text_field.lua: Options Code Spot Outline
-lua/ui/field_help.lua: Wants Options Said Item Popup Key
+lua/ui/field_help.lua: Key
 lua/ui/grid_shown.lua: Colors
-lua/ui/help_popup.lua: Options Read
 lua/ui/highlight.lua: Highlight
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/grid_areas.lua: Track
@@ -941,7 +936,7 @@ lua/ui/style_sheets.lua: Color LinearGradient RadialGradient Shadow StyleRule Co
 lua/ui/markdown_elements.lua: Options
 lua/ui/marking_menu.lua: Box
 lua/ui/control_symbols.lua: Corner Mark
-lua/ui/markup.lua: Attribute Element Words Writing Outline
+lua/ui/markup.lua: Attribute Element Words Writing
 lua/ui/meaning.lua: Box About Drawn Within
 lua/ui/menu.lua: MenuItem
 lua/ui/page.lua: Options
@@ -951,10 +946,9 @@ lua/ui/zoomable_plane.lua: Point WindowRectCallback
 lua/ui/window_renderer.lua: CheckboxOptions
 lua/ui/styles.lua: Has Condition Sheet Use
 lua/ui/tab_strip.lua: Tab
-lua/ui/text_commands.lua: Run Command Move
+lua/ui/text_commands.lua: Command
 lua/ui/page_description.lua: TextElement MenuItem GroupElement Page
 lua/ui/toolbar.lua: Live Moving Waveform
-lua/ui/text_field_renderer.lua: Action
 lua/ui/window.lua: Box
 lua/unicode/bidi.lua: Para Run Open
 lua/unicode/encoding_guess.lua: Known

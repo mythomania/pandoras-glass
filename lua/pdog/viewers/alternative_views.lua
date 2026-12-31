@@ -255,7 +255,7 @@ function M.new(inner, o)
 				shown = other
 				put(new)
 				local field = new.text and new.text()
-				if field then field:ask() end
+				if field then field:request_focus() end
 				noted:record_change("")
 				around.on_state_changed()
 			end

@@ -342,9 +342,9 @@ function M.create_chooser_panel(own, o)
 	--: is(columns, List(elements.Element)); is(children, List(elements.Element))
 	if field then
 		local style = o.user_preferences.get_text_style(FONT_SIZE_PX + 1)
-		local ed = text_field_renderer.wear(field, style)
+		local ed = text_field_renderer.prepare_editor(field, style)
 		children[1] = { discriminator = "group", key = "text", layout_manager = ENTRY, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_panel_background, draw_arguments = { 0, colors.secondary_text_color, colors.corner_radius_px } },
-			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.text_color, text_halo = colors.text_halo, editor = ed, editor_revision = field:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.selected_text_outline_color, caret_color = colors.text_color, control = text_field_renderer.edit({ name = own.label, field = field }) } } }
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.text_color, text_halo = colors.text_halo, editor = ed, editor_revision = field:get_edit_revision(), selection_color = colors.selected_text_background_color, selection_outline_color = colors.selected_text_outline_color, caret_color = colors.text_color, control = text_field_renderer.create_text_field_control({ accessible_name = own.label, text_field = field }) } } }
 	end
 	local fills, fill = own.list_completions, own.accept_completion
 	local offered = field and fills and fill and fills() or {}

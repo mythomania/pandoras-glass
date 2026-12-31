@@ -771,7 +771,7 @@ local function text_layout(node, el)
 	if not layout then
 		local emphasis = marks and {} or nil --: is(emphasis, Optional(List(text_layouts.Emphasis)))
 		for _, highlighted_range in ipairs(marks or {}) do
-			local kind = text_editor.named(code_colors.emphasis, highlighted_range.name)
+			local kind = text_editor.named(code_colors.EMPHASIS_BY_NAME, highlighted_range.name)
 			if kind and emphasis then emphasis[#emphasis + 1] = { start_byte = highlighted_range.from_byte, end_byte = highlighted_range.to_byte, font_style = kind } end
 		end
 		layout = text_layouts.new(el.text, el.style, emphasis)
@@ -1896,7 +1896,7 @@ end
 
 -- Draws the background of a removed row.
 local function draw_removed_row_background(list, node, row, left, mild)
-	--: is(list, display_lists.DisplayList); is(node, Node); is(row, text_editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
+	--: is(list, display_lists.DisplayList); is(node, Node); is(row, text_editor.ShownRow); is(left, Number); is(mild, code_colors.DiffBackgroundColors)
 	--: returns()
 	if row.discriminator == "fold" then return end
 	local aside = get_text_view_state(node).base_text_column
@@ -1988,7 +1988,7 @@ local CHANGE_MARK_WIDTH_PX, CHANGE_MARK_DASH_PX, CHANGE_MARK_GAP_PX = 3, 5, 3
 local function draw_change_marks(list, el, on, first, last, gutter)
 	--: is(list, display_lists.DisplayList); is(el, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number); is(gutter, Number)
 	--: returns()
-	local by_kind = code_colors.marks(el.color)
+	local by_kind = code_colors.get_change_mark_colors(el.color)
 	-- Between the numbers and the signs for folding; without these, in the space beside the text.
 	local x = gutter > 0 and gutter - get_line_number_gap(el.style) + 1 or -2 * CHANGE_MARK_WIDTH_PX
 	for _, change_mark in ipairs(on:change_marks(first, last)) do
@@ -2018,7 +2018,7 @@ local function draw_token_backgrounds(list, el, on, first, last, left)
 	--: is(list, display_lists.DisplayList); is(el, elements.TextElement); is(on, text_editor.Editor); is(first, Number); is(last, Number); is(left, Number)
 	--: returns()
 	if not on.tokens then return end
-	local fill, line = code_colors.token(el.color)
+	local fill, line = code_colors.get_token_colors(el.color)
 	local whole, names = on:token_boxes(first, last)
 	for _, r in ipairs(whole) do list:round_rect(r.x + left - TOKEN_MARGIN_PX, r.y + 1, r.w + 2 * TOKEN_MARGIN_PX, r.h - 2, TOKEN_CORNER_RADIUS_PX, fill, 1, line) end
 	for _, r in ipairs(names) do list:round_rect(r.x + left - TOKEN_MARGIN_PX, r.y + 1, r.w + TOKEN_MARGIN_PX, r.h - 2, TOKEN_CORNER_RADIUS_PX, fill) end
@@ -2058,7 +2058,7 @@ local function draw_visible_lines(list, node, el, on)
 		for _, r in ipairs(on:same_boxes(shown.first, shown.last)) do list:fill(r.x + left, r.y, r.w, r.h, same) end
 	end
 	if shows and shows.has_indentation_guides and not aside then
-		local faint = code_colors.faint(el.color)
+		local faint = code_colors.get_faint_color(el.color)
 		for _, r in ipairs(on:guides(shown.first, shown.last)) do list:fill(floor(r.x + left), r.y, r.w, r.h, faint) end
 	end
 	draw_selection(list, el, shown.pair, left)
@@ -2099,7 +2099,7 @@ local function draw_visible_lines(list, node, el, on)
 	draw_fold_signs(beside, list, node, el, on, shown.first, shown.last, left, gutter)
 	if on.differs then draw_change_marks(beside, el, on, shown.first, shown.last, gutter) end
 	if on.help then
-		local by_kind = code_colors.problems(el.color)
+		local by_kind = code_colors.get_problem_colors(el.color)
 		for _, one in ipairs(on:problem_marks(shown.first, shown.last)) do
 			for _, r in ipairs(one.text_rects) do draw_problem_underline(list, one.problem_severity, r.x + left, r.y + r.h - 3, r.w, by_kind[one.problem_severity] or el.color) end
 		end

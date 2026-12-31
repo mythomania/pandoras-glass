@@ -449,14 +449,14 @@ lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction 
 lua/ui/adjacent_controls.lua: AdjacentControls.hide AdjacentControls.hide_until_pointer_moves AdjacentControls.show_without_pointer AdjacentControls.cancel_press AdjacentControls.close_all_popups AdjacentControls.update AdjacentControls.show_popups AdjacentControls.is_drawn AdjacentControls.close
 lua/ui/atspi.lua: Reader.sync Reader.close
 lua/ui/attached_popup.lua: AttachedPopup.handle_key AttachedPopup.draw_if_changed AttachedPopup.is_drawn AttachedPopup.get_ms_until_next_event AttachedPopup.close
-lua/ui/compared.lua: comparison.swap Compared.unfollow Compared.swap Compared.close
+lua/ui/compared.lua: comparison.swap FieldComparison.stop_following_base FieldComparison.swap_sides FieldComparison.close
 lua/ui/desktop_shade.lua: return
 lua/ui/desktop_stillness.lua: return
-lua/ui/edit_review.lua: Review.follow Review.get_selected_entries Review.refresh Review.status Review.find_error_message Review.close
+lua/ui/edit_review.lua: EditReview.preview_active_row EditReview.get_selected_entries EditReview.refresh EditReview.get_status_text EditReview.find_error_message EditReview.close
 lua/ui/element_tree.lua: UI.close UI.resize UI.take_errors UI.process_item_queries UI.update UI.list_missed_changes
-lua/ui/field_help.lua: nothing Help.edits Help.close_popup Help.explain Help.fix Help.go_to_definition Help.list_uses Help.complete Help.touched Help.close
+lua/ui/field_help.lua: do_nothing Help.prepare_for_editing Help.close_popup Help.show_explanation Help.show_fixes Help.go_to_definition Help.list_uses Help.show_completions Help.handle_field_change Help.close
 lua/ui/grid.lua: Grid.update_column_offsets
-lua/ui/help_popup.lua: Popup.close Popup.update_popup Popup.is_drawn
+lua/ui/help_popup.lua: HelpPopup.close HelpPopup.update_popup HelpPopup.is_drawn
 lua/ui/input.lua: Input.update_hover Input.press_button Input.move_pointer Input.release_button Input.cancel_gesture Input.leave_window Input.scroll_wheel Input.end_drag_over Input.hide_focus_indicator Input.get_focused_text_field
 lua/ui/key_navigation_steps.lua: return
 lua/ui/layout_functions.lua: M.place_centered
@@ -473,7 +473,7 @@ lua/ui/offset_drawing.lua: return
 lua/ui/search.lua: Search.close
 lua/ui/select.lua: Select.is_open Select.close
 lua/ui/test_window.lua: TestWindow.process_pending_changes TestWindow.get_node
-lua/ui/text_field.lua: Field.detach Field.text Field.size Field.has_lines Field.can_change Field.go_to_change Field.touched Field.colored Field.recolored Field.get_edit_revision Field.ask
+lua/ui/text_field.lua: Field.detach Field.get_text Field.get_byte_count Field.is_multiline Field.is_editable Field.select_first_change Field.record_change Field.get_highlight_revision Field.record_highlight_change Field.get_edit_revision Field.request_focus
 lua/ui/title_bar.lua: return
 lua/ui/window.lua: Windows.clear_clipboard Windows.report_window_placements Windows.close_all Windows.request_memory_release Windows.run
 lua/ui/window_border.lua: return

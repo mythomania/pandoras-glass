@@ -130,10 +130,10 @@ function M.new(opener, installing)
 			--: returns()
 			local own = face
 			face = new
-			if field:text() == "" or own and field:text() == offered then field:replace_with(new.sample) end
+			if field:get_text() == "" or own and field:get_text() == offered then field:update_text(new.sample) end
 			offered = new.sample
 			local now = opened
-			if now then now.font_preview:set_text(field:text()) end
+			if now then now.font_preview:set_text(field:get_text()) end
 			look_installed()
 			changed()
 		end

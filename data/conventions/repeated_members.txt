@@ -928,7 +928,7 @@ lua/pdog/chat_pieces.lua Piece: next
 lua/pdog/checking_backgrounds.lua Options: read home told
 lua/pdog/checking_backgrounds.lua Checking: check
 lua/pdog/confirmation_dialog.lua Asked: no
-lua/pdog/confirmation_dialog.lua Field: label
+lua/pdog/confirmation_dialog.lua Field: label is_password
 lua/pdog/confirmation_dialog.lua Options: now_ms seen bindings windows person log
 lua/pdog/confirmation_dialog.lua Other: text is_destructive run
 lua/pdog/confirmation_dialog.lua Asked: field typed other is_destructive is_ready closed question description yes run
@@ -1276,7 +1276,7 @@ lua/pdog/search.lua Row: key label secondary_text is_first fit copies
 lua/pdog/search.lua Search: sources ask
 lua/pdog/search_rows.lua Changes: changed_rows gone
 lua/pdog/search_rows.lua Listing: list find_row_by_key subscribe_to_changes
-lua/pdog/theme.lua TextAssistanceSettings: problems completion explanations
+lua/pdog/theme.lua TextAssistanceSettings: problems
 lua/pdog/theme.lua Backdrop: window finder menu marking panel
 lua/pdog/theme.lua Background: file mode scale insets
 lua/pdog/theme.lua ListLook: sort filter layout
@@ -4259,9 +4259,9 @@ lua/ui/chooser.lua ChoiceGroup: label discriminator choices
 lua/ui/chooser.lua Chooser: get_color id label is_always_visible text_field get_value_text
 lua/ui/chooser.lua MaxPanelSize: width height
 lua/ui/chooser.lua ChooserOptions: user_preferences colors icon_name on_hint_changed scroll_bar_state
-lua/ui/code_colors.lua Group: color names
-lua/ui/code_colors.lua Changed: added removed
-lua/ui/code_colors.lua Marks: added changed removed
+lua/ui/code_colors.lua NamedColorGroup: color
+lua/ui/code_colors.lua DiffBackgroundColors: added removed
+lua/ui/code_colors.lua ChangeMarkColors: added changed removed
 lua/ui/color_chooser.lua NamedColor: label color
 lua/ui/color_chooser.lua ColorChooserOptions: id label palette show_message get_color
 lua/ui/control.lua Key: text is_repeat time_ms
@@ -4269,13 +4269,13 @@ lua/ui/control.lua PressEvent: x y element_width element_height press_count is_s
 lua/ui/control.lua PointerPosition: x y
 lua/ui/control.lua DragEvent: x y element_width element_height is_start is_end is_ctrl_pressed device
 lua/ui/control.lua PointerInput: discriminator button x y element_width element_height press_count is_shift_pressed is_ctrl_pressed device
-lua/ui/control.lua TreePosition: depth
+lua/ui/control.lua TreePosition: depth sibling_count sibling_index
 lua/ui/control.lua CellDescription: name is_selected box
 lua/ui/control.lua TableCells: count_rows find_row_index
 lua/ui/control.lua InnerBox: x y width height
 lua/ui/control.lua InnerControl: key control box
 lua/ui/control.lua SelectionFrame: fill_color line_color on_cancel
-lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer is_focusable
+lua/ui/control.lua ControlProperties: set_checked should_capture_key is_horizontal role name is_selected checked_state is_disabled column_names press on_pointer_leave should_preserve_focus is_expanded get_copied_text on_key paste_text text_field value_text selection_frame paste_data_offer is_focusable get_pixels_per_unit
 lua/ui/control.lua ItemSource: count_items
 lua/ui/control.lua Box: x y width height
 lua/ui/desktop_stillness.lua Source: key is_still
@@ -4295,8 +4295,8 @@ lua/ui/window_styles.lua BoxMetrics: border_width min_width max_width min_height
 lua/ui/window_styles.lua BoxStructure: is_right_to_left has_background is_vertically_centered should_keep_content_height intrinsic_widths reserved_width em_px
 lua/ui/window_styles.lua -: base style
 lua/ui/window_styles.lua PictureBoxOptions: key control width height
-lua/ui/edit_review.lua Options: set now_ms ui_state name colors code open
-lua/ui/edit_review.lua Row: text entry part at count
+lua/ui/edit_review.lua EditReviewOptions: now_ms ui_state
+lua/ui/edit_review.lua ReviewRow: sibling_index sibling_count
 lua/ui/elements.lua UserPreferences: get_text_style is_right_to_left has_no_hover prefers_dark_colors prefers_reduced_motion em_px
 lua/ui/elements.lua AvailableSpace: width height is_right_to_left horizontal_scroll_position max_overscroll_after max_overscroll_before
 lua/ui/elements.lua LayoutChild: measure_intrinsic_widths measure get_min_and_empty_width
@@ -4314,16 +4314,15 @@ lua/ui/elements.lua NestedUiContext: is_quiet timer_queue item_query_queue inter
 lua/ui/elements.lua PartElement: discriminator key control argument create_element
 lua/ui/window_fade.lua Hole: x y w h fade
 lua/ui/text_field.lua SavedFieldState: content anchor caret affinity undo_stack redo_stack
-lua/ui/text_field.lua Options: text content password multiline can_change now_ms
-lua/ui/text_field.lua Code: line block_comment_markers indent blocks
-lua/ui/text_field.lua Worn: style editor
+lua/ui/text_field.lua TextFieldOptions: text content is_password now_ms
+lua/ui/text_field.lua CodeOptions: block_comment_markers
+lua/ui/text_field.lua StyledEditor: text_style editor
 lua/ui/text_field.lua QuotedTextRange: from_byte to_byte text
-lua/ui/text_field.lua Spot: line
-lua/ui/field_help.lua Wants: problems completion explanations
-lua/ui/field_help.lua Options: event_loop name show_message
-lua/ui/field_help.lua Said: kind text
-lua/ui/field_help.lua Item: label about changes
-lua/ui/field_help.lua Popup: kind at texts items active caret to
+lua/ui/text_field.lua LocatedTextRange: line_number
+lua/ui/field_help.lua FieldHelpOptions: event_loop document_name show_message
+lua/ui/field_help.lua PopupText: text
+lua/ui/field_help.lua PopupItem: label explanation
+lua/ui/field_help.lua HelpPopupContent: kind start_byte end_byte
 lua/ui/field_help.lua Key: is_shift_pressed is_ctrl_pressed is_super_pressed key_name is_alt_pressed
 lua/ui/object_fit_css.lua PictureResource: url width height
 lua/ui/grid.lua GridOptions: event_loop table copy_text show_message saved_state
@@ -4349,8 +4348,8 @@ lua/ui/grid_shown.lua CellEditorBox: x y width height max_width
 lua/ui/grid_shown.lua TextLayoutCache: layout_count
 lua/ui/grid_shown.lua OutlinedSides: above below left right
 lua/ui/grid_shown.lua -: id grid
-lua/ui/help_popup.lua Options: person colors scale open
-lua/ui/help_popup.lua Read: ink texts
+lua/ui/help_popup.lua HelpPopupOptions: user_preferences get_colors get_pixels_per_unit open_popup
+lua/ui/help_popup.lua ExplanationCache: text_color
 lua/ui/highlight.lua Highlight: background_color outline_color
 lua/ui/input.lua ClipboardAccess: set_text read_text set_data_source get_data_offer
 lua/ui/input.lua PointerModifiers: device is_shift_pressed is_ctrl_pressed is_alt_pressed time_ms
@@ -4461,8 +4460,8 @@ lua/ui/styles.lua Sheet: look colors known areas fits kinds elements pictures
 lua/ui/styles.lua Use: name kinds
 lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua TabStripOptions: label tabs user_preferences colors
-lua/ui/text_commands.lua Command: id label keys changes moves lines code compares swaps helps run
-lua/ui/text_commands.lua Needs: changes moves lines code compares swaps helps
+lua/ui/text_commands.lua Command: id label requires_editable_text only_moves_caret requires_multiline_text requires_code requires_comparison requires_swappable_comparison required_help_feature run
+lua/ui/text_commands.lua CommandRequirements: requires_editable_text only_moves_caret requires_multiline_text requires_code requires_comparison requires_swappable_comparison required_help_feature
 lua/ui/page_description.lua HeadingElement: discriminator key style_rule state_names text
 lua/ui/page_description.lua TextElement: discriminator key style_rule state_names text font_family accessible_name progress
 lua/ui/page_description.lua PictureElement: discriminator key style_rule state_names picture_name
@@ -4512,8 +4511,8 @@ lua/ui/element_tree.lua ElementBackground: x y width height corner_radius_px
 lua/ui/test_window.lua TestClock: now_ms
 lua/ui/test_window.lua TestWindowOptions: person glyphs memory ui_state create_root_element width height scale clock should_focus_first_element
 lua/ui/test_window.lua PressModifiers: is_shift_pressed is_ctrl_pressed is_alt_pressed
-lua/ui/text_field_renderer.lua Action: id label run
-lua/ui/text_field_renderer.lua FieldOptions: name field on_editing_ended
+lua/ui/text_field_renderer.lua AvailableCommand: id label run
+lua/ui/text_field_renderer.lua TextFieldControlOptions: accessible_name text_field on_editing_ended
 lua/ui/window.lua WindowSystem: now_ms open_window find_window_role_error create_idle_garbage_collector collect_garbage_for_ms
 lua/ui/window.lua WindowMenu: style_sheet list_items
 lua/ui/window.lua DataTransferCallbacks: on_drag_moved find_draggable_content find_accepted_media_type on_drag_over_changed on_drop_or_paste
@@ -4790,7 +4789,7 @@ lua/writing/language_assistant.lua TextEdit: from_byte to_byte text
 lua/writing/language_assistant.lua TextPlace: name from_byte to_byte
 lua/writing/language_assistant.lua Fix: title changes
 lua/writing/language_assistant.lua Problem: from_byte to_byte message list_fixes
-lua/writing/language_assistant.lua Completion: label changes
+lua/writing/language_assistant.lua Completion: label changes explanation
 lua/writing/language_assistant.lua Renaming: at_byte
 lua/writing/language_assistant.lua OpenText: name content list_problems change edit close complete explain rename
 lua/writing/language_assistant.lua LanguageAssistant: open close
@@ -4908,3 +4907,4 @@ lua/ui/element_tree.lua LineNumberLayouts: layout_count
 lua/pdog/naming_rules.lua SymbolFacts: symbol_name
 lua/ui/style_sheets.lua DefaultFocusStyle: conditional_style
 lua/ui/window_styles.lua WindowStyler: find_picture em_px
+lua/writing/language_assistant.lua SeenPlace: line_number

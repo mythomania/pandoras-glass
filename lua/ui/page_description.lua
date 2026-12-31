@@ -145,7 +145,7 @@ function M.get_sidebar(page)
 	--: is(page, Page)
 	--: returns(Optional(GroupElement))
 	local main, sidebar = page.main_element, page.sidebar
-	if sidebar and not (main.discriminator == "plane" or main.discriminator == "document" or main.discriminator == "field" and main.text_field:has_lines()) then
+	if sidebar and not (main.discriminator == "plane" or main.discriminator == "document" or main.discriminator == "field" and main.text_field:is_multiline()) then
 		error("only what fills the page can have something beside it: a plane, a document, or a field of several lines", 0)
 	end
 	return sidebar

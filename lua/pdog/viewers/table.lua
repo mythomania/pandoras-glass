@@ -246,7 +246,7 @@ return function(o)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })
 			if kind == "csv" then file.look = in_utf8.look end
-			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:get_text_field("draft", { text = "", multiline = true, can_change = false, now_ms = tools.now_ms }) })
+			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:get_text_field("draft", { text = "", is_multiline = true, is_editable = false, now_ms = tools.now_ms }) })
 			local look = kind == "csv" and drafts.look or file.look
 			local inner = tables_of(kind, around.resource.name, look, around.get_address)
 			if not inner then return told(nil) end
@@ -722,7 +722,7 @@ return function(o)
 				local now, own_text = view, text
 				is_text, is_switching, chosen = so, false, so and "text" or "table"
 				if now then if so then now.tools = own_text and own_text.tools else now.tools = can_write and { tool } or nil end end
-				if so and own_text then own_text.field:ask() end
+				if so and own_text then own_text.field:request_focus() end
 				local one = current
 				if not so and one then
 					one.grid.is_focus_requested = true
@@ -1108,7 +1108,7 @@ return function(o)
 					local own_text = text
 					if not is_there or not own_text then return told(nil) end
 					is_text = true
-					own_text.field:ask()
+					own_text.field:request_focus()
 					begin()
 				end)
 			end

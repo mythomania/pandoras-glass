@@ -87,7 +87,7 @@ function M.new(o)
 		for path, one in pairs(open) do
 			if not is_below(path, folder) or not one.is_unsaved() then continue end
 			local field = one.field()
-			if field then out[path] = field:text() else others[path] = true end
+			if field then out[path] = field:get_text() else others[path] = true end
 		end
 		for _, path in ipairs(o.written.unsaved()) do
 			if open[path] or not is_below(path, folder) then continue end
@@ -169,7 +169,7 @@ function M.new(o)
 		--: is(one, One)
 		--: returns()
 		local field = one.field
-		if field then return field:touched() end
+		if field then return field:record_change() end
 		local saved = one.on:create_saved_state()
 		if not saved then return end
 		o.written.adopt(one.path, "text", { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, undo_stack = saved.undo_stack, redo_stack = saved.redo_stack })

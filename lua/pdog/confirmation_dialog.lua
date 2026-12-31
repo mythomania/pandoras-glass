@@ -44,12 +44,12 @@ function M.open(o, asked)
 	local function finish() over(false) end
 	local kept = keeping.new(nil)
 	local wanted, now_ms = asked.field, o.now_ms
-	local field = wanted and now_ms and kept:get_text_field("answer", { password = wanted.is_password, now_ms = now_ms }) or nil
+	local field = wanted and now_ms and kept:get_text_field("answer", { is_password = wanted.is_password, now_ms = now_ms }) or nil
 	-- Typing goes there from the start.
-	if field then field:ask() end
+	if field then field:request_focus() end
 	local function agree()
 		local typed = asked.typed
-		if field and typed then typed(field:text()) end
+		if field and typed then typed(field:get_text()) end
 		over(true)
 	end
 	local window, why = o.windows:open_window({ title = asked.question, person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 280, min_height = 120,

@@ -355,10 +355,10 @@ local function press_text_field(node, field, x, y, count, extend, adds)
 	local opens = count == 2 and not extend and not field.edited_text.can_change and field.try_begin_editing
 	if opens then
 		text_field_renderer.get_editor(field):press(x - node.drawn_x + element_tree.get_hidden_start_width(node), y - node.drawn_y, "char", false, false)
-		if opens() then return field:touched() end
+		if opens() then return field:record_change() end
 	end
 	text_field_renderer.get_editor(field):press(x - node.drawn_x + element_tree.get_hidden_start_width(node), y - node.drawn_y, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
-	field:touched()
+	field:record_change()
 end
 
 -- Whether there is selected text at this position.
@@ -720,7 +720,7 @@ local function claim_gesture(self, gesture, x, y)
 		local what = { text = field.edited_text:selected_text(), element_paths = gesture.paths }
 		--: is(what, DraggedContent)
 		if dragged(what) then
-			self.gesture, self.dragged_text_source = nil, { path = lifting, version = field:version() }
+			self.gesture, self.dragged_text_source = nil, { path = lifting, version = field:get_content() }
 			return
 		end
 		press_text_field(lifted, field, gesture.x, gesture.y, 1, false)
@@ -875,7 +875,7 @@ function Input:move_pointer(x, y)
 	elseif node and field then
 		local at_x, at_y = element_tree.point_to_node_coordinates(node, x, y)
 		text_field_renderer.get_editor(field):drag(at_x - node.drawn_x + element_tree.get_hidden_start_width(node), at_y - node.drawn_y)
-		field:touched()
+		field:record_change()
 	elseif gesture.selecting_field_path then
 		gesture.is_finished = true
 	end
@@ -1146,13 +1146,13 @@ function Input:drop_data_offer(x, y, data_offer)
 	if not node or not field then return data_offer.finish_reading() end
 	local paste = node.element.control and node.element.control.paste_text
 	self.ui:set_focus(node.path, false)
-	if lifted and lifted.path == node.path and field:is_at(lifted.version) then
+	if lifted and lifted.path == node.path and field:has_content(lifted.version) then
 		field.edited_text:move(at)
-		field:touched()
+		field:record_change()
 		return data_offer.finish_reading()
 	end
 	field.edited_text:select(at, at)
-	field:touched()
+	field:record_change()
 	data_exchange.read_text(data_offer, function(text)
 		data_offer.finish_reading()
 		if text and paste then paste(text) end
