@@ -114,7 +114,7 @@ function M.inside(c, memory, root)
 	--: extends(Parent, net_streams.Stream)
 	-- TODO: SetPriorityClass with PROCESS_MODE_BACKGROUND_BEGIN
 	local start = M.new({ c = c, memory = memory, turns = turns, root = root, now_ms = c.win_now_ms, log = function(_) end })
-	local context = { disk_folders = function(is_low)
+	local context = { create_disk_folders = function(is_low)
 		--: is(is_low, Boolean)
 		local disk = folders({ is_low_priority = is_low, start_worker_process = start, schedule = turns.wake, now_ms = c.win_now_ms, watch_folder = watching({ c = c, memory = memory, turns = turns }) })
 		return { get_folder = disk.get_folder, close = disk.close }

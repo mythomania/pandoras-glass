@@ -17,7 +17,7 @@ return function(sys)
 	local disk = nil --: is(disk, Optional(worker_processes.DiskFolders))
 	local tools = { now_ms = sys.now_ms, now_unix_seconds = sys.now_unix_seconds, schedule = sys.schedule } --: is(tools, finding_indexed.EventLoopWithUnixTime)
 	return keeping.create_server({ now_ms = sys.now_ms, schedule = sys.schedule, create_index_maintainer = folder_indexed.create_index_maintainer({ dependencies = tools, get_folder = function(path)
-		local own = disk or sys.disk_folders(true)
+		local own = disk or sys.create_disk_folders(true)
 		disk = own
 		return own.get_folder(path)
 	end, read_text = function(bytes)

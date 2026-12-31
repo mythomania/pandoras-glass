@@ -151,7 +151,7 @@ return function(outside, how)
 		output = function(path, text) outside.write("=== " .. path .. "\n" .. text .. (text:sub(-1) == "\n" and "" or "\n")) end,
 		print_error = function(text) outside.write_error(text .. "\n") end,
 		clock = outside.clock, unix_time = outside.unix_time, collectgarbage = outside.collectgarbage, random = outside.random,
-		load = modules.load, library = modules.require, globals = globals,
+		load = modules.load_file, library = modules.require, globals = globals,
 		load_text = function(text, name, own) return assert(luajit.load(text, name, own)) end,
 		compile = function(source, with_operands)
 			local code, message = luajit.load(source, "source", {})

@@ -1,6 +1,6 @@
 -- pdog.folder_snapshot for folders on the disks of this computer: from their outline (folders.disk_folder), so that things aren't written as JSON and read again before they're shown.
 --
---   listed_here({ disk, reached, reach, types, path_of }) -> { list, glance }. disk: of sys.disk_folders. reached: what `reach` is made of. path_of(at): nil: it isn't on a disk of this computer
+--   listed_here({ disk, reached, reach, types, path_of }) -> { list, glance }. disk: of sys.create_disk_folders. reached: what `reach` is made of. path_of(at): nil: it isn't on a disk of this computer
 --     list: list(folder_at, before, told, with_hidden): as listed.list, for any folder. before: the Listed that was shown until now, or nil
 --     glance(folder_at, most, told): how many things are in it, and the first names; or told(nil): it has to be listed
 local described = require("web.type_descriptions")

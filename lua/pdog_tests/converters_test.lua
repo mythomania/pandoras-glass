@@ -13,7 +13,7 @@ local function original(world, name) return { content = samples.FORMATS[name](wo
 local function read(world, reader, what) return world.value(function(told) return reader.read(what, told) end) end
 local function named(losses)
 	local all = {}
-	for i, one in ipairs(losses) do all[i] = one.lost_item_description .. (one.content and ": " .. one.content:gsub("%s+", " ") or "") .. " (" .. one.reason .. ")" end
+	for i, one in ipairs(losses) do all[i] = one.lost_item_description .. (one.identifying_content and ": " .. one.identifying_content:gsub("%s+", " ") or "") .. " (" .. one.reason .. ")" end
 	return table.concat(all, "\n")
 end
 

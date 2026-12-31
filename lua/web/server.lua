@@ -94,9 +94,9 @@ local REVALIDATED_CACHE_CONTROL = "private, no-cache"
 --   the HTML don't run, only script files do.
 -- get_root_writers(device_id): Returns the first objects of the paths for web.resource_server, or nil if the device has no access.
 -- is_device_read_only(device_id): Whether methods that change something are missing for the device. If the function is nil, none are.
--- get_shared_objects, page_build_id, page_state_store, has_running_changes: As in web.shared_object_server.
+-- create_shared_objects, page_build_id, page_state_store, has_running_changes: As in web.shared_object_server.
 -- saved_devices, save_devices: initial_devices and on_devices_changed of web.device_registry.
---: SiteOptions = { site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), get_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
+--: SiteOptions = { site_name = String, port = Number, listen_addresses = Optional(List(String)), get_base_urls = Function({ Number }, { List(String) }), get_content = Function({ String, String, InitialValuesReader }, { Optional(HttpContent) }), get_root_writers = Optional(Function({ String }, { Optional(resource_server.RootWriters) })), is_device_read_only = Optional(Function({ String }, { Boolean })), create_shared_objects = Function({ String }, { shared_object_server.SharedObjects }), page_build_id = String, page_state_store = Optional(shared_object_server.PageStateStore), has_running_changes = Optional(Function({}, { Boolean })), saved_devices = Optional(device_registry.SavedDevices), save_devices = Optional(Function({ device_registry.SavedDevices }, {})) }
 
 local SECURITY_HEADERS = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -923,7 +923,7 @@ function WebServer:host_site(site)
 	--: is(process_work, Function({}, {}))
 	--: is(schedule_processing, Function({}, {}))
 	local function on_timer() process_work() end
-	local object_server = shared_object_server.new({ create_shared_objects = site.get_shared_objects, page_build_id = site.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end, page_state_store = site.page_state_store, has_running_changes = site.has_running_changes })
+	local object_server = shared_object_server.new({ create_shared_objects = site.create_shared_objects, page_build_id = site.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end, page_state_store = site.page_state_store, has_running_changes = site.has_running_changes })
 	local find_call_registry = function() return nil end
 	--: is(find_call_registry, Function({ String }, { Optional(call_registry.CallRegistry) }))
 	local site_event_stream = event_stream.new({ find_call_registry = function(device_id) return find_call_registry(device_id) end, now_ms = options.now_ms, log = options.log, schedule_processing = function() schedule_processing() end })
