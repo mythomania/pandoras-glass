@@ -27,7 +27,7 @@ local SIGNATURE_BYTES = 15
 local HEADER_BITS = (SIGNATURE_BYTES + 4) * 8
 
 local function get_stored_size(picture)
-	--: is(picture, pictures.Picture)
+	--: is(picture, pictures.OpenImage)
 	--: returns(Number, Number)
 	local has_swapped_axes = (picture.exif_orientation or 1) > 4
 	return has_swapped_axes and picture.height or picture.width, has_swapped_axes and picture.width or picture.height
@@ -36,7 +36,7 @@ M.size_of = get_stored_size
 
 -- The part of the seen image that these columns of the stored one are in.
 local function rectangle_from_stored_columns(picture, column_count)
-	--: is(picture, pictures.Picture); is(column_count, Number)
+	--: is(picture, pictures.OpenImage); is(column_count, Number)
 	--: returns(pictures.ImageRectangle)
 	local w, h = get_stored_size(picture)
 	local first_offset, column_step, row_step = image_orientation.spread(picture.exif_orientation or 1, w, h)
@@ -64,7 +64,7 @@ local function read_hidden_bytes(image, orientation, column_count, height, is_in
 end
 
 function M.read_pixel_metadata(picture, inflate, callback)
-	--: is(picture, pictures.Picture); is(inflate, byte_functions.Inflate); is(callback, Function({ Optional(PixelMetadata), Optional(String) }, {}))
+	--: is(picture, pictures.OpenImage); is(inflate, byte_functions.Inflate); is(callback, Function({ Optional(PixelMetadata), Optional(String) }, {}))
 	--: returns()
 	local w, h = get_stored_size(picture)
 	local orientation = picture.exif_orientation or 1

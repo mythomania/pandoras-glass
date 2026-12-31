@@ -17,7 +17,7 @@ local idle, other_end = pair()
 local function read_file(path) return (support.files.read_file(path)) end
 local start, signal = support.locked(sockets, fail)
 local started = {}
-local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = function(work)
+local its = pictures({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = function(work)
 	local process, why = start(work)
 	started[#started + 1] = process
 	return process, why
@@ -190,7 +190,7 @@ end
 
 function T.a_cropped_image_is_read_with_all_options()
 	local picture = open("four.jpg")
-	local cropped = cropped_reader.new(picture, { x = 24, y = 0, width = 24, height = 16 })
+	local cropped = cropped_reader.create_cropped_source(picture, { x = 24, y = 0, width = 24, height = 16 })
 	local image = read(cropped, { should_read_16_bit_channels = true })
 	local channels = assert(image.rgba16_pixels, "it has no pixels with 16 bits per channel")
 	-- The upper right quarter is green.
@@ -297,15 +297,15 @@ function T.what_a_file_says_of_a_picture()
 	end
 	local size = box("ispe", big(48, 4) .. big(32, 4), 0)
 	local one = about(of(size, box("colr", "nclx" .. big(9, 2) .. big(16, 2) .. big(5, 2) .. "\128")))
-	eq(one.colors.primaries, 9)
-	eq(one.colors.trc, 16)
-	eq(one.colors.matrix, 5)
-	eq(one.colors.is_full, true)
-	eq(about(of(size, box("colr", "nclx" .. big(1, 2) .. big(13, 2) .. big(5, 2) .. "\0"))).colors.is_full, false)
-	eq(about(of(size, box("colr", "prof what isn't one"))).colors, nil)
+	eq(one.heif_colors.primaries, 9)
+	eq(one.heif_colors.transfer_characteristics, 16)
+	eq(one.heif_colors.matrix, 5)
+	eq(one.heif_colors.is_full_range, true)
+	eq(about(of(size, box("colr", "nclx" .. big(1, 2) .. big(13, 2) .. big(5, 2) .. "\0"))).heif_colors.is_full_range, false)
+	eq(about(of(size, box("colr", "prof what isn't one"))).heif_colors, nil)
 	-- Cut after it was turned: 32x48 then, and what is cut at the left was at the top.
 	one = about(of(size, irot(1), clap(20, 48, -4, 0)))
-	eq(("%d %d %d %d %d"):format(one.left, one.top, one.right, one.bottom, one.way), "0 4 0 8 8")
+	eq(("%d %d %d %d %d"):format(one.left, one.top, one.right, one.bottom, one.exif_orientation), "0 4 0 8 8")
 	-- More than there is.
 	one = about(of(size, clap(60, 32, 0, 0)))
 	eq(one.left + one.top + one.right + one.bottom, 0)
@@ -390,7 +390,7 @@ function T.colors_by_a_profile()
 	picture:close()
 
 	-- One that says nothing else than sRGB, and one that nobody understands.
-	eq(colors.colors(profile(gamma, SRGB), memory), nil)
+	eq(colors.create_color_conversion(profile(gamma, SRGB), memory), nil)
 	picture = open(with_profile(profile("what\0\0\0\0", SRGB)))
 	assert(picture.display_warning:find("its colors may be inaccurate", 1, true), picture.display_warning)
 	has(read(picture), "RGBW", "with a profile that can't be read")
@@ -400,7 +400,7 @@ end
 function T.broken_profiles_are_a_reason_and_no_error()
 	local whole = profile(LINEAR, SRGB)
 	for size = 0, #whole - 1, 7 do
-		local change, why = colors.colors(whole:sub(1, size), memory)
+		local change, why = colors.create_color_conversion(whole:sub(1, size), memory)
 		eq(change, nil)
 		assert(why and why ~= "", "of the first " .. size .. " bytes")
 	end

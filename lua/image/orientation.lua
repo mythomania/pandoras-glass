@@ -8,49 +8,49 @@
 --     Step: every: how far apart they are; first: where the first one begins, less than `every`
 
 -- For each way: whether x becomes y, and whether x and y begin at the other end.
-local WAYS = { { false, false, false }, { false, true, false }, { false, true, true }, { false, false, true },
+local TRANSFORMS = { { false, false, false }, { false, true, false }, { false, true, true }, { false, false, true },
 	{ true, false, false }, { true, false, true }, { true, true, true }, { true, true, false } }
 
-local function spread(way, w, h)
-	--: is(way, Number)
+local function get_pixel_steps(orientation, w, h)
+	--: is(orientation, Number)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: returns(Number, Number, Number)
-	local one = WAYS[way] or { false, false, false }
-	local swaps, from_right, from_bottom = one[1], one[2], one[3]
-	local right, down = swaps and h or 1, swaps and 1 or w
-	local first = (from_right and (w - 1) * right or 0) + (from_bottom and (h - 1) * down or 0)
-	return first, from_right and -right or right, from_bottom and -down or down
+	local transform = TRANSFORMS[orientation] or { false, false, false }
+	local swaps_axes, from_right, from_bottom = transform[1], transform[2], transform[3]
+	local column_step, row_step = swaps_axes and h or 1, swaps_axes and 1 or w
+	local first_offset = (from_right and (w - 1) * column_step or 0) + (from_bottom and (h - 1) * row_step or 0)
+	return first_offset, from_right and -column_step or column_step, from_bottom and -row_step or row_step
 end
 
 --: Area = { x = Number, y = Number, width = Number, height = Number }
---: Step = { every = Number, start_offset_px = Number }
+--: BlockGridAxis = { block_size_px = Number, start_offset_px = Number }
 
-local function as_stored(way, w, h, part)
-	--: is(way, Number); is(w, Number); is(h, Number); is(part, Area)
+local function stored_from_displayed_rectangle(orientation, w, h, displayed_rectangle)
+	--: is(orientation, Number); is(w, Number); is(h, Number); is(displayed_rectangle, Area)
 	--: returns(Area)
-	local _, right, down = spread(way, w, h)
-	local x, y, width, height = part.x, part.y, part.width, part.height
-	if way > 4 then x, y, width, height = y, x, height, width end
-	return { x = right > 0 and x or w - x - width, y = down > 0 and y or h - y - height, width = width, height = height }
+	local _, column_step, row_step = get_pixel_steps(orientation, w, h)
+	local x, y, width, height = displayed_rectangle.x, displayed_rectangle.y, displayed_rectangle.width, displayed_rectangle.height
+	if orientation > 4 then x, y, width, height = y, x, height, width end
+	return { x = column_step > 0 and x or w - x - width, y = row_step > 0 and y or h - y - height, width = width, height = height }
 end
 
-local function as_seen(way, w, h, part)
-	--: is(way, Number); is(w, Number); is(h, Number); is(part, Area)
+local function displayed_from_stored_rectangle(orientation, w, h, stored_rectangle)
+	--: is(orientation, Number); is(w, Number); is(h, Number); is(stored_rectangle, Area)
 	--: returns(Area)
-	local _, right, down = spread(way, w, h)
-	local x, y = right > 0 and part.x or w - part.x - part.width, down > 0 and part.y or h - part.y - part.height
-	if way > 4 then return { x = y, y = x, width = part.height, height = part.width } end
-	return { x = x, y = y, width = part.width, height = part.height }
+	local _, column_step, row_step = get_pixel_steps(orientation, w, h)
+	local x, y = column_step > 0 and stored_rectangle.x or w - stored_rectangle.x - stored_rectangle.width, row_step > 0 and stored_rectangle.y or h - stored_rectangle.y - stored_rectangle.height
+	if orientation > 4 then return { x = y, y = x, width = stored_rectangle.height, height = stored_rectangle.width } end
+	return { x = x, y = y, width = stored_rectangle.width, height = stored_rectangle.height }
 end
 
-local function grid(way, w, h, step_x, step_y)
-	--: is(way, Number); is(w, Number); is(h, Number); is(step_x, Number); is(step_y, Number)
-	--: returns(Step, Step)
-	local _, right, down = spread(way, w, h)
-	local x, y = { every = step_x, start_offset_px = right > 0 and 0 or w % step_x }, { every = step_y, start_offset_px = down > 0 and 0 or h % step_y } --: is(x, Step); is(y, Step)
-	if way > 4 then return y, x end
-	return x, y
+local function get_displayed_block_grid(orientation, w, h, block_width, block_height)
+	--: is(orientation, Number); is(w, Number); is(h, Number); is(block_width, Number); is(block_height, Number)
+	--: returns(BlockGridAxis, BlockGridAxis)
+	local _, column_step, row_step = get_pixel_steps(orientation, w, h)
+	local horizontal_axis, vertical_axis = { block_size_px = block_width, start_offset_px = column_step > 0 and 0 or w % block_width }, { block_size_px = block_height, start_offset_px = row_step > 0 and 0 or h % block_height } --: is(horizontal_axis, BlockGridAxis); is(vertical_axis, BlockGridAxis)
+	if orientation > 4 then return vertical_axis, horizontal_axis end
+	return horizontal_axis, vertical_axis
 end
 
-return { spread = spread, as_stored = as_stored, as_seen = as_seen, grid = grid }
+return { spread = get_pixel_steps, as_stored = stored_from_displayed_rectangle, as_seen = displayed_from_stored_rectangle, grid = get_displayed_block_grid }

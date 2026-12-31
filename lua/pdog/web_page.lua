@@ -49,7 +49,7 @@ local M = {}
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
---: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.ImageTileReader, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -101,7 +101,7 @@ function M.serve(o)
 		local name = names[path]
 		if not name then
 			count = count + 1
-			name = ("%d%s"):format(count, nine_patch.is_named(path) and ".9.png" or "")
+			name = ("%d%s"):format(count, nine_patch.is_nine_patch_file_name(path) and ".9.png" or "")
 			names[path] = name
 		end
 		return name

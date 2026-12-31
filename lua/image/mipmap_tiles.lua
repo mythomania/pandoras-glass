@@ -21,8 +21,8 @@
 --   steps.name(tile) -> a text that no other tile of the picture has
 local M = {}
 
-local TILE = 512
-M.TILE_SIDE_PX = TILE
+local TILE_SIDE = 512
+M.TILE_SIDE_PX = TILE_SIDE
 M.MAX_DISPLAYED_FILE_BYTES = 500000
 M.MAX_ENLARGED_PIXELS = 2 ^ 26
 
@@ -33,31 +33,31 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
 --: TilePlacement = { x = Number, y = Number, w = Number, h = Number, tile_width_px = Number, tile_height_px = Number }
 
-function M.get_side_length_at_level(length, step)
-	--: is(length, Number); is(step, Number)
+function M.get_side_length_at_level(length, mipmap_level)
+	--: is(length, Number); is(mipmap_level, Number)
 	--: returns(Number)
-	return ceil(length / 2 ^ step)
+	return ceil(length / 2 ^ mipmap_level)
 end
 
 function M.get_coarsest_level(width, height)
 	--: is(width, Number)
 	--: is(height, Number)
 	--: returns(Number)
-	local step = 0
-	while M.get_side_length_at_level(max(width, height), step) > TILE do step = step + 1 end
-	return step
+	local mipmap_level = 0
+	while M.get_side_length_at_level(max(width, height), mipmap_level) > TILE_SIDE do mipmap_level = mipmap_level + 1 end
+	return mipmap_level
 end
 
-function M.find_sufficient_level(last, scale, share, finest)
-	--: is(last, Number)
+function M.find_sufficient_level(coarsest_level, scale, min_pixels_per_screen_pixel, finest_level)
+	--: is(coarsest_level, Number)
 	--: is(scale, Number)
-	--: is(share, Number)
-	--: is(finest, Optional(Number))
+	--: is(min_pixels_per_screen_pixel, Number)
+	--: is(finest_level, Optional(Number))
 	--: returns(Number)
-	local step = finest or 0
+	local mipmap_level = finest_level or 0
 	-- What is as good as enough is: sides are whole numbers of places.
-	while step < last and 0.5 ^ (step + 1) >= scale * share * 0.995 do step = step + 1 end
-	return step
+	while mipmap_level < coarsest_level and 0.5 ^ (mipmap_level + 1) >= scale * min_pixels_per_screen_pixel * 0.995 do mipmap_level = mipmap_level + 1 end
+	return mipmap_level
 end
 
 function M.get_tile_placement(width, height, tile)
@@ -65,48 +65,48 @@ function M.get_tile_placement(width, height, tile)
 	--: is(height, Number)
 	--: is(tile, MipmapTile)
 	--: returns(TilePlacement)
-	local by, left, top = 2 ^ tile.mipmap_level, tile.column * TILE, tile.row * TILE
-	local across, down = min(TILE, M.get_side_length_at_level(width, tile.mipmap_level) - left), min(TILE, M.get_side_length_at_level(height, tile.mipmap_level) - top)
-	return { x = left * by, y = top * by, w = across * by, h = down * by, tile_width_px = across, tile_height_px = down }
+	local scale, left, top = 2 ^ tile.mipmap_level, tile.column * TILE_SIDE, tile.row * TILE_SIDE
+	local tile_width, tile_height = min(TILE_SIDE, M.get_side_length_at_level(width, tile.mipmap_level) - left), min(TILE_SIDE, M.get_side_length_at_level(height, tile.mipmap_level) - top)
+	return { x = left * scale, y = top * scale, w = tile_width * scale, h = tile_height * scale, tile_width_px = tile_width, tile_height_px = tile_height }
 end
 
-function M.list_visible_tiles(width, height, step, visible_box, number)
+function M.list_visible_tiles(width, height, mipmap_level, visible_box, frame_number)
 	--: is(width, Number)
 	--: is(height, Number)
-	--: is(step, Number)
+	--: is(mipmap_level, Number)
 	--: is(visible_box, Box)
-	--: is(number, Number)
+	--: is(frame_number, Number)
 	--: returns(List(MipmapTile))
-	local side, all = TILE * 2 ^ step, {}
-	--: is(all, List({ tile = MipmapTile, far = Number }))
-	local x0, y0, x1, y1 = max(0, visible_box.x), max(0, visible_box.y), min(width, visible_box.x + visible_box.w), min(height, visible_box.y + visible_box.h)
-	if x1 <= x0 or y1 <= y0 then return {} end
-	local middle_x, middle_y = (x0 + x1) / 2 / side - 0.5, (y0 + y1) / 2 / side - 0.5
-	for row = floor(y0 / side), ceil(y1 / side) - 1 do
-		for column = floor(x0 / side), ceil(x1 / side) - 1 do
-			all[#all + 1] = { tile = { mipmap_level = step, column = column, row = row, frame_number = number }, far = (column - middle_x) ^ 2 + (row - middle_y) ^ 2 + (row * 4096 + column) * 1e-9 }
+	local source_side, tiles_with_distance = TILE_SIDE * 2 ^ mipmap_level, {}
+	--: is(tiles_with_distance, List({ tile = MipmapTile, far = Number }))
+	local left, top, right, bottom = max(0, visible_box.x), max(0, visible_box.y), min(width, visible_box.x + visible_box.w), min(height, visible_box.y + visible_box.h)
+	if right <= left or bottom <= top then return {} end
+	local middle_column, middle_row = (left + right) / 2 / source_side - 0.5, (top + bottom) / 2 / source_side - 0.5
+	for row = floor(top / source_side), ceil(bottom / source_side) - 1 do
+		for column = floor(left / source_side), ceil(right / source_side) - 1 do
+			tiles_with_distance[#tiles_with_distance + 1] = { tile = { mipmap_level = mipmap_level, column = column, row = row, frame_number = frame_number }, far = (column - middle_column) ^ 2 + (row - middle_row) ^ 2 + (row * 4096 + column) * 1e-9 }
 		end
 	end
-	table.sort(all, function(a, b) return a.far < b.far end)
+	table.sort(tiles_with_distance, function(a, b) return a.far < b.far end)
 	local tiles = {}
 	--: is(tiles, List(MipmapTile))
-	for i, one in ipairs(all) do tiles[i] = one.tile end
+	for i, tile_with_distance in ipairs(tiles_with_distance) do tiles[i] = tile_with_distance.tile end
 	return tiles
 end
 
-function M.get_enlargement_factor(finest, shows, part, width, height)
-	--: is(finest, Number); is(shows, Number); is(part, ImageRectangle); is(width, Number); is(height, Number)
+function M.get_enlargement_factor(finest_level, scale, rectangle, width, height)
+	--: is(finest_level, Number); is(scale, Number); is(rectangle, ImageRectangle); is(width, Number); is(height, Number)
 	--: returns(Number)
-	if finest >= 0 then return 1 end
-	return max(1, min(shows, 2 ^ -finest, (M.MAX_ENLARGED_PIXELS / (part.width * part.height)) ^ 0.5, 2 ^ 20 / max(width, height)))
+	if finest_level >= 0 then return 1 end
+	return max(1, min(scale, 2 ^ -finest_level, (M.MAX_ENLARGED_PIXELS / (rectangle.width * rectangle.height)) ^ 0.5, 2 ^ 20 / max(width, height)))
 end
 
-function M.enlarge_rectangle(part, by, width, height)
-	--: is(part, ImageRectangle); is(by, Number); is(width, Number); is(height, Number)
+function M.enlarge_rectangle(rectangle, enlargement_factor, width, height)
+	--: is(rectangle, ImageRectangle); is(enlargement_factor, Number); is(width, Number); is(height, Number)
 	--: returns(ImageRectangle)
-	local function whole(v) return floor(v * by + 0.5) end
-	local x, y = min(whole(part.x), width - 1), min(whole(part.y), height - 1)
-	return { x = x, y = y, width = max(1, min(whole(part.x + part.width), width) - x), height = max(1, min(whole(part.y + part.height), height) - y) }
+	local function enlarge_and_round(value) return floor(value * enlargement_factor + 0.5) end
+	local x, y = min(enlarge_and_round(rectangle.x), width - 1), min(enlarge_and_round(rectangle.y), height - 1)
+	return { x = x, y = y, width = max(1, min(enlarge_and_round(rectangle.x + rectangle.width), width) - x), height = max(1, min(enlarge_and_round(rectangle.y + rectangle.height), height) - y) }
 end
 
 function M.get_tile_key(tile)

@@ -57,6 +57,6 @@ return function(o)
 		o.schedule(some, 0)
 	end
 
-	local own = { module = "svg/sandboxed_svg_renderer", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.VectorImageRenderer)
+	local own = { module_name = "svg/sandboxed_svg_renderer", process_limits = LIMITS, max_request_cpu_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare_file = prepare } --: is(own, pictures.VectorImageRenderer)
 	return own
 end

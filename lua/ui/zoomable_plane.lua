@@ -69,7 +69,7 @@ local PATIENCE_MS = 200
 --: Grip = { left = Boolean, right = Boolean, top = Boolean, bottom = Boolean }
 -- corner: the first of two pressed corners. from: where the drag started. was: the area at that time; nil if the plane is being scrolled instead.
 -- The lines are at first, first + every and so on.
---: Step = { every = Number, start_offset_px = Number }
+--: Step = { block_size_px = Number, start_offset_px = Number }
 --: Grid = { x = Step, y = Step }
 --: Giving = { each = Optional(Function({ Area }, {})), grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.page_description.
@@ -326,7 +326,7 @@ local function on_lines(from, to, step, size)
 	local function nearest(v)
 		--: is(v, Number)
 		--: returns(Number)
-		local line = floor((v - step.start_offset_px) / step.every + 0.5) * step.every + step.start_offset_px
+		local line = floor((v - step.start_offset_px) / step.block_size_px + 0.5) * step.block_size_px + step.start_offset_px
 		local best = max(0, min(size, line))
 		if v < abs(best - v) then best = 0 end
 		if size - v < abs(best - v) then best = size end
@@ -335,8 +335,8 @@ local function on_lines(from, to, step, size)
 	from, to = nearest(from), nearest(to)
 	if to > from then return from, to end
 	-- The line after it, or before it at the end of the plane.
-	if from >= size then return max(0, floor((size - 1 - step.start_offset_px) / step.every) * step.every + step.start_offset_px), size end
-	return from, min(size, floor((from - step.start_offset_px) / step.every + 1) * step.every + step.start_offset_px)
+	if from >= size then return max(0, floor((size - 1 - step.start_offset_px) / step.block_size_px) * step.block_size_px + step.start_offset_px), size end
+	return from, min(size, floor((from - step.start_offset_px) / step.block_size_px + 1) * step.block_size_px + step.start_offset_px)
 end
 
 local function on_grid(area, grid, w, h)
@@ -594,7 +594,7 @@ local function key_area(self, giving, e)
 	if area and arrow then
 		local way, grid = max(1, floor(WAY / scale + 0.5)), e.ctrl and giving.grid or nil
 		-- At least one step, or it would stay where it is.
-		area = pulled(self, area, e.shift and CORNER_GRIP or ALL, arrow.x * max(way, grid and grid.x.every or 0), arrow.y * max(way, grid and grid.y.every or 0))
+		area = pulled(self, area, e.shift and CORNER_GRIP or ALL, arrow.x * max(way, grid and grid.x.block_size_px or 0), arrow.y * max(way, grid and grid.y.block_size_px or 0))
 		if grid then area = on_grid(area, grid, self.w, self.h) end
 	else
 		-- Start with a third of the visible part.

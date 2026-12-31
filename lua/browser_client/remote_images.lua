@@ -32,7 +32,7 @@ local M = {}
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, address = Optional(String), tiles = Optional(stepped.TiledImage(String)), close = Stop, problem = Optional(String), shows_preview = Optional(Boolean) }
 --: Found = { address = String, width = Number }
 --: Shown = { picture = Optional(paints.Image), large = Optional(tiled.Large) }
---: Options = { browser = browsers.Window, tiles = tiles_of.Tiles, bytes = asking.Bytes, side = carried.Endpoint }
+--: Options = { browser = browsers.Window, tiles = tiles_of.ImageTileReader, bytes = asking.Bytes, side = carried.Endpoint }
 --: local ToldAddress = Function({ Optional(String), Optional(String) }, {})
 --: Pictures = { small = Function({ File, ToldAddress }, { Stop }), open = Function({ File, Function({ Optional(Opened), Optional(String) }, {}) }, { Stop }), fitting = Function({ File, Number, Function({ Optional(Found), Optional(String) }, {}) }, { Stop }) }
 
@@ -176,7 +176,7 @@ function M.new(o)
 				return
 			end
 			local last = steps.get_coarsest_level(width, height)
-			local of = stepped.new({ tile_cache = room, max_concurrent_fetches = AT_ONCE, source = { width = width, height = height, frame_count = count, has_alpha = has_alpha, finest_mipmap_level = look.finest_mipmap_level, fetch_tile = function(tile, done)
+			local of = stepped.create_tiled_image({ tile_cache = room, max_concurrent_fetches = AT_ONCE, source = { width = width, height = height, frame_count = count, has_alpha = has_alpha, finest_mipmap_level = look.finest_mipmap_level, fetch_tile = function(tile, done)
 				-- The one that lists have, too.
 				if tile.mipmap_level == last and tile.frame_number == 0 then return small(file, done) end
 				return read_tile(file, tile, function(content, trouble)

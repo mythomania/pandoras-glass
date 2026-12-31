@@ -54,14 +54,14 @@ return function(o)
 				local make = first:sub(1, #PNG) == PNG and of_picture and of_picture.create_thumbnail or small
 				make(first, read_it, wanted, function(new)
 					last = new
-					hear(new and { picture = image_of(new), text = new.text, image_info = nil })
+					hear(new and { preview_image = image_of(new), preview_text = new.text, image_info = nil })
 				end, of)
 			end)(begins, read, side, function(look) told(look and last) end)
 		end
 	end
 	local made = { around = around, forget = function(paths)
 		--: is(paths, List(String))
-		for _, path in ipairs(paths) do kept.forget(path) end
+		for _, path in ipairs(paths) do kept.forget_previews(path) end
 	end } --: is(made, smalls.Kept)
 	return made
 end

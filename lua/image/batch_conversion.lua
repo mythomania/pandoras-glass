@@ -20,184 +20,184 @@
 --     look_through(what, hearing). convert_image(image, how, part, told): part: what the file is called until it's complete. told(ConvertedCopy)
 --     stop_image(told): gives up the conversion that it does. told(): nothing is written any more, and no unfinished file is left. If the copy was finished before that, its ConvertedCopy is still told first
 --     close_converter(). converter_lost: set by whoever has it: called with why when it's gone by itself
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local hash = require("web.hash")
-local picture_formats = require("pdog.image_formats")
+local image_formats = require("pdog.image_formats")
 
 local M = {}
 
---: ImageToConvert = { original_path = String, copy_folder = String, copy_name = String, is_copy_numbered = Boolean, image_pixels = Optional(Number), image_width = Optional(Number), image_height = Optional(Number), is_already_so = Boolean }
---: PickedForConverting = { picked_paths = List(String), has_subfolders = Boolean, copy_format = picture_formats.ImageFormatOptions }
---: LookingResults = { to_convert = Function({ ImageToConvert }, {}), not_convertible = Function({ String, String }, {}), not_images = Function({ Number }, {}), all_found = Function({}, {}), in_subfolders = Function({ Number, Number }, {}), look_ended = Function({ Optional(String) }, {}) }
---: ConvertedCopy = { written_name = Optional(String), copy_byte_count = Optional(Number), copy_lacks = Optional(String), failed_why = Optional(String), is_folder_closed = Boolean }
---: ConvertOutcome = { converted_image = ImageToConvert, converted_copy = ConvertedCopy }
---: ImageConverter = { look_through = Function({ PickedForConverting, LookingResults }, {}), convert_image = Function({ ImageToConvert, picture_formats.ImageFormatOptions, String, Function({ ConvertedCopy }, {}) }, {}), stop_image = Function({ Function({}, {}) }, {}), close_converter = Function({}, {}), converter_lost = Optional(Function({ String }, {})) }
---: ManyConvertingOptions = { new_converter = Function({}, { Optional(ImageConverter), Optional(String) }), converting_room = Function({}, { Number, Number }), part_files = on_disk.Files, random_text = Function({ Number }, { String }), log_converting = Function({ String }, {}) }
---: ManyConverting = { look_for_images = Function({ PickedForConverting, LookingResults }, { Function({}, {}) }), convert_images = Function({ List(ImageToConvert), picture_formats.ImageFormatOptions, Function({ ConvertOutcome }, {}), Function({}, {}) }, { Function({}, {}) }) }
---: ConvertJob = { job_image = ImageToConvert, job_tries = Number }
---: BusyConverter = { busy_converter = ImageConverter, current_job = Optional(ConvertJob), held_pixels = Number, partial_file_name = String }
+--: ImageToConvert = { original_path = String, copy_folder = String, copy_name = String, is_copy_name_numbered = Boolean, max_pixel_count = Optional(Number), original_width = Optional(Number), original_height = Optional(Number), has_requested_format = Boolean }
+--: ImageSelection = { selected_paths = List(String), includes_subfolders = Boolean, format_options = image_formats.ImageFormatOptions }
+--: ImageSearchCallbacks = { on_convertible_image = Function({ ImageToConvert }, {}), on_unconvertible_image = Function({ String, String }, {}), on_other_files = Function({ Number }, {}), on_all_images_found = Function({}, {}), on_subfolder_images_counted = Function({ Number, Number }, {}), on_search_ended = Function({ Optional(String) }, {}) }
+--: ConvertedCopy = { final_name = Optional(String), copy_byte_count = Optional(Number), data_loss_message = Optional(String), error_message = Optional(String), is_folder_unwritable = Boolean }
+--: ConversionOutcome = { original_image = ImageToConvert, converted_copy = ConvertedCopy }
+--: ImageConverter = { find_images = Function({ ImageSelection, ImageSearchCallbacks }, {}), convert_image = Function({ ImageToConvert, image_formats.ImageFormatOptions, String, Function({ ConvertedCopy }, {}) }, {}), cancel_conversion = Function({ Function({}, {}) }, {}), close = Function({}, {}), on_converter_exit = Optional(Function({ String }, {})) }
+--: BatchConverterOptions = { create_converter = Function({}, { Optional(ImageConverter), Optional(String) }), get_capacity = Function({}, { Number, Number }), file_system = file_system.Files, random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: BatchConverter = { find_images = Function({ ImageSelection, ImageSearchCallbacks }, { Function({}, {}) }), convert_images = Function({ List(ImageToConvert), image_formats.ImageFormatOptions, Function({ ConversionOutcome }, {}), Function({}, {}) }, { Function({}, {}) }) }
+--: ConversionJob = { image = ImageToConvert, attempt_count = Number }
+--: BusyConverter = { converter = ImageConverter, current_job = Optional(ConversionJob), reserved_pixels = Number, partial_file_name = String }
 
-function M.new(o)
-	--: is(o, ManyConvertingOptions)
-	--: returns(ManyConverting)
-	local function look(what, hearing)
-		--: is(what, PickedForConverting); is(hearing, LookingResults)
+function M.create_batch_converter(o)
+	--: is(o, BatchConverterOptions)
+	--: returns(BatchConverter)
+	local function find_images(selection, callbacks)
+		--: is(selection, ImageSelection); is(callbacks, ImageSearchCallbacks)
 		--: returns(Function({}, {}))
-		local hand, error_message = o.new_converter()
-		if not hand then
-			hearing.look_ended(error_message or "")
+		local converter, error_message = o.create_converter()
+		if not converter then
+			callbacks.on_search_ended(error_message or "")
 			return function() end
 		end
-		local own, is_over = hand, false
-		local function over()
+		local image_converter, is_over = converter, false
+		local function finish()
 			is_over = true
-			own.close_converter()
+			image_converter.close()
 		end
-		own.converter_lost = function(trouble)
+		image_converter.on_converter_exit = function(exit_error_message)
 			if is_over then return end
-			over()
-			hearing.look_ended(trouble)
+			finish()
+			callbacks.on_search_ended(exit_error_message)
 		end
-		own.look_through(what, { to_convert = hearing.to_convert, not_convertible = hearing.not_convertible, not_images = hearing.not_images, all_found = hearing.all_found, in_subfolders = hearing.in_subfolders, look_ended = function(trouble)
+		image_converter.find_images(selection, { on_convertible_image = callbacks.on_convertible_image, on_unconvertible_image = callbacks.on_unconvertible_image, on_other_files = callbacks.on_other_files, on_all_images_found = callbacks.on_all_images_found, on_subfolder_images_counted = callbacks.on_subfolder_images_counted, on_search_ended = function(exit_error_message)
 			if is_over then return end
-			over()
-			hearing.look_ended(trouble)
+			finish()
+			callbacks.on_search_ended(exit_error_message)
 		end })
-		return function() if not is_over then over() end end
+		return function() if not is_over then finish() end end
 	end
 
-	local function convert(all, how, callback, told)
-		--: is(all, List(ImageToConvert)); is(how, picture_formats.ImageFormatOptions); is(callback, Function({ ConvertOutcome }, {})); is(told, Function({}, {}))
+	local function convert_images(images, format_options, callback, on_finished)
+		--: is(images, List(ImageToConvert)); is(format_options, image_formats.ImageFormatOptions); is(callback, Function({ ConversionOutcome }, {})); is(on_finished, Function({}, {}))
 		--: returns(Function({}, {}))
-		local next_, again, working, pixels, parts = 1, {}, {}, 0, 0 --: is(again, List(ConvertJob)); is(working, List(BusyConverter))
-		local closed, is_stopped, is_told = {}, false, false --: is(closed, Map(String, String))
-		local count_of_hands, most_pixels = o.converting_room()
-		local mark = hash.hex_from_bytes(o.random_text(8))
-		local go_on
-		local function fail(found, error_message)
-			--: is(found, ImageToConvert); is(error_message, String)
+		local next_image_index, jobs_to_retry, converters, held_pixels, part_count = 1, {}, {}, 0, 0 --: is(jobs_to_retry, List(ConversionJob)); is(converters, List(BusyConverter))
+		local folder_errors, is_stopped, is_finished = {}, false, false --: is(folder_errors, Map(String, String))
+		local max_converters, max_pixels = o.get_capacity()
+		local random_suffix = hash.hex_from_bytes(o.random_bytes(8))
+		local start_next_jobs
+		local function fail(image, error_message)
+			--: is(image, ImageToConvert); is(error_message, String)
 			--: returns()
-			callback({ converted_image = found, converted_copy = { written_name = nil, copy_byte_count = nil, copy_lacks = nil, failed_why = error_message, is_folder_closed = false } })
+			callback({ original_image = image, converted_copy = { final_name = nil, copy_byte_count = nil, data_loss_message = nil, error_message = error_message, is_folder_unwritable = false } })
 		end
-		local function leave(one)
-			--: is(one, BusyConverter)
+		local function remove_converter(busy_converter)
+			--: is(busy_converter, BusyConverter)
 			--: returns()
-			for i = #working, 1, -1 do if working[i] == one then table.remove(working, i) end end
-			pixels = pixels - one.held_pixels
-			one.held_pixels = 0
+			for i = #converters, 1, -1 do if converters[i] == busy_converter then table.remove(converters, i) end end
+			held_pixels = held_pixels - busy_converter.reserved_pixels
+			busy_converter.reserved_pixels = 0
 		end
 		-- The next one that can be converted, without those whose folder can't be written to.
-		local function next_job()
-			--: returns(Optional(ConvertJob))
+		local function find_next_job()
+			--: returns(Optional(ConversionJob))
 			while true do
-				local job = again[1]
+				local job = jobs_to_retry[1]
 				if not job then
-					local found = all[next_]
-					if not found then return nil end
-					job = { job_image = found, job_tries = 0 } --: is(job, ConvertJob)
+					local image = images[next_image_index]
+					if not image then return nil end
+					job = { image = image, attempt_count = 0 } --: is(job, ConversionJob)
 				end
-				local why = closed[job.job_image.copy_folder]
-				if not why then return job end
-				if again[1] then table.remove(again, 1) else next_ = next_ + 1 end
-				fail(job.job_image, why)
+				local folder_error = folder_errors[job.image.copy_folder]
+				if not folder_error then return job end
+				if jobs_to_retry[1] then table.remove(jobs_to_retry, 1) else next_image_index = next_image_index + 1 end
+				fail(job.image, folder_error)
 			end
 		end
-		local function start_one(one, job)
-			--: is(one, BusyConverter); is(job, ConvertJob)
+		local function start_job(busy_converter, job)
+			--: is(busy_converter, BusyConverter); is(job, ConversionJob)
 			--: returns()
-			parts = parts + 1
-			local found = job.job_image
+			part_count = part_count + 1
+			local image = job.image
 			-- Such as ".sea.jpg.part-…", as other files that aren't complete are called. Cut, as a name can have at most 255 bytes.
-			one.current_job, one.partial_file_name = job, "." .. found.copy_name:sub(1, 200) .. ".part-" .. mark .. ("-%d"):format(parts)
-			one.held_pixels = found.image_pixels or most_pixels
-			pixels = pixels + one.held_pixels
-			one.busy_converter.convert_image(found, how, one.partial_file_name, function(converted_copy)
-				one.current_job, pixels, one.held_pixels = nil, pixels - one.held_pixels, 0
-				local why = converted_copy.failed_why
-				if why then
-					if converted_copy.is_folder_closed then closed[found.copy_folder] = why end
-					fail(found, why)
-				else callback({ converted_image = found, converted_copy = converted_copy }) end
-				go_on()
+			busy_converter.current_job, busy_converter.partial_file_name = job, "." .. image.copy_name:sub(1, 200) .. ".part-" .. random_suffix .. ("-%d"):format(part_count)
+			busy_converter.reserved_pixels = image.max_pixel_count or max_pixels
+			held_pixels = held_pixels + busy_converter.reserved_pixels
+			busy_converter.converter.convert_image(image, format_options, busy_converter.partial_file_name, function(converted_copy)
+				busy_converter.current_job, held_pixels, busy_converter.reserved_pixels = nil, held_pixels - busy_converter.reserved_pixels, 0
+				local error_message = converted_copy.error_message
+				if error_message then
+					if converted_copy.is_folder_unwritable then folder_errors[image.copy_folder] = error_message end
+					fail(image, error_message)
+				else callback({ original_image = image, converted_copy = converted_copy }) end
+				start_next_jobs()
 			end)
 		end
-		local function new_hand()
+		local function start_converter()
 			--: returns(Optional(BusyConverter), Optional(String))
-			local hand, error_message = o.new_converter()
-			if not hand then return nil, error_message end
-			local one = { busy_converter = hand, current_job = nil, held_pixels = 0, partial_file_name = "" } --: is(one, BusyConverter)
-			hand.converter_lost = function(trouble)
-				local job = one.current_job
-				leave(one)
-				hand.close_converter()
+			local converter, error_message = o.create_converter()
+			if not converter then return nil, error_message end
+			local busy_converter = { converter = converter, current_job = nil, reserved_pixels = 0, partial_file_name = "" } --: is(busy_converter, BusyConverter)
+			converter.on_converter_exit = function(exit_error_message)
+				local job = busy_converter.current_job
+				remove_converter(busy_converter)
+				converter.close()
 				if job then
 					-- It can have been in the middle of writing. Nobody else has a file of this name.
-					o.part_files.remove(job.job_image.copy_folder .. "/" .. one.partial_file_name)
-					job.job_tries = job.job_tries + 1
+					o.file_system.remove(job.image.copy_folder .. "/" .. busy_converter.partial_file_name)
+					job.attempt_count = job.attempt_count + 1
 					if not is_stopped then
 						-- Once more, as another program can have ended it, for example to have memory.
-						if job.job_tries < 2 then again[#again + 1] = job else fail(job.job_image, "The converter ended: " .. trouble) end
+						if job.attempt_count < 2 then jobs_to_retry[#jobs_to_retry + 1] = job else fail(job.image, "The converter ended: " .. exit_error_message) end
 					end
 				end
-				go_on()
+				start_next_jobs()
 			end
-			working[#working + 1] = one
-			return one, nil
+			converters[#converters + 1] = busy_converter
+			return busy_converter, nil
 		end
-		local is_going = false
-		function go_on()
+		local is_starting_jobs = false
+		function start_next_jobs()
 			--: returns()
 			-- What is told at once, as by a hand in this process, would call this within itself.
-			if is_going or is_told then return end
-			is_going = true
+			if is_starting_jobs or is_finished then return end
+			is_starting_jobs = true
 			while not is_stopped do
-				local job = next_job()
+				local job = find_next_job()
 				if not job then break end
 				local count = 0
-				for _, one in ipairs(working) do if one.current_job then count = count + 1 end end
-				if count > 0 and pixels + (job.job_image.image_pixels or most_pixels) > most_pixels then break end
-				local free, why = nil, nil --: is(free, Optional(BusyConverter)); is(why, Optional(String))
-				for _, one in ipairs(working) do if not one.current_job then free = one end end
-				if not free then
-					if #working >= math.max(1, count_of_hands) then break end
-					free, why = new_hand()
+				for _, busy_converter in ipairs(converters) do if busy_converter.current_job then count = count + 1 end end
+				if count > 0 and held_pixels + (job.image.max_pixel_count or max_pixels) > max_pixels then break end
+				local idle_converter, start_error = nil, nil --: is(idle_converter, Optional(BusyConverter)); is(start_error, Optional(String))
+				for _, busy_converter in ipairs(converters) do if not busy_converter.current_job then idle_converter = busy_converter end end
+				if not idle_converter then
+					if #converters >= math.max(1, max_converters) then break end
+					idle_converter, start_error = start_converter()
 				end
-				if free then
-					if again[1] then table.remove(again, 1) else next_ = next_ + 1 end
-					start_one(free, job)
+				if idle_converter then
+					if jobs_to_retry[1] then table.remove(jobs_to_retry, 1) else next_image_index = next_image_index + 1 end
+					start_job(idle_converter, job)
 				elseif count > 0 then
 					-- Those that work go on.
-					o.log_converting("cannot start another converter: " .. (why or ""))
+					o.log("cannot start another converter: " .. (start_error or ""))
 					break
 				else
-					if again[1] then table.remove(again, 1) else next_ = next_ + 1 end
-					fail(job.job_image, "The converter can't be started: " .. (why or "unknown error"))
+					if jobs_to_retry[1] then table.remove(jobs_to_retry, 1) else next_image_index = next_image_index + 1 end
+					fail(job.image, "The converter can't be started: " .. (start_error or "unknown error"))
 				end
 			end
-			is_going = false
+			is_starting_jobs = false
 			local is_busy = false
-			for _, one in ipairs(working) do is_busy = is_busy or one.current_job ~= nil end
-			if is_busy or not is_stopped and next_job() then return end
-			is_told = true
-			for _, one in ipairs(working) do one.busy_converter.close_converter() end
-			working = {}
-			told()
+			for _, busy_converter in ipairs(converters) do is_busy = is_busy or busy_converter.current_job ~= nil end
+			if is_busy or not is_stopped and find_next_job() then return end
+			is_finished = true
+			for _, busy_converter in ipairs(converters) do busy_converter.converter.close() end
+			converters = {}
+			on_finished()
 		end
-		go_on()
+		start_next_jobs()
 		return function()
-			if is_stopped or is_told then return end
+			if is_stopped or is_finished then return end
 			is_stopped = true
-			for i = #working, 1, -1 do
-				local one = working[i]
-				if one and one.current_job then one.busy_converter.stop_image(function()
-					one.current_job = nil
-					go_on()
+			for i = #converters, 1, -1 do
+				local busy_converter = converters[i]
+				if busy_converter and busy_converter.current_job then busy_converter.converter.cancel_conversion(function()
+					busy_converter.current_job = nil
+					start_next_jobs()
 				end) end
 			end
-			go_on()
+			start_next_jobs()
 		end
 	end
-	return { look_for_images = look, convert_images = convert }
+	return { find_images = find_images, convert_images = convert_images }
 end
 
 return M

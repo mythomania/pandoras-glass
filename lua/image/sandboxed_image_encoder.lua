@@ -3,72 +3,72 @@
 --
 --   The one question: width, height, quality, effort, loops, how many pictures, bytes of the profile, bytes of EXIF; and "FORMAT BYTES-OF-XMP" -> the size of the file that it made.
 --     Written: that file
-local child = require("sandboxed_process.child")
+local sandbox_child = require("sandboxed_process.child")
 local memories = require("bind.memory")
-local write = require("c.write")
+local c_write = require("c.write")
 
---: Libraries = { write = write.Library }
---: System = child.ModulePlatform(Libraries)
+--: Libraries = { write = c_write.Library }
+--: System = sandbox_child.ModulePlatform(Libraries)
 
 -- What the library's failures mean to the person.
-local WHY = { [-1] = "this build can't write such a file", [-2] = "the picture is too large for this format, or a number is out of range", [-3] = "there isn't enough memory", [-4] = "the encoder refused it" }
---: is(WHY, Map(Number, String))
+local ERROR_MESSAGES = { [-1] = "this build can't write such a file", [-2] = "the picture is too large for this format, or a number is out of range", [-3] = "there isn't enough memory", [-4] = "the encoder refused it" }
+--: is(ERROR_MESSAGES, Map(Number, String))
 
 return function(sys)
 	--: is(sys, System)
-	local c, memory, film = sys.libraries.write, sys.memory, sys.input_file
+	local encoder, memory, input_file = sys.libraries.write, sys.memory, sys.input_file
 
 	return function()
-		local function check(done, code)
-			--: is(done, Optional(Number)); is(code, Optional(Number))
+		local function check_result(result, error_code)
+			--: is(result, Optional(Number)); is(error_code, Optional(Number))
 			--: returns(Number)
-			if not done then error(WHY[code or 0] or "the picture can't be written", 0) end
-			return done
+			if not result then error(ERROR_MESSAGES[error_code or 0] or "the picture can't be written", 0) end
+			return result
 		end
-		local at = 0
-		local function read(size)
-			--: is(size, Number)
+		local file_offset = 0
+		local function read_bytes(byte_count)
+			--: is(byte_count, Number)
 			--: returns(memories.Bytes)
-			local room = memory.Bytes(size)
-			local got = 0
-			while film and got < size do
-				local count = film.read(at + got, room:subarray(got, size - got))
+			local buffer = memory.Bytes(byte_count)
+			local read_count = 0
+			while input_file and read_count < byte_count do
+				local count = input_file.read(file_offset + read_count, buffer:subarray(read_count, byte_count - read_count))
 				if not count or count < 1 then break end
-				got = got + count
+				read_count = read_count + count
 			end
-			if got < size then error("the picture wasn't handed over whole", 0) end
-			at = at + size
-			return room
+			if read_count < byte_count then error("the picture wasn't handed over whole", 0) end
+			file_offset = file_offset + byte_count
+			return buffer
 		end
-		return function(numbers, text)
-			--: is(numbers, List(Number)); is(text, String)
-			local w, h, count, profile, exif = numbers[1] or 0, numbers[2] or 0, numbers[6] or 0, numbers[7] or 0, numbers[8] or 0
-			local format, xmp = text:match("^(%a+) (%d+)$")
+		return function(arguments, format_and_xmp_size)
+			--: is(arguments, List(Number)); is(format_and_xmp_size, String)
+			local w, h, frame_count, profile_byte_count, exif_byte_count = arguments[1] or 0, arguments[2] or 0, arguments[6] or 0, arguments[7] or 0, arguments[8] or 0
+			local format, xmp_size_text = format_and_xmp_size:match("^(%a+) (%d+)$")
 			-- Whether the encoder took all of it. After a failure it has forgotten the file.
-			local function begin(with_exif)
-				--: is(with_exif, Boolean)
+			local function begin_file(should_write_exif)
+				--: is(should_write_exif, Boolean)
 				--: returns(Boolean)
-				at = 0
-				check(c.write_begin(format or "", w, h, numbers[3] or 0, numbers[4] or 0, numbers[5] or 0))
-				if profile > 0 then check(c.write_profile(read(profile):view(0, profile))) end
-				if exif == 0 then return true end
-				local bytes = read(exif)
-				return not with_exif or c.write_exif(bytes:view(0, exif)) ~= nil
+				file_offset = 0
+				check_result(encoder.write_begin(format or "", w, h, arguments[3] or 0, arguments[4] or 0, arguments[5] or 0))
+				if profile_byte_count > 0 then check_result(encoder.write_profile(read_bytes(profile_byte_count):view(0, profile_byte_count))) end
+				if exif_byte_count == 0 then return true end
+				local exif_bytes = read_bytes(exif_byte_count)
+				return not should_write_exif or encoder.write_exif(exif_bytes:view(0, exif_byte_count)) ~= nil
 			end
 			-- EXIF that the encoder can't read is left out, as the picture matters more.
-			if not begin(true) then begin(false) end
-			local xmp_size = tonumber(xmp) or 0
-			if xmp_size > 0 then check(c.write_xmp(read(xmp_size):view(0, xmp_size))) end
-			for _ = 1, count do
-				local length = read(4)
-				local pixels = read(w * h * 4)
-				check(c.write_frame(pixels:view(0, w * h * 4), length:get(0) + length:get(1) * 256 + length:get(2) * 65536 + length:get(3) * 2 ^ 24))
+			if not begin_file(true) then begin_file(false) end
+			local xmp_byte_count = tonumber(xmp_size_text) or 0
+			if xmp_byte_count > 0 then check_result(encoder.write_xmp(read_bytes(xmp_byte_count):view(0, xmp_byte_count))) end
+			for _ = 1, frame_count do
+				local duration_bytes = read_bytes(4)
+				local pixels = read_bytes(w * h * 4)
+				check_result(encoder.write_frame(pixels:view(0, w * h * 4), duration_bytes:get(0) + duration_bytes:get(1) * 256 + duration_bytes:get(2) * 65536 + duration_bytes:get(3) * 2 ^ 24))
 			end
-			local size = check(c.write_end())
-			local out = memory.Bytes(size)
-			check(c.write_take(out))
-			if not sys.shared_memory.write(0, out) then error("the file is larger than what can be handed back", 0) end
-			return { size }, ""
+			local file_byte_count = check_result(encoder.write_end())
+			local file_bytes = memory.Bytes(file_byte_count)
+			check_result(encoder.write_take(file_bytes))
+			if not sys.shared_memory.write(0, file_bytes) then error("the file is larger than what can be handed back", 0) end
+			return { file_byte_count }, ""
 		end
 	end
 end

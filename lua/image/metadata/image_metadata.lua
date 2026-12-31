@@ -27,7 +27,7 @@ local stealth_pnginfo = require("image.metadata.stealth_pnginfo")
 local M = {}
 
 --: ImageMetadata = { container = Optional(containers.MetadataContainer), found_metadata = metadata_blocks.FoundMetadata, pixel_metadata = Optional(stealth_pnginfo.PixelMetadata), sections = List(entries.MetadataEntry), content_labels = List(String) }
---: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.Reading) }
+--: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.FlattenedImageReader) }
 --: MetadataReader = { property_reader = file_finding.ReadProperties, read_metadata = Function({ String, Function({ ImageMetadata }, {}) }, {}) }
 
 -- Has to change when `properties` returns something else for the same file.
@@ -58,7 +58,7 @@ function M.create_metadata_reader(o)
 	end
 	-- Of a file with a flattened image: what its format says, then what every file has. size: of the file, in bytes.
 	local function interpret_flattened_file(flattened_file, error_message, byte_count)
-		--: is(flattened_file, Optional(flattened_reading.Found)); is(error_message, Optional(String)); is(byte_count, Number)
+		--: is(flattened_file, Optional(flattened_reading.FlattenedImageFacts)); is(error_message, Optional(String)); is(byte_count, Number)
 		--: returns(metadata_blocks.FoundMetadata, List(entries.MetadataEntry), List(property.Property))
 		local found_metadata = metadata_blocks.create_found_metadata(flattened_file and flattened_file.format.label or "Unknown")
 		if not flattened_file then metadata_blocks.add_problem(found_metadata, "File", error_message or "it can't be read") end
@@ -77,7 +77,7 @@ function M.create_metadata_reader(o)
 		--: returns()
 		local flattened_reader = o.flattened_image_reader
 		if flattened_reader and flattened_reader.can_extract_from(s:sub(1, 4096)) then
-			flattened_reader.read_facts_of(s, function(flattened_file, error_message)
+			flattened_reader.read_facts_from_bytes(s, function(flattened_file, error_message)
 				local found_metadata, sections = interpret_flattened_file(flattened_file, error_message, #s)
 				callback({ container = nil, found_metadata = found_metadata, pixel_metadata = nil, sections = sections, content_labels = {} })
 			end)
@@ -113,7 +113,7 @@ function M.create_metadata_reader(o)
 		end
 		local flattened_reader = o.flattened_image_reader
 		local function read_flattened_properties(reader)
-			--: is(reader, flattened_reading.Reading)
+			--: is(reader, flattened_reading.FlattenedImageReader)
 			--: returns(results.Operation)
 			return reader.read_facts(file, function(flattened_file, error_message)
 				local _, _, properties = interpret_flattened_file(flattened_file, error_message, file.size_bytes or 0)
@@ -121,7 +121,7 @@ function M.create_metadata_reader(o)
 			end)
 		end
 		-- By its name, or without one by how it begins: a search reads each image, and one more read of each would be felt.
-		if flattened_reader and name and flattened.has_ending(name) then return read_flattened_properties(flattened_reader) end
+		if flattened_reader and name and flattened.has_flattened_image_extension(name) then return read_flattened_properties(flattened_reader) end
 		local operation_sequence = results.create_operation_sequence()
 		operation_sequence.set_current_operation(read_metadata_segments(file, function(segments_result)
 			-- Without metadata, the file can still be found by its name.

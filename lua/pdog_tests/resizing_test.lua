@@ -12,7 +12,7 @@ local T = {}
 
 local function exactly(n) return { at_least = n, at_most = n } end
 local function made(wanted, w, h)
-	local plan, why = resizing.plan(wanted, w, h)
+	local plan, why = resizing.create_resize_plan(wanted, w, h)
 	return plan and ("%dx%d"):format(plan.result_width, plan.result_height) or why
 end
 
@@ -34,7 +34,7 @@ function T.what_does_not_fit_is_decided_by_nobody_else()
 	-- Within half a pixel.
 	eq(made(both, 4000, 3001), "800x600")
 	eq(made(both, 3000, 3000), "It doesn't fit the width and height in its proportions.")
-	local function plan(misfit) return assert(resizing.plan({ width_limits = exactly(800), height_limits = exactly(600), when_misfit = misfit }, 3000, 3000)) end
+	local function plan(misfit) return assert(resizing.create_resize_plan({ width_limits = exactly(800), height_limits = exactly(600), when_misfit = misfit }, 3000, 3000)) end
 	local cut, border, stretch = plan("cut"), plan("border"), plan("stretch")
 	eq(cut.scaled_width, 800) eq(cut.scaled_height, 800)
 	eq(border.scaled_width, 600) eq(border.scaled_height, 600)
@@ -62,7 +62,7 @@ function T.random_wishes_hold()
 	for _ = 1, 20000 do
 		local w, h = random(1000), random(1000)
 		local wanted = { width_limits = limits(), height_limits = limits(), longer_side_limits = limits(), shorter_side_limits = limits(), when_misfit = ({ "cut", "border", "stretch" })[random(4)] }
-		local plan = resizing.plan(wanted, w, h)
+		local plan = resizing.create_resize_plan(wanted, w, h)
 		if plan then
 			planned = planned + 1
 			local rw, rh = plan.result_width, plan.result_height
@@ -77,7 +77,7 @@ function T.random_wishes_hold()
 			end
 			if plan.used_misfit == "cut" then assert(plan.scaled_width >= rw and plan.scaled_height >= rh) end
 			if plan.used_misfit == "border" then assert(plan.scaled_width <= rw and plan.scaled_height <= rh) end
-			if plan.used_misfit then assert(resizing.can_misfit(wanted), "said to fit always") end
+			if plan.used_misfit then assert(resizing.can_require_other_proportions(wanted), "said to fit always") end
 		end
 	end
 	assert(planned > 10000, planned)
@@ -85,9 +85,9 @@ end
 
 function T.read_and_written()
 	local wanted = { width_limits = exactly(800), shorter_side_limits = { at_most = 500 }, scale_percent = 150, when_misfit = "border" }
-	eq(resizing.label(wanted), "150%, width 800 px, shorter side at most 500 px, white border")
-	eq(resizing.label(assert(resizing.read(resizing.json_from_dimensions(wanted)))), resizing.label(wanted))
-	eq(resizing.read({ discriminator = "object", fields = { misfit = "cut" } }), nil)
+	eq(resizing.label_from_dimensions(wanted), "150%, width 800 px, shorter side at most 500 px, white border")
+	eq(resizing.label_from_dimensions(assert(resizing.dimensions_from_json(resizing.json_from_dimensions(wanted)))), resizing.label_from_dimensions(wanted))
+	eq(resizing.dimensions_from_json({ discriminator = "object", fields = { misfit = "cut" } }), nil)
 end
 
 -- Pixels ---------------------------------------------------------------------
@@ -95,10 +95,10 @@ end
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
-local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
+local its = pictures({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = (support.locked(sockets, fail)) })
 local chunk = png_chunk(memory)
-local reading = readings.create_metadata_reader({ memory = memory, open = its.open, create_png_chunk = chunk, flattened_image_reader = flattened_reading.new({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
-local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return 97 end, write = nil })
+local reading = readings.create_metadata_reader({ memory = memory, open = its.open, create_png_chunk = chunk, flattened_image_reader = flattened_reading.create_flattened_image_reader({ now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, memory = memory }) })
+local image_cropper = crop_files.create_image_cropper({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, get_jpeg_quality = function() return 97 end, image_encoder = nil })
 local function wait(ask)
 	local value, why, is_done
 	ask(function(...)
@@ -115,9 +115,9 @@ end
 local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
 local function resized(bytes, dimensions, format, more)
 	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
-	local wanted = { picture = picture, bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
+	local wanted = { source_image = picture, source_bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
 	for key, value in pairs(more or {}) do wanted[key] = value end
-	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
+	local new = assert(wait(function(done) image_cropper.crop_image(wanted, done) end))
 	picture:close()
 	local again = assert(wait(function(done) its.open({ bytes = new.bytes }, done) end))
 	local image = assert(wait(function(done) again:read({ should_keep_stored_colors = true }, done) end))
@@ -202,7 +202,7 @@ function T.a_crop_says_its_format_and_refuses_unknown_ones()
 	_, new = resized(four, nil, "png")
 	eq(new.format, "png")
 	local picture = assert(wait(function(done) its.open({ bytes = four }, done) end))
-	local made, why = wait(function(done) cropping.crop({ picture = picture, bytes = four, crop_rectangle = { x = 0, y = 0, width = 48, height = 32 }, output_format = "tga", should_remove_hidden_data = false }, done) end)
+	local made, why = wait(function(done) image_cropper.crop_image({ source_image = picture, source_bytes = four, crop_rectangle = { x = 0, y = 0, width = 48, height = 32 }, output_format = "tga", should_remove_hidden_data = false }, done) end)
 	eq(made, nil)
 	eq(why, "this format can't be written here")
 	picture:close()
@@ -211,18 +211,18 @@ end
 -- The encoder is a stand-in that records what it gets, as the library with the real ones doesn't come with the program.
 function T.an_animation_goes_to_the_encoder_frame_by_frame()
 	local begun, frames = nil, {}
-	local write = { has = function() return true end, missing = function() return nil end, begin = function(what)
+	local image_encoder = { can_write_format = function() return true end, find_unavailability_reason = function() return nil end, begin_encoding = function(what)
 		begun = what
-		return { add = function(pixels, duration_ms)
+		return { add_frame = function(pixels, duration_ms)
 			local offset = (5 * what.width + 5) * 4
 			frames[#frames + 1] = ("%d ms: %d %d %d %d"):format(math.floor(duration_ms + 0.5), pixels:get(offset), pixels:get(offset + 1), pixels:get(offset + 2), pixels:get(offset + 3))
 			return true
-		end, finish = function(callback) callback("the file") end, drop = function() error("it was dropped") end }
+		end, finish = function(callback) callback("the file") end, discard = function() error("it was discarded") end }
 	end }
-	local own = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return nil end, write = write })
+	local own = crop_files.create_image_cropper({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, get_jpeg_quality = function() return nil end, image_encoder = image_encoder })
 	local bytes = test_file("anim.gif")
 	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
-	local new = assert(wait(function(done) own.crop({ picture = picture, bytes = bytes, crop_rectangle = { x = 2, y = 0, width = 10, height = 10 }, output_format = "webp", should_remove_hidden_data = false }, done) end))
+	local new = assert(wait(function(done) own.crop_image({ source_image = picture, source_bytes = bytes, crop_rectangle = { x = 2, y = 0, width = 10, height = 10 }, output_format = "webp", should_remove_hidden_data = false }, done) end))
 	picture:close()
 	eq(new.bytes, "the file")
 	eq(new.format, "webp")

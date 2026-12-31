@@ -33,7 +33,7 @@ local own_types = {
 		},
 		functions = {},
 		key_field_name = nil, extended_type_names = {  } },
-	["image.tiles.Tiles"] = { discriminator = "record",
+	["image.tiles.ImageTileReader"] = { discriminator = "record",
 		fields = {},
 		functions = {
 			{ name = "read_info", side_effects = "reads", can_destroy_data = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "image.tiles.TiledImageInfo" }, is_optional = false },

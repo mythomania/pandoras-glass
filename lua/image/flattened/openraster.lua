@@ -1,37 +1,37 @@
 -- What an OpenRaster file (.ora) says about itself in stack.xml (the Layer Stack Specification, openraster.org/baseline/layer-stack-spec.html): its size, its resolution and its layers.
 --
 --   openraster.read_facts(texts) -> a Facts of image.flattened. texts: the content of each entry that is there, by its path
-local entries = require("image.metadata.entries")
+local metadata_entries = require("image.metadata.entries")
 local krita = require("image.flattened.krita")
 local xml = require("net.xml")
 
 local M = {}
 
---: local Entry = entries.MetadataEntry
+--: local Entry = metadata_entries.MetadataEntry
 --: local Element = xml.Element
 
 -- The first element of a stack is the uppermost layer. What the file leaves out has the specification's default.
-local function list_layers(stack, count)
-	--: is(stack, Element); is(count, krita.Count)
+local function list_layers(stack, list_limit)
+	--: is(stack, Element); is(list_limit, krita.LayerListLimit)
 	--: returns(List(Entry))
 	local out = {} --: is(out, List(Entry))
 	for _, element in ipairs(xml.children(stack, nil, nil)) do
 		if element.name ~= "layer" and element.name ~= "stack" then continue end
-		if count.left <= 0 then
-			count.more = count.more + 1
+		if list_limit.remaining_layer_count <= 0 then
+			list_limit.omitted_layer_count = list_limit.omitted_layer_count + 1
 			continue
 		end
-		count.left = count.left - 1
-		local own = element.attributes
-		local name, kind = own.name or "", element.name == "stack" and "Group" or "Layer"
-		local rest = krita.describe("", own.visibility ~= "hidden", tonumber(own.opacity or "") or 1, own["composite-op"] or "svg:src-over"):sub(#" · " + 1)
+		list_limit.remaining_layer_count = list_limit.remaining_layer_count - 1
+		local attributes = element.attributes
+		local name, layer_type = attributes.name or "", element.name == "stack" and "Group" or "Layer"
+		local properties = krita.describe_layer("", attributes.visibility ~= "hidden", tonumber(attributes.opacity or "") or 1, attributes["composite-op"] or "svg:src-over"):sub(#" · " + 1)
 		if name == "" then name = "(unnamed)" end
 		if element.name == "layer" then
-			out[#out + 1] = entries.create_text_entry(name, kind .. " · " .. rest)
+			out[#out + 1] = metadata_entries.create_text_entry(name, layer_type .. " · " .. properties)
 		else
-			local inside = list_layers(element, count)
-			table.insert(inside, 1, entries.create_text_entry(kind, rest))
-			out[#out + 1] = entries.create_group_entry(name, inside)
+			local child_entries = list_layers(element, list_limit)
+			table.insert(child_entries, 1, metadata_entries.create_text_entry(layer_type, properties))
+			out[#out + 1] = metadata_entries.create_group_entry(name, child_entries)
 		end
 	end
 	return out
@@ -39,29 +39,29 @@ end
 
 function M.read_facts(texts)
 	--: is(texts, Map(String, String))
-	--: returns(krita.Facts)
-	local facts = { width = nil, height = nil, sections = {}, properties = {}, problems = {} } --: is(facts, krita.Facts)
+	--: returns(krita.LayeredImageFacts)
+	local facts = { width = nil, height = nil, sections = {}, properties = {}, problems = {} } --: is(facts, krita.LayeredImageFacts)
 	local stack_xml = texts["stack.xml"]
-	local image, why = nil, nil --: is(image, Optional(Element)); is(why, Optional(String))
-	if stack_xml then image, why = xml.read(stack_xml) end
+	local image, parse_error = nil, nil --: is(image, Optional(Element)); is(parse_error, Optional(String))
+	if stack_xml then image, parse_error = xml.read(stack_xml) end
 	if image and image.name ~= "image" then image = nil end
-	if not stack_xml then facts.problems[1] = "there is no stack.xml in the file" elseif not image then facts.problems[1] = "stack.xml can't be read: " .. (why or "it has no image") end
+	if not stack_xml then facts.problems[1] = "there is no stack.xml in the file" elseif not image then facts.problems[1] = "stack.xml can't be read: " .. (parse_error or "it has no image") end
 	if not image then return facts end
-	local own, about = image.attributes, {} --: is(about, List(Entry))
-	local width, height = tonumber(own.w or ""), tonumber(own.h or "")
+	local attributes, image_entries = image.attributes, {} --: is(image_entries, List(Entry))
+	local width, height = tonumber(attributes.w or ""), tonumber(attributes.h or "")
 	if width and height and width >= 1 and height >= 1 and width % 1 == 0 and height % 1 == 0 and width < 2 ^ 31 and height < 2 ^ 31 then
 		facts.width, facts.height = width, height
 	end
 	-- Pixels per inch, 72 if the file doesn't say.
-	local across, down = tonumber(own.xres or "") or 72, tonumber(own.yres or "") or 72
-	if across >= 1 and down >= 1 then entries.add_text(about, "Resolution", (across == down and tostring(across) or across .. " × " .. down) .. " ppi") end
-	entries.add_text(about, "OpenRaster version", own.version)
-	if #about > 0 then facts.sections[1] = entries.create_group_entry("Image", about) end
-	local count = { left = krita.MOST_LAYERS, more = 0 } --: is(count, krita.Count)
+	local across, down = tonumber(attributes.xres or "") or 72, tonumber(attributes.yres or "") or 72
+	if across >= 1 and down >= 1 then metadata_entries.add_text(image_entries, "Resolution", (across == down and tostring(across) or across .. " × " .. down) .. " ppi") end
+	metadata_entries.add_text(image_entries, "OpenRaster version", attributes.version)
+	if #image_entries > 0 then facts.sections[1] = metadata_entries.create_group_entry("Image", image_entries) end
+	local count = { remaining_layer_count = krita.MAX_LISTED_LAYERS, omitted_layer_count = 0 } --: is(count, krita.LayerListLimit)
 	local top = xml.child(image, "stack", nil)
 	local layers = top and list_layers(top, count) or {}
-	if #layers > 0 then facts.sections[#facts.sections + 1] = entries.create_group_entry("Layers", layers) end
-	if count.more > 0 then facts.problems[#facts.problems + 1] = count.more .. " more layers aren't listed" end
+	if #layers > 0 then facts.sections[#facts.sections + 1] = metadata_entries.create_group_entry("Layers", layers) end
+	if count.omitted_layer_count > 0 then facts.problems[#facts.problems + 1] = count.omitted_layer_count .. " more layers aren't listed" end
 	return facts
 end
 

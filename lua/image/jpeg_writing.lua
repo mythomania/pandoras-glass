@@ -17,92 +17,92 @@ local floor, min = math.floor, math.min
 
 local SOF0, SOF1, DHT, SOS, DQT, APP0, APP2, APP14 = 0xC0, 0xC1, 0xC4, 0xDA, 0xDB, 0xE0, 0xE2, 0xEE
 -- How many symbols are kept together.
-local TOGETHER = 2 ^ 18
+local RECORDED_SYMBOLS_PER_PART = 2 ^ 18
 
---: Component = { id = Number, across = Number, down = Number, quantizer = Number }
---: What = { width = Number, height = Number, bits = Number, components = List(Component), quantizers = List(String), density = String, head = String, colors = String }
---: Sink = Function({ Number, Number, Number, Number }, {})
---: Replay = Function({ Sink, Function({}, {}) }, {})
---: Add = Function({ Number, Optional(memories.Int16s), Number }, {})
---: From = { bytes = String, segments = List(in_jpeg.JpegSegment) }
---: Writing = { file = Function({ What, Replay, Function({}, {}) }, { String }), blocks = Function({ Sink, Number }, { Add }), recorder = Function({}, { Sink, Replay }), kept = Function({ From, Boolean, Boolean }, { String, String }), segment = Function({ Number, String }, { String }) }
+--: JpegComponent = { component_id = Number, horizontal_factor = Number, vertical_factor = Number, quantization_table_id = Number }
+--: JpegFileContent = { width = Number, height = Number, bits_per_channel = Number, components = List(JpegComponent), quantization_segments = List(String), density_segment = String, metadata_segments = String, color_segments = String }
+--: WriteJpegSymbol = Function({ Number, Number, Number, Number }, {})
+--: ReplayJpegSymbols = Function({ WriteJpegSymbol, Function({}, {}) }, {})
+--: WriteJpegBlock = Function({ Number, Optional(memories.Int16s), Number }, {})
+--: JpegSource = { bytes = String, segments = List(in_jpeg.JpegSegment) }
+--: JpegWriter = { write_jpeg = Function({ JpegFileContent, ReplayJpegSymbols, Function({}, {}) }, { String }), create_block_writer = Function({ WriteJpegSymbol, Number }, { WriteJpegBlock }), create_symbol_recorder = Function({}, { WriteJpegSymbol, ReplayJpegSymbols }), copy_density_and_color_segments = Function({ JpegSource, Boolean, Boolean }, { String, String }), create_segment = Function({ Number, String }, { String }) }
 -- lengths, codes: by symbol.
---: Codes = { counts = String, symbols = String, lengths = memories.Int32s, codes = memories.Int32s }
+--: OptimalHuffmanCodes = { code_counts = String, symbols = String, lengths = memories.Int32s, codes = memories.Int32s }
 
-local function two(n)
+local function uint16_bytes_from_number(n)
 	--: is(n, Number)
 	--: returns(String)
 	return string.char(floor(n / 256), n % 256)
 end
-local function segment(marker, data)
+local function create_segment(marker, data)
 	--: is(marker, Number); is(data, String)
 	--: returns(String)
-	return "\255" .. string.char(marker) .. two(#data + 2) .. data
+	return "\255" .. string.char(marker) .. uint16_bytes_from_number(#data + 2) .. data
 end
 
 return function(memory)
 	--: is(memory, memories.Memory)
 
 	-- Annex K.2, for the symbols that occur. No code has only ones, as 256 is a symbol that is never written.
-	local function codes_of(counts)
-		--: is(counts, memories.Int32s)
-		--: returns(Codes)
-		local left, sizes, others, by_length = memory.Doubles(257), memory.Int32s(257), memory.Int32s(257), memory.Int32s(258)
-		for i = 0, 255 do left:set(i, counts:get(i)) end
-		left:set(256, 1)
-		for i = 0, 256 do others:set(i, -1) end
+	local function create_optimal_codes(symbol_counts)
+		--: is(symbol_counts, memories.Int32s)
+		--: returns(OptimalHuffmanCodes)
+		local weights, code_lengths, next_in_group, counts_by_length = memory.Doubles(257), memory.Int32s(257), memory.Int32s(257), memory.Int32s(258)
+		for i = 0, 255 do weights:set(i, symbol_counts:get(i)) end
+		weights:set(256, 1)
+		for i = 0, 256 do next_in_group:set(i, -1) end
 		while true do
-			local one, other = -1, -1
+			local lightest, second_lightest = -1, -1
 			for i = 0, 256 do
-				local n = left:get(i)
-				if n > 0 then
-					if one < 0 or n <= left:get(one) then one, other = i, one elseif other < 0 or n <= left:get(other) then other = i end
+				local weight = weights:get(i)
+				if weight > 0 then
+					if lightest < 0 or weight <= weights:get(lightest) then lightest, second_lightest = i, lightest elseif second_lightest < 0 or weight <= weights:get(second_lightest) then second_lightest = i end
 				end
 			end
-			if other < 0 then break end
-			left:set(one, left:get(one) + left:get(other))
-			left:set(other, 0)
-			sizes:set(one, sizes:get(one) + 1)
-			while others:get(one) >= 0 do
-				one = others:get(one)
-				sizes:set(one, sizes:get(one) + 1)
+			if second_lightest < 0 then break end
+			weights:set(lightest, weights:get(lightest) + weights:get(second_lightest))
+			weights:set(second_lightest, 0)
+			code_lengths:set(lightest, code_lengths:get(lightest) + 1)
+			while next_in_group:get(lightest) >= 0 do
+				lightest = next_in_group:get(lightest)
+				code_lengths:set(lightest, code_lengths:get(lightest) + 1)
 			end
-			others:set(one, other)
-			sizes:set(other, sizes:get(other) + 1)
-			while others:get(other) >= 0 do
-				other = others:get(other)
-				sizes:set(other, sizes:get(other) + 1)
+			next_in_group:set(lightest, second_lightest)
+			code_lengths:set(second_lightest, code_lengths:get(second_lightest) + 1)
+			while next_in_group:get(second_lightest) >= 0 do
+				second_lightest = next_in_group:get(second_lightest)
+				code_lengths:set(second_lightest, code_lengths:get(second_lightest) + 1)
 			end
 		end
 		for i = 0, 256 do
-			local size = sizes:get(i)
-			if size > 0 then by_length:set(size, by_length:get(size) + 1) end
+			local code_length = code_lengths:get(i)
+			if code_length > 0 then counts_by_length:set(code_length, counts_by_length:get(code_length) + 1) end
 		end
-		local function add(length, n)
-			--: is(length, Number); is(n, Number)
+		local function add_to_count(length, change)
+			--: is(length, Number); is(change, Number)
 			--: returns()
-			by_length:set(length, by_length:get(length) + n)
+			counts_by_length:set(length, counts_by_length:get(length) + change)
 		end
 		for i = 257, 17, -1 do
-			while by_length:get(i) > 0 do
-				local j = i - 2
-				while by_length:get(j) == 0 do j = j - 1 end
-				add(i, -2) add(i - 1, 1) add(j + 1, 2) add(j, -1)
+			while counts_by_length:get(i) > 0 do
+				local shorter_length = i - 2
+				while counts_by_length:get(shorter_length) == 0 do shorter_length = shorter_length - 1 end
+				add_to_count(i, -2) add_to_count(i - 1, 1) add_to_count(shorter_length + 1, 2) add_to_count(shorter_length, -1)
 			end
 		end
-		local longest = 16
-		while longest > 1 and by_length:get(longest) == 0 do longest = longest - 1 end
-		add(longest, -1)
+		local max_length = 16
+		while max_length > 1 and counts_by_length:get(max_length) == 0 do max_length = max_length - 1 end
+		add_to_count(max_length, -1)
 		local lengths, codes, symbols, parts = memory.Int32s(256), memory.Int32s(256), {}, {} --: is(symbols, List(String)); is(parts, List(String))
-		local ordered = {} --: is(ordered, List(Number))
+		local ordered_symbols = {} --: is(ordered_symbols, List(Number))
 		for size = 1, 257 do
-			for symbol = 0, 255 do if sizes:get(symbol) == size then ordered[#ordered + 1] = symbol end end
+			for symbol = 0, 255 do if code_lengths:get(symbol) == size then ordered_symbols[#ordered_symbols + 1] = symbol end end
 		end
 		local code, k = 0, 1
 		for length = 1, 16 do
-			parts[length] = string.char(by_length:get(length))
-			for _ = 1, by_length:get(length) do
-				local symbol = ordered[k] or 0
+			parts[length] = string.char(counts_by_length:get(length))
+			for _ = 1, counts_by_length:get(length) do
+				local symbol = ordered_symbols[k] or 0
 				symbols[k] = string.char(symbol)
 				lengths:set(symbol, length)
 				codes:set(symbol, code)
@@ -110,134 +110,134 @@ return function(memory)
 			end
 			code = code * 2
 		end
-		return { counts = table.concat(parts), symbols = table.concat(symbols), lengths = lengths, codes = codes }
+		return { code_counts = table.concat(parts), symbols = table.concat(symbols), lengths = lengths, codes = codes }
 	end
 
-	local function blocks(sink, bits)
-		--: is(sink, Sink); is(bits, Number)
-		--: returns(Add)
-		local last, most = memory.Int32s(4), bits + 3
+	local function create_block_writer(write_symbol, bits_per_channel)
+		--: is(write_symbol, WriteJpegSymbol); is(bits_per_channel, Number)
+		--: returns(WriteJpegBlock)
+		local last_dc_values, max_bit_count = memory.Int32s(4), bits_per_channel + 3
 		-- Tables 0 and 1 are for brightness, 2 and 3 for colors.
-		local function value(which, zeros, v)
-			--: is(which, Number); is(zeros, Number); is(v, Number)
+		local function write_value(table_index, zeros, value)
+			--: is(table_index, Number); is(zeros, Number); is(value, Number)
 			--: returns()
-			local size, rest = 0, v < 0 and -v or v
-			while rest > 0 do size, rest = size + 1, rshift(rest, 1) end
-			if size > most then error("the image is damaged", 0) end
-			sink(which, zeros * 16 + size, v < 0 and v + lshift(1, size) - 1 or v, size)
+			local bit_count, remaining = 0, value < 0 and -value or value
+			while remaining > 0 do bit_count, remaining = bit_count + 1, rshift(remaining, 1) end
+			if bit_count > max_bit_count then error("the image is damaged", 0) end
+			write_symbol(table_index, zeros * 16 + bit_count, value < 0 and value + lshift(1, bit_count) - 1 or value, bit_count)
 		end
-		return function(i, values, from)
-			local which = i == 1 and 0 or 2
+		return function(component_index, values, offset)
+			local table_index = component_index == 1 and 0 or 2
 			if not values then
 				-- The brightness of the one before it, as A.2.4 recommends.
-				sink(which, 0, 0, 0)
-				return sink(which + 1, 0, 0, 0)
+				write_symbol(table_index, 0, 0, 0)
+				return write_symbol(table_index + 1, 0, 0, 0)
 			end
-			local first, zeros = values:get(from), 0
-			value(which, 0, first - last:get(i - 1))
-			last:set(i - 1, first)
+			local dc_value, zeros = values:get(offset), 0
+			write_value(table_index, 0, dc_value - last_dc_values:get(component_index - 1))
+			last_dc_values:set(component_index - 1, dc_value)
 			for k = 1, 63 do
-				local one = values:get(from + k)
-				if one == 0 then zeros = zeros + 1 else
+				local value = values:get(offset + k)
+				if value == 0 then zeros = zeros + 1 else
 					while zeros > 15 do
-						sink(which + 1, 240, 0, 0)
+						write_symbol(table_index + 1, 240, 0, 0)
 						zeros = zeros - 16
 					end
-					value(which + 1, zeros, one)
+					write_value(table_index + 1, zeros, value)
 					zeros = 0
 				end
 			end
-			if zeros > 0 then sink(which + 1, 0, 0, 0) end
+			if zeros > 0 then write_symbol(table_index + 1, 0, 0, 0) end
 		end
 	end
 
-	local function recorder()
-		--: returns(Sink, Replay)
+	local function create_symbol_recorder()
+		--: returns(WriteJpegSymbol, ReplayJpegSymbols)
 		-- Each: the size (4 bits), the table (2), the symbol (8) and the value (16).
-		local parts, count, now = {}, TOGETHER, memory.Int32s(1) --: is(parts, List(memories.Int32s))
-		return function(which, symbol, value, size)
-			if count == TOGETHER then
-				now, count = memory.Int32s(TOGETHER), 0
-				parts[#parts + 1] = now
+		local parts, count, current_part = {}, RECORDED_SYMBOLS_PER_PART, memory.Int32s(1) --: is(parts, List(memories.Int32s))
+		return function(table_index, symbol, value, bit_count)
+			if count == RECORDED_SYMBOLS_PER_PART then
+				current_part, count = memory.Int32s(RECORDED_SYMBOLS_PER_PART), 0
+				parts[#parts + 1] = current_part
 			end
-			now:set(count, bor(lshift(size, 26), lshift(which, 24), lshift(symbol, 16), value))
+			current_part:set(count, bor(lshift(bit_count, 26), lshift(table_index, 24), lshift(symbol, 16), value))
 			count = count + 1
-		end, function(sink, pause)
+		end, function(write_symbol, pause)
 			for i, part in ipairs(parts) do
-				for k = 0, (i == #parts and count or TOGETHER) - 1 do
-					local one = part:get(k)
-					sink(band(rshift(one, 24), 3), band(rshift(one, 16), 255), band(one, 65535), rshift(one, 26))
+				for k = 0, (i == #parts and count or RECORDED_SYMBOLS_PER_PART) - 1 do
+					local packed_symbol = part:get(k)
+					write_symbol(band(rshift(packed_symbol, 24), 3), band(rshift(packed_symbol, 16), 255), band(packed_symbol, 65535), rshift(packed_symbol, 26))
 					if k % 8192 == 8191 then pause() end
 				end
 			end
 		end
 	end
 
-	local function file(what, replay, pause)
-		--: is(what, What); is(replay, Replay); is(pause, Function({}, {}))
+	local function write_jpeg(content, replay, pause)
+		--: is(content, JpegFileContent); is(replay, ReplayJpegSymbols); is(pause, Function({}, {}))
 		--: returns(String)
-		local components = what.components
-		local counts, codes = {}, {} --: is(counts, List(memories.Int32s)); is(codes, List(Codes))
+		local components = content.components
+		local counts, codes = {}, {} --: is(counts, List(memories.Int32s)); is(codes, List(OptimalHuffmanCodes))
 		for i = 1, 4 do counts[i] = memory.Int32s(256) end
-		replay(function(which, one)
-			local its = counts[which + 1]
-			if its then its:set(one, its:get(one) + 1) end
+		replay(function(table_index, symbol)
+			local table_counts = counts[table_index + 1]
+			if table_counts then table_counts:set(symbol, table_counts:get(symbol) + 1) end
 		end, pause)
-		for i, count in ipairs(counts) do if i <= 2 or #components > 1 then codes[i] = codes_of(count) end end
+		for i, count in ipairs(counts) do if i <= 2 or #components > 1 then codes[i] = create_optimal_codes(count) end end
 
-		local PART = 65536
-		local parts, bytes, size, kept, kept_bits = {}, memory.Bytes(PART + 16), 0, 0, 0 --: is(parts, List(String))
-		local function put(value, length)
+		local PART_BYTES = 65536
+		local parts, bytes, byte_count, pending_value, pending_bit_count = {}, memory.Bytes(PART_BYTES + 16), 0, 0, 0 --: is(parts, List(String))
+		local function write_bits(value, length)
 			--: is(value, Number); is(length, Number)
 			--: returns()
-			kept, kept_bits = bor(lshift(kept, length), value), kept_bits + length
-			while kept_bits >= 8 do
-				local one = band(rshift(kept, kept_bits - 8), 255)
-				bytes:set(size, one)
-				size, kept_bits = size + 1, kept_bits - 8
-				if one == 255 then
-					bytes:set(size, 0)
-					size = size + 1
+			pending_value, pending_bit_count = bor(lshift(pending_value, length), value), pending_bit_count + length
+			while pending_bit_count >= 8 do
+				local byte = band(rshift(pending_value, pending_bit_count - 8), 255)
+				bytes:set(byte_count, byte)
+				byte_count, pending_bit_count = byte_count + 1, pending_bit_count - 8
+				if byte == 255 then
+					bytes:set(byte_count, 0)
+					byte_count = byte_count + 1
 				end
 			end
-			if size >= PART then parts[#parts + 1], size = bytes:text(0, size), 0 end
+			if byte_count >= PART_BYTES then parts[#parts + 1], byte_count = bytes:text(0, byte_count), 0 end
 		end
-		replay(function(which, one, value, length)
-			local its = codes[which + 1]
-			if its then put(its.codes:get(one), its.lengths:get(one)) end
-			if length > 0 then put(value, length) end
+		replay(function(table_index, symbol, value, length)
+			local table_codes = codes[table_index + 1]
+			if table_codes then write_bits(table_codes.codes:get(symbol), table_codes.lengths:get(symbol)) end
+			if length > 0 then write_bits(value, length) end
 		end, pause)
-		if kept_bits > 0 then put(lshift(1, 8 - kept_bits) - 1, 8 - kept_bits) end
-		parts[#parts + 1] = bytes:text(0, size)
+		if pending_bit_count > 0 then write_bits(lshift(1, 8 - pending_bit_count) - 1, 8 - pending_bit_count) end
+		parts[#parts + 1] = bytes:text(0, byte_count)
 
-		local frame, scan_head, tables = string.char(what.bits) .. two(what.height) .. two(what.width) .. string.char(#components), string.char(#components), ""
+		local frame_data, scan_data, huffman_data = string.char(content.bits_per_channel) .. uint16_bytes_from_number(content.height) .. uint16_bytes_from_number(content.width) .. string.char(#components), string.char(#components), ""
 		for i, component in ipairs(components) do
-			frame = frame .. string.char(component.id, component.across * 16 + component.down, component.quantizer)
-			scan_head = scan_head .. string.char(component.id, i == 1 and 0 or 17)
+			frame_data = frame_data .. string.char(component.component_id, component.horizontal_factor * 16 + component.vertical_factor, component.quantization_table_id)
+			scan_data = scan_data .. string.char(component.component_id, i == 1 and 0 or 17)
 		end
-		for i, code in ipairs(codes) do
-			tables = tables .. string.char(floor((i - 1) / 2) + (i - 1) % 2 * 16) .. code.counts .. code.symbols
+		for i, table_codes in ipairs(codes) do
+			huffman_data = huffman_data .. string.char(floor((i - 1) / 2) + (i - 1) % 2 * 16) .. table_codes.code_counts .. table_codes.symbols
 		end
 		-- Baseline only has 8 bits, and tables of 8 bits (B.2.2).
-		local is_baseline = what.bits == 8
-		for _, one in ipairs(what.quantizers) do if (one:byte(5) or 0) >= 16 then is_baseline = false end end
-		return "\255\216" .. what.density .. what.head .. what.colors .. table.concat(what.quantizers) .. segment(is_baseline and SOF0 or SOF1, frame) .. segment(DHT, tables)
-			.. segment(SOS, scan_head .. "\0\63\0") .. table.concat(parts) .. "\255\217"
+		local is_baseline = content.bits_per_channel == 8
+		for _, quantization_segment in ipairs(content.quantization_segments) do if (quantization_segment:byte(5) or 0) >= 16 then is_baseline = false end end
+		return "\255\216" .. content.density_segment .. content.metadata_segments .. content.color_segments .. table.concat(content.quantization_segments) .. create_segment(is_baseline and SOF0 or SOF1, frame_data) .. create_segment(DHT, huffman_data)
+			.. create_segment(SOS, scan_data .. "\0\63\0") .. table.concat(parts) .. "\255\217"
 	end
 
-	local function kept(jpeg, has_adobe, has_profile)
-		--: is(jpeg, From); is(has_adobe, Boolean); is(has_profile, Boolean)
+	local function copy_density_and_color_segments(jpeg, has_adobe, has_profile)
+		--: is(jpeg, JpegSource); is(has_adobe, Boolean); is(has_profile, Boolean)
 		--: returns(String, String)
-		local s, density, colors = jpeg.bytes, "", ""
-		for _, one in ipairs(jpeg.segments) do
-			local marker, from, size = one.marker, one.data_position, one.end_position - one.data_position + 1
+		local s, density_segment, color_segments = jpeg.bytes, "", ""
+		for _, jpeg_segment in ipairs(jpeg.segments) do
+			local marker, data_position, size = jpeg_segment.marker, jpeg_segment.data_position, jpeg_segment.end_position - jpeg_segment.data_position + 1
 			-- The last two bytes are the size of a thumbnail.
-			if marker == APP0 and density == "" and s:sub(from, from + 4) == "JFIF\0" and size >= 14 then density = segment(APP0, s:sub(from, from + 11) .. "\0\0")
-			elseif marker == APP14 and has_adobe and s:sub(from, from + 4) == "Adobe" and size >= 12 then colors = colors .. segment(APP14, s:sub(from, from + 11))
-			elseif marker == APP2 and has_profile and s:sub(from, from + 11) == "ICC_PROFILE\0" then colors = colors .. segment(APP2, s:sub(from, one.end_position)) end
+			if marker == APP0 and density_segment == "" and s:sub(data_position, data_position + 4) == "JFIF\0" and size >= 14 then density_segment = create_segment(APP0, s:sub(data_position, data_position + 11) .. "\0\0")
+			elseif marker == APP14 and has_adobe and s:sub(data_position, data_position + 4) == "Adobe" and size >= 12 then color_segments = color_segments .. create_segment(APP14, s:sub(data_position, data_position + 11))
+			elseif marker == APP2 and has_profile and s:sub(data_position, data_position + 11) == "ICC_PROFILE\0" then color_segments = color_segments .. create_segment(APP2, s:sub(data_position, jpeg_segment.end_position)) end
 		end
-		return density, colors
+		return density_segment, color_segments
 	end
 
-	return { file = file, blocks = blocks, recorder = recorder, kept = kept, segment = segment }
+	return { file = write_jpeg, blocks = create_block_writer, recorder = create_symbol_recorder, kept = copy_density_and_color_segments, segment = create_segment }
 end

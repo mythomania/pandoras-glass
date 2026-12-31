@@ -6,17 +6,17 @@
 --     w, h: with the outermost pixels. Several parts that are stretched count as one from the first to the last
 local M = {}
 
-function M.is_named(name)
+function M.is_nine_patch_file_name(name)
 	--: is(name, String)
 	--: returns(Boolean)
 	return name:find("%.9%.[pP][nN][gG]$") ~= nil
 end
 
-function M.insets(is_mark, w, h)
-	--: is(is_mark, Function({ Number, Number }, { Boolean })); is(w, Number); is(h, Number)
+function M.find_stretch_insets(is_marked_pixel, w, h)
+	--: is(is_marked_pixel, Function({ Number, Number }, { Boolean })); is(w, Number); is(h, Number)
 	--: returns(Optional(List(Number)))
 	if w < 3 or h < 3 then return nil end
-	local function along(size, is_marked)
+	local function find_marked_range(size, is_marked)
 		--: is(size, Number); is(is_marked, Function({ Number }, { Boolean }))
 		--: returns(Optional(Number), Number)
 		local first, last = nil, nil --: is(first, Optional(Number)); is(last, Optional(Number))
@@ -29,8 +29,8 @@ function M.insets(is_mark, w, h)
 		if not first or not last then return nil, 0 end
 		return first - 1, size - 2 - last
 	end
-	local left, right = along(w, function(i) return is_mark(i, 0) end)
-	local top, bottom = along(h, function(i) return is_mark(0, i) end)
+	local left, right = find_marked_range(w, function(i) return is_marked_pixel(i, 0) end)
+	local top, bottom = find_marked_range(h, function(i) return is_marked_pixel(0, i) end)
 	if not left or not top then return nil end
 	return { top, right, bottom, left }
 end

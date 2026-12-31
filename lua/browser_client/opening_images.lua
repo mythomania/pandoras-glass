@@ -33,7 +33,7 @@ local way = require("pdog.viewer")
 --: extends(decoded.ImageRectangle, filled.Part)
 --: extends(decoded.ImageRectangle, tiled.Part)
 --: extends(decoded.ImageRectangle, picture_edits.Area)
---: extends(turned.Step, planes.Step)
+--: extends(turned.BlockGridAxis, planes.Step)
 --: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { paints.Image }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
 
 -- Enough to see whether something is transparent in a thumbnail (pixels).
@@ -195,7 +195,7 @@ return function(o)
 				is_over = true
 				stop()
 			end
-		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_named(wanted.file) })
+		end, { part = nil, is_mirrored = wanted.mode == "mirrored_tile", is_named_nine = nine_patch.is_nine_patch_file_name(wanted.file) })
 	end, create_thumbnail = function(begins, _, _, told, of)
 		-- The computer would open each text to find out that it's no picture.
 		if text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) and not begins:find("<svg", 1, true) then return told(nil) end

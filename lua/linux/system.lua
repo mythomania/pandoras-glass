@@ -577,8 +577,8 @@ return function(opts)
 			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = on_disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, now_unix_seconds = process.unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
-				name = opts.app_id, most_bytes = o.get_max_size_bytes, log = log })
+			return thumbnails.create_thumbnail_cache({ files = on_disk, get_storage_properties = place_of, permanent_drives = o.permanent_drives, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, now_unix_seconds = process.unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
+				name = opts.app_id, get_max_byte_count = o.get_max_size_bytes, log = log })
 		end,
 		find_power_supply = capacity.power,
 		find_free_disk_bytes = capacity.room,

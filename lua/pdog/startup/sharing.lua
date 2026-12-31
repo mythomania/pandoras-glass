@@ -73,7 +73,7 @@ return function(o)
 	local listed_schemas, read_kept_schema, reading_sources, note_sources = o.schemas.list, o.schemas.kept, o.sources.readings, o.sources.notes
 	local hash = require("web.hash")
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
-	local tiles = nil --: is(tiles, Optional(tiles_of.Tiles))
+	local tiles = nil --: is(tiles, Optional(tiles_of.ImageTileReader))
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
 	--: is(histories, Map(String, shared_folder.History)); is(made_pictures, Map(String, editing_pictures.Made)); is(open_models, Map(String, drawing_models.All))
@@ -85,7 +85,7 @@ return function(o)
 	end
 	local function new_written()
 		local jpeg, png = jpeg_file(sys.memory), png_file(sys.memory)
-		return written_of.new({ event_loop = tools, write_jpeg = function(image, pause) return jpeg(image, pause) end, write_png = function(image, pause) return png(image, pause) end })
+		return written_of.create_cache({ event_loop = tools, encode_jpeg = function(image, pause) return jpeg(image, pause) end, encode_png = function(image, pause) return png(image, pause) end })
 	end
 	local function begin_shared(now, gives, device, is_private)
 		--: is(now, sharings.Settings); is(gives, String); is(device, String); is(is_private, Boolean)
@@ -179,7 +179,7 @@ return function(o)
 		--: is(now, sharings.Settings); is(bases, List(String)); is(devices, List(devices_of.Device)); is(keep, Function({ List(devices_of.Device) }, {}))
 		local script = sys.files.read_file(script_path)
 		if not script then return nil, "Can't build the web page." end
-		local tiles_now = tiles or making_tiles.new({ event_loop = tools, open_picture = open_picture, encoded_image_cache = new_written() })
+		local tiles_now = tiles or making_tiles.create_tile_reader({ event_loop = tools, open_image = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
 		return web_page.serve({ web = sys.web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 			local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)

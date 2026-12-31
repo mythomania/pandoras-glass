@@ -20,7 +20,7 @@ local tag_labels = require("image.metadata.tag_labels")
 
 --: MetadataRemovedCallback = Function({ Optional(String), Boolean, String }, {})
 --: RemoveMetadata = Function({ String, Optional(pictures.ImageRectangle), Optional(crop_file.RenderOverlay), MetadataRemovedCallback }, {})
---: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = crop_file.Cropping }
+--: RemoveMetadataOptions = { metadata_reader = image_metadata.MetadataReader, open = Function({ video_source.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), write_png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), image_cropper = crop_file.ImageCropper }
 
 -- What people care about most comes first.
 local FIRST_CONTENTS = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST_CONTENTS, List(String))
@@ -123,7 +123,7 @@ return function(o)
 					end)
 				end
 				if crop_rectangle or render_overlay then
-					return o.image_cropper.crop({ picture = picture, bytes = bytes, crop_rectangle = crop_rectangle or { x = 0, y = 0, width = w, height = h }, should_remove_hidden_data = true, render_overlay = render_overlay }, function(new_file, crop_error)
+					return o.image_cropper.crop_image({ source_image = picture, source_bytes = bytes, crop_rectangle = crop_rectangle or { x = 0, y = 0, width = w, height = h }, should_remove_hidden_data = true, render_overlay = render_overlay }, function(new_file, crop_error)
 						picture:close()
 						if new_file then verify(new_file.bytes, new_file.format == "png", w, h) else callback(nil, false, FAILURE_PREFIX .. (crop_error or "") .. ".") end
 					end)

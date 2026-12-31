@@ -30,12 +30,12 @@ local views = require("pdog.viewers.image")
 local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
---: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), reading = readings.MetadataReader, cropping = crop_files.Cropping, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
---: extends(turned.Step, planes.Step)
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.PngFileOptions) }, { String }), reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
+--: extends(turned.BlockGridAxis, planes.Step)
 --: extends(pictures.Image, raster.Image)
---: extends(larges.Large, shown.LargeImage)
---: extends(pictures.Picture, filled.Source)
---: extends(croppeds.Cropped, larges.ImageSource)
+--: extends(larges.LargeImageView, shown.LargeImage)
+--: extends(pictures.OpenImage, filled.BackgroundImageSource)
+--: extends(croppeds.CroppedImageSource, larges.ImageSource)
 --: extends(crop_files.RenderOverlay, filled.RenderOverlay)
 
 -- An animation (PNG, third edition, 5.6) would lose all images but the first.
@@ -71,14 +71,14 @@ return function(o)
 	end
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
-		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.OpenedImage) }, {}) }, {}))
+		--: is(picture, pictures.OpenImage); is(bytes, String); is(open, Function({ String, Function({ Optional(views.OpenedImage) }, {}) }, {}))
 		--: returns(views.OpenedImage)
 		local function show(part, timers, told)
 			--: is(part, Optional(pictures.ImageRectangle))
 			--: returns(views.Showing)
-			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.ImageSource)
-			local large = larges.new(source, timers)
-			local solid, own, opening = nil, nil, nil --: is(solid, Optional(solids.Solid)); is(own, Optional(pictures.Picture)); is(opening, Optional(pictures.Request))
+			local source = part and croppeds.create_cropped_source(picture, part) or picture --: is(source, larges.ImageSource)
+			local large = larges.create_view(source, timers)
+			local solid, own, opening = nil, nil, nil --: is(solid, Optional(solids.OpaqueRegion)); is(own, Optional(pictures.OpenImage)); is(opening, Optional(pictures.Request))
 			local has_solid = picture.has_alpha and picture.frame_count > 1
 			local function close()
 				local one = own
@@ -90,14 +90,14 @@ return function(o)
 				opening = o.open({ bytes = bytes }, function(new)
 					opening, own = nil, new
 					if not new then return end
-					local its = part and croppeds.new(new, part) or new --: is(its, larges.ImageSource)
-					solid = solids.new(its, function()
+					local its = part and croppeds.create_cropped_source(new, part) or new --: is(its, larges.ImageSource)
+					solid = solids.create_opaque_region(its, function()
 						close()
 						told()
 					end)
 				end)
 			end
-			local new = { large_image = large, get_error_message = function() return large.error_message end, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid and solid:list_opaque_rectangles(x, y, scale, leeway, w, h) end, rects_of = function(across, down, w, h, boxes) return solid and solid:rects_of(o.memory, across, down, w, h, boxes) end } or nil, stop = function()
+			local new = { large_image = large, get_error_message = function() return large.error_message end, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_loaded end, rects = function(x, y, scale, leeway, w, h) return solid and solid:list_opaque_rectangles(x, y, scale, leeway, w, h) end, rects_of = function(across, down, w, h, boxes) return solid and solid:list_mapped_opaque_rectangles(o.memory, across, down, w, h, boxes) end } or nil, stop = function()
 				if opening then opening:cancel() end
 				if solid then solid:cancel() end
 				close()
@@ -122,17 +122,17 @@ return function(o)
 		end
 		local jpeg, is_png, is_jpeg, grid = o.cropping.parse_jpeg(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.Grid))
 		if jpeg then
-			local x, y = o.cropping.grid(picture, jpeg)
+			local x, y = o.cropping.get_lossless_crop_grid(picture, jpeg)
 			grid = { x = x, y = y }
 		end
 		local problem = picture.display_warning
-		local new = { width = picture.width, height = picture.height, count = picture.frame_count, has_alpha = picture.has_alpha, finest = picture.finest_mipmap_level, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = picture.shows_preview, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, start_display = show, fill = function(part, shapes, mode, is_named_nine, timers)
-			return filled.new(picture, { memory = o.memory, crop_rectangle = part, render_overlay = over_of(shapes, 1), mode = mode, is_named_nine = is_named_nine, timers = timers })
+		local new = { width = picture.width, height = picture.height, count = picture.frame_count, has_alpha = picture.has_alpha, finest = picture.finest_mipmap_level, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = picture.shows_preview, can_save = function() return is_png or is_jpeg end, formats = o.cropping.list_additional_formats, start_display = show, fill = function(part, shapes, mode, is_named_nine, timers)
+			return filled.create_background_image(picture, { memory = o.memory, crop_rectangle = part, render_overlay = over_of(shapes, 1), object_fit = mode, is_nine_patch_file = is_named_nine, animation_timers = timers })
 		end, reload = again, crop = function(part, as, shapes, by, give)
 			local function run(of, its, after)
-				--: is(of, pictures.Picture); is(its, pictures.ImageRectangle); is(after, Function({}, {}))
+				--: is(of, pictures.OpenImage); is(its, pictures.ImageRectangle); is(after, Function({}, {}))
 				--: returns()
-				o.cropping.crop({ picture = of, bytes = bytes, crop_rectangle = its, output_format = as and as.format, quality = as and { quality_preset = as.quality_preset, most_bytes = as.most_bytes, number = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlargement_factor) }, function(made, why)
+				o.cropping.crop_image({ source_image = of, source_bytes = bytes, crop_rectangle = its, output_format = as and as.format, quality = as and { quality_preset = as.quality_preset, max_file_bytes = as.most_bytes, format_quality = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlargement_factor) }, function(made, why)
 					after()
 					give(made and { content = made.bytes, is_png = made.format == "png", format = made.format, data_loss_message = made.data_loss_message }, why)
 				end)
@@ -191,7 +191,7 @@ return function(o)
 		local opening = o.open({ path = path }, function(picture)
 			if picture and is_over then return picture:close() end
 			if picture then
-				new.own = filled.new(picture, { memory = o.memory, crop_rectangle = nil, render_overlay = nil, mode = background.mode, is_named_nine = nine_patch.is_named(file), timers = nil })
+				new.own = filled.create_background_image(picture, { memory = o.memory, crop_rectangle = nil, render_overlay = nil, object_fit = background.mode, is_nine_patch_file = nine_patch.is_nine_patch_file_name(file), animation_timers = nil })
 				new.stop = function()
 					local own = new.own
 					if own then own.release() end
@@ -215,22 +215,22 @@ return function(o)
 		local key = (background.mode == "mirrored_tile" and "mirrored " or "") .. background.file
 		local shared, is_stopped = behind[key] or share_behind(key, background), false --: is(is_stopped, Boolean)
 		shared.users = shared.users + 1
-		local new = { changes = shared.changes, width = 1, height = 1, insets = nil, error_message = nil, image = function() return nil end, release = function()
+		local new = { changes = shared.changes, width = 1, height = 1, nine_patch_insets = nil, error_message = nil, get_image = function() return nil end, release = function()
 			if is_stopped then return end
 			is_stopped, shared.users = true, shared.users - 1
 			if shared.users > 0 then return end
 			behind[key] = nil
 			shared.stop()
 		end } --: is(new, filled.BackgroundImage)
-		new.image = function()
+		new.get_image = function()
 			shared.changes:read("")
 			local own = shared.own
 			if not own then
 				new.error_message = shared.why
 				return nil
 			end
-			local image = own.image()
-			new.width, new.height, new.insets, new.error_message = own.width, own.height, own.insets, own.error_message
+			local image = own.get_image()
+			new.width, new.height, new.nine_patch_insets, new.error_message = own.width, own.height, own.nine_patch_insets, own.error_message
 			return image
 		end
 		return new

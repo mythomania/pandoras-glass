@@ -14,39 +14,39 @@ local archives = require("documents.archive")
 local files = require("files.file")
 local flattened = require("image.flattened")
 local krita = require("image.flattened.krita")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local pictures = require("image.image")
 local results = require("results")
-local zips = require("files.formats.zip")
+local zip_format = require("files.formats.zip")
 
 local M = {}
 
 --: local Size = pictures.ImageSize
 --: local Taken = pictures.ExtractedImageInfo
---: Found = { format = flattened.Format, facts = krita.Facts }
---: Reading = {
+--: FlattenedImageFacts = { format = flattened.FlattenedImageFormat, facts = krita.LayeredImageFacts }
+--: FlattenedImageReader = {
 --:   can_extract_from = Function({ String }, { Boolean }),
---:   extract_image = Function({ on_disk.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
---:   read_facts = Function({ files.File, Function({ Optional(Found), Optional(String) }, {}) }, { results.Operation }),
---:   read_facts_of = Function({ String, Function({ Optional(Found), Optional(String) }, {}) }, { results.Operation }),
+--:   extract_image = Function({ file_system.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
+--:   read_facts = Function({ files.File, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}) }, { results.Operation }),
+--:   read_facts_from_bytes = Function({ String, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}) }, { results.Operation }),
 --: }
---: extends(Reading, pictures.EmbeddedImageExtractor)
+--: extends(FlattenedImageReader, pictures.EmbeddedImageExtractor)
 
 -- Bytes, unpacked: of a small preview, of all entries that say something about the file, and of the entry `mimetype`.
-local MOST_SMALL, MOST_ABOUT, MOST_NAME = 2 ^ 24, 2 ^ 25, 256
+local MAX_PREVIEW_BYTES, MAX_FACTS_BYTES, MAX_MIMETYPE_ENTRY_BYTES = 2 ^ 24, 2 ^ 25, 256
 -- A small preview is enough with so much of what is asked for, as a kept thumbnail is (image.thumbnails).
-local SHARE = 3 / 4
+local MIN_PREVIEW_RATIO = 3 / 4
 -- A PNG file begins with its signature and the chunk IHDR, whose first two numbers are the width and the height (PNG, third edition, 5.2 and 11.2.1).
-local PNG, PNG_BEGINS = "\137PNG\r\n\26\n", 24
+local PNG_SIGNATURE, PNG_HEADER_BYTES = "\137PNG\r\n\26\n", 24
 
-local function measure_png(begins)
-	--: is(begins, String)
+local function read_png_dimensions(first_bytes)
+	--: is(first_bytes, String)
 	--: returns(Optional(Size))
-	if #begins < PNG_BEGINS or begins:sub(1, 8) ~= PNG or begins:sub(13, 16) ~= "IHDR" then return nil end
+	if #first_bytes < PNG_HEADER_BYTES or first_bytes:sub(1, 8) ~= PNG_SIGNATURE or first_bytes:sub(13, 16) ~= "IHDR" then return nil end
 	local function read_number(position)
 		--: is(position, Number)
 		--: returns(Number)
-		local a, b, c, d = begins:byte(position, position + 3)
+		local a, b, c, d = first_bytes:byte(position, position + 3)
 		return (a or 0) * 2 ^ 24 + (b or 0) * 65536 + (c or 0) * 256 + (d or 0)
 	end
 	local width, height = read_number(17), read_number(21)
@@ -55,40 +55,40 @@ local function measure_png(begins)
 	return size
 end
 
-function M.new(tools)
-	--: is(tools, zips.ZipFormatDependencies)
-	--: returns(Reading)
+function M.create_flattened_image_reader(dependencies)
+	--: is(dependencies, zip_format.ZipFormatDependencies)
+	--: returns(FlattenedImageReader)
 
 	-- An open file of the disk as the File that the archive's reader takes. Only what that asks for is read.
-	local function adapt(file)
-		--: is(file, on_disk.File)
+	local function file_from_opened_file(file)
+		--: is(file, file_system.File)
 		--: returns(files.File)
 		local function read_part(range, callback)
 			--: is(range, files.Range); is(callback, results.ResultCallback(String))
 			--: returns(results.Operation)
 			local view = file:bytes(range.from_byte, range.count_bytes)
-			return results.deliver_later(tools, callback, view and results.success(view:text(0, view:size())) or results.failed("the file can't be read"))
+			return results.deliver_later(dependencies, callback, view and results.success(view:text(0, view:size())) or results.failed("the file can't be read"))
 		end
 		local size = file:size() or 0
-		local own = { is_same_as = function() return true end, size_bytes = size, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(callback)
-			if files.problem_of_size(size) then return results.deliver_later(tools, callback, results.failed(files.problem_of_size(size) or "")) end
+		local adapted_file = { is_same_as = function() return true end, size_bytes = size, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(callback)
+			if files.problem_of_size(size) then return results.deliver_later(dependencies, callback, results.failed(files.problem_of_size(size) or "")) end
 			return read_part({ from_byte = 0, count_bytes = size }, callback)
-		end, read_part = read_part } --: is(own, files.File)
-		return own
+		end, read_part = read_part } --: is(adapted_file, files.File)
+		return adapted_file
 	end
 
 	-- told(format, archive), or told(nil, nil, why).
-	local function open(steps, file, callback)
-		--: is(steps, results.OperationSequence); is(file, files.File); is(callback, Function({ Optional(flattened.Format), Optional(archives.Archive), Optional(String) }, {}))
+	local function open_archive(operation_sequence, file, callback)
+		--: is(operation_sequence, results.OperationSequence); is(file, files.File); is(callback, Function({ Optional(flattened.FlattenedImageFormat), Optional(archives.Archive), Optional(String) }, {}))
 		--: returns()
-		steps.set_current_operation(archives.open_file(tools, file, function(opened)
+		operation_sequence.set_current_operation(archives.open_file(dependencies, file, function(opened)
 			if opened.discriminator ~= "done" then return callback(nil, nil, results.error_message_from_result(opened)) end
 			local archive = opened.value
-			local named = archive.files.mimetype
-			if not named or (named.size_bytes or MOST_NAME + 1) > MOST_NAME then return callback(nil, nil, "it has no entry “mimetype”") end
-			steps.set_current_operation(named.read(function(said)
-				if said.discriminator ~= "done" then return callback(nil, nil, results.error_message_from_result(said)) end
-				local format = flattened.find_format_by_mimetype(said.value)
+			local mimetype_entry = archive.files.mimetype
+			if not mimetype_entry or (mimetype_entry.size_bytes or MAX_MIMETYPE_ENTRY_BYTES + 1) > MAX_MIMETYPE_ENTRY_BYTES then return callback(nil, nil, "it has no entry “mimetype”") end
+			operation_sequence.set_current_operation(mimetype_entry.read(function(mimetype_result)
+				if mimetype_result.discriminator ~= "done" then return callback(nil, nil, results.error_message_from_result(mimetype_result)) end
+				local format = flattened.find_format_by_mimetype(mimetype_result.value)
 				if not format then return callback(nil, nil, "its format isn't supported") end
 				callback(format, archive, nil)
 			end))
@@ -96,82 +96,82 @@ function M.new(tools)
 	end
 
 	-- told(content), or told(nil, why). most: bytes, as the archive says them; reading fails if it has more than it says.
-	local function read_entry(steps, entry, most, callback)
-		--: is(steps, results.OperationSequence); is(entry, files.File); is(most, Number); is(callback, Function({ Optional(String), Optional(String) }, {}))
+	local function read_entry(operation_sequence, entry, max_byte_count, callback)
+		--: is(operation_sequence, results.OperationSequence); is(entry, files.File); is(max_byte_count, Number); is(callback, Function({ Optional(String), Optional(String) }, {}))
 		--: returns()
 		local size = entry.size_bytes
-		if not size or size > most then return callback(nil, ("the image in it is too large (%.0f MB)"):format((size or 0) / 1e6)) end
-		steps.set_current_operation(entry.read(function(read)
-			if read.discriminator ~= "done" then return callback(nil, results.error_message_from_result(read)) end
-			callback(read.value, nil)
+		if not size or size > max_byte_count then return callback(nil, ("the image in it is too large (%.0f MB)"):format((size or 0) / 1e6)) end
+		operation_sequence.set_current_operation(entry.read(function(read_result)
+			if read_result.discriminator ~= "done" then return callback(nil, results.error_message_from_result(read_result)) end
+			callback(read_result.value, nil)
 		end))
 	end
 
-	local function take(file, fit, done)
-		--: is(file, on_disk.File); is(fit, Optional(Size)); is(done, Function({ Optional(String), Optional(String), Optional(Taken) }, {}))
+	local function extract_image(file, requested_size, callback)
+		--: is(file, file_system.File); is(requested_size, Optional(Size)); is(callback, Function({ Optional(String), Optional(String), Optional(Taken) }, {}))
 		--: returns()
-		local steps = results.create_operation_sequence()
-		open(steps, adapt(file), function(format, archive, error_message)
-			if not format or not archive then return done(nil, error_message, nil) end
-			local full, small = format.full and archive.files[format.full] or nil, format.small and archive.files[format.small] or nil
-			local function take_full()
+		local operation_sequence = results.create_operation_sequence()
+		open_archive(operation_sequence, file_from_opened_file(file), function(format, archive, error_message)
+			if not format or not archive then return callback(nil, error_message, nil) end
+			local full_image_entry, preview_entry = format.full_image_path and archive.files[format.full_image_path] or nil, format.preview_image_path and archive.files[format.preview_image_path] or nil
+			local function extract_full_image()
 				--: returns()
-				if not full then return done(nil, "it has no flattened image", nil) end
-				read_entry(steps, full, files.MOST_AT_ONCE, function(bytes, trouble) done(bytes, trouble, {}) end)
+				if not full_image_entry then return callback(nil, "it has no flattened image", nil) end
+				read_entry(operation_sequence, full_image_entry, files.MOST_AT_ONCE, function(bytes, read_error) callback(bytes, read_error, {}) end)
 			end
-			if not small or full and not fit then return take_full() end
-			read_entry(steps, small, MOST_SMALL, function(bytes, trouble)
+			if not preview_entry or full_image_entry and not requested_size then return extract_full_image() end
+			read_entry(operation_sequence, preview_entry, MAX_PREVIEW_BYTES, function(bytes, read_error)
 				if not bytes then
-					if full then return take_full() end
-					return done(nil, trouble, nil)
+					if full_image_entry then return extract_full_image() end
+					return callback(nil, read_error, nil)
 				end
-				if not full then return done(bytes, nil, { note = "preview only: the file has no full-size image" }) end
-				local size = measure_png(bytes)
-				if not size or not fit or size.width < fit.width * SHARE and size.height < fit.height * SHARE then return take_full() end
+				if not full_image_entry then return callback(bytes, nil, { display_warning = "preview only: the file has no full-size image" }) end
+				local preview_size = read_png_dimensions(bytes)
+				if not preview_size or not requested_size or preview_size.width < requested_size.width * MIN_PREVIEW_RATIO and preview_size.height < requested_size.height * MIN_PREVIEW_RATIO then return extract_full_image() end
 				-- What the full image begins with says how large it is, and nothing more of it is unpacked for that.
-				steps.set_current_operation(full.read_part({ from_byte = 0, count_bytes = PNG_BEGINS }, function(begins)
-					local whole = begins.discriminator == "done" and measure_png(begins.value) or nil
-					if not whole then return take_full() end
-					done(bytes, nil, { width = whole.width, height = whole.height })
+				operation_sequence.set_current_operation(full_image_entry.read_part({ from_byte = 0, count_bytes = PNG_HEADER_BYTES }, function(header_result)
+					local full_size = header_result.discriminator == "done" and read_png_dimensions(header_result.value) or nil
+					if not full_size then return extract_full_image() end
+					callback(bytes, nil, { width = full_size.width, height = full_size.height })
 				end))
 			end)
 		end)
 	end
 
 	local function read_facts(file, callback)
-		--: is(file, files.File); is(callback, Function({ Optional(Found), Optional(String) }, {}))
+		--: is(file, files.File); is(callback, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}))
 		--: returns(results.Operation)
-		local steps = results.create_operation_sequence()
-		open(steps, file, function(format, archive, error_message)
+		local operation_sequence = results.create_operation_sequence()
+		open_archive(operation_sequence, file, function(format, archive, error_message)
 			if not format or not archive then return callback(nil, error_message) end
-			local texts, left = {}, MOST_ABOUT --: is(texts, Map(String, String))
-			local function read_from(i)
-				--: is(i, Number)
+			local texts, remaining_byte_count = {}, MAX_FACTS_BYTES --: is(texts, Map(String, String))
+			local function read_entries_from(path_index)
+				--: is(path_index, Number)
 				--: returns()
-				local path = format.about[i]
+				local path = format.facts_paths[path_index]
 				if not path then
 					local worked, facts_or_why = pcall(function() return format.read_facts(texts) end)
 					if not worked then return callback(nil, facts_or_why) end
 					return callback({ format = format, facts = facts_or_why }, nil)
 				end
 				local entry = archive.files[path]
-				if not entry then return read_from(i + 1) end
-				read_entry(steps, entry, left, function(text)
-					if text then texts[path], left = text, left - #text end
-					read_from(i + 1)
+				if not entry then return read_entries_from(path_index + 1) end
+				read_entry(operation_sequence, entry, remaining_byte_count, function(text)
+					if text then texts[path], remaining_byte_count = text, remaining_byte_count - #text end
+					read_entries_from(path_index + 1)
 				end)
 			end
-			read_from(1)
+			read_entries_from(1)
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end
 
-	local new = { can_extract_from = function(first) return flattened.recognize(first) ~= nil end, extract_image = take, read_facts = read_facts, read_facts_of = function(bytes, callback)
-		local file = { is_same_as = function() return true end, size_bytes = #bytes, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(heard) return results.deliver_later(tools, heard, results.success(bytes)) end,
-			read_part = function(range, heard) return results.deliver_later(tools, heard, results.success(bytes:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end } --: is(file, files.File)
+	local reader = { can_extract_from = function(first_bytes) return flattened.find_format_by_first_bytes(first_bytes) ~= nil end, extract_image = extract_image, read_facts = read_facts, read_facts_from_bytes = function(bytes, callback)
+		local file = { is_same_as = function() return true end, size_bytes = #bytes, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(read_callback) return results.deliver_later(dependencies, read_callback, results.success(bytes)) end,
+			read_part = function(range, read_callback) return results.deliver_later(dependencies, read_callback, results.success(bytes:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end } --: is(file, files.File)
 		return read_facts(file, callback)
-	end } --: is(new, Reading)
-	return new
+	end } --: is(reader, FlattenedImageReader)
+	return reader
 end
 
 return M

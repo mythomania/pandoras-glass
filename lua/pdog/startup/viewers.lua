@@ -56,7 +56,7 @@ local web_loading = require("pdog.web_loading")
 --:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
 --:   spectrograms = Spectrograms,
 --:   metadata = readings.MetadataReader,
---:   cropping = crop_files.Cropping,
+--:   cropping = crop_files.ImageCropper,
 --:   pixels_of = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }),
 --:   letters = Function({ Number }, { layouts.TextStyle }),
 --:   blank = paints.Image,
@@ -136,7 +136,7 @@ return function(o)
 		return sys.open_image_source(from, told, nil)
 	end
 	local metadata = require("image.metadata.image_metadata").create_metadata_reader({ memory = sys.memory, open = open_picture, create_png_chunk = require("draw.png_chunk")(sys.memory),
-		flattened_image_reader = require("image.flattened_reading").new({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }) })
+		flattened_image_reader = require("image.flattened_reading").create_flattened_image_reader({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }) })
 	local executables = executable_facts.new({ file_exists = function(path) return sys.files.status(path) ~= nil end })
 	local properties = require("pdog.file_properties").chain({ pictures = metadata.property_reader, executables = executables, memory = sys.memory })
 	-- What the columns of folders say of what is inside files, of folders on the disk: from the folder's index where it has read the file, else read a few files at a time and saved
@@ -238,7 +238,7 @@ return function(o)
 		spectrograms.restyle()
 		return {}
 	end)
-	local cropping = require("image.crop_file").new({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.image_encoder })
+	local cropping = require("image.crop_file").create_image_cropper({ memory = sys.memory, metadata_reader = metadata, now_ms = sys.now_ms, schedule = sys.schedule, get_jpeg_quality = function() return settings.now().edited_jpeg_quality.value end, image_encoder = sys.image_encoder })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size)
 		--: is(size, Number)
@@ -309,7 +309,7 @@ return function(o)
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("image.flattened")
 	local LAYERED = { id = "layered_image", value = "archive", label = "layered image" } --: is(LAYERED, also.Kind)
-	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end, function() return LAYERED end, function() return view_of("layered_image") == "archive" end)
+	local contents = archive_way.other(function(begins) return flattened.find_format_by_first_bytes(begins) ~= nil end, function() return LAYERED end, function() return view_of("layered_image") == "archive" end)
 	-- An image that is a text has more formats than SVG, which is the one with a setting.
 	local SVG = { id = "svg", value = "text", label = "SVG" } --: is(SVG, also.Kind)
 	local function svg_of(around)

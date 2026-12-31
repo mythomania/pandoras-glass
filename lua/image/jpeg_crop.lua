@@ -9,84 +9,84 @@
 --   crop(jpeg, area, head, pause, changed) -> the bytes of the new file. area: { x, y, width, height } as it's stored. head: segments with metadata. The density and the color profile are copied. pause(): called every few ms. changed: blocks that are taken instead of those in the file, or nil
 --     Raises an error if the file is damaged
 local bit = require("bit")
-local turned = require("image.orientation")
+local image_orientation = require("image.orientation")
 local in_jpeg = require("image.metadata.in_jpeg")
 local memories = require("bind.memory")
-local writing = require("image.jpeg_writing")
+local create_jpeg_writer = require("image.jpeg_writing")
 
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local SOF0, SOF1, SOF2, SOF9, SOF10, DHT, SOS, DQT, DRI = 0xC0, 0xC1, 0xC2, 0xC9, 0xCA, 0xC4, 0xDA, 0xDB, 0xDD
 -- Scans of a file, and values that are in memory at once. A file with more is a malicious one, or too large.
-local MOST_SCANS, MOST_VALUES = 200, 2 ^ 27
+local MAX_SCANS, MAX_VALUES = 200, 2 ^ 27
 -- The most blocks that a scan can have together (B.2.3).
-local MOST_TOGETHER = 10
-local DAMAGED = "the image is damaged"
+local MAX_BLOCKS_PER_MCU = 10
+local DAMAGED_ERROR = "the image is damaged"
 
---: local Component = writing.Component
+--: local Component = create_jpeg_writer.JpegComponent
 -- groups: blocks that belong together, counted from the first one of the area, by rows. values: their numbers; size: how many each has, by component, and then as in the file
---: Changed = { groups = List(Number), values = memories.Int16s, size = Number }
---: extends(Jpeg, writing.From)
---: Jpeg = { bytes = String, width = Number, height = Number, step_x = Number, step_y = Number, bits = Number, is_progressive = Boolean, components = List(Component), segments = List(in_jpeg.JpegSegment) }
+--: ReplacedBlocks = { mcu_indices = List(Number), mcu_values = memories.Int16s, values_per_mcu = Number }
+--: extends(ParsedJpeg, create_jpeg_writer.JpegSource)
+--: ParsedJpeg = { bytes = String, width = Number, height = Number, mcu_width = Number, mcu_height = Number, bits_per_channel = Number, is_progressive = Boolean, components = List(Component), segments = List(in_jpeg.JpegSegment) }
 -- What is kept of a component: blocks from x, y on, as many as w by h. from: its first value.
---: Plane = { x = Number, y = Number, w = Number, h = Number, from = Number }
+--: ComponentBlocks = { first_column = Number, first_row = Number, column_count = Number, row_count = Number, first_value_offset = Number }
 
-local function byte(s, position)
+local function read_byte(s, position)
 	--: is(s, String); is(position, Number)
 	--: returns(Number)
-	return s:byte(position) or error(DAMAGED, 0)
+	return s:byte(position) or error(DAMAGED_ERROR, 0)
 end
-local function pair(s, at)
-	--: is(s, String); is(at, Number)
+local function read_uint16(s, position)
+	--: is(s, String); is(position, Number)
 	--: returns(Number)
-	return byte(s, at) * 256 + byte(s, at + 1)
+	return read_byte(s, position) * 256 + read_byte(s, position + 1)
 end
 
 -- is_any: also one whose blocks can't be copied.
-local function read_frame(s, is_any)
-	--: is(s, String); is(is_any, Boolean)
-	--: returns(Optional(Jpeg))
+local function parse_jpeg(s, includes_uncopyable)
+	--: is(s, String); is(includes_uncopyable, Boolean)
+	--: returns(Optional(ParsedJpeg))
 	local worked, jpeg = pcall(function()
 		if s:sub(1, 2) ~= "\255\216" then return nil end
-		local all, frame, scans, tables = in_jpeg.list_segments(s), nil, 0, {}
-		--: is(frame, Optional(in_jpeg.JpegSegment)); is(tables, Map(Number, String))
-		for _, segment in ipairs(all) do
+		local segments, frame_segment, scan_count, tables = in_jpeg.list_segments(s), nil, 0, {}
+		--: is(frame_segment, Optional(in_jpeg.JpegSegment)); is(tables, Map(Number, String))
+		for _, segment in ipairs(segments) do
 			local marker = segment.marker
-			if marker == SOF0 or marker == SOF1 or marker == SOF2 or is_any and (marker == SOF9 or marker == SOF10) then
-				if frame then return nil end
-				frame = segment
-			elseif in_jpeg.is_frame_marker(marker) or not is_any and (marker == 0xCC or marker == 0xDC) then return nil
-			elseif marker == SOS then scans = scans + 1
+			if marker == SOF0 or marker == SOF1 or marker == SOF2 or includes_uncopyable and (marker == SOF9 or marker == SOF10) then
+				if frame_segment then return nil end
+				frame_segment = segment
+			elseif in_jpeg.is_frame_marker(marker) or not includes_uncopyable and (marker == 0xCC or marker == 0xDC) then return nil
+			elseif marker == SOS then scan_count = scan_count + 1
 			elseif marker == DQT then
 				local position = segment.data_position
 				while position <= segment.end_position do
-					local head = byte(s, position)
-					local stop = position + (head >= 16 and 128 or 64)
-					local values, before = s:sub(position, stop), tables[head % 16]
+					local precision_and_id = read_byte(s, position)
+					local end_position = position + (precision_and_id >= 16 and 128 or 64)
+					local values, old_values = s:sub(position, end_position), tables[precision_and_id % 16]
 					-- One that changes between scans would have to be applied to the values.
-					if before and before ~= values and scans > 0 and not is_any then return nil end
-					tables[head % 16], position = values, stop + 1
+					if old_values and old_values ~= values and scan_count > 0 and not includes_uncopyable then return nil end
+					tables[precision_and_id % 16], position = values, end_position + 1
 				end
 			end
 		end
-		if not frame or scans == 0 or scans > MOST_SCANS then return nil end
-		local at, components, step_x, step_y, together = frame.data_position, {}, 1, 1, 0 --: is(components, List(Component))
-		local bits, height, width, count = byte(s, at), pair(s, at + 1), pair(s, at + 3), byte(s, at + 5)
-		if height < 1 or width < 1 or count < 1 or count > 4 or bits ~= 8 and bits ~= 12 then return nil end
-		for i = 0, count - 1 do
-			local factors = byte(s, at + 7 + i * 3)
+		if not frame_segment or scan_count == 0 or scan_count > MAX_SCANS then return nil end
+		local position, components, step_x, step_y, blocks_per_mcu = frame_segment.data_position, {}, 1, 1, 0 --: is(components, List(Component))
+		local bits, height, width, component_count = read_byte(s, position), read_uint16(s, position + 1), read_uint16(s, position + 3), read_byte(s, position + 5)
+		if height < 1 or width < 1 or component_count < 1 or component_count > 4 or bits ~= 8 and bits ~= 12 then return nil end
+		for i = 0, component_count - 1 do
+			local factors = read_byte(s, position + 7 + i * 3)
 			local across, down = floor(factors / 16), factors % 16
 			if across < 1 or down < 1 or across > 4 or down > 4 then return nil end
 			-- A single component isn't put together with others, whatever is said here (A.2.2).
-			if count == 1 then across, down = 1, 1 end
-			components[i + 1] = { id = byte(s, at + 6 + i * 3), across = across, down = down, quantizer = byte(s, at + 8 + i * 3) }
-			step_x, step_y, together = max(step_x, across), max(step_y, down), together + across * down
+			if component_count == 1 then across, down = 1, 1 end
+			components[i + 1] = { component_id = read_byte(s, position + 6 + i * 3), horizontal_factor = across, vertical_factor = down, quantization_table_id = read_byte(s, position + 8 + i * 3) }
+			step_x, step_y, blocks_per_mcu = max(step_x, across), max(step_y, down), blocks_per_mcu + across * down
 		end
-		if together > MOST_TOGETHER then return nil end
-		local out = { bytes = s, width = width, height = height, step_x = step_x * 8, step_y = step_y * 8, bits = bits, is_progressive = frame.marker == SOF2, components = components, segments = all }
-		--: is(out, Jpeg)
-		return out
+		if blocks_per_mcu > MAX_BLOCKS_PER_MCU then return nil end
+		local parsed_jpeg = { bytes = s, width = width, height = height, mcu_width = step_x * 8, mcu_height = step_y * 8, bits_per_channel = bits, is_progressive = frame_segment.marker == SOF2, components = components, segments = segments }
+		--: is(parsed_jpeg, ParsedJpeg)
+		return parsed_jpeg
 	end)
 	if not worked then jpeg = nil end
 	return jpeg
@@ -94,343 +94,343 @@ end
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local written = writing(memory)
+	local jpeg_writer = create_jpeg_writer(memory)
 
 	-- By the next 16 bits: the length of the code that they begin with times 256, and its symbol. 0: there is none.
-	local function lookup_of(s, at)
-		--: is(s, String); is(at, Number)
+	local function read_huffman_lookup(s, position)
+		--: is(s, String); is(position, Number)
 		--: returns(memories.UInt16s, Number)
-		local out, code, symbol_at, total = memory.UInt16s(65536), 0, at + 16, 0
+		local lookup, code, symbol_at, symbol_count = memory.UInt16s(65536), 0, position + 16, 0
 		for length = 1, 16 do
 			local width = 2 ^ (16 - length)
-			for _ = 1, byte(s, at + length - 1) do
-				if code + width > 65536 then error(DAMAGED, 0) end
-				out:fill(code, width, length * 256 + byte(s, symbol_at))
-				code, symbol_at, total = code + width, symbol_at + 1, total + 1
+			for _ = 1, read_byte(s, position + length - 1) do
+				if code + width > 65536 then error(DAMAGED_ERROR, 0) end
+				lookup:fill(code, width, length * 256 + read_byte(s, symbol_at))
+				code, symbol_at, symbol_count = code + width, symbol_at + 1, symbol_count + 1
 			end
 		end
-		return out, at + 16 + total
+		return lookup, position + 16 + symbol_count
 	end
 
 	-- How many samples of a component are seen, and blocks: A.1.1.
-	local function samples(size, factor, step)
+	local function count_samples(size, factor, step)
 		--: is(size, Number); is(factor, Number); is(step, Number)
 		--: returns(Number)
 		return ceil(size * factor * 8 / step)
 	end
-	local function blocks(size, factor, step)
+	local function count_blocks(size, factor, step)
 		--: is(size, Number); is(factor, Number); is(step, Number)
 		--: returns(Number)
-		return ceil(samples(size, factor, step) / 8)
+		return ceil(count_samples(size, factor, step) / 8)
 	end
-	local function hidden(jpeg, area)
-		--: is(jpeg, Jpeg); is(area, turned.Area)
+	local function count_hidden_pixels(jpeg, area)
+		--: is(jpeg, ParsedJpeg); is(area, image_orientation.Area)
 		--: returns(Number)
-		local most = 0
-		local function count(from, size, all, factor, step)
-			--: is(from, Number); is(size, Number); is(all, Number); is(factor, Number); is(step, Number)
+		local max_hidden_pixels = 0
+		local function add_direction(start, length, full_length, factor, step)
+			--: is(start, Number); is(length, Number); is(full_length, Number); is(factor, Number); is(step, Number)
 			--: returns()
-			local its = blocks(size, factor, step) * step / factor
-			most = max(most, min(floor(its), all - from) - size)
+			local stored_length = count_blocks(length, factor, step) * step / factor
+			max_hidden_pixels = max(max_hidden_pixels, min(floor(stored_length), full_length - start) - length)
 		end
 		for _, component in ipairs(jpeg.components) do
-			count(area.x, area.width, jpeg.width, component.across, jpeg.step_x)
-			count(area.y, area.height, jpeg.height, component.down, jpeg.step_y)
+			add_direction(area.x, area.width, jpeg.width, component.horizontal_factor, jpeg.mcu_width)
+			add_direction(area.y, area.height, jpeg.height, component.vertical_factor, jpeg.mcu_height)
 		end
-		return most
+		return max_hidden_pixels
 	end
 
-	local function crop(jpeg, area, head, pause, changed)
-		--: is(jpeg, Jpeg); is(area, turned.Area); is(head, String); is(pause, Function({}, {})); is(changed, Optional(Changed))
+	local function crop(jpeg, area, metadata_segments, pause, replaced_blocks)
+		--: is(jpeg, ParsedJpeg); is(area, image_orientation.Area); is(metadata_segments, String); is(pause, Function({}, {})); is(replaced_blocks, Optional(ReplacedBlocks))
 		--: returns(String)
-		local s, components, step_x, step_y = jpeg.bytes, jpeg.components, jpeg.step_x, jpeg.step_y
+		local s, components, step_x, step_y = jpeg.bytes, jpeg.components, jpeg.mcu_width, jpeg.mcu_height
 		local right, bottom = area.x + area.width, area.y + area.height
 		if area.x % step_x ~= 0 or area.y % step_y ~= 0 or area.x < 0 or area.y < 0 or right > jpeg.width or bottom > jpeg.height or area.width < 1 or area.height < 1 then
 			error("the area doesn't begin at whole blocks", 0)
 		end
-		local all_across, all_down = ceil(jpeg.width / step_x), ceil(jpeg.height / step_y)
-		local across, down = ceil(area.width / step_x), ceil(area.height / step_y)
+		local image_mcu_columns, image_mcu_rows = ceil(jpeg.width / step_x), ceil(jpeg.height / step_y)
+		local mcu_columns, mcu_rows = ceil(area.width / step_x), ceil(area.height / step_y)
 
 		-- The values of each block, in the order in which they are written. With several passes over the image all of it is needed, because they build on each other. The last block is for what isn't.
-		local planes, room = {}, 0 --: is(planes, List(Plane))
+		local component_blocks, value_count = {}, 0 --: is(component_blocks, List(ComponentBlocks))
 		for i, component in ipairs(components) do
-			local plane = jpeg.is_progressive and { x = 0, y = 0, w = all_across * component.across, h = all_down * component.down, from = room }
-				or { x = area.x / step_x * component.across, y = area.y / step_y * component.down, w = across * component.across, h = down * component.down, from = room }
-			--: is(plane, Plane)
-			planes[i], room = plane, room + plane.w * plane.h * 64
+			local blocks = jpeg.is_progressive and { first_column = 0, first_row = 0, column_count = image_mcu_columns * component.horizontal_factor, row_count = image_mcu_rows * component.vertical_factor, first_value_offset = value_count }
+				or { first_column = area.x / step_x * component.horizontal_factor, first_row = area.y / step_y * component.vertical_factor, column_count = mcu_columns * component.horizontal_factor, row_count = mcu_rows * component.vertical_factor, first_value_offset = value_count }
+			--: is(blocks, ComponentBlocks)
+			component_blocks[i], value_count = blocks, value_count + blocks.column_count * blocks.row_count * 64
 		end
-		if room > MOST_VALUES then error("the image is too large", 0) end
-		local values, unused = memory.Int16s(room + 64), room
-		local function place(plane, x, y)
-			--: is(plane, Plane); is(x, Number); is(y, Number)
+		if value_count > MAX_VALUES then error("the image is too large", 0) end
+		local values, unused_block_offset = memory.Int16s(value_count + 64), value_count
+		local function get_block_offset(blocks, x, y)
+			--: is(blocks, ComponentBlocks); is(x, Number); is(y, Number)
 			--: returns(Number)
-			x, y = x - plane.x, y - plane.y
-			if x < 0 or y < 0 or x >= plane.w or y >= plane.h then return unused end
-			return plane.from + (y * plane.w + x) * 64
+			x, y = x - blocks.first_column, y - blocks.first_row
+			if x < 0 or y < 0 or x >= blocks.column_count or y >= blocks.row_count then return unused_block_offset end
+			return blocks.first_value_offset + (y * blocks.column_count + x) * 64
 		end
 
 		-- Bits ------------------------------------------------------------------
 		local view = memory.view(s)
 		-- at, stop: from 0. held: its lowest `bits` bits come next. made_up: how many bits are there that the file doesn't have.
-		local offset, stop, held, bits, made_up = 0, 0, 0, 0, 0
-		local function fill()
-			while bits <= 16 do
-				local one = offset < stop and view:get(offset) or -1
-				if one == 255 then
-					if offset + 1 < stop and view:get(offset + 1) == 0 then offset = offset + 2 else one = -1 end
-				elseif one >= 0 then offset = offset + 1 end
-				if one < 0 then one, made_up = 0, made_up + 8 end
-				held, bits = bor(lshift(held, 8), one), bits + 8
+		local offset, end_offset, held_bits, held_bit_count, missing_bit_count = 0, 0, 0, 0, 0
+		local function read_more_bits()
+			while held_bit_count <= 16 do
+				local byte = offset < end_offset and view:get(offset) or -1
+				if byte == 255 then
+					if offset + 1 < end_offset and view:get(offset + 1) == 0 then offset = offset + 2 else byte = -1 end
+				elseif byte >= 0 then offset = offset + 1 end
+				if byte < 0 then byte, missing_bit_count = 0, missing_bit_count + 8 end
+				held_bits, held_bit_count = bor(lshift(held_bits, 8), byte), held_bit_count + 8
 			end
 		end
-		local function take(n)
-			--: is(n, Number)
+		local function read_bits(bit_count)
+			--: is(bit_count, Number)
 			--: returns(Number)
-			if n == 0 then return 0 end
-			if bits < n then fill() end
-			bits = bits - n
-			return band(rshift(held, bits), lshift(1, n) - 1)
+			if bit_count == 0 then return 0 end
+			if held_bit_count < bit_count then read_more_bits() end
+			held_bit_count = held_bit_count - bit_count
+			return band(rshift(held_bits, held_bit_count), lshift(1, bit_count) - 1)
 		end
-		local function symbol(lookup)
+		local function read_symbol(lookup)
 			--: is(lookup, memories.UInt16s)
 			--: returns(Number)
-			if bits < 16 then fill() end
-			local found = lookup:get(band(rshift(held, bits - 16), 65535))
-			if found == 0 then error(DAMAGED, 0) end
-			bits = bits - rshift(found, 8)
-			return band(found, 255)
+			if held_bit_count < 16 then read_more_bits() end
+			local length_and_symbol = lookup:get(band(rshift(held_bits, held_bit_count - 16), 65535))
+			if length_and_symbol == 0 then error(DAMAGED_ERROR, 0) end
+			held_bit_count = held_bit_count - rshift(length_and_symbol, 8)
+			return band(length_and_symbol, 255)
 		end
 		-- F.2.2.1
-		local function signed(size)
-			--: is(size, Number)
+		local function read_signed_value(bit_count)
+			--: is(bit_count, Number)
 			--: returns(Number)
-			if size > 15 then error(DAMAGED, 0) end
-			local v = take(size)
-			return size > 0 and v < lshift(1, size - 1) and v - lshift(1, size) + 1 or v
+			if bit_count > 15 then error(DAMAGED_ERROR, 0) end
+			local v = read_bits(bit_count)
+			return bit_count > 0 and v < lshift(1, bit_count - 1) and v - lshift(1, bit_count) + 1 or v
 		end
-		local function check_end() if made_up > bits then error(DAMAGED, 0) end end
-		local function restart()
-			check_end()
-			while offset < stop and view:get(offset) == 255 do offset = offset + 1 end
-			local marker = offset < stop and view:get(offset) or 0
-			if marker < 0xD0 or marker > 0xD7 then error(DAMAGED, 0) end
-			offset, held, bits, made_up = offset + 1, 0, 0, 0
+		local function check_for_missing_bits() if missing_bit_count > held_bit_count then error(DAMAGED_ERROR, 0) end end
+		local function read_restart_marker()
+			check_for_missing_bits()
+			while offset < end_offset and view:get(offset) == 255 do offset = offset + 1 end
+			local marker = offset < end_offset and view:get(offset) or 0
+			if marker < 0xD0 or marker > 0xD7 then error(DAMAGED_ERROR, 0) end
+			offset, held_bits, held_bit_count, missing_bit_count = offset + 1, 0, 0, 0
 		end
 
 		-- Scans -----------------------------------------------------------------
-		local dc, ac, interval = {}, {}, 0 --: is(dc, Map(Number, memories.UInt16s)); is(ac, Map(Number, memories.UInt16s))
+		local dc_lookups, ac_lookups, restart_interval = {}, {}, 0 --: is(dc_lookups, Map(Number, memories.UInt16s)); is(ac_lookups, Map(Number, memories.UInt16s))
 		-- run: how many blocks are still without values of this scan (G.1.2.2).
-		local last, run = memory.Int32s(4), 0
-		local function scan(segment)
+		local last_dc_values, end_of_band_run = memory.Int32s(4), 0
+		local function read_scan(segment)
 			--: is(segment, in_jpeg.JpegSegment)
 			--: returns()
-			local count = byte(s, segment.data_position)
-			local from = segment.data_position + 1 + count * 2
-			local first, final, high, low = byte(s, from), byte(s, from + 1), floor(byte(s, from + 2) / 16), byte(s, from + 2) % 16
-			if count < 1 or count > 4 or first > final or final > 63 or low > 13 then error(DAMAGED, 0) end
-			if not jpeg.is_progressive then first, final, high, low = 0, 63, 0, 0 elseif first > 0 and count > 1 or first == 0 and final > 0 then error(DAMAGED, 0) end
-			offset, stop, held, bits, made_up, run = from + 2, segment.end_position, 0, 0, 0, 0
-			last:fill(0, 4, 0)
-			local which, dcs, acs = {}, {}, {} --: is(which, List(Number)); is(dcs, List(memories.UInt16s)); is(acs, List(memories.UInt16s))
-			local none = nil --: is(none, Optional(memories.UInt16s))
-			for k = 1, count do
-				local id, tables, found = byte(s, segment.data_position + k * 2 - 1), byte(s, segment.data_position + k * 2), 0
-				for i, component in ipairs(components) do if component.id == id and found == 0 then found = i end end
-				if found == 0 then error(DAMAGED, 0) end
+			local component_count = read_byte(s, segment.data_position)
+			local parameters_position = segment.data_position + 1 + component_count * 2
+			local first_index, last_index, previous_bit_position, bit_position = read_byte(s, parameters_position), read_byte(s, parameters_position + 1), floor(read_byte(s, parameters_position + 2) / 16), read_byte(s, parameters_position + 2) % 16
+			if component_count < 1 or component_count > 4 or first_index > last_index or last_index > 63 or bit_position > 13 then error(DAMAGED_ERROR, 0) end
+			if not jpeg.is_progressive then first_index, last_index, previous_bit_position, bit_position = 0, 63, 0, 0 elseif first_index > 0 and component_count > 1 or first_index == 0 and last_index > 0 then error(DAMAGED_ERROR, 0) end
+			offset, end_offset, held_bits, held_bit_count, missing_bit_count, end_of_band_run = parameters_position + 2, segment.end_position, 0, 0, 0, 0
+			last_dc_values:fill(0, 4, 0)
+			local component_indices, scan_dc_lookups, scan_ac_lookups = {}, {}, {} --: is(component_indices, List(Number)); is(scan_dc_lookups, List(memories.UInt16s)); is(scan_ac_lookups, List(memories.UInt16s))
+			local empty_lookup = nil --: is(empty_lookup, Optional(memories.UInt16s))
+			for k = 1, component_count do
+				local id, table_ids, component_index = read_byte(s, segment.data_position + k * 2 - 1), read_byte(s, segment.data_position + k * 2), 0
+				for i, component in ipairs(components) do if component.component_id == id and component_index == 0 then component_index = i end end
+				if component_index == 0 then error(DAMAGED_ERROR, 0) end
 				-- One that is missing only matters if it's needed. All of an empty one is an error.
-				none = none or memory.UInt16s(65536)
-				which[k], dcs[k], acs[k] = found, dc[floor(tables / 16)] or none, ac[tables % 16] or none
+				empty_lookup = empty_lookup or memory.UInt16s(65536)
+				component_indices[k], scan_dc_lookups[k], scan_ac_lookups[k] = component_index, dc_lookups[floor(table_ids / 16)] or empty_lookup, ac_lookups[table_ids % 16] or empty_lookup
 			end
 
-			local function whole_block(k, to)
-				--: is(k, Number); is(to, Number)
+			local function read_sequential_block(k, block_offset)
+				--: is(k, Number); is(block_offset, Number)
 				--: returns()
-				values:fill(to, 64, 0)
-				local its_dc, its_ac = dcs[k] or error(DAMAGED, 0), acs[k] or error(DAMAGED, 0)
-				last:set(k - 1, last:get(k - 1) + signed(symbol(its_dc)))
-				values:set(to, last:get(k - 1))
+				values:fill(block_offset, 64, 0)
+				local dc_lookup, ac_lookup = scan_dc_lookups[k] or error(DAMAGED_ERROR, 0), scan_ac_lookups[k] or error(DAMAGED_ERROR, 0)
+				last_dc_values:set(k - 1, last_dc_values:get(k - 1) + read_signed_value(read_symbol(dc_lookup)))
+				values:set(block_offset, last_dc_values:get(k - 1))
 				local i = 1
 				while i < 64 do
-					local v = symbol(its_ac)
-					local size, zeros = band(v, 15), rshift(v, 4)
+					local symbol = read_symbol(ac_lookup)
+					local size, zeros = band(symbol, 15), rshift(symbol, 4)
 					if size == 0 then
 						if zeros < 15 then return end
 						i = i + 16
 					else
 						i = i + zeros
-						if i > 63 then error(DAMAGED, 0) end
-						values:set(to + i, signed(size))
+						if i > 63 then error(DAMAGED_ERROR, 0) end
+						values:set(block_offset + i, read_signed_value(size))
 						i = i + 1
 					end
 				end
 			end
-			local function first_dc(k, to)
-				--: is(k, Number); is(to, Number)
+			local function read_first_dc_scan(k, block_offset)
+				--: is(k, Number); is(block_offset, Number)
 				--: returns()
-				last:set(k - 1, last:get(k - 1) + signed(symbol(dcs[k] or error(DAMAGED, 0))))
-				values:set(to, lshift(last:get(k - 1), low))
+				last_dc_values:set(k - 1, last_dc_values:get(k - 1) + read_signed_value(read_symbol(scan_dc_lookups[k] or error(DAMAGED_ERROR, 0))))
+				values:set(block_offset, lshift(last_dc_values:get(k - 1), bit_position))
 			end
-			local function more_dc(_, to)
-				--: is(to, Number)
+			local function refine_dc(_, block_offset)
+				--: is(block_offset, Number)
 				--: returns()
-				if take(1) == 1 then values:set(to, bor(values:get(to), lshift(1, low))) end
+				if read_bits(1) == 1 then values:set(block_offset, bor(values:get(block_offset), lshift(1, bit_position))) end
 			end
-			local function first_ac(k, to)
-				--: is(k, Number); is(to, Number)
+			local function read_first_ac_scan(k, block_offset)
+				--: is(k, Number); is(block_offset, Number)
 				--: returns()
-				if run > 0 then
-					run = run - 1
+				if end_of_band_run > 0 then
+					end_of_band_run = end_of_band_run - 1
 					return
 				end
-				local its_ac, i = acs[k] or error(DAMAGED, 0), first
-				while i <= final do
-					local v = symbol(its_ac)
-					local size, zeros = band(v, 15), rshift(v, 4)
+				local ac_lookup, i = scan_ac_lookups[k] or error(DAMAGED_ERROR, 0), first_index
+				while i <= last_index do
+					local symbol = read_symbol(ac_lookup)
+					local size, zeros = band(symbol, 15), rshift(symbol, 4)
 					if size == 0 then
 						if zeros < 15 then
-							run = lshift(1, zeros) + take(zeros) - 1
+							end_of_band_run = lshift(1, zeros) + read_bits(zeros) - 1
 							return
 						end
 						i = i + 16
 					else
 						i = i + zeros
-						if i > final then error(DAMAGED, 0) end
-						values:set(to + i, lshift(signed(size), low))
+						if i > last_index then error(DAMAGED_ERROR, 0) end
+						values:set(block_offset + i, lshift(read_signed_value(size), bit_position))
 						i = i + 1
 					end
 				end
 			end
 			-- G.1.2.3: one more bit for each value that isn't zero yet, and new values between them.
-			local function more_ac(k, to)
-				--: is(k, Number); is(to, Number)
+			local function refine_ac(k, block_offset)
+				--: is(k, Number); is(block_offset, Number)
 				--: returns()
-				local its_ac, i, unit = acs[k] or error(DAMAGED, 0), first, lshift(1, low)
-				local function correct(v)
-					--: is(v, Number)
+				local ac_lookup, i, bit_value = scan_ac_lookups[k] or error(DAMAGED_ERROR, 0), first_index, lshift(1, bit_position)
+				local function refine_value(value)
+					--: is(value, Number)
 					--: returns()
-					if take(1) == 1 and band(v < 0 and -v or v, unit) == 0 then values:set(to + i, v < 0 and v - unit or v + unit) end
+					if read_bits(1) == 1 and band(value < 0 and -value or value, bit_value) == 0 then values:set(block_offset + i, value < 0 and value - bit_value or value + bit_value) end
 				end
-				if run == 0 then
-					while i <= final do
-						local v = symbol(its_ac)
-						local size, zeros, new = band(v, 15), rshift(v, 4), 0
+				if end_of_band_run == 0 then
+					while i <= last_index do
+						local symbol = read_symbol(ac_lookup)
+						local size, zeros, new_value = band(symbol, 15), rshift(symbol, 4), 0
 						if size == 0 then
 							if zeros < 15 then
-								run = lshift(1, zeros) + take(zeros)
+								end_of_band_run = lshift(1, zeros) + read_bits(zeros)
 								break
 							end
-						elseif size == 1 then new = take(1) == 1 and unit or -unit
-						else error(DAMAGED, 0) end
-						while i <= final do
-							local old = values:get(to + i)
-							if old ~= 0 then correct(old)
+						elseif size == 1 then new_value = read_bits(1) == 1 and bit_value or -bit_value
+						else error(DAMAGED_ERROR, 0) end
+						while i <= last_index do
+							local old_value = values:get(block_offset + i)
+							if old_value ~= 0 then refine_value(old_value)
 							elseif zeros == 0 then break
 							else zeros = zeros - 1 end
 							i = i + 1
 						end
-						if new ~= 0 then
-							if i > final then error(DAMAGED, 0) end
-							values:set(to + i, new)
+						if new_value ~= 0 then
+							if i > last_index then error(DAMAGED_ERROR, 0) end
+							values:set(block_offset + i, new_value)
 						end
 						i = i + 1
 					end
 				end
-				if run > 0 then
-					while i <= final do
-						local old = values:get(to + i)
-						if old ~= 0 then correct(old) end
+				if end_of_band_run > 0 then
+					while i <= last_index do
+						local old_value = values:get(block_offset + i)
+						if old_value ~= 0 then refine_value(old_value) end
 						i = i + 1
 					end
-					run = run - 1
+					end_of_band_run = end_of_band_run - 1
 				end
 			end
-			local block = not jpeg.is_progressive and whole_block or first == 0 and (high == 0 and first_dc or more_dc) or high == 0 and first_ac or more_ac
-			--: is(block, Function({ Number, Number }, {}))
+			local read_block = not jpeg.is_progressive and read_sequential_block or first_index == 0 and (previous_bit_position == 0 and read_first_dc_scan or refine_dc) or previous_bit_position == 0 and read_first_ac_scan or refine_ac
+			--: is(read_block, Function({ Number, Number }, {}))
 
-			local only = count == 1 and components[which[1] or 1] or nil
+			local single_component = component_count == 1 and components[component_indices[1] or 1] or nil
 			-- A.2: one component alone has only the blocks that the image needs.
-			local width = only and ceil(ceil(jpeg.width * only.across * 8 / step_x) / 8) or all_across
-			local tall = only and ceil(ceil(jpeg.height * only.down * 8 / step_y) / 8) or all_down
-			local left = interval
-			for y = 0, tall - 1 do
-				for x = 0, width - 1 do
-					if interval > 0 then
-						if left == 0 then
-							restart()
-							left, run = interval, 0
-							last:fill(0, 4, 0)
+			local scan_columns = single_component and ceil(ceil(jpeg.width * single_component.horizontal_factor * 8 / step_x) / 8) or image_mcu_columns
+			local scan_rows = single_component and ceil(ceil(jpeg.height * single_component.vertical_factor * 8 / step_y) / 8) or image_mcu_rows
+			local mcus_until_restart = restart_interval
+			for y = 0, scan_rows - 1 do
+				for x = 0, scan_columns - 1 do
+					if restart_interval > 0 then
+						if mcus_until_restart == 0 then
+							read_restart_marker()
+							mcus_until_restart, end_of_band_run = restart_interval, 0
+							last_dc_values:fill(0, 4, 0)
 						end
-						left = left - 1
+						mcus_until_restart = mcus_until_restart - 1
 					end
-					if only then block(1, place(planes[which[1] or 1] or error(DAMAGED, 0), x, y))
+					if single_component then read_block(1, get_block_offset(component_blocks[component_indices[1] or 1] or error(DAMAGED_ERROR, 0), x, y))
 					else
-						for k, i in ipairs(which) do
-							local component, plane = components[i] or error(DAMAGED, 0), planes[i] or error(DAMAGED, 0)
-							for v = 0, component.down - 1 do
-								for h = 0, component.across - 1 do block(k, place(plane, x * component.across + h, y * component.down + v)) end
+						for k, i in ipairs(component_indices) do
+							local component, blocks = components[i] or error(DAMAGED_ERROR, 0), component_blocks[i] or error(DAMAGED_ERROR, 0)
+							for v = 0, component.vertical_factor - 1 do
+								for h = 0, component.horizontal_factor - 1 do read_block(k, get_block_offset(blocks, x * component.horizontal_factor + h, y * component.vertical_factor + v)) end
 							end
 						end
 					end
 				end
 				-- Without this, a file that is cut off would go on with zeros until the end.
-				check_end()
+				check_for_missing_bits()
 				pause()
 			end
 		end
 		local quantizers = {} --: is(quantizers, List(String))
 		for _, segment in ipairs(jpeg.segments) do
-			local from = segment.data_position
-			if segment.marker == DQT then quantizers[#quantizers + 1] = written.segment(DQT, s:sub(from, segment.end_position))
-			elseif segment.marker == DRI then interval = pair(s, from)
+			local position = segment.data_position
+			if segment.marker == DQT then quantizers[#quantizers + 1] = jpeg_writer.segment(DQT, s:sub(position, segment.end_position))
+			elseif segment.marker == DRI then restart_interval = read_uint16(s, position)
 			elseif segment.marker == DHT then
-				while from <= segment.end_position do
-					local kind, lookup, next_at = byte(s, from), nil, 0
-					lookup, next_at = lookup_of(s, from + 1)
-					if kind >= 16 then ac[kind % 16] = lookup else dc[kind] = lookup end
-					from = next_at
+				while position <= segment.end_position do
+					local table_class_and_id, lookup, next_position = read_byte(s, position), nil, 0
+					lookup, next_position = read_huffman_lookup(s, position + 1)
+					if table_class_and_id >= 16 then ac_lookups[table_class_and_id % 16] = lookup else dc_lookups[table_class_and_id] = lookup end
+					position = next_position
 				end
-			elseif segment.marker == SOS then scan(segment) end
+			elseif segment.marker == SOS then read_scan(segment) end
 		end
 
 		-- The new file ----------------------------------------------------------
-		local from_x, from_y = area.x / step_x, area.y / step_y
-		if changed then
-			for n, group in ipairs(changed.groups) do
-				local from = (n - 1) * changed.size
-				local x = group % across
-				local y = (group - x) / across
+		local first_mcu_column, first_mcu_row = area.x / step_x, area.y / step_y
+		if replaced_blocks then
+			for n, mcu_index in ipairs(replaced_blocks.mcu_indices) do
+				local value_offset = (n - 1) * replaced_blocks.values_per_mcu
+				local x = mcu_index % mcu_columns
+				local y = (mcu_index - x) / mcu_columns
 				for i, component in ipairs(components) do
-					local plane = planes[i] or error(DAMAGED, 0)
-					for v = 0, component.down - 1 do
-						for h = 0, component.across - 1 do
-							values:copy(place(plane, (from_x + x) * component.across + h, (from_y + y) * component.down + v), changed.values, from, 64)
-							from = from + 64
+					local blocks = component_blocks[i] or error(DAMAGED_ERROR, 0)
+					for v = 0, component.vertical_factor - 1 do
+						for h = 0, component.horizontal_factor - 1 do
+							values:copy(get_block_offset(blocks, (first_mcu_column + x) * component.horizontal_factor + h, (first_mcu_row + y) * component.vertical_factor + v), replaced_blocks.mcu_values, value_offset, 64)
+							value_offset = value_offset + 64
 						end
 					end
 				end
 			end
 		end
-		local density, colors = written.kept(jpeg, true, true)
-		return written.file({ width = area.width, height = area.height, bits = jpeg.bits, components = components, quantizers = quantizers, density = density, head = head, colors = colors }, function(to, rest)
-			local add = written.blocks(to, jpeg.bits)
-			for y = 0, down - 1 do
-				for x = 0, across - 1 do
+		local density_segment, color_segments = jpeg_writer.kept(jpeg, true, true)
+		return jpeg_writer.file({ width = area.width, height = area.height, bits_per_channel = jpeg.bits_per_channel, components = components, quantization_segments = quantizers, density_segment = density_segment, metadata_segments = metadata_segments, color_segments = color_segments }, function(write_symbol, pause_writing)
+			local write_block = jpeg_writer.blocks(write_symbol, jpeg.bits_per_channel)
+			for y = 0, mcu_rows - 1 do
+				for x = 0, mcu_columns - 1 do
 					for i, component in ipairs(components) do
-						local plane = planes[i] or error(DAMAGED, 0)
-						local width, tall = blocks(area.width, component.across, step_x), blocks(area.height, component.down, step_y)
-						for v = 0, component.down - 1 do
-							for h = 0, component.across - 1 do
-								local column, row = x * component.across + h, y * component.down + v
+						local blocks = component_blocks[i] or error(DAMAGED_ERROR, 0)
+						local block_columns, block_rows = count_blocks(area.width, component.horizontal_factor, step_x), count_blocks(area.height, component.vertical_factor, step_y)
+						for v = 0, component.vertical_factor - 1 do
+							for h = 0, component.horizontal_factor - 1 do
+								local column, row = x * component.horizontal_factor + h, y * component.vertical_factor + v
 								-- A block that is only there to complete a group is empty (A.2.4), so that what was in it isn't in the file.
-								if column < width and row < tall then add(i, values, place(plane, from_x * component.across + column, from_y * component.down + row)) else add(i, nil, 0) end
+								if column < block_columns and row < block_rows then write_block(i, values, get_block_offset(blocks, first_mcu_column * component.horizontal_factor + column, first_mcu_row * component.vertical_factor + row)) else write_block(i, nil, 0) end
 							end
 						end
 					end
 				end
-				rest()
+				pause_writing()
 			end
 		end, pause)
 	end
 
-	return { look = function(s) return read_frame(s, false) end, describe = function(s) return read_frame(s, true) end, hidden = hidden, crop = crop }
+	return { look = function(s) return parse_jpeg(s, false) end, describe = function(s) return parse_jpeg(s, true) end, hidden = count_hidden_pixels, crop = crop }
 end

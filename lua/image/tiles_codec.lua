@@ -7,11 +7,11 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "60621c8b"
+local TYPES_HASH = "ae25e2fb"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
-local Tiles_by_registered_object = weak_maps.create() --: is(Tiles_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, tiles.Tiles))
-local Tiles_addresses = weak_maps.create() --: is(Tiles_addresses, weak_maps.WeakTable(tiles.Tiles, String))
+local ImageTileReader_by_registered_object = weak_maps.create() --: is(ImageTileReader_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, tiles.ImageTileReader))
+local ImageTileReader_addresses = weak_maps.create() --: is(ImageTileReader_addresses, weak_maps.WeakTable(tiles.ImageTileReader, String))
 
 function M.TiledImageInfo(_)
 	--: is(_, codec.Endpoint)
@@ -79,14 +79,14 @@ function M.TileRequest(endpoint)
 	return { write = write, read = read, key_from_value = key_from_value, types_hash = TYPES_HASH }
 end
 
-function M.Tiles(endpoint)
+function M.ImageTileReader(endpoint)
 	--: is(endpoint, codec.Endpoint)
-	--: returns(codec.JsonCodec(tiles.Tiles))
+	--: returns(codec.JsonCodec(tiles.ImageTileReader))
 	local function write(value, path)
-		--: is(value, tiles.Tiles)
+		--: is(value, tiles.ImageTileReader)
 		--: is(path, String)
 		--: returns(String)
-		local address = Tiles_addresses.get(value)
+		local address = ImageTileReader_addresses.get(value)
 		if address then return codec.serialize_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_info_function = value.read_info
@@ -104,25 +104,25 @@ function M.Tiles(endpoint)
 			local argument = M.TileRequest(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return read_tile_function(argument, on_result) end, codec.content, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "image.tiles.Tiles", codec.join_fields({  }), remote_methods)
-		Tiles_by_registered_object.set(registered_object, value)
+		local registered_object = endpoint.register_object(path, "image.tiles.ImageTileReader", codec.join_fields({  }), remote_methods)
+		ImageTileReader_by_registered_object.set(registered_object, value)
 		return registered_object.object_json
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
-		--: returns(tiles.Tiles)
+		--: returns(tiles.ImageTileReader)
 		local fields = json_validation.expect_fields(value)
 		local address = json_validation.expect_text(fields.at)
 		if json_validation.is_null_or_missing(fields.can) then
 			local registered_object = endpoint.find_object(address)
-			return registered_object and Tiles_by_registered_object.get(registered_object) or json_validation.reject("Tiles")
+			return registered_object and ImageTileReader_by_registered_object.get(registered_object) or json_validation.reject("ImageTileReader")
 		end
 		local remote_object = {
 			read_info = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_info", "reads", file_codec.File(endpoint).write(argument, ""), M.TiledImageInfo(endpoint), callback) end,
 			read_small = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_small", "reads", file_codec.File(endpoint).write(argument, ""), codec.content, callback) end,
 			read_tile = function(argument, callback) return codec.call_remote_method(endpoint, address, "read_tile", "reads", M.TileRequest(endpoint).write(argument, ""), codec.content, callback) end,
-		} --: is(remote_object, tiles.Tiles)
-		Tiles_addresses.set(remote_object, address)
+		} --: is(remote_object, tiles.ImageTileReader)
+		ImageTileReader_addresses.set(remote_object, address)
 		return remote_object
 	end
 	local function key_from_value()

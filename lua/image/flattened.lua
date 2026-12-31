@@ -18,65 +18,65 @@ local openraster = require("image.flattened.openraster")
 
 local M = {}
 
---: local Facts = krita.Facts
---: Format = {
+--: local Facts = krita.LayeredImageFacts
+--: FlattenedImageFormat = {
 --:   name = String,
 --:   label = String,
 --:   mimetypes = List(String),
---:   endings = List(String),
---:   full = Optional(String),
---:   small = Optional(String),
---:   about = List(String),
+--:   file_extensions = List(String),
+--:   full_image_path = Optional(String),
+--:   preview_image_path = Optional(String),
+--:   facts_paths = List(String),
 --:   read_facts = Function({ Map(String, String) }, { Facts }),
 --: }
 
 M.FORMATS = {
 	-- Krita writes "application/x-krita"; "application/x-kra" is what maindoc.xml calls the same.
-	{ name = "KRA", label = "Krita document", mimetypes = { "application/x-krita", "application/x-kra" }, endings = { "kra", "krz" }, full = "mergedimage.png", small = "preview.png",
-		about = { "maindoc.xml", "documentinfo.xml" }, read_facts = krita.read_facts },
-	{ name = "ORA", label = "OpenRaster image", mimetypes = { "image/openraster" }, endings = { "ora" }, full = "mergedimage.png", small = "Thumbnails/thumbnail.png",
-		about = { "stack.xml" }, read_facts = openraster.read_facts },
-} --: is(M.FORMATS, List(Format))
+	{ name = "KRA", label = "Krita document", mimetypes = { "application/x-krita", "application/x-kra" }, file_extensions = { "kra", "krz" }, full_image_path = "mergedimage.png", preview_image_path = "preview.png",
+		facts_paths = { "maindoc.xml", "documentinfo.xml" }, read_facts = krita.read_facts },
+	{ name = "ORA", label = "OpenRaster image", mimetypes = { "image/openraster" }, file_extensions = { "ora" }, full_image_path = "mergedimage.png", preview_image_path = "Thumbnails/thumbnail.png",
+		facts_paths = { "stack.xml" }, read_facts = openraster.read_facts },
+} --: is(M.FORMATS, List(FlattenedImageFormat))
 
 function M.find_format_by_mimetype(mimetype)
 	--: is(mimetype, String)
-	--: returns(Optional(Format))
-	local said = mimetype:gsub("^%s+", ""):gsub("%s+$", "")
+	--: returns(Optional(FlattenedImageFormat))
+	local trimmed_mimetype = mimetype:gsub("^%s+", ""):gsub("%s+$", "")
 	for _, format in ipairs(M.FORMATS) do
-		for _, one in ipairs(format.mimetypes) do if one == said then return format end end
+		for _, known_mimetype in ipairs(format.mimetypes) do if known_mimetype == trimmed_mimetype then return format end end
 	end
 	return nil
 end
 
-local function read_number(text, at, count)
-	--: is(text, String); is(at, Number); is(count, Number)
+local function read_number(text, position, byte_count)
+	--: is(text, String); is(position, Number); is(byte_count, Number)
 	--: returns(Number)
 	local value = 0
-	for i = at + count - 1, at, -1 do value = value * 256 + (text:byte(i) or 0) end
+	for i = position + byte_count - 1, position, -1 do value = value * 256 + (text:byte(i) or 0) end
 	return value
 end
 
 -- The longest of M.FORMATS' mimetypes fits in this.
-local LONGEST = 64
+local MAX_MIMETYPE_LENGTH = 64
 
 -- By the local file header of the first entry (APPNOTE.TXT 4.3.7): 30 bytes, then its name, an extra field and its content. Only an entry that isn't compressed can be read here.
-function M.recognize(begins)
-	--: is(begins, String)
-	--: returns(Optional(Format))
-	if begins:sub(1, 4) ~= "PK\3\4" or begins:sub(31, 38) ~= "mimetype" or read_number(begins, 27, 2) ~= 8 or read_number(begins, 9, 2) ~= 0 then return nil end
-	local from, size = 39 + read_number(begins, 29, 2), read_number(begins, 19, 4)
+function M.find_format_by_first_bytes(first_bytes)
+	--: is(first_bytes, String)
+	--: returns(Optional(FlattenedImageFormat))
+	if first_bytes:sub(1, 4) ~= "PK\3\4" or first_bytes:sub(31, 38) ~= "mimetype" or read_number(first_bytes, 27, 2) ~= 8 or read_number(first_bytes, 9, 2) ~= 0 then return nil end
+	local content_position, content_length = 39 + read_number(first_bytes, 29, 2), read_number(first_bytes, 19, 4)
 	-- With bit 3 of the flags, the size comes after the content, which then ends where the next entry or the directory begins.
-	if size == 0 then size = (begins:find("PK", from, true) or from) - from end
-	if size < 1 or size > LONGEST or from + size - 1 > #begins then return nil end
-	return M.find_format_by_mimetype(begins:sub(from, from + size - 1))
+	if content_length == 0 then content_length = (first_bytes:find("PK", content_position, true) or content_position) - content_position end
+	if content_length < 1 or content_length > MAX_MIMETYPE_LENGTH or content_position + content_length - 1 > #first_bytes then return nil end
+	return M.find_format_by_mimetype(first_bytes:sub(content_position, content_position + content_length - 1))
 end
 
-function M.has_ending(name)
+function M.has_flattened_image_extension(name)
 	--: is(name, String)
 	--: returns(Boolean)
-	local ending = (name:match("%.([^.]+)$") or ""):lower()
+	local extension = (name:match("%.([^.]+)$") or ""):lower()
 	for _, format in ipairs(M.FORMATS) do
-		for _, one in ipairs(format.endings) do if one == ending then return true end end
+		for _, known_extension in ipairs(format.file_extensions) do if known_extension == extension then return true end end
 	end
 	return false
 end

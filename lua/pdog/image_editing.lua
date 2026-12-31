@@ -38,7 +38,7 @@ local MOST_BY = 512
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
 --: Originals = { put_over = Function({ ToPut, results.ResultCallback(Optional(String)) }, { Running }), read_trashed = Function({ String, results.ResultCallback(String) }, { Running }) }
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
---: Options = { tools = results.EventLoop, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.RemoveMetadata, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
+--: Options = { tools = results.EventLoop, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), cropping = crop_files.ImageCropper, without = removing.RemoveMetadata, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
 
 function M.create_edited_image_cache()
 	--: returns(Made)
@@ -76,7 +76,7 @@ function M.new(o)
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
 	local function open(file, enlarged, steps, fail, run)
-		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(run, Function({ pictures.Picture, String }, {}))
+		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(run, Function({ pictures.OpenImage, String }, {}))
 		--: returns()
 		steps.set_current_operation(file.read(function(got)
 			if got.discriminator ~= "done" then return fail(got) end
@@ -99,7 +99,7 @@ function M.new(o)
 		local steps = results.create_operation_sequence()
 		open(file, nil, steps, function(result) told(result) end, function(picture, bytes)
 			local jpeg = cropping.parse_jpeg(bytes)
-			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.frame_count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.ImageFormatInfo)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.frame_count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.list_additional_formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.mcu_width, step_y = jpeg.mcu_height } or nil } --: is(out, edits.ImageFormatInfo)
 			picture:close()
 			told(results.success(out))
 		end)
@@ -175,7 +175,7 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The image would be too large."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, output_format = wanted.format or wanted.is_png and "png" or wanted.is_jpeg and "jpeg" or nil, quality = { quality_preset = wanted.quality_preset, most_bytes = wanted.most_bytes, number = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
+			cropping.crop_image({ source_image = picture, source_bytes = bytes, crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, output_format = wanted.format or wanted.is_png and "png" or wanted.is_jpeg and "jpeg" or nil, quality = { quality_preset = wanted.quality_preset, max_file_bytes = wanted.most_bytes, format_quality = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.format == "png", format = new.format, said = new.data_loss_message, from = text_files.digest(bytes) } --: is(out, Rendered)

@@ -174,7 +174,7 @@ return function(opts)
 		end
 	end
 	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random_bytes = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms, drawings = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), containers = flattened_reading.new({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
+	local picture = pictures({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
 	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
@@ -309,8 +309,8 @@ return function(opts)
 			--: is(o, abilities.PreviewStoreOptions)
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = disk, get_storage_properties = place_of, staying = o.permanent_drives, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, now_unix_seconds = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
-				name = opts.app_id, most_bytes = o.get_max_size_bytes, log = log })
+			return thumbnails.create_thumbnail_cache({ files = disk, get_storage_properties = place_of, permanent_drives = o.permanent_drives, memory = memory, event_loop = { now_ms = now_ms, schedule = turns.wake }, now_unix_seconds = unix_time, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
+				name = opts.app_id, get_max_byte_count = o.get_max_size_bytes, log = log })
 		end,
 		-- TODO: GetSystemPowerStatus, GetDiskFreeSpaceExW
 		find_power_supply = function() return nil end,

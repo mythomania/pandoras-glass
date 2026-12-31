@@ -24,7 +24,7 @@ local source = require("video.video_source")
 local max, min = math.max, math.min
 
 --: Request = { cancel = Method({}, {}) }
---: OpenPicture = Function({ source.MediaSource, Function({ Optional(picture_library.Picture), Optional(String) }, {}) }, { picture_library.Request })
+--: OpenPicture = Function({ source.MediaSource, Function({ Optional(picture_library.OpenImage), Optional(String) }, {}) }, { picture_library.Request })
 --: OpenFilm = Function({ film_library.VideoSource, Function({ Optional(film_library.Film), Optional(String) }, {}) }, {})
 --: PlayFilm = Function({ film_library.Film }, { players.Player })
 --: Options = { tools = results.EventLoop, memory = memories.Memory, copies = copies_of.Copies, open_picture = OpenPicture, open_film = OpenFilm, play_film = Optional(PlayFilm) }
@@ -57,7 +57,7 @@ return function(options)
 	end
 
 	local function given_picture(own)
-		--: is(own, picture_library.Picture)
+		--: is(own, picture_library.OpenImage)
 		--: returns(pictures.Picture)
 		local seconds, starts, lengths = nil, { 0 }, own.frame_durations_seconds
 		--: is(seconds, Optional(Number))

@@ -459,12 +459,12 @@ return function(o)
 					if last and last.picture ~= picture and filled then filled.release() end
 					if not last or last.picture ~= picture or last.part ~= part or last.shapes ~= shapes or last.is_mirrored ~= is_mirrored then
 						filled_with = { picture = picture, part = part, shapes = shapes, is_mirrored = is_mirrored }
-						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_named(around.resource.name), kept:timers())
+						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_nine_patch_file_name(around.resource.name), kept:timers())
 						if coming then coming.release() end
 						coming = new
 					end
 					local new = coming
-					if new and (new.image() or not filled) then
+					if new and (new.get_image() or not filled) then
 						if filled then filled.release() end
 						filled, coming = new, nil
 					end
@@ -563,7 +563,7 @@ return function(o)
 						local how, of = mode(), filled
 						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then
 							if not of then return nil end
-							local edges = filling.is_nine(how) and filling.insets(around.get_theme("picture", around.resource).insets or of.insets, of.width, of.height) or { 0, 0, 0, 0 }
+							local edges = filling.is_nine(how) and filling.insets(around.get_theme("picture", around.resource).insets or of.nine_patch_insets, of.width, of.height) or { 0, 0, 0, 0 }
 							local top, right, bottom, left = edges[1] or 0, edges[2] or 0, edges[3] or 0, edges[4] or 0
 							says = ("%s%s %s %s %d %d %d %d %d %d"):format(says, all.is_known() and " known" or "", how, tostring(scale), w, h, top, right, bottom, left)
 							return { says = says, rects = function()

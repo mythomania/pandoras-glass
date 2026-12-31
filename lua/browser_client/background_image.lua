@@ -50,7 +50,7 @@ function M.new(browser, picture_at, open, wanted)
 	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.new()
 	local image, is_over, made = nil, false, nil --: is(image, Optional(paints.Image)); is(made, Optional(String))
 	local stops = {} --: is(stops, List(Stop))
-	local own = { changes = own_changes, width = 1, height = 1, insets = nil, error_message = nil, image = function()
+	local own = { changes = own_changes, width = 1, height = 1, nine_patch_insets = nil, error_message = nil, get_image = function()
 		own_changes:read("")
 		return image
 	end, release = function()
@@ -87,7 +87,7 @@ function M.new(browser, picture_at, open, wanted)
 		own.width, own.height = seen.width, seen.height
 		if is_named_nine then
 			local data = pen.getImageData(0, 0, w, h).data
-			local insets = nine_patch.insets(function(x, y)
+			local insets = nine_patch.find_stretch_insets(function(x, y)
 				local at = (y * w + x) * 4
 				return data.at(at + 3) == 255 and data.at(at) == 0 and data.at(at + 1) == 0 and data.at(at + 2) == 0
 			end, w, h)
@@ -96,7 +96,7 @@ function M.new(browser, picture_at, open, wanted)
 				local on = inner.getContext("2d")
 				if on then on.drawImage(canvas, -1, -1) end
 				canvas, w, h = inner, w - 2, h - 2
-				own.insets, own.width, own.height = insets, w, h
+				own.nine_patch_insets, own.width, own.height = insets, w, h
 			end
 		end
 		if is_mirrored then
