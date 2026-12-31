@@ -484,7 +484,7 @@ local function rebuild_part(node)
 	set_children(node, { result })
 end
 
--- before: the state of the view when it had a different scroll position object.
+-- previous_view_state: the state of the view when it had a different scroll position object.
 local function initialize_view_state(node, scroll_anchor, previous_view_state)
 	--: is(node, Node)
 	--: is(scroll_anchor, scroll_positions.ScrollPosition)
@@ -646,7 +646,8 @@ end
 
 
 
--- Applies the change from the element `old` to the node's current element, which has the same kind. old: nil if the node is new.
+-- Applies the change from the previous element to the node's current element, which has the same kind. previous_element: nil if the node is
+-- new.
 function apply_element_change(node, previous_element)
 	--: is(node, Node)
 	--: is(previous_element, Optional(elements.Element))
@@ -1980,8 +1981,8 @@ local function draw_problem_underline(display_list, kind, x, y, width, color)
 	end
 end
 
--- Draws the signs for folded lines, and for lines that can be folded while the pointer is over the text. inside: receives what is drawn
--- within the lines. list: receives the signs beside the lines.
+-- Draws the signs for folded lines, and for lines that can be folded while the pointer is over the text. text_display_list:
+-- receives what is drawn within the lines. display_list: receives the signs beside the lines.
 local function draw_fold_signs(display_list, text_display_list, node, text_element, text_editor, first_line, last_line, text_x, gutter)
 	--: is(text_display_list, display_lists.DisplayList); is(gutter, Number)
 	--: is(display_list, display_lists.DisplayList); is(node, Node); is(text_element, elements.TextElement); is(text_editor, text_editors.Editor); is(first_line, Number); is(last_line, Number)
@@ -2185,7 +2186,7 @@ local function draw_text(display_list, node, text_element)
 end
 
 -- Stores where a node is drawn, and marks its old and new area to be drawn again if necessary.
--- list: the content of the node. It can extend beyond its box, for example with shadows.
+-- display_list: the content of the node. It can extend beyond its box, for example with shadows.
 local function update_drawn_position(tree_state, node, x, y, fresh, display_list)
 	--: is(tree_state, TreeState)
 	--: is(node, Node)
@@ -2278,10 +2279,10 @@ local function clip_to_rounded_corners(node, list, rounded_clip, x, y)
 	return display_list
 end
 
--- Adds the drawings of a node to on.placed_lists, from back to front.
+-- Adds the drawings of a node to drawing_pass.placed_lists, from back to front.
 -- owner: the nearest element with a `control`, which can be the node itself.
 -- x, y: the origin of the parent, in the UI or in the picture that it's part of. x0 to y1: the visible area, in device pixels.
--- now: true when a deferred node is drawn.
+-- is_deferred_node: true when a deferred node is drawn.
 local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0, y0, x1, y1, is_deferred_node)
 	--: is(tree_state, TreeState)
 	--: is(drawing_pass, DrawingPass)

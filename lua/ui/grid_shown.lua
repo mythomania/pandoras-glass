@@ -35,7 +35,7 @@ local abs = math.abs
 --:   selection_highlight = Optional(highlight.Highlight), text_color = Number, background_color = Number, opaque_background_color = Number, accent_color = Number,
 --:   text_halo = Optional(display_lists.Halo),
 --: }
--- For a preview, which doesn't react to the pointer or the keyboard. Its grid must have been created with `is_small`.
+-- For a preview, which doesn't react to the pointer or the keyboard. Its grid must have been created for a thumbnail.
 --: ThumbnailOptions = { text_size_px = Number, height_px = Number, corner_radius_px = Number }
 -- text_size_px: nil for the default size.
 --: GridViewOptions = {

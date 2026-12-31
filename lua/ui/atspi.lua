@@ -89,7 +89,7 @@ local function format_object_path(window, id)
 	--: is(id, String)
 	--: returns(String)
 	if id == "" then return ACCESSIBLE_PATH_PREFIX .. window.number end
-	return ACCESSIBLE_PATH_PREFIX .. window.number .. "/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
+	return ACCESSIBLE_PATH_PREFIX .. window.number .. "/" .. id:gsub("[^A-Za-z0-9]", function(character) return ("_%02x"):format(character:byte() or 0) end)
 end
 
 local function find_object(self, path)
@@ -97,12 +97,12 @@ local function find_object(self, path)
 	--: is(path, String)
 	--: returns(Optional(ServedObject))
 	if path:sub(1, #ACCESSIBLE_PATH_PREFIX) ~= ACCESSIBLE_PATH_PREFIX then return nil end
-	local number, rest = path:sub(#ACCESSIBLE_PATH_PREFIX + 1):match("^(%d+)/?([A-Za-z0-9_]*)$")
-	local window = number and self.windows_by_number[tonumber(number) or 0]
-	if not window or not rest then return nil end
+	local window_number, escaped_id = path:sub(#ACCESSIBLE_PATH_PREFIX + 1):match("^(%d+)/?([A-Za-z0-9_]*)$")
+	local window = window_number and self.windows_by_number[tonumber(window_number) or 0]
+	if not window or not escaped_id then return nil end
 	-- A client that has just selected something must see the result.
 	window.element_tree:update()
-	local id = rest:gsub("_(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)
+	local id = escaped_id:gsub("_(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)
 	local about = window.accessibility_tree:describe_object(id)
 	return about and { window = window, id = id, accessible_object = about }
 end
@@ -184,9 +184,9 @@ local function get_field_text(object)
 	--: returns(Optional(FieldText))
 	local field = object.accessible_object.control.text_field
 	if not field then return nil end
-	local ed = text_field_renderer.get_editor(field)
-	local content = ed.edited_text.content
-	return { edited_text = ed.edited_text, text_editor = ed, field = field, content = content, code_point_count = piece_tree.points_before(content, content.bytes) }
+	local text_editor = text_field_renderer.get_editor(field)
+	local content = text_editor.edited_text.content
+	return { edited_text = text_editor.edited_text, text_editor = text_editor, field = field, content = content, code_point_count = piece_tree.points_before(content, content.bytes) }
 end
 
 local PASSWORD_CHARACTER = "•"
@@ -205,44 +205,44 @@ local function byte_from_code_point(field_text, code_point_index)
 	return piece_tree.point_start(field_text.content, code_point_index)
 end
 
-local function get_text_between(field_text, first, last)
+local function get_text_between(field_text, start_index, end_index)
 	--: is(field_text, FieldText)
-	--: is(first, Number)
-	--: is(last, Number)
+	--: is(start_index, Number)
+	--: is(end_index, Number)
 	--: returns(String)
 	local count = field_text.code_point_count
-	if last < 0 then last = count end
-	first, last = max(0, min(first, count)), max(0, min(last, count))
-	if last <= first then return "" end
-	if field_text.edited_text.password then return PASSWORD_CHARACTER:rep(last - first) end
-	return piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, first), byte_from_code_point(field_text, last))
+	if end_index < 0 then end_index = count end
+	start_index, end_index = max(0, min(start_index, count)), max(0, min(end_index, count))
+	if end_index <= start_index then return "" end
+	if field_text.edited_text.password then return PASSWORD_CHARACTER:rep(end_index - start_index) end
+	return piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, start_index), byte_from_code_point(field_text, end_index))
 end
 
 -- How many code points around a position are searched for word boundaries. A paragraph can be as long as the whole text.
 local MAX_WORD_SEARCH_CODE_POINTS = 2000
 
 -- Returns the range from the start of the word at a position to the start of the next word. Words are defined as in UAX #29.
-local function find_word_range(field_text, at, first, last)
+local function find_word_range(field_text, code_point_index, min_index, max_index)
 	--: is(field_text, FieldText)
-	--: is(at, Number)
-	--: is(first, Number)
-	--: is(last, Number)
+	--: is(code_point_index, Number)
+	--: is(min_index, Number)
+	--: is(max_index, Number)
 	--: returns(Number, Number)
-	first, last = max(first, at - MAX_WORD_SEARCH_CODE_POINTS), min(last, at + MAX_WORD_SEARCH_CODE_POINTS)
-	local points = utf8.decode(piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, first), byte_from_code_point(field_text, last)))
+	min_index, max_index = max(min_index, code_point_index - MAX_WORD_SEARCH_CODE_POINTS), min(max_index, code_point_index + MAX_WORD_SEARCH_CODE_POINTS)
+	local points = utf8.decode(piece_tree.get_text_range(field_text.content, byte_from_code_point(field_text, min_index), byte_from_code_point(field_text, max_index)))
 	local breaks = text_segmentation.word_breaks(points)
-	local from, to, began = first, last, true
+	local word_start, next_word_start, is_at_word_break = min_index, max_index, true
 	for i, point in ipairs(points) do
-		if began and text_segmentation.wordlike(point) then
-			if first + i - 1 > at then
-				to = first + i - 1
+		if is_at_word_break and text_segmentation.wordlike(point) then
+			if min_index + i - 1 > code_point_index then
+				next_word_start = min_index + i - 1
 				break
 			end
-			from = first + i - 1
+			word_start = min_index + i - 1
 		end
-		began = breaks[i] == true
+		is_at_word_break = breaks[i] == true
 	end
-	return from, to
+	return word_start, next_word_start
 end
 
 -- How many bytes are searched at once for the start of a line.
@@ -251,40 +251,40 @@ local LINE_SEARCH_CHUNK_BYTES = 65536
 local function find_paragraph_range(field_text, byte_offset)
 	--: is(field_text, FieldText); is(byte_offset, Number)
 	--: returns(Number, Number)
-	local content, before = field_text.content, byte_offset
-	local from = 0
-	while before > 0 do
-		local start = max(0, before - LINE_SEARCH_CHUNK_BYTES)
-		local ends = piece_tree.get_text_range(content, start, before):match(".*()\n")
-		if ends then
-			from = start + ends
+	local content, search_end = field_text.content, byte_offset
+	local paragraph_start = 0
+	while search_end > 0 do
+		local start = max(0, search_end - LINE_SEARCH_CHUNK_BYTES)
+		local line_break_end = piece_tree.get_text_range(content, start, search_end):match(".*()\n")
+		if line_break_end then
+			paragraph_start = start + line_break_end
 			break
 		end
-		before = start
+		search_end = start
 	end
-	local ends = piece_tree.search(content, "\n", byte_offset)
-	return from, ends and ends + 1 or content.bytes
+	local line_break_offset = piece_tree.search(content, "\n", byte_offset)
+	return paragraph_start, line_break_offset and line_break_offset + 1 or content.bytes
 end
 
 -- unit: "char", "word", "line" or "paragraph". Returns a range of code points.
-local function find_text_unit_range(field_text, at, unit)
+local function find_text_unit_range(field_text, code_point_index, unit)
 	--: is(field_text, FieldText)
-	--: is(at, Number)
+	--: is(code_point_index, Number)
 	--: is(unit, String)
 	--: returns(Number, Number)
 	local count = field_text.code_point_count
-	at = max(0, min(at, count))
-	if unit == "char" then return at, min(count, at + 1) end
+	code_point_index = max(0, min(code_point_index, count))
+	if unit == "char" then return code_point_index, min(count, code_point_index + 1) end
 	if field_text.edited_text.password then return 0, count end
 	if unit == "line" then
-		local tl, byte = field_text.text_editor.tl, byte_from_code_point(field_text, at)
-		local line, after = tl:line_of(byte, "down"), tl:line_from(byte, "down", 1)
-		return code_point_from_byte(field_text, line.start), after and code_point_from_byte(field_text, after.start) or count
+		local text_layout, byte_offset = field_text.text_editor.tl, byte_from_code_point(field_text, code_point_index)
+		local line, next_line = text_layout:line_of(byte_offset, "down"), text_layout:line_from(byte_offset, "down", 1)
+		return code_point_from_byte(field_text, line.start), next_line and code_point_from_byte(field_text, next_line.start) or count
 	end
-	local from, to = find_paragraph_range(field_text, byte_from_code_point(field_text, at))
-	local first, last = code_point_from_byte(field_text, from), code_point_from_byte(field_text, to)
-	if unit == "paragraph" then return first, last end
-	return find_word_range(field_text, at, first, last)
+	local start_byte, end_byte = find_paragraph_range(field_text, byte_from_code_point(field_text, code_point_index))
+	local start_index, end_index = code_point_from_byte(field_text, start_byte), code_point_from_byte(field_text, end_byte)
+	if unit == "paragraph" then return start_index, end_index end
+	return find_word_range(field_text, code_point_index, start_index, end_index)
 end
 
 local TEXT_UNITS_BY_GRANULARITY = { [0] = "char", [1] = "word", [2] = "paragraph", [3] = "line", [4] = "paragraph" }
@@ -320,31 +320,31 @@ local function create_reply(sig, values)
 	return { sig, values }
 end
 
-local function create_string_reply(s)
-	--: is(s, String)
+local function create_string_reply(text)
+	--: is(text, String)
 	--: returns(MethodReply)
-	return { "s", { dbus_value.text(s) } }
+	return { "s", { dbus_value.text(text) } }
 end
-local function create_boolean_reply(b)
-	--: is(b, Boolean)
+local function create_boolean_reply(value)
+	--: is(value, Boolean)
 	--: returns(MethodReply)
-	return { "b", { dbus_value.flag(b) } }
+	return { "b", { dbus_value.flag(value) } }
 end
-local function create_number_reply(sig, list)
-	--: is(sig, String)
-	--: is(list, List(Number))
+local function create_number_reply(signature, numbers)
+	--: is(signature, String)
+	--: is(numbers, List(Number))
 	--: returns(MethodReply)
 	local values = {}
 	--: is(values, Values)
-	for i, n in ipairs(list) do values[i] = dbus_value.number(floor(n + 0.5)) end
-	return { sig, values }
+	for i, number in ipairs(numbers) do values[i] = dbus_value.number(floor(number + 0.5)) end
+	return { signature, values }
 end
-local function create_string_list_reply(list)
-	--: is(list, List(String))
+local function create_string_list_reply(strings)
+	--: is(strings, List(String))
 	--: returns(MethodReply)
 	local values = {}
 	--: is(values, Values)
-	for i, s in ipairs(list) do values[i] = dbus_value.text(s) end
+	for i, text in ipairs(strings) do values[i] = dbus_value.text(text) end
 	return { "as", { dbus_value.items(values) } }
 end
 local function create_string_map(map)
@@ -355,28 +355,28 @@ local function create_string_map(map)
 	for key, value in pairs(map) do values[#values + 1] = dbus_value.items({ dbus_value.text(key), dbus_value.text(value) }) end
 	return dbus_value.items(values)
 end
-local function create_text_range_reply(field_text, from, to)
+local function create_text_range_reply(field_text, start_index, end_index)
 	--: is(field_text, FieldText)
-	--: is(from, Number)
-	--: is(to, Number)
+	--: is(start_index, Number)
+	--: is(end_index, Number)
 	--: returns(MethodReply)
-	return { "sii", { dbus_value.text(get_text_between(field_text, from, to)), dbus_value.number(from), dbus_value.number(to) } }
+	return { "sii", { dbus_value.text(get_text_between(field_text, start_index, end_index)), dbus_value.number(start_index), dbus_value.number(end_index) } }
 end
 
 local function list_interfaces(object)
 	--: is(object, ServedObject)
 	--: returns(List(String))
-	local control, list = object.accessible_object.control, { INTERFACE_PREFIX .. "Accessible", INTERFACE_PREFIX .. "Component" }
-	if control.press then list[#list + 1] = INTERFACE_PREFIX .. "Action" end
+	local control, interface_names = object.accessible_object.control, { INTERFACE_PREFIX .. "Accessible", INTERFACE_PREFIX .. "Component" }
+	if control.press then interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "Action" end
 	if control.text_field then
-		list[#list + 1] = INTERFACE_PREFIX .. "Text"
-		if control.text_field.edited_text.can_change then list[#list + 1] = INTERFACE_PREFIX .. "EditableText" end
+		interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "Text"
+		if control.text_field.edited_text.can_change then interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "EditableText" end
 	end
-	if control.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[control.role] then list[#list + 1] = INTERFACE_PREFIX .. "Value" end
-	if control.item_selection then list[#list + 1] = INTERFACE_PREFIX .. "Selection" end
-	if is_table_role(control) then list[#list + 1] = INTERFACE_PREFIX .. "Table" end
-	if is_cell_role(control) then list[#list + 1] = INTERFACE_PREFIX .. "TableCell" end
-	return list
+	if control.wheel_scroll_bar or ROLES_WITH_READ_ONLY_VALUE[control.role] then interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "Value" end
+	if control.item_selection then interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "Selection" end
+	if is_table_role(control) then interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "Table" end
+	if is_cell_role(control) then interface_names[#interface_names + 1] = INTERFACE_PREFIX .. "TableCell" end
+	return interface_names
 end
 
 -- Records that an object was requested, so that report_changes() checks it. Returns nil for an item that has no element at the moment,
@@ -396,10 +396,10 @@ end
 local function list_child_ids(object)
 	--: is(object, ServedObject)
 	--: returns(List(String))
-	local list = {}
-	--: is(list, List(String))
-	for i = 1, object.accessible_object.child_count do list[#list + 1] = object.window.accessibility_tree:get_child_id(object.id, i) end
-	return list
+	local child_ids = {}
+	--: is(child_ids, List(String))
+	for i = 1, object.accessible_object.child_count do child_ids[#child_ids + 1] = object.window.accessibility_tree:get_child_id(object.id, i) end
+	return child_ids
 end
 
 -- The maximum number of children per reply, because a list can have 100,000 items. The protocol allows applications to refuse such
@@ -407,99 +407,99 @@ end
 local MAX_CHILDREN_PER_REPLY = 1000
 
 local ACCESSIBLE_METHODS = {
-	GetRole = function(_, o) return create_number_reply("u", { get_atspi_role(o.accessible_object.control).number }) end,
-	GetRoleName = function(_, o) return create_string_reply(get_atspi_role(o.accessible_object.control).name) end,
-	GetLocalizedRoleName = function(_, o) return create_string_reply(get_atspi_role(o.accessible_object.control).name) end,
-	GetState = function(_, o)
-		start_reporting_changes(o)
-		local low, high = 0, 0
-		for bit in pairs(compute_states(o)) do
-			if bit < 32 then low = low + 2 ^ bit else high = high + 2 ^ (bit - 32) end
+	GetRole = function(_, served_object) return create_number_reply("u", { get_atspi_role(served_object.accessible_object.control).number }) end,
+	GetRoleName = function(_, served_object) return create_string_reply(get_atspi_role(served_object.accessible_object.control).name) end,
+	GetLocalizedRoleName = function(_, served_object) return create_string_reply(get_atspi_role(served_object.accessible_object.control).name) end,
+	GetState = function(_, served_object)
+		start_reporting_changes(served_object)
+		local low_bits, high_bits = 0, 0
+		for bit in pairs(compute_states(served_object)) do
+			if bit < 32 then low_bits = low_bits + 2 ^ bit else high_bits = high_bits + 2 ^ (bit - 32) end
 		end
-		return create_reply("au", { dbus_value.items({ dbus_value.number(low), dbus_value.number(high) }) })
+		return create_reply("au", { dbus_value.items({ dbus_value.number(low_bits), dbus_value.number(high_bits) }) })
 	end,
-	GetAttributes = function(_, o)
+	GetAttributes = function(_, served_object)
 		local attributes = { toolkit = "pdog" }
 		--: is(attributes, Map(String, String))
-		if o.accessible_object.control.role == "combobox" then
-			attributes.valuetext = o.accessible_object.control.value_text or ""
-		elseif is_item_role(o.accessible_object.control) then
-			local parent_id, index = o.window.accessibility_tree:get_parent_id(o.id)
-			local about = parent_id and o.window.accessibility_tree:describe_object(parent_id)
+		if served_object.accessible_object.control.role == "combobox" then
+			attributes.valuetext = served_object.accessible_object.control.value_text or ""
+		elseif is_item_role(served_object.accessible_object.control) then
+			local parent_id, index = served_object.window.accessibility_tree:get_parent_id(served_object.id)
+			local about = parent_id and served_object.window.accessibility_tree:describe_object(parent_id)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.child_count or 0)
-			local level = o.accessible_object.control.tree_position
+			local level = served_object.accessible_object.control.tree_position
 			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.depth), tostring(level.sibling_index), tostring(level.sibling_count) end
 		-- Without this attribute, Orca reads every item of a list to count them.
-		elseif o.accessible_object.are_children_virtual then attributes.setsize = tostring(o.accessible_object.child_count) end
+		elseif served_object.accessible_object.are_children_virtual then attributes.setsize = tostring(served_object.accessible_object.child_count) end
 		return create_reply("a{ss}", { create_string_map(attributes) })
 	end,
 	GetApplication = function(self) return create_reply("(so)", { create_object_reference(self, ROOT_PATH) }) end,
-	GetInterfaces = function(_, o) return create_string_list_reply(list_interfaces(o)) end,
+	GetInterfaces = function(_, served_object) return create_string_list_reply(list_interfaces(served_object)) end,
 	GetRelationSet = function() return create_reply("a(ua(so))", { dbus_value.items({}) }) end,
-	GetIndexInParent = function(_, o)
-		local _, index = o.window.accessibility_tree:get_parent_id(o.id)
-		return create_number_reply("i", { o.id == "" and o.window.number - 1 or index - 1 })
+	GetIndexInParent = function(_, served_object)
+		local _, index = served_object.window.accessibility_tree:get_parent_id(served_object.id)
+		return create_number_reply("i", { served_object.id == "" and served_object.window.number - 1 or index - 1 })
 	end,
-	GetChildAtIndex = function(self, o, args)
-		local id = o.window.accessibility_tree:get_child_id(o.id, get_number_argument(args, 1) + 1)
-		return create_reply("(so)", { create_object_reference(self, id and format_object_path(o.window, id)) })
+	GetChildAtIndex = function(self, served_object, args)
+		local id = served_object.window.accessibility_tree:get_child_id(served_object.id, get_number_argument(args, 1) + 1)
+		return create_reply("(so)", { create_object_reference(self, id and format_object_path(served_object.window, id)) })
 	end,
-	GetChildren = function(self, o)
-		if o.accessible_object.child_count > MAX_CHILDREN_PER_REPLY then return nil end
-		local reported_object, list, values = start_reporting_changes(o), list_child_ids(o), {}
+	GetChildren = function(self, served_object)
+		if served_object.accessible_object.child_count > MAX_CHILDREN_PER_REPLY then return nil end
+		local reported_object, child_ids, values = start_reporting_changes(served_object), list_child_ids(served_object), {}
 		--: is(values, Values)
-		if reported_object then reported_object.child_ids, reported_object.child_count = list, o.accessible_object.child_count end
-		for i, id in ipairs(list) do values[i] = create_object_reference(self, format_object_path(o.window, id)) end
+		if reported_object then reported_object.child_ids, reported_object.child_count = child_ids, served_object.accessible_object.child_count end
+		for i, id in ipairs(child_ids) do values[i] = create_object_reference(self, format_object_path(served_object.window, id)) end
 		return create_reply("a(so)", { dbus_value.items(values) })
 	end,
 }
 --: is(ACCESSIBLE_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
 -- Wayland doesn't tell windows their position, so all coordinates are relative to the window, or to the parent for coordinate type 2.
-local function get_coordinate_origin(served_object, kind)
+local function get_coordinate_origin(served_object, coordinate_type)
 	--: is(served_object, ServedObject)
-	--: is(kind, Number)
+	--: is(coordinate_type, Number)
 	--: returns(Number, Number)
-	local above = kind == 2 and served_object.window.accessibility_tree:get_parent_id(served_object.id) or nil
-	local about = above and served_object.window.accessibility_tree:describe_object(above)
+	local parent_id = coordinate_type == 2 and served_object.window.accessibility_tree:get_parent_id(served_object.id) or nil
+	local about = parent_id and served_object.window.accessibility_tree:describe_object(parent_id)
 	local box = about and about.box
 	return box and box.x or 0, box and box.y or 0
 end
 
-local function compute_extents(served_object, kind)
+local function compute_extents(served_object, coordinate_type)
 	--: is(served_object, ServedObject)
-	--: is(kind, Number)
+	--: is(coordinate_type, Number)
 	--: returns(List(Number))
-	local box, x, y = served_object.accessible_object.box, get_coordinate_origin(served_object, kind)
+	local box, x, y = served_object.accessible_object.box, get_coordinate_origin(served_object, coordinate_type)
 	if not box then return { 0, 0, 0, 0 } end
 	return { box.x - x, box.y - y, box.width, box.height }
 end
 
 local COMPONENT_METHODS = {
-	GetExtents = function(_, o, args) return create_reply("(iiii)", { dbus_value.items(create_number_reply("", compute_extents(o, get_number_argument(args, 1)))[2]) }) end,
-	GetPosition = function(_, o, args)
-		local e = compute_extents(o, get_number_argument(args, 1))
-		return create_number_reply("ii", { e[1] or 0, e[2] or 0 })
+	GetExtents = function(_, served_object, args) return create_reply("(iiii)", { dbus_value.items(create_number_reply("", compute_extents(served_object, get_number_argument(args, 1)))[2]) }) end,
+	GetPosition = function(_, served_object, args)
+		local extents = compute_extents(served_object, get_number_argument(args, 1))
+		return create_number_reply("ii", { extents[1] or 0, extents[2] or 0 })
 	end,
-	GetSize = function(_, o)
-		local e = compute_extents(o, 0)
-		return create_number_reply("ii", { e[3] or 0, e[4] or 0 })
+	GetSize = function(_, served_object)
+		local extents = compute_extents(served_object, 0)
+		return create_number_reply("ii", { extents[3] or 0, extents[4] or 0 })
 	end,
-	Contains = function(_, o, args)
-		local e, x, y = compute_extents(o, get_number_argument(args, 3)), get_number_argument(args, 1), get_number_argument(args, 2)
-		local left, top = e[1] or 0, e[2] or 0
-		return create_boolean_reply(x >= left and y >= top and x < left + (e[3] or 0) and y < top + (e[4] or 0))
+	Contains = function(_, served_object, args)
+		local extents, x, y = compute_extents(served_object, get_number_argument(args, 3)), get_number_argument(args, 1), get_number_argument(args, 2)
+		local left, top = extents[1] or 0, extents[2] or 0
+		return create_boolean_reply(x >= left and y >= top and x < left + (extents[3] or 0) and y < top + (extents[4] or 0))
 	end,
-	GetAccessibleAtPoint = function(self, o, args)
-		local x, y = get_coordinate_origin(o, get_number_argument(args, 3))
-		return create_reply("(so)", { create_object_reference(self, format_object_path(o.window, o.window.accessibility_tree:find_id_at(get_number_argument(args, 1) + x, get_number_argument(args, 2) + y))) })
+	GetAccessibleAtPoint = function(self, served_object, args)
+		local x, y = get_coordinate_origin(served_object, get_number_argument(args, 3))
+		return create_reply("(so)", { create_object_reference(self, format_object_path(served_object.window, served_object.window.accessibility_tree:find_id_at(get_number_argument(args, 1) + x, get_number_argument(args, 2) + y))) })
 	end,
 	-- AtspiComponentLayer: 7 for a window, 3 for the elements inside.
-	GetLayer = function(_, o) return create_number_reply("u", { o.id == "" and 7 or 3 }) end,
+	GetLayer = function(_, served_object) return create_number_reply("u", { served_object.id == "" and 7 or 3 }) end,
 	GetMDIZOrder = function() return create_number_reply("n", { 0 }) end,
 	GetAlpha = function() return create_reply("d", { dbus_value.number(1) }) end,
-	GrabFocus = function(_, o) return create_boolean_reply(o.window.accessibility_tree:set_focus(o.id)) end,
-	ScrollTo = function(_, o) return create_boolean_reply(o.window.accessibility_tree:scroll_into_view(o.id)) end,
+	GrabFocus = function(_, served_object) return create_boolean_reply(served_object.window.accessibility_tree:set_focus(served_object.id)) end,
+	ScrollTo = function(_, served_object) return create_boolean_reply(served_object.window.accessibility_tree:scroll_into_view(served_object.id)) end,
 }
 --: is(COMPONENT_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
@@ -509,7 +509,7 @@ local ACTION_METHODS = {
 	GetDescription = function() return create_string_reply("") end,
 	GetKeyBinding = function() return create_string_reply("") end,
 	GetActions = function() return create_reply("a(sss)", { dbus_value.items({ dbus_value.items({ dbus_value.text("click"), dbus_value.text(""), dbus_value.text("") }) }) }) end,
-	DoAction = function(_, o, args) return create_boolean_reply(get_number_argument(args, 1) == 0 and o.window.accessibility_tree:press_object(o.id)) end,
+	DoAction = function(_, served_object, args) return create_boolean_reply(get_number_argument(args, 1) == 0 and served_object.window.accessibility_tree:press_object(served_object.id)) end,
 }
 --: is(ACTION_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
@@ -520,69 +520,70 @@ local function get_selected_range(field_text)
 	return min(anchor, caret), max(anchor, caret)
 end
 
--- Returns the bounding box in the window of the code points from `first` up to but not including `last`, or nil if the field isn't visible.
-local function compute_text_range_box(served_object, field_text, first, last)
+-- Returns the bounding box in the window of the code points from start_index up to but not including end_index. All values are 0 if the
+-- field isn't visible.
+local function compute_text_range_box(served_object, field_text, start_index, end_index)
 	--: is(served_object, ServedObject)
 	--: is(field_text, FieldText)
-	--: is(first, Number)
-	--: is(last, Number)
+	--: is(start_index, Number)
+	--: is(end_index, Number)
 	--: returns(List(Number))
 	local node = served_object.window.element_tree.tree_state.nodes_by_path[served_object.id]
 	if not node or not served_object.accessible_object.box then return { 0, 0, 0, 0 } end
-	local x0, y0, _, h0 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, first), "down")
-	local x1, y1, _, h1 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, last), "up")
+	local x0, y0, _, h0 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, start_index), "down")
+	local x1, y1, _, h1 = field_text.text_editor.tl:caret_rect(byte_from_code_point(field_text, end_index), "up")
 	if y1 ~= y0 then x0, x1 = 0, node.width end
 	return { node.drawn_x - element_trees.get_hidden_start_width(node) + min(x0, x1), node.drawn_y + y0, math.abs(x1 - x0), y1 + h1 - y0 }
 end
 
 local TEXT_METHODS = {
-	GetText = function(_, s, args) return create_string_reply(get_text_between(s, get_number_argument(args, 1), get_number_argument(args, 2))) end,
-	GetStringAtOffset = function(_, s, args)
-		return create_text_range_reply(s, find_text_unit_range(s, get_number_argument(args, 1), TEXT_UNITS_BY_GRANULARITY[get_number_argument(args, 2)] or "char"))
+	GetText = function(_, field_text, args) return create_string_reply(get_text_between(field_text, get_number_argument(args, 1), get_number_argument(args, 2))) end,
+	GetStringAtOffset = function(_, field_text, args)
+		return create_text_range_reply(field_text, find_text_unit_range(field_text, get_number_argument(args, 1), TEXT_UNITS_BY_GRANULARITY[get_number_argument(args, 2)] or "char"))
 	end,
-	GetTextAtOffset = function(_, s, args)
-		return create_text_range_reply(s, find_text_unit_range(s, get_number_argument(args, 1), TEXT_UNITS_BY_BOUNDARY_TYPE[get_number_argument(args, 2)] or "char"))
+	GetTextAtOffset = function(_, field_text, args)
+		return create_text_range_reply(field_text, find_text_unit_range(field_text, get_number_argument(args, 1), TEXT_UNITS_BY_BOUNDARY_TYPE[get_number_argument(args, 2)] or "char"))
 	end,
-	GetTextBeforeOffset = function(_, s, args)
+	GetTextBeforeOffset = function(_, field_text, args)
 		local unit = TEXT_UNITS_BY_BOUNDARY_TYPE[get_number_argument(args, 2)] or "char"
-		local from = find_text_unit_range(s, get_number_argument(args, 1), unit)
-		if from <= 0 then return create_text_range_reply(s, 0, 0) end
-		return create_text_range_reply(s, find_text_unit_range(s, from - 1, unit))
+		local unit_start = find_text_unit_range(field_text, get_number_argument(args, 1), unit)
+		if unit_start <= 0 then return create_text_range_reply(field_text, 0, 0) end
+		return create_text_range_reply(field_text, find_text_unit_range(field_text, unit_start - 1, unit))
 	end,
-	GetTextAfterOffset = function(_, s, args)
+	GetTextAfterOffset = function(_, field_text, args)
 		local unit = TEXT_UNITS_BY_BOUNDARY_TYPE[get_number_argument(args, 2)] or "char"
-		local _, to = find_text_unit_range(s, get_number_argument(args, 1), unit)
-		if to >= s.code_point_count then return create_text_range_reply(s, to, to) end
-		return create_text_range_reply(s, find_text_unit_range(s, to, unit))
+		local _, unit_end = find_text_unit_range(field_text, get_number_argument(args, 1), unit)
+		if unit_end >= field_text.code_point_count then return create_text_range_reply(field_text, unit_end, unit_end) end
+		return create_text_range_reply(field_text, find_text_unit_range(field_text, unit_end, unit))
 	end,
-	GetCharacterAtOffset = function(_, s, args)
-		local at = get_number_argument(args, 1)
-		return create_number_reply("i", { s.edited_text.password and 0x2022 or at >= 0 and utf8.decode(get_text_between(s, at, at + 1))[1] or 0 })
+	GetCharacterAtOffset = function(_, field_text, args)
+		local code_point_index = get_number_argument(args, 1)
+		return create_number_reply("i", { field_text.edited_text.password and 0x2022 or code_point_index >= 0 and utf8.decode(get_text_between(field_text, code_point_index, code_point_index + 1))[1] or 0 })
 	end,
-	SetCaretOffset = function(_, s, args) return create_boolean_reply(select_code_points(s, get_number_argument(args, 1), get_number_argument(args, 1))) end,
-	GetNSelections = function(_, s) return create_number_reply("i", { s.edited_text.anchor ~= s.edited_text.caret and 1 or 0 }) end,
-	GetSelection = function(_, s) return create_number_reply("ii", { get_selected_range(s) }) end,
-	AddSelection = function(_, s, args) return create_boolean_reply(select_code_points(s, get_number_argument(args, 1), get_number_argument(args, 2))) end,
-	SetSelection = function(_, s, args) return create_boolean_reply(select_code_points(s, get_number_argument(args, 2), get_number_argument(args, 3))) end,
-	RemoveSelection = function(_, s)
-		local caret = code_point_from_byte(s, s.edited_text.caret)
-		return create_boolean_reply(select_code_points(s, caret, caret))
+	SetCaretOffset = function(_, field_text, args) return create_boolean_reply(select_code_points(field_text, get_number_argument(args, 1), get_number_argument(args, 1))) end,
+	GetNSelections = function(_, field_text) return create_number_reply("i", { field_text.edited_text.anchor ~= field_text.edited_text.caret and 1 or 0 }) end,
+	GetSelection = function(_, field_text) return create_number_reply("ii", { get_selected_range(field_text) }) end,
+	AddSelection = function(_, field_text, args) return create_boolean_reply(select_code_points(field_text, get_number_argument(args, 1), get_number_argument(args, 2))) end,
+	SetSelection = function(_, field_text, args) return create_boolean_reply(select_code_points(field_text, get_number_argument(args, 2), get_number_argument(args, 3))) end,
+	RemoveSelection = function(_, field_text)
+		local caret = code_point_from_byte(field_text, field_text.edited_text.caret)
+		return create_boolean_reply(select_code_points(field_text, caret, caret))
 	end,
-	GetAttributes = function(_, s) return create_reply("a{ss}ii", { create_string_map({}), dbus_value.number(0), dbus_value.number(s.code_point_count) }) end,
-	GetAttributeRun = function(_, s) return create_reply("a{ss}ii", { create_string_map({}), dbus_value.number(0), dbus_value.number(s.code_point_count) }) end,
+	GetAttributes = function(_, field_text) return create_reply("a{ss}ii", { create_string_map({}), dbus_value.number(0), dbus_value.number(field_text.code_point_count) }) end,
+	GetAttributeRun = function(_, field_text) return create_reply("a{ss}ii", { create_string_map({}), dbus_value.number(0), dbus_value.number(field_text.code_point_count) }) end,
 	GetAttributeValue = function() return create_string_reply("") end,
 	GetDefaultAttributes = function() return create_reply("a{ss}", { create_string_map({}) }) end,
 	GetDefaultAttributeSet = function() return create_reply("a{ss}", { create_string_map({}) }) end,
-	GetCharacterExtents = function(o, s, args)
-		return create_number_reply("iiii", compute_text_range_box(o, s, get_number_argument(args, 1), get_number_argument(args, 1) + 1))
+	GetCharacterExtents = function(served_object, field_text, args)
+		return create_number_reply("iiii", compute_text_range_box(served_object, field_text, get_number_argument(args, 1), get_number_argument(args, 1) + 1))
 	end,
-	GetRangeExtents = function(o, s, args) return create_number_reply("iiii", compute_text_range_box(o, s, get_number_argument(args, 1), get_number_argument(args, 2))) end,
-	GetOffsetAtPoint = function(o, s, args)
-		local node = o.window.element_tree.tree_state.nodes_by_path[o.id]
+	GetRangeExtents = function(served_object, field_text, args) return create_number_reply("iiii", compute_text_range_box(served_object, field_text, get_number_argument(args, 1), get_number_argument(args, 2))) end,
+	GetOffsetAtPoint = function(served_object, field_text, args)
+		local node = served_object.window.element_tree.tree_state.nodes_by_path[served_object.id]
 		if not node then return create_number_reply("i", { -1 }) end
-		return create_number_reply("i", { code_point_from_byte(s, (s.text_editor:position_at(get_number_argument(args, 1) - node.drawn_x + element_trees.get_hidden_start_width(node), get_number_argument(args, 2) - node.drawn_y))) })
+		return create_number_reply("i", { code_point_from_byte(field_text, (field_text.text_editor:position_at(get_number_argument(args, 1) - node.drawn_x + element_trees.get_hidden_start_width(node), get_number_argument(args, 2) - node.drawn_y))) })
 	end,
-	ScrollSubstringTo = function(o) return create_boolean_reply(o.window.accessibility_tree:scroll_into_view(o.id)) end,
+	ScrollSubstringTo = function(served_object) return create_boolean_reply(served_object.window.accessibility_tree:scroll_into_view(served_object.id)) end,
 }
 --: is(TEXT_METHODS, Map(String, Function({ ServedObject, FieldText, Values }, { Optional(MethodReply) })))
 
@@ -594,22 +595,22 @@ local function finish_edit(field_text)
 end
 
 local EDITABLE_TEXT_METHODS = {
-	SetTextContents = function(_, s, args)
-		if not s.edited_text.can_change then return create_boolean_reply(false) end
-		s.edited_text:set_text(dbus_value.as_text(args[1]) or "")
-		return finish_edit(s)
+	SetTextContents = function(_, field_text, args)
+		if not field_text.edited_text.can_change then return create_boolean_reply(false) end
+		field_text.edited_text:set_text(dbus_value.as_text(args[1]) or "")
+		return finish_edit(field_text)
 	end,
-	InsertText = function(_, s, args)
-		if not s.edited_text.can_change then return create_boolean_reply(false) end
-		select_code_points(s, get_number_argument(args, 1), get_number_argument(args, 1))
-		s.edited_text:paste(dbus_value.as_text(args[2]) or "")
-		return finish_edit(s)
+	InsertText = function(_, field_text, args)
+		if not field_text.edited_text.can_change then return create_boolean_reply(false) end
+		select_code_points(field_text, get_number_argument(args, 1), get_number_argument(args, 1))
+		field_text.edited_text:paste(dbus_value.as_text(args[2]) or "")
+		return finish_edit(field_text)
 	end,
-	DeleteText = function(_, s, args)
-		if not s.edited_text.can_change then return create_boolean_reply(false) end
-		select_code_points(s, get_number_argument(args, 1), get_number_argument(args, 2))
-		if s.edited_text.anchor ~= s.edited_text.caret then s.text_editor:delete(-1, "char") end
-		return finish_edit(s)
+	DeleteText = function(_, field_text, args)
+		if not field_text.edited_text.can_change then return create_boolean_reply(false) end
+		select_code_points(field_text, get_number_argument(args, 1), get_number_argument(args, 2))
+		if field_text.edited_text.anchor ~= field_text.edited_text.caret then field_text.text_editor:delete(-1, "char") end
+		return finish_edit(field_text)
 	end,
 }
 --: is(EDITABLE_TEXT_METHODS, Map(String, Function({ ServedObject, FieldText, Values }, { Optional(MethodReply) })))
@@ -629,19 +630,19 @@ local function get_selected_keys(served_object)
 end
 
 -- Selects or deselects the child at an index from 0.
-local function set_child_selected(served_object, at, on)
+local function set_child_selected(served_object, child_index, should_select)
 	--: is(served_object, ServedObject)
-	--: is(at, Number)
-	--: is(on, Boolean)
+	--: is(child_index, Number)
+	--: is(should_select, Boolean)
 	--: returns(MethodReply)
-	local choice, id = served_object.accessible_object.control.item_selection, served_object.window.accessibility_tree:get_child_id(served_object.id, at + 1)
+	local choice, id = served_object.accessible_object.control.item_selection, served_object.window.accessibility_tree:get_child_id(served_object.id, child_index + 1)
 	if not choice or not id then return create_boolean_reply(false) end
 	local key, keys = element_trees.key_from_path_component(id:match("[^/]*$") or ""), {}
 	--: is(keys, List(String))
-	for _, one in ipairs((choice.is_multiple or not on) and choice.list_selected_keys() or {}) do
-		if one ~= key then keys[#keys + 1] = one end
+	for _, selected_key in ipairs((choice.is_multiple or not should_select) and choice.list_selected_keys() or {}) do
+		if selected_key ~= key then keys[#keys + 1] = selected_key end
 	end
-	if on then keys[#keys + 1] = key end
+	if should_select then keys[#keys + 1] = key end
 	choice.set_selected_keys(keys)
 	return create_boolean_reply(true)
 end
@@ -654,35 +655,35 @@ local function find_item_id(served_object, key)
 end
 
 local SELECTION_METHODS = {
-	GetSelectedChild = function(self, o, args)
-		local id = find_item_id(o, get_selected_keys(o)[get_number_argument(args, 1) + 1])
-		return create_reply("(so)", { create_object_reference(self, id and format_object_path(o.window, id)) })
+	GetSelectedChild = function(self, served_object, args)
+		local id = find_item_id(served_object, get_selected_keys(served_object)[get_number_argument(args, 1) + 1])
+		return create_reply("(so)", { create_object_reference(self, id and format_object_path(served_object.window, id)) })
 	end,
-	SelectChild = function(_, o, args) return set_child_selected(o, get_number_argument(args, 1), true) end,
-	DeselectChild = function(_, o, args) return set_child_selected(o, get_number_argument(args, 1), false) end,
-	DeselectSelectedChild = function(_, o, args)
-		local id = find_item_id(o, get_selected_keys(o)[get_number_argument(args, 1) + 1])
-		local _, index = o.window.accessibility_tree:get_parent_id(id or "")
-		return set_child_selected(o, index - 1, false)
+	SelectChild = function(_, served_object, args) return set_child_selected(served_object, get_number_argument(args, 1), true) end,
+	DeselectChild = function(_, served_object, args) return set_child_selected(served_object, get_number_argument(args, 1), false) end,
+	DeselectSelectedChild = function(_, served_object, args)
+		local id = find_item_id(served_object, get_selected_keys(served_object)[get_number_argument(args, 1) + 1])
+		local _, index = served_object.window.accessibility_tree:get_parent_id(id or "")
+		return set_child_selected(served_object, index - 1, false)
 	end,
-	IsChildSelected = function(_, o, args)
-		local id = o.window.accessibility_tree:get_child_id(o.id, get_number_argument(args, 1) + 1)
-		local about = id and o.window.accessibility_tree:describe_object(id)
+	IsChildSelected = function(_, served_object, args)
+		local id = served_object.window.accessibility_tree:get_child_id(served_object.id, get_number_argument(args, 1) + 1)
+		local about = id and served_object.window.accessibility_tree:describe_object(id)
 		return create_boolean_reply(about ~= nil and about.control.is_selected == true)
 	end,
-	SelectAll = function(_, o)
-		local choice, keys = o.accessible_object.control.item_selection, {}
+	SelectAll = function(_, served_object)
+		local choice, keys = served_object.accessible_object.control.item_selection, {}
 		--: is(keys, List(String))
 		if not choice or not choice.is_multiple then return create_boolean_reply(false) end
-		for i = 1, o.accessible_object.child_count do
-			local id = o.window.accessibility_tree:get_child_id(o.id, i)
+		for i = 1, served_object.accessible_object.child_count do
+			local id = served_object.window.accessibility_tree:get_child_id(served_object.id, i)
 			if id then keys[#keys + 1] = element_trees.key_from_path_component(id:match("[^/]*$") or "") end
 		end
 		choice.set_selected_keys(keys)
 		return create_boolean_reply(true)
 	end,
-	ClearSelection = function(_, o)
-		local choice = o.accessible_object.control.item_selection
+	ClearSelection = function(_, served_object)
+		local choice = served_object.accessible_object.control.item_selection
 		if choice then choice.set_selected_keys({}) end
 		return create_boolean_reply(choice ~= nil)
 	end,
@@ -695,16 +696,16 @@ local function list_row_cell_ids(served_object, row)
 	--: is(served_object, ServedObject)
 	--: is(row, String)
 	--: returns(List(String))
-	local meaning, found = served_object.window.accessibility_tree, {}
-	--: is(found, List(String))
+	local meaning, cell_ids = served_object.window.accessibility_tree, {}
+	--: is(cell_ids, List(String))
 	local about = meaning:describe_object(row)
 	for i = 1, about and about.child_count or 0 do
 		local id = meaning:get_child_id(row, i)
 		local cell = id and meaning:describe_object(id)
 		-- A row can also contain a menu.
-		if id and cell and is_cell_role(cell.control) then found[#found + 1] = id end
+		if id and cell and is_cell_role(cell.control) then cell_ids[#cell_ids + 1] = id end
 	end
-	return found
+	return cell_ids
 end
 
 local function count_columns(served_object)
@@ -740,11 +741,11 @@ local function find_cell_position(served_object)
 	local meaning = served_object.window.accessibility_tree
 	local row = meaning:get_parent_id(served_object.id)
 	if not row then return nil, -1, -1 end
-	local accessible_object, place = served_object.window.accessibility_tree:describe_object(row)
+	local accessible_object, row_index = served_object.window.accessibility_tree:describe_object(row)
 	if accessible_object and accessible_object.control.table_cells then
 		local count = #(accessible_object.control.column_names or {})
-		local _, place = meaning:get_parent_id(served_object.id)
-		return row, floor((place - 1) / max(1, count)), (place - 1) % max(1, count)
+		local _, cell_index = meaning:get_parent_id(served_object.id)
+		return row, floor((cell_index - 1) / max(1, count)), (cell_index - 1) % max(1, count)
 	end
 	local parent_id, index = meaning:get_parent_id(row)
 	for i, id in ipairs(list_row_cell_ids(served_object, row)) do
@@ -790,30 +791,30 @@ local function reply_with_false()
 end
 
 local TABLE_METHODS = {
-	GetAccessibleAt = function(self, o, args)
-		local id = find_cell_id(o, get_number_argument(args, 1), get_number_argument(args, 2))
-		return create_reply("(so)", { create_object_reference(self, id and format_object_path(o.window, id)) })
+	GetAccessibleAt = function(self, served_object, args)
+		local id = find_cell_id(served_object, get_number_argument(args, 1), get_number_argument(args, 2))
+		return create_reply("(so)", { create_object_reference(self, id and format_object_path(served_object.window, id)) })
 	end,
-	GetIndexAt = function(_, o, args) return create_number_reply("i", { get_number_argument(args, 1) * count_columns(o) + get_number_argument(args, 2) }) end,
-	GetRowAtIndex = function(_, o, args)
-		local n = count_columns(o)
-		return create_number_reply("i", { n > 0 and math.floor(get_number_argument(args, 1) / n) or -1 })
+	GetIndexAt = function(_, served_object, args) return create_number_reply("i", { get_number_argument(args, 1) * count_columns(served_object) + get_number_argument(args, 2) }) end,
+	GetRowAtIndex = function(_, served_object, args)
+		local column_count = count_columns(served_object)
+		return create_number_reply("i", { column_count > 0 and math.floor(get_number_argument(args, 1) / column_count) or -1 })
 	end,
-	GetColumnAtIndex = function(_, o, args)
-		local n = count_columns(o)
-		return create_number_reply("i", { n > 0 and get_number_argument(args, 1) % n or -1 })
+	GetColumnAtIndex = function(_, served_object, args)
+		local column_count = count_columns(served_object)
+		return create_number_reply("i", { column_count > 0 and get_number_argument(args, 1) % column_count or -1 })
 	end,
-	GetColumnDescription = function(_, o, args)
-		local columns = o.accessible_object.control.column_names
+	GetColumnDescription = function(_, served_object, args)
+		local columns = served_object.accessible_object.control.column_names
 		return create_string_reply(columns and columns[get_number_argument(args, 1) + 1] or "")
 	end,
 	GetRowDescription = reply_with_empty_string, GetRowExtentAt = reply_with_one, GetColumnExtentAt = reply_with_one,
 	GetRowHeader = function(self) return create_reply("(so)", { create_object_reference(self, nil) }) end,
-	GetColumnHeader = function(self, o, args) return create_reply("(so)", { create_object_reference(self, find_column_header_path(o, o.id, get_number_argument(args, 1))) }) end,
-	GetSelectedRows = function(_, o)
+	GetColumnHeader = function(self, served_object, args) return create_reply("(so)", { create_object_reference(self, find_column_header_path(served_object, served_object.id, get_number_argument(args, 1))) }) end,
+	GetSelectedRows = function(_, served_object)
 		local values = {}
 		--: is(values, Values)
-		for i, row in ipairs(list_selected_row_indices(o)) do values[i] = dbus_value.number(row) end
+		for i, row in ipairs(list_selected_row_indices(served_object)) do values[i] = dbus_value.number(row) end
 		return create_reply("ai", { dbus_value.items(values) })
 	end,
 	GetSelectedColumns = function() return create_reply("ai", { dbus_value.items({}) }) end,
@@ -823,14 +824,14 @@ local TABLE_METHODS = {
 --: is(TABLE_METHODS, Map(String, Function({ AtspiServer, ServedObject, Values }, { Optional(MethodReply) })))
 
 local TABLE_CELL_METHODS = {
-	GetRowColumnSpan = function(_, o)
-		local _, row, column = find_cell_position(o)
+	GetRowColumnSpan = function(_, served_object)
+		local _, row, column = find_cell_position(served_object)
 		return create_reply("biiii", { dbus_value.flag(row >= 0), dbus_value.number(row), dbus_value.number(column), dbus_value.number(1), dbus_value.number(1) })
 	end,
 	GetRowHeaderCells = function() return create_reply("a(so)", { dbus_value.items({}) }) end,
-	GetColumnHeaderCells = function(self, o)
-		local cell_position, _, column = find_cell_position(o)
-		local header = find_column_header_path(o, cell_position, column)
+	GetColumnHeaderCells = function(self, served_object)
+		local cell_position, _, column = find_cell_position(served_object)
+		local header = find_column_header_path(served_object, cell_position, column)
 		local cells = { header and create_object_reference(self, header) or nil }
 		--: is(cells, Values)
 		return create_reply("a(so)", { dbus_value.items(cells) })
@@ -910,14 +911,14 @@ local PROPERTY_NAMES_BY_INTERFACE = { Accessible = { "Name", "Description", "Par
 	Value = { "MinimumValue", "MaximumValue", "MinimumIncrement", "CurrentValue", "Text" } }
 --: is(PROPERTY_NAMES_BY_INTERFACE, Map(String, List(String)))
 
-local function create_property_map_reply(names, get)
+local function create_property_map_reply(names, find_property_by_name)
 	--: is(names, List(String))
-	--: is(get, Function({ String }, { Optional(Property) }))
+	--: is(find_property_by_name, Function({ String }, { Optional(Property) }))
 	--: returns(MethodReply)
 	local values = {}
 	--: is(values, Values)
 	for _, name in ipairs(names) do
-		local property = get(name)
+		local property = find_property_by_name(name)
 		if property then values[#values + 1] = dbus_value.items({ dbus_value.text(name), dbus_value.variant(property[1], property[2]) }) end
 	end
 	return create_reply("a{sv}", { dbus_value.items(values) })
@@ -998,7 +999,7 @@ local function handle_call(self, call)
 	--: is(call, dbus.Call)
 	--: returns(dbus.MethodReply)
 	local path, member, args = call.path, call.member, call.body
-	local of = call.interface or ""
+	local interface_name = call.interface or ""
 	if member == "Introspect" then return { signature = "s", body = { dbus_value.text("<node/>") } } end
 	if path == CACHE_PATH and member == "GetItems" then
 		-- An empty cache. Clients then request objects when they need them, because there can be any number.
@@ -1010,7 +1011,7 @@ local function handle_call(self, call)
 		served_object = find_object(self, path)
 		if not served_object then return create_error_reply("UnknownObject", "there is nothing at " .. path) end
 	end
-	local function get(interface, name)
+	local function find_requested_property(interface, name)
 		--: is(interface, String)
 		--: is(name, String)
 		--: returns(Optional(Property))
@@ -1020,13 +1021,13 @@ local function handle_call(self, call)
 	end
 	local answered = nil
 	--: is(answered, Optional(MethodReply))
-	if of == PROPERTIES_INTERFACE then
+	if interface_name == PROPERTIES_INTERFACE then
 		local interface, name = dbus_value.as_text(args[1]) or "", dbus_value.as_text(args[2]) or ""
 		if member == "Get" then
-			local property = get(interface, name)
+			local property = find_requested_property(interface, name)
 			answered = property and { "v", { dbus_value.variant(property[1], property[2]) } }
 		elseif member == "GetAll" then
-			answered = create_property_map_reply(PROPERTY_NAMES_BY_INTERFACE[interface:gsub("^org%.a11y%.atspi%.", "")] or {}, function(one) return get(interface, one) end)
+			answered = create_property_map_reply(PROPERTY_NAMES_BY_INTERFACE[interface:gsub("^org%.a11y%.atspi%.", "")] or {}, function(property_name) return find_requested_property(interface, property_name) end)
 		elseif member == "Set" then
 			local value = dbus_value.as_number(dbus_value.as_variant(args[3]))
 			local bar = served_object and served_object.accessible_object.control.wheel_scroll_bar
@@ -1039,41 +1040,41 @@ local function handle_call(self, call)
 			end
 		end
 	elseif served_object then
-		answered = call_method(self, served_object, of:gsub("^org%.a11y%.atspi%.", ""), member, args)
+		answered = call_method(self, served_object, interface_name:gsub("^org%.a11y%.atspi%.", ""), member, args)
 	else
 		answered = call_root_method(self, member, args)
 	end
-	if not answered then return create_error_reply("UnknownMethod", of .. "." .. member .. " isn't there") end
+	if not answered then return create_error_reply("UnknownMethod", interface_name .. "." .. member .. " isn't there") end
 	return { signature = answered[1], body = answered[2] }
 end
 
 -- Events --------------------------------------------------------------------------------------
 
-local function send_event(self, window, id, class, member, what, one, two, value)
+local function send_event(self, window, id, class, member, detail, detail1, detail2, value)
 	--: is(self, AtspiServer)
 	--: is(window, ServedWindow)
 	--: is(id, String)
 	--: is(class, String)
 	--: is(member, String)
-	--: is(what, String)
-	--: is(one, Number)
-	--: is(two, Number)
+	--: is(detail, String)
+	--: is(detail1, Number)
+	--: is(detail2, Number)
 	--: is(value, Optional(dbus_value.Variant))
 	--: returns()
-	self.connection:signal(format_object_path(window, id), INTERFACE_PREFIX .. "Event." .. class, member, "siiva{sv}", { dbus_value.text(what), dbus_value.number(one), dbus_value.number(two),
+	self.connection:signal(format_object_path(window, id), INTERFACE_PREFIX .. "Event." .. class, member, "siiva{sv}", { dbus_value.text(detail), dbus_value.number(detail1), dbus_value.number(detail2),
 		value or dbus_value.variant("s", dbus_value.text("")), dbus_value.items({}) })
 end
 
-local function send_object_event(self, window, id, member, what, one, value)
+local function send_object_event(self, window, id, member, detail, detail1, value)
 	--: is(self, AtspiServer)
 	--: is(window, ServedWindow)
 	--: is(id, String)
 	--: is(member, String)
-	--: is(what, String)
-	--: is(one, Number)
+	--: is(detail, String)
+	--: is(detail1, Number)
 	--: is(value, Optional(dbus_value.Variant))
 	--: returns()
-	send_event(self, window, id, "Object", member, what, one, 0, value)
+	send_event(self, window, id, "Object", member, detail, detail1, 0, value)
 end
 
 -- Sends events for all changes of an object that was requested before.
@@ -1109,22 +1110,22 @@ local function report_object_changes(self, window, id, reported_object)
 	reported_object.reported_states = states
 	local previous_child_ids = reported_object.child_ids
 	if not previous_child_ids then return end
-	local now, there, was = about.child_count <= MAX_CHILDREN_PER_REPLY and list_child_ids(served_object) or nil, {}, {}
-	--: is(there, Map(String, Boolean))
-	--: is(was, Map(String, Boolean))
-	for _, child in ipairs(now or {}) do there[child] = true end
+	local child_ids, is_child, was_child = about.child_count <= MAX_CHILDREN_PER_REPLY and list_child_ids(served_object) or nil, {}, {}
+	--: is(is_child, Map(String, Boolean))
+	--: is(was_child, Map(String, Boolean))
+	for _, child in ipairs(child_ids or {}) do is_child[child] = true end
 	for i, child in ipairs(previous_child_ids) do
-		was[child] = true
-		if not there[child] then
+		was_child[child] = true
+		if not is_child[child] then
 			send_object_event(self, window, id, "ChildrenChanged", "remove", i - 1, dbus_value.variant("(so)", create_object_reference(self, format_object_path(window, child))))
 		end
 	end
-	for i, child in ipairs(now or {}) do
-		if not was[child] then
+	for i, child in ipairs(child_ids or {}) do
+		if not was_child[child] then
 			send_object_event(self, window, id, "ChildrenChanged", "add", i - 1, dbus_value.variant("(so)", create_object_reference(self, format_object_path(window, child))))
 		end
 	end
-	reported_object.child_ids = now
+	reported_object.child_ids = child_ids
 end
 
 -- The maximum length of a reported change. Changes can have 100 MB, and no client needs that much.
@@ -1143,24 +1144,24 @@ local function report_text_changes(self, window, id)
 	end
 	local reported_text = { id = id, content = field_text.content, caret_code_point = code_point_from_byte(field_text, field_text.edited_text.caret), anchor_code_point = code_point_from_byte(field_text, field_text.edited_text.anchor) }
 	--: is(reported_text, ReportedText)
-	local before = window.reported_text
+	local previous_text = window.reported_text
 	window.reported_text = reported_text
-	if not before or before.id ~= id then return end
-	local from, to, now_to = piece_tree.get_changed_range(before.content, reported_text.content)
-	local start = piece_tree.points_before(reported_text.content, from)
-	local function changed(what, content, last)
-		--: is(what, String); is(content, piece_tree.PieceTree); is(last, Number)
+	if not previous_text or previous_text.id ~= id then return end
+	local change_start, old_change_end, new_change_end = piece_tree.get_changed_range(previous_text.content, reported_text.content)
+	local start = piece_tree.points_before(reported_text.content, change_start)
+	local function report_change(detail, content, change_end)
+		--: is(detail, String); is(content, piece_tree.PieceTree); is(change_end, Number)
 		--: returns()
-		local count = piece_tree.points_before(content, last) - start
+		local count = piece_tree.points_before(content, change_end) - start
 		if count <= 0 then return end
-		local text_ = field_text.edited_text.password and PASSWORD_CHARACTER:rep(count) or piece_tree.get_text_range(content, from, min(last, piece_tree.point_start(content, start + MAX_REPORTED_CODE_POINTS)))
-		send_event(self, window, id, "Object", "TextChanged", what, start, count, dbus_value.variant("s", dbus_value.text(text_)))
+		local text_ = field_text.edited_text.password and PASSWORD_CHARACTER:rep(count) or piece_tree.get_text_range(content, change_start, min(change_end, piece_tree.point_start(content, start + MAX_REPORTED_CODE_POINTS)))
+		send_event(self, window, id, "Object", "TextChanged", detail, start, count, dbus_value.variant("s", dbus_value.text(text_)))
 	end
-	changed("delete", before.content, to)
-	changed("insert", reported_text.content, now_to)
-	if reported_text.caret_code_point ~= before.caret_code_point then send_object_event(self, window, id, "TextCaretMoved", "", reported_text.caret_code_point, nil) end
-	local chosen, was = reported_text.caret_code_point ~= reported_text.anchor_code_point, before.caret_code_point ~= before.anchor_code_point
-	if (chosen or was) and (reported_text.caret_code_point ~= before.caret_code_point or reported_text.anchor_code_point ~= before.anchor_code_point) then
+	report_change("delete", previous_text.content, old_change_end)
+	report_change("insert", reported_text.content, new_change_end)
+	if reported_text.caret_code_point ~= previous_text.caret_code_point then send_object_event(self, window, id, "TextCaretMoved", "", reported_text.caret_code_point, nil) end
+	local has_selection, had_selection = reported_text.caret_code_point ~= reported_text.anchor_code_point, previous_text.caret_code_point ~= previous_text.anchor_code_point
+	if (has_selection or had_selection) and (reported_text.caret_code_point ~= previous_text.caret_code_point or reported_text.anchor_code_point ~= previous_text.anchor_code_point) then
 		send_object_event(self, window, id, "TextSelectionChanged", "", 0, nil)
 	end
 end
@@ -1174,17 +1175,17 @@ local function report_announcements(self, window)
 	--: is(self, AtspiServer)
 	--: is(window, ServedWindow)
 	--: returns()
-	local said = {}
-	--: is(said, Map(String, String))
+	local announcements = {}
+	--: is(announcements, Map(String, String))
 	for path, node in pairs(window.element_tree.tree_state.nodes_by_path) do
 		local control = node.element.control
-		local soon, words = control and (LIVE_PRIORITIES_BY_ROLE[control.role] or control.announcement and 1), control and (control.announcement or control.name) or ""
-		if soon then
-			said[path] = words
-			if words ~= "" and words ~= window.announcements_by_path[path] then send_object_event(self, window, path, "Announcement", "", soon, dbus_value.variant("s", dbus_value.text(words))) end
+		local priority, announcement = control and (LIVE_PRIORITIES_BY_ROLE[control.role] or control.announcement and 1), control and (control.announcement or control.name) or ""
+		if priority then
+			announcements[path] = announcement
+			if announcement ~= "" and announcement ~= window.announcements_by_path[path] then send_object_event(self, window, path, "Announcement", "", priority, dbus_value.variant("s", dbus_value.text(announcement))) end
 		end
 	end
-	window.announcements_by_path = said
+	window.announcements_by_path = announcements
 end
 
 -- Must be called after anything in the windows may have changed. Sends events for the changes if a client is registered for any.
@@ -1192,22 +1193,22 @@ function AtspiServer:report_changes()
 	--: returns()
 	if self.listener_count == 0 or self.connection.dead then return end
 	for _, window in ipairs(self.windows) do
-		local active = window.element_tree.tree_state.is_window_active
-		if active ~= window.was_reported_active then
-			window.was_reported_active = active
-			send_event(self, window, "", "Window", active and "Activate" or "Deactivate", "", 0, 0, dbus_value.variant("s", dbus_value.text(window.title)))
-			send_object_event(self, window, "", "StateChanged", "active", active and 1 or 0, nil)
+		local is_active = window.element_tree.tree_state.is_window_active
+		if is_active ~= window.was_reported_active then
+			window.was_reported_active = is_active
+			send_event(self, window, "", "Window", is_active and "Activate" or "Deactivate", "", 0, 0, dbus_value.variant("s", dbus_value.text(window.title)))
+			send_object_event(self, window, "", "StateChanged", "active", is_active and 1 or 0, nil)
 			-- Report the focus again.
 			window.reported_focused_id = nil
 		end
 		for id, reported_object in pairs(window.reported_objects) do report_object_changes(self, window, id, reported_object) end
-		local chosen = window.cached_selection
-		if chosen and chosen.change_reader.is_invalidated and not chosen.was_change_reported then
-			chosen.was_change_reported = true
-			send_object_event(self, window, chosen.id, "SelectionChanged", "", 0, nil)
+		local cached_selection = window.cached_selection
+		if cached_selection and cached_selection.change_reader.is_invalidated and not cached_selection.was_change_reported then
+			cached_selection.was_change_reported = true
+			send_object_event(self, window, cached_selection.id, "SelectionChanged", "", 0, nil)
 		end
 		local focus = window.accessibility_tree:get_focused_id()
-		if active and focus ~= window.reported_focused_id then
+		if is_active and focus ~= window.reported_focused_id then
 			local reported_focused_id = window.reported_focused_id
 			window.reported_focused_id = focus
 			if reported_focused_id then send_object_event(self, window, reported_focused_id, "StateChanged", "focused", 0, nil) end
@@ -1225,12 +1226,12 @@ function M.new(connection, application_name)
 	--: is(connection, dbus.Conn)
 	--: is(application_name, String)
 	--: returns(AtspiServer)
-	local windows, order = {}, {}
-	--: is(windows, Map(Number, ServedWindow))
+	local windows_by_number, order = {}, {}
+	--: is(windows_by_number, Map(Number, ServedWindow))
 	--: is(order, List(ServedWindow))
 	-- application_id: the id of the program in the registry. desktop_reference: the parent of the program. listener_count: the number of
 	-- events for which clients are registered.
-	local self = setmetatable({ connection = connection, name = application_name, windows_by_number = windows, windows = order, last_window_number = 0, application_id = 0, desktop_reference = nil,
+	local self = setmetatable({ connection = connection, name = application_name, windows_by_number = windows_by_number, windows = order, last_window_number = 0, application_id = 0, desktop_reference = nil,
 		listener_count = 0 }, AtspiServer)
 	connection:serve(function(call) return handle_call(self, call) end)
 	connection:watch(function()
@@ -1246,8 +1247,8 @@ function M.new(connection, application_name)
 		end
 	end)
 	connection:call(REGISTRY_NAME, REGISTRY_PATH, REGISTRY_NAME, "GetRegisteredEvents", "", {}, function(reply)
-		local list = reply.ok and dbus_value.as_items(reply.body[1])
-		if list then self.listener_count = self.listener_count + #list end
+		local addresses = reply.ok and dbus_value.as_items(reply.body[1])
+		if addresses then self.listener_count = self.listener_count + #addresses end
 	end)
 	connection:call(REGISTRY_NAME, ROOT_PATH, INTERFACE_PREFIX .. "Socket", "Embed", "(so)", { create_object_reference(self, ROOT_PATH) }, function(reply)
 		local values = dbus_value.as_items(reply.body[1])

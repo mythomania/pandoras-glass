@@ -397,7 +397,7 @@ local function widen_columns(self, lines)
 	if has_changed then self:update_column_offsets() end
 end
 
--- Sets the width of a column. letters: nil fits the width to the content.
+-- Sets the width of a column. width_in_characters: nil fits the width to the content.
 function Grid:set_column_width(index, width_in_characters)
 	--: is(index, Number); is(width_in_characters, Optional(Number))
 	--: returns()
@@ -1741,7 +1741,7 @@ function Grid:set_editable(is_editable)
 	notify_changed(self)
 end
 
--- Must be called when the table was changed through its writer. what: as in tables.table_edits.
+-- Must be called when the table was changed through its writer. change_kind: as in tables.table_edits.
 function Grid:handle_table_change(change_kind)
 	--: is(change_kind, OneOf("cells", "rows", "table", "said"))
 	--: returns()

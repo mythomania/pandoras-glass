@@ -1024,8 +1024,8 @@ function M.new(options)
 		return new_layout
 	end
 
-	-- Returns how many drawings are above the content. ring: whether the element can have the focus itself. full: whether the content would
-	-- cover the outline.
+	-- Returns how many drawings are above the content. is_focusable: whether the element can have the focus itself.
+	-- has_opaque_content: whether the content would cover the outline.
 	local function count_overlays(element_style, is_focusable, has_opaque_content)
 		--: is(element_style, ElementStyle)
 		--: is(is_focusable, Boolean)
@@ -1056,7 +1056,7 @@ function M.new(options)
 		end
 	end
 
-	-- Returns an element with a box around children. ink: the text properties for the content.
+	-- Returns an element with a box around children. inherited_style: the text properties for the content.
 	local function create_box(element_style, active_conditions, deferred_conditions, inherited_style, box_options)
 		--: is(element_style, ElementStyle)
 		--: is(active_conditions, Number)
