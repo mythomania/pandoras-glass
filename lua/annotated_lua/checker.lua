@@ -20,6 +20,8 @@
 -- check.types: of types.lua, for the types in facts, with string_library: what a String has as fields
 -- check.file(path) -> { type_names(), type_named(name) } of a file that was checked: what it declares, for those that require it
 -- check(path); check.errors() -> all errors so far, in the form of lua/annotated_lua/source_file.lua, sorted
+-- check.undeclared_functions() -> what undeclared_functions.lua finds in all checked files with types that aren't generated, sorted. They aren't in errors(): the conventions of the
+--   repository decide about them
 -- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("annotated_lua.assigned")
 local new_names = require("annotated_lua.names")
@@ -33,6 +35,7 @@ local new_kept = require("annotated_lua.kept")
 local messages = require("annotated_lua.messages")
 local new_annotations = require("annotated_lua.annotations")
 local new_walker = require("annotated_lua.walk")
+local new_undeclared_functions = require("annotated_lua.undeclared_functions")
 local library_facts = require("annotated_lua.library")
 local typed = require("annotated_lua.typed")
 local read_declared = require("annotated_lua.declared_library")
@@ -153,7 +156,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	local state = { level = 0, assigned = new_assigned(), pause = staying and staying.pause }
 	local types = new_types(state)
 	state.use = new_definitions(state, types).use
-	local close = new_closing(types)
+	local close, find_undeclared_functions = new_closing(types), new_undeclared_functions(types)
 	state.iteration = { kind = "prim", name = "Iteration" }
 	state.written = { kind = "prim", name = "literal that is written there" }
 	local annotations = new_annotations(types)
@@ -556,6 +559,9 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 				places = { { file = path, from = put.from, to = put.to, text = messages.label.put } } })
 		end)
 		types.check_counts()
+		local is_generated = false
+		for _, pattern in ipairs(repository.generated_file_patterns or {}) do is_generated = is_generated or own.file.source:find(pattern) ~= nil end
+		if not state.names and has_types[path] and not is_generated then result.undeclared_functions = find_undeclared_functions(type, path, found.functions) end
 		close(type, named_types, path, chunk)
 		readonly.freeze(first_place)
 		report_names(result.file, own.errors, found.annotations)
@@ -634,6 +640,17 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		return results[path] and results[path].facts
 	end, checked = function()
 		return checked
+	end, undeclared_functions = function()
+		local list = {}
+		-- `checked` has a file twice if it had to be walked again.
+		for _, result in pairs(results) do
+			for _, one in ipairs(result.undeclared_functions or {}) do list[#list + 1] = one end
+		end
+		table.sort(list, function(a, b)
+			if a.file ~= b.file then return a.file < b.file end
+			return a.from < b.from
+		end)
+		return list
 	end, errors = function()
 		table.sort(problems, function(a, b)
 			if a.file ~= b.file then

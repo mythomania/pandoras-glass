@@ -58,7 +58,8 @@
 --     frame.is_left: that is done
 --     bound: the declared type that an annotation or the place of the literal gives it
 --     A field that is set after the literal has a `value`, its type where it surely is set (assigned.lua). set_at: the
---     site that sets it. definition: of a function, see definitions.lua. completed: the site where the table is first used
+--     site that sets it. definition: of a function, see definitions.lua. declared_as:
+--     the type that an `is` further down gives the field. completed: the site where the table is first used
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
 --     functions that are defined in it further down, by name. is_unread: surely nothing else has the type of an entry
 --   library: of the tables of Lua's library, as "string", and of what the methods of strings are read of

@@ -581,6 +581,23 @@ function messages.annotation_needed(what, options, form)
 		or options and #options > 1 and "write one of --: " .. table.concat(options, ", ")
 		or "write what it is after the parameters, as in --: " .. form
 end
+-- name: nil for a function without one. parameters: the names of those without a declared type
+function messages.undeclared_function(name, parameters, lacks_results, returns_nothing)
+	local lacking, additions = {}, {}
+	if #parameters > 0 then
+		local names, statements = {}, {}
+		for index, parameter in ipairs(parameters) do
+			names[index], statements[index] = quoted(parameter), "is(" .. parameter .. ", ...)"
+		end
+		lacking[1] = (#names == 1 and "parameter " or "parameters ") .. table.concat(names, ", ")
+		additions[1] = table.concat(statements, "; ")
+	end
+	if lacks_results then
+		lacking[#lacking + 1], additions[#additions + 1] = "results", returns_nothing and "returns()" or "returns(...)"
+	end
+	return "other files get " .. (name and quoted(name) or "this function") .. ", but its " .. table.concat(lacking, " and ") .. (#parameters == 1 and not lacks_results and " has" or " have")
+		.. " no declared type: add --: " .. table.concat(additions, "; ")
+end
 function messages.parameter(name)
 	return name == "..." and "'...'" or "parameter " .. quoted(name)
 end

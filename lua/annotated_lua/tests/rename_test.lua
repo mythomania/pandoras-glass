@@ -19,7 +19,7 @@ local cache = outside.cache()
 -- Returns the changed sources by path, everything that was printed, and whether rename.lua succeeded.
 local function rename(sources, list, rule_paths)
 	local paths, printed, changed = {}, {}, {}
-	for path in pairs(sources) do paths[#paths + 1] = path end
+	for path in pairs(sources) do paths[#paths + 1] = path:find("%.lua$") and path or nil end
 	table.sort(paths)
 	local arguments = { "--write", "--to-read", "--list", "list" }
 	if rule_paths then arguments[#arguments + 1] = "--rules" end
@@ -108,6 +108,13 @@ expect("the field in the way is named", { ["lua/a.lua"] = "--: Span = { is = \"s
 	"lua/a.lua:1 begins start_ms", nil, {}, "isn't renamed: lua/a.lua:2")
 expect("a table without a declared type is reported, not changed", { ["lua/a.lua"] = "--: Span = { begins = Number }\nlocal span = { begins = 1 } --: is(span, Span)\nlocal other = { begins = 1 }\nreturn { span, other.begins }\n" }, "lua/a.lua:1 begins start_ms", nil,
 	{ ["lua/a.lua"] = "--: Span = { start_ms = Number }\nlocal span = { start_ms = 1 } --: is(span, Span)\nlocal other = { begins = 1 }\nreturn { span, other.begins }\n" }, "lua/a.lua:3: look at 'begins'")
+
+local FUNCTION_LIST = "data/conventions/undeclared_functions.txt"
+local GATE = "local Gate = {}\nGate.__index = Gate\nfunction Gate.new() return setmetatable({ n = 1 }, Gate) end\nfunction Gate:close() return self.n end\nlocal function f(close)\n\t--: is(close, Number)\n\t--: returns(Number)\n\treturn close\nend\nreturn { Gate = Gate, f = f }\n"
+expect("a function in the list of those without declared types", { ["lua/a.lua"] = GATE, [FUNCTION_LIST] = "# why\nlua/a.lua: Gate.new Gate.close\nlua/b.lua: Gate.close\n" }, "lua/a.lua:1 Gate Door", nil,
+	{ ["lua/a.lua"] = GATE:gsub("Gate", "Door"):gsub("{ Door =", "{ Gate ="), [FUNCTION_LIST] = "# why\nlua/a.lua: Door.new Door.close\nlua/b.lua: Gate.close\n" })
+expect("a parameter with the name of such a function", { ["lua/a.lua"] = GATE, [FUNCTION_LIST] = "lua/a.lua: Gate.new Gate.close\n" }, "lua/a.lua:5 close count", nil,
+	{ ["lua/a.lua"] = GATE:gsub("f%(close%)", "f(count)"):gsub("is%(close", "is(count"):gsub("return close", "return count") })
 
 expect("rules", { ["lua/a.lua"] = "local function f(told, items)\n\t--: is(told, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, one in ipairs(items) do told(one) end\nend\nreturn f\n" }, "", { "lua" },
 	{ ["lua/a.lua"] = "local function f(callback, items)\n\t--: is(callback, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, item in ipairs(items) do callback(item) end\nend\nreturn f\n" })

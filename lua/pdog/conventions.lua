@@ -109,6 +109,10 @@ return {
 			refuse = function(declaration) return declaration.other end,
 			instead = "name it for what it is, or say that it is the same field: --: extends(ThisType, OtherType)",
 		},
+		{
+			id = "a function that other files get has declared types", each = "function", except = "data/conventions/undeclared_functions.txt",
+			refuse = function() return true end,
+		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.
 	generated_file_patterns = { "^[^\n]*[Mm]ade by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by lua/[%w_/]*from_", "^[^\n]*[Gg]enerated by data/browsers/" },
