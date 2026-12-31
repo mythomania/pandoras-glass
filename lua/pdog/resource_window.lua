@@ -356,7 +356,7 @@ M.LOSES = "Your changes will be lost when you restart."
 -- What was copied last, if the view makes it only when somebody pastes: content is there once it was made.
 --: Lent = { is_made = Boolean, content = Optional(String), make = Function({ Function({}, {}) }, {}) }
 -- is_offered: as presentation's offer_ends. ends: where the part of the name that is usually changed ends, in bytes.
---: Typed = { is_offered = Optional(Boolean), at = Optional(presentations.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
+--: Typed = { is_offered = Optional(Boolean), at = Optional(pressing.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 
 -- How long something said stays, at least and for each word of a longer text, so that it can be read (ms).
 local SAID_MS, SAID_WORD_MS = 5000, 350
@@ -695,7 +695,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		field:select(0, texts.size(stem))
 		if not is_offering then field:request_focus() end
 		local label = param.label or person and (person.asks or person.label) or ""
-		local own_things, now_open, at = view and view.things, opened, nil --: is(at, Optional(presentations.Box))
+		local own_things, now_open, at = view and view.things, opened, nil --: is(at, Optional(pressing.Box))
 		if own_things and now_open and person and person.begins_with and first_one ~= mine.address then
 			at = now_open.box(function(path)
 				local there = own_things.at({ path })
@@ -714,7 +714,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	--: is(ask_text, invoking.ArgumentRequestHandler)
 	-- at: where in the window; nil: with the other controls.
 	local function ask_text_at(label, text, at, got, typing, is_secret)
-		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {}))); is(is_secret, Optional(Boolean))
+		--: is(label, String); is(text, String); is(at, Optional(pressing.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {}))); is(is_secret, Optional(Boolean))
 		--: returns()
 		beside_kept:discard_state("typed")
 		local field = beside_kept:get_text_field("typed", { text = text, now_ms = program.now_ms, is_password = is_secret or nil, on_text_changed = typing and function(read)
@@ -1748,7 +1748,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(name, String)
 		--: returns()
 		if not program.bindings.first_key_by_command_id["begin rename"] then return end
-		local tries, last = 0, nil --: is(last, Optional(presentations.Box))
+		local tries, last = 0, nil --: is(last, Optional(pressing.Box))
 		local function look()
 			local window, own_things = opened, view and view.things
 			local all = own_things and own_things.list_selected_resources() or {}

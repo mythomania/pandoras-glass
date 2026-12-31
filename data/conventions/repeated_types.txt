@@ -260,7 +260,7 @@ lua/pdog/clipboard_actions.lua: Opened Options Copying Cut
 lua/pdog/remote_image_edits.lua: Area Wanted Made ToAdd Before
 lua/pdog/image_formats.lua: Format Step
 lua/pdog/inline_playback.lua: Wanted Playing Current
-lua/pdog/presentation.lua: Box Size Tab Tool Point Spot Around WindowOptions Window Offer PaletteOptions
+lua/pdog/presentation.lua: Size Tab Tool Point Spot Around WindowOptions Window Offer PaletteOptions
 lua/pdog/program.lua: Indexes Notebooks Options Program
 lua/pdog/resource_client.lua: Found Got
 lua/pdog/reading_boards.lua: Options
@@ -920,7 +920,6 @@ lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
 lua/ui/atspi.lua: Values MethodReply Property
-lua/ui/adjacent_controls.lua: Box
 lua/ui/input_bindings.lua: Binding Command
 lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
@@ -932,9 +931,7 @@ lua/ui/highlight.lua: Highlight
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/grid_areas.lua: Track
 lua/ui/style_sheets.lua: Color LinearGradient RadialGradient Shadow StyleRule ConicGradient
-lua/ui/marking_menu.lua: Box
 lua/ui/markup.lua: Attribute Element
-lua/ui/meaning.lua: Box
 lua/ui/menu.lua: MenuItem
 lua/ui/palette.lua: SearchFunction PaletteOptions
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
@@ -943,7 +940,6 @@ lua/ui/tab_strip.lua: Tab
 lua/ui/text_commands.lua: Command
 lua/ui/page_description.lua: TextElement MenuItem GroupElement Page
 lua/ui/toolbar.lua: Waveform
-lua/ui/window.lua: Box
 lua/unicode/bidi.lua: Para Run Open
 lua/unicode/encoding_guess.lua: Known
 lua/unicode/encoding_lists.lua: Language

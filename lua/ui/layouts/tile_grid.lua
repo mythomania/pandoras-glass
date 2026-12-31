@@ -1,5 +1,5 @@
--- As many equal columns of at least a given width as fit, row by row. All items in a row are as high as the highest.
--- For tables, ui.layout_functions's grid does the same with only the visible rows.
+-- A layout with as many columns of the same width as fit, row by row. All children in a row are as high as the highest one. For tables,
+-- ui.layout_functions.create_scrolling_grid_layout() does the same with only the visible rows.
 local layout_interface = require("ui.layouts.layout_interface")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
@@ -13,9 +13,9 @@ return function(o)
 		compute_intrinsic_widths = function(kids, limits)
 			--: is(kids, layout_interface.LayoutChildren)
 			--: is(limits, layout_interface.ContainerWidthLimits)
-			-- The number of columns depends on the maximum available width, or else on the minimum; without either, it's one.
-			-- In pages, the 100% in the columns' widths can only be resolved in the first case, and only for the preferred width;
-			-- otherwise a column is as wide as its content. This matches Chromium; browsers differ here.
+			-- The number of columns depends on the maximum available width, or otherwise on the minimum. Without either, there is one
+			-- column. In pages, the 100% in the widths of the columns can only be resolved in the first case, and only for the preferred
+			-- width. Otherwise, a column is as wide as its content. This is the behavior of Chromium. Other browsers differ.
 			local n, one, all, wide = 1, limits.max_width and least or 0, 0, {}
 			--: is(wide, Map(Number, Number))
 			if limits.max_width then n = max(1, floor((limits.max_width + gap) / (least + gap) + 1e-6))

@@ -1,16 +1,11 @@
--- The accessible content of a UI: a tree for screen readers that is created from the description of the UI on request. Nothing is
--- computed if nobody asks. It's independent of protocols; ui.atspi implements one.
+-- The accessible objects of a UI: a tree for screen readers. It's created from the elements on request, so it costs nothing if no screen
+-- reader is used. It doesn't depend on a protocol. ui.atspi implements one.
 --
---   meaning.new(ui) -> meaning. An id is a string: "" for the whole UI, otherwise the path of an element. Selectable items in a
---   view with an `is` have the path of the item, whether it's currently created or not. The id of a column is that of its table, # and
---   its number. The table is its parent, but doesn't count it as a child.
---   A cell of a table that draws its cells itself has the path of the table, ##, its column, # and the key of its row.
---   Content that a control draws itself without elements (controls.Is.inner) has the path of the control, #~ and its key.
---   meaning:about(id) -> About, or nil if the element doesn't exist any more
---   meaning:child(id, i) -> id, or nil if it isn't loaded yet; meaning:parent(id) -> id, index
---   meaning:focus() -> the id of the focused element; in a view, that of the active item
---   meaning:at(x, y) -> the id of the innermost element there
---   meaning:press(id), meaning:show(id), meaning:take_focus(id) -> whether that was possible
+-- The id of the whole UI is "". The id of any other object is the path of its element. Other ids:
+-- an item of a view with a `control`: the path that its element has or would have.
+-- a table column: the path of the table, "#" and the number of the column. The table is its parent, but doesn't count it as a child.
+-- a cell of a table that draws its cells itself: the path of the table, "##", the column, "#" and the key of the row.
+-- an inner control without an element (ControlProperties.list_inner_controls): the path of the control, "#~" and its key.
 local change_tracking = require("object_store.change_tracking")
 local controls = require("ui.control")
 local elements = require("ui.elements")
@@ -20,12 +15,12 @@ local M = {}
 
 local huge = math.huge
 
--- In logical pixels of the UI.
---: Box = { x = Number, y = Number, width = Number, height = Number }
--- box: nil if it isn't visible. count: the number of children; many: the children are items of a view, most of which aren't created.
+--: local Box = controls.Box
+-- box: in logical pixels of the UI, nil if the object isn't visible. are_children_virtual: the children are items of a view, most of which
+-- have no elements.
 --: AccessibleObject = { control = controls.ControlProperties, is_focused = Boolean, box = Optional(Box), child_count = Number, are_children_virtual = Boolean }
 
--- Roles whose name covers all of their content (ARIA's "children presentational", and menu items).
+-- Roles whose name includes all of their content ("children presentational" in ARIA, and menu items).
 local ROLES_WITHOUT_ACCESSIBLE_CHILDREN = { button = true, checkbox = true, radio = true, option = true, menuitem = true, menuitemcheckbox = true,
 	menuitemradio = true, scrollbar = true, slider = true, meter = true, separator = true, switch = true, tab = true, img = true }
 --: is(ROLES_WITHOUT_ACCESSIBLE_CHILDREN, Map(String, Boolean))
@@ -45,7 +40,7 @@ local function is_text_node(node)
 	return node.element.discriminator == "text"
 end
 
--- Whether node is an item of a view that has an `is`.
+-- Returns whether a node is an item of a view with a `control`.
 local function is_view_item(node)
 	--: is(node, element_trees.Node)
 	--: returns(Boolean)
@@ -53,7 +48,7 @@ local function is_view_item(node)
 	return above ~= nil and above.view_state ~= nil and above.element.control ~= nil
 end
 
--- The closest descendants of node that have an `is`, in the order of the description.
+-- Collects the closest descendants with a `control`, in the order of the description.
 local function collect_accessible_nodes(node, should_skip_texts, accessible_nodes)
 	--: is(node, element_trees.Node)
 	--: is(should_skip_texts, Boolean)
@@ -81,7 +76,7 @@ local function get_accessible_view(node)
 	return nil
 end
 
--- The `is` in a description, without creating the element.
+-- Returns the `control` in a description without creating the element.
 local function find_control(element)
 	--: is(element, elements.Element)
 	--: returns(Optional(controls.ControlProperties))
@@ -96,7 +91,7 @@ local function find_control(element)
 	return nil
 end
 
--- For an item that isn't created: the view and the item's key.
+-- Returns the view and the key of an item without an element.
 local function find_uncreated_item(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
@@ -111,7 +106,7 @@ local function find_uncreated_item(self, id)
 	return node, view, key
 end
 
--- The node for an id: the part of an item, or the element itself.
+-- Returns the node for an id: the part of an item, or the element itself.
 local function find_node(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
@@ -130,7 +125,7 @@ local function compute_visible_box(node)
 	return { x = x, y = y, width = w, height = h }
 end
 
--- Splits the id of a column into its table and its number.
+-- Returns the table and the number for the id of a column.
 local function find_column(self, id)
 	--: is(self, AccessibilityTree)
 	--: is(id, String)
@@ -141,7 +136,7 @@ local function find_column(self, id)
 	return columns and columns[tonumber(number) or 0], above
 end
 
--- For a cell that a table draws itself: the table, its cells, the number of columns, the column and the key of the row.
+-- A cell of a table that draws its cells itself.
 --: DrawnCellReference = { table_path = String, table_node = element_trees.Node, table_cells = controls.TableCells, column_count = Number, column_index = Number, row_key = String }
 local function find_drawn_cell(self, id)
 	--: is(self, AccessibilityTree)
@@ -160,7 +155,7 @@ local function format_cell_id(table_path, column_index, row_key)
 	return ("%s##%d#%s"):format(table_path, column_index, row_key)
 end
 
--- What is drawn in a control without elements: the control, what it is, and which one it is.
+-- A control without an element, and the one that contains it.
 --: InnerControlReference = { control_path = String, node = element_trees.Node, inner_control = controls.InnerControl, index_in_parent = Number }
 local function find_inner_control(self, id)
 	--: is(self, AccessibilityTree)
@@ -183,6 +178,7 @@ local function list_inner_controls(node)
 	return inner and inner() or nil
 end
 
+-- Returns nil if the object doesn't exist anymore.
 function AccessibilityTree:describe_object(id)
 	--: is(id, String)
 	--: returns(Optional(AccessibleObject))
@@ -239,6 +235,7 @@ function AccessibilityTree:describe_object(id)
 		child_count = view and change_tracking.run_untracked(function() return view.item_source.count_items() end) or #(list_inner_controls(said) or list_accessible_nodes(said)) }
 end
 
+-- Returns nil if the child isn't loaded yet.
 function AccessibilityTree:get_child_id(id, index)
 	--: is(id, String)
 	--: is(index, Number)
@@ -265,6 +262,7 @@ function AccessibilityTree:get_child_id(id, index)
 	return child and child.path
 end
 
+-- Returns the parent, and the index of the object among its children.
 function AccessibilityTree:get_parent_id(id)
 	--: is(id, String)
 	--: returns(Optional(String), Number)
@@ -293,13 +291,14 @@ function AccessibilityTree:get_parent_id(id)
 		if child == node then index = i end
 	end
 	if not above.parent then return "", index end
-	-- The element that has the `is` of an item uses the item's id.
+	-- The element with the `control` of an item has the id of the item.
 	local item = above
 	while item and not is_view_item(item) do item = item.parent end
 	if item and element_trees.find_outermost_control_element(item) == above then return item.path, index end
 	return above.path, index
 end
 
+-- Returns the object with the focus. In a view, this is the active item.
 function AccessibilityTree:get_focused_id()
 	local path = self.ui.tree_state.focused_path
 	local node = path and self.ui.tree_state.nodes_by_path[path]
@@ -322,6 +321,7 @@ local function does_node_contain_point(node, x, y)
 	return x >= left and y >= top and x < left + w and y < top + h
 end
 
+-- Returns the innermost object at a point.
 function AccessibilityTree:find_id_at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -365,7 +365,8 @@ function AccessibilityTree:find_id_at(x, y)
 		local key, column = cells.find_cell_at(x - left, y - top)
 		if key and column then return format_cell_id(id, column, key) end
 	end
-	-- The element that has the `is` of an item uses the item's id, and so do texts in the item, except in rows, whose cells have their own ids.
+	-- The element with the `control` of an item has the id of the item. So do texts inside, except in rows, whose cells have ids of their
+	-- own.
 	local innermost = self.ui.tree_state.nodes_by_path[id]
 	local node, speaks = innermost, innermost ~= nil and innermost.element.control ~= nil
 	while node do
@@ -380,6 +381,7 @@ function AccessibilityTree:find_id_at(x, y)
 	return id
 end
 
+-- Returns whether the object could be pressed.
 function AccessibilityTree:press_object(id)
 	--: is(id, String)
 	--: returns(Boolean)
@@ -399,6 +401,7 @@ function AccessibilityTree:scroll_into_view(id)
 	return self.ui:scroll_into_view(id)
 end
 
+-- Returns whether the object could get the focus.
 function AccessibilityTree:set_focus(id)
 	--: is(id, String)
 	--: returns(Boolean)

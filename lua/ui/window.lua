@@ -71,7 +71,7 @@ local M = {}
 --:   draw_over = Function({ display_lists.DisplayList, List(regions.PixelBounds) }, { display_lists.DisplayList, List(regions.PixelBounds) }),
 --:   is_redraw_needed = Function({}, { Boolean }),
 --: }
---: Box = { x = Number, y = Number, width = Number, height = Number }
+--: local Box = controls.Box
 --: DataSourceCallback = Function({ data_exchange.DataSource }, { data_exchange.DataSource })
 --: PendingUseCallbacks = { callbacks = List(Function({ windows.Window }, {})) }
 -- What an extension can use of its window. Positions are in logical pixels, and element paths are listed from the inside out.

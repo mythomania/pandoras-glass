@@ -1,15 +1,16 @@
--- A layout given as a grid of rule names, line by line. A name that appears in several adjacent cells
--- covers all of them. Children are vertically centered in their rows. Children of one name are in the same place, as are
--- those that `over` puts where another is; a later child lies over an earlier one.
+-- A grid layout that names the areas of the grid row by row. A name that appears in several adjacent cells covers all of them. Children are
+-- vertically centered in their rows. Children with the same name are in the same area, and so are overlays with the area that they cover.
+-- Later children are above earlier ones.
 --
--- The sizes of columns and rows are calculated like the tracks of a CSS grid: CSS Grid Layout, 12.4 to 12.7
--- (https://www.w3.org/TR/css-grid-2/#algo-track-sizing).
+-- The sizes of columns and rows are computed like the tracks of a CSS grid (CSS Grid Layout, 12.4 to 12.7,
+-- https://www.w3.org/TR/css-grid-2/#algo-track-sizing).
 local layout_interface = require("ui.layouts.layout_interface")
 
 local huge, max, min = math.huge, math.max, math.min
 
--- to_end: if there is more height than needed, it goes above the first line instead of being distributed among all lines.
--- over: names that aren't in `lines`, each with the name in `lines` whose place it has too.
+-- area_names_by_row: the names of style rules. "." is an empty cell. should_align_to_end: if there is more height than needed, put it above
+-- the first row instead of distributing it among all rows.
+-- area_by_overlay_name: names that aren't in area_names_by_row, with the area that they share.
 --: GridAreasStyle = {
 --:   discriminator = "places",
 --:   should_align_to_end = Optional(Boolean),
@@ -20,13 +21,13 @@ local huge, max, min = math.huge, math.max, math.min
 --: }
 -- The columns and rows that a name covers.
 --: GridArea = { first_column = Number, last_column = Number, first_row = Number, last_row = Number }
--- The space that is needed in the tracks from first to last: at least a, preferably b.
+-- The space that is needed in a range of tracks.
 --: SpaceRequirement = { first_track = Number, last_track = Number, min_size = Number, preferred_size = Number }
--- fixed: its size, or nil. share: its fraction of the remaining space, 0 if it's sized by its content.
+-- fixed_size: nil for tracks without one. flex_factor: the share of the remaining space, 0 for a track that depends on its content.
 --: Track = { fixed_size = Optional(Number), flex_factor = Number }
 
--- How much to add to the tracks from first to last so that they have `need` in total. from: their current sizes; to: the size up to which
--- each grows before the others grow beyond theirs.
+-- Returns how much to add to each track in a range so that their sum is the required size. growth_limits: the size up to which each track
+-- grows before the others grow beyond theirs.
 local function distribute_extra_space(required_size, gap, first_track, last_track, current_sizes, growth_limits, tracks)
 	--: is(required_size, Number)
 	--: is(gap, Number)
@@ -44,7 +45,7 @@ local function distribute_extra_space(required_size, gap, first_track, last_trac
 		if track and not track.fixed_size then growable_track_count = growable_track_count + 1 end
 	end
 	if remaining_size <= 0 or growable_track_count == 0 then return added_sizes end
-	-- Distributes the space equally up to each track's limit, and then equally beyond the limits.
+	-- Distribute the space equally up to the limit of each track, and then equally beyond the limits.
 	local growing = true
 	while growing and remaining_size > 1e-9 do
 		local growing_track_count, size_per_track = 0, huge
@@ -70,7 +71,7 @@ local function distribute_extra_space(required_size, gap, first_track, last_trac
 	return added_sizes
 end
 
--- The minimum size of each track, and the size up to which it grows.
+-- Returns the minimum size of each track, and the size up to which it grows.
 local function compute_track_sizes(tracks, gap, requirements)
 	--: is(tracks, List(Track))
 	--: is(gap, Number)
@@ -98,7 +99,8 @@ local function compute_track_sizes(tracks, gap, requirements)
 			growth_limits[i] = max(growth_limits[i] == huge and 0 or growth_limits[i] or 0, need.preferred_size, base_sizes[i] or 0)
 		end
 	end
-	-- Children that span several tracks, starting with those that span two. All with the same span start from the same sizes, and the largest result is used.
+	-- Children that span several tracks, starting with those that span two. All with the same span start with the same sizes, and the
+	-- largest result is used.
 	local function grow(sizes, more)
 		--: is(sizes, Map(Number, Number))
 		--: is(more, Map(Number, Number))
@@ -123,7 +125,7 @@ local function compute_track_sizes(tracks, gap, requirements)
 		each(function(need) plan(distribute_extra_space(need.min_size, gap, need.first_track, need.last_track, base_sizes, growth_limits, tracks)) end)
 		grow(base_sizes, more)
 		for i in ipairs(tracks) do growth_limits[i] = max(growth_limits[i] or 0, base_sizes[i] or 0) end
-		-- The same for the growth limits. Tracks without a limit so far can take all of the space.
+		-- The same for the growth limits. Tracks that don't have one yet can take all of the space.
 		local free = {}
 		--: is(free, List(Boolean))
 		for i in ipairs(tracks) do free[i] = growth_limits[i] == huge end
@@ -147,7 +149,7 @@ local function compute_track_sizes(tracks, gap, requirements)
 			end
 		end
 	end
-	-- If a child covers any track with a share, only those tracks grow for it.
+	-- If a child covers any flexible track, only the flexible ones grow for it.
 	local more = {}
 	--: is(more, Map(Number, Number))
 	for _, need in ipairs(requirements) do
@@ -205,8 +207,8 @@ return function(o)
 			local a, b = kids.get_intrinsic_widths(i)
 			local says, bare = kids.get_min_and_empty_width(i)
 			a = says or a
-			-- As in CSS, the content of a child that covers a share and another column doesn't affect their minimum widths. Only its explicit
-			-- minimum does, or else its padding.
+			-- As in CSS, the content of a child that covers a flexible column and another one doesn't affect their minimum widths. Only its
+			-- explicit minimum width does, or otherwise its padding.
 			if s.last_column > s.first_column then
 				for c = s.first_column, s.last_column do
 					local column = columns[c]
@@ -218,7 +220,7 @@ return function(o)
 		return list
 	end
 
-	-- The widths of the columns. room: the width without gaps.
+	-- Returns the widths of the columns. room: the available width without gaps.
 	local function widths(least, most, room)
 		--: is(least, Map(Number, Number))
 		--: is(most, Map(Number, Number))
@@ -238,7 +240,7 @@ return function(o)
 				if (most[c] or 0) - (least[c] or 0) > 1e-9 then least[c], left = (least[c] or 0) + part, left - part end
 			end
 		end
-		-- Columns whose longest word is wider than their share get that width, and the other shares divide the rest.
+		-- A column whose longest word is wider than its share gets the width of that word, and the other flexible columns share the rest.
 		local all, free, out, settled = shares, max(0, left), {}, shares == 0
 		--: is(out, Map(Number, Boolean))
 		for c, column in ipairs(columns) do
@@ -265,7 +267,8 @@ return function(o)
 			local all = needs(kids)
 			local least, most = compute_track_sizes(columns, gap, all)
 			local a, b, one = max(0, count - 1) * gap, max(0, count - 1) * gap, 0
-			-- With unlimited space, shares are proportional, so the one that needs the most determines their size.
+			-- If the space is unlimited, the column that needs the most in relation to its flex factor determines the size of all flexible
+			-- columns.
 			for c, column in ipairs(columns) do
 				if column.flex_factor > 0 then one = max(one, (least[c] or 0) / max(1, column.flex_factor)) end
 			end

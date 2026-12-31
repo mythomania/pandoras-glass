@@ -12,6 +12,7 @@
 -- needs another width keeps its own, unless it's the last one. A new control appears only if it comes after all existing ones. None of this
 -- applies while has_open_popup() returns true, because the user is working in that popup and has to see the effects.
 local elements = require("ui.elements")
+local controls = require("ui.control")
 local backdrop_renderer = require("backdrop.backdrop_renderer")
 local attached_popup = require("ui.attached_popup")
 local popups = require("window.popup")
@@ -27,7 +28,7 @@ local SHOW_DELAY_MS, HIDE_DELAY_MS, DRAG_THRESHOLD_PX = 180, 500, 4
 -- Longer than the pointer needs to cross the gap between two controls.
 local ROW_RELEASE_DELAY_MS = 400
 
---: Box = { x = Number, y = Number, width = Number, height = Number }
+--: local Box = controls.Box
 -- placement: "top", "right", "bottom", "left", or a corner such as "top_right". anchor_box: the box in the window that the placement refers
 -- to, in logical pixels. nil: the whole window. is_always_visible: visible wherever the pointer is.
 --: AdjacentControl = {
@@ -179,18 +180,18 @@ local function list_controls_to_place(self)
 			if frozen.last_controls[control.key] then last = i end
 		end
 	end
-	local controls = {} --: is(controls, List(AdjacentControl))
+	local controls_to_place = {} --: is(controls_to_place, List(AdjacentControl))
 	for _, key in ipairs(frozen.control_keys) do
 		local control = now[key] or frozen.last_controls[key]
-		if control then frozen.last_controls[key], controls[#controls + 1] = control, control end
+		if control then frozen.last_controls[key], controls_to_place[#controls_to_place + 1] = control, control end
 	end
 	for i, control in ipairs(self.controls) do
-		if get_row_key(control) ~= frozen.row_key then controls[#controls + 1] = control
+		if get_row_key(control) ~= frozen.row_key then controls_to_place[#controls_to_place + 1] = control
 		elseif i > last and not frozen.last_controls[control.key] then
-			frozen.control_keys[#frozen.control_keys + 1], frozen.last_controls[control.key], controls[#controls + 1] = control.key, control, control
+			frozen.control_keys[#frozen.control_keys + 1], frozen.last_controls[control.key], controls_to_place[#controls_to_place + 1] = control.key, control, control
 		end
 	end
-	return controls
+	return controls_to_place
 end
 
 local function should_be_visible(self)

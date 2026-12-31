@@ -1,10 +1,6 @@
--- The signs that stand for an action or a choice where a sign is unmistakable, such as close, undo and play. One set for every row of controls, menu and page, so that the same thing
--- looks the same everywhere. An action names its sign in pdog.default_configuration (`sign`); what has none is shown by its label.
---
---   signs.SIGNS[name] -> Sign: strokes: lines, each a list of x, y, x, y, … in a square of SIDE logical pixels, all drawn WIDE wide with round ends; solids: closed convex shapes that are filled
---   signs.SIDE, signs.WIDE, signs.MOST_JOINED
---   signs.shown(name, color, outline) -> an element of SIDE by SIDE that draws it in that color, with an outline in that color behind it unless that is 0; nil: there is no such sign
---   signs.path(name) -> the strokes and the solids as the `d` of an SVG path each, "" for none, in a viewBox of 0 0 SIDE SIDE; nil: there is no such sign
+-- Icons for actions and choices that are easy to recognize as icons, such as close, undo and play. Toolbars, menus and pages use the same
+-- set, so that the same thing looks the same everywhere. pdog.default_configuration defines the icon of an action (`sign`). An action
+-- without one is displayed by its label.
 local elements = require("ui.elements")
 
 local M = {}
@@ -13,9 +9,11 @@ local ceil, cos, floor, max, min, pi, sin = math.ceil, math.cos, math.floor, mat
 
 local ICON_SIZE_PX, STROKE_WIDTH_PX = 16, 1.5
 M.ICON_SIZE_PX, M.STROKE_WIDTH_PX = ICON_SIZE_PX, STROKE_WIDTH_PX
--- So many choices at most stand side by side as signs in one control; more are a menu.
+-- The maximum number of choices displayed beside each other as icons in one control. More choices are displayed as a menu.
 M.MAX_SEGMENT_COUNT = 5
 
+-- Coordinates are in a square with a side of ICON_SIZE_PX logical pixels. Each line or polygon is a list of x, y, x, y, …
+-- stroke_lines: drawn with round ends. filled_polygons: closed convex shapes.
 --: Icon = { stroke_lines = List(List(Number)), filled_polygons = List(List(Number)) }
 
 local function round_to_hundredths(v)
@@ -24,7 +22,7 @@ local function round_to_hundredths(v)
 	return floor(v * 100 + 0.5) / 100
 end
 
--- The points of an arc around x, y from one angle to the other, in degrees clockwise from the top.
+-- Returns the points of an arc around x, y. The angles are in degrees, clockwise from the top.
 local function create_arc(x, y, r, from, to)
 	--: is(x, Number); is(y, Number); is(r, Number); is(from, Number); is(to, Number)
 	--: returns(List(Number))
@@ -41,7 +39,7 @@ local function create_circle(x, y, r)
 	--: returns(List(Number))
 	return create_arc(x, y, r, 0, 360)
 end
--- One line through all of these lines.
+-- Joins several lines to one.
 local function join_lines(parts)
 	--: is(parts, List(List(Number)))
 	--: returns(List(Number))
@@ -56,7 +54,7 @@ local function create_rectangle(x, y, w, h)
 	--: returns(List(Number))
 	return { x, y, x + w, y, x + w, y + h, x, y + h, x, y }
 end
--- The same lines, with left and right exchanged.
+-- Exchanges left and right.
 local function mirror_horizontally(lines)
 	--: is(lines, List(List(Number)))
 	--: returns(List(List(Number)))
@@ -81,7 +79,7 @@ local BACK = { { 13, 8, 3, 8 }, { 7.25, 3.75, 3, 8, 7.25, 12.25 } } --: is(BACK,
 local TRAY = { 2.5, 11, 2.5, 13.5, 13.5, 13.5, 13.5, 11 } --: is(TRAY, List(Number))
 
 M.ICONS = {
-	-- What goes on.
+	-- Playback.
 	play = create_icon({}, { { 4.5, 2.75, 13, 8, 4.5, 13.25 } }),
 	pause = create_icon({}, { { 3.75, 3, 6.5, 3, 6.5, 13, 3.75, 13 }, { 9.5, 3, 12.25, 3, 12.25, 13, 9.5, 13 } }),
 	stop = create_icon({}, { { 3.75, 3.75, 12.25, 3.75, 12.25, 12.25, 3.75, 12.25 } }),
@@ -93,7 +91,7 @@ M.ICONS = {
 	levels = create_icon({ { 4, 12.5, 4, 8.5 }, { 8, 12.5, 8, 3.5 }, { 12, 12.5, 12, 6.5 } }),
 	speed = create_icon({ create_arc(8, 9.5, 5.75, -100, 100), { 8, 9.5, 10.75, 5.75 } }),
 	subtitles = create_icon({ create_rectangle(2, 3.5, 12, 9), { 4.5, 9.75, 7, 9.75 }, { 9, 9.75, 11.5, 9.75 } }),
-	-- Windows and places.
+	-- Windows and navigation.
 	close = create_icon({ { 4, 4, 12, 12 }, { 12, 4, 4, 12 } }),
 	back = create_icon(BACK),
 	forward = create_icon(mirror_horizontally(BACK)),
@@ -104,7 +102,7 @@ M.ICONS = {
 	menu = create_icon({ { 2.5, 4, 13.5, 4 }, { 2.5, 8, 13.5, 8 }, { 2.5, 12, 13.5, 12 } }),
 	more_choices = create_icon({ { 4.5, 6.25, 8, 9.75, 11.5, 6.25 } }),
 	info = create_icon({ create_circle(8, 8, 6.25), { 8, 7.5, 8, 11.25 }, { 8, 4.75, 8, 5 } }),
-	-- Files and changes.
+	-- Files and editing.
 	new_folder = create_icon({ { 1.5, 3.5, 6, 3.5, 7.75, 5.5, 14.5, 5.5, 14.5, 13, 1.5, 13, 1.5, 3.5 }, { 5.75, 9.25, 10.25, 9.25 }, { 8, 7, 8, 11.5 } }),
 	undo = create_icon(UNDO),
 	redo = create_icon(mirror_horizontally(UNDO)),
@@ -116,18 +114,18 @@ M.ICONS = {
 	save = create_icon({ { 2.5, 2.5, 11, 2.5, 13.5, 5, 13.5, 13.5, 2.5, 13.5, 2.5, 2.5 }, { 5, 2.5, 5, 6, 10, 6, 10, 2.5 }, { 4.75, 13.5, 4.75, 9.5, 11.25, 9.5, 11.25, 13.5 } }),
 	download = create_icon({ { 8, 2, 8, 10 }, { 4.5, 6.5, 8, 10, 11.5, 6.5 }, TRAY }),
 	upload = create_icon({ { 8, 10, 8, 2 }, { 4.5, 5.5, 8, 2, 11.5, 5.5 }, TRAY }),
-	-- Settings of what is shown.
+	-- View settings.
 	sort = create_icon({ { 5, 13, 5, 3, 2.5, 5.5 }, { 5, 3, 7.5, 5.5 }, { 11, 3, 11, 13, 8.5, 10.5 }, { 11, 13, 13.5, 10.5 } }),
 	filter = create_icon({ { 2.5, 3.5, 13.5, 3.5, 9.5, 8.5, 9.5, 13, 6.5, 11.5, 6.5, 8.5, 2.5, 3.5 } }),
 	stroke_size = create_icon({ { 2.5, 3.5, 13.5, 3.5 }, { 2.5, 7.5, 13.5, 7.5 }, { 2.5, 8, 13.5, 8 }, { 2.5, 11.5, 13.5, 11.5 }, { 2.5, 12.5, 13.5, 12.5 }, { 2.5, 13, 13.5, 13 } }),
 	tick = create_icon({ { 3, 8.5, 6.5, 12, 13, 4 } }),
 	clear = create_icon({ { 4.5, 4.5, 11.5, 11.5 }, { 11.5, 4.5, 4.5, 11.5 } }),
 	none = create_icon({}),
-	-- The layouts of a list.
+	-- Layouts of lists.
 	layout_list = create_icon({ { 2.5, 4, 3.5, 4 }, { 6.5, 4, 13.5, 4 }, { 2.5, 8, 3.5, 8 }, { 6.5, 8, 13.5, 8 }, { 2.5, 12, 3.5, 12 }, { 6.5, 12, 13.5, 12 } }),
 	layout_tiles = create_icon({ create_rectangle(2.5, 2.5, 4.25, 4.25), create_rectangle(9.25, 2.5, 4.25, 4.25), create_rectangle(2.5, 9.25, 4.25, 4.25), create_rectangle(9.25, 9.25, 4.25, 4.25) }),
 	layout_squares = create_icon({ create_rectangle(2.5, 2.5, 11, 11), { 8.5, 2.5, 8.5, 13.5 }, { 8.5, 7.5, 13.5, 7.5 }, { 11, 7.5, 11, 13.5 } }),
-	-- The tools for drawing on an image.
+	-- Tools for drawing on an image.
 	crop = create_icon({ { 5, 1.5, 5, 11, 14.5, 11 }, { 1.5, 5, 11, 5, 11, 14.5 } }),
 	draw_select = create_icon({ { 4.5, 2.5, 4.5, 12.5, 7.2, 9.8, 11.8, 9.8, 4.5, 2.5 } }),
 	draw_pen = create_icon({ { 2.5, 13.5, 3.3, 10.2, 10.8, 2.7, 13.3, 5.2, 5.8, 12.7, 2.5, 13.5 } }),
@@ -139,9 +137,9 @@ M.ICONS = {
 } --: is(M.ICONS, Map(String, Icon))
 M.ICONS.sound_track = M.ICONS.sound
 
--- How far apart the lines are that fill a solid in a window, and how wide: they overlap, and their round ends reach the shape's edge.
+-- The distance and the width of the lines that fill a polygon in a window. They overlap, and their round ends reach the edge of the shape.
 local FILL_LINE_DISTANCE_PX, FILL_LINE_WIDTH_PX = 0.5, 1
--- The lines that fill a convex shape, from side to side.
+-- Returns the horizontal lines that fill a convex shape.
 local function create_fill_lines(shape)
 	--: is(shape, List(Number))
 	--: returns(List(List(Number)))
@@ -190,6 +188,8 @@ local function get_draw_function(name)
 	return draw
 end
 
+-- Returns an element that draws the icon in this color, or nil if there is no icon with this name. outline: the color of the outline behind
+-- it, or 0.
 function M.create_icon_element(name, color, outline)
 	--: is(name, String); is(color, Number); is(outline, Number)
 	--: returns(Optional(elements.Element))
@@ -209,6 +209,8 @@ local function format_svg_path(lines, closes)
 	return table.concat(parts)
 end
 
+-- Returns the `d` attributes of two SVG paths, for the lines and for the polygons, or nil if there is no icon with this name. They are for
+-- a viewBox from 0 0 to ICON_SIZE_PX, and "" if there is nothing to draw.
 function M.get_svg_paths(name)
 	--: is(name, String)
 	--: returns(Optional(String), Optional(String))

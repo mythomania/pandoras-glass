@@ -1,17 +1,11 @@
--- Searching within the displayed content, with Ctrl+F: the search bar, as things of a page (ui.page_description), and its keyboard behavior. The content implements the search itself (Searched), so all of it is
--- searched, whether visible or not. This is different from filtering, which hides items, and from searching a store.
+-- Search in the displayed content with Ctrl+F: the search bar as page elements (ui.page_description), and its keys. The content itself
+-- implements the search (SearchableContent), so that all of it is searched and not only the visible part. This is neither filtering, which
+-- hides items, nor searching for files. ui.window_renderer has one search for all documents of a window.
 --
---   search.new(kept) -> Search. ui.window_renderer has one per window, for the documents in it
---   search:open(name, searched, mode): shows the bar next to the thing with this name. If it's already open, selects the text in it. mode: "find"; "replace" and "line" only with searched.editing
---   search:close(): returns the focus to where it was
---   search.searched: what is being searched, or nil. search:bar(sheet) -> the bar, or nil. It uses the rules "search_bar" (around a row), "search_field", "search_button", "search_check" and "search_note" of the sheet, if it has them
---   Keys, as in most browsers and editors: Enter, F3 and Ctrl+G go to the next match, Shift+F3 and Ctrl+Shift+G to the previous one, and Escape closes the bar
+-- As in most browsers and editors, Enter, F3 and Ctrl+G go to the next match, Shift+F3 and Ctrl+Shift+G to the previous one, and Escape
+-- closes the bar.
 --
---   Searched: find(text): marks all matches, and goes to the first one after the position where the search started; "": removes the marks. go(by): moves by this many matches, wrapping around
---     state() -> State: count; at: the index of the current match, nil if none is current; is_done: whether the search is complete; said: the text of the current match, for screen readers
---   Callers of state() inside changes.reading are notified when it changes. After the content changes, it describes the new content, without moving to another match
---
--- Web pages don't use this: a document's complete text is in its frame, so the browser's search finds it.
+-- Pages don't use this module. The whole text of a document is in its frame, so the search of the browser finds it.
 local change_tracking = require("object_store.change_tracking")
 local text_fields = require("ui.text_field")
 local persistent_state = require("ui.persistent_state")
@@ -20,15 +14,22 @@ local page_description = require("ui.page_description")
 
 local M = {}
 
--- wrong: why the text can't be searched for, such as a mistake in a regular expression
+-- current_match_index: nil if no match is the current one. is_complete: the whole content has been searched. current_match_text: for screen
+-- readers. error_message: why this text can't be searched for, such as an error in a regular expression.
 --: SearchState = {
 --:   match_count = Number, current_match_index = Optional(Number), is_complete = Boolean, current_match_text = String, error_message = Optional(String),
 --: }
--- options: whether each check is on, by "case", "word" and "pattern"
--- What only a text has that can be edited. begins(): the search starts at the caret. leaves() -> a function that goes back to where the caret is now. selected(): what is selected, if it can be searched for
--- replace(by): replaces the current match and goes to the next. replace_all(by) -> how many. go_to_line(text) -> whether it is one: "12", or with a column "12:5"
+-- Only for text that can be edited.
+-- is_option_enabled: by "case", "word" and "pattern". start_at_caret: search from the caret on. create_caret_restorer: returns a function
+-- that moves the caret back to its current position. get_selected_text: returns nil if the selection can't be searched for.
+-- replace_current_match(text): replaces it and goes to the next one. replace_all(text): returns the number of replacements.
+-- go_to_line(text): returns whether the text is a line number, such as "12", or "12:5" with a column.
 --: EditableContent = { is_option_enabled = Map(String, Boolean), set_option = Function({ String, Boolean }, {}), start_at_caret = Function({}, {}), create_caret_restorer = Function({}, { Function({}, {}) }), get_selected_text = Function({}, { Optional(String) }),
 --:   can_replace = Function({}, { Boolean }), replace_current_match = Function({ String }, {}), replace_all = Function({ String }, { Number }), go_to_line = Function({ String }, { Boolean }), count_lines = Function({}, { Number }) }
+-- set_search_text(text): marks all matches and goes to the first one after the position where the search started. "" removes the marks.
+-- move_by_matches(count): wraps around at the ends.
+-- get_state: code that reads the state is notified of changes (object_store.change_tracking). After a change of the content, the state is
+-- that of the new content, without going to another match.
 --: SearchableContent = {
 --:   set_search_text = Function({ String }, {}), move_by_matches = Function({ Number }, {}), get_state = Function({}, { SearchState }),
 --:   editable_content = Optional(EditableContent),
@@ -44,7 +45,7 @@ function M.new(kept)
 	--: is(kept, persistent_state.UiState)
 	--: returns(Search)
 	local self = setmetatable({ ui_state = kept, changes = change_tracking.new(), content_name = "", searchable_content = nil, previous_focus_path = nil, mode = "find", restore_caret = nil, replacement_message = "" }, Search)
-	--: is(self.searchable_content, Optional(SearchableContent)); is(self.previous_focus_path, Optional(String)); is(self.restore_caret, Optional(Function({}, {})))
+	--: is(self.searchable_content, Optional(SearchableContent)); is(self.mode, text_fields.SearchMode); is(self.previous_focus_path, Optional(String)); is(self.restore_caret, Optional(Function({}, {})))
 	return self
 end
 
@@ -78,11 +79,13 @@ local function get_line_field(self)
 	return self.ui_state:get_text_field("\0line", options)
 end
 
+-- Shows the search bar for the content with this name. If it's already open, selects its text. "replace" and "line" require
+-- editable_content. Without it, the mode is "find".
 function Search:open(name, searched, mode)
-	--: is(name, String); is(searched, SearchableContent); is(mode, Optional(String))
+	--: is(name, String); is(searched, SearchableContent); is(mode, text_fields.SearchMode)
 	--: returns()
 	local before, was, field, editing = self.searchable_content, self.mode, get_search_field(self), searched.editable_content
-	local wanted = editing and mode or "find"
+	local wanted = editing and mode or "find" --: is(wanted, text_fields.SearchMode)
 	self.content_name, self.mode, self.replacement_message = name, wanted, ""
 	if before ~= searched then
 		if before then before.set_search_text("") else self.previous_focus_path = self.ui_state:get_interaction_state().focused_path end
@@ -100,7 +103,7 @@ function Search:open(name, searched, mode)
 	end
 	local is_new = before ~= searched or was == "line"
 	if editing and is_new then editing.start_at_caret() end
-	-- Where somebody has selected something that isn't a match that the bar went to, that is what to look for.
+	-- If the user has selected something other than a match that the search went to, search for that.
 	local selected = editing and (is_new or searched.get_state().current_match_index == nil) and editing.get_selected_text() or nil
 	if selected and selected ~= field:get_text() then
 		field.edited_text:set_text(selected)
@@ -110,6 +113,7 @@ function Search:open(name, searched, mode)
 	field:request_focus()
 end
 
+-- Closes the bar and moves the focus back to where it was.
 function Search:close()
 	local searched = self.searchable_content
 	if not searched then return end
@@ -151,6 +155,8 @@ local function create_line_bar(self, editing, own)
 	} }
 end
 
+-- Returns the search bar, or nil if nothing is being searched. Uses the rules "search_bar" (for each row), "search_field", "search_button",
+-- "search_check" and "search_note" of the style sheet if they exist.
 function Search:create_search_bar(own)
 	--: is(own, style_sheets.StyleSheet)
 	--: returns(Optional(page_description.GroupElement))

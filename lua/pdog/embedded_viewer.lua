@@ -23,7 +23,7 @@ local M = {}
 --: local Control = presentations.Control
 --: Options = { person = elements.UserPreferences, is_quiet = Boolean, window = Function({}, { Optional(presentations.Window) }), close = Function({}, {}) }
 -- within(path): the path in it, "" for all of it, or nil if that is outside. box(): in the window.
---: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(presentations.Box) }), controls = Function({}, { List(Control) }) }
+--: Nested = { presentation = presentations.Presentation, element = Function({}, { Optional(elements.Element) }), has_focus = Function({}, { Boolean }), use = Function({}, {}), close = Function({ Boolean }, {}), given = Function({}, { Optional(presentations.WindowOptions) }), within = Function({ String }, { Optional(String) }), outside = Function({ String }, { String }), box = Function({}, { Optional(controls.Box) }), controls = Function({}, { List(Control) }) }
 
 local count = 0
 
@@ -44,7 +44,7 @@ function M.new(o)
 	end
 	local function box_of(is_it)
 		--: is(is_it, Function({ String }, { Boolean }))
-		--: returns(Optional(presentations.Box))
+		--: returns(Optional(controls.Box))
 		local window = o.window()
 		return window and window.box(function(path)
 			local inner = within(path)
@@ -52,7 +52,7 @@ function M.new(o)
 		end)
 	end
 	local function box()
-		--: returns(Optional(presentations.Box))
+		--: returns(Optional(controls.Box))
 		return box_of(function(path) return path == "" end)
 	end
 	local function open(options)

@@ -1,18 +1,14 @@
--- A marking menu (Kurtenbach and Buxton): commands arranged in a circle around a point, each in a fixed slot. If it's opened while the button is held down, a stroke toward a command runs it when
--- the button is released, even before the menu is visible. After a short delay, the menu is shown. Releasing the button near the center keeps it open like a normal menu. As in ~/git/interact, packages/menus
--- (radialMenu), except for the delay, which isn't implemented there.
---
---   marking.new({ person, colors, open }) -> menu; colors(): active: behind the entry that would be chosen; active_line: around it, instead of line, or nil. marked: the background of selected text; marked_line: a line around that, or nil. halo: the outline of letters, or nil. round: the corner radius of controls beside the content, in logical pixels; the entries of the menu use three times as much. open(root, x, y, pointer) -> a ui.attached_popup centered on this point of the window, or nil
---   menu:open(x, y, is_held, slots, chosen): slots: by number, clockwise from 1 at the top, each an Item or nil. chosen(what, id, slot): what: "run", or "place" if it was dragged to that slot
---   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): for the pointer over the window or the menu, in logical pixels of the window
---   menu:commands() -> commands for ui.input_bindings: "menu 1" to "menu 8" select a slot, "menu next", "menu before", "menu run", "menu close". The menu doesn't read keys itself
---   menu.near: its ui.attached_popup, or nil; menu:next_ms(); menu:wait(): shows the menu once the delay has passed
+-- A marking menu (Kurtenbach and Buxton): commands in a circle around a point, each in a fixed slot. If the menu is opened while the button
+-- is pressed, a stroke toward a command runs it when the button is released, even before the menu is visible. The menu appears after a
+-- short delay. If the user releases the button near the center, it stays open like a normal menu. Slots are numbered clockwise from 1 at
+-- the top.
 local input_bindings = require("ui.input_bindings")
 local change_tracking = require("object_store.change_tracking")
 local display_lists = require("draw.display_list")
 local elements = require("ui.elements")
 local attached_popup = require("ui.attached_popup")
 local icons = require("ui.icons")
+local controls = require("ui.control")
 
 local M = {}
 
@@ -20,22 +16,30 @@ local abs, atan2, cos, floor, max, min, pi, sin, sqrt = math.abs, math.atan2, ma
 
 local SLOT_COUNT = 8
 M.SLOT_COUNT = SLOT_COUNT
--- DEAD: the minimum length of a stroke; FAR: the distance of the entries from the center; in logical pixels. WAIT_MS: the delay before the menu is shown, a third of a second as in Kurtenbach's work.
+-- MIN_STROKE_LENGTH_PX, MENU_RADIUS_PX: in logical pixels. The radius is the distance of the items from the center. SHOW_DELAY_MS: a third
+-- of a second, as in the work of Kurtenbach.
 local MIN_STROKE_LENGTH_PX, MENU_RADIUS_PX, SHOW_DELAY_MS = 16, 104, 333
 
--- hint: such as its key. sign: one of ui.icons', before the label.
+-- shortcut_text: a hint, such as the key of the command. icon_name: from ui.icons, displayed before the label.
 --: MarkingMenuItem = { is_destructive = Optional(Boolean), id = String, label = String, shortcut_text = Optional(String), icon_name = Optional(String) }
--- What a button with a sign shows: "icon", "label" or "icon_and_label"; nil: "icon"
+-- button_content: what a button with an icon displays: "icon", "label" or "icon_and_label". nil: "icon".
 --: ButtonAppearance = { button_content = Optional(String) }
+-- The colors of controls beside the content. active_background_color, active_border_color: for the item that would be chosen. If the latter
+-- is nil, its border is the usual one.
+-- selected_text_outline_color: nil for no line around selected text. corner_radius_px: the items of a marking menu use three times this
+-- radius.
 --: ControlColors = {
 --:   background_color = Number, border_color = Number, text_color = Number, destructive_text_color = Number, destructive_text_halo = Optional(display_lists.Halo), secondary_text_color = Number,
 --:   active_background_color = Number, active_border_color = Optional(Number), selected_text_background_color = Number, selected_text_outline_color = Optional(Number),
 --:   corner_radius_px = Number, text_halo = Optional(display_lists.Halo),
 --: }
+-- Opens a popup with this content, centered at a point of the window. Returns nil if that isn't possible.
 --: OpenMenuPopup = Function({ Function({ String }, { elements.Element }), Number, Number, attached_popup.PointerEventCallback }, { Optional(attached_popup.AttachedPopup) })
---: ItemActionCallback = Function({ String, String, Number }, {})
+-- Called with the action, the id of the item, and its slot. "run": the user has chosen the item. "place": the user has dragged it to this
+-- slot.
+--: ItemActionCallback = Function({ OneOf("run", "place"), String, Number }, {})
 --: MarkingMenuOptions = { user_preferences = elements.UserPreferences, get_colors = Function({}, { ControlColors }), now_ms = Function({}, { Number }), open_popup = OpenMenuPopup }
---: Box = { x = Number, y = Number, width = Number, height = Number }
+--: local Box = controls.Box
 --: OpenMenu = {
 --:   x = Number, y = Number, is_button_held = Boolean, items_by_slot = Map(Number, MarkingMenuItem), on_item_action = ItemActionCallback, active_slot = Optional(Number),
 --:   opened_at_ms = Number, boxes_by_slot = Map(Number, Box), width = Number, height = Number, pressed_slot = Optional(Number),
@@ -98,7 +102,7 @@ end, place_children = function(children, room)
 		local _, height = child:measure(width, nil)
 		highs[i], h = height, max(h, height)
 	end
-	-- A sign is lower than the letters beside it: each stands in the middle of the line.
+	-- The icon is less high than the text, so each is vertically centered.
 	for i = 1, children.count do
 		local child = children.get_child(i)
 		local _, width = child:measure_intrinsic_widths()
@@ -144,7 +148,7 @@ local function create_menu_element(self)
 			local w, h = child:measure(width, nil)
 			local a = angle_from_slot(slot)
 			local x, y = sin(a) * MENU_RADIUS_PX * 0.75, -cos(a) * MENU_RADIUS_PX - h / 2
-			-- Entries to the side are aligned to the circle; entries above and below are centered.
+			-- Items at the sides are aligned with the circle, and those at the top and bottom are centered.
 			x = abs(x) < 1 and -w / 2 or x > 0 and x or x - w
 			sizes[i] = { x = x, y = y, width = w, height = h }
 			half, height = max(half, abs(x), abs(x + w)), max(height, abs(y), abs(y + h))
@@ -193,6 +197,7 @@ local function open_popup(self)
 	end)
 end
 
+-- x, y: in logical pixels of the window. is_held: the button is pressed, so the menu only appears after the delay.
 function MarkingMenu:open(x, y, is_held, slots, chosen)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -214,7 +219,7 @@ function MarkingMenu:close()
 	if near then near:close() end
 end
 
--- The slot of the entry at this position. At the edge of a screen, the menu may not be centered on the point where it was requested.
+-- Returns the slot of the item at a position. At the edge of the screen, the center of the menu can differ from the requested point.
 local function find_slot_at(self, x, y)
 	--: is(self, MarkingMenu)
 	--: is(x, Number)
@@ -230,7 +235,8 @@ local function find_slot_at(self, x, y)
 	return nil
 end
 
--- What a held button chooses. Without a stroke, nothing: at the edge of a screen, an entry can be where the button was pressed.
+-- Returns what the user chooses with the button pressed. Without a stroke, this is nothing, because at the edge of the screen, an item can
+-- be where the button was pressed.
 local function choose_slot_from_stroke(shown, slot, x, y)
 	--: is(shown, OpenMenu)
 	--: is(slot, Optional(Number))
@@ -242,6 +248,7 @@ local function choose_slot_from_stroke(shown, slot, x, y)
 	return slot or slot_from_direction(dx, dy)
 end
 
+-- The position is in logical pixels of the window, also if the pointer is over the menu.
 function MarkingMenu:handle_pointer_move(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -250,7 +257,7 @@ function MarkingMenu:handle_pointer_move(x, y)
 	if not shown then return end
 	local slot = find_slot_at(self, x, y)
 	if shown.is_button_held then slot = choose_slot_from_stroke(shown, slot, x, y) end
-	-- Otherwise keeps the entry that was activated by key.
+	-- Otherwise, keep the item that was made active with a key.
 	if slot or shown.is_button_held then set_active_slot(self, slot) end
 end
 
@@ -260,7 +267,7 @@ local function run_slot(self, slot)
 	--: returns()
 	local shown = self.open_menu
 	local item = shown and slot and shown.items_by_slot[slot]
-	-- Closes the menu before running the command, so that the command finds the previous state.
+	-- Close the menu before running the command, so that the command sees the state from before the menu was opened.
 	self:close()
 	if shown and item and slot then shown.on_item_action("run", item.id, slot) end
 end
@@ -307,12 +314,14 @@ function MarkingMenu:handle_release(x, y)
 	end
 end
 
+-- Returns nil if the menu isn't waiting to appear.
 function MarkingMenu:get_ms_until_shown()
 	local shown = self.open_menu
 	if not shown or self.attached_popup or not shown.is_button_held then return nil end
 	return max(0, shown.opened_at_ms + SHOW_DELAY_MS - self.options.now_ms())
 end
 
+-- Shows the menu if the delay has passed.
 function MarkingMenu:show_if_due()
 	if self:get_ms_until_shown() == 0 then open_popup(self) end
 end
@@ -343,6 +352,8 @@ local function move_active_slot(self, by)
 	end
 end
 
+-- Returns commands for ui.input_bindings: "menu 1" to "menu 8" select a slot, "menu next" and "menu before" change the active item, "menu run"
+-- runs it, and "menu close" closes the menu.
 function MarkingMenu:create_commands()
 	--: returns(input_bindings.Commands)
 	local out = { ["menu next"] = input_bindings.command_from_function(function() move_active_slot(self, 1) end), ["menu before"] = input_bindings.command_from_function(function() move_active_slot(self, -1) end),

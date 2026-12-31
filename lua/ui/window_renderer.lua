@@ -33,7 +33,7 @@ local text_field_renderer = require("ui.text_field_renderer")
 local M = {}
 
 -- The shortcuts that open the search bar (ui.search) if nothing else uses them.
-local SEARCH_MODES_BY_SHORTCUT = { ["ctrl+f"] = "find", ["ctrl+h"] = "replace", ["ctrl+g"] = "line" } --: is(SEARCH_MODES_BY_SHORTCUT, Map(String, String))
+local SEARCH_MODES_BY_SHORTCUT = { ["ctrl+f"] = "find", ["ctrl+h"] = "replace", ["ctrl+g"] = "line" } --: is(SEARCH_MODES_BY_SHORTCUT, Map(String, text_fields.SearchMode))
 
 local max, min, huge = math.max, math.min, math.huge
 
@@ -643,7 +643,7 @@ function M.new(options)
 		return new
 	end
 	local function open_field_search(accessible_name, field, mode)
-		--: is(accessible_name, String); is(field, text_fields.Field); is(mode, String)
+		--: is(accessible_name, String); is(field, text_fields.Field); is(mode, text_fields.SearchMode)
 		--: returns()
 		search_bar:open(accessible_name, get_field_search(field), mode)
 	end
@@ -1107,7 +1107,7 @@ function M.new(options)
 	-- Opens the search bar for what is already being searched, or else for the document with the focus, or else for the first document.
 	-- Returns whether there is one that can be searched. A text field with the focus opens the search bar itself (ui.text_commands).
 	local function open_search(mode)
-		--: is(mode, String)
+		--: is(mode, text_fields.SearchMode)
 		--: returns(Boolean)
 		local found, at = list_searchable_sections(options.get_page()), options.ui_state:get_interaction_state().focused_path
 		local one = found[1]

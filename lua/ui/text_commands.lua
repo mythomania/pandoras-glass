@@ -118,13 +118,13 @@ end)
 
 -- Searching ----------------------------------------------------------------------------------
 
-local function add_search_command(id, label, key, how, changes)
-	--: is(id, String); is(label, String); is(key, String); is(how, String); is(changes, Boolean)
+local function add_search_command(id, label, key, mode, requires_editable_text)
+	--: is(id, String); is(label, String); is(key, String); is(mode, text_fields.SearchMode); is(requires_editable_text, Boolean)
 	--: returns()
-	add_command(id, label, { key }, { requires_multiline_text = true, requires_editable_text = changes }, function(_, one)
-		local open = one.open_search
+	add_command(id, label, { key }, { requires_multiline_text = true, requires_editable_text = requires_editable_text }, function(_, text_field)
+		local open = text_field.open_search
 		if not open then return false end
-		open(how)
+		open(mode)
 		return true
 	end)
 end

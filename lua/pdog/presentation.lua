@@ -59,8 +59,7 @@ local window_states = require("pdog.window_states")
 local M = {}
 
 --: local Json = json.Json
---: Box = { x = Number, y = Number, width = Number, height = Number }
---: extends(Box, controls.Box)
+--: local Box = controls.Box
 --: Size = { width = Number, height = Number }
 -- offer_ends: of a field that is only offered: it doesn't have the keyboard until ui.input_bindings' "begin rename" was run. Called for whatever else the user does.
 --: Tab = {

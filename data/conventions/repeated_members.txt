@@ -4241,7 +4241,6 @@ lua/ui/behaviors.lua DisclosureOptions: name is_open set_open
 lua/ui/behaviors.lua CheckboxOptions: name checked_state set_checked is_disabled
 lua/ui/behaviors.lua DialogOptions: name close
 lua/ui/behaviors.lua ScrollBarOptions: is_horizontal name scroll_bar_state
-lua/ui/adjacent_controls.lua Box: x y width height
 lua/ui/adjacent_controls.lua AdjacentControl: key placement is_always_visible create_content
 lua/ui/adjacent_controls.lua AdjacentControlsOptions: open_popup now_ms on_pointer_event
 lua/ui/adjacent_controls.lua PlacedPopup: popup placement offset_x offset_y gravity
@@ -4394,7 +4393,6 @@ lua/ui/markdown_elements.lua MarkdownElementsOptions: user_preferences text_size
 lua/ui/marking_menu.lua MarkingMenuItem: is_destructive id label shortcut_text icon_name
 lua/ui/marking_menu.lua ControlColors: background_color border_color text_color secondary_text_color corner_radius_px text_halo selected_text_background_color selected_text_outline_color
 lua/ui/marking_menu.lua MarkingMenuOptions: user_preferences now_ms open_popup get_colors
-lua/ui/marking_menu.lua Box: x y width height
 lua/ui/marking_menu.lua OpenMenu: x y width height
 lua/ui/control_symbols.lua ControlSymbol: points
 lua/ui/markup.lua ElementOrigin: discriminator page_element id_prefix item table id key dialog
@@ -4403,7 +4401,6 @@ lua/ui/markup.lua HtmlText: discriminator text
 lua/ui/markup.lua MarkupOptions: id_prefix get_picture_resource get_document_url is_unseen
 lua/ui/markup.lua MarkupWriter: style_sheet options id_prefix
 lua/ui/markup.lua CachedWaveShape: waveform shape
-lua/ui/meaning.lua Box: x y width height
 lua/ui/meaning.lua AccessibleObject: control box child_count is_focused
 lua/ui/meaning.lua DrawnCellReference: table_cells column_count column_index row_key
 lua/ui/meaning.lua InnerControlReference: node

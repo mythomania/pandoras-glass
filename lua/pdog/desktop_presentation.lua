@@ -47,11 +47,9 @@ local window_states = require("pdog.window_states")
 local windows = require("window.window")
 
 --: extends(planes.WindowRectCallback, windows.WindowRectCallback)
---: extends(presentations.Box, besides.Box)
 --: extends(presentations.Size, ui_windows.InitialSize)
 
 --: extends(presentations.Spot, placed.ScreenPosition)
---: extends(ui_windows.Box, presentations.Box)
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
 --: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 

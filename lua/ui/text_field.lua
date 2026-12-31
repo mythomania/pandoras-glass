@@ -47,6 +47,8 @@ local EXACT_DIFFERENCE_OPTIONS = { ignores_space = false } --: is(EXACT_DIFFEREN
 --:   block_words = Optional(line_edits.Blocks),
 --: }
 
+-- What the search bar (ui.search) does: "find" matches, "replace" them, or go to a "line".
+--: SearchMode = OneOf("find", "replace", "line")
 -- How ui.text_field_renderer displays a field.
 --: StyledEditor = { text_style = text_layout.TextStyle, editor = editor.Editor }
 -- text: the text that was in this range when the range was recorded.
@@ -65,7 +67,7 @@ Field.__index = Field
 -- initial_scroll_position: the first visible line when the field is displayed for the first time.
 -- try_begin_editing: set if a double click on a read-only field starts editing. Returns whether it did. The caret is at the position of the
 -- double click then.
--- open_search: set if the field can be searched where it's displayed. Opens the search bar in the mode "find", "replace" or "line".
+-- open_search: set if the field can be searched where it's displayed. Opens the search bar in a mode.
 function M.new(options, saved_state, linked_field)
 	--: is(linked_field, Optional(Field))
 	--: is(options, TextFieldOptions)
@@ -89,7 +91,7 @@ function M.new(options, saved_state, linked_field)
 	local folding = nil
 	--: is(folding, Optional(text_folding.Folding))
 	local opens = nil --: is(opens, Optional(Function({}, { Boolean })))
-	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(virtualized_layout.Top)); is(worn, Optional(StyledEditor)); is(finds, Optional(Function({ String }, {})))
+	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(virtualized_layout.Top)); is(worn, Optional(StyledEditor)); is(finds, Optional(Function({ SearchMode }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil

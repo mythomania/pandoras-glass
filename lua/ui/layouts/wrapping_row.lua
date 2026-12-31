@@ -1,11 +1,11 @@
--- Side by side, vertically centered, each at its preferred width but at most the available width. Wraps to another line if
--- they don't fit.
+-- A layout that places children beside each other, vertically centered, with their preferred width but at most the available width.
+-- Children that don't fit start a new line.
 local layout_interface = require("ui.layouts.layout_interface")
 
 local max, min = math.max, math.min
 
 --: WrappingRowStyle = { discriminator = "across", gap_rem = Optional(Number) }
--- The children on one line: from first to last.
+-- The children on one line.
 --: RowLine = { first_index = Number, last_index = Number, height = Number }
 
 return function(o)

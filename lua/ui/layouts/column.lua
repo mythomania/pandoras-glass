@@ -1,9 +1,9 @@
--- Below each other, each with the full available width. Words that are too long for it are broken.
+-- A layout that places children below each other with the full available width. Words that are too long for it are broken.
 local layout_interface = require("ui.layouts.layout_interface")
 
 local max = math.max
 
--- to_start: height that is left over stays empty at the end, instead of being shared among the children.
+-- should_align_to_start: leave the remaining height empty at the end instead of distributing it among the children.
 --: ColumnStyle = { discriminator = "down", gap_rem = Optional(Number), should_align_to_start = Optional(Boolean) }
 
 return function(o)
