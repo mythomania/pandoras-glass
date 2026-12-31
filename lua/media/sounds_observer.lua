@@ -11,9 +11,9 @@ local function bytes_of_Floats(values)
 	return values:bytes()
 end
 
---: Samples = { samples_per_second = Number, channels = Number, count = Number, values = call_observer.ObservedContent }
---: Call = { does = "sounds.SoundSource.read", on = sounds.SoundSource, given = sounds.Stretch, result = Optional(results.Result(Samples)) }
---: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ "Samples.values" }, { Boolean })) }
+--: SoundSamples = { samples_per_second = Number, channels = Number, sample_count = Number, interleaved_samples = call_observer.ObservedContent }
+--: Call = { does = "sounds.SoundSource.read_samples", on = sounds.SoundSource, given = sounds.SampleRange, result = Optional(results.Result(SoundSamples)) }
+--: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ "SoundSamples.interleaved_samples" }, { Boolean })) }
 --: Visitor = { SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -22,7 +22,7 @@ local SoundSource_originals = weak_map() --: is(SoundSource_originals, Map(sound
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
-	--: is(place, "Samples.values")
+	--: is(place, "SoundSamples.interleaved_samples")
 	--: returns(Boolean)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
@@ -33,38 +33,38 @@ local function animated_values_watcher(watcher)
 	--: returns(animated_values_observer.Watcher)
 	return {  }
 end
-local function kind_animated_values_Value(watcher)
+local function kind_animated_values_AnimatedNumber(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(animated_values.Value, animated_values.Value))
-	return animated_values_observer.kinds.Value(animated_values_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(animated_values.AnimatedNumber, animated_values.AnimatedNumber))
+	return animated_values_observer.kinds.AnimatedNumber(animated_values_watcher(watcher))
 end
 
-function kinds.Samples(watcher)
+function kinds.SoundSamples(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Samples, Samples))
+	--: returns(call_observer.ValueWrapper(sounds.SoundSamples, SoundSamples))
 	local function create_observed_value(value)
-		--: is(value, sounds.Samples)
-		--: returns(Samples)
-		local own = { samples_per_second = value.samples_per_second, channels = value.channels, count = value.count, values = call_observer.create_binary_content_wrapper(keeps(watcher, "Samples.values"), bytes_of_Floats).create_observed_value(value.values) } --: is(own, Samples)
+		--: is(value, sounds.SoundSamples)
+		--: returns(SoundSamples)
+		local own = { samples_per_second = value.samples_per_second, channels = value.channels, sample_count = value.sample_count, interleaved_samples = call_observer.create_binary_content_wrapper(keeps(watcher, "SoundSamples.interleaved_samples"), bytes_of_Floats).create_observed_value(value.interleaved_samples) } --: is(own, SoundSamples)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Samples(value)
-	--: is(value, Samples)
+function texts.SoundSamples(value)
+	--: is(value, SoundSamples)
 	--: returns(String)
-	return call_observer.format_record("Samples", call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("count", call_observer.text_from_number(value.count)) .. call_observer.format_field("values", call_observer.text_from_content(value.values)))
+	return call_observer.format_record("SoundSamples", call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("sample_count", call_observer.text_from_number(value.sample_count)) .. call_observer.format_field("interleaved_samples", call_observer.text_from_content(value.interleaved_samples)))
 end
 
-function kinds.Stretch(_)
+function kinds.SampleRange(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Stretch, sounds.Stretch))
+	--: returns(call_observer.ValueWrapper(sounds.SampleRange, sounds.SampleRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Stretch(value)
-	--: is(value, sounds.Stretch)
+function texts.SampleRange(value)
+	--: is(value, sounds.SampleRange)
 	--: returns(String)
-	return call_observer.format_record("Stretch", call_observer.format_field("first", call_observer.text_from_number(value.first)) .. call_observer.format_field("count", call_observer.text_from_number(value.count)))
+	return call_observer.format_record("SampleRange", call_observer.format_field("first_sample", call_observer.text_from_number(value.first_sample)) .. call_observer.format_field("sample_count", call_observer.text_from_number(value.sample_count)))
 end
 
 function kinds.SoundSource(watcher)
@@ -78,17 +78,17 @@ function kinds.SoundSource(watcher)
 	local function wrap(value)
 		--: is(value, sounds.SoundSource)
 		--: returns(sounds.SoundSource)
-		local own_read = value.read
+		local own_read_samples = value.read_samples
 		local kept = {} --: is(kept, List(sounds.SoundSource))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			channels = value.channels,
 			samples_per_second = value.samples_per_second,
-			seconds = value.seconds,
-			read = function(given, told)
-			local given_noted = kinds.Stretch(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(kinds.Stretch(watcher).unwrap(given), own_told) end, kinds.Samples(watcher), watcher.began, function(result)
-				local call = { does = "sounds.SoundSource.read", on = on(), given = given_noted, result = result } --: is(call, Call)
+			duration_seconds = value.duration_seconds,
+			read_samples = function(given, told)
+			local given_noted = kinds.SampleRange(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_read_samples(kinds.SampleRange(watcher).unwrap(given), own_told) end, kinds.SoundSamples(watcher), watcher.began, function(result)
+				local call = { does = "sounds.SoundSource.read_samples", on = on(), given = given_noted, result = result } --: is(call, Call)
 				return call
 			end)(told)
 		end,
@@ -102,7 +102,7 @@ end
 function texts.SoundSource(value)
 	--: is(value, sounds.SoundSource)
 	--: returns(String)
-	return call_observer.format_record("SoundSource", call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)))
+	return call_observer.format_record("SoundSource", call_observer.format_field("channels", call_observer.text_from_number(value.channels)) .. call_observer.format_field("samples_per_second", call_observer.text_from_number(value.samples_per_second)) .. call_observer.format_field("duration_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.duration_seconds)))
 end
 function walks.SoundSource(value, visitor)
 	--: is(value, sounds.SoundSource)
@@ -112,31 +112,31 @@ function walks.SoundSource(value, visitor)
 	if take then take(value) end
 end
 
-function kinds.Given(watcher)
+function kinds.SourcedSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Given, sounds.Given))
+	--: returns(call_observer.ValueWrapper(sounds.SourcedSound, sounds.SourcedSound))
 	local function unwrap(value)
-		--: is(value, sounds.Given)
-		--: returns(sounds.Given)
-		return { discriminator = "given", source = kinds.SoundSource(watcher).unwrap(value.source) }
+		--: is(value, sounds.SourcedSound)
+		--: returns(sounds.SourcedSound)
+		return { discriminator = "source", source = kinds.SoundSource(watcher).unwrap(value.source) }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Given)
-		--: returns(sounds.Given)
+		--: is(value, sounds.SourcedSound)
+		--: returns(sounds.SourcedSound)
 		return {
-			discriminator = "given",
+			discriminator = "source",
 			source = kinds.SoundSource(watcher).wrap(value.source),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Given(value)
-	--: is(value, sounds.Given)
+function texts.SourcedSound(value)
+	--: is(value, sounds.SourcedSound)
 	--: returns(String)
-	return call_observer.format_record("Given", call_observer.format_field("source", texts.SoundSource(value.source)))
+	return call_observer.format_record("SourcedSound", call_observer.format_field("source", texts.SoundSource(value.source)))
 end
-function walks.Given(value, visitor)
-	--: is(value, sounds.Given)
+function walks.SourcedSound(value, visitor)
+	--: is(value, sounds.SourcedSound)
 	--: is(visitor, Visitor)
 	--: returns()
 	walks.SoundSource(value.source, visitor)
@@ -153,351 +153,351 @@ function texts.Silence(_)
 	return "Silence"
 end
 
-function kinds.Tone(_)
+function kinds.ToneSound(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Tone, sounds.Tone))
+	--: returns(call_observer.ValueWrapper(sounds.ToneSound, sounds.ToneSound))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Tone(value)
-	--: is(value, sounds.Tone)
+function texts.ToneSound(value)
+	--: is(value, sounds.ToneSound)
 	--: returns(String)
-	return call_observer.format_record("Tone", call_observer.format_field("hz", call_observer.text_from_number(value.hz)))
+	return call_observer.format_record("ToneSound", call_observer.format_field("frequency_hz", call_observer.text_from_number(value.frequency_hz)))
 end
 
-function kinds.Noise(_)
+function kinds.NoiseSound(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Noise, sounds.Noise))
+	--: returns(call_observer.ValueWrapper(sounds.NoiseSound, sounds.NoiseSound))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Noise(value)
-	--: is(value, sounds.Noise)
+function texts.NoiseSound(value)
+	--: is(value, sounds.NoiseSound)
 	--: returns(String)
-	return call_observer.format_record("Noise", call_observer.format_field("seed", call_observer.text_from_number(value.seed)) .. call_observer.format_field("standard_deviation", call_observer.text_from_number(value.standard_deviation)))
+	return call_observer.format_record("NoiseSound", call_observer.format_field("seed", call_observer.text_from_number(value.seed)) .. call_observer.format_field("standard_deviation", call_observer.text_from_number(value.standard_deviation)))
 end
 
-function kinds.Louder(watcher)
+function kinds.AmplifiedSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Louder, sounds.Louder))
+	--: returns(call_observer.ValueWrapper(sounds.AmplifiedSound, sounds.AmplifiedSound))
 	local function unwrap(value)
-		--: is(value, sounds.Louder)
-		--: returns(sounds.Louder)
-		return { discriminator = "louder", sound = kinds.Sound(watcher).unwrap(value.sound), times = value.times }
+		--: is(value, sounds.AmplifiedSound)
+		--: returns(sounds.AmplifiedSound)
+		return { discriminator = "amplified", input = kinds.SoundComposition(watcher).unwrap(value.input), gain = value.gain }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Louder)
-		--: returns(sounds.Louder)
+		--: is(value, sounds.AmplifiedSound)
+		--: returns(sounds.AmplifiedSound)
 		return {
-			discriminator = "louder",
-			sound = kinds.Sound(watcher).wrap(value.sound),
-			times = value.times,
+			discriminator = "amplified",
+			input = kinds.SoundComposition(watcher).wrap(value.input),
+			gain = value.gain,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Louder(value)
-	--: is(value, sounds.Louder)
+function texts.AmplifiedSound(value)
+	--: is(value, sounds.AmplifiedSound)
 	--: returns(String)
-	return call_observer.format_record("Louder", call_observer.format_field("sound", texts.Sound(value.sound)) .. call_observer.format_field("times", animated_values_observer.texts.Value(value.times)))
+	return call_observer.format_record("AmplifiedSound", call_observer.format_field("input", texts.SoundComposition(value.input)) .. call_observer.format_field("gain", animated_values_observer.texts.AnimatedNumber(value.gain)))
 end
-function walks.Louder(value, visitor)
-	--: is(value, sounds.Louder)
+function walks.AmplifiedSound(value, visitor)
+	--: is(value, sounds.AmplifiedSound)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Sound(value.sound, visitor)
+	walks.SoundComposition(value.input, visitor)
 end
 
-function kinds.Mixed(watcher)
+function kinds.MixedSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Mixed, sounds.Mixed))
+	--: returns(call_observer.ValueWrapper(sounds.MixedSound, sounds.MixedSound))
 	local function unwrap(value)
-		--: is(value, sounds.Mixed)
-		--: returns(sounds.Mixed)
-		return { discriminator = "mixed", sounds = call_observer.create_list_wrapper(kinds.Sound(watcher)).unwrap(value.sounds) }
+		--: is(value, sounds.MixedSound)
+		--: returns(sounds.MixedSound)
+		return { discriminator = "mixed", inputs = call_observer.create_list_wrapper(kinds.SoundComposition(watcher)).unwrap(value.inputs) }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Mixed)
-		--: returns(sounds.Mixed)
+		--: is(value, sounds.MixedSound)
+		--: returns(sounds.MixedSound)
 		return {
 			discriminator = "mixed",
-			sounds = call_observer.create_list_wrapper(kinds.Sound(watcher)).wrap(value.sounds),
+			inputs = call_observer.create_list_wrapper(kinds.SoundComposition(watcher)).wrap(value.inputs),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Mixed(value)
-	--: is(value, sounds.Mixed)
+function texts.MixedSound(value)
+	--: is(value, sounds.MixedSound)
 	--: returns(String)
-	return call_observer.format_record("Mixed", call_observer.format_field("sounds", call_observer.create_list_formatter(texts.Sound)(value.sounds)))
+	return call_observer.format_record("MixedSound", call_observer.format_field("inputs", call_observer.create_list_formatter(texts.SoundComposition)(value.inputs)))
 end
-function walks.Mixed(value, visitor)
-	--: is(value, sounds.Mixed)
+function walks.MixedSound(value, visitor)
+	--: is(value, sounds.MixedSound)
 	--: is(visitor, Visitor)
 	--: returns()
-	call_observer.walk_list(walks.Sound)(value.sounds, visitor)
+	call_observer.walk_list(walks.SoundComposition)(value.inputs, visitor)
 end
 
-function kinds.Kept(_)
+function kinds.FilterType(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Kept, sounds.Kept))
+	--: returns(call_observer.ValueWrapper(sounds.FilterType, sounds.FilterType))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Kept(value)
-	--: is(value, sounds.Kept)
+function texts.FilterType(value)
+	--: is(value, sounds.FilterType)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.Filtered(watcher)
+function kinds.FilteredSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Filtered, sounds.Filtered))
+	--: returns(call_observer.ValueWrapper(sounds.FilteredSound, sounds.FilteredSound))
 	local function unwrap(value)
-		--: is(value, sounds.Filtered)
-		--: returns(sounds.Filtered)
-		return { discriminator = "filtered", sound = kinds.Sound(watcher).unwrap(value.sound), kept = value.kept, hz = value.hz }
+		--: is(value, sounds.FilteredSound)
+		--: returns(sounds.FilteredSound)
+		return { discriminator = "filtered", input = kinds.SoundComposition(watcher).unwrap(value.input), filter_type = value.filter_type, cutoff_hz = value.cutoff_hz }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Filtered)
-		--: returns(sounds.Filtered)
+		--: is(value, sounds.FilteredSound)
+		--: returns(sounds.FilteredSound)
 		return {
 			discriminator = "filtered",
-			sound = kinds.Sound(watcher).wrap(value.sound),
-			kept = value.kept,
-			hz = value.hz,
+			input = kinds.SoundComposition(watcher).wrap(value.input),
+			filter_type = value.filter_type,
+			cutoff_hz = value.cutoff_hz,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Filtered(value)
-	--: is(value, sounds.Filtered)
+function texts.FilteredSound(value)
+	--: is(value, sounds.FilteredSound)
 	--: returns(String)
-	return call_observer.format_record("Filtered", call_observer.format_field("sound", texts.Sound(value.sound)) .. call_observer.format_field("kept", texts.Kept(value.kept)) .. call_observer.format_field("hz", call_observer.text_from_number(value.hz)))
+	return call_observer.format_record("FilteredSound", call_observer.format_field("input", texts.SoundComposition(value.input)) .. call_observer.format_field("filter_type", texts.FilterType(value.filter_type)) .. call_observer.format_field("cutoff_hz", call_observer.text_from_number(value.cutoff_hz)))
 end
-function walks.Filtered(value, visitor)
-	--: is(value, sounds.Filtered)
+function walks.FilteredSound(value, visitor)
+	--: is(value, sounds.FilteredSound)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Sound(value.sound, visitor)
+	walks.SoundComposition(value.input, visitor)
 end
 
-function kinds.InTime(watcher)
+function kinds.RetimedSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.InTime, sounds.InTime))
+	--: returns(call_observer.ValueWrapper(sounds.RetimedSound, sounds.RetimedSound))
 	local function unwrap(value)
-		--: is(value, sounds.InTime)
-		--: returns(sounds.InTime)
-		return { discriminator = "in time", sound = kinds.Sound(watcher).unwrap(value.sound), from_seconds = value.from_seconds, speed = value.speed }
+		--: is(value, sounds.RetimedSound)
+		--: returns(sounds.RetimedSound)
+		return { discriminator = "retimed", input = kinds.SoundComposition(watcher).unwrap(value.input), start_seconds = value.start_seconds, speed = value.speed }
 	end
 	local function wrap(value)
-		--: is(value, sounds.InTime)
-		--: returns(sounds.InTime)
+		--: is(value, sounds.RetimedSound)
+		--: returns(sounds.RetimedSound)
 		return {
-			discriminator = "in time",
-			sound = kinds.Sound(watcher).wrap(value.sound),
-			from_seconds = value.from_seconds,
+			discriminator = "retimed",
+			input = kinds.SoundComposition(watcher).wrap(value.input),
+			start_seconds = value.start_seconds,
 			speed = value.speed,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.InTime(value)
-	--: is(value, sounds.InTime)
+function texts.RetimedSound(value)
+	--: is(value, sounds.RetimedSound)
 	--: returns(String)
-	return call_observer.format_record("InTime", call_observer.format_field("sound", texts.Sound(value.sound)) .. call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("speed", call_observer.create_optional_formatter(call_observer.text_from_number)(value.speed)))
+	return call_observer.format_record("RetimedSound", call_observer.format_field("input", texts.SoundComposition(value.input)) .. call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)))
 end
-function walks.InTime(value, visitor)
-	--: is(value, sounds.InTime)
+function walks.RetimedSound(value, visitor)
+	--: is(value, sounds.RetimedSound)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Sound(value.sound, visitor)
+	walks.SoundComposition(value.input, visitor)
 end
 
-function kinds.Stretched(watcher)
+function kinds.TimeStretchedSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Stretched, sounds.Stretched))
+	--: returns(call_observer.ValueWrapper(sounds.TimeStretchedSound, sounds.TimeStretchedSound))
 	local function unwrap(value)
-		--: is(value, sounds.Stretched)
-		--: returns(sounds.Stretched)
-		return { discriminator = "stretched", sound = kinds.Sound(watcher).unwrap(value.sound), speed = value.speed }
+		--: is(value, sounds.TimeStretchedSound)
+		--: returns(sounds.TimeStretchedSound)
+		return { discriminator = "time-stretched", input = kinds.SoundComposition(watcher).unwrap(value.input), speed = value.speed }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Stretched)
-		--: returns(sounds.Stretched)
+		--: is(value, sounds.TimeStretchedSound)
+		--: returns(sounds.TimeStretchedSound)
 		return {
-			discriminator = "stretched",
-			sound = kinds.Sound(watcher).wrap(value.sound),
+			discriminator = "time-stretched",
+			input = kinds.SoundComposition(watcher).wrap(value.input),
 			speed = value.speed,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Stretched(value)
-	--: is(value, sounds.Stretched)
+function texts.TimeStretchedSound(value)
+	--: is(value, sounds.TimeStretchedSound)
 	--: returns(String)
-	return call_observer.format_record("Stretched", call_observer.format_field("sound", texts.Sound(value.sound)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)))
+	return call_observer.format_record("TimeStretchedSound", call_observer.format_field("input", texts.SoundComposition(value.input)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)))
 end
-function walks.Stretched(value, visitor)
-	--: is(value, sounds.Stretched)
+function walks.TimeStretchedSound(value, visitor)
+	--: is(value, sounds.TimeStretchedSound)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Sound(value.sound, visitor)
+	walks.SoundComposition(value.input, visitor)
 end
 
-function kinds.Part(watcher)
+function kinds.SoundSequencePart(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Part, sounds.Part))
+	--: returns(call_observer.ValueWrapper(sounds.SoundSequencePart, sounds.SoundSequencePart))
 	local function unwrap(value)
-		--: is(value, sounds.Part)
-		--: returns(sounds.Part)
-		return { sound = kinds.Sound(watcher).unwrap(value.sound), seconds = value.seconds }
+		--: is(value, sounds.SoundSequencePart)
+		--: returns(sounds.SoundSequencePart)
+		return { input = kinds.SoundComposition(watcher).unwrap(value.input), duration_seconds = value.duration_seconds }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Part)
-		--: returns(sounds.Part)
+		--: is(value, sounds.SoundSequencePart)
+		--: returns(sounds.SoundSequencePart)
 		return {
-			sound = kinds.Sound(watcher).wrap(value.sound),
-			seconds = value.seconds,
+			input = kinds.SoundComposition(watcher).wrap(value.input),
+			duration_seconds = value.duration_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Part(value)
-	--: is(value, sounds.Part)
+function texts.SoundSequencePart(value)
+	--: is(value, sounds.SoundSequencePart)
 	--: returns(String)
-	return call_observer.format_record("Part", call_observer.format_field("sound", texts.Sound(value.sound)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)))
+	return call_observer.format_record("SoundSequencePart", call_observer.format_field("input", texts.SoundComposition(value.input)) .. call_observer.format_field("duration_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.duration_seconds)))
 end
-function walks.Part(value, visitor)
-	--: is(value, sounds.Part)
+function walks.SoundSequencePart(value, visitor)
+	--: is(value, sounds.SoundSequencePart)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Sound(value.sound, visitor)
+	walks.SoundComposition(value.input, visitor)
 end
 
-function kinds.Sequence(watcher)
+function kinds.SoundSequence(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Sequence, sounds.Sequence))
+	--: returns(call_observer.ValueWrapper(sounds.SoundSequence, sounds.SoundSequence))
 	local function unwrap(value)
-		--: is(value, sounds.Sequence)
-		--: returns(sounds.Sequence)
-		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.Part(watcher)).unwrap(value.parts) }
+		--: is(value, sounds.SoundSequence)
+		--: returns(sounds.SoundSequence)
+		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.SoundSequencePart(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Sequence)
-		--: returns(sounds.Sequence)
+		--: is(value, sounds.SoundSequence)
+		--: returns(sounds.SoundSequence)
 		return {
 			discriminator = "sequence",
-			parts = call_observer.create_list_wrapper(kinds.Part(watcher)).wrap(value.parts),
+			parts = call_observer.create_list_wrapper(kinds.SoundSequencePart(watcher)).wrap(value.parts),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Sequence(value)
-	--: is(value, sounds.Sequence)
+function texts.SoundSequence(value)
+	--: is(value, sounds.SoundSequence)
 	--: returns(String)
-	return call_observer.format_record("Sequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.Part)(value.parts)))
+	return call_observer.format_record("SoundSequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.SoundSequencePart)(value.parts)))
 end
-function walks.Sequence(value, visitor)
-	--: is(value, sounds.Sequence)
+function walks.SoundSequence(value, visitor)
+	--: is(value, sounds.SoundSequence)
 	--: is(visitor, Visitor)
 	--: returns()
-	call_observer.walk_list(walks.Part)(value.parts, visitor)
+	call_observer.walk_list(walks.SoundSequencePart)(value.parts, visitor)
 end
 
-function kinds.Rearranged(watcher)
+function kinds.ChannelMappedSound(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Rearranged, sounds.Rearranged))
+	--: returns(call_observer.ValueWrapper(sounds.ChannelMappedSound, sounds.ChannelMappedSound))
 	local function unwrap(value)
-		--: is(value, sounds.Rearranged)
-		--: returns(sounds.Rearranged)
-		return { discriminator = "rearranged", sound = kinds.Sound(watcher).unwrap(value.sound), channels = value.channels }
+		--: is(value, sounds.ChannelMappedSound)
+		--: returns(sounds.ChannelMappedSound)
+		return { discriminator = "channels mapped", input = kinds.SoundComposition(watcher).unwrap(value.input), channel_gains = value.channel_gains }
 	end
 	local function wrap(value)
-		--: is(value, sounds.Rearranged)
-		--: returns(sounds.Rearranged)
+		--: is(value, sounds.ChannelMappedSound)
+		--: returns(sounds.ChannelMappedSound)
 		return {
-			discriminator = "rearranged",
-			sound = kinds.Sound(watcher).wrap(value.sound),
-			channels = value.channels,
+			discriminator = "channels mapped",
+			input = kinds.SoundComposition(watcher).wrap(value.input),
+			channel_gains = value.channel_gains,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Rearranged(value)
-	--: is(value, sounds.Rearranged)
+function texts.ChannelMappedSound(value)
+	--: is(value, sounds.ChannelMappedSound)
 	--: returns(String)
-	return call_observer.format_record("Rearranged", call_observer.format_field("sound", texts.Sound(value.sound)) .. call_observer.format_field("channels", call_observer.create_list_formatter(call_observer.create_list_formatter(call_observer.text_from_number))(value.channels)))
+	return call_observer.format_record("ChannelMappedSound", call_observer.format_field("input", texts.SoundComposition(value.input)) .. call_observer.format_field("channel_gains", call_observer.create_list_formatter(call_observer.create_list_formatter(call_observer.text_from_number))(value.channel_gains)))
 end
-function walks.Rearranged(value, visitor)
-	--: is(value, sounds.Rearranged)
+function walks.ChannelMappedSound(value, visitor)
+	--: is(value, sounds.ChannelMappedSound)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Sound(value.sound, visitor)
+	walks.SoundComposition(value.input, visitor)
 end
 
-function kinds.Sound(watcher)
+function kinds.SoundComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Sound, sounds.Sound))
+	--: returns(call_observer.ValueWrapper(sounds.SoundComposition, sounds.SoundComposition))
 	local function unwrap(value)
-		--: is(value, sounds.Sound)
-		--: returns(sounds.Sound)
-		if value.discriminator == "given" then return kinds.Given(watcher).unwrap(value)
+		--: is(value, sounds.SoundComposition)
+		--: returns(sounds.SoundComposition)
+		if value.discriminator == "source" then return kinds.SourcedSound(watcher).unwrap(value)
 		elseif value.discriminator == "silence" then return kinds.Silence(watcher).unwrap(value)
-		elseif value.discriminator == "tone" then return kinds.Tone(watcher).unwrap(value)
-		elseif value.discriminator == "noise" then return kinds.Noise(watcher).unwrap(value)
-		elseif value.discriminator == "louder" then return kinds.Louder(watcher).unwrap(value)
-		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).unwrap(value)
-		elseif value.discriminator == "filtered" then return kinds.Filtered(watcher).unwrap(value)
-		elseif value.discriminator == "in time" then return kinds.InTime(watcher).unwrap(value)
-		elseif value.discriminator == "stretched" then return kinds.Stretched(watcher).unwrap(value)
-		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).unwrap(value)
-		else return kinds.Rearranged(watcher).unwrap(value) end
+		elseif value.discriminator == "tone" then return kinds.ToneSound(watcher).unwrap(value)
+		elseif value.discriminator == "noise" then return kinds.NoiseSound(watcher).unwrap(value)
+		elseif value.discriminator == "amplified" then return kinds.AmplifiedSound(watcher).unwrap(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedSound(watcher).unwrap(value)
+		elseif value.discriminator == "filtered" then return kinds.FilteredSound(watcher).unwrap(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedSound(watcher).unwrap(value)
+		elseif value.discriminator == "time-stretched" then return kinds.TimeStretchedSound(watcher).unwrap(value)
+		elseif value.discriminator == "sequence" then return kinds.SoundSequence(watcher).unwrap(value)
+		else return kinds.ChannelMappedSound(watcher).unwrap(value) end
 	end
 	local function wrap(value)
-		--: is(value, sounds.Sound)
-		--: returns(sounds.Sound)
-		if value.discriminator == "given" then return kinds.Given(watcher).wrap(value)
+		--: is(value, sounds.SoundComposition)
+		--: returns(sounds.SoundComposition)
+		if value.discriminator == "source" then return kinds.SourcedSound(watcher).wrap(value)
 		elseif value.discriminator == "silence" then return kinds.Silence(watcher).wrap(value)
-		elseif value.discriminator == "tone" then return kinds.Tone(watcher).wrap(value)
-		elseif value.discriminator == "noise" then return kinds.Noise(watcher).wrap(value)
-		elseif value.discriminator == "louder" then return kinds.Louder(watcher).wrap(value)
-		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).wrap(value)
-		elseif value.discriminator == "filtered" then return kinds.Filtered(watcher).wrap(value)
-		elseif value.discriminator == "in time" then return kinds.InTime(watcher).wrap(value)
-		elseif value.discriminator == "stretched" then return kinds.Stretched(watcher).wrap(value)
-		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).wrap(value)
-		else return kinds.Rearranged(watcher).wrap(value) end
+		elseif value.discriminator == "tone" then return kinds.ToneSound(watcher).wrap(value)
+		elseif value.discriminator == "noise" then return kinds.NoiseSound(watcher).wrap(value)
+		elseif value.discriminator == "amplified" then return kinds.AmplifiedSound(watcher).wrap(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedSound(watcher).wrap(value)
+		elseif value.discriminator == "filtered" then return kinds.FilteredSound(watcher).wrap(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedSound(watcher).wrap(value)
+		elseif value.discriminator == "time-stretched" then return kinds.TimeStretchedSound(watcher).wrap(value)
+		elseif value.discriminator == "sequence" then return kinds.SoundSequence(watcher).wrap(value)
+		else return kinds.ChannelMappedSound(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Sound(value)
-	--: is(value, sounds.Sound)
+function texts.SoundComposition(value)
+	--: is(value, sounds.SoundComposition)
 	--: returns(String)
-		if value.discriminator == "given" then return texts.Given(value)
+		if value.discriminator == "source" then return texts.SourcedSound(value)
 		elseif value.discriminator == "silence" then return texts.Silence(value)
-		elseif value.discriminator == "tone" then return texts.Tone(value)
-		elseif value.discriminator == "noise" then return texts.Noise(value)
-		elseif value.discriminator == "louder" then return texts.Louder(value)
-		elseif value.discriminator == "mixed" then return texts.Mixed(value)
-		elseif value.discriminator == "filtered" then return texts.Filtered(value)
-		elseif value.discriminator == "in time" then return texts.InTime(value)
-		elseif value.discriminator == "stretched" then return texts.Stretched(value)
-		elseif value.discriminator == "sequence" then return texts.Sequence(value)
-		else return texts.Rearranged(value) end
+		elseif value.discriminator == "tone" then return texts.ToneSound(value)
+		elseif value.discriminator == "noise" then return texts.NoiseSound(value)
+		elseif value.discriminator == "amplified" then return texts.AmplifiedSound(value)
+		elseif value.discriminator == "mixed" then return texts.MixedSound(value)
+		elseif value.discriminator == "filtered" then return texts.FilteredSound(value)
+		elseif value.discriminator == "retimed" then return texts.RetimedSound(value)
+		elseif value.discriminator == "time-stretched" then return texts.TimeStretchedSound(value)
+		elseif value.discriminator == "sequence" then return texts.SoundSequence(value)
+		else return texts.ChannelMappedSound(value) end
 end
-function walks.Sound(value, visitor)
-	--: is(value, sounds.Sound)
+function walks.SoundComposition(value, visitor)
+	--: is(value, sounds.SoundComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.discriminator == "given" then walks.Given(value, visitor)
+		if value.discriminator == "source" then walks.SourcedSound(value, visitor)
 		elseif value.discriminator == "silence" then return
 		elseif value.discriminator == "tone" then return
 		elseif value.discriminator == "noise" then return
-		elseif value.discriminator == "louder" then walks.Louder(value, visitor)
-		elseif value.discriminator == "mixed" then walks.Mixed(value, visitor)
-		elseif value.discriminator == "filtered" then walks.Filtered(value, visitor)
-		elseif value.discriminator == "in time" then walks.InTime(value, visitor)
-		elseif value.discriminator == "stretched" then walks.Stretched(value, visitor)
-		elseif value.discriminator == "sequence" then walks.Sequence(value, visitor)
-		else walks.Rearranged(value, visitor) end
+		elseif value.discriminator == "amplified" then walks.AmplifiedSound(value, visitor)
+		elseif value.discriminator == "mixed" then walks.MixedSound(value, visitor)
+		elseif value.discriminator == "filtered" then walks.FilteredSound(value, visitor)
+		elseif value.discriminator == "retimed" then walks.RetimedSound(value, visitor)
+		elseif value.discriminator == "time-stretched" then walks.TimeStretchedSound(value, visitor)
+		elseif value.discriminator == "sequence" then walks.SoundSequence(value, visitor)
+		else walks.ChannelMappedSound(value, visitor) end
 end
 
 function M.SoundSource(value, watcher)
@@ -517,7 +517,7 @@ end
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	return texts.SoundSource(call.on) .. ": read(" .. texts.Stretch(call.given) .. ")" .. call_observer.create_result_formatter(texts.Samples)(call.result)
+	return texts.SoundSource(call.on) .. ": read_samples(" .. texts.SampleRange(call.given) .. ")" .. call_observer.create_result_formatter(texts.SoundSamples)(call.result)
 end
 
 -- For the wrapper modules of interfaces that use these types.

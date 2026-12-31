@@ -2,11 +2,11 @@
 -- docs/media.md, "The spectrogram", has the reasons.
 --
 --   sound_spectrograms.new({ memory, now_ms, wake }) -> Service: for all files of the app; now_ms, wake: linux.system's
---   Service.of(film, track, samples, timers) -> Spectrogram: of the `track`-th sound of a video.video Film that nothing else uses, which it closes. samples: how many the
+--   Service.of(film, track, samples, timers) -> Spectrogram: of the `track`-th sound of a video.video_reader Film that nothing else uses, which it closes. samples: how many the
 --     sound has. timers: those of the UI that shows it (ui.timer), which give it its turns
 --   Spectrogram:
 --     width, height: of its picture as it's seen first: at most WIDEST by ROWS. per: how many samples a column of that has, rate: samples a second
---     picture(scale, colors, peaks) -> a Source: audio_analysis.spectrogram's rows and colors. The same one for the same three, so that its tiles are shared. peaks: video.video's
+--     picture(scale, colors, peaks) -> a Source: audio_analysis.spectrogram's rows and colors. The same one for the same three, so that its tiles are shared. peaks: video.video_reader's
 --       of the whole sound, or nil: where a tile's columns were measured from a part of their samples only, those in which the peaks met a sample at full scale are
 --       marked as clipped, too. Its finest step has a column
 --       for every HOP samples, so the picture can be read 2^-finest times as large, and has as many times the rows then
@@ -17,7 +17,7 @@
 -- what waits for the system (linux.sockets' wake) can come several times in a turn, whenever something in it waits for the compositor.
 -- A column that covers more than HOP samples is the loudest of at most WINDOWS spectra, evenly spread over it, so a tile costs no more in a long file: where they
 -- lie apart, only their samples are asked for; where they are near, all that is between them, so that no clipped sample is missed there (Strip.is_whole).
-local films = require("video.video")
+local films = require("video.video_reader")
 local larges = require("image.large_image")
 local memories = require("bind.memory")
 local pictures = require("image.image_reader")
@@ -34,7 +34,7 @@ local HOP = 512
 -- How large the picture is as it's seen first: as wide as fits a window, and a row for every other frequency of a spectrum.
 local WIDEST, ROWS = 2048, 512
 local WINDOWS = 4
--- What the film's process decodes for a question (video.samples): all that lies between it and the one before if that is less than NEAR seconds, otherwise SETTLES
+-- What the film's process decodes for a question (video.sound_decoder): all that lies between it and the one before if that is less than NEAR seconds, otherwise SETTLES
 -- seconds before it. A column gets as many spectra as cost at most MOST_DECODED seconds of that, or else as few as cost the least.
 local NEAR, SETTLES, MOST_DECODED = 2, 0.5, 1
 -- Samples that are asked for at once: 0.5 MB with two channels.
@@ -48,7 +48,7 @@ local LOOK, TICKS = 16, 6
 -- After this long without a tile (ms), the film's process is ended. The next tile starts it again.
 local RESTS = 3000
 
-local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
+local SIZE, BINS = spectrogram.WINDOW_SAMPLES, spectrogram.FREQUENCY_BIN_COUNT
 
 --: Options = {
 --:   memory = memories.Memory,
@@ -57,7 +57,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --: }
 -- Does some of its work, until the time `until_` at the latest -> whether it has nothing left to do for now.
 --: Step = Function({ Number }, { Boolean })
---: Heard = Function({ Optional(spectrogram.Strip), Optional(String) }, {})
+--: Heard = Function({ Optional(spectrogram.SpectrogramStrip), Optional(String) }, {})
 -- from, count: the samples that were asked for. first, windows: which spectra are made of them. done: how many of these are. is_taken: the reader has them.
 --: Piece = {
 --:   samples = memories.Floats,
@@ -72,7 +72,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 -- asked, done: how many spectra are asked for and made. stop: ends what the film was asked.
 --: Making = {
 --:   key = String,
---:   strip = spectrogram.Strip,
+--:   strip = spectrogram.SpectrogramStrip,
 --:   first = Number,
 --:   per = Number,
 --:   each = Number,
@@ -94,7 +94,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --:   hearing = List(Heard),
 --: }
 --: Kept = {
---:   strip = spectrogram.Strip,
+--:   strip = spectrogram.SpectrogramStrip,
 --:   used = Number,
 --: }
 --: Spectrogram = {
@@ -102,11 +102,11 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --:   height = Number,
 --:   per = Number,
 --:   rate = Number,
---:   picture = Function({ String, String, Optional(films.Peaks) }, { larges.ImageSource }),
+--:   picture = Function({ String, String, Optional(films.WaveformPeaks) }, { larges.ImageSource }),
 --:   close = Function({}, {}),
 --: }
 --: Service = {
---:   of = Function({ films.Film, Number, Number, timers.Timers }, { Spectrogram }),
+--:   of = Function({ films.OpenVideo, Number, Number, timers.Timers }, { Spectrogram }),
 --: }
 
 local Asked = {}
@@ -150,13 +150,13 @@ function M.new(o)
 		steps[#steps + 1] = step
 		for _, ask in ipairs(asking) do ask() end
 	end
-	local reader = spectrogram.reader()
+	local reader = spectrogram.create_analyzer()
 
 	local function of(film, track, samples, clock)
-		--: is(film, films.Film); is(track, Number); is(samples, Number); is(clock, timers.Timers)
+		--: is(film, films.OpenVideo); is(track, Number); is(samples, Number); is(clock, timers.Timers)
 		--: returns(Spectrogram)
-		local sound = film.sounds[track]
-		local rate, channels = sound and sound.rate or 44100, sound and sound.channels or 1
+		local sound = film.sound_tracks[track]
+		local rate, channels = sound and sound.samples_per_second or 44100, sound and sound.channels or 1
 		local columns, deep = max(1, ceil(samples / HOP)), 0
 		while ceil(columns / 2 ^ deep) > WIDEST do deep = deep + 1 end
 		local width, per_column = ceil(columns / 2 ^ deep), HOP * 2 ^ deep
@@ -181,7 +181,7 @@ function M.new(o)
 			film:stop_idle_processes()
 		end
 		local function settle(job, strip, why)
-			--: is(job, Making); is(strip, Optional(spectrogram.Strip)); is(why, Optional(String))
+			--: is(job, Making); is(strip, Optional(spectrogram.SpectrogramStrip)); is(why, Optional(String))
 			--: returns()
 			if job.is_over then return end
 			job.is_over = true
@@ -191,13 +191,13 @@ function M.new(o)
 			if strip then
 				uses = uses + 1
 				local new = { strip = strip, used = uses } --: is(new, Kept)
-				kept[job.key], taken = new, taken + strip.columns * BINS
+				kept[job.key], taken = new, taken + strip.column_count * BINS
 				while taken > KEPT do
 					local oldest, least = nil, math.huge --: is(oldest, Optional(String))
 					for key, one in pairs(kept) do if one.used < least and key ~= job.key then oldest, least = key, one.used end end
 					local gone = oldest and kept[oldest]
 					if not oldest or not gone then break end
-					kept[oldest], taken = nil, taken - gone.strip.columns * BINS
+					kept[oldest], taken = nil, taken - gone.strip.column_count * BINS
 				end
 			end
 			for _, hear in ipairs(job.hearing) do hear(strip, why) end
@@ -221,7 +221,7 @@ function M.new(o)
 			from = max(0, from)
 			local count = to - from
 			job.asked = first + windows
-			local request = film:sound(track, from, count, function(samples_, why)
+			local request = film:read_samples(track, from, count, function(samples_, why)
 				job.stop = nil
 				if job.is_over then return end
 				if not samples_ then return settle(job, nil, why or "the audio can't be read") end
@@ -246,13 +246,13 @@ function M.new(o)
 						return true
 					end
 					if not piece.is_taken then
-						reader.add_samples(piece.samples, channels, piece.count, piece.from - job.first, job.per, job.strip)
+						reader.set_samples(piece.samples, channels, piece.count, piece.from - job.first, job.per, job.strip)
 						piece.is_taken = true
 					end
 					while piece.done < piece.windows do
 						if o.now_ms() >= until_ then return false end
 						local n = piece.first + piece.done
-						reader.measure(job.first + floor((n + 0.5) * job.stride) - SIZE / 2 - piece.from, job.strip, floor(n / job.each))
+						reader.analyze_column(job.first + floor((n + 0.5) * job.stride) - SIZE / 2 - piece.from, job.strip, floor(n / job.each))
 						piece.done, job.done = piece.done + 1, job.done + 1
 					end
 					table.remove(job.pieces, 1)
@@ -275,7 +275,7 @@ function M.new(o)
 				if n <= wanted.per / HOP and cost < least then each, least = n, cost end
 				n = n / 2
 			end
-			local job = { key = wanted.key, strip = spectrogram.strip(o.memory, wanted.columns), first = wanted.first, per = wanted.per, each = each, stride = wanted.per / each,
+			local job = { key = wanted.key, strip = spectrogram.create_strip(o.memory, wanted.columns), first = wanted.first, per = wanted.per, each = each, stride = wanted.per / each,
 				windows = wanted.columns * each, asked = 0, done = 0, pieces = {}, hearing = wanted.hearing, stop = nil, is_over = false, is_working = false } --: is(job, Making)
 			-- Spectra this near are decoded through anyway.
 			job.strip.is_complete = job.stride * 2 <= PIECE
@@ -320,14 +320,14 @@ function M.new(o)
 
 		local sources = {} --: is(sources, Map(String, larges.ImageSource))
 		local function picture(scale, colors, peaks)
-			--: is(scale, String); is(colors, String); is(peaks, Optional(films.Peaks))
+			--: is(scale, String); is(colors, String); is(peaks, Optional(films.WaveformPeaks))
 			--: returns(larges.ImageSource)
-			local key = scale .. " " .. colors .. (peaks and " " .. peaks.count .. " " .. peaks.per or "")
+			local key = scale .. " " .. colors .. (peaks and " " .. peaks.pair_count .. " " .. peaks.samples_per_pair or "")
 			local known = sources[key]
 			if known then return known end
-			local source = setmetatable({ width = width, height = ROWS, frame_count = 1, has_alpha = false, finest_mipmap_level = -deep, strip = strip_of, scale = scale, colors = spectrogram.colors(colors),
+			local source = setmetatable({ width = width, height = ROWS, frame_count = 1, has_alpha = false, finest_mipmap_level = -deep, strip = strip_of, scale = scale, colors = spectrogram.get_color_map(colors),
 				per = per_column, rate = rate, memory = o.memory, work = work, now_ms = o.now_ms, peaks = peaks }, Tiled)
-			--: is(source.peaks, Optional(films.Peaks))
+			--: is(source.peaks, Optional(films.WaveformPeaks))
 			sources[key] = source
 			return source
 		end
@@ -361,17 +361,17 @@ function Tiled:read(wanted, shown)
 	--: is(request.on_cancel, Optional(Function({}, {})))
 	local first = floor(part.x * self.per + 0.5)
 	local heard = function(strip, why)
-		--: is(strip, Optional(spectrogram.Strip)); is(why, Optional(String))
+		--: is(strip, Optional(spectrogram.SpectrogramStrip)); is(why, Optional(String))
 		request.on_cancel = nil
 		if request.is_canceled then return end
 		if not strip then return shown(nil, why) end
-		local rows = spectrogram.rows(self.scale, self.rate, self.height / by, part.y / by, down)
+		local rows = spectrogram.create_rows(self.scale, self.rate, self.height / by, part.y / by, down)
 		local px, at, ticks = self.memory.UInt32s(across * down), 0, part.y == 0 and TICKS or 0
 		local peaks, also = self.peaks, nil --: is(also, Optional(memories.Bytes))
 		if peaks and ticks > 0 and not strip.is_complete then
 			local marked = self.memory.Bytes(across)
 			for c = 0, across - 1 do
-				for i = floor((first + c * per) / peaks.per), min(peaks.count - 1, floor((first + (c + 1) * per - 1) / peaks.per)) do
+				for i = floor((first + c * per) / peaks.samples_per_pair), min(peaks.pair_count - 1, floor((first + (c + 1) * per - 1) / peaks.samples_per_pair)) do
 					if sound_peaks.is_clipped(peaks, i) then
 						marked:set(c, 1)
 						break
@@ -383,7 +383,7 @@ function Tiled:read(wanted, shown)
 		self.work(function(until_)
 			while at < down and not request.is_canceled do
 				if self.now_ms() >= until_ then return false end
-				spectrogram.paint(strip, rows, self.colors, px, at, min(down, at + LOOK) - 1, ticks, also)
+				spectrogram.draw_rows(strip, rows, self.colors, px, at, min(down, at + LOOK) - 1, ticks, also)
 				at = at + LOOK
 			end
 			if not request.is_canceled then

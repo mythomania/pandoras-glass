@@ -9,12 +9,12 @@
 --
 -- The graph is linux.system's sound_graph: the user's PipeWire server, with what its session manager lets this user connect. A system without one has the view too, which
 -- then says that it can't show anything.
--- The connections that a person made in the view are remembered from the start on, with or without a window (audio_io.remembered_connections): its keeper follows the graph
+-- The connections that a person made in the view are remembered from the start on, with or without a window (audio_io.reconnecting_connection_store): its keeper follows the graph
 -- only while something is remembered, so the server isn't looked for before that.
 -- Icons are read from the desktop entries and icon folders of $XDG_DATA_HOME and $XDG_DATA_DIRS (XDG Base Directory Specification 0.8), which are files that any program
 -- of the user can read. Windows are what sway or Hyprland tell every program of the session: titles, process numbers and application ids.
 local abilities = require("computer.platform_interface")
-local connection_keeper = require("audio_io.connection_keeper")
+local connection_store = require("audio_io.connection_store")
 local icon_files = require("applications.icon_files")
 local programs = require("pdog.program")
 local savings = require("files.save_queue")
@@ -27,14 +27,14 @@ local values = require("web.json_validation")
 local M = {}
 
 --: local Json = json.Json
---: local Identity = connection_keeper.Identity
---: local Remembered = connection_keeper.SavedConnection
+--: local Identity = connection_store.EndpointIdentity
+--: local Remembered = connection_store.SavedConnection
 
 local AT = "sound_connections"
 M.AT = AT
 -- Pixels: as large as a tile shows an icon on a screen of twice the density.
 local ICON = 64
--- The file in the state folder: { "remembered": [ { "from": Identity, "to": Identity } ] }, an Identity as audio_io.remembered_connections has it.
+-- The file in the state folder: { "remembered": [ { "from": Identity, "to": Identity } ] }, an Identity as audio_io.reconnecting_connection_store has it.
 local KEPT = "sound_connections.json"
 -- What the app itself is called there (its app_id, pdog.startup.main), and was before its name changed.
 local OWN, EARLIER_OWN = "pdog", "^everything$"
@@ -43,9 +43,9 @@ local OWN, EARLIER_OWN = "pdog", "^everything$"
 local function identity_out(one)
 	--: is(one, Identity)
 	--: returns(Json)
-	local fields = { gives = one.is_source, kind = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
-	if one.stream_description then fields.about = one.stream_description end
-	if one.program_file then fields.program_file = one.program_file end
+	local fields = { gives = one.is_source, kind = one.endpoint_type, application = one.identifier } --: is(fields, Map(String, Json))
+	if one.required_stream_description then fields.about = one.required_stream_description end
+	if one.executable_name then fields.program_file = one.executable_name end
 	if one.icon_name then fields.icon_name = one.icon_name end
 	if one.last_stream_description then fields.said = one.last_stream_description end
 	return { discriminator = "object", fields = fields }
@@ -59,7 +59,7 @@ local function identity_in(value)
 		--: returns(Optional(String))
 		return type(given) == "string" and given or nil
 	end
-	return { is_source = values.expect_boolean(f.gives), endpoint_type = values.expect_text(f.kind), application = values.expect_text(f.application):gsub(EARLIER_OWN, OWN), stream_description = text(f.about), program_file = text(f.program_file), icon_name = text(f.icon_name), last_stream_description = text(f.said) }
+	return { is_source = values.expect_boolean(f.gives), endpoint_type = values.expect_text(f.kind), identifier = values.expect_text(f.application):gsub(EARLIER_OWN, OWN), required_stream_description = text(f.about), executable_name = text(f.program_file), icon_name = text(f.icon_name), last_stream_description = text(f.said) }
 end
 -- What the keeper reads and writes. A file that can't be read is nothing remembered, and it's replaced by the next write.
 local function kept(saving, path, log)
@@ -97,7 +97,7 @@ local function create_sound_connection_roots(o)
 	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
 	local graph = sys.sound_graph
 	local read, write = kept(o.saving, o.state .. "/" .. KEPT, o.log)
-	local keeper = graph and require("audio_io.remembered_connections").create_connection_store({ graph = graph, event_loop = tools, read = read, write = write })
+	local keeper = graph and require("audio_io.reconnecting_connection_store").create_connection_store({ graph = graph, event_loop = tools, read_saved_connections = read, save_connections = write })
 	if not keeper then
 		-- Without a sound server: a keeper of a graph that can't be looked at, so that the view opens and says so.
 		local function refuse(told) return results.deliver_later(tools, told, results.failed("PipeWire is required")) end
@@ -106,7 +106,7 @@ local function create_sound_connection_roots(o)
 			--: returns(results.Operation)
 			return { cancel = function() end }
 		end
-		keeper = { graph = { read_graph = refuse, follow = follow, connect = refuse_change, disconnect = refuse_change, levels = nil }, read_connections = refuse, follow = follow, remember = refuse_change, add_connection = refuse_change, forget = refuse_change } --: is(keeper, connection_keeper.ConnectionStore)
+		keeper = { graph = { read_graph = refuse, subscribe_to_changes = follow, connect = refuse_change, disconnect = refuse_change, create_level_meter = nil }, read_connections = refuse, subscribe_to_changes = follow, remember_connection = refuse_change, add_connection = refuse_change, forget_connection = refuse_change } --: is(keeper, connection_store.ConnectionStore)
 	end
 	local listing = nil --: is(listing, Optional(sound_rows.Listing))
 	local listed = graph and { listing = function()
@@ -117,7 +117,7 @@ local function create_sound_connection_roots(o)
 	end } or nil --: is(listed, Optional(Sounds))
 	local kept_by = keeper
 	local tool = { id = "sound_connections", run = function() o.open(AT, "Sound connections") end } --: is(tool, programs.General)
-	return { listed = listed, begins = { [AT] = function(side) return require("audio_io.connection_keeper_codec").ConnectionStore(side).write(kept_by, AT) end },
+	return { listed = listed, begins = { [AT] = function(side) return require("audio_io.connection_store_codec").ConnectionStore(side).write(kept_by, AT) end },
 		tools = { tool } }
 end
 

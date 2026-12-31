@@ -8,38 +8,38 @@ local call_observer = require("call_observer")
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
 
-function kinds.Point(_)
+function kinds.Keyframe(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(animated_values.Point, animated_values.Point))
+	--: returns(call_observer.ValueWrapper(animated_values.Keyframe, animated_values.Keyframe))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Point(value)
-	--: is(value, animated_values.Point)
+function texts.Keyframe(value)
+	--: is(value, animated_values.Keyframe)
 	--: returns(String)
-	return call_observer.format_record("Point", call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)) .. call_observer.format_field("value", call_observer.text_from_number(value.value)) .. call_observer.format_field("to_next", call_observer.quote_text(value.to_next)))
+	return call_observer.format_record("Keyframe", call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)) .. call_observer.format_field("value", call_observer.text_from_number(value.value)) .. call_observer.format_field("interpolation", call_observer.quote_text(value.interpolation)))
 end
 
-function kinds.Moving(_)
+function kinds.KeyframeAnimation(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(animated_values.Moving, animated_values.Moving))
+	--: returns(call_observer.ValueWrapper(animated_values.KeyframeAnimation, animated_values.KeyframeAnimation))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Moving(value)
-	--: is(value, animated_values.Moving)
+function texts.KeyframeAnimation(value)
+	--: is(value, animated_values.KeyframeAnimation)
 	--: returns(String)
-	return call_observer.format_record("Moving", call_observer.format_field("points", call_observer.create_list_formatter(texts.Point)(value.points)))
+	return call_observer.format_record("KeyframeAnimation", call_observer.format_field("keyframes", call_observer.create_list_formatter(texts.Keyframe)(value.keyframes)))
 end
 
-function kinds.Value(_)
+function kinds.AnimatedNumber(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(animated_values.Value, animated_values.Value))
+	--: returns(call_observer.ValueWrapper(animated_values.AnimatedNumber, animated_values.AnimatedNumber))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Value(value)
-	--: is(value, animated_values.Value)
+function texts.AnimatedNumber(value)
+	--: is(value, animated_values.AnimatedNumber)
 	--: returns(String)
 		if type(value) == "number" then return call_observer.text_from_number(value)
-		else return texts.Moving(value) end
+		else return texts.KeyframeAnimation(value) end
 end
 
 -- For the wrapper modules of interfaces that use these types.

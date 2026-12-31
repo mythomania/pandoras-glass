@@ -48,7 +48,7 @@ What has no such wall refuses: nothing runs with all rights because the wall was
   so, as in a folder on `C:\` that an administrator made, nothing is opened.
 - Windows starts no container without a profile (ERROR_FILE_NOT_FOUND), but only the start needs it: it's deleted right after, so nothing is left if somebody kills this program.
 
-**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `audio_io/mixed_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
+**Sound** (`lua/windows/sound_lines.lua`, `data/c/win/source/sound.c`): one stream by WASAPI in shared mode, to the speaker that Windows has as its default, also when that becomes another one. `audio_io/mixed_sound_output.lua` mixes into it. The thread that has deadlines is C and takes from a ring of 50 ms.
 
 **Windows** (`data/c/win/source/windows.c`, `lua/windows/{desk,pane,popup,window}.lua`) have a thread of their own in the library, as Windows runs loops of its own while one is moved or something is dragged. What
 happens is put in a queue that Lua reads in `poll`; the thread wakes the one port. It waits for Lua in only one case, below.
@@ -104,7 +104,7 @@ The download was unpacked with Explorer on Windows 11, with the mark of a file f
 | The program | start without a console, folders, texts, data files, saving, looks, the settings, the magnifier over several windows, colors from packed grammars, the icon, dark and light while it runs, quitting and coming back with all windows, also after being killed; files on the command line; "Open with" and its removal | | |
 | Files | reading, writing, renaming, new folders, the trash and back, holding | links, second names, alternate data streams, hearing of changes, drives | that links need "developer mode"; names over 260 characters; what is on the disk after a power cut; network shares |
 | Shut in | both kinds, see below; what a crash left is cleared away; 200 MB at once are refused where 100 are allowed | that it's refused where there's no AppContainer | |
-| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `video/video.lua` (the program has no player yet, on Linux neither) | | |
+| Pictures, films | pictures; small ones in folders, also of films; pictures and sound of a film by `video/video_reader.lua` (the program has no player yet, on Linux neither) | | |
 | Sound | that time goes on without a speaker | a tone, whole and without a gap | a real speaker, how late it is, choosing another one |
 | Network | | names, connections, listening, TLS with Windows' certificates | |
 | Windows | half and wholly transparent, moving, resizing with a kept shape, clicks through what is empty in pictures and folders, coming back to their places and virtual desktops | pinned to an edge, popups in popups, density 1.5 | a graphics card; other densities while it runs; a screen that goes; coming back to a second screen |
@@ -163,6 +163,6 @@ Run it again after a large update of Windows.
 - `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `input/dbus.lua` and `sound`, with descriptors that go along with bytes; `linux/proc_and_sys.lua` to `processes/processes.lua`.
 - `lua/apart/*`: libraries of the system as ELF, limits by Landlock. `lua/gpu/drivers.lua`: ELF, glibc's loader, manifests in `/usr/share`.
 - `lua/input/*`: xkb keymaps, compose files in `/usr/share/X11`, IBus.
-- Paths written out: `media/ffmpeg_live.lua`, `pages/chromium.lua`, `pages/webkit.lua`.
+- Paths written out: `media/ffmpeg_live_media.lua`, `pages/chromium.lua`, `pages/webkit.lua`.
 - Only on Linux by what they are, so nothing to change: `declarative_configuration/nixos.lua`, `schedules/{systemd_tasks,runit_services,cron_tasks}.lua`, `settings/{gsettings,sysctl}.lua`,
   `programs/{apk,nix_profile}.lua`, `sounds/{alsa_*,pipewire*,pulse_*,jack_*}.lua`, `kernel/*`, `linux/{machine,panels,supplies,netlink}.lua`, `logs/journal.lua`.

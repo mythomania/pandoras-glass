@@ -1,67 +1,54 @@
--- Numbers that may change with time, such as how loud something is or where it is.
---
---   Value: a Number, or "moving": points in the order of their times. Before the first it's the first's, after the last the last's.
---     to_next: how it gets from a point to the next: "straight"; "smooth": slowly at first and at the end, 3s^2 - 2s^3; or "held": it stays, and jumps
---
---   values.at(value, seconds) -> what it is then
---   values.shifted(value, seconds): the same, as much later
---   values.only(from_seconds, to_seconds): 1 from then to then, and 0 otherwise
---   values.problem_of(value) -> why it makes no sense, or nil
+-- Numbers that can change over time, such as a volume or a position.
 local M = {}
 
---: Point = { at_seconds = Number, value = Number, to_next = OneOf("straight", "smooth", "held") }
---: Moving = { discriminator = "moving", points = List(Point) }
---: Value = OneOf(Number, Moving)
+-- interpolation: how the value changes until the next keyframe. "smoothstep": 3t² − 2t³, slow at both ends. "hold": keeps this value, then
+-- jumps.
+--: Keyframe = { at_seconds = Number, value = Number, interpolation = OneOf("linear", "smoothstep", "hold") }
+-- keyframes: in ascending order of time, at least one. Before the first and after the last, the value is that of the nearest keyframe.
+--: KeyframeAnimation = { discriminator = "keyframes", keyframes = List(Keyframe) }
+--: AnimatedNumber = OneOf(Number, KeyframeAnimation)
 
-function M.evaluate_at(value, seconds)
-	--: is(value, Value)
-	--: is(seconds, Number)
+function M.evaluate_at(value, at_seconds)
+	--: is(value, AnimatedNumber)
+	--: is(at_seconds, Number)
 	--: returns(Number)
 	if type(value) == "number" then return value end
-	local before = nil
-	--: is(before, Optional(Point))
-	for _, point in ipairs(value.points) do
-		if seconds < point.at_seconds then
-			if not before then return point.value end
-			if before.to_next == "held" then return before.value end
-			local share = (seconds - before.at_seconds) / (point.at_seconds - before.at_seconds)
-			if before.to_next == "smooth" then share = share * share * (3 - 2 * share) end
-			return before.value + (point.value - before.value) * share
+	local previous = nil
+	--: is(previous, Optional(Keyframe))
+	for _, keyframe in ipairs(value.keyframes) do
+		if at_seconds < keyframe.at_seconds then
+			if not previous then return keyframe.value end
+			if previous.interpolation == "hold" then return previous.value end
+			local share = (at_seconds - previous.at_seconds) / (keyframe.at_seconds - previous.at_seconds)
+			if previous.interpolation == "smoothstep" then share = share * share * (3 - 2 * share) end
+			return previous.value + (keyframe.value - previous.value) * share
 		end
-		before = point
+		previous = keyframe
 	end
-	return before and before.value or 0
+	return previous and previous.value or 0
 end
 
-function M.shifted(value, seconds)
-	--: is(value, Value)
-	--: is(seconds, Number)
-	--: returns(Value)
-	if type(value) == "number" then return value end
-	local points = {} --: is(points, List(Point))
-	for i, point in ipairs(value.points) do points[i] = { at_seconds = point.at_seconds + seconds, value = point.value, to_next = point.to_next } end
-	return { discriminator = "moving", points = points }
+-- Returns a value that is 1 from start_seconds until end_seconds, and 0 before and after.
+function M.create_rectangular_pulse(start_seconds, end_seconds)
+	--: is(start_seconds, Number)
+	--: is(end_seconds, Number)
+	--: returns(AnimatedNumber)
+	return { discriminator = "keyframes", keyframes = { { at_seconds = start_seconds - 1, value = 0, interpolation = "hold" }, { at_seconds = start_seconds, value = 1, interpolation = "hold" }, { at_seconds = end_seconds, value = 0, interpolation = "hold" } } }
 end
 
-function M.create_rectangular_pulse(from_seconds, to_seconds)
-	--: is(from_seconds, Number)
-	--: is(to_seconds, Number)
-	--: returns(Value)
-	return { discriminator = "moving", points = { { at_seconds = from_seconds - 1, value = 0, to_next = "held" }, { at_seconds = from_seconds, value = 1, to_next = "held" }, { at_seconds = to_seconds, value = 0, to_next = "held" } } }
-end
-
-function M.problem_of(value)
-	--: is(value, Value)
+-- Returns the error message if the value is invalid, otherwise nil.
+function M.find_animation_error(value)
+	--: is(value, AnimatedNumber)
 	--: returns(Optional(String))
 	if type(value) == "number" then return (value ~= value or value == math.huge or value == -math.huge) and "a value has to be a number that can be written" or nil end
-	local last = nil
-	--: is(last, Optional(Number))
-	for _, point in ipairs(value.points) do
-		if last and point.at_seconds <= last then return "the points of a value have to be in the order of their times" end
-		if point.value ~= point.value or math.abs(point.value) == math.huge then return "a value has to be a number that can be written" end
-		last = point.at_seconds
+	local last_seconds = nil
+	--: is(last_seconds, Optional(Number))
+	for _, keyframe in ipairs(value.keyframes) do
+		if last_seconds and keyframe.at_seconds <= last_seconds then return "the points of a value have to be in the order of their times" end
+		if keyframe.value ~= keyframe.value or math.abs(keyframe.value) == math.huge then return "a value has to be a number that can be written" end
+		last_seconds = keyframe.at_seconds
 	end
-	if not last then return "a value that moves needs a point" end
+	if not last_seconds then return "a value that moves needs a point" end
 	return nil
 end
 

@@ -1,7 +1,7 @@
 -- Plays films and sound in a page, with the browser's own player and its controls. On the desktop it's pdog.viewers.video.
 --
 --   playing.new(browser, put_there, from) -> a Way with the id "film". put_there(put): a document that is a <div> of the page, and put(node) when it's there
---     from: spectrograms(told): told(the computer's audio_analysis.spectrograms); file_of(part): the File that a Thing is; bytes: as in browser_client.resource_requests
+--     from: spectrograms(told): told(the computer's audio_analysis.spectrogram_images); file_of(part): the File that a Thing is; bytes: as in browser_client.resource_requests
 --
 -- A file with sound alone has its spectrogram below the player, once the computer has made it: a <figure> with the picture as an <img>, the frequencies and the
 -- times as lists of labels over it, and a line at the position. A click in it goes to that time. docs/media.md, "The spectrogram", says what a window has more.
@@ -13,9 +13,9 @@ local files = require("files.file")
 local invoking = require("actions.action")
 local json = require("web.json")
 local results = require("results")
-local scales = require("audio_analysis.scales")
+local scales = require("audio_analysis.spectrogram_axes")
 local shown = require("ui.window_renderer")
-local spectrograms = require("audio_analysis.spectrograms")
+local spectrograms = require("audio_analysis.spectrogram_images")
 local thing = require("pdog.resource")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
@@ -36,7 +36,7 @@ local PICTURE_WIDE, PICTURE_HIGH, APART_HZ, APART_TIME, AGAIN_MS = 640, 256, 28,
 local LABEL = "position:absolute;font:11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000;white-space:nowrap;pointer-events:none;"
 
 --: From = {
---:   spectrograms = Function({ Function({ spectrograms.Spectrograms }, {}) }, {}),
+--:   spectrograms = Function({ Function({ spectrograms.SpectrogramImages }, {}) }, {}),
 --:   file_of = Function({ thing.Resource }, { files.File }),
 --:   bytes = asking.Bytes,
 --: }
@@ -118,7 +118,7 @@ function M.new(browser, put_there, from)
 			--: is(look, spectrograms.SpectrogramInfo); is(picture, String)
 			--: returns()
 			local new, image, line = browser.document.createElement("figure"), browser.document.createElement("img"), browser.document.createElement("div")
-			local name = ("Spectrogram of %s: frequencies up to %s over %s"):format(around.resource.name, scales.hertz(look.rate / 2), scales.clock(look.seconds, false))
+			local name = ("Spectrogram of %s: frequencies up to %s over %s"):format(around.resource.name, scales.format_frequency(look.samples_per_second / 2), scales.format_time(look.duration_seconds, false))
 			new.style.cssText = ("position:relative;inline-size:min(100%%,%dpx);block-size:%dpx;margin-block-start:8px;overflow:hidden;cursor:pointer;"):format(PICTURE_WIDE, PICTURE_HIGH)
 			image.setAttribute("alt", name)
 			image.setAttribute("src", picture)
@@ -128,34 +128,34 @@ function M.new(browser, put_there, from)
 			local function place_at(hz)
 				--: is(hz, Number)
 				--: returns(Number)
-				return (1 - scales.height(look.scale, look.rate, hz)) * PICTURE_HIGH
+				return (1 - scales.height_from_frequency(look.frequency_scale, look.samples_per_second, hz)) * PICTURE_HIGH
 			end
-			local low, high = scales.frequency(look.scale, look.rate, 0), look.rate / 2
+			local low, high = scales.frequency_from_height(look.frequency_scale, look.samples_per_second, 0), look.samples_per_second / 2
 			local hertz, times = {}, {} --: is(hertz, List(Label)); is(times, List(Label))
-			local values = look.scale == "linear" and scales.even(scales.FREQUENCIES, low, high, APART_HZ * high / PICTURE_HIGH) or scales.rounds(low, high, place_at, APART_HZ)
+			local values = look.frequency_scale == "linear" and scales.list_multiples(scales.FREQUENCY_STEPS_HZ, low, high, APART_HZ * high / PICTURE_HIGH) or scales.list_round_numbers(low, high, place_at, APART_HZ)
 			table.sort(values)
 			for i = #values, 1, -1 do
 				local y = place_at(values[i] or 0)
 				-- The highest ones leave the top to the times.
-				if y >= 30 and y <= PICTURE_HIGH - 6 then hertz[#hertz + 1] = { text = scales.hertz(values[i] or 0), at = ("left:4px;top:%dpx;transform:translateY(-50%%);"):format(math.floor(y + 0.5)) } end
+				if y >= 30 and y <= PICTURE_HIGH - 6 then hertz[#hertz + 1] = { text = scales.format_frequency(values[i] or 0), at = ("left:4px;top:%dpx;transform:translateY(-50%%);"):format(math.floor(y + 0.5)) } end
 			end
-			local a_pixel = look.seconds / PICTURE_WIDE
-			for _, time in ipairs(scales.even(scales.TIMES, 0, look.seconds, APART_TIME * a_pixel)) do
-				if time / look.seconds < 0.93 then times[#times + 1] = { text = scales.clock(time, APART_TIME * a_pixel <= 0.5), at = ("left:calc(%s + 3px);top:10px;"):format(percent(time / look.seconds)) } end
+			local a_pixel = look.duration_seconds / PICTURE_WIDE
+			for _, time in ipairs(scales.list_multiples(scales.TIME_STEPS_SECONDS, 0, look.duration_seconds, APART_TIME * a_pixel)) do
+				if time / look.duration_seconds < 0.93 then times[#times + 1] = { text = scales.format_time(time, APART_TIME * a_pixel <= 0.5), at = ("left:calc(%s + 3px);top:10px;"):format(percent(time / look.duration_seconds)) } end
 			end
 			new.append(image)
 			new.append(labeled("Frequencies", hertz))
 			new.append(labeled("Times", times))
 			new.append(line)
 			local function follow()
-				line.style.setProperty("left", percent(math.max(0, math.min(1, video.currentTime / look.seconds))))
+				line.style.setProperty("left", percent(math.max(0, math.min(1, video.currentTime / look.duration_seconds))))
 			end
 			video.listen.timeupdate(follow)
 			follow()
 			new.listen.click(function(e)
 				local box = new.getBoundingClientRect()
 				if box.width <= 0 then return end
-				video.currentTime = math.max(0, math.min(1, (e.clientX - box.left) / box.width)) * look.seconds
+				video.currentTime = math.max(0, math.min(1, (e.clientX - box.left) / box.width)) * look.duration_seconds
 				follow()
 			end)
 			figure = new
@@ -185,7 +185,7 @@ function M.new(browser, put_there, from)
 				local file = from.file_of(around.viewed_part)
 				patiently(function(hear) return there.read_info(file, hear) end, function(look)
 					--: is(look, spectrograms.SpectrogramInfo)
-					patiently(function(hear) return there.read(file, hear) end, function(content)
+					patiently(function(hear) return there.read_image(file, hear) end, function(content)
 						--: is(content, String)
 						local made = browser.URL.createObjectURL(browser.Blob.new({ from.bytes.bytes_of(content) }, { type = "image/jpeg" }))
 						address = made

@@ -330,6 +330,32 @@ Images:
 | `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
 | `data_loss_message` | what a new image file lacks compared to the original, for the user |
 
+Sound, video and media:
+
+| Term | Meaning |
+|---|---|
+| `sample` | the values of all channels at one time, also in counts and rates: `sample_count`, `samples_per_second`, `first_sample`. PipeWire, PulseAudio and ALSA call this a frame; here, `frame` is only an image of a video |
+| `interleaved_samples` | the values of all channels of the first sample, then those of the second, and so on |
+| `gain`, `volume` | the factor by which a sound is amplified; the same as a setting of the user |
+| `track` | one of several sounds or subtitles of a video: `sound_track`, `subtitle_track`. In a music player, an entry of its queue |
+| `ImageComposition`, `SoundComposition`, `VideoComposition` | describes how sources are combined, without the result |
+| `source` | what provides the pixels or samples of a composition |
+| `StepRenderer`, `StepMixer` | carries out single operations of a composition, on images or sound |
+| `keyframe`; `key_frame` | a point of an animated value; an image of a video that can be decoded without others |
+| `timestamp_seconds`, `position_seconds` | when an image or sample belongs in its stream; where playback or reading is |
+| `duration_seconds` | how long something is. Only the search property `length_seconds` keeps its name, because users write it |
+| `timestamp_ticks` | a time in the unit of a file or stream, its time base |
+| `waveform_peaks`, `pair` | the minimum and maximum of each stretch of samples, for drawing a waveform; one such minimum and maximum |
+| `planes` | the samples of a video frame as the decoder returned them, before their conversion to RGB |
+| `seek`, `scrub` | go to a position; follow the user's drag along the timeline |
+| `live_media` | arrives in real time: a camera, a microphone, a screen or a stream |
+| `recording`, `segment` | live media saved to files; one of the consecutive files |
+| `is_lossless` | the result has exactly the same pixels or samples |
+| `bits_per_second` | a bitrate |
+| `mixing_space` | whether colors are mixed as linear light or as encoded sRGB |
+| `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
+| `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
+
 In all parts:
 
 | Term | Meaning |

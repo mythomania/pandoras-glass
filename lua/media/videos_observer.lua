@@ -13,24 +13,24 @@ local images_observer = require("media.images_observer")
 local sounds = require("media.sounds")
 local sounds_observer = require("media.sounds_observer")
 
---: Place = OneOf("About", "Font.content", "Image.values", "Line.text", "Samples.values", "Svg.content", "Text.text")
---: Line = { at_seconds = Number, seconds = Optional(Number), text = call_observer.ObservedContent }
---: TextLines = { discriminator = "lines", lines = List(Line) }
---: TextsInTime = { discriminator = "in time", texts = Texts, from_seconds = Number }
---: TextsPart = { texts = Texts, seconds = Number }
---: TextSequence = { discriminator = "sequence", parts = List(TextsPart) }
---: Texts = OneOf(TextLines, videos.GivenTexts, TextsInTime, TextSequence)
---: Subtitles = { texts = Texts, language = Optional(String), title = Optional(String) }
---: About = Map(String, call_observer.ObservedContent)
---: Film = { seconds = Number, picture = Optional(images_observer.Picture), pictures_per_second = Optional(Number), sounds = List(videos.Track), subtitles = List(Subtitles), chapters = List(videos.Chapter), about = About, cover = Optional(images_observer.Picture) }
---: GivenTexts_read = { does = "videos.GivenTexts.read", on = videos.GivenTexts, given = videos.Between, result = Optional(results.Result(List(Line))) }
---: Call = OneOf(GivenTexts_read, images_observer.Call, sounds_observer.Call)
+--: Place = OneOf("FontContent.content", "MetadataTags", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextImage.text")
+--: SubtitleLine = { start_seconds = Number, duration_seconds = Optional(Number), text = call_observer.ObservedContent }
+--: SubtitleLineList = { discriminator = "lines", lines = List(SubtitleLine) }
+--: RetimedSubtitles = { discriminator = "retimed", input = SubtitleComposition, start_seconds = Number }
+--: SubtitleSequencePart = { input = SubtitleComposition, duration_seconds = Number }
+--: SubtitleSequence = { discriminator = "sequence", parts = List(SubtitleSequencePart) }
+--: SubtitleComposition = OneOf(SubtitleLineList, videos.SubtitleSource, RetimedSubtitles, SubtitleSequence)
+--: SubtitleTrack = { subtitles = SubtitleComposition, language = Optional(String), title = Optional(String) }
+--: MetadataTags = Map(String, call_observer.ObservedContent)
+--: VideoComposition = { duration_seconds = Number, image = Optional(images_observer.ImageComposition), frames_per_second = Optional(Number), sound_tracks = List(videos.SoundTrack), subtitle_tracks = List(SubtitleTrack), chapters = List(videos.VideoChapter), metadata_tags = MetadataTags, cover_image = Optional(images_observer.ImageComposition) }
+--: SubtitleSource_read_lines = { does = "videos.SubtitleSource.read_lines", on = videos.SubtitleSource, given = videos.SubtitleTimeRange, result = Optional(results.Result(List(SubtitleLine))) }
+--: Call = OneOf(SubtitleSource_read_lines, images_observer.Call, sounds_observer.Call)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { GivenTexts = Optional(Function({ videos.GivenTexts }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
+--: Visitor = { SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local GivenTexts_originals = weak_map() --: is(GivenTexts_originals, Map(videos.GivenTexts, videos.GivenTexts))
+local SubtitleSource_originals = weak_map() --: is(SubtitleSource_originals, Map(videos.SubtitleSource, videos.SubtitleSource))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -66,18 +66,18 @@ end
 local function images_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(images_observer.Visitor)
-	return { PictureSource = visitor.PictureSource }
+	return { MediaImageSource = visitor.MediaImageSource }
 end
-local function walk_images_Picture(value, visitor)
-	--: is(value, images_observer.Picture)
+local function walk_images_ImageComposition(value, visitor)
+	--: is(value, images_observer.ImageComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-	images_observer.walks.Picture(value, images_visitor(visitor))
+	images_observer.walks.ImageComposition(value, images_visitor(visitor))
 end
-local function kind_images_Picture(watcher)
+local function kind_images_ImageComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Picture, images_observer.Picture))
-	return images_observer.kinds.Picture(images_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(images.ImageComposition, images_observer.ImageComposition))
+	return images_observer.kinds.ImageComposition(images_watcher(watcher))
 end
 
 local function sounds_watcher(watcher)
@@ -90,426 +90,426 @@ local function sounds_visitor(visitor)
 	--: returns(sounds_observer.Visitor)
 	return { SoundSource = visitor.SoundSource }
 end
-local function walk_sounds_Sound(value, visitor)
-	--: is(value, sounds.Sound)
+local function walk_sounds_SoundComposition(value, visitor)
+	--: is(value, sounds.SoundComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-	sounds_observer.walks.Sound(value, sounds_visitor(visitor))
+	sounds_observer.walks.SoundComposition(value, sounds_visitor(visitor))
 end
-local function kind_sounds_Sound(watcher)
+local function kind_sounds_SoundComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(sounds.Sound, sounds.Sound))
-	return sounds_observer.kinds.Sound(sounds_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(sounds.SoundComposition, sounds.SoundComposition))
+	return sounds_observer.kinds.SoundComposition(sounds_watcher(watcher))
 end
 
-function kinds.Line(watcher)
+function kinds.SubtitleLine(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Line, Line))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleLine, SubtitleLine))
 	local function create_observed_value(value)
-		--: is(value, videos.Line)
-		--: returns(Line)
-		local own = { at_seconds = value.at_seconds, seconds = value.seconds, text = call_observer.create_content_wrapper(keeps(watcher, "Line.text")).create_observed_value(value.text) } --: is(own, Line)
+		--: is(value, videos.SubtitleLine)
+		--: returns(SubtitleLine)
+		local own = { start_seconds = value.start_seconds, duration_seconds = value.duration_seconds, text = call_observer.create_content_wrapper(keeps(watcher, "SubtitleLine.text")).create_observed_value(value.text) } --: is(own, SubtitleLine)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Line(value)
-	--: is(value, Line)
+function texts.SubtitleLine(value)
+	--: is(value, SubtitleLine)
 	--: returns(String)
-	return call_observer.format_record("Line", call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
+	return call_observer.format_record("SubtitleLine", call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("duration_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.duration_seconds)) .. call_observer.format_field("text", call_observer.text_from_content(value.text)))
 end
 
-function kinds.TextLines(watcher)
+function kinds.SubtitleLineList(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.TextLines, TextLines))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleLineList, SubtitleLineList))
 	local function create_observed_value(value)
-		--: is(value, videos.TextLines)
-		--: returns(TextLines)
-		local own = { discriminator = "lines", lines = call_observer.create_list_wrapper(kinds.Line(watcher)).create_observed_value(value.lines) } --: is(own, TextLines)
+		--: is(value, videos.SubtitleLineList)
+		--: returns(SubtitleLineList)
+		local own = { discriminator = "lines", lines = call_observer.create_list_wrapper(kinds.SubtitleLine(watcher)).create_observed_value(value.lines) } --: is(own, SubtitleLineList)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.TextLines(value)
-	--: is(value, TextLines)
+function texts.SubtitleLineList(value)
+	--: is(value, SubtitleLineList)
 	--: returns(String)
-	return call_observer.format_record("TextLines", call_observer.format_field("lines", call_observer.create_list_formatter(texts.Line)(value.lines)))
+	return call_observer.format_record("SubtitleLineList", call_observer.format_field("lines", call_observer.create_list_formatter(texts.SubtitleLine)(value.lines)))
 end
 
-function kinds.Between(_)
+function kinds.SubtitleTimeRange(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Between, videos.Between))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleTimeRange, videos.SubtitleTimeRange))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Between(value)
-	--: is(value, videos.Between)
+function texts.SubtitleTimeRange(value)
+	--: is(value, videos.SubtitleTimeRange)
 	--: returns(String)
-	return call_observer.format_record("Between", call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("to_seconds", call_observer.text_from_number(value.to_seconds)))
+	return call_observer.format_record("SubtitleTimeRange", call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("end_seconds", call_observer.text_from_number(value.end_seconds)))
 end
 
-function kinds.GivenTexts(watcher)
+function kinds.SubtitleSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.GivenTexts, videos.GivenTexts))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleSource, videos.SubtitleSource))
 	local function unwrap(value)
-		--: is(value, videos.GivenTexts)
-		--: returns(videos.GivenTexts)
-		return GivenTexts_originals[value] or value
+		--: is(value, videos.SubtitleSource)
+		--: returns(videos.SubtitleSource)
+		return SubtitleSource_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, videos.GivenTexts)
-		--: returns(videos.GivenTexts)
-		local own_read = value.read
-		local kept = {} --: is(kept, List(videos.GivenTexts))
+		--: is(value, videos.SubtitleSource)
+		--: returns(videos.SubtitleSource)
+		local own_read_lines = value.read_lines
+		local kept = {} --: is(kept, List(videos.SubtitleSource))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			discriminator = "given",
-			read = function(given, told)
-			local given_noted = kinds.Between(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(kinds.Between(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.Line(watcher)), watcher.began, function(result)
-				local call = { does = "videos.GivenTexts.read", on = on(), given = given_noted, result = result } --: is(call, GivenTexts_read)
+			discriminator = "source",
+			read_lines = function(given, told)
+			local given_noted = kinds.SubtitleTimeRange(watcher).create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_read_lines(kinds.SubtitleTimeRange(watcher).unwrap(given), own_told) end, call_observer.create_list_wrapper(kinds.SubtitleLine(watcher)), watcher.began, function(result)
+				local call = { does = "videos.SubtitleSource.read_lines", on = on(), given = given_noted, result = result } --: is(call, SubtitleSource_read_lines)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, videos.GivenTexts)
+		} --: is(wrapped, videos.SubtitleSource)
 		kept[1] = wrapped
-		GivenTexts_originals[wrapped] = value
+		SubtitleSource_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.GivenTexts(_)
-	--: is(_, videos.GivenTexts)
+function texts.SubtitleSource(_)
+	--: is(_, videos.SubtitleSource)
 	--: returns(String)
-	return "GivenTexts"
+	return "SubtitleSource"
 end
-function walks.GivenTexts(value, visitor)
-	--: is(value, videos.GivenTexts)
+function walks.SubtitleSource(value, visitor)
+	--: is(value, videos.SubtitleSource)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.GivenTexts
+	local take = visitor.SubtitleSource
 	if take then take(value) end
 end
 
-function kinds.TextsInTime(watcher)
+function kinds.RetimedSubtitles(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.TextsInTime, TextsInTime))
+	--: returns(call_observer.ValueWrapper(videos.RetimedSubtitles, RetimedSubtitles))
 	local function create_observed_value(value)
-		--: is(value, videos.TextsInTime)
-		--: returns(TextsInTime)
-		local own = { discriminator = "in time", texts = kinds.Texts(watcher).create_observed_value(value.texts), from_seconds = value.from_seconds } --: is(own, TextsInTime)
+		--: is(value, videos.RetimedSubtitles)
+		--: returns(RetimedSubtitles)
+		local own = { discriminator = "retimed", input = kinds.SubtitleComposition(watcher).create_observed_value(value.input), start_seconds = value.start_seconds } --: is(own, RetimedSubtitles)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, videos.TextsInTime)
-		--: returns(videos.TextsInTime)
-		return { discriminator = "in time", texts = kinds.Texts(watcher).unwrap(value.texts), from_seconds = value.from_seconds }
+		--: is(value, videos.RetimedSubtitles)
+		--: returns(videos.RetimedSubtitles)
+		return { discriminator = "retimed", input = kinds.SubtitleComposition(watcher).unwrap(value.input), start_seconds = value.start_seconds }
 	end
 	local function wrap(value)
-		--: is(value, videos.TextsInTime)
-		--: returns(videos.TextsInTime)
+		--: is(value, videos.RetimedSubtitles)
+		--: returns(videos.RetimedSubtitles)
 		return {
-			discriminator = "in time",
-			texts = kinds.Texts(watcher).wrap(value.texts),
-			from_seconds = value.from_seconds,
+			discriminator = "retimed",
+			input = kinds.SubtitleComposition(watcher).wrap(value.input),
+			start_seconds = value.start_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.TextsInTime(value)
-	--: is(value, TextsInTime)
+function texts.RetimedSubtitles(value)
+	--: is(value, RetimedSubtitles)
 	--: returns(String)
-	return call_observer.format_record("TextsInTime", call_observer.format_field("texts", texts.Texts(value.texts)) .. call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)))
+	return call_observer.format_record("RetimedSubtitles", call_observer.format_field("input", texts.SubtitleComposition(value.input)) .. call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)))
 end
-function walks.TextsInTime(value, visitor)
-	--: is(value, TextsInTime)
+function walks.RetimedSubtitles(value, visitor)
+	--: is(value, RetimedSubtitles)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Texts(value.texts, visitor)
+	walks.SubtitleComposition(value.input, visitor)
 end
 
-function kinds.TextsPart(watcher)
+function kinds.SubtitleSequencePart(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.TextsPart, TextsPart))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleSequencePart, SubtitleSequencePart))
 	local function create_observed_value(value)
-		--: is(value, videos.TextsPart)
-		--: returns(TextsPart)
-		local own = { texts = kinds.Texts(watcher).create_observed_value(value.texts), seconds = value.seconds } --: is(own, TextsPart)
+		--: is(value, videos.SubtitleSequencePart)
+		--: returns(SubtitleSequencePart)
+		local own = { input = kinds.SubtitleComposition(watcher).create_observed_value(value.input), duration_seconds = value.duration_seconds } --: is(own, SubtitleSequencePart)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, videos.TextsPart)
-		--: returns(videos.TextsPart)
-		return { texts = kinds.Texts(watcher).unwrap(value.texts), seconds = value.seconds }
+		--: is(value, videos.SubtitleSequencePart)
+		--: returns(videos.SubtitleSequencePart)
+		return { input = kinds.SubtitleComposition(watcher).unwrap(value.input), duration_seconds = value.duration_seconds }
 	end
 	local function wrap(value)
-		--: is(value, videos.TextsPart)
-		--: returns(videos.TextsPart)
+		--: is(value, videos.SubtitleSequencePart)
+		--: returns(videos.SubtitleSequencePart)
 		return {
-			texts = kinds.Texts(watcher).wrap(value.texts),
-			seconds = value.seconds,
+			input = kinds.SubtitleComposition(watcher).wrap(value.input),
+			duration_seconds = value.duration_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.TextsPart(value)
-	--: is(value, TextsPart)
+function texts.SubtitleSequencePart(value)
+	--: is(value, SubtitleSequencePart)
 	--: returns(String)
-	return call_observer.format_record("TextsPart", call_observer.format_field("texts", texts.Texts(value.texts)) .. call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)))
+	return call_observer.format_record("SubtitleSequencePart", call_observer.format_field("input", texts.SubtitleComposition(value.input)) .. call_observer.format_field("duration_seconds", call_observer.text_from_number(value.duration_seconds)))
 end
-function walks.TextsPart(value, visitor)
-	--: is(value, TextsPart)
+function walks.SubtitleSequencePart(value, visitor)
+	--: is(value, SubtitleSequencePart)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Texts(value.texts, visitor)
+	walks.SubtitleComposition(value.input, visitor)
 end
 
-function kinds.TextSequence(watcher)
+function kinds.SubtitleSequence(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.TextSequence, TextSequence))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleSequence, SubtitleSequence))
 	local function create_observed_value(value)
-		--: is(value, videos.TextSequence)
-		--: returns(TextSequence)
-		local own = { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.TextsPart(watcher)).create_observed_value(value.parts) } --: is(own, TextSequence)
+		--: is(value, videos.SubtitleSequence)
+		--: returns(SubtitleSequence)
+		local own = { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.SubtitleSequencePart(watcher)).create_observed_value(value.parts) } --: is(own, SubtitleSequence)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, videos.TextSequence)
-		--: returns(videos.TextSequence)
-		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.TextsPart(watcher)).unwrap(value.parts) }
+		--: is(value, videos.SubtitleSequence)
+		--: returns(videos.SubtitleSequence)
+		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.SubtitleSequencePart(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
-		--: is(value, videos.TextSequence)
-		--: returns(videos.TextSequence)
+		--: is(value, videos.SubtitleSequence)
+		--: returns(videos.SubtitleSequence)
 		return {
 			discriminator = "sequence",
-			parts = call_observer.create_list_wrapper(kinds.TextsPart(watcher)).wrap(value.parts),
+			parts = call_observer.create_list_wrapper(kinds.SubtitleSequencePart(watcher)).wrap(value.parts),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.TextSequence(value)
-	--: is(value, TextSequence)
+function texts.SubtitleSequence(value)
+	--: is(value, SubtitleSequence)
 	--: returns(String)
-	return call_observer.format_record("TextSequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.TextsPart)(value.parts)))
+	return call_observer.format_record("SubtitleSequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.SubtitleSequencePart)(value.parts)))
 end
-function walks.TextSequence(value, visitor)
-	--: is(value, TextSequence)
+function walks.SubtitleSequence(value, visitor)
+	--: is(value, SubtitleSequence)
 	--: is(visitor, Visitor)
 	--: returns()
-	call_observer.walk_list(walks.TextsPart)(value.parts, visitor)
+	call_observer.walk_list(walks.SubtitleSequencePart)(value.parts, visitor)
 end
 
-function kinds.Texts(watcher)
+function kinds.SubtitleComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Texts, Texts))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleComposition, SubtitleComposition))
 	local function create_observed_value(value)
-		--: is(value, videos.Texts)
-		--: returns(Texts)
-		if value.discriminator == "lines" then return kinds.TextLines(watcher).create_observed_value(value)
-		elseif value.discriminator == "given" then return kinds.GivenTexts(watcher).create_observed_value(value)
-		elseif value.discriminator == "in time" then return kinds.TextsInTime(watcher).create_observed_value(value)
-		else return kinds.TextSequence(watcher).create_observed_value(value) end
+		--: is(value, videos.SubtitleComposition)
+		--: returns(SubtitleComposition)
+		if value.discriminator == "lines" then return kinds.SubtitleLineList(watcher).create_observed_value(value)
+		elseif value.discriminator == "source" then return kinds.SubtitleSource(watcher).create_observed_value(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedSubtitles(watcher).create_observed_value(value)
+		else return kinds.SubtitleSequence(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
-		--: is(value, videos.Texts)
-		--: returns(videos.Texts)
-		if value.discriminator == "lines" then return kinds.TextLines(watcher).unwrap(value)
-		elseif value.discriminator == "given" then return kinds.GivenTexts(watcher).unwrap(value)
-		elseif value.discriminator == "in time" then return kinds.TextsInTime(watcher).unwrap(value)
-		else return kinds.TextSequence(watcher).unwrap(value) end
+		--: is(value, videos.SubtitleComposition)
+		--: returns(videos.SubtitleComposition)
+		if value.discriminator == "lines" then return kinds.SubtitleLineList(watcher).unwrap(value)
+		elseif value.discriminator == "source" then return kinds.SubtitleSource(watcher).unwrap(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedSubtitles(watcher).unwrap(value)
+		else return kinds.SubtitleSequence(watcher).unwrap(value) end
 	end
 	local function wrap(value)
-		--: is(value, videos.Texts)
-		--: returns(videos.Texts)
-		if value.discriminator == "lines" then return kinds.TextLines(watcher).wrap(value)
-		elseif value.discriminator == "given" then return kinds.GivenTexts(watcher).wrap(value)
-		elseif value.discriminator == "in time" then return kinds.TextsInTime(watcher).wrap(value)
-		else return kinds.TextSequence(watcher).wrap(value) end
+		--: is(value, videos.SubtitleComposition)
+		--: returns(videos.SubtitleComposition)
+		if value.discriminator == "lines" then return kinds.SubtitleLineList(watcher).wrap(value)
+		elseif value.discriminator == "source" then return kinds.SubtitleSource(watcher).wrap(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedSubtitles(watcher).wrap(value)
+		else return kinds.SubtitleSequence(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Texts(value)
-	--: is(value, Texts)
+function texts.SubtitleComposition(value)
+	--: is(value, SubtitleComposition)
 	--: returns(String)
-		if value.discriminator == "lines" then return texts.TextLines(value)
-		elseif value.discriminator == "given" then return texts.GivenTexts(value)
-		elseif value.discriminator == "in time" then return texts.TextsInTime(value)
-		else return texts.TextSequence(value) end
+		if value.discriminator == "lines" then return texts.SubtitleLineList(value)
+		elseif value.discriminator == "source" then return texts.SubtitleSource(value)
+		elseif value.discriminator == "retimed" then return texts.RetimedSubtitles(value)
+		else return texts.SubtitleSequence(value) end
 end
-function walks.Texts(value, visitor)
-	--: is(value, Texts)
+function walks.SubtitleComposition(value, visitor)
+	--: is(value, SubtitleComposition)
 	--: is(visitor, Visitor)
 	--: returns()
 		if value.discriminator == "lines" then return
-		elseif value.discriminator == "given" then walks.GivenTexts(value, visitor)
-		elseif value.discriminator == "in time" then walks.TextsInTime(value, visitor)
-		else walks.TextSequence(value, visitor) end
+		elseif value.discriminator == "source" then walks.SubtitleSource(value, visitor)
+		elseif value.discriminator == "retimed" then walks.RetimedSubtitles(value, visitor)
+		else walks.SubtitleSequence(value, visitor) end
 end
 
-function kinds.Track(watcher)
+function kinds.SoundTrack(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Track, videos.Track))
+	--: returns(call_observer.ValueWrapper(videos.SoundTrack, videos.SoundTrack))
 	local function unwrap(value)
-		--: is(value, videos.Track)
-		--: returns(videos.Track)
-		return { sound = kind_sounds_Sound(watcher).unwrap(value.sound), language = value.language, title = value.title }
+		--: is(value, videos.SoundTrack)
+		--: returns(videos.SoundTrack)
+		return { sound = kind_sounds_SoundComposition(watcher).unwrap(value.sound), language = value.language, title = value.title }
 	end
 	local function wrap(value)
-		--: is(value, videos.Track)
-		--: returns(videos.Track)
+		--: is(value, videos.SoundTrack)
+		--: returns(videos.SoundTrack)
 		return {
-			sound = kind_sounds_Sound(watcher).wrap(value.sound),
+			sound = kind_sounds_SoundComposition(watcher).wrap(value.sound),
 			language = value.language,
 			title = value.title,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Track(value)
-	--: is(value, videos.Track)
+function texts.SoundTrack(value)
+	--: is(value, videos.SoundTrack)
 	--: returns(String)
-	return call_observer.format_record("Track", call_observer.format_field("sound", sounds_observer.texts.Sound(value.sound)) .. call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.quote_text)(value.title)))
+	return call_observer.format_record("SoundTrack", call_observer.format_field("sound", sounds_observer.texts.SoundComposition(value.sound)) .. call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.quote_text)(value.title)))
 end
-function walks.Track(value, visitor)
-	--: is(value, videos.Track)
+function walks.SoundTrack(value, visitor)
+	--: is(value, videos.SoundTrack)
 	--: is(visitor, Visitor)
 	--: returns()
-	walk_sounds_Sound(value.sound, visitor)
+	walk_sounds_SoundComposition(value.sound, visitor)
 end
 
-function kinds.Subtitles(watcher)
+function kinds.SubtitleTrack(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Subtitles, Subtitles))
+	--: returns(call_observer.ValueWrapper(videos.SubtitleTrack, SubtitleTrack))
 	local function create_observed_value(value)
-		--: is(value, videos.Subtitles)
-		--: returns(Subtitles)
-		local own = { texts = kinds.Texts(watcher).create_observed_value(value.texts), language = value.language, title = value.title } --: is(own, Subtitles)
+		--: is(value, videos.SubtitleTrack)
+		--: returns(SubtitleTrack)
+		local own = { subtitles = kinds.SubtitleComposition(watcher).create_observed_value(value.subtitles), language = value.language, title = value.title } --: is(own, SubtitleTrack)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, videos.Subtitles)
-		--: returns(videos.Subtitles)
-		return { texts = kinds.Texts(watcher).unwrap(value.texts), language = value.language, title = value.title }
+		--: is(value, videos.SubtitleTrack)
+		--: returns(videos.SubtitleTrack)
+		return { subtitles = kinds.SubtitleComposition(watcher).unwrap(value.subtitles), language = value.language, title = value.title }
 	end
 	local function wrap(value)
-		--: is(value, videos.Subtitles)
-		--: returns(videos.Subtitles)
+		--: is(value, videos.SubtitleTrack)
+		--: returns(videos.SubtitleTrack)
 		return {
-			texts = kinds.Texts(watcher).wrap(value.texts),
+			subtitles = kinds.SubtitleComposition(watcher).wrap(value.subtitles),
 			language = value.language,
 			title = value.title,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Subtitles(value)
-	--: is(value, Subtitles)
+function texts.SubtitleTrack(value)
+	--: is(value, SubtitleTrack)
 	--: returns(String)
-	return call_observer.format_record("Subtitles", call_observer.format_field("texts", texts.Texts(value.texts)) .. call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.quote_text)(value.title)))
+	return call_observer.format_record("SubtitleTrack", call_observer.format_field("subtitles", texts.SubtitleComposition(value.subtitles)) .. call_observer.format_field("language", call_observer.create_optional_formatter(call_observer.quote_text)(value.language)) .. call_observer.format_field("title", call_observer.create_optional_formatter(call_observer.quote_text)(value.title)))
 end
-function walks.Subtitles(value, visitor)
-	--: is(value, Subtitles)
+function walks.SubtitleTrack(value, visitor)
+	--: is(value, SubtitleTrack)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Texts(value.texts, visitor)
+	walks.SubtitleComposition(value.subtitles, visitor)
 end
 
-function kinds.Chapter(_)
+function kinds.VideoChapter(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Chapter, videos.Chapter))
+	--: returns(call_observer.ValueWrapper(videos.VideoChapter, videos.VideoChapter))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Chapter(value)
-	--: is(value, videos.Chapter)
+function texts.VideoChapter(value)
+	--: is(value, videos.VideoChapter)
 	--: returns(String)
-	return call_observer.format_record("Chapter", call_observer.format_field("at_seconds", call_observer.text_from_number(value.at_seconds)) .. call_observer.format_field("title", call_observer.quote_text(value.title)))
+	return call_observer.format_record("VideoChapter", call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("title", call_observer.quote_text(value.title)))
 end
 
-function kinds.About(watcher)
+function kinds.MetadataTags(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.About, About))
-	return call_observer.create_map_wrapper(call_observer.create_content_wrapper(keeps(watcher, "About")))
+	--: returns(call_observer.ValueWrapper(videos.MetadataTags, MetadataTags))
+	return call_observer.create_map_wrapper(call_observer.create_content_wrapper(keeps(watcher, "MetadataTags")))
 end
-function texts.About(value)
-	--: is(value, About)
+function texts.MetadataTags(value)
+	--: is(value, MetadataTags)
 	--: returns(String)
 	return call_observer.create_map_formatter(call_observer.text_from_content)(value)
 end
 
-function kinds.Film(watcher)
+function kinds.VideoComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(videos.Film, Film))
+	--: returns(call_observer.ValueWrapper(videos.VideoComposition, VideoComposition))
 	local function create_observed_value(value)
-		--: is(value, videos.Film)
-		--: returns(Film)
-		local own = { seconds = value.seconds, picture = call_observer.create_optional_wrapper(kind_images_Picture(watcher)).create_observed_value(value.picture), pictures_per_second = value.pictures_per_second, sounds = value.sounds, subtitles = call_observer.create_list_wrapper(kinds.Subtitles(watcher)).create_observed_value(value.subtitles), chapters = value.chapters, about = kinds.About(watcher).create_observed_value(value.about), cover = call_observer.create_optional_wrapper(kind_images_Picture(watcher)).create_observed_value(value.cover) } --: is(own, Film)
+		--: is(value, videos.VideoComposition)
+		--: returns(VideoComposition)
+		local own = { duration_seconds = value.duration_seconds, image = call_observer.create_optional_wrapper(kind_images_ImageComposition(watcher)).create_observed_value(value.image), frames_per_second = value.frames_per_second, sound_tracks = value.sound_tracks, subtitle_tracks = call_observer.create_list_wrapper(kinds.SubtitleTrack(watcher)).create_observed_value(value.subtitle_tracks), chapters = value.chapters, metadata_tags = kinds.MetadataTags(watcher).create_observed_value(value.metadata_tags), cover_image = call_observer.create_optional_wrapper(kind_images_ImageComposition(watcher)).create_observed_value(value.cover_image) } --: is(own, VideoComposition)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, videos.Film)
-		--: returns(videos.Film)
-		return { seconds = value.seconds, picture = call_observer.create_optional_wrapper(kind_images_Picture(watcher)).unwrap(value.picture), pictures_per_second = value.pictures_per_second, sounds = call_observer.create_list_wrapper(kinds.Track(watcher)).unwrap(value.sounds), subtitles = call_observer.create_list_wrapper(kinds.Subtitles(watcher)).unwrap(value.subtitles), chapters = value.chapters, about = value.about, cover = call_observer.create_optional_wrapper(kind_images_Picture(watcher)).unwrap(value.cover) }
+		--: is(value, videos.VideoComposition)
+		--: returns(videos.VideoComposition)
+		return { duration_seconds = value.duration_seconds, image = call_observer.create_optional_wrapper(kind_images_ImageComposition(watcher)).unwrap(value.image), frames_per_second = value.frames_per_second, sound_tracks = call_observer.create_list_wrapper(kinds.SoundTrack(watcher)).unwrap(value.sound_tracks), subtitle_tracks = call_observer.create_list_wrapper(kinds.SubtitleTrack(watcher)).unwrap(value.subtitle_tracks), chapters = value.chapters, metadata_tags = value.metadata_tags, cover_image = call_observer.create_optional_wrapper(kind_images_ImageComposition(watcher)).unwrap(value.cover_image) }
 	end
 	local function wrap(value)
-		--: is(value, videos.Film)
-		--: returns(videos.Film)
+		--: is(value, videos.VideoComposition)
+		--: returns(videos.VideoComposition)
 		return {
-			seconds = value.seconds,
-			picture = call_observer.create_optional_wrapper(kind_images_Picture(watcher)).wrap(value.picture),
-			pictures_per_second = value.pictures_per_second,
-			sounds = call_observer.create_list_wrapper(kinds.Track(watcher)).wrap(value.sounds),
-			subtitles = call_observer.create_list_wrapper(kinds.Subtitles(watcher)).wrap(value.subtitles),
+			duration_seconds = value.duration_seconds,
+			image = call_observer.create_optional_wrapper(kind_images_ImageComposition(watcher)).wrap(value.image),
+			frames_per_second = value.frames_per_second,
+			sound_tracks = call_observer.create_list_wrapper(kinds.SoundTrack(watcher)).wrap(value.sound_tracks),
+			subtitle_tracks = call_observer.create_list_wrapper(kinds.SubtitleTrack(watcher)).wrap(value.subtitle_tracks),
 			chapters = value.chapters,
-			about = value.about,
-			cover = call_observer.create_optional_wrapper(kind_images_Picture(watcher)).wrap(value.cover),
+			metadata_tags = value.metadata_tags,
+			cover_image = call_observer.create_optional_wrapper(kind_images_ImageComposition(watcher)).wrap(value.cover_image),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Film(value)
-	--: is(value, Film)
+function texts.VideoComposition(value)
+	--: is(value, VideoComposition)
 	--: returns(String)
-	return call_observer.format_record("Film", call_observer.format_field("seconds", call_observer.text_from_number(value.seconds)) .. call_observer.format_field("picture", call_observer.create_optional_formatter(images_observer.texts.Picture)(value.picture)) .. call_observer.format_field("pictures_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.pictures_per_second)) .. call_observer.format_field("sounds", call_observer.create_list_formatter(texts.Track)(value.sounds)) .. call_observer.format_field("subtitles", call_observer.create_list_formatter(texts.Subtitles)(value.subtitles)) .. call_observer.format_field("chapters", call_observer.create_list_formatter(texts.Chapter)(value.chapters)) .. call_observer.format_field("about", texts.About(value.about)) .. call_observer.format_field("cover", call_observer.create_optional_formatter(images_observer.texts.Picture)(value.cover)))
+	return call_observer.format_record("VideoComposition", call_observer.format_field("duration_seconds", call_observer.text_from_number(value.duration_seconds)) .. call_observer.format_field("image", call_observer.create_optional_formatter(images_observer.texts.ImageComposition)(value.image)) .. call_observer.format_field("frames_per_second", call_observer.create_optional_formatter(call_observer.text_from_number)(value.frames_per_second)) .. call_observer.format_field("sound_tracks", call_observer.create_list_formatter(texts.SoundTrack)(value.sound_tracks)) .. call_observer.format_field("subtitle_tracks", call_observer.create_list_formatter(texts.SubtitleTrack)(value.subtitle_tracks)) .. call_observer.format_field("chapters", call_observer.create_list_formatter(texts.VideoChapter)(value.chapters)) .. call_observer.format_field("metadata_tags", texts.MetadataTags(value.metadata_tags)) .. call_observer.format_field("cover_image", call_observer.create_optional_formatter(images_observer.texts.ImageComposition)(value.cover_image)))
 end
-function walks.Film(value, visitor)
-	--: is(value, Film)
+function walks.VideoComposition(value, visitor)
+	--: is(value, VideoComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-	call_observer.walk_optional(walk_images_Picture)(value.picture, visitor)
-	call_observer.walk_list(walks.Track)(value.sounds, visitor)
-	call_observer.walk_list(walks.Subtitles)(value.subtitles, visitor)
-	call_observer.walk_optional(walk_images_Picture)(value.cover, visitor)
+	call_observer.walk_optional(walk_images_ImageComposition)(value.image, visitor)
+	call_observer.walk_list(walks.SoundTrack)(value.sound_tracks, visitor)
+	call_observer.walk_list(walks.SubtitleTrack)(value.subtitle_tracks, visitor)
+	call_observer.walk_optional(walk_images_ImageComposition)(value.cover_image, visitor)
 end
 
-function M.GivenTexts(value, watcher)
-	--: is(value, videos.GivenTexts)
+function M.SubtitleSource(value, watcher)
+	--: is(value, videos.SubtitleSource)
 	--: is(watcher, Watcher)
-	--: returns(videos.GivenTexts)
-	return kinds.GivenTexts(watcher).wrap(value)
+	--: returns(videos.SubtitleSource)
+	return kinds.SubtitleSource(watcher).wrap(value)
 end
 
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	if call.does == "images.PictureSource.read" then
+	if call.does == "images.MediaImageSource.read_image" then
 		images_observer.visit(call, images_visitor(visitor))
-	elseif call.does == "sounds.SoundSource.read" then
+	elseif call.does == "sounds.SoundSource.read_samples" then
 		sounds_observer.visit(call, sounds_visitor(visitor))
 	else
-		walks.GivenTexts(call.on, visitor)
+		walks.SubtitleSource(call.on, visitor)
 	end
 end
 
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	if call.does == "images.PictureSource.read" then
+	if call.does == "images.MediaImageSource.read_image" then
 		return images_observer.to_text(call)
-	elseif call.does == "sounds.SoundSource.read" then
+	elseif call.does == "sounds.SoundSource.read_samples" then
 		return sounds_observer.to_text(call)
 	else
-		return texts.GivenTexts(call.on) .. ": read(" .. texts.Between(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.Line))(call.result)
+		return texts.SubtitleSource(call.on) .. ": read_lines(" .. texts.SubtitleTimeRange(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_list_formatter(texts.SubtitleLine))(call.result)
 	end
 end
 

@@ -12,10 +12,10 @@ return function(outside)
 	local trouble = outside.guarded(function()
 		is_good = require("annotated_lua.starting")(outside, { program = "page.lua", arguments = { "to=" .. to }, files = sys.files, root = outside.root,
 			kept_in = { directory = to:match("^(.*/)") .. "page parts/", most = MOST_KEPT },
-			more = { unix_time = sys.unix_time, print_error = function(text) said[#said + 1] = text end } })
+			more = { unix_time = sys.now_unix_seconds, print_error = function(text) said[#said + 1] = text end } })
 	end)
-	sys.parent:write(is_good and "done" or table.concat(said, "\n") .. (trouble or ""))
+	sys.parent_stream:write(is_good and "done" or table.concat(said, "\n") .. (trouble or ""))
 	-- The other side ends it.
-	sys.parent:watch(function() sys.parent:read(1) end)
+	sys.parent_stream:watch(function() sys.parent_stream:read(1) end)
 	while true do sys.wait(-1) end
 end

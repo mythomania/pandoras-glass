@@ -11,8 +11,8 @@ local memories = require("bind.memory")
 local sandboxed_process = require("sandboxed_process.process")
 local pixel_images = require("draw.pixel_image")
 local event_loop = require("event_loop")
-local video_libraries = require("video.libraries")
-local open_media_source = require("video.video_source")
+local video_libraries = require("video.ffmpeg_libraries")
+local open_media_source = require("video.media_source")
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -41,7 +41,7 @@ local MIN_VECTOR_MIPMAP_LEVEL = -9
 -- vector_image_renderer: Draws files without pixels, such as SVG. nil if these aren't supported.
 -- embedded_image_extractor: Extracts the image from files of other formats that contain one, such as Krita files. nil if these aren't
 -- supported.
---: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(video_libraries.Libraries), vector_image_renderer = Optional(VectorImageRenderer), embedded_image_extractor = Optional(EmbeddedImageExtractor) }
+--: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(video_libraries.FfmpegLibraries), vector_image_renderer = Optional(VectorImageRenderer), embedded_image_extractor = Optional(EmbeddedImageExtractor) }
 -- display_warning: What of the file isn't shown, or nil. width, height: The size of the image in the file, if the extracted one is only a
 -- smaller version.
 --: ExtractedImageInfo = { display_warning = Optional(String), width = Optional(Number), height = Optional(Number) }
@@ -193,7 +193,7 @@ local function request_image_info(self, process, max_output_size, callback)
 		local is_valid, parse_error = pcall(function()
 			parse_image_info(self, shared_bytes:text(0, info_byte_count), profile_byte_count > 0 and shared_bytes:text(info_byte_count, profile_byte_count) or nil)
 		end)
-		local enlargement_factor = self.media_source.enlarged
+		local enlargement_factor = self.media_source.vector_image_scale
 		if is_valid and enlargement_factor and finest_mipmap_level < 0 then
 			local enlarged_width, enlarged_height = floor(self.width * enlargement_factor + 0.5), floor(self.height * enlargement_factor + 0.5)
 			if not (enlargement_factor >= 1 and enlarged_width <= 2 ^ 24 and enlarged_height <= 2 ^ 24 and enlarged_width * enlarged_height <= 2 ^ 40) then return callback("the image would be too large", 0) end

@@ -162,10 +162,8 @@ lua/downloads/folder_download.lua: Options Piece Record
 lua/downloads/transmission.lua: Options
 lua/draw/display_list.lua: Halo
 lua/draw/paint.lua: Paint
-lua/draw/painter.lua: Painter
 lua/draw/raster.lua: Surface Segment
 lua/draw/resampled_image.lua: Cell Grid
-lua/draw/resampling.lua: Kernel
 lua/draw/shape.lua: Shape
 lua/pdog/application_source.lua: Options
 lua/pdog/window_layout.lua: Layout
@@ -181,7 +179,7 @@ lua/pdog/character_names.lua: Options
 lua/pdog/chat_pieces.lua: Piece
 lua/pdog/checking_backgrounds.lua: Options Checking
 lua/pdog/confirmation_dialog.lua: Field Options Other Asked
-lua/pdog/clipboard_history.lua: Tool Others Options Copies
+lua/pdog/clipboard_history.lua: Tool Others Options
 lua/pdog/settings_schema.lua: Lists
 lua/pdog/permanent_deletion.lua: Item From Options As Counted Now
 lua/pdog/desktop_palette.lua: Options
@@ -235,7 +233,7 @@ lua/pdog/appearance.lua: Options Looks
 lua/pdog/appearance_changes.lua: Options Step Part
 lua/pdog/open_folder_search.lua: Root Found Walk Options Only Look Wanted
 lua/pdog/large_selection.lua: Last Tools
-lua/pdog/folder_size_measurement.lua: Options Pass Measured
+lua/pdog/folder_size_measurement.lua: Options Measured
 lua/pdog/model_files.lua: Beside Options
 lua/pdog/model_views.lua: Camera Limits Draw Described Piece
 lua/pdog/audio_level_animation.lua: Display Options Moving
@@ -331,7 +329,7 @@ lua/pdog/startup/software.lua: Options
 lua/pdog/startup/sound_connections.lua: Options
 lua/pdog/startup/thumbnails.lua: Options
 lua/pdog/startup/viewers.lua: Spectrograms Ways Options
-lua/pdog/neighbor_navigation.lua: Known Make
+lua/pdog/neighbor_navigation.lua: Known
 lua/pdog/tabs.lua: Group Slot Opening Options
 lua/pdog/task_source.lua: Options
 lua/pdog/text_colors.lua: Colors
@@ -421,19 +419,6 @@ lua/files/save_queue.lua: Writer Options Order Piece
 lua/files/permanent_drives.lua: Known Done
 lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
-lua/video/container_metadata.lua: Facts Need Line Track Head Frame
-lua/video/video.lua: Size Pictures Sound Text Drawn Line Chapter Problem Picture Answered Question Shown Counted Heard Peaks Measured Told
-lua/video/libraries.lua: Libraries Options Visitor Fetching Build
-lua/video/subtitle_lines.lua: Drawn Line Times
-lua/video/subtitle_renderer.lua: Options Row
-lua/video/peaks.lua: Peaks
-lua/video/video_frames.lua: Kept Goal Found
-lua/video/player.lua: Options Chunk
-lua/video/samples.lua: Block Goal
-lua/video/stretch.lua: Take
-lua/video/styled.lua: Look Style Part
-lua/video/video_track.lua: Libraries System
-lua/video/sandboxed_video_decoder.lua: Answer
 lua/search/indexed_source.lua: EventLoopWithUnixTime
 lua/search/item_list.lua: Row Listing
 lua/search/property.lua: Property Condition
@@ -447,7 +432,7 @@ lua/font/properties.lua: Tools Place
 lua/font/font_reader.lua: Glyph Laid Character Font Options
 lua/font/samples.lua: Sample
 lua/font/tables.lua: Feature Axis Style Variations
-lua/font/view.lua: Colors Options Size Chunk Drawn Row
+lua/font/view.lua: Colors Options Size Drawn Row
 lua/font/woff2.lua: Entry
 lua/font/sandboxed_font_reader.lua: System Own
 lua/formatting/formatter.lua: Tools
@@ -573,42 +558,19 @@ lua/resource_annotations/file_shelf.lua: Entry Form Options
 lua/resource_annotations/item_types.lua: Some
 lua/resource_annotations/mark.lua: Mark NewMark Shelf Kind
 lua/resource_annotations/combined_shelf.lua: Page Game Mail Message File Thing NewMark Mark Shelf
-lua/media/temporary_copies.lua: Copies Options Copy
-lua/media/ffmpeg_cutter.lua: Options Arguments Facts
-lua/media/ffmpeg_live.lua: Options Arguments Input LivePictures Wanted
-lua/media/ffmpeg_mixer.lua: Arguments Work
-lua/media/ffmpeg_opener.lua: Options Arguments
-lua/media/ffmpeg_painter.lua: Arguments Work
-lua/media/ffmpeg_saver.lua: Options Arguments Pass Kind
-lua/media/live_video.lua: Options Wanted
-lua/media/videos.lua: Line Between Texts Track Chapter About
-lua/media/media_analysis.lua: Silence Inside Pair
-lua/media/formula_text.lua: Language
-lua/media/formulas.lua: Channel Across Down Sum Difference Formula
-lua/media/gm_painter.lua: Arguments Work
-lua/media/pixel_buffer.lua: Frame Image Color Difference
-lua/media/kernels.lua: Span
-lua/media/library_opener.lua: Request Options
-lua/media/live_media.lua: LivePictures Kind Missed On Live
-lua/media/magick_finder.lua: Arguments
-lua/media/magick_opener.lua: Arguments Shown
-lua/media/magick_painter.lua: Arguments Work
-lua/media/audio_mixing.lua: NoiseStep MixedStep Step
-lua/media/open_media.lua: Problem
-lua/media/lua_player.lua: Options Shown Chunk
-lua/media/rendering.lua: NoiseStep MixedStep Step Painter
-lua/media/image_savers.lua: Program Arguments Options
-lua/media/images.lua: Kernel Font Stop Given Plain Gradient Noise Text Framed Moved Turned InTime Laid Mixed Part Sequence Picture
-lua/media/playing.lua: Choice Seen Player
-lua/media/ffprobe_output.lua: Stream Facts
-lua/media/recording.lua: Recording Recorded
-lua/media/saved_projects.lua: Fields Names Things Reader
-lua/media/saving.lua: Exact NewFile Cut
-lua/media/sounds.lua: Stretch Given Silence Noise Mixed Kept InTime Stretched Part Sequence Sound
-lua/media/animated_values.lua: Point Moving Value
-lua/media/vips_painter.lua: Operation Given Mask Drawn Make Plan Setting
-lua/media/wav.lua: Options Found Range
-lua/media/media_tool_sandbox.lua: Options Input Output
+lua/media/ffmpeg_cutter.lua: Arguments
+lua/media/ffmpeg_live_media.lua: Arguments
+lua/media/ffmpeg_mixer.lua: Arguments
+lua/media/ffmpeg_opener.lua: Arguments
+lua/media/ffmpeg_renderer.lua: Arguments
+lua/media/ffmpeg_saver.lua: Arguments
+lua/media/formulas.lua: Sum Formula
+lua/media/gm_renderer.lua: Arguments
+lua/media/magick_analyzer.lua: Arguments
+lua/media/magick_opener.lua: Arguments
+lua/media/magick_renderer.lua: Arguments
+lua/media/image_savers.lua: Arguments Options
+lua/media/saved_projects.lua: Fields
 lua/model_3d/camera.lua: View Point
 lua/model_3d/card_drawer.lua: Card Options
 lua/model_3d/checking.lua: Tools Has
@@ -619,7 +581,7 @@ lua/model_3d/gpu_scene.lua: Layout Draw Pictured
 lua/model_3d/open_model.lua: From File Options OpenedModel Opening
 lua/model_3d/frame_batches.lua: Drawn Task Add Walk
 lua/model_3d/model_reader.lua: Model Request Reading
-lua/model_3d/scene.lua: Buffer View Primitive Node Image Camera Channel Place Scene More Sound Checked Checking
+lua/model_3d/scene.lua: Buffer View Primitive Node Image Camera Place Scene More Sound Checked Checking
 lua/model_3d/sent.lua: Part Draw Description Options Sending Range
 lua/model_3d/vrm.lua: Range Facts Read
 lua/model_3d/sandboxed_model_reader.lua: System
@@ -653,7 +615,7 @@ lua/net/network.lua: Network
 lua/net/openapi.lua: Base Key Read
 lua/net/packets.lua: Values Field Fields Description Other Others
 lua/net/rnc.lua: Start Token Pattern Found
-lua/net/routes.lua: Place Reply Route Sign Options
+lua/net/routes.lua: Place Reply Sign Options
 lua/net/rpc.lua: Done
 lua/net/rpc_connection.lua: Tools Begin Options
 lua/net/schema.lua: Fields Among
@@ -665,7 +627,7 @@ lua/net/smtp.lua: Keys Options Reply
 lua/net/streams.lua: Stream Hearing
 lua/net/tls.lua: EventLoop
 lua/net/service_types.lua: Text Amount Truth Nothing Bytes Items Record Either All Named Type Field Names
-lua/net/fetch_url.lua: Options Request Hearing Fetched Visitor
+lua/net/fetch_url.lua: Options Request Hearing Fetched
 lua/net/xml.lua: Text Inner Node Element
 lua/networks/network.lua: NeedsPassword Joined Network Radio
 lua/networks/network_manager.lua: Settings Profile Active Said Found Way
@@ -680,7 +642,7 @@ lua/notes/notebook_implementation.lua: Options Told Seen Item
 lua/notes/logseq.lua: Settings Options Line Graph
 lua/notes/markdown.lua: Form Box
 lua/notes/notebook_migration.lua: Plan LinkThere Moving Showing
-lua/notes/notebook.lua: NewFile Note Page Target Link Spot Reference Goal NewLink Removal Edit Changed Happening
+lua/notes/notebook.lua: NewFile Note Page Target Link Spot Reference NewLink Removal Edit Changed Happening
 lua/notes/notion.lua: Options Columns
 lua/notes/obsidian.lua: Settings Options
 lua/notes/org.lua: Options Line Drawer Top Files
@@ -701,7 +663,7 @@ lua/pages/fetched_page.lua: Options
 lua/pages/watched_file.lua: Read Reading Options
 lua/pages/fonts.lua: Font Fonts All Options
 lua/pages/formulas/font.lua: Part Parts
-lua/pages/formulas/formula_layout.lua: Options Placed Laid Word Bar Glyph Lines Piece Box Inner Style Across Target Stretched Work Pair Cell Drawn
+lua/pages/formulas/formula_layout.lua: Options Placed Laid Word Bar Glyph Lines Piece Box Inner Style Across Target Work Pair Cell Drawn
 lua/pages/formulas/mathematical_alphanumerics.lua: Places Plain
 lua/pages/formulas/mathml.lua: Length Outside Attributes Properties
 lua/pages/formulas/office.lua: Reader Maker
@@ -732,7 +694,7 @@ lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point 
 lua/pages/webkit.lua: Png Options Node Said Placed
 lua/pdf/fonts.lua: Sample
 lua/pdf/pdf_text.lua: Rect
-lua/pdf/libraries.lua: Build Library Options Fetching Member
+lua/pdf/libraries.lua: Library Options Fetching Member
 lua/pdf/open_pdf.lua: Options Opening
 lua/pdf/pdf.lua: Font Target Letters Link Entry Document Opened Reader Options Question Started
 lua/pdf/view.lua: Screen Options Layer Wanted Spot Point Range Match Drawn
@@ -742,7 +704,7 @@ lua/people/vcard_address_book.lua: Options
 lua/people/people.lua: Picture Person
 lua/image/tiles.lua: Tile
 lua/image/image_reader.lua: Image
-lua/image/sandboxed_image_encoder.lua: Libraries System
+lua/image/sandboxed_image_encoder.lua: System
 lua/geography/map.lua: Edge
 lua/geography/met_norway.lua: Options
 lua/geography/nearest_neighbor_index.lua: Point
@@ -750,8 +712,6 @@ lua/geography/nominatim.lua: Options
 lua/geography/open_meteo.lua: Options
 lua/geography/osrm.lua: Options
 lua/geography/geographic_location.lua: Position Place Places Step Way By Ways
-lua/players/mpd.lua: Answer
-lua/players/player.lua: Phase Playing Player
 lua/power/power_control.lua: Hold Happening Computer
 lua/power/logind.lua: Options
 lua/printers/ipp.lua: Known
@@ -783,16 +743,16 @@ lua/processes/qmp.lua: Waiting Following
 lua/processes/running_program.lua: State Use
 lua/processes/systemd.lua: Known
 lua/schedules/cron_tasks.lua: Options Line
-lua/schedules/cron_times.lua: Fixed Times
+lua/schedules/cron_times.lua: Fixed
 lua/schedules/listed_services.lua: Options Known
 lua/schedules/local_times.lua: Moment Zone Change
 lua/schedules/runit_services.lua: EventLoopWithUnixTime Options
-lua/schedules/service.lua: Phase Counted Service
+lua/schedules/service.lua: Counted Service
 lua/schedules/service_rows.lua: Row Changes Listing
 lua/schedules/service_sources.lua: Seen Source Known
 lua/schedules/systemd_service_source.lua: Known
 lua/schedules/systemd_tasks.lua: Options
-lua/schedules/task.lua: Outcome Run History Span Holding Task Failed Unknown Missed
+lua/schedules/task.lua: Outcome Run History Span Holding Task Failed Unknown
 lua/screens/screens.lua: Screen
 lua/secrets/keepass.lua: Options
 lua/secrets/secrets.lua: Note NeedsPassword Opening
@@ -812,34 +772,18 @@ lua/software/nixos_configuration.lua: Options Names Token Frame Binding
 lua/software/pacman.lua: Options
 lua/software/software_rows.lua: Row Changes Listing
 lua/software/software_source.lua: Package Update Source Disk
-lua/audio_analysis/bars.lua: Shown
 lua/audio_io/pulse_sound_output.lua: Options
-lua/audio_io/pulse.lua: Answered Told Options
-lua/audio_analysis/spectrogram.lua: Reader Row
-lua/audio_analysis/spectrograms.lua: Spectrograms
 lua/audio_io/alsa_devices.lua: Options
-lua/audio_io/alsa_library.lua: Entry Files Server Options
-lua/audio_io/alsa_lines.lua: Options
-lua/audio_io/alsa_streams.lua: Stream Options Hearing State
-lua/audio_io/connection_implementation.lua: End Link Graph
-lua/audio_io/connection_keeper.lua: Changed
-lua/audio_io/connections.lua: Kind Port SomethingChanged
-lua/audio_io/jack_lines.lua: Options
-lua/audio_io/mixed_output.lua: Piece Left Options
-lua/audio_io/app_recordings.lua: Own
-lua/audio_io/pipewire.lua: Options Node Route Link State
-lua/audio_io/pipewire_connections.lua: Options
-lua/audio_io/pipewire_graph.lua: Kind Options Node Port Link Client Seen
-lua/audio_io/pipewire_lines.lua: Options
-lua/audio_io/pipewire_native.lua: Hear Options
-lua/audio_io/pulse_audio.lua: Words
-lua/audio_io/pulse_audio_kill_stream.lua: Options
-lua/audio_io/pulse_levels.lua: Options Listening Known
-lua/audio_io/remembered_connections.lua: Options
-lua/audio_io/sound_devices.lua: Level Levels Playing Recording SomethingChanged
-lua/audio_io/sound_graph.lua: Kind Thing Line Graph Level Heard SomethingChanged Pair Keys Levels
-lua/audio_io/sound_line.lua: Room Missed Recorded Line
-lua/audio_io/sound_output.lua: Sound Playing
+lua/audio_io/port_connections.lua: Port
+lua/audio_io/mixed_sound_output.lua: Options
+lua/audio_io/wireplumber_sound_devices.lua: Options Node
+lua/audio_io/pipewire_tools_port_connections.lua: Options
+lua/audio_io/pipewire_sound_graph.lua: Options Node Port Link Client
+lua/audio_io/pulse_kill_source_output.lua: Options
+lua/audio_io/pulse_peak_meters.lua: Options
+lua/audio_io/reconnecting_connection_store.lua: Options
+lua/audio_io/sound_graph.lua: Connection Graph
+lua/audio_io/sound_output.lua: Sound
 lua/app_stores/itch.lua: Options
 lua/app_stores/schema_org_products.lua: Options
 lua/app_stores/steam.lua: Options
@@ -851,7 +795,7 @@ lua/svg/text_outlines.lua: Listed
 lua/svg/scene_painter.lua: Seen Source Level
 lua/svg/paths.lua: Path Line
 lua/svg/resolved_svg.lua: Wants Picture
-lua/svg/scene.lua: Stop Gradient Pattern View Paint Stroke Shape Image Clip Mask Primitive Group Node Scene Corner Around
+lua/svg/scene.lua: Stop Pattern View Paint Stroke Shape Image Clip Primitive Group Node Scene Corner Around
 lua/svg/stroke.lua: Options
 lua/svg/css_cascade.lua: Style Said Rule Sheets
 lua/svg/text_layout.lua: Glyph Shaped Box Piece Size Place Run Lists Placed Paragraph
@@ -880,7 +824,7 @@ lua/terminals/cell_rows.lua: Placed Row Line
 lua/terminals/screen.lua: Event Colors Options Input Saved Side Act Known
 lua/terminals/server.lua: Options Known
 lua/terminals/starting.lua: Size Command ExitStatus
-lua/terminals/terminal.lua: Numbered Exact Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Focus Happening Typed History Variable
+lua/terminals/terminal.lua: Numbered Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Focus Happening Typed History Variable
 lua/terminals/tmux.lua: Options Listing Answered Asked Pane Listener
 lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
@@ -922,7 +866,7 @@ lua/object_store/lua_table_text.lua: Value
 lua/object_store/sqlite_database.lua: Value Column
 lua/object_store/text_sorted_keys.lua: Search
 lua/object_store/store.lua: Author Plain Word Scope Given Meant Content Named Look Said Entry Left Back Doing Then Store Options Waiting Shared There
-lua/ui/item_queries.lua: Step Between All Next Among Answers Asked Question Now
+lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed
 lua/ui/input_bindings.lua: Binding Event Command Holding Bound
@@ -950,8 +894,7 @@ lua/ui/input.lua: How Held Row
 lua/ui/persistent_state.lua: Focus Store Heard
 lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/wrapping_row.lua: Across Line
-lua/ui/layouts/column.lua: Down
-lua/ui/layouts/grid_areas.lua: Places Span Need Track
+lua/ui/layouts/grid_areas.lua: Places Span Track
 lua/ui/layouts/layout_interface.lua: Fixed Fit Share Size Room Limits
 lua/ui/list.lua: Options
 lua/ui/style_sheets.lua: Color Halo Stop Linear Radial Picture Layer Shadow Cut Rule Sheet Shown

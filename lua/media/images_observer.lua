@@ -9,33 +9,33 @@ local formulas_observer = require("media.formulas_observer")
 local pixel_buffer = require("media.pixel_buffer")
 local pixel_buffer_observer = require("media.pixel_buffer_observer")
 
---: Place = OneOf("Font.content", "Image.values", "Svg.content", "Text.text")
---: Font = { content = call_observer.ObservedContent }
---: Text = { discriminator = "text", text = call_observer.ObservedContent, font = Font, size_px = Number, color = pixel_buffer.Color, left_px = Number, baseline_px = Number }
---: Svg = { discriminator = "SVG", content = call_observer.ObservedContent, width_px = Number, height_px = Number }
---: Framed = { discriminator = "framed", picture = Picture, left_px = animated_values.Value, top_px = animated_values.Value, width_px = animated_values.Value, height_px = animated_values.Value }
---: Moved = { discriminator = "moved", picture = Picture, right_px = animated_values.Value, down_px = animated_values.Value, mixing = Optional(images.Mixing) }
---: Flipped = { discriminator = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }
---: Turned = { discriminator = "turned", picture = Picture, degrees_clockwise = animated_values.Value, mixing = Optional(images.Mixing) }
---: Resized = { discriminator = "resized", picture = Picture, width_px = Number, height_px = Number, kernel = Optional(images.Kernel), mixing = Optional(images.Mixing) }
---: Blurred = { discriminator = "blurred", picture = Picture, standard_deviation_px = animated_values.Value, edges = Optional(OneOf("go on", "transparent")), mixing = Optional(images.Mixing) }
---: Sharpened = { discriminator = "sharpened", picture = Picture, standard_deviation_px = animated_values.Value, amount = animated_values.Value, mixing = Optional(images.Mixing) }
---: Recolored = { discriminator = "recolored", picture = Picture, brightness = animated_values.Value, contrast = animated_values.Value, saturation = animated_values.Value, mixing = Optional(images.Mixing) }
---: Faded = { discriminator = "faded", picture = Picture, opacity = animated_values.Value }
---: InTime = { discriminator = "in time", picture = Picture, from_seconds = Number, speed = Number }
---: Laid = { discriminator = "laid", below = Picture, above = Picture, blend = Optional(images.Blend), mixing = Optional(images.Mixing) }
---: Mixed = { discriminator = "mixed", from = Picture, to = Picture, share = animated_values.Value, mask = Optional(Picture), mixing = Optional(images.Mixing) }
---: Part = { picture = Picture, seconds = Optional(Number) }
---: Sequence = { discriminator = "sequence", parts = List(Part) }
---: Calculated = { discriminator = "calculated", pictures = List(Picture), red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = Optional(formulas.Formula), mixing = Optional(images.Mixing) }
---: Picture = OneOf(images.Given, images.Plain, images.Gradient, images.Noise, Text, Svg, Framed, Moved, Flipped, Turned, Resized, Blurred, Sharpened, Recolored, Faded, InTime, Laid, Mixed, Sequence, Calculated)
---: Call = { does = "images.PictureSource.read", on = images.PictureSource, given = Number, result = Optional(results.Result(pixel_buffer_observer.Image)) }
+--: Place = OneOf("FontContent.content", "RgbaImage.rgba_values", "SvgImage.content", "TextImage.text")
+--: FontContent = { content = call_observer.ObservedContent }
+--: TextImage = { discriminator = "text", text = call_observer.ObservedContent, font = FontContent, size_px = Number, color = pixel_buffer.RgbaColor, left_px = Number, baseline_px = Number }
+--: SvgImage = { discriminator = "SVG", content = call_observer.ObservedContent, width_px = Number, height_px = Number }
+--: CroppedImage = { discriminator = "cropped", input = ImageComposition, left_px = animated_values.AnimatedNumber, top_px = animated_values.AnimatedNumber, width_px = animated_values.AnimatedNumber, height_px = animated_values.AnimatedNumber }
+--: TranslatedImage = { discriminator = "translated", input = ImageComposition, x_offset_px = animated_values.AnimatedNumber, y_offset_px = animated_values.AnimatedNumber, mixing_space = Optional(images.MixingSpace) }
+--: FlippedImage = { discriminator = "flipped", input = ImageComposition, direction = OneOf("horizontal", "vertical") }
+--: RotatedImage = { discriminator = "rotated", input = ImageComposition, degrees_clockwise = animated_values.AnimatedNumber, mixing_space = Optional(images.MixingSpace) }
+--: ResizedImage = { discriminator = "resized", input = ImageComposition, width_px = Number, height_px = Number, kernel = Optional(images.ResizingKernel), mixing_space = Optional(images.MixingSpace) }
+--: BlurredImage = { discriminator = "blurred", input = ImageComposition, standard_deviation_px = animated_values.AnimatedNumber, edge_mode = Optional(OneOf("extend", "transparent")), mixing_space = Optional(images.MixingSpace) }
+--: SharpenedImage = { discriminator = "sharpened", input = ImageComposition, standard_deviation_px = animated_values.AnimatedNumber, amount = animated_values.AnimatedNumber, mixing_space = Optional(images.MixingSpace) }
+--: ColorAdjustedImage = { discriminator = "color adjusted", input = ImageComposition, brightness = animated_values.AnimatedNumber, contrast = animated_values.AnimatedNumber, saturation = animated_values.AnimatedNumber, mixing_space = Optional(images.MixingSpace) }
+--: TranslucentImage = { discriminator = "translucent", input = ImageComposition, opacity_factor = animated_values.AnimatedNumber }
+--: RetimedImage = { discriminator = "retimed", input = ImageComposition, start_seconds = Number, speed = Number }
+--: OverlaidImage = { discriminator = "overlaid", below = ImageComposition, above = ImageComposition, blend_mode = Optional(images.ImageBlendMode), mixing_space = Optional(images.MixingSpace) }
+--: MixedImage = { discriminator = "mixed", from = ImageComposition, to = ImageComposition, share = animated_values.AnimatedNumber, mask = Optional(ImageComposition), mixing_space = Optional(images.MixingSpace) }
+--: ImageSequencePart = { input = ImageComposition, duration_seconds = Optional(Number) }
+--: ImageSequence = { discriminator = "sequence", parts = List(ImageSequencePart) }
+--: CalculatedImage = { discriminator = "calculated", inputs = List(ImageComposition), red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = Optional(formulas.Formula), mixing_space = Optional(images.MixingSpace) }
+--: ImageComposition = OneOf(images.SourcedImage, images.SolidColor, images.ColorGradient, images.NoiseImage, TextImage, SvgImage, CroppedImage, TranslatedImage, FlippedImage, RotatedImage, ResizedImage, BlurredImage, SharpenedImage, ColorAdjustedImage, TranslucentImage, RetimedImage, OverlaidImage, MixedImage, ImageSequence, CalculatedImage)
+--: Call = { does = "images.MediaImageSource.read_image", on = images.MediaImageSource, given = Number, result = Optional(results.Result(pixel_buffer_observer.RgbaImage)) }
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { PictureSource = Optional(Function({ images.PictureSource }, {})) }
+--: Visitor = { MediaImageSource = Optional(Function({ images.MediaImageSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
-local PictureSource_originals = weak_map() --: is(PictureSource_originals, Map(images.PictureSource, images.PictureSource))
+local MediaImageSource_originals = weak_map() --: is(MediaImageSource_originals, Map(images.MediaImageSource, images.MediaImageSource))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -50,10 +50,10 @@ local function animated_values_watcher(watcher)
 	--: returns(animated_values_observer.Watcher)
 	return {  }
 end
-local function kind_animated_values_Value(watcher)
+local function kind_animated_values_AnimatedNumber(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(animated_values.Value, animated_values.Value))
-	return animated_values_observer.kinds.Value(animated_values_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(animated_values.AnimatedNumber, animated_values.AnimatedNumber))
+	return animated_values_observer.kinds.AnimatedNumber(animated_values_watcher(watcher))
 end
 
 local function formulas_watcher(watcher)
@@ -72,240 +72,240 @@ local function pixel_buffer_watcher(watcher)
 	--: returns(pixel_buffer_observer.Watcher)
 	return { keeps_content = watcher.keeps_content }
 end
-local function kind_pixel_buffer_Image(watcher)
+local function kind_pixel_buffer_RgbaImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Image, pixel_buffer_observer.Image))
-	return pixel_buffer_observer.kinds.Image(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.RgbaImage, pixel_buffer_observer.RgbaImage))
+	return pixel_buffer_observer.kinds.RgbaImage(pixel_buffer_watcher(watcher))
 end
-local function kind_pixel_buffer_Color(watcher)
+local function kind_pixel_buffer_RgbaColor(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(pixel_buffer.Color, pixel_buffer.Color))
-	return pixel_buffer_observer.kinds.Color(pixel_buffer_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(pixel_buffer.RgbaColor, pixel_buffer.RgbaColor))
+	return pixel_buffer_observer.kinds.RgbaColor(pixel_buffer_watcher(watcher))
 end
 
-function kinds.Mixing(_)
+function kinds.MixingSpace(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Mixing, images.Mixing))
+	--: returns(call_observer.ValueWrapper(images.MixingSpace, images.MixingSpace))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Mixing(value)
-	--: is(value, images.Mixing)
+function texts.MixingSpace(value)
+	--: is(value, images.MixingSpace)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.Kernel(_)
+function kinds.ResizingKernel(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Kernel, images.Kernel))
+	--: returns(call_observer.ValueWrapper(images.ResizingKernel, images.ResizingKernel))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Kernel(value)
-	--: is(value, images.Kernel)
+function texts.ResizingKernel(value)
+	--: is(value, images.ResizingKernel)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.Blend(_)
+function kinds.ImageBlendMode(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Blend, images.Blend))
+	--: returns(call_observer.ValueWrapper(images.ImageBlendMode, images.ImageBlendMode))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Blend(value)
-	--: is(value, images.Blend)
+function texts.ImageBlendMode(value)
+	--: is(value, images.ImageBlendMode)
 	--: returns(String)
 	return call_observer.quote_text(value)
 end
 
-function kinds.PictureSource(watcher)
+function kinds.MediaImageSource(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.PictureSource, images.PictureSource))
+	--: returns(call_observer.ValueWrapper(images.MediaImageSource, images.MediaImageSource))
 	local function unwrap(value)
-		--: is(value, images.PictureSource)
-		--: returns(images.PictureSource)
-		return PictureSource_originals[value] or value
+		--: is(value, images.MediaImageSource)
+		--: returns(images.MediaImageSource)
+		return MediaImageSource_originals[value] or value
 	end
 	local function wrap(value)
-		--: is(value, images.PictureSource)
-		--: returns(images.PictureSource)
-		local own_read = value.read
-		local kept = {} --: is(kept, List(images.PictureSource))
+		--: is(value, images.MediaImageSource)
+		--: returns(images.MediaImageSource)
+		local own_read_image = value.read_image
+		local kept = {} --: is(kept, List(images.MediaImageSource))
 		local function on() return kept[1] or value end
 		local wrapped = {
 			width_px = value.width_px,
 			height_px = value.height_px,
-			seconds = value.seconds,
-			read = function(given, told)
+			duration_seconds = value.duration_seconds,
+			read_image = function(given, told)
 			local given_noted = call_observer.number_wrapper.create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_read(call_observer.number_wrapper.unwrap(given), own_told) end, kind_pixel_buffer_Image(watcher), watcher.began, function(result)
-				local call = { does = "images.PictureSource.read", on = on(), given = given_noted, result = result } --: is(call, Call)
+			return call_observer.wrap_async_function(function(own_told) return own_read_image(call_observer.number_wrapper.unwrap(given), own_told) end, kind_pixel_buffer_RgbaImage(watcher), watcher.began, function(result)
+				local call = { does = "images.MediaImageSource.read_image", on = on(), given = given_noted, result = result } --: is(call, Call)
 				return call
 			end)(told)
 		end,
-		} --: is(wrapped, images.PictureSource)
+		} --: is(wrapped, images.MediaImageSource)
 		kept[1] = wrapped
-		PictureSource_originals[wrapped] = value
+		MediaImageSource_originals[wrapped] = value
 		return wrapped
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.PictureSource(value)
-	--: is(value, images.PictureSource)
+function texts.MediaImageSource(value)
+	--: is(value, images.MediaImageSource)
 	--: returns(String)
-	return call_observer.format_record("PictureSource", call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)))
+	return call_observer.format_record("MediaImageSource", call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("duration_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.duration_seconds)))
 end
-function walks.PictureSource(value, visitor)
-	--: is(value, images.PictureSource)
+function walks.MediaImageSource(value, visitor)
+	--: is(value, images.MediaImageSource)
 	--: is(visitor, Visitor)
 	--: returns()
-	local take = visitor.PictureSource
+	local take = visitor.MediaImageSource
 	if take then take(value) end
 end
 
-function kinds.Font(watcher)
+function kinds.FontContent(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Font, Font))
+	--: returns(call_observer.ValueWrapper(images.FontContent, FontContent))
 	local function create_observed_value(value)
-		--: is(value, images.Font)
-		--: returns(Font)
-		local own = { content = call_observer.create_content_wrapper(keeps(watcher, "Font.content")).create_observed_value(value.content) } --: is(own, Font)
+		--: is(value, images.FontContent)
+		--: returns(FontContent)
+		local own = { content = call_observer.create_content_wrapper(keeps(watcher, "FontContent.content")).create_observed_value(value.content) } --: is(own, FontContent)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Font(value)
-	--: is(value, Font)
+function texts.FontContent(value)
+	--: is(value, FontContent)
 	--: returns(String)
-	return call_observer.format_record("Font", call_observer.format_field("content", call_observer.text_from_content(value.content)))
+	return call_observer.format_record("FontContent", call_observer.format_field("content", call_observer.text_from_content(value.content)))
 end
 
-function kinds.Stop(_)
+function kinds.ColorStop(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Stop, images.Stop))
+	--: returns(call_observer.ValueWrapper(images.ColorStop, images.ColorStop))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Stop(value)
-	--: is(value, images.Stop)
+function texts.ColorStop(value)
+	--: is(value, images.ColorStop)
 	--: returns(String)
-	return call_observer.format_record("Stop", call_observer.format_field("at", call_observer.text_from_number(value.at)) .. call_observer.format_field("color", pixel_buffer_observer.texts.Color(value.color)))
+	return call_observer.format_record("ColorStop", call_observer.format_field("offset", call_observer.text_from_number(value.offset)) .. call_observer.format_field("color", pixel_buffer_observer.texts.RgbaColor(value.color)))
 end
 
-function kinds.Given(watcher)
+function kinds.SourcedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Given, images.Given))
+	--: returns(call_observer.ValueWrapper(images.SourcedImage, images.SourcedImage))
 	local function unwrap(value)
-		--: is(value, images.Given)
-		--: returns(images.Given)
-		return { discriminator = "given", source = kinds.PictureSource(watcher).unwrap(value.source) }
+		--: is(value, images.SourcedImage)
+		--: returns(images.SourcedImage)
+		return { discriminator = "source", source = kinds.MediaImageSource(watcher).unwrap(value.source) }
 	end
 	local function wrap(value)
-		--: is(value, images.Given)
-		--: returns(images.Given)
+		--: is(value, images.SourcedImage)
+		--: returns(images.SourcedImage)
 		return {
-			discriminator = "given",
-			source = kinds.PictureSource(watcher).wrap(value.source),
+			discriminator = "source",
+			source = kinds.MediaImageSource(watcher).wrap(value.source),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
 end
-function texts.Given(value)
-	--: is(value, images.Given)
+function texts.SourcedImage(value)
+	--: is(value, images.SourcedImage)
 	--: returns(String)
-	return call_observer.format_record("Given", call_observer.format_field("source", texts.PictureSource(value.source)))
+	return call_observer.format_record("SourcedImage", call_observer.format_field("source", texts.MediaImageSource(value.source)))
 end
-function walks.Given(value, visitor)
-	--: is(value, images.Given)
+function walks.SourcedImage(value, visitor)
+	--: is(value, images.SourcedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.PictureSource(value.source, visitor)
+	walks.MediaImageSource(value.source, visitor)
 end
 
-function kinds.Plain(_)
+function kinds.SolidColor(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Plain, images.Plain))
+	--: returns(call_observer.ValueWrapper(images.SolidColor, images.SolidColor))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Plain(value)
-	--: is(value, images.Plain)
+function texts.SolidColor(value)
+	--: is(value, images.SolidColor)
 	--: returns(String)
-	return call_observer.format_record("Plain", call_observer.format_field("color", pixel_buffer_observer.texts.Color(value.color)))
+	return call_observer.format_record("SolidColor", call_observer.format_field("color", pixel_buffer_observer.texts.RgbaColor(value.color)))
 end
 
-function kinds.Gradient(_)
+function kinds.ColorGradient(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Gradient, images.Gradient))
+	--: returns(call_observer.ValueWrapper(images.ColorGradient, images.ColorGradient))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Gradient(value)
-	--: is(value, images.Gradient)
+function texts.ColorGradient(value)
+	--: is(value, images.ColorGradient)
 	--: returns(String)
-	return call_observer.format_record("Gradient", call_observer.format_field("shape", call_observer.quote_text(value.shape)) .. call_observer.format_field("from_x_px", animated_values_observer.texts.Value(value.from_x_px)) .. call_observer.format_field("from_y_px", animated_values_observer.texts.Value(value.from_y_px)) .. call_observer.format_field("to_x_px", animated_values_observer.texts.Value(value.to_x_px)) .. call_observer.format_field("to_y_px", animated_values_observer.texts.Value(value.to_y_px)) .. call_observer.format_field("stops", call_observer.create_list_formatter(texts.Stop)(value.stops)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("ColorGradient", call_observer.format_field("shape", call_observer.quote_text(value.shape)) .. call_observer.format_field("start_x_px", animated_values_observer.texts.AnimatedNumber(value.start_x_px)) .. call_observer.format_field("start_y_px", animated_values_observer.texts.AnimatedNumber(value.start_y_px)) .. call_observer.format_field("end_x_px", animated_values_observer.texts.AnimatedNumber(value.end_x_px)) .. call_observer.format_field("end_y_px", animated_values_observer.texts.AnimatedNumber(value.end_y_px)) .. call_observer.format_field("stops", call_observer.create_list_formatter(texts.ColorStop)(value.stops)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
 
-function kinds.Noise(_)
+function kinds.NoiseImage(_)
 	--: is(_, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Noise, images.Noise))
+	--: returns(call_observer.ValueWrapper(images.NoiseImage, images.NoiseImage))
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = function(value) return value end }
 end
-function texts.Noise(value)
-	--: is(value, images.Noise)
+function texts.NoiseImage(value)
+	--: is(value, images.NoiseImage)
 	--: returns(String)
-	return call_observer.format_record("Noise", call_observer.format_field("seed", call_observer.text_from_number(value.seed)) .. call_observer.format_field("mean", call_observer.text_from_number(value.mean)) .. call_observer.format_field("standard_deviation", call_observer.text_from_number(value.standard_deviation)))
+	return call_observer.format_record("NoiseImage", call_observer.format_field("seed", call_observer.text_from_number(value.seed)) .. call_observer.format_field("mean", call_observer.text_from_number(value.mean)) .. call_observer.format_field("standard_deviation", call_observer.text_from_number(value.standard_deviation)))
 end
 
-function kinds.Text(watcher)
+function kinds.TextImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Text, Text))
+	--: returns(call_observer.ValueWrapper(images.TextImage, TextImage))
 	local function create_observed_value(value)
-		--: is(value, images.Text)
-		--: returns(Text)
-		local own = { discriminator = "text", text = call_observer.create_content_wrapper(keeps(watcher, "Text.text")).create_observed_value(value.text), font = kinds.Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
+		--: is(value, images.TextImage)
+		--: returns(TextImage)
+		local own = { discriminator = "text", text = call_observer.create_content_wrapper(keeps(watcher, "TextImage.text")).create_observed_value(value.text), font = kinds.FontContent(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, TextImage)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Text(value)
-	--: is(value, Text)
+function texts.TextImage(value)
+	--: is(value, TextImage)
 	--: returns(String)
-	return call_observer.format_record("Text", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("font", texts.Font(value.font)) .. call_observer.format_field("size_px", call_observer.text_from_number(value.size_px)) .. call_observer.format_field("color", pixel_buffer_observer.texts.Color(value.color)) .. call_observer.format_field("left_px", call_observer.text_from_number(value.left_px)) .. call_observer.format_field("baseline_px", call_observer.text_from_number(value.baseline_px)))
+	return call_observer.format_record("TextImage", call_observer.format_field("text", call_observer.text_from_content(value.text)) .. call_observer.format_field("font", texts.FontContent(value.font)) .. call_observer.format_field("size_px", call_observer.text_from_number(value.size_px)) .. call_observer.format_field("color", pixel_buffer_observer.texts.RgbaColor(value.color)) .. call_observer.format_field("left_px", call_observer.text_from_number(value.left_px)) .. call_observer.format_field("baseline_px", call_observer.text_from_number(value.baseline_px)))
 end
 
-function kinds.Svg(watcher)
+function kinds.SvgImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Svg, Svg))
+	--: returns(call_observer.ValueWrapper(images.SvgImage, SvgImage))
 	local function create_observed_value(value)
-		--: is(value, images.Svg)
-		--: returns(Svg)
-		local own = { discriminator = "SVG", content = call_observer.create_content_wrapper(keeps(watcher, "Svg.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
+		--: is(value, images.SvgImage)
+		--: returns(SvgImage)
+		local own = { discriminator = "SVG", content = call_observer.create_content_wrapper(keeps(watcher, "SvgImage.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, SvgImage)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
 end
-function texts.Svg(value)
-	--: is(value, Svg)
+function texts.SvgImage(value)
+	--: is(value, SvgImage)
 	--: returns(String)
-	return call_observer.format_record("Svg", call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)))
+	return call_observer.format_record("SvgImage", call_observer.format_field("content", call_observer.text_from_content(value.content)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)))
 end
 
-function kinds.Framed(watcher)
+function kinds.CroppedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Framed, Framed))
+	--: returns(call_observer.ValueWrapper(images.CroppedImage, CroppedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Framed)
-		--: returns(Framed)
-		local own = { discriminator = "framed", picture = kinds.Picture(watcher).create_observed_value(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px } --: is(own, Framed)
+		--: is(value, images.CroppedImage)
+		--: returns(CroppedImage)
+		local own = { discriminator = "cropped", input = kinds.ImageComposition(watcher).create_observed_value(value.input), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px } --: is(own, CroppedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Framed)
-		--: returns(images.Framed)
-		return { discriminator = "framed", picture = kinds.Picture(watcher).unwrap(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px }
+		--: is(value, images.CroppedImage)
+		--: returns(images.CroppedImage)
+		return { discriminator = "cropped", input = kinds.ImageComposition(watcher).unwrap(value.input), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px }
 	end
 	local function wrap(value)
-		--: is(value, images.Framed)
-		--: returns(images.Framed)
+		--: is(value, images.CroppedImage)
+		--: returns(images.CroppedImage)
 		return {
-			discriminator = "framed",
-			picture = kinds.Picture(watcher).wrap(value.picture),
+			discriminator = "cropped",
+			input = kinds.ImageComposition(watcher).wrap(value.input),
 			left_px = value.left_px,
 			top_px = value.top_px,
 			width_px = value.width_px,
@@ -314,705 +314,705 @@ function kinds.Framed(watcher)
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Framed(value)
-	--: is(value, Framed)
+function texts.CroppedImage(value)
+	--: is(value, CroppedImage)
 	--: returns(String)
-	return call_observer.format_record("Framed", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("left_px", animated_values_observer.texts.Value(value.left_px)) .. call_observer.format_field("top_px", animated_values_observer.texts.Value(value.top_px)) .. call_observer.format_field("width_px", animated_values_observer.texts.Value(value.width_px)) .. call_observer.format_field("height_px", animated_values_observer.texts.Value(value.height_px)))
+	return call_observer.format_record("CroppedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("left_px", animated_values_observer.texts.AnimatedNumber(value.left_px)) .. call_observer.format_field("top_px", animated_values_observer.texts.AnimatedNumber(value.top_px)) .. call_observer.format_field("width_px", animated_values_observer.texts.AnimatedNumber(value.width_px)) .. call_observer.format_field("height_px", animated_values_observer.texts.AnimatedNumber(value.height_px)))
 end
-function walks.Framed(value, visitor)
-	--: is(value, Framed)
+function walks.CroppedImage(value, visitor)
+	--: is(value, CroppedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Moved(watcher)
+function kinds.TranslatedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Moved, Moved))
+	--: returns(call_observer.ValueWrapper(images.TranslatedImage, TranslatedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Moved)
-		--: returns(Moved)
-		local own = { discriminator = "moved", picture = kinds.Picture(watcher).create_observed_value(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, Moved)
+		--: is(value, images.TranslatedImage)
+		--: returns(TranslatedImage)
+		local own = { discriminator = "translated", input = kinds.ImageComposition(watcher).create_observed_value(value.input), x_offset_px = value.x_offset_px, y_offset_px = value.y_offset_px, mixing_space = value.mixing_space } --: is(own, TranslatedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Moved)
-		--: returns(images.Moved)
-		return { discriminator = "moved", picture = kinds.Picture(watcher).unwrap(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing }
+		--: is(value, images.TranslatedImage)
+		--: returns(images.TranslatedImage)
+		return { discriminator = "translated", input = kinds.ImageComposition(watcher).unwrap(value.input), x_offset_px = value.x_offset_px, y_offset_px = value.y_offset_px, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Moved)
-		--: returns(images.Moved)
+		--: is(value, images.TranslatedImage)
+		--: returns(images.TranslatedImage)
 		return {
-			discriminator = "moved",
-			picture = kinds.Picture(watcher).wrap(value.picture),
-			right_px = value.right_px,
-			down_px = value.down_px,
-			mixing = value.mixing,
+			discriminator = "translated",
+			input = kinds.ImageComposition(watcher).wrap(value.input),
+			x_offset_px = value.x_offset_px,
+			y_offset_px = value.y_offset_px,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Moved(value)
-	--: is(value, Moved)
+function texts.TranslatedImage(value)
+	--: is(value, TranslatedImage)
 	--: returns(String)
-	return call_observer.format_record("Moved", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("right_px", animated_values_observer.texts.Value(value.right_px)) .. call_observer.format_field("down_px", animated_values_observer.texts.Value(value.down_px)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("TranslatedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("x_offset_px", animated_values_observer.texts.AnimatedNumber(value.x_offset_px)) .. call_observer.format_field("y_offset_px", animated_values_observer.texts.AnimatedNumber(value.y_offset_px)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Moved(value, visitor)
-	--: is(value, Moved)
+function walks.TranslatedImage(value, visitor)
+	--: is(value, TranslatedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Flipped(watcher)
+function kinds.FlippedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Flipped, Flipped))
+	--: returns(call_observer.ValueWrapper(images.FlippedImage, FlippedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Flipped)
-		--: returns(Flipped)
-		local own = { discriminator = "flipped", picture = kinds.Picture(watcher).create_observed_value(value.picture), exchanged = value.exchanged } --: is(own, Flipped)
+		--: is(value, images.FlippedImage)
+		--: returns(FlippedImage)
+		local own = { discriminator = "flipped", input = kinds.ImageComposition(watcher).create_observed_value(value.input), direction = value.direction } --: is(own, FlippedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Flipped)
-		--: returns(images.Flipped)
-		return { discriminator = "flipped", picture = kinds.Picture(watcher).unwrap(value.picture), exchanged = value.exchanged }
+		--: is(value, images.FlippedImage)
+		--: returns(images.FlippedImage)
+		return { discriminator = "flipped", input = kinds.ImageComposition(watcher).unwrap(value.input), direction = value.direction }
 	end
 	local function wrap(value)
-		--: is(value, images.Flipped)
-		--: returns(images.Flipped)
+		--: is(value, images.FlippedImage)
+		--: returns(images.FlippedImage)
 		return {
 			discriminator = "flipped",
-			picture = kinds.Picture(watcher).wrap(value.picture),
-			exchanged = value.exchanged,
+			input = kinds.ImageComposition(watcher).wrap(value.input),
+			direction = value.direction,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Flipped(value)
-	--: is(value, Flipped)
+function texts.FlippedImage(value)
+	--: is(value, FlippedImage)
 	--: returns(String)
-	return call_observer.format_record("Flipped", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("exchanged", call_observer.quote_text(value.exchanged)))
+	return call_observer.format_record("FlippedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("direction", call_observer.quote_text(value.direction)))
 end
-function walks.Flipped(value, visitor)
-	--: is(value, Flipped)
+function walks.FlippedImage(value, visitor)
+	--: is(value, FlippedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Turned(watcher)
+function kinds.RotatedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Turned, Turned))
+	--: returns(call_observer.ValueWrapper(images.RotatedImage, RotatedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Turned)
-		--: returns(Turned)
-		local own = { discriminator = "turned", picture = kinds.Picture(watcher).create_observed_value(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing } --: is(own, Turned)
+		--: is(value, images.RotatedImage)
+		--: returns(RotatedImage)
+		local own = { discriminator = "rotated", input = kinds.ImageComposition(watcher).create_observed_value(value.input), degrees_clockwise = value.degrees_clockwise, mixing_space = value.mixing_space } --: is(own, RotatedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Turned)
-		--: returns(images.Turned)
-		return { discriminator = "turned", picture = kinds.Picture(watcher).unwrap(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing }
+		--: is(value, images.RotatedImage)
+		--: returns(images.RotatedImage)
+		return { discriminator = "rotated", input = kinds.ImageComposition(watcher).unwrap(value.input), degrees_clockwise = value.degrees_clockwise, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Turned)
-		--: returns(images.Turned)
+		--: is(value, images.RotatedImage)
+		--: returns(images.RotatedImage)
 		return {
-			discriminator = "turned",
-			picture = kinds.Picture(watcher).wrap(value.picture),
+			discriminator = "rotated",
+			input = kinds.ImageComposition(watcher).wrap(value.input),
 			degrees_clockwise = value.degrees_clockwise,
-			mixing = value.mixing,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Turned(value)
-	--: is(value, Turned)
+function texts.RotatedImage(value)
+	--: is(value, RotatedImage)
 	--: returns(String)
-	return call_observer.format_record("Turned", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("degrees_clockwise", animated_values_observer.texts.Value(value.degrees_clockwise)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("RotatedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("degrees_clockwise", animated_values_observer.texts.AnimatedNumber(value.degrees_clockwise)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Turned(value, visitor)
-	--: is(value, Turned)
+function walks.RotatedImage(value, visitor)
+	--: is(value, RotatedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Resized(watcher)
+function kinds.ResizedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Resized, Resized))
+	--: returns(call_observer.ValueWrapper(images.ResizedImage, ResizedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Resized)
-		--: returns(Resized)
-		local own = { discriminator = "resized", picture = kinds.Picture(watcher).create_observed_value(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing } --: is(own, Resized)
+		--: is(value, images.ResizedImage)
+		--: returns(ResizedImage)
+		local own = { discriminator = "resized", input = kinds.ImageComposition(watcher).create_observed_value(value.input), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing_space = value.mixing_space } --: is(own, ResizedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Resized)
-		--: returns(images.Resized)
-		return { discriminator = "resized", picture = kinds.Picture(watcher).unwrap(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing }
+		--: is(value, images.ResizedImage)
+		--: returns(images.ResizedImage)
+		return { discriminator = "resized", input = kinds.ImageComposition(watcher).unwrap(value.input), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Resized)
-		--: returns(images.Resized)
+		--: is(value, images.ResizedImage)
+		--: returns(images.ResizedImage)
 		return {
 			discriminator = "resized",
-			picture = kinds.Picture(watcher).wrap(value.picture),
+			input = kinds.ImageComposition(watcher).wrap(value.input),
 			width_px = value.width_px,
 			height_px = value.height_px,
 			kernel = value.kernel,
-			mixing = value.mixing,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Resized(value)
-	--: is(value, Resized)
+function texts.ResizedImage(value)
+	--: is(value, ResizedImage)
 	--: returns(String)
-	return call_observer.format_record("Resized", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("kernel", call_observer.create_optional_formatter(texts.Kernel)(value.kernel)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("ResizedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("width_px", call_observer.text_from_number(value.width_px)) .. call_observer.format_field("height_px", call_observer.text_from_number(value.height_px)) .. call_observer.format_field("kernel", call_observer.create_optional_formatter(texts.ResizingKernel)(value.kernel)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Resized(value, visitor)
-	--: is(value, Resized)
+function walks.ResizedImage(value, visitor)
+	--: is(value, ResizedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Blurred(watcher)
+function kinds.BlurredImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Blurred, Blurred))
+	--: returns(call_observer.ValueWrapper(images.BlurredImage, BlurredImage))
 	local function create_observed_value(value)
-		--: is(value, images.Blurred)
-		--: returns(Blurred)
-		local own = { discriminator = "blurred", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing } --: is(own, Blurred)
+		--: is(value, images.BlurredImage)
+		--: returns(BlurredImage)
+		local own = { discriminator = "blurred", input = kinds.ImageComposition(watcher).create_observed_value(value.input), standard_deviation_px = value.standard_deviation_px, edge_mode = value.edge_mode, mixing_space = value.mixing_space } --: is(own, BlurredImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Blurred)
-		--: returns(images.Blurred)
-		return { discriminator = "blurred", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing }
+		--: is(value, images.BlurredImage)
+		--: returns(images.BlurredImage)
+		return { discriminator = "blurred", input = kinds.ImageComposition(watcher).unwrap(value.input), standard_deviation_px = value.standard_deviation_px, edge_mode = value.edge_mode, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Blurred)
-		--: returns(images.Blurred)
+		--: is(value, images.BlurredImage)
+		--: returns(images.BlurredImage)
 		return {
 			discriminator = "blurred",
-			picture = kinds.Picture(watcher).wrap(value.picture),
+			input = kinds.ImageComposition(watcher).wrap(value.input),
 			standard_deviation_px = value.standard_deviation_px,
-			edges = value.edges,
-			mixing = value.mixing,
+			edge_mode = value.edge_mode,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Blurred(value)
-	--: is(value, Blurred)
+function texts.BlurredImage(value)
+	--: is(value, BlurredImage)
 	--: returns(String)
-	return call_observer.format_record("Blurred", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("standard_deviation_px", animated_values_observer.texts.Value(value.standard_deviation_px)) .. call_observer.format_field("edges", call_observer.create_optional_formatter(call_observer.quote_text)(value.edges)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("BlurredImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("standard_deviation_px", animated_values_observer.texts.AnimatedNumber(value.standard_deviation_px)) .. call_observer.format_field("edge_mode", call_observer.create_optional_formatter(call_observer.quote_text)(value.edge_mode)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Blurred(value, visitor)
-	--: is(value, Blurred)
+function walks.BlurredImage(value, visitor)
+	--: is(value, BlurredImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Sharpened(watcher)
+function kinds.SharpenedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Sharpened, Sharpened))
+	--: returns(call_observer.ValueWrapper(images.SharpenedImage, SharpenedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Sharpened)
-		--: returns(Sharpened)
-		local own = { discriminator = "sharpened", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing } --: is(own, Sharpened)
+		--: is(value, images.SharpenedImage)
+		--: returns(SharpenedImage)
+		local own = { discriminator = "sharpened", input = kinds.ImageComposition(watcher).create_observed_value(value.input), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing_space = value.mixing_space } --: is(own, SharpenedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Sharpened)
-		--: returns(images.Sharpened)
-		return { discriminator = "sharpened", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing }
+		--: is(value, images.SharpenedImage)
+		--: returns(images.SharpenedImage)
+		return { discriminator = "sharpened", input = kinds.ImageComposition(watcher).unwrap(value.input), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Sharpened)
-		--: returns(images.Sharpened)
+		--: is(value, images.SharpenedImage)
+		--: returns(images.SharpenedImage)
 		return {
 			discriminator = "sharpened",
-			picture = kinds.Picture(watcher).wrap(value.picture),
+			input = kinds.ImageComposition(watcher).wrap(value.input),
 			standard_deviation_px = value.standard_deviation_px,
 			amount = value.amount,
-			mixing = value.mixing,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Sharpened(value)
-	--: is(value, Sharpened)
+function texts.SharpenedImage(value)
+	--: is(value, SharpenedImage)
 	--: returns(String)
-	return call_observer.format_record("Sharpened", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("standard_deviation_px", animated_values_observer.texts.Value(value.standard_deviation_px)) .. call_observer.format_field("amount", animated_values_observer.texts.Value(value.amount)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("SharpenedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("standard_deviation_px", animated_values_observer.texts.AnimatedNumber(value.standard_deviation_px)) .. call_observer.format_field("amount", animated_values_observer.texts.AnimatedNumber(value.amount)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Sharpened(value, visitor)
-	--: is(value, Sharpened)
+function walks.SharpenedImage(value, visitor)
+	--: is(value, SharpenedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Recolored(watcher)
+function kinds.ColorAdjustedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Recolored, Recolored))
+	--: returns(call_observer.ValueWrapper(images.ColorAdjustedImage, ColorAdjustedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Recolored)
-		--: returns(Recolored)
-		local own = { discriminator = "recolored", picture = kinds.Picture(watcher).create_observed_value(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing } --: is(own, Recolored)
+		--: is(value, images.ColorAdjustedImage)
+		--: returns(ColorAdjustedImage)
+		local own = { discriminator = "color adjusted", input = kinds.ImageComposition(watcher).create_observed_value(value.input), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing_space = value.mixing_space } --: is(own, ColorAdjustedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Recolored)
-		--: returns(images.Recolored)
-		return { discriminator = "recolored", picture = kinds.Picture(watcher).unwrap(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing }
+		--: is(value, images.ColorAdjustedImage)
+		--: returns(images.ColorAdjustedImage)
+		return { discriminator = "color adjusted", input = kinds.ImageComposition(watcher).unwrap(value.input), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Recolored)
-		--: returns(images.Recolored)
+		--: is(value, images.ColorAdjustedImage)
+		--: returns(images.ColorAdjustedImage)
 		return {
-			discriminator = "recolored",
-			picture = kinds.Picture(watcher).wrap(value.picture),
+			discriminator = "color adjusted",
+			input = kinds.ImageComposition(watcher).wrap(value.input),
 			brightness = value.brightness,
 			contrast = value.contrast,
 			saturation = value.saturation,
-			mixing = value.mixing,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Recolored(value)
-	--: is(value, Recolored)
+function texts.ColorAdjustedImage(value)
+	--: is(value, ColorAdjustedImage)
 	--: returns(String)
-	return call_observer.format_record("Recolored", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("brightness", animated_values_observer.texts.Value(value.brightness)) .. call_observer.format_field("contrast", animated_values_observer.texts.Value(value.contrast)) .. call_observer.format_field("saturation", animated_values_observer.texts.Value(value.saturation)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("ColorAdjustedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("brightness", animated_values_observer.texts.AnimatedNumber(value.brightness)) .. call_observer.format_field("contrast", animated_values_observer.texts.AnimatedNumber(value.contrast)) .. call_observer.format_field("saturation", animated_values_observer.texts.AnimatedNumber(value.saturation)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Recolored(value, visitor)
-	--: is(value, Recolored)
+function walks.ColorAdjustedImage(value, visitor)
+	--: is(value, ColorAdjustedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Faded(watcher)
+function kinds.TranslucentImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Faded, Faded))
+	--: returns(call_observer.ValueWrapper(images.TranslucentImage, TranslucentImage))
 	local function create_observed_value(value)
-		--: is(value, images.Faded)
-		--: returns(Faded)
-		local own = { discriminator = "faded", picture = kinds.Picture(watcher).create_observed_value(value.picture), opacity = value.opacity } --: is(own, Faded)
+		--: is(value, images.TranslucentImage)
+		--: returns(TranslucentImage)
+		local own = { discriminator = "translucent", input = kinds.ImageComposition(watcher).create_observed_value(value.input), opacity_factor = value.opacity_factor } --: is(own, TranslucentImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Faded)
-		--: returns(images.Faded)
-		return { discriminator = "faded", picture = kinds.Picture(watcher).unwrap(value.picture), opacity = value.opacity }
+		--: is(value, images.TranslucentImage)
+		--: returns(images.TranslucentImage)
+		return { discriminator = "translucent", input = kinds.ImageComposition(watcher).unwrap(value.input), opacity_factor = value.opacity_factor }
 	end
 	local function wrap(value)
-		--: is(value, images.Faded)
-		--: returns(images.Faded)
+		--: is(value, images.TranslucentImage)
+		--: returns(images.TranslucentImage)
 		return {
-			discriminator = "faded",
-			picture = kinds.Picture(watcher).wrap(value.picture),
-			opacity = value.opacity,
+			discriminator = "translucent",
+			input = kinds.ImageComposition(watcher).wrap(value.input),
+			opacity_factor = value.opacity_factor,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Faded(value)
-	--: is(value, Faded)
+function texts.TranslucentImage(value)
+	--: is(value, TranslucentImage)
 	--: returns(String)
-	return call_observer.format_record("Faded", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("opacity", animated_values_observer.texts.Value(value.opacity)))
+	return call_observer.format_record("TranslucentImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("opacity_factor", animated_values_observer.texts.AnimatedNumber(value.opacity_factor)))
 end
-function walks.Faded(value, visitor)
-	--: is(value, Faded)
+function walks.TranslucentImage(value, visitor)
+	--: is(value, TranslucentImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.InTime(watcher)
+function kinds.RetimedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.InTime, InTime))
+	--: returns(call_observer.ValueWrapper(images.RetimedImage, RetimedImage))
 	local function create_observed_value(value)
-		--: is(value, images.InTime)
-		--: returns(InTime)
-		local own = { discriminator = "in time", picture = kinds.Picture(watcher).create_observed_value(value.picture), from_seconds = value.from_seconds, speed = value.speed } --: is(own, InTime)
+		--: is(value, images.RetimedImage)
+		--: returns(RetimedImage)
+		local own = { discriminator = "retimed", input = kinds.ImageComposition(watcher).create_observed_value(value.input), start_seconds = value.start_seconds, speed = value.speed } --: is(own, RetimedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.InTime)
-		--: returns(images.InTime)
-		return { discriminator = "in time", picture = kinds.Picture(watcher).unwrap(value.picture), from_seconds = value.from_seconds, speed = value.speed }
+		--: is(value, images.RetimedImage)
+		--: returns(images.RetimedImage)
+		return { discriminator = "retimed", input = kinds.ImageComposition(watcher).unwrap(value.input), start_seconds = value.start_seconds, speed = value.speed }
 	end
 	local function wrap(value)
-		--: is(value, images.InTime)
-		--: returns(images.InTime)
+		--: is(value, images.RetimedImage)
+		--: returns(images.RetimedImage)
 		return {
-			discriminator = "in time",
-			picture = kinds.Picture(watcher).wrap(value.picture),
-			from_seconds = value.from_seconds,
+			discriminator = "retimed",
+			input = kinds.ImageComposition(watcher).wrap(value.input),
+			start_seconds = value.start_seconds,
 			speed = value.speed,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.InTime(value)
-	--: is(value, InTime)
+function texts.RetimedImage(value)
+	--: is(value, RetimedImage)
 	--: returns(String)
-	return call_observer.format_record("InTime", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("from_seconds", call_observer.text_from_number(value.from_seconds)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)))
+	return call_observer.format_record("RetimedImage", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("start_seconds", call_observer.text_from_number(value.start_seconds)) .. call_observer.format_field("speed", call_observer.text_from_number(value.speed)))
 end
-function walks.InTime(value, visitor)
-	--: is(value, InTime)
+function walks.RetimedImage(value, visitor)
+	--: is(value, RetimedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Laid(watcher)
+function kinds.OverlaidImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Laid, Laid))
+	--: returns(call_observer.ValueWrapper(images.OverlaidImage, OverlaidImage))
 	local function create_observed_value(value)
-		--: is(value, images.Laid)
-		--: returns(Laid)
-		local own = { discriminator = "laid", below = kinds.Picture(watcher).create_observed_value(value.below), above = kinds.Picture(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, Laid)
+		--: is(value, images.OverlaidImage)
+		--: returns(OverlaidImage)
+		local own = { discriminator = "overlaid", below = kinds.ImageComposition(watcher).create_observed_value(value.below), above = kinds.ImageComposition(watcher).create_observed_value(value.above), blend_mode = value.blend_mode, mixing_space = value.mixing_space } --: is(own, OverlaidImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Laid)
-		--: returns(images.Laid)
-		return { discriminator = "laid", below = kinds.Picture(watcher).unwrap(value.below), above = kinds.Picture(watcher).unwrap(value.above), blend = value.blend, mixing = value.mixing }
+		--: is(value, images.OverlaidImage)
+		--: returns(images.OverlaidImage)
+		return { discriminator = "overlaid", below = kinds.ImageComposition(watcher).unwrap(value.below), above = kinds.ImageComposition(watcher).unwrap(value.above), blend_mode = value.blend_mode, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Laid)
-		--: returns(images.Laid)
+		--: is(value, images.OverlaidImage)
+		--: returns(images.OverlaidImage)
 		return {
-			discriminator = "laid",
-			below = kinds.Picture(watcher).wrap(value.below),
-			above = kinds.Picture(watcher).wrap(value.above),
-			blend = value.blend,
-			mixing = value.mixing,
+			discriminator = "overlaid",
+			below = kinds.ImageComposition(watcher).wrap(value.below),
+			above = kinds.ImageComposition(watcher).wrap(value.above),
+			blend_mode = value.blend_mode,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Laid(value)
-	--: is(value, Laid)
+function texts.OverlaidImage(value)
+	--: is(value, OverlaidImage)
 	--: returns(String)
-	return call_observer.format_record("Laid", call_observer.format_field("below", texts.Picture(value.below)) .. call_observer.format_field("above", texts.Picture(value.above)) .. call_observer.format_field("blend", call_observer.create_optional_formatter(texts.Blend)(value.blend)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("OverlaidImage", call_observer.format_field("below", texts.ImageComposition(value.below)) .. call_observer.format_field("above", texts.ImageComposition(value.above)) .. call_observer.format_field("blend_mode", call_observer.create_optional_formatter(texts.ImageBlendMode)(value.blend_mode)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Laid(value, visitor)
-	--: is(value, Laid)
+function walks.OverlaidImage(value, visitor)
+	--: is(value, OverlaidImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.below, visitor)
-	walks.Picture(value.above, visitor)
+	walks.ImageComposition(value.below, visitor)
+	walks.ImageComposition(value.above, visitor)
 end
 
-function kinds.Mixed(watcher)
+function kinds.MixedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Mixed, Mixed))
+	--: returns(call_observer.ValueWrapper(images.MixedImage, MixedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Mixed)
-		--: returns(Mixed)
-		local own = { discriminator = "mixed", from = kinds.Picture(watcher).create_observed_value(value.from), to = kinds.Picture(watcher).create_observed_value(value.to), share = value.share, mask = call_observer.create_optional_wrapper(kinds.Picture(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, Mixed)
+		--: is(value, images.MixedImage)
+		--: returns(MixedImage)
+		local own = { discriminator = "mixed", from = kinds.ImageComposition(watcher).create_observed_value(value.from), to = kinds.ImageComposition(watcher).create_observed_value(value.to), share = value.share, mask = call_observer.create_optional_wrapper(kinds.ImageComposition(watcher)).create_observed_value(value.mask), mixing_space = value.mixing_space } --: is(own, MixedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Mixed)
-		--: returns(images.Mixed)
-		return { discriminator = "mixed", from = kinds.Picture(watcher).unwrap(value.from), to = kinds.Picture(watcher).unwrap(value.to), share = value.share, mask = call_observer.create_optional_wrapper(kinds.Picture(watcher)).unwrap(value.mask), mixing = value.mixing }
+		--: is(value, images.MixedImage)
+		--: returns(images.MixedImage)
+		return { discriminator = "mixed", from = kinds.ImageComposition(watcher).unwrap(value.from), to = kinds.ImageComposition(watcher).unwrap(value.to), share = value.share, mask = call_observer.create_optional_wrapper(kinds.ImageComposition(watcher)).unwrap(value.mask), mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Mixed)
-		--: returns(images.Mixed)
+		--: is(value, images.MixedImage)
+		--: returns(images.MixedImage)
 		return {
 			discriminator = "mixed",
-			from = kinds.Picture(watcher).wrap(value.from),
-			to = kinds.Picture(watcher).wrap(value.to),
+			from = kinds.ImageComposition(watcher).wrap(value.from),
+			to = kinds.ImageComposition(watcher).wrap(value.to),
 			share = value.share,
-			mask = call_observer.create_optional_wrapper(kinds.Picture(watcher)).wrap(value.mask),
-			mixing = value.mixing,
+			mask = call_observer.create_optional_wrapper(kinds.ImageComposition(watcher)).wrap(value.mask),
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Mixed(value)
-	--: is(value, Mixed)
+function texts.MixedImage(value)
+	--: is(value, MixedImage)
 	--: returns(String)
-	return call_observer.format_record("Mixed", call_observer.format_field("from", texts.Picture(value.from)) .. call_observer.format_field("to", texts.Picture(value.to)) .. call_observer.format_field("share", animated_values_observer.texts.Value(value.share)) .. call_observer.format_field("mask", call_observer.create_optional_formatter(texts.Picture)(value.mask)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("MixedImage", call_observer.format_field("from", texts.ImageComposition(value.from)) .. call_observer.format_field("to", texts.ImageComposition(value.to)) .. call_observer.format_field("share", animated_values_observer.texts.AnimatedNumber(value.share)) .. call_observer.format_field("mask", call_observer.create_optional_formatter(texts.ImageComposition)(value.mask)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Mixed(value, visitor)
-	--: is(value, Mixed)
+function walks.MixedImage(value, visitor)
+	--: is(value, MixedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.from, visitor)
-	walks.Picture(value.to, visitor)
-	call_observer.walk_optional(walks.Picture)(value.mask, visitor)
+	walks.ImageComposition(value.from, visitor)
+	walks.ImageComposition(value.to, visitor)
+	call_observer.walk_optional(walks.ImageComposition)(value.mask, visitor)
 end
 
-function kinds.Part(watcher)
+function kinds.ImageSequencePart(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Part, Part))
+	--: returns(call_observer.ValueWrapper(images.ImageSequencePart, ImageSequencePart))
 	local function create_observed_value(value)
-		--: is(value, images.Part)
-		--: returns(Part)
-		local own = { picture = kinds.Picture(watcher).create_observed_value(value.picture), seconds = value.seconds } --: is(own, Part)
+		--: is(value, images.ImageSequencePart)
+		--: returns(ImageSequencePart)
+		local own = { input = kinds.ImageComposition(watcher).create_observed_value(value.input), duration_seconds = value.duration_seconds } --: is(own, ImageSequencePart)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Part)
-		--: returns(images.Part)
-		return { picture = kinds.Picture(watcher).unwrap(value.picture), seconds = value.seconds }
+		--: is(value, images.ImageSequencePart)
+		--: returns(images.ImageSequencePart)
+		return { input = kinds.ImageComposition(watcher).unwrap(value.input), duration_seconds = value.duration_seconds }
 	end
 	local function wrap(value)
-		--: is(value, images.Part)
-		--: returns(images.Part)
+		--: is(value, images.ImageSequencePart)
+		--: returns(images.ImageSequencePart)
 		return {
-			picture = kinds.Picture(watcher).wrap(value.picture),
-			seconds = value.seconds,
+			input = kinds.ImageComposition(watcher).wrap(value.input),
+			duration_seconds = value.duration_seconds,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Part(value)
-	--: is(value, Part)
+function texts.ImageSequencePart(value)
+	--: is(value, ImageSequencePart)
 	--: returns(String)
-	return call_observer.format_record("Part", call_observer.format_field("picture", texts.Picture(value.picture)) .. call_observer.format_field("seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.seconds)))
+	return call_observer.format_record("ImageSequencePart", call_observer.format_field("input", texts.ImageComposition(value.input)) .. call_observer.format_field("duration_seconds", call_observer.create_optional_formatter(call_observer.text_from_number)(value.duration_seconds)))
 end
-function walks.Part(value, visitor)
-	--: is(value, Part)
+function walks.ImageSequencePart(value, visitor)
+	--: is(value, ImageSequencePart)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.Picture(value.picture, visitor)
+	walks.ImageComposition(value.input, visitor)
 end
 
-function kinds.Sequence(watcher)
+function kinds.ImageSequence(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Sequence, Sequence))
+	--: returns(call_observer.ValueWrapper(images.ImageSequence, ImageSequence))
 	local function create_observed_value(value)
-		--: is(value, images.Sequence)
-		--: returns(Sequence)
-		local own = { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, Sequence)
+		--: is(value, images.ImageSequence)
+		--: returns(ImageSequence)
+		local own = { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.ImageSequencePart(watcher)).create_observed_value(value.parts) } --: is(own, ImageSequence)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Sequence)
-		--: returns(images.Sequence)
-		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.Part(watcher)).unwrap(value.parts) }
+		--: is(value, images.ImageSequence)
+		--: returns(images.ImageSequence)
+		return { discriminator = "sequence", parts = call_observer.create_list_wrapper(kinds.ImageSequencePart(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
-		--: is(value, images.Sequence)
-		--: returns(images.Sequence)
+		--: is(value, images.ImageSequence)
+		--: returns(images.ImageSequence)
 		return {
 			discriminator = "sequence",
-			parts = call_observer.create_list_wrapper(kinds.Part(watcher)).wrap(value.parts),
+			parts = call_observer.create_list_wrapper(kinds.ImageSequencePart(watcher)).wrap(value.parts),
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Sequence(value)
-	--: is(value, Sequence)
+function texts.ImageSequence(value)
+	--: is(value, ImageSequence)
 	--: returns(String)
-	return call_observer.format_record("Sequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.Part)(value.parts)))
+	return call_observer.format_record("ImageSequence", call_observer.format_field("parts", call_observer.create_list_formatter(texts.ImageSequencePart)(value.parts)))
 end
-function walks.Sequence(value, visitor)
-	--: is(value, Sequence)
+function walks.ImageSequence(value, visitor)
+	--: is(value, ImageSequence)
 	--: is(visitor, Visitor)
 	--: returns()
-	call_observer.walk_list(walks.Part)(value.parts, visitor)
+	call_observer.walk_list(walks.ImageSequencePart)(value.parts, visitor)
 end
 
-function kinds.Calculated(watcher)
+function kinds.CalculatedImage(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Calculated, Calculated))
+	--: returns(call_observer.ValueWrapper(images.CalculatedImage, CalculatedImage))
 	local function create_observed_value(value)
-		--: is(value, images.Calculated)
-		--: returns(Calculated)
-		local own = { discriminator = "calculated", pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).create_observed_value(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
+		--: is(value, images.CalculatedImage)
+		--: returns(CalculatedImage)
+		local own = { discriminator = "calculated", inputs = call_observer.create_list_wrapper(kinds.ImageComposition(watcher)).create_observed_value(value.inputs), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing_space = value.mixing_space } --: is(own, CalculatedImage)
 		return own
 	end
 	local function unwrap(value)
-		--: is(value, images.Calculated)
-		--: returns(images.Calculated)
-		return { discriminator = "calculated", pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).unwrap(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing }
+		--: is(value, images.CalculatedImage)
+		--: returns(images.CalculatedImage)
+		return { discriminator = "calculated", inputs = call_observer.create_list_wrapper(kinds.ImageComposition(watcher)).unwrap(value.inputs), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing_space = value.mixing_space }
 	end
 	local function wrap(value)
-		--: is(value, images.Calculated)
-		--: returns(images.Calculated)
+		--: is(value, images.CalculatedImage)
+		--: returns(images.CalculatedImage)
 		return {
 			discriminator = "calculated",
-			pictures = call_observer.create_list_wrapper(kinds.Picture(watcher)).wrap(value.pictures),
+			inputs = call_observer.create_list_wrapper(kinds.ImageComposition(watcher)).wrap(value.inputs),
 			red = value.red,
 			green = value.green,
 			blue = value.blue,
 			opacity = value.opacity,
-			mixing = value.mixing,
+			mixing_space = value.mixing_space,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Calculated(value)
-	--: is(value, Calculated)
+function texts.CalculatedImage(value)
+	--: is(value, CalculatedImage)
 	--: returns(String)
-	return call_observer.format_record("Calculated", call_observer.format_field("pictures", call_observer.create_list_formatter(texts.Picture)(value.pictures)) .. call_observer.format_field("red", formulas_observer.texts.Formula(value.red)) .. call_observer.format_field("green", formulas_observer.texts.Formula(value.green)) .. call_observer.format_field("blue", formulas_observer.texts.Formula(value.blue)) .. call_observer.format_field("opacity", call_observer.create_optional_formatter(formulas_observer.texts.Formula)(value.opacity)) .. call_observer.format_field("mixing", call_observer.create_optional_formatter(texts.Mixing)(value.mixing)))
+	return call_observer.format_record("CalculatedImage", call_observer.format_field("inputs", call_observer.create_list_formatter(texts.ImageComposition)(value.inputs)) .. call_observer.format_field("red", formulas_observer.texts.Formula(value.red)) .. call_observer.format_field("green", formulas_observer.texts.Formula(value.green)) .. call_observer.format_field("blue", formulas_observer.texts.Formula(value.blue)) .. call_observer.format_field("opacity", call_observer.create_optional_formatter(formulas_observer.texts.Formula)(value.opacity)) .. call_observer.format_field("mixing_space", call_observer.create_optional_formatter(texts.MixingSpace)(value.mixing_space)))
 end
-function walks.Calculated(value, visitor)
-	--: is(value, Calculated)
+function walks.CalculatedImage(value, visitor)
+	--: is(value, CalculatedImage)
 	--: is(visitor, Visitor)
 	--: returns()
-	call_observer.walk_list(walks.Picture)(value.pictures, visitor)
+	call_observer.walk_list(walks.ImageComposition)(value.inputs, visitor)
 end
 
-function kinds.Picture(watcher)
+function kinds.ImageComposition(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(images.Picture, Picture))
+	--: returns(call_observer.ValueWrapper(images.ImageComposition, ImageComposition))
 	local function create_observed_value(value)
-		--: is(value, images.Picture)
-		--: returns(Picture)
-		if value.discriminator == "given" then return kinds.Given(watcher).create_observed_value(value)
-		elseif value.discriminator == "color" then return kinds.Plain(watcher).create_observed_value(value)
-		elseif value.discriminator == "gradient" then return kinds.Gradient(watcher).create_observed_value(value)
-		elseif value.discriminator == "noise" then return kinds.Noise(watcher).create_observed_value(value)
-		elseif value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
-		elseif value.discriminator == "SVG" then return kinds.Svg(watcher).create_observed_value(value)
-		elseif value.discriminator == "framed" then return kinds.Framed(watcher).create_observed_value(value)
-		elseif value.discriminator == "moved" then return kinds.Moved(watcher).create_observed_value(value)
-		elseif value.discriminator == "flipped" then return kinds.Flipped(watcher).create_observed_value(value)
-		elseif value.discriminator == "turned" then return kinds.Turned(watcher).create_observed_value(value)
-		elseif value.discriminator == "resized" then return kinds.Resized(watcher).create_observed_value(value)
-		elseif value.discriminator == "blurred" then return kinds.Blurred(watcher).create_observed_value(value)
-		elseif value.discriminator == "sharpened" then return kinds.Sharpened(watcher).create_observed_value(value)
-		elseif value.discriminator == "recolored" then return kinds.Recolored(watcher).create_observed_value(value)
-		elseif value.discriminator == "faded" then return kinds.Faded(watcher).create_observed_value(value)
-		elseif value.discriminator == "in time" then return kinds.InTime(watcher).create_observed_value(value)
-		elseif value.discriminator == "laid" then return kinds.Laid(watcher).create_observed_value(value)
-		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).create_observed_value(value)
-		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).create_observed_value(value)
-		else return kinds.Calculated(watcher).create_observed_value(value) end
+		--: is(value, images.ImageComposition)
+		--: returns(ImageComposition)
+		if value.discriminator == "source" then return kinds.SourcedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "color" then return kinds.SolidColor(watcher).create_observed_value(value)
+		elseif value.discriminator == "gradient" then return kinds.ColorGradient(watcher).create_observed_value(value)
+		elseif value.discriminator == "noise" then return kinds.NoiseImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "text" then return kinds.TextImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "SVG" then return kinds.SvgImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "cropped" then return kinds.CroppedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "translated" then return kinds.TranslatedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "flipped" then return kinds.FlippedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "rotated" then return kinds.RotatedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "resized" then return kinds.ResizedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "blurred" then return kinds.BlurredImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "sharpened" then return kinds.SharpenedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "color adjusted" then return kinds.ColorAdjustedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "translucent" then return kinds.TranslucentImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "overlaid" then return kinds.OverlaidImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedImage(watcher).create_observed_value(value)
+		elseif value.discriminator == "sequence" then return kinds.ImageSequence(watcher).create_observed_value(value)
+		else return kinds.CalculatedImage(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
-		--: is(value, images.Picture)
-		--: returns(images.Picture)
-		if value.discriminator == "given" then return kinds.Given(watcher).unwrap(value)
-		elseif value.discriminator == "color" then return kinds.Plain(watcher).unwrap(value)
-		elseif value.discriminator == "gradient" then return kinds.Gradient(watcher).unwrap(value)
-		elseif value.discriminator == "noise" then return kinds.Noise(watcher).unwrap(value)
-		elseif value.discriminator == "text" then return kinds.Text(watcher).unwrap(value)
-		elseif value.discriminator == "SVG" then return kinds.Svg(watcher).unwrap(value)
-		elseif value.discriminator == "framed" then return kinds.Framed(watcher).unwrap(value)
-		elseif value.discriminator == "moved" then return kinds.Moved(watcher).unwrap(value)
-		elseif value.discriminator == "flipped" then return kinds.Flipped(watcher).unwrap(value)
-		elseif value.discriminator == "turned" then return kinds.Turned(watcher).unwrap(value)
-		elseif value.discriminator == "resized" then return kinds.Resized(watcher).unwrap(value)
-		elseif value.discriminator == "blurred" then return kinds.Blurred(watcher).unwrap(value)
-		elseif value.discriminator == "sharpened" then return kinds.Sharpened(watcher).unwrap(value)
-		elseif value.discriminator == "recolored" then return kinds.Recolored(watcher).unwrap(value)
-		elseif value.discriminator == "faded" then return kinds.Faded(watcher).unwrap(value)
-		elseif value.discriminator == "in time" then return kinds.InTime(watcher).unwrap(value)
-		elseif value.discriminator == "laid" then return kinds.Laid(watcher).unwrap(value)
-		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).unwrap(value)
-		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).unwrap(value)
-		else return kinds.Calculated(watcher).unwrap(value) end
+		--: is(value, images.ImageComposition)
+		--: returns(images.ImageComposition)
+		if value.discriminator == "source" then return kinds.SourcedImage(watcher).unwrap(value)
+		elseif value.discriminator == "color" then return kinds.SolidColor(watcher).unwrap(value)
+		elseif value.discriminator == "gradient" then return kinds.ColorGradient(watcher).unwrap(value)
+		elseif value.discriminator == "noise" then return kinds.NoiseImage(watcher).unwrap(value)
+		elseif value.discriminator == "text" then return kinds.TextImage(watcher).unwrap(value)
+		elseif value.discriminator == "SVG" then return kinds.SvgImage(watcher).unwrap(value)
+		elseif value.discriminator == "cropped" then return kinds.CroppedImage(watcher).unwrap(value)
+		elseif value.discriminator == "translated" then return kinds.TranslatedImage(watcher).unwrap(value)
+		elseif value.discriminator == "flipped" then return kinds.FlippedImage(watcher).unwrap(value)
+		elseif value.discriminator == "rotated" then return kinds.RotatedImage(watcher).unwrap(value)
+		elseif value.discriminator == "resized" then return kinds.ResizedImage(watcher).unwrap(value)
+		elseif value.discriminator == "blurred" then return kinds.BlurredImage(watcher).unwrap(value)
+		elseif value.discriminator == "sharpened" then return kinds.SharpenedImage(watcher).unwrap(value)
+		elseif value.discriminator == "color adjusted" then return kinds.ColorAdjustedImage(watcher).unwrap(value)
+		elseif value.discriminator == "translucent" then return kinds.TranslucentImage(watcher).unwrap(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedImage(watcher).unwrap(value)
+		elseif value.discriminator == "overlaid" then return kinds.OverlaidImage(watcher).unwrap(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedImage(watcher).unwrap(value)
+		elseif value.discriminator == "sequence" then return kinds.ImageSequence(watcher).unwrap(value)
+		else return kinds.CalculatedImage(watcher).unwrap(value) end
 	end
 	local function wrap(value)
-		--: is(value, images.Picture)
-		--: returns(images.Picture)
-		if value.discriminator == "given" then return kinds.Given(watcher).wrap(value)
-		elseif value.discriminator == "color" then return kinds.Plain(watcher).wrap(value)
-		elseif value.discriminator == "gradient" then return kinds.Gradient(watcher).wrap(value)
-		elseif value.discriminator == "noise" then return kinds.Noise(watcher).wrap(value)
-		elseif value.discriminator == "text" then return kinds.Text(watcher).wrap(value)
-		elseif value.discriminator == "SVG" then return kinds.Svg(watcher).wrap(value)
-		elseif value.discriminator == "framed" then return kinds.Framed(watcher).wrap(value)
-		elseif value.discriminator == "moved" then return kinds.Moved(watcher).wrap(value)
-		elseif value.discriminator == "flipped" then return kinds.Flipped(watcher).wrap(value)
-		elseif value.discriminator == "turned" then return kinds.Turned(watcher).wrap(value)
-		elseif value.discriminator == "resized" then return kinds.Resized(watcher).wrap(value)
-		elseif value.discriminator == "blurred" then return kinds.Blurred(watcher).wrap(value)
-		elseif value.discriminator == "sharpened" then return kinds.Sharpened(watcher).wrap(value)
-		elseif value.discriminator == "recolored" then return kinds.Recolored(watcher).wrap(value)
-		elseif value.discriminator == "faded" then return kinds.Faded(watcher).wrap(value)
-		elseif value.discriminator == "in time" then return kinds.InTime(watcher).wrap(value)
-		elseif value.discriminator == "laid" then return kinds.Laid(watcher).wrap(value)
-		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).wrap(value)
-		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).wrap(value)
-		else return kinds.Calculated(watcher).wrap(value) end
+		--: is(value, images.ImageComposition)
+		--: returns(images.ImageComposition)
+		if value.discriminator == "source" then return kinds.SourcedImage(watcher).wrap(value)
+		elseif value.discriminator == "color" then return kinds.SolidColor(watcher).wrap(value)
+		elseif value.discriminator == "gradient" then return kinds.ColorGradient(watcher).wrap(value)
+		elseif value.discriminator == "noise" then return kinds.NoiseImage(watcher).wrap(value)
+		elseif value.discriminator == "text" then return kinds.TextImage(watcher).wrap(value)
+		elseif value.discriminator == "SVG" then return kinds.SvgImage(watcher).wrap(value)
+		elseif value.discriminator == "cropped" then return kinds.CroppedImage(watcher).wrap(value)
+		elseif value.discriminator == "translated" then return kinds.TranslatedImage(watcher).wrap(value)
+		elseif value.discriminator == "flipped" then return kinds.FlippedImage(watcher).wrap(value)
+		elseif value.discriminator == "rotated" then return kinds.RotatedImage(watcher).wrap(value)
+		elseif value.discriminator == "resized" then return kinds.ResizedImage(watcher).wrap(value)
+		elseif value.discriminator == "blurred" then return kinds.BlurredImage(watcher).wrap(value)
+		elseif value.discriminator == "sharpened" then return kinds.SharpenedImage(watcher).wrap(value)
+		elseif value.discriminator == "color adjusted" then return kinds.ColorAdjustedImage(watcher).wrap(value)
+		elseif value.discriminator == "translucent" then return kinds.TranslucentImage(watcher).wrap(value)
+		elseif value.discriminator == "retimed" then return kinds.RetimedImage(watcher).wrap(value)
+		elseif value.discriminator == "overlaid" then return kinds.OverlaidImage(watcher).wrap(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedImage(watcher).wrap(value)
+		elseif value.discriminator == "sequence" then return kinds.ImageSequence(watcher).wrap(value)
+		else return kinds.CalculatedImage(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
 end
-function texts.Picture(value)
-	--: is(value, Picture)
+function texts.ImageComposition(value)
+	--: is(value, ImageComposition)
 	--: returns(String)
-		if value.discriminator == "given" then return texts.Given(value)
-		elseif value.discriminator == "color" then return texts.Plain(value)
-		elseif value.discriminator == "gradient" then return texts.Gradient(value)
-		elseif value.discriminator == "noise" then return texts.Noise(value)
-		elseif value.discriminator == "text" then return texts.Text(value)
-		elseif value.discriminator == "SVG" then return texts.Svg(value)
-		elseif value.discriminator == "framed" then return texts.Framed(value)
-		elseif value.discriminator == "moved" then return texts.Moved(value)
-		elseif value.discriminator == "flipped" then return texts.Flipped(value)
-		elseif value.discriminator == "turned" then return texts.Turned(value)
-		elseif value.discriminator == "resized" then return texts.Resized(value)
-		elseif value.discriminator == "blurred" then return texts.Blurred(value)
-		elseif value.discriminator == "sharpened" then return texts.Sharpened(value)
-		elseif value.discriminator == "recolored" then return texts.Recolored(value)
-		elseif value.discriminator == "faded" then return texts.Faded(value)
-		elseif value.discriminator == "in time" then return texts.InTime(value)
-		elseif value.discriminator == "laid" then return texts.Laid(value)
-		elseif value.discriminator == "mixed" then return texts.Mixed(value)
-		elseif value.discriminator == "sequence" then return texts.Sequence(value)
-		else return texts.Calculated(value) end
+		if value.discriminator == "source" then return texts.SourcedImage(value)
+		elseif value.discriminator == "color" then return texts.SolidColor(value)
+		elseif value.discriminator == "gradient" then return texts.ColorGradient(value)
+		elseif value.discriminator == "noise" then return texts.NoiseImage(value)
+		elseif value.discriminator == "text" then return texts.TextImage(value)
+		elseif value.discriminator == "SVG" then return texts.SvgImage(value)
+		elseif value.discriminator == "cropped" then return texts.CroppedImage(value)
+		elseif value.discriminator == "translated" then return texts.TranslatedImage(value)
+		elseif value.discriminator == "flipped" then return texts.FlippedImage(value)
+		elseif value.discriminator == "rotated" then return texts.RotatedImage(value)
+		elseif value.discriminator == "resized" then return texts.ResizedImage(value)
+		elseif value.discriminator == "blurred" then return texts.BlurredImage(value)
+		elseif value.discriminator == "sharpened" then return texts.SharpenedImage(value)
+		elseif value.discriminator == "color adjusted" then return texts.ColorAdjustedImage(value)
+		elseif value.discriminator == "translucent" then return texts.TranslucentImage(value)
+		elseif value.discriminator == "retimed" then return texts.RetimedImage(value)
+		elseif value.discriminator == "overlaid" then return texts.OverlaidImage(value)
+		elseif value.discriminator == "mixed" then return texts.MixedImage(value)
+		elseif value.discriminator == "sequence" then return texts.ImageSequence(value)
+		else return texts.CalculatedImage(value) end
 end
-function walks.Picture(value, visitor)
-	--: is(value, Picture)
+function walks.ImageComposition(value, visitor)
+	--: is(value, ImageComposition)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.discriminator == "given" then walks.Given(value, visitor)
+		if value.discriminator == "source" then walks.SourcedImage(value, visitor)
 		elseif value.discriminator == "color" then return
 		elseif value.discriminator == "gradient" then return
 		elseif value.discriminator == "noise" then return
 		elseif value.discriminator == "text" then return
 		elseif value.discriminator == "SVG" then return
-		elseif value.discriminator == "framed" then walks.Framed(value, visitor)
-		elseif value.discriminator == "moved" then walks.Moved(value, visitor)
-		elseif value.discriminator == "flipped" then walks.Flipped(value, visitor)
-		elseif value.discriminator == "turned" then walks.Turned(value, visitor)
-		elseif value.discriminator == "resized" then walks.Resized(value, visitor)
-		elseif value.discriminator == "blurred" then walks.Blurred(value, visitor)
-		elseif value.discriminator == "sharpened" then walks.Sharpened(value, visitor)
-		elseif value.discriminator == "recolored" then walks.Recolored(value, visitor)
-		elseif value.discriminator == "faded" then walks.Faded(value, visitor)
-		elseif value.discriminator == "in time" then walks.InTime(value, visitor)
-		elseif value.discriminator == "laid" then walks.Laid(value, visitor)
-		elseif value.discriminator == "mixed" then walks.Mixed(value, visitor)
-		elseif value.discriminator == "sequence" then walks.Sequence(value, visitor)
-		else walks.Calculated(value, visitor) end
+		elseif value.discriminator == "cropped" then walks.CroppedImage(value, visitor)
+		elseif value.discriminator == "translated" then walks.TranslatedImage(value, visitor)
+		elseif value.discriminator == "flipped" then walks.FlippedImage(value, visitor)
+		elseif value.discriminator == "rotated" then walks.RotatedImage(value, visitor)
+		elseif value.discriminator == "resized" then walks.ResizedImage(value, visitor)
+		elseif value.discriminator == "blurred" then walks.BlurredImage(value, visitor)
+		elseif value.discriminator == "sharpened" then walks.SharpenedImage(value, visitor)
+		elseif value.discriminator == "color adjusted" then walks.ColorAdjustedImage(value, visitor)
+		elseif value.discriminator == "translucent" then walks.TranslucentImage(value, visitor)
+		elseif value.discriminator == "retimed" then walks.RetimedImage(value, visitor)
+		elseif value.discriminator == "overlaid" then walks.OverlaidImage(value, visitor)
+		elseif value.discriminator == "mixed" then walks.MixedImage(value, visitor)
+		elseif value.discriminator == "sequence" then walks.ImageSequence(value, visitor)
+		else walks.CalculatedImage(value, visitor) end
 end
 
-function M.PictureSource(value, watcher)
-	--: is(value, images.PictureSource)
+function M.MediaImageSource(value, watcher)
+	--: is(value, images.MediaImageSource)
 	--: is(watcher, Watcher)
-	--: returns(images.PictureSource)
-	return kinds.PictureSource(watcher).wrap(value)
+	--: returns(images.MediaImageSource)
+	return kinds.MediaImageSource(watcher).wrap(value)
 end
 
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	--: returns()
-	walks.PictureSource(call.on, visitor)
+	walks.MediaImageSource(call.on, visitor)
 end
 
 function M.to_text(call)
 	--: is(call, Call)
 	--: returns(String)
-	return texts.PictureSource(call.on) .. ": read(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(pixel_buffer_observer.texts.Image)(call.result)
+	return texts.MediaImageSource(call.on) .. ": read_image(" .. call_observer.text_from_number(call.given) .. ")" .. call_observer.create_result_formatter(pixel_buffer_observer.texts.RgbaImage)(call.result)
 end
 
 -- For the wrapper modules of interfaces that use these types.

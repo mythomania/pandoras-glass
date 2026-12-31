@@ -20,7 +20,7 @@ local extension_ways = require("pdog.viewers.extension")
 local executable_facts = require("executable_files.executable_metadata")
 local facts = require("pdog.viewers.file_header")
 local film_ways = require("pdog.viewers.video")
-local films = require("video.video")
+local films = require("video.video_reader")
 local indexed = require("search.indexed_source")
 local folders = require("folders.folder")
 local left_out = require("folders.ignore_rules")
@@ -38,7 +38,7 @@ local repository_signs = require("pdog.repository_signs")
 local results = require("results")
 local savings = require("files.save_queue")
 local set_properties = require("pdog.set_properties")
-local sources = require("video.video_source")
+local sources = require("video.media_source")
 local sound_spectrograms = require("pdog.sound_spectrograms")
 local fields = require("ui.text_field")
 local file_search = require("pdog.file_search")
@@ -54,7 +54,7 @@ local web_loading = require("pdog.web_loading")
 --: Ways = {
 --:   list = List(way.Viewer),
 --:   stage = one_playing.Stage,
---:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
+--:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   spectrograms = Spectrograms,
 --:   metadata = readings.MetadataReader,
 --:   cropping = crop_files.ImageCropper,
@@ -185,7 +185,7 @@ return function(o)
 			if file then file:close() end
 			return told(nil)
 		end
-		require("video.container_metadata").read(size, function(from, count, give)
+		require("video.container_metadata").read_metadata(size, function(from, count, give)
 			local view = file:bytes(from, count)
 			give(view and view:text(0, view:size()) or "")
 		end, function(found)
@@ -201,7 +201,7 @@ return function(o)
 	--: is(volumes, film_ways.Volumes)
 	if sys.sound_output_device then
 		settings.follow(function(now)
-			sys.sound_output_device:set_master(now.sound.master_volume_percent.value / 100)
+			sys.sound_output_device:set_master_volume(now.sound.master_volume_percent.value / 100)
 			return {}
 		end)
 	end
