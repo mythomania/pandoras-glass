@@ -42,13 +42,13 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 -- open_item(item): a double click on an item that can't have a text.
 -- saved_state: of serialize_state(). It is ignored if it's invalid.
 --: DrawingToolsOptions = {
---:   plane = zoomable_plane.Plane, get_origin = Function({}, { Number, Number }), get_board = Function({}, { Optional(Board) }),
+--:   plane = zoomable_plane.PlaneView, get_origin = Function({}, { Number, Number }), get_board = Function({}, { Optional(Board) }),
 --:   apply_edits = Function({ List(Edit), String }, {}), on_displayed_board_changed = Function({}, {}),
 --:   find_drag_binding_id = Function({ String }, { Optional(String) }), create_id = Function({}, { String }),
 --:   read_only_mode_callbacks = Optional(ReadOnlyModeCallbacks), enabled_tool_ids = Optional(List(String)),
 --:   is_selection_tool_default = Boolean, measure_text = drawings.TextMeasurer, initial_color = Number, initial_line_width = Number,
 --:   text_size_per_line_width = Number, has_freehand_strokes = Boolean, palette = List(NamedColor), ask_for_text = drawings.TextPrompt,
---:   show_message = Function({ String }, {}), open_item = Function({ Item }, {}), color_dialog = Optional(color_choosers.Dialog),
+--:   show_message = Function({ String }, {}), open_item = Function({ Item }, {}), color_dialog = Optional(color_choosers.ColorDialog),
 --:   pick_color = Optional(color_choosers.ScreenColorPicker), saved_state = Optional(Json),
 --: }
 -- get_displayed_board(): the board with what is being drawn, without what is being erased, and what a drag moves, as in
@@ -110,7 +110,7 @@ end
 local function parse_color(color)
 	--: is(color, Optional(String))
 	--: returns(Optional(Number))
-	return color and style_sheets.any_hex(color) or nil
+	return color and style_sheets.parse_hex_color(color) or nil
 end
 
 function M.new(options)
@@ -175,7 +175,7 @@ function M.new(options)
 		--: is(draft_kind, DraftKind)
 		--: returns(boards.ItemStyle)
 		local is_filled = (draft_kind == "rectangle" or draft_kind == "ellipse") and fill_color >= 2 ^ 24
-		return { color = style_sheets.hex(stroke_color), fill = is_filled and style_sheets.hex(fill_color) or nil, line_width = draft_kind ~= "text" and line_width or nil, opacity = nil, text_size = draft_kind == "text" and line_width * options.text_size_per_line_width or nil, dash = nil, align = nil, is_rounded = false }
+		return { color = style_sheets.format_hex_color(stroke_color), fill = is_filled and style_sheets.format_hex_color(fill_color) or nil, line_width = draft_kind ~= "text" and line_width or nil, opacity = nil, text_size = draft_kind == "text" and line_width * options.text_size_per_line_width or nil, dash = nil, align = nil, is_rounded = false }
 	end
 	local function create_line_end(item_id, has_arrow)
 		--: is(item_id, Optional(String)); is(has_arrow, Boolean)
@@ -224,7 +224,7 @@ function M.new(options)
 		--: is(label, String); is(text, String); is(rectangle, boards.RotatedRectangle); is(callback, Function({ String }, {}))
 		--: returns()
 		local x, y = options.get_origin()
-		options.ask_for_text(label, text, { x = rectangle.x - x, y = rectangle.y - y, w = rectangle.width, h = rectangle.height }, callback)
+		options.ask_for_text(label, text, { x = rectangle.x - x, y = rectangle.y - y, width = rectangle.width, height = rectangle.height }, callback)
 	end
 	-- A board that doesn't support font sizes has cards instead of texts.
 	local function has_cards()
@@ -299,10 +299,10 @@ function M.new(options)
 			local style, rectangle, text_size = item.style, item.rectangle, nil --: is(text_size, Optional(Number))
 			local content = item.content
 			local new_style = { color = style.color, fill = style.fill, line_width = style.line_width, opacity = style.opacity, text_size = style.text_size, dash = style.dash, align = style.align, is_rounded = style.is_rounded } --: is(new_style, boards.ItemStyle)
-			if changed_setting == "color" then new_style.color = style_sheets.hex(stroke_color)
+			if changed_setting == "color" then new_style.color = style_sheets.format_hex_color(stroke_color)
 			elseif changed_setting == "fill" then
 				if content.discriminator ~= "shape" then continue end
-				new_style.fill = fill_color >= 2 ^ 24 and style_sheets.hex(fill_color) or nil
+				new_style.fill = fill_color >= 2 ^ 24 and style_sheets.format_hex_color(fill_color) or nil
 			elseif content.discriminator == "text" then
 				if content.is_markdown then continue end
 				text_size = line_width * options.text_size_per_line_width
@@ -341,9 +341,9 @@ function M.new(options)
 		last_erased_point = point
 		if not ids_to_erase or not board then return end
 		local dx, dy = point.x - previous_point.x, point.y - previous_point.y
-		local step_count = math.ceil(sqrt(dx * dx + dy * dy) / (HIT_DISTANCE_PX * event.unit)) + 1
+		local step_count = math.ceil(sqrt(dx * dx + dy * dy) / (HIT_DISTANCE_PX * event.units_per_pixel)) + 1
 		for step = 0, step_count do
-			local item = selection_tool.top(board, previous_point.x + dx * step / step_count, previous_point.y + dy * step / step_count, HIT_DISTANCE_PX * event.unit)
+			local item = selection_tool.top(board, previous_point.x + dx * step / step_count, previous_point.y + dy * step / step_count, HIT_DISTANCE_PX * event.units_per_pixel)
 			if item then ids_to_erase[item.id] = true end
 		end
 	end
@@ -353,20 +353,20 @@ function M.new(options)
 		if active_tool_id == "draw_erase" then
 			erased_ids, last_erased_point = {}, nil
 			erase_items_on_way(event)
-		elseif draft_kind then draft = { draft_kind = draft_kind, points = draft_kind == "pen" and { point } or { point, point }, start_item_id = draft_kind == "arrow" and find_item_to_connect(point, event.unit) or nil, source_item_id = nil, target_item_id = nil } end
+		elseif draft_kind then draft = { draft_kind = draft_kind, points = draft_kind == "pen" and { point } or { point, point }, start_item_id = draft_kind == "arrow" and find_item_to_connect(point, event.units_per_pixel) or nil, source_item_id = nil, target_item_id = nil } end
 		handle_change()
-	end, move = function(event)
+	end, on_pointer_move = function(event)
 		local point, current_draft = get_board_point(event), draft
 		if erased_ids then erase_items_on_way(event)
 		elseif current_draft and current_draft.draft_kind ~= "text" then
 			local points, last_point = current_draft.points, current_draft.points[#current_draft.points]
 			local first_point = points[1]
 			if current_draft.draft_kind == "pen" then
-				if last_point and abs(point.x - last_point.x) < MIN_POINT_DISTANCE_PX * event.unit and abs(point.y - last_point.y) < MIN_POINT_DISTANCE_PX * event.unit then return end
+				if last_point and abs(point.x - last_point.x) < MIN_POINT_DISTANCE_PX * event.units_per_pixel and abs(point.y - last_point.y) < MIN_POINT_DISTANCE_PX * event.units_per_pixel then return end
 				points[#points + 1] = point
 			elseif first_point then
-				current_draft.points = { first_point, event.shift and constrain_point(current_draft.draft_kind, first_point, point) or point }
-				local target_item_id = current_draft.draft_kind == "arrow" and find_item_to_connect(point, event.unit) or nil
+				current_draft.points = { first_point, event.is_shift_pressed and constrain_point(current_draft.draft_kind, first_point, point) or point }
+				local target_item_id = current_draft.draft_kind == "arrow" and find_item_to_connect(point, event.units_per_pixel) or nil
 				local is_same = target_item_id == current_draft.start_item_id
 				current_draft.source_item_id, current_draft.target_item_id = not is_same and current_draft.start_item_id or nil, not is_same and target_item_id or nil
 			end
@@ -382,7 +382,7 @@ function M.new(options)
 		elseif finished_draft and board then
 			local first_point, last_point = finished_draft.points[1], finished_draft.points[#finished_draft.points]
 			if finished_draft.draft_kind == "text" then if first_point then ask_for_new_text(first_point.x, first_point.y) end
-			elseif finished_draft.draft_kind == "pen" or first_point and last_point and max(abs(first_point.x - last_point.x), abs(first_point.y - last_point.y)) >= MIN_DRAG_PX * event.unit then
+			elseif finished_draft.draft_kind == "pen" or first_point and last_point and max(abs(first_point.x - last_point.x), abs(first_point.y - last_point.y)) >= MIN_DRAG_PX * event.units_per_pixel then
 				if finished_draft.draft_kind == "arrow" and not boards.supports_feature(board, "free ends") and not (finished_draft.source_item_id and finished_draft.target_item_id) then options.show_message("Arrows must connect two items here.") else
 					local item = create_item_from_draft(options.create_id(), finished_draft, board)
 					if item then add_item(item, EDIT_LABEL_BY_DRAFT_KIND[finished_draft.draft_kind] or "") end
@@ -390,26 +390,26 @@ function M.new(options)
 			end
 		end
 		handle_change()
-	end, cancel = function()
+	end, cancel_stroke = function()
 		local was_active = draft ~= nil or erased_ids ~= nil
 		draft, erased_ids = nil, nil
 		if was_active then handle_change() end
 		return was_active
-	end, cursor = function() return active_tool_id == "draw_text" and "text" or "crosshair" end } --: is(draw_tool, zoomable_plane.PlaneTool)
+	end, get_cursor_shape = function() return active_tool_id == "draw_text" and "text" or "crosshair" end } --: is(draw_tool, zoomable_plane.PlaneTool)
 	-- A drag with a key held for it (Selecting.handle_drag_key) is the selection tool's, whichever tool is active.
 	local plain_draw_tool, is_selecting_with_key = draw_tool, false
 	draw_tool = { on_pointer_down = function(event)
 		is_selecting_with_key = selection.is_keyed()
 		return (is_selecting_with_key and selection.hand or plain_draw_tool).on_pointer_down(event)
-	end, move = function(event) return (is_selecting_with_key and selection.hand or plain_draw_tool).move(event) end, on_pointer_up = function(event)
+	end, on_pointer_move = function(event) return (is_selecting_with_key and selection.hand or plain_draw_tool).on_pointer_move(event) end, on_pointer_up = function(event)
 		local pressed_tool = is_selecting_with_key and selection.hand or plain_draw_tool
 		is_selecting_with_key = false
 		return pressed_tool.on_pointer_up(event)
-	end, cancel = function()
+	end, cancel_stroke = function()
 		local pressed_tool = is_selecting_with_key and selection.hand or plain_draw_tool
 		is_selecting_with_key = false
-		return pressed_tool.cancel()
-	end, cursor = function(event) return (is_selecting_with_key or selection.is_keyed()) and selection.hand.cursor(event) or plain_draw_tool.cursor(event) end }
+		return pressed_tool.cancel_stroke()
+	end, get_cursor_shape = function(event) return (is_selecting_with_key or selection.is_keyed()) and selection.hand.get_cursor_shape(event) or plain_draw_tool.get_cursor_shape(event) end }
 
 	local function handle_key(key_name)
 		--: is(key_name, String)
@@ -433,24 +433,24 @@ function M.new(options)
 			plane:set_tool(plane_tool)
 			handle_change()
 		end, finish = function()
-			plane_tool.cancel()
+			plane_tool.cancel_stroke()
 			active_tool_id = nil
 			if not options.is_selection_tool_default then selection.choose({}) end
 			plane:set_tool(options.is_selection_tool_default and selection.hand or nil)
 			handle_change()
-		end, cancel_current_operation = plane_tool.cancel }
+		end, cancel_current_operation = plane_tool.cancel_stroke }
 	end
-	selection.hand.key = selection.key
+	selection.hand.on_key = selection.key
 	if options.is_selection_tool_default then plane:set_tool(selection.hand) end
 
 	local function color_chooser(id, label, get_color, set_color, can_be_none)
 		--: is(id, String); is(label, String); is(get_color, Function({}, { Number })); is(set_color, Function({ Number }, {})); is(can_be_none, Boolean)
 		--: returns(chooser.Chooser)
-		return color_choosers.new({ id = id, label = label, get_color = function()
+		return color_choosers.create_color_chooser({ id = id, label = label, get_color = function()
 			change_tracker:read("")
 			return get_color()
-		end, set = set_color, list_other_choices = function() return can_be_none and { { id = "none", label = "None", color = 0, is_checked = get_color() == 0 } } or {} end, pick = function() set_color(0) end, palette = options.palette,
-			ask = function(question, text, _, callback) options.ask_for_text(question, text, nil, callback) end, dialog = options.color_dialog, pick_color = options.pick_color, preview_color = nil, show_message = options.show_message })
+		end, set_color = set_color, list_other_choices = function() return can_be_none and { { id = "none", label = "None", sample_color = 0, is_checked = get_color() == 0 } } or {} end, select_other_choice = function() set_color(0) end, palette = options.palette,
+			prompt_for_text = function(question, text, _, callback) options.ask_for_text(question, text, nil, callback) end, open_color_dialog = options.color_dialog, pick_screen_color = options.pick_color, preview_color = nil, show_message = options.show_message })
 	end
 	local stroke_color_chooser = color_chooser("stroke_color", "Color", function() return stroke_color end, function(color)
 		stroke_color = color
@@ -465,16 +465,16 @@ function M.new(options)
 	local line_width_chooser = { id = "stroke_size", label = "Size", get_value_text = function()
 		change_tracker:read("")
 		return tostring(line_width) .. " px"
-	end, is_kept = function() return true end, groups = function()
+	end, is_always_visible = function() return true end, list_groups = function()
 		change_tracker:read("")
-		local choices, is_known = {}, false --: is(choices, List(chooser.Choice))
+		local choices, is_known = {}, false --: is(choices, List(chooser.ChooserChoice))
 		for index, offered_width in ipairs(LINE_WIDTHS) do
 			choices[index] = { id = tostring(offered_width), label = tostring(offered_width) .. " px", is_checked = offered_width == line_width }
 			is_known = is_known or offered_width == line_width
 		end
 		if not is_known then choices[#choices + 1] = { id = tostring(line_width), label = tostring(line_width) .. " px", is_checked = true } end
 		return { { label = "", discriminator = "one", choices = choices } }
-	end, pick = function(picked)
+	end, select_choice = function(picked)
 		for _, offered_width in ipairs(LINE_WIDTHS) do if tostring(offered_width) == picked then line_width = offered_width end end
 		apply_settings_to_selection("line_width", "change size")
 		handle_change()

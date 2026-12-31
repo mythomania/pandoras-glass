@@ -1,115 +1,124 @@
--- A row of buttons with text or signs, such as the most used actions of a window, or the tools for editing it. It doesn't know what they do.
---
---   buttons.row(options) -> an element. Options: label, buttons, person, colors (ui.marking_menu's), run(id): one was pressed. over(hint): the pointer is over one with this hint (also its label, if only a sign is seen), or no longer over one (nil)
---     room: how wide the row can be (logical pixels), and fits(count): called while it's laid out if only the first `count` buttons have room, so that the caller can leave the others out; nil: any width
---     shows: what a button with a sign shows: "icon" (the sign alone, which is the same width whatever the label says), "label" or "icon_and_label"; nil: "icon". One without a sign shows its label
---   Button: id, label. hint: its keys, nil: none. about: what it does, if the label doesn't say it. is_on: whether it's the current one of several; nil: it isn't one of several. is_destructive: in the colors' `danger`
---     sign: one of ui.icons', for an action that everybody knows by it
-local arranges = require("ui.layout_functions")
+-- A row of buttons with text or icons, such as the most common actions of a window or the tools for editing. It doesn't know what they do.
+local layout_functions = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local markings = require("ui.marking_menu")
-local signs = require("ui.icons")
+local marking_menu = require("ui.marking_menu")
+local icons = require("ui.icons")
 
 local M = {}
 
 local max = math.max
 
---: Button = { description = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), is_checked = Optional(Boolean), sign = Optional(String) }
---: Options = { label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}), on_hint_changed = Function({ Optional(String) }, {}), room = Optional(Number), fits = Optional(Function({ Number }, {})), button_content = Optional(String) }
---: extends(Options, markings.ButtonAppearance)
+-- description: what the button does, if the label isn't sufficient. shortcut_text: the keys of the action. is_checked: whether it's the
+-- current one of several, nil if it isn't one of several. icon_name: from ui.icons.
+--: ButtonDescription = {
+--:   description = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, shortcut_text = Optional(String),
+--:   is_checked = Optional(Boolean), icon_name = Optional(String),
+--: }
+-- on_hint_changed(hint): the pointer is over a button with this hint, which includes the label if only the icon is visible. nil: it has
+-- left the button.
+-- max_width_px: nil for any width. on_visible_count_changed(count): called during layout if only this many buttons fit, so that the caller
+-- can leave out the others.
+-- button_content: what a button with an icon shows: "icon", which has the same width for any label, "label" or "icon_and_label". nil:
+-- "icon". A button without an icon always shows its label.
+--: ButtonRowOptions = {
+--:   label = String, buttons = List(ButtonDescription), user_preferences = elements.UserPreferences, colors = marking_menu.ControlColors, on_button_pressed = Function({ String }, {}),
+--:   on_hint_changed = Function({ Optional(String) }, {}), max_width_px = Optional(Number), on_visible_count_changed = Optional(Function({ Number }, {})),
+--:   button_content = Optional(String),
+--: }
+--: extends(ButtonRowOptions, marking_menu.ButtonAppearance)
 
--- Logical pixels: the size of the letters, and the space beside them; the space beside a sign that stands alone.
-local LETTERS, ACROSS, SPACE = 14, 10, 5
+-- In logical pixels. ICON_PADDING_PX: the space beside an icon without text.
+local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, ICON_PADDING_PX = 14, 10, 5
 
--- args: the fill, the line, the roundness, the fill under the pointer, the color of the focus.
-local function plate(list, w, h, args, status)
-	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
-	if status.focused and status.is_focused_by_keyboard then list:round_rect(2, 2, w - 4, h - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
+-- args: the fill color, the line color, the corner radius, the fill color under the pointer, and the color of the focus.
+local function draw_button_background(display_list, width, height, args, status)
+	display_list:round_rect(0, 0, width, height, args[3] or 0, status.is_hovered and args[4] or args[1], 1, args[2])
+	if status.is_focused and status.is_focused_by_keyboard then display_list:round_rect(2, 2, width - 4, height - 4, max(0, (args[3] or 0) - 2), nil, 1.5, args[5]) end
 end
---: is(plate, elements.Draw)
+--: is(draw_button_background, elements.DrawFunction)
 
-local PADDED = { measure_intrinsic_widths = function(children)
-	local _, wide = children.get_child(2):measure_intrinsic_widths()
-	return wide + 2 * ACROSS, wide + 2 * ACROSS
+local TEXT_BUTTON_LAYOUT = { measure_intrinsic_widths = function(children)
+	local _, width = children.get_child(2):measure_intrinsic_widths()
+	return width + 2 * HORIZONTAL_PADDING_PX, width + 2 * HORIZONTAL_PADDING_PX
 end, place_children = function(children)
 	local text = children.get_child(2)
-	local _, wide = text:measure_intrinsic_widths()
-	local _, h = text:measure(wide, nil)
-	local high, top = control_height.get_height_and_content_top(h)
-	text:set_position(ACROSS, top)
-	children.get_child(1):measure(wide + 2 * ACROSS, high)
+	local _, width = text:measure_intrinsic_widths()
+	local _, text_height = text:measure(width, nil)
+	local height, top = control_height.get_height_and_content_top(text_height)
+	text:set_position(HORIZONTAL_PADDING_PX, top)
+	children.get_child(1):measure(width + 2 * HORIZONTAL_PADDING_PX, height)
 	children.get_child(1):set_position(0, 0)
-	return wide + 2 * ACROSS, high
-end } --: is(PADDED, elements.LayoutManager)
-local SIGN = signs.SIDE
-local WITH_SIGN = { measure_intrinsic_widths = function() return SIGN + 2 * SPACE, SIGN + 2 * SPACE end, place_children = function(children)
-	local wide, high, top = SIGN + 2 * SPACE, control_height.get_height_and_content_top(SIGN)
-	children.get_child(2):measure(SIGN, SIGN)
-	children.get_child(2):set_position(SPACE, top)
-	children.get_child(1):measure(wide, high)
+	return width + 2 * HORIZONTAL_PADDING_PX, height
+end } --: is(TEXT_BUTTON_LAYOUT, elements.LayoutManager)
+local ICON_SIZE_PX = icons.ICON_SIZE_PX
+local ICON_BUTTON_LAYOUT = { measure_intrinsic_widths = function() return ICON_SIZE_PX + 2 * ICON_PADDING_PX, ICON_SIZE_PX + 2 * ICON_PADDING_PX end, place_children = function(children)
+	local width, height, top = ICON_SIZE_PX + 2 * ICON_PADDING_PX, control_height.get_height_and_content_top(ICON_SIZE_PX)
+	children.get_child(2):measure(ICON_SIZE_PX, ICON_SIZE_PX)
+	children.get_child(2):set_position(ICON_PADDING_PX, top)
+	children.get_child(1):measure(width, height)
 	children.get_child(1):set_position(0, 0)
-	return wide, high
-end } --: is(WITH_SIGN, elements.LayoutManager)
-local GAP = 3
-local ROW, BOTH = arranges.row(GAP), arranges.row(6)
--- As ROW, but no wider than this. What doesn't fit is only cut off until the caller has left it out.
-local function limited(room, fits)
-	--: is(room, Number); is(fits, Function({ Number }, {}))
+	return width, height
+end } --: is(ICON_BUTTON_LAYOUT, elements.LayoutManager)
+local GAP_PX = 3
+local ROW_LAYOUT, ICON_AND_TEXT_LAYOUT = layout_functions.create_row_layout(GAP_PX), layout_functions.create_row_layout(6)
+-- Like ROW, but with a maximum width. Buttons that don't fit are cut off until the caller leaves them out.
+local function create_limited_row_layout(max_width_px, on_visible_count_changed)
+	--: is(max_width_px, Number); is(on_visible_count_changed, Function({ Number }, {}))
 	--: returns(elements.LayoutManager)
 	return { measure_intrinsic_widths = function(children)
-		local narrow, wide = ROW.measure_intrinsic_widths(children)
-		return math.min(room, narrow), math.min(room, wide)
-	end, place_children = function(children, within)
-		local x, high, count = 0, 0, 0
+		local narrow, width = ROW_LAYOUT.measure_intrinsic_widths(children)
+		return math.min(max_width_px, narrow), math.min(max_width_px, width)
+	end, place_children = function(children, available_space)
+		local x, height, count = 0, 0, 0
 		for i = 1, children.count do
 			local child = children.get_child(i)
-			local _, own = child:measure_intrinsic_widths()
-			local w, h = child:measure(own, nil)
+			local _, preferred_width = child:measure_intrinsic_widths()
+			local width, child_height = child:measure(preferred_width, nil)
 			child:set_position(x, 0)
-			if x + w <= room then count, high = i, max(high, h) end
-			x = x + w + GAP
+			if x + width <= max_width_px then count, height = i, max(height, child_height) end
+			x = x + width + GAP_PX
 		end
-		if count < children.count then fits(count) end
-		return math.min(room, within.w, x - GAP), high
+		if count < children.count then on_visible_count_changed(count) end
+		return math.min(max_width_px, available_space.width, x - GAP_PX), height
 	end }
 end
 
-function M.row(o)
-	--: is(o, Options)
+function M.create_button_row(options)
+	--: is(options, ButtonRowOptions)
 	--: returns(elements.Element)
-	local colors, children, shows = o.colors, {}, o.button_content or "icon" --: is(children, List(elements.Element))
-	for i, one in ipairs(o.buttons) do
-		local id, hint, is_on = one.id, one.hint, one.is_checked
-		local ink, halo = colors.ink, colors.text_halo
-		if one.is_destructive then ink, halo = colors.danger, colors.danger_halo end
-		local name = one.sign
-		local sign = name and shows ~= "label" and signs.create_icon_element(name, ink, halo and halo.color or 0) or nil
-		local is_alone = sign ~= nil and shows == "icon"
-		if is_alone then hint = one.label .. (hint and " · " .. hint or "") end
-		if one.description then hint = (hint and hint .. "\n" or "") .. one.description end
-		local is = behaviors.button({ name = one.label, press = function() o.run(id) end }) --: is(is, controls.ControlProperties)
-		is.cursor = "pointer"
-		if is_on ~= nil then is.role, is.checked = "radio", tostring(is_on) end
+	local colors, children, button_content = options.colors, {}, options.button_content or "icon" --: is(children, List(elements.Element))
+	for i, button in ipairs(options.buttons) do
+		local id, hint, is_checked = button.id, button.shortcut_text, button.is_checked
+		local text_color, halo = colors.text_color, colors.text_halo
+		if button.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
+		local name = button.icon_name
+		local icon = name and button_content ~= "label" and icons.create_icon_element(name, text_color, halo and halo.color or 0) or nil
+		local is_alone = icon ~= nil and button_content == "icon"
+		if is_alone then hint = button.label .. (hint and " · " .. hint or "") end
+		if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
+		local control = behaviors.create_button_control({ name = button.label, press = function() options.on_button_pressed(id) end }) --: is(control, controls.ControlProperties)
+		control.cursor_shape = "pointer"
+		if is_checked ~= nil then control.role, control.checked_state = "radio", is_checked and "true" or "false" end
 		if hint then
-			is.entered = function() o.on_hint_changed(hint) end
-			is.on_pointer_leave = function() o.on_hint_changed(nil) end
+			control.on_pointer_enter = function() options.on_hint_changed(hint) end
+			control.on_pointer_leave = function() options.on_hint_changed(nil) end
 		end
-		local text = { discriminator = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = halo, is_single_line = true } --: is(text, elements.Element)
+		local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = text_color, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
 		local content = text --: is(content, elements.Element)
-		if sign and is_alone then content = sign
-		elseif sign then
-			local both = { sign, text } --: is(both, List(elements.Element))
-			content = { discriminator = "group", arrange = BOTH, children = both }
+		if icon and is_alone then content = icon
+		elseif icon then
+			local icon_and_text = { icon, text } --: is(icon_and_text, List(elements.Element))
+			content = { discriminator = "group", layout_manager = ICON_AND_TEXT_LAYOUT, children = icon_and_text }
 		end
-		children[i] = { discriminator = "group", key = id, is = is, arrange = is_alone and WITH_SIGN or PADDED, children = {
-			{ discriminator = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.corner_radius_px, colors.active, colors.ink }, background_corner_radius = colors.corner_radius_px },
+		children[i] = { discriminator = "group", key = id, control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = {
+			{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_checked and colors.active_background_color or colors.background_color, is_checked and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
 			content } }
 	end
-	local room, fits = o.room, o.fits
-	return { discriminator = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = room and fits and limited(room, fits) or ROW, children = children }
+	local max_width_px, on_visible_count_changed = options.max_width_px, options.on_visible_count_changed
+	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = max_width_px and on_visible_count_changed and create_limited_row_layout(max_width_px, on_visible_count_changed) or ROW_LAYOUT, children = children }
 end
 
 return M

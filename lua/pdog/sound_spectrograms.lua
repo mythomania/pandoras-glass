@@ -106,7 +106,7 @@ local SIZE, BINS = spectrogram.WINDOW_SAMPLES, spectrogram.FREQUENCY_BIN_COUNT
 --:   close = Function({}, {}),
 --: }
 --: Service = {
---:   of = Function({ films.OpenVideo, Number, Number, timers.Timers }, { Spectrogram }),
+--:   of = Function({ films.OpenVideo, Number, Number, timers.TimerQueue }, { Spectrogram }),
 --: }
 
 local Asked = {}
@@ -153,7 +153,7 @@ function M.new(o)
 	local reader = spectrogram.create_analyzer()
 
 	local function of(film, track, samples, clock)
-		--: is(film, films.OpenVideo); is(track, Number); is(samples, Number); is(clock, timers.Timers)
+		--: is(film, films.OpenVideo); is(track, Number); is(samples, Number); is(clock, timers.TimerQueue)
 		--: returns(Spectrogram)
 		local sound = film.sound_tracks[track]
 		local rate, channels = sound and sound.samples_per_second or 44100, sound and sound.channels or 1

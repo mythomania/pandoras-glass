@@ -32,8 +32,8 @@ local M = {}
 
 -- is_done: whether it's all of it. A reader is told when that changes, or when there is more. ids(): all that count() has now, in their order,
 -- for who wants every one of them: far faster than key_at for each, but with very many it takes a while
---: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), letters = Optional(Function({ String }, { Optional(String) })), is_complete = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
---: extends(Result, controls.Source)
+--: Result = { count_items = Function({}, { Number }), find_key_at = Function({ Number }, { Optional(String) }), find_index_of = Function({ String }, { Optional(Number), Boolean }), get_name = Function({ String }, { String }), get_font_family = Optional(Function({ String }, { Optional(String) })), is_complete = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
+--: extends(Result, controls.ItemSource)
 --: Try = Function({ Number }, { Optional(Boolean) })
 --: Link = { field = String, id = String }
 --: Leading = { condition = property.Condition, number = Number }
@@ -1086,14 +1086,14 @@ local function source(self)
 		--: returns(rows.Value)
 		return kept:sorted_by(thing, self.order, self.change)
 	end
-	local list = { count = function()
+	local list = { count_items = function()
 			now()
 			return self.shown.count
-		end, key_at = function(i)
+		end, find_key_at = function(i)
 			now()
 			if i < 1 or i > self.shown.count then return nil end
 			return kept:id(self.shown.things:get(i - 1))
-		end, index_of = function(id)
+		end, find_index_of = function(id)
 			now()
 			local thing = kept:find(id)
 			local can_reach = thing ~= nil and self.wanted.can_reach(thing)
@@ -1103,7 +1103,7 @@ local function source(self)
 			if self.is_partial then return nil, false end
 			if not thing or not can_reach then return 1, false end
 			return place_for(self.shown, { thing = thing, by = by(thing) }, by) + 1, false
-		end, name = function(id)
+		end, get_name = function(id)
 			now()
 			local thing = kept:find(id)
 			if not thing or not self.wanted.can_reach(thing) then return "" end

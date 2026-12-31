@@ -70,7 +70,7 @@ local web_loading = require("pdog.web_loading")
 --:   character_names = Function({}, { names.Names }),
 --:   saving = savings.Saving,
 --:   settings = own_settings.Settings,
---:   person = elements.Person,
+--:   person = elements.UserPreferences,
 --:   coloring = open_text.Coloring,
 --:   schemas = document_ways.Schemas,
 --:   loading = Optional(web_loading.Loading),
@@ -244,7 +244,7 @@ return function(o)
 	local function letters(size)
 		--: is(size, Number)
 		--: returns(layouts.TextStyle)
-		return { fonts = person.style(16).fonts, size = size }
+		return { fonts = person.get_text_style(16).fonts, size = size }
 	end
 	local function pixels_of(items, area, by)
 		--: is(items, List(boards.Item)); is(area, image_orientation.ImageRectangle); is(by, Number)
@@ -303,8 +303,8 @@ return function(o)
 	end
 	local properties_set = o.properties
 	local folder_way = require("pdog.viewers.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("pdog.finding_in_files")({ search = require("pdog.file_search").new({ most_bytes = require("pdog.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, schedule = sys.schedule }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
-		local grid = require("ui.grid").new({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, table = first, is_small = true })
-		return require("ui.grid_shown").new(grid, { person = small.person, ui_state = small.kept, name = small.key, thumbnail_options = { size = small.size, height_px = small.height_px, corner_radius_px = small.get_theme().corner_radii_px.control * 0.5 }, colors = function() return small.get_theme().cells end })
+		local grid = require("ui.grid").new({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, table = first, is_thumbnail = true })
+		return require("ui.grid_view").new(grid, { user_preferences = small.person, ui_state = small.kept, accessible_name = small.key, thumbnail_options = { text_size_px = small.size, height_px = small.height_px, corner_radius_px = small.get_theme().corner_radii_px.control * 0.5 }, get_colors = function() return small.get_theme().cells end })
 	end }, sound_voices, stage, o.repositories, properties_set and require("pdog.property_columns").create_property_columns_provider({ names = properties_set.names, kind_of = properties_set.kind_of, of = properties_set.of, follow = properties_set.follow, key_of = properties_set.key_of, suggest = properties_set.suggest(false, nil).suggest }))
 	local archive_way = require("pdog.viewers.archive")({ folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
@@ -329,7 +329,7 @@ return function(o)
 		folder_way,
 		also.new(require("pdog.viewers.image")({ checkers = checkers_of, opener = require("pdog.opening_images")({ open = open_picture, read = sys.read_image, png = require("draw.png_encoder")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.random_ids")(sys.random_bytes) end } }), { alternative_views = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, return_action_id = "as_picture" }),
 		require("pdog.viewers.pdf").new(require("pdog.opening_pdf")({ pdf = sys.pdf_support, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, schedule = sys.schedule, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
-			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
+			fonts = function() return pdf_fonts(person.get_text_style(16).fonts) end })),
 		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.font_reader, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
 		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = sys.open_video, play = sys.play_video, memory = sys.memory, takes_planes = sys.gpu_selector and sys.gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_image(from, { max_output_size = { width = side, height = side } }, function(image) told(image) end)

@@ -18,7 +18,7 @@ local searching = require("ui.search")
 local selections = require("window.data_exchange")
 local thing = require("pdog.resource")
 
---: Specimen = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
+--: Specimen = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }), show = Method({ faces.Face, List(font_views.Section) }, {}), close = Method({}, {}) }
 --: extends(Specimen, font_way.FontPreview)
 --: ToShow = { address = String, names = Function({ List(Number), Function({ List(String) }, {}) }, {}), copy = Function({ String }, {}), set_axis = Function({ String, Number }, {}) }
 --: NewSpecimen = Function({ ToShow }, { Specimen })
@@ -67,7 +67,7 @@ return function(o)
 				if own.path == "" then return told(own.text ~= "" and { picture = nil, text = own.text } or nil) end
 				local around = math.max(own.width, own.height) / FILLED
 				local left, top = own.left - (around - own.width) / 2, own.top - (around - own.height) / 2
-				told({ picture = o.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '" viewBox="' .. left .. " " .. top .. " " .. around .. " " .. around .. '"><path fill="' .. looks.hex(o.ink()) .. '" d="' .. own.path .. '"/></svg>', side, side), is_shaped = true })
+				told({ picture = o.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '" viewBox="' .. left .. " " .. top .. " " .. around .. " " .. around .. '"><path fill="' .. looks.format_hex_color(o.ink()) .. '" d="' .. own.path .. '"/></svg>', side, side), is_shaped = true })
 			end)
 		end)
 	end } --: is(opener, font_way.Opener)

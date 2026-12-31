@@ -40,7 +40,7 @@ local function world(places, trouble)
 	function own.show(path)
 		local there = own.open[path]
 		if there then return there end
-		local field = fields.new({ text = TEXTS[path], multiline = true, can_change = false, now_ms = tools.now_ms }, nil)
+		local field = fields.new({ text = TEXTS[path], is_multiline = true, is_editable = false, now_ms = tools.now_ms }, nil)
 		own.open[path] = field
 		text_help({ resource = { name = path:match("[^/]*$") }, files = files_of(path), show_message = function(text) own.said[#own.said + 1] = text end, choose_among = function(title, items) own.list = { title = title, items = items } end,
 			get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, tools, field, "text"):add_helper(helper, path:sub(4), "/p", true)
@@ -49,7 +49,7 @@ local function world(places, trouble)
 	function files_of(path)
 		return { path = path, open = function(other, place, told)
 			local field = own.show(other)
-			field:show_place(place)
+			field:select_quoted_text(place)
 			told(field)
 		end }
 	end
@@ -61,7 +61,7 @@ local function world(places, trouble)
 	return own
 end
 local function place(name, from, line, text) return { name = name, from_byte = from, to_byte = from + 4, source_excerpt = { line_number = line, line_text = text, name_text = "name" } } end
-local function selected(field) return field.edited_text:selected_text() .. " " .. (field:selection()) end
+local function selected(field) return field.edited_text:selected_text() .. " " .. (field:get_selection()) end
 
 T.one_place_in_another_file_and_back = function()
 	local own = world({ place("b", 4, 1, "the name") })

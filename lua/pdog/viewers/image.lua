@@ -52,7 +52,7 @@ local way = require("pdog.viewer")
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), data_loss_message = Optional(String), replace = Optional(Replace) }
 -- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
---: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.PlaneGrid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.TimerQueue, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.TimerQueue }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { keeps_small = Optional(Function({ String, String }, { Boolean })), fill_behind = on_plane.FillBehind, open_viewed_image = Function({ way.ViewerContext, Function({ Optional(OpenedImage) }, {}) }, {}), of_content = Function({ String, Function({ Optional(OpenedImage) }, {}) }, {}), create_thumbnail = Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})) }
 --: extends(drawings.DrawingTool, way.Tool)
 --: Draw = { palette = List(color_choosers.NamedColor), new_id = Function({}, { String }) }
@@ -112,7 +112,7 @@ return function(o)
 				local function style(size)
 					--: is(size, Number)
 					--: returns(layouts.TextStyle)
-					return { fonts = around.person.style(16).fonts, size = size }
+					return { fonts = around.person.get_text_style(16).fonts, size = size }
 				end
 				local painter = drawn.new(style, around.now_ms)
 				local function measure(text, size) return painter.measure(text, size) end
@@ -123,7 +123,7 @@ return function(o)
 					return f.items and drawings.parse_items(f.items) or drawings.parse_legacy_shapes(f.shapes, measure)
 				end)
 				local shapes = is_read and saved_shapes or {} --: is(shapes, List(boards.Item))
-				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
+				local crop_to = nil --: is(crop_to, Optional(Function({ planes.PlaneArea }, {})))
 				--: is(part, image_orientation.ImageRectangle); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number, is_closed = 0, false
 				local placed = on_plane.new(around, "picture", o.opener.fill_behind)
@@ -142,14 +142,14 @@ return function(o)
 					return is_cropping and whole or part
 				end
 				local function ask_area()
-					plane:give(function() end, { x = part.x, y = part.y, w = part.width, h = part.height }, picture.grid, function(area) if crop_to then crop_to(area) end end)
+					plane:select_area(function() end, { x = part.x, y = part.y, width = part.width, height = part.height }, picture.grid, function(area) if crop_to then crop_to(area) end end)
 				end
 				local function look_at(new)
 					--: is(new, image_orientation.ImageRectangle)
 					--: returns()
 					local before = showing
 					part, solid_number = new, solid_number + 1
-					showing = picture.start_display(not is_cropping and is_cropped() and part or nil, kept:timers(), function() noted:record_change("") end)
+					showing = picture.start_display(not is_cropping and is_cropped() and part or nil, kept:get_timer_queue(), function() noted:record_change("") end)
 					if before then before.stop() end
 					if is_cropping then ask_area() end
 					noted:record_change("")
@@ -159,11 +159,11 @@ return function(o)
 					--: returns()
 					if is_cropping then
 						part = part_of(part_json(one))
-						plane:put_area({ x = part.x, y = part.y, w = part.width, h = part.height })
+						plane:set_selected_area({ x = part.x, y = part.y, width = part.width, height = part.height })
 						noted:record_change("")
 					else
 						look_at(part_of(part_json(one)))
-						plane:fit("all")
+						plane:set_fit_mode("all")
 					end
 					around.note()
 				end
@@ -213,7 +213,7 @@ return function(o)
 					if is_cropped() then show(whole) end
 					around.did(change_of(#gone == 0 and "remove crop" or "discard changes", before, whole, edit))
 				end
-				crop_to = function(area) crop({ x = area.x, y = area.y, width = area.w, height = area.h }) end
+				crop_to = function(area) crop({ x = area.x, y = area.y, width = area.width, height = area.height }) end
 				local function again(data)
 					--: is(data, Json)
 					--: returns(way.Change)
@@ -372,17 +372,17 @@ return function(o)
 				-- What is left out, as marks over the picture.
 				local function left_out()
 					--: returns(List(planes.PlaneMark))
-					local area, out = plane:area(), {} --: is(out, List(planes.PlaneMark))
+					local area, out = plane:get_visible_selected_area(), {} --: is(out, List(planes.PlaneMark))
 					if not is_cropping or not area then return out end
 					local function add(key, x, y, w, h)
 						--: is(key, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
 						--: returns()
-						if w > 0 and h > 0 then out[#out + 1] = { key = key, x = x, y = y, w = w, h = h } end
+						if w > 0 and h > 0 then out[#out + 1] = { key = key, x = x, y = y, width = w, height = h } end
 					end
-					local right, bottom = area.x + area.w, area.y + area.h
+					local right, bottom = area.x + area.width, area.y + area.height
 					add("above", 0, 0, whole.width, area.y)
-					add("left", 0, area.y, area.x, area.h)
-					add("right", right, area.y, whole.width - right, area.h)
+					add("left", 0, area.y, area.x, area.height)
+					add("right", right, area.y, whole.width - right, area.height)
 					add("below", 0, bottom, whole.width, whole.height - bottom)
 					return out
 				end
@@ -394,14 +394,14 @@ return function(o)
 					is_cropping = false
 					plane:cancel_area_selection()
 					look_at(part)
-					plane:fit("all")
+					plane:set_fit_mode("all")
 				end, cancel_current_operation = function() return false end } --: is(crops, way.Tool)
 				crops.activate = function()
 					-- On another computer, the grid is only known some time after the picture was opened.
 					crops.usage_hint = "Drag to select the area to keep" .. (picture.grid and ". Hold Ctrl to crop without re-encoding" or "")
 					is_cropping = true
 					look_at(part)
-					plane:fit("all")
+					plane:set_fit_mode("all")
 				end
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
 				local worked, drawn = pcall(function() return values.expect_fields(around.saved_state).drawing end)
@@ -413,7 +413,7 @@ return function(o)
 					around.did(change_of(text, part, part, { redo_edits = edits, undo_edits = put(edits) }))
 				end, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, initial_line_width = drawings.choose_line_width(whole.width, whole.height), show_message = around.show_message, ask_for_text = function(label, text, area, got)
 					local scale = plane:get_scale()
-					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
+					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, width = area.width * scale, height = area.height * scale } or nil, got) end
 				end, color_dialog = around.color_dialog, pick_color = around.pick_color, write_clipboard = around.copy, read_clipboard = around.copied, saved_state = drawn }) or nil --: is(drawing, Optional(drawings.ImageDrawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing()
@@ -434,15 +434,15 @@ return function(o)
 					if now == last_mode then return end
 					last_mode = now
 					local rest = now == "cover" and "cover" or now == "center" and "original" or "whole"
-					plane:grows_with(now == "fit" and around.frame or nil)
-					plane:rests(rest)
+					plane:set_resizable_window(now == "fit" and around.frame or nil)
+					plane:set_default_fit_mode(rest)
 					-- The scale is kept that it had when the window was open last.
 					if now == "fit" then
-						plane:fit("all")
+						plane:set_fit_mode("all")
 						local seen_now = visible()
 						-- While it's edited, that's only for now.
 						if not is_cropping and not is_drawing() then placed.hug(seen_now.width, seen_now.height) end
-					elseif is_settled or plane.fits and plane.fits ~= rest then plane:fit(rest) end
+					elseif is_settled or plane.fit_mode and plane.fit_mode ~= rest then plane:set_fit_mode(rest) end
 				end
 				-- filled: what is seen. coming: what takes its place once it's there.
 				local filled, coming, filled_with = nil, nil, nil --: is(filled, Optional(fillings.BackgroundImage)); is(coming, Optional(fillings.BackgroundImage)); is(filled_with, Optional(FilledWith))
@@ -460,7 +460,7 @@ return function(o)
 					if last and last.picture ~= picture and filled then filled.release() end
 					if not last or last.picture ~= picture or last.part ~= part or last.shapes ~= shapes or last.is_mirrored ~= is_mirrored then
 						filled_with = { picture = picture, part = part, shapes = shapes, is_mirrored = is_mirrored }
-						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_nine_patch_file_name(around.resource.name), kept:timers())
+						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_nine_patch_file_name(around.resource.name), kept:get_timer_queue())
 						if coming then coming.release() end
 						coming = new
 					end
@@ -559,12 +559,12 @@ return function(o)
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:get_scale()
 						local boxes, says = {}, solid_number --: is(boxes, List(popups.Rect))
-						for i, one in ipairs(drawing and drawing.list_item_bounds() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
+						for i, one in ipairs(drawing and drawing.list_item_bounds() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.width, h = one.height } end
 						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.w .. " " .. one.h end
 						local how, of = mode(), filled
-						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then
+						if how == "stretch" or filling.is_tiled(how) or filling.is_nine_patch(how) then
 							if not of then return nil end
-							local edges = filling.is_nine(how) and filling.insets(around.get_theme("picture", around.resource).insets or of.nine_patch_insets, of.width, of.height) or { 0, 0, 0, 0 }
+							local edges = filling.is_nine_patch(how) and filling.normalize_slice_insets(around.get_theme("picture", around.resource).insets or of.nine_patch_insets, of.width, of.height) or { 0, 0, 0, 0 }
 							local top, right, bottom, left = edges[1] or 0, edges[2] or 0, edges[3] or 0, edges[4] or 0
 							says = ("%s%s %s %s %d %d %d %d %d %d"):format(says, all.is_known() and " known" or "", how, tostring(scale), w, h, top, right, bottom, left)
 							return { says = says, rects = function()

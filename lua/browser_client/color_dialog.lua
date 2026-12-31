@@ -7,12 +7,12 @@ local looks = require("ui.style_sheets")
 
 local M = {}
 
---: Dialogs = { dialog = color_choosers.Dialog, pick_color = Optional(color_choosers.ScreenColorPicker) }
+--: Dialogs = { dialog = color_choosers.ColorDialog, pick_color = Optional(color_choosers.ScreenColorPicker) }
 
 local function shorter(color)
 	--: is(color, Number)
 	--: returns(String)
-	return looks.hex(255 * 2 ^ 24 + color % 2 ^ 24)
+	return looks.format_hex_color(255 * 2 ^ 24 + color % 2 ^ 24)
 end
 
 function M.new(browser)
@@ -39,10 +39,10 @@ function M.new(browser)
 			node.remove()
 			if last == node then last = nil end
 		end
-		node.listen.input(function() trying(looks.any_hex(input.value)) end)
+		node.listen.input(function() trying(looks.parse_hex_color(input.value)) end)
 		node.listen.change(function()
 			over()
-			local color = looks.any_hex(input.value)
+			local color = looks.parse_hex_color(input.value)
 			-- Escape in Chromium puts the first one back, which counts as a change there.
 			if color and input.value ~= shorter(now) then got(color) else trying(nil) end
 		end)
@@ -54,7 +54,7 @@ function M.new(browser)
 	end, pick_color = eye_dropper and function(got)
 		--: is(got, Function({ Number }, {}))
 		eye_dropper.new().open()["then"](function(result)
-			local color = looks.any_hex(result.sRGBHex)
+			local color = looks.parse_hex_color(result.sRGBHex)
 			if color then got(color) end
 		-- Canceled with Escape.
 		end, function() end)

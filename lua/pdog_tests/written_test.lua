@@ -27,7 +27,7 @@ local function started(on_disk, saved)
 	return writtens.new({ journal = journals.new(on_disk, error), saved = saved, now_unix_seconds = function() return 0 end, now_ms = function() return 0 end, wake = function(f, at) wakes[f] = at end, changed = function() end, trouble = error }), wakes
 end
 local function typed_in(written, text)
-	local field = fields.new({ text = text, multiline = true, now_ms = function() return 0 end })
+	local field = fields.new({ text = text, is_multiline = true, now_ms = function() return 0 end })
 	field.edited_text.on_edit_history_changed = function(how, edit) written.heard("thing", "text", how, edit, field) end
 	field.edited_text:select(0, 0)
 	return field
@@ -74,15 +74,15 @@ function T.places_far_from_each_other_are_changed_apart()
 	local before = table.concat(lines)
 	lines[2], lines[2900] = "other\n", "another one\n"
 	local after = table.concat(lines)
-	local field = fields.new({ text = before, multiline = true, now_ms = function() return 0 end })
+	local field = fields.new({ text = before, is_multiline = true, now_ms = function() return 0 end })
 	local at = before:find("line 1500", 1, true) - 1
 	field.edited_text:select(at, at)
-	field:replace_with(after)
-	eq(field:text() == after, true)
+	field:update_text(after)
+	eq(field:get_text() == after, true)
 	eq(#field.edited_text.undo_stack[1].replacements, 2)
 	eq(after:sub(field.edited_text.caret + 1, field.edited_text.caret + 9), "line 1500")
 	field:undo_or_redo(false)
-	eq(field:text() == before, true)
+	eq(field:get_text() == before, true)
 end
 
 -- A long text that only undo needs is in the file and not in memory, wherever the file goes on to.
@@ -98,9 +98,9 @@ function T.what_undo_needs_is_read_from_the_file()
 	written.settle()
 	assert(held.read_text_range ~= in_memory)
 	eq(held.bytes, #LONG + 1)
-	eq(field:text(), "a-éyz")
+	eq(field:get_text(), "a-éyz")
 	field.edited_text:undo() field.edited_text:undo()
-	eq(field:text() == "ab" .. LONG .. "yz", true)
+	eq(field:get_text() == "ab" .. LONG .. "yz", true)
 	field.edited_text:redo() field.edited_text:redo()
 	written.settle()
 	-- The program ends in the middle of the next long one.
@@ -118,21 +118,21 @@ function T.what_undo_needs_is_read_from_the_file()
 	local out = written.out()
 	for round = 1, 3 do
 		local next_one = started(on_disk, out)
-		local on = fields.new({ multiline = true, now_ms = function() return 0 end }, next_one.texts("thing").text)
+		local on = fields.new({ is_multiline = true, now_ms = function() return 0 end }, next_one.texts("thing").text)
 		on.edited_text.on_edit_history_changed = function(how, edit) next_one.heard("thing", "text", how, edit, on) end
 		on.edited_text:type_text("" .. round)
 		next_one.settle()
 		out = next_one.out()
 		eq(count(files), 1)
 		while #on.edited_text.undo_stack > 0 do on.edited_text:undo() end
-		eq(on:text() == "ab" .. LONG .. "yz", true)
+		eq(on:get_text() == "ab" .. LONG .. "yz", true)
 		while #on.edited_text.redo_stack > 0 do on.edited_text:redo() end
-		eq(on:text() == LONG .. ("123"):sub(1, round), true)
+		eq(on:get_text() == LONG .. ("123"):sub(1, round), true)
 		next_one.settle()
 	end
 	-- Only the last 500 steps are kept.
 	local last = started(on_disk, out)
-	local on = fields.new({ multiline = true, now_ms = function() return 0 end }, last.texts("thing").text)
+	local on = fields.new({ is_multiline = true, now_ms = function() return 0 end }, last.texts("thing").text)
 	on.edited_text.on_edit_history_changed = function(how, edit) last.heard("thing", "text", how, edit, on) end
 	for i = 1, 501 do on.edited_text:paste("x") end
 	last.settle()
@@ -151,7 +151,7 @@ function T.what_undo_needs_is_read_from_the_file()
 		if #field.edited_text.undo_stack == before then break end
 	end
 	eq(#field.edited_text.undo_stack, 1)
-	eq(field:text(), "a-yz")
+	eq(field:get_text(), "a-yz")
 	eq(#stuck, 1) eq(stuck[1], false)
 	eq(field:undo_or_redo(false), false)
 end

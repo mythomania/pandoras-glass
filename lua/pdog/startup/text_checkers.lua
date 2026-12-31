@@ -95,7 +95,7 @@ return function(o)
 		local help = text_help(around, tools, field, "text")
 		-- After a save, a chmod, or a change of the file by another program: what the Helpers found may no longer hold.
 		local folder_at, file_name = thing.split_entry_address(around.get_address())
-		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:ask_again() end end) end
+		if folder_at and file_name then around.follow(folder_at, file_name, function() if field.help == help then help:request_problems_again() end end) end
 		help:add_helper(shebang.helper({ event_loop = tools, installed = installed, path = path }))
 		for _, checker in ipairs(ALL) do
 			help:add_helper(checked.helper({ event_loop = tools, checker = checker, start = function(name, text)

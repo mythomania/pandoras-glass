@@ -93,7 +93,7 @@ end
 function M.serve(o)
 	--: is(o, Options)
 	--: returns(Optional(servers.HostedSite), Optional(String))
-	local files = files_of.new({ ["base.css"] = pages.BASE, ["pdog.js"] = o.script })
+	local files = files_of.new({ ["base.css"] = pages.BASE_CSS, ["pdog.js"] = o.script })
 	local names, count = {}, 0 --: is(names, Map(String, String))
 	local function name_of(path)
 		--: is(path, String)
@@ -123,8 +123,8 @@ function M.serve(o)
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:get_relative_url("pdog.js") end
-		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:get_relative_url("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+		return pages.create_html({ title = "Pandora's Glass", style_sheet = {}, header_elements = {}, main_element = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live_region_politeness = "status" } }, { language = "en", is_right_to_left = false, max_table_rows = 0,
+			style_sheet_urls = { files:get_relative_url("base.css") }, script_urls = scripts, initial_data_json = '{"look":' .. json.serialize_text(look) .. ',"begins":' .. json.serialize_surrogateescape_text(at) .. ',"name":' .. json.serialize_surrogateescape_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	handing, why = o.web:host_site({ site_name = "pdog", port = o.port, listen_addresses = o.places, saved_devices = o.devices, save_devices = o.keep, get_base_urls = function(port)
 		local all = {} --: is(all, List(String))

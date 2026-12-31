@@ -22,7 +22,7 @@ local SCOPE, SCOPES = "thing", { "thing", "text" } --: is(SCOPES, List(String))
 --: Options = {
 --:   defaults = List(bindings.Binding),
 --:   own = Function({}, { Keys }),
---:   bound = bindings.Bound,
+--:   bound = bindings.BindingIndex,
 --:   name = Function({ String }, { Optional(String) }),
 --:   keep = Function({ String, Optional(List(String)) }, { Boolean }),
 --: }
@@ -70,7 +70,7 @@ function M.with_own(defaults, own, is_action)
 		local is_free = true
 		for _, key in ipairs(own[id] or {}) do is_free = is_free and is_free_in_text(key) end
 		local with, has = given.parse(id)
-		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free, command_id = with and has and with.action_id or nil, args = with and has and with.preset_arguments or nil }
+		out[#out + 1] = { id = id, scope = SCOPE, key_inputs = {}, applies_in_text = is_free, command_id = with and has and with.action_id or nil, arguments = with and has and with.preset_arguments or nil }
 	end
 	return out
 end
@@ -81,7 +81,7 @@ function M.new(o)
 	local function default_of(id)
 		--: is(id, String)
 		--: returns(List(String))
-		for _, one in ipairs(o.defaults) do if one.id == id and (one.scope == SCOPE or one.scope == "text") then return one.keys or {} end end
+		for _, one in ipairs(o.defaults) do if one.id == id and (one.scope == SCOPE or one.scope == "text") then return one.key_inputs or {} end end
 		return {}
 	end
 	local function keys_of(id)
@@ -112,7 +112,7 @@ function M.new(o)
 		for _, key in ipairs(keys) do
 			for _, scope in ipairs(SCOPES) do
 				for _, one in ipairs(o.bound.bindings_by_input[scope .. " " .. key] or {}) do
-					if not seen[one.id] and not one.if_unused then out[#out + 1], seen[one.id] = one.id, true end
+					if not seen[one.id] and not one.is_fallback then out[#out + 1], seen[one.id] = one.id, true end
 				end
 			end
 		end
@@ -132,7 +132,7 @@ function M.new(o)
 		local own = o.own()
 		for _, one in ipairs(o.defaults) do
 			local now = own[one.id]
-			if now and #now == 0 and has_any(keys, one.keys or {}) and not o.keep(one.id, nil) then return false end
+			if now and #now == 0 and has_any(keys, one.key_inputs or {}) and not o.keep(one.id, nil) then return false end
 		end
 		return true
 	end
@@ -174,7 +174,7 @@ function M.new(o)
 			return "Press the new shortcut." .. (#before > 0 and " Backspace: no shortcut." or "") .. (can_restore and " Delete: restore the default (" .. bindings.get_key_label(default[1] or "") .. ")." or "") .. " Esc: cancel."
 		end, hear = function(e)
 			if bindings.is_modifier(e) or e.is_repeat then return nil end
-			local key = bindings.of_key(e)
+			local key = bindings.input_from_key_event(e)
 			if not key then return nil end
 			if key == "escape" then return "" end
 			if key == "backspace" then return #before > 0 and give({}, key, "Shortcut removed") or nil end

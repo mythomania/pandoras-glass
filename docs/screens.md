@@ -556,7 +556,7 @@ one wait. The rest follows from the protocol:
 - **The rectangle has to lie inside the parent, and not be empty**, else the connection ends. GTK cuts it, and so does the
   window, against the size the compositor last saw. What lies outside altogether becomes the nearest pixel inside.
 - **With `grab`, a press on another program closes it.** Presses on the program's own window still arrive there, and it
-  decides itself. That's what `away` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
+  decides itself. That's what `on_outside_press` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
   latest event of a key; so that's what the window names. Refused, the popup is closed at once, by the same event.
 - **Closed from outside, it's gone when the event `popup_done` arrives**, with all popups in it, the innermost first. `popup:close()` also
   closes those in it. Closing the outer one first would end the connection in Mutter and wlroots.
@@ -1159,4 +1159,4 @@ A magnifier is a group with a map. The others distort, for which a list has `dis
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 
-A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_stillness`). Lenses only move when they're dragged, so it changes nothing for them.
+`prefers_reduced_motion` (`UserPreferences` in `ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_reduced_motion`). Lenses only move when they're dragged, so it changes nothing for them.

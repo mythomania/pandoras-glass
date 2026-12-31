@@ -145,8 +145,8 @@ function M.new(o, told)
 			local key = one .. " " .. other
 			local known = checkers[key]
 			if not known then
-				local square = '<path d="M0 0h32v32H0zM32 32h32v32H32z" fill="' .. looks.hex(one) .. '"/>'
-				known = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path fill="' .. looks.hex(other) .. '" d="M0 0h64v64H0z"/>' .. square .. "</svg>", 64, 64)
+				local square = '<path d="M0 0h32v32H0zM32 32h32v32H32z" fill="' .. looks.format_hex_color(one) .. '"/>'
+				known = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path fill="' .. looks.format_hex_color(other) .. '" d="M0 0h64v64H0z"/>' .. square .. "</svg>", 64, 64)
 				checkers[key] = known
 			end
 			return known

@@ -38,7 +38,7 @@ return function(o)
 	--: is(o, Options)
 	return { id = "show_font", run = function(inside, at)
 		--: is(inside, shows.WindowContext); is(at, Optional(presentations.Point))
-		local list = inside.list()
+		local list = inside.get_display_list()
 		local found = list and glyph_hit_test.find_character_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
 		if not found then return o.say("No text under the pointer.") end
 		local face, reason = found.face, found.fonts:reason(found.code_point, found.face, found.language)

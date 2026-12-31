@@ -100,7 +100,7 @@ return function(o)
 				if film then film:close() end
 				return told(nil)
 			end
-			local all = around.kept:timers()
+			local all = around.kept:get_timer_queue()
 			local of = o.tiles.of(film, track, ceil(seconds * sound.samples_per_second), all)
 			local width, height = of.width, of.height
 			local seen = changes.new()
@@ -135,7 +135,7 @@ return function(o)
 				local known = texts[text]
 				if known then return known end
 				if kept_texts >= MOST_TEXTS then texts, kept_texts = {}, 0 end
-				local new = layouts.new(text, around.person.style(TEXT))
+				local new = layouts.new(text, around.person.get_text_style(TEXT))
 				texts[text], kept_texts = new, kept_texts + 1
 				return new
 			end
@@ -149,7 +149,7 @@ return function(o)
 			local function label(list, rows, w, h, part)
 				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
 				--: returns()
-				local rate, right, bottom = of.rate, part.x + part.w, part.y + part.h
+				local rate, right, bottom = of.rate, part.x + part.width, part.y + part.height
 				local low = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - bottom / h)))
 				local high = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - part.y / h)))
 				local function place(hz)

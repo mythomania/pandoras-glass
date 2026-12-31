@@ -177,7 +177,7 @@ function M.new(around, above, told)
 			local element = nest and nest.element()
 			if nest and element and is_large then
 				local room = painting.file_room({ x = each.x, y = each.y, w = each.w, h = each.h })
-				out[#out + 1] = { key = id, x = room.x, y = room.y, w = room.w, h = room.h, element = element, takes_pointer = nest.has_focus() }
+				out[#out + 1] = { key = id, x = room.x, y = room.y, width = room.w, height = room.h, element = element, takes_pointer = nest.has_focus() }
 				now[each.path] = true
 			end
 		end

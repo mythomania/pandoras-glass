@@ -29,9 +29,9 @@ end
 
 local function choices_of(grid, text, chosen, others)
 	--: is(grid, grids.Grid); is(text, String); is(chosen, Optional(Number)); is(others, String)
-	--: returns(choosers.Group)
+	--: returns(choosers.ChoiceGroup)
 	local shown, more = columns_of(grid, text, chosen)
-	local out = {} --: is(out, List(choosers.Choice))
+	local out = {} --: is(out, List(choosers.ChooserChoice))
 	for i, index in ipairs(shown) do
 		local column = grid.table.columns[index]
 		if column then out[i] = { id = "column " .. index, label = grids.get_column_label(column), is_checked = index == chosen } end
@@ -63,7 +63,7 @@ function M.new(grid, around)
 		return nil
 	end
 
-	local wanted = typed_here:field("columns", { now_ms = around.now_ms, on_text_changed = function() grid.changes:record_change("") end })
+	local wanted = typed_here:get_text_field("columns", { now_ms = around.now_ms, on_text_changed = function() grid.changes:record_change("") end })
 	local function sorted_by()
 		--: returns(Optional(Number), Boolean)
 		local first = grid.order[1]
@@ -82,7 +82,7 @@ function M.new(grid, around)
 	local column, typed = nil, nil --: is(column, Optional(Number)); is(typed, Optional(property.Condition))
 	local function filtered()
 		--: returns(Number)
-		local active = grid.active
+		local active = grid.active_cell
 		return column or active and active.column > 0 and active.column or 1
 	end
 	-- Replaces one condition by another; nil: none.
@@ -97,23 +97,23 @@ function M.new(grid, around)
 		if new and not is_in then out[#out + 1] = new end
 		grid:set_filter_conditions(out)
 	end
-	local contains = typed_here:field("contains", { now_ms = around.now_ms, on_text_changed = function(text)
+	local contains = typed_here:get_text_field("contains", { now_ms = around.now_ms, on_text_changed = function(text)
 		local now = text()
 		local index = filtered()
 		local one = grid.table.columns[index]
 		if not one or now == "" and not typed then return end
 		-- It stays the column of what is typed, even if another cell becomes active.
 		column = index
-		local new = now ~= "" and grids.containing(one, now) or nil
+		local new = now ~= "" and grids.create_contains_condition(one, now) or nil
 		local before = typed
 		typed = new
 		instead(before, new)
 	end })
 	local function starts_over()
 		typed = nil
-		if contains:text() == "" then return end
+		if contains:get_text() == "" then return end
 		contains.edited_text:start_over("")
-		contains:touched()
+		contains:record_change()
 	end
 	-- The condition that the values ticked in a column are in: one value, or any of several.
 	local function ticked(id)
@@ -137,8 +137,8 @@ function M.new(grid, around)
 	local frequent, frequent_of = {}, 0 --: is(frequent, List(property.Condition))
 	local function values_of(index)
 		--: is(index, Number)
-		--: returns(List(choosers.Choice))
-		local out, own = {}, grid.table.columns[index] --: is(out, List(choosers.Choice))
+		--: returns(List(choosers.ChooserChoice))
+		local out, own = {}, grid.table.columns[index] --: is(out, List(choosers.ChooserChoice))
 		offered = {}
 		if not own then return out end
 		local name = grids.get_column_label(own)
@@ -152,7 +152,7 @@ function M.new(grid, around)
 			out[#out + 1] = { id = "value " .. says, label = short, is_checked = is_on }
 		end
 		local _, all = ticked(own.id)
-		if #all == 0 or frequent_of ~= index then frequent, frequent_of = grid:common(index, VALUES), index end
+		if #all == 0 or frequent_of ~= index then frequent, frequent_of = grid:list_common_conditions(index, VALUES), index end
 		local is_on, is_frequent = {}, {} --: is(is_on, Map(String, Boolean)); is(is_frequent, Map(String, Boolean))
 		for _, one in ipairs(all) do is_on[grid:describe_condition(one)] = true end
 		for _, one in ipairs(frequent) do is_frequent[grid:describe_condition(one)] = true end
@@ -166,39 +166,39 @@ function M.new(grid, around)
 		grid.changes:read("")
 		grid.changes:read("about")
 		local by, is_down = sorted_by()
-		local sorting = { id = "sort", label = around.label("sort"), field = #grid.table.columns > COLUMNS and wanted or nil, get_value_text = function()
+		local sorting = { id = "sort", label = around.label("sort"), text_field = #grid.table.columns > COLUMNS and wanted or nil, get_value_text = function()
 			local one = by and grid.table.columns[by]
 			return one and grids.get_column_label(one) .. (is_down and " ↓" or " ↑") or nil
-		end, is_kept = function() return false end, clear = by and unsorted or nil, groups = function()
+		end, is_always_visible = function() return false end, clear_value = by and unsorted or nil, list_groups = function()
 			grid.changes:read("")
-			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", discriminator = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
-		end, pick = function(id)
+			return { choices_of(grid, wanted:get_text(), by, "type a name"), { label = "", discriminator = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
+		end, select_choice = function(id)
 			local index = tonumber((id:match("^column (%d+)$")))
 			if index then return grid:sort(index, is_down and "down" or "up") end
 			local own = by or filtered()
 			if id == "up" then grid:sort(own, "up") else grid:sort(own, "down") end
 		end } --: is(sorting, choosers.Chooser)
 		local conditions = grid.conditions
-		local filtering = { id = "filter_rows", label = around.label("filter_rows"), field = contains, get_value_text = function()
+		local filtering = { id = "filter_rows", label = around.label("filter_rows"), text_field = contains, get_value_text = function()
 			if #conditions == 0 then return nil end
-			local all, count, total = {}, grid.count, grid.total --: is(all, List(String))
+			local all, count, total = {}, grid.row_count, grid.total_row_count --: is(all, List(String))
 			for i, one in ipairs(conditions) do all[i] = grid:describe_condition(one) end
 			return (count and (total and count .. " of " .. total or count .. " rows") .. " · " or "") .. table.concat(all, ", ")
-		end, is_kept = function() return #conditions > 0 end, clear = #conditions > 0 and function()
+		end, is_always_visible = function() return #conditions > 0 end, clear_value = #conditions > 0 and function()
 			starts_over()
 			grid:set_filter_conditions({})
-		end or nil, groups = function()
+		end or nil, list_groups = function()
 			grid.changes:read("")
 			local index = filtered()
-			local out = { choices_of(grid, "", index, "select a cell there"), { label = "Values", discriminator = "any", choices = values_of(index) } } --: is(out, List(choosers.Group))
+			local out = { choices_of(grid, "", index, "select a cell there"), { label = "Values", discriminator = "any", choices = values_of(index) } } --: is(out, List(choosers.ChoiceGroup))
 			-- What was set in another way, or in another column, can be removed on its own.
 			if #conditions > 1 then
-				local set = {} --: is(set, List(choosers.Choice))
+				local set = {} --: is(set, List(choosers.ChooserChoice))
 				for i, one in ipairs(conditions) do set[i] = { id = "set " .. i, label = grid:describe_condition(one), is_checked = true } end
 				out[#out + 1] = { label = "", discriminator = "any", choices = set }
 			end
 			return out
-		end, pick = function(id)
+		end, select_choice = function(id)
 			local index, set = tonumber((id:match("^column (%d+)$"))), tonumber((id:match("^set (%d+)$")))
 			if index then
 				-- What was typed stays a condition of the column before.

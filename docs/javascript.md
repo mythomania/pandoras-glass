@@ -98,7 +98,7 @@ Where both have a function, it names as many parameters, also the constructor of
 
 **What is weaker than it should be.** Where the Lua has an object of a class that the page has no code for, the JavaScript would have to have all of that class, by the rule: for `field.on` that is all of `text.edit`, which works in bytes and so can't be compiled, and of which a page needs a twelfth. So it's held to what compiled code uses of that class by name (`asked.lua`): `field.on.caret`. A use through a declared type that such an object is given as, and that isn't its class, isn't seen. `docs/questions.md`, "JavaScript written by hand", has what would end this.
 
-**Classes that nothing stands for.** Compiled code also uses members of classes that the page has no code for and that no replaced module gives out: `draw.display_list`'s DisplayList (`round_rect`, `stroke`, `shape`, `filtered_group`) and `ui.attached_popup`'s Near (`close`, `popup`, `win`). `page/drawings/svg_display_list.js` stands for the first without having its path (it has all of these but `filtered_group`), and nothing says so where this could read it. They aren't checked.
+**Classes that nothing stands for.** Compiled code also uses members of classes that the page has no code for and that no replaced module gives out: `draw.display_list`'s DisplayList (`round_rect`, `stroke`, `shape`, `filtered_group`) and `ui.attached_popup`'s AttachedPopup (`close`, `popup`, `window`). `page/drawings/svg_display_list.js` stands for the first without having its path (it has all of these but `filtered_group`), and nothing says so where this could read it. They aren't checked.
 
 ## The line
 
