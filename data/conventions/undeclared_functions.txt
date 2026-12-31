@@ -380,10 +380,6 @@ lua/software/flatpak.lua: return
 lua/software/nix.lua: return
 lua/software/pacman.lua: return
 lua/software/unmanaged_apps.lua: return
-lua/svg/drawings.lua: return
-lua/svg/polygon_coverage.lua: Cover.clear
-lua/svg/sandboxed_svg_renderer.lua: return
-lua/svg/text_outlines.lua: return
 lua/terminals/cell_rows.lua: M.packer
 lua/terminals/client.lua: return
 lua/terminals/history.lua: History.whole History.has_open History.forget_oldest History.clear

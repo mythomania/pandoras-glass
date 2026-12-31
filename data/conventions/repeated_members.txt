@@ -2027,7 +2027,7 @@ lua/gpu/spirv.lua Type: op words
 lua/gpu/spirv.lua Like: bindings constants reals between
 lua/graphs/drawing.lua Colors: ink solid accent halo
 lua/graphs/drawing.lua Options: style colors
-lua/graphs/drawing.lua Curve: from_x from_y to_x to_y color link
+lua/graphs/drawing.lua Curve: to_x to_y color link
 lua/graphs/drawing.lua Heights: inputs outputs
 lua/graphs/graph.lua Port: name data_type value
 lua/graphs/graph.lua Value: name text
@@ -2630,7 +2630,7 @@ lua/model_3d/scene.lua Channel: node path times values interpolation
 lua/model_3d/scene.lua Animation: name channels
 lua/model_3d/scene.lua SceneWarning: text count is_minor
 lua/model_3d/scene.lua Place: name roots
-lua/model_3d/scene.lua Scene: nodes roots places images cameras buffers lacks front
+lua/model_3d/scene.lua Scene: nodes roots places images cameras buffers front
 lua/model_3d/scene.lua More: discriminator
 lua/model_3d/scene.lua Sound: discriminator least most boxes sizes
 lua/model_3d/scene.lua Damaged: discriminator why
@@ -3672,46 +3672,44 @@ lua/app_stores/store.lua Price: amount usual
 lua/app_stores/store.lua Details: text tags
 lua/app_stores/store.lua Offer: title text makers page_address look
 lua/app_stores/store.lua Store: name search
-lua/svg/drawings.lua Options: fonts schedule now_ms
-lua/svg/filters.lua Options: is_box
-lua/svg/filters.lua Result: layer x0 y0 x1 y1
-lua/svg/pixel_layers.lua Layer: x0 y0 x1 y1 w h px
+lua/svg/svg_image_renderer.lua SvgImageRendererOptions: fonts schedule now_ms
+lua/svg/filters.lua FilterCoordinates: uses_bounding_box_units
+lua/svg/filters.lua FilterResult: layer x0 y0 x1 y1
+lua/svg/pixel_layers.lua PixelLayer: x0 y0 x1 y1 width height values
 lua/svg/text_outlines.lua FontProvider: family_face preferred_face list
-lua/svg/scene_painter.lua Seen: x0 y0 x1 y1 mask
-lua/svg/scene_painter.lua Level: w h px
-lua/svg/paths.lua Line: points is_closed
-lua/svg/resolved_svg.lua Wants: texts pictures
-lua/svg/resolved_svg.lua Picture: w h across down px
-lua/svg/scene.lua Stop: at r g b a
-lua/svg/scene.lua Gradient: is_box transform spread stops x1 y1 x2 y2 r
-lua/svg/scene.lua Pattern: is_box is_content_box transform x y w h view nodes
-lua/svg/scene.lua View: x y w h keep
-lua/svg/scene.lua Paint: r g b a pattern
-lua/svg/scene.lua Stroke: paint width cap join limit dashes offset is_fixed
-lua/svg/scene.lua Shape: discriminator path box ink fill stroke
-lua/svg/scene.lua Image: discriminator address x y w h box ink
-lua/svg/scene.lua Clip: is_box transform nodes clip
-lua/svg/scene.lua Mask: is_box is_content_box x y w h nodes clip mask
-lua/svg/scene.lua Primitive: name attributes style parts
-lua/svg/scene.lua Filter: is_box is_content_box x y w h steps
-lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask frame box ink is_isolated
-lua/svg/scene.lua Scene: width height group texts pictures lacks
-lua/svg/scene.lua Corner: x y from_x from_y to_x to_y
-lua/svg/scene.lua Around: view fill stroke
-lua/svg/stroke.lua Options: width cap join limit dashes offset tolerance
-lua/svg/css_cascade.lua Said: name value is_important
-lua/svg/css_cascade.lua Rule: selector order says
-lua/svg/css_cascade.lua Sheets: rules has_any
-lua/svg/text_layout.lua Glyph: at advance x y path
-lua/svg/text_layout.lua Shaped: glyphs ascent descent x_height
+lua/svg/scene_painter.lua ClippedRegion: x0 y0 x1 y1
+lua/svg/scene_painter.lua EmbeddedImageLevel: width height bgra_bytes
+lua/svg/paths.lua FlattenedSubpath: points is_closed
+lua/svg/resolved_svg.lua EmbeddedImagePixels: bgra_bytes
+lua/svg/scene.lua GradientStop: red green blue alpha
+lua/svg/scene.lua SvgGradient: uses_bounding_box_units transform stops
+lua/svg/scene.lua SvgPattern: uses_bounding_box_units content_uses_bounding_box_units transform x y width height content_nodes
+lua/svg/scene.lua ViewBox: x y width height
+lua/svg/scene.lua SvgPaint: red green blue alpha pattern
+lua/svg/scene.lua ShapeStroke: paint stroke_width line_cap line_join miter_limit dash_lengths dash_offset
+lua/svg/scene.lua SceneShape: discriminator path bounding_box ink_box fill stroke
+lua/svg/scene.lua SceneImage: discriminator x y width height bounding_box ink_box
+lua/svg/scene.lua ClipPath: uses_bounding_box_units transform content_nodes clip_path
+lua/svg/scene.lua SceneMask: uses_bounding_box_units content_uses_bounding_box_units x y width height content_nodes clip_path mask
+lua/svg/scene.lua FilterPrimitive: attributes
+lua/svg/scene.lua SvgFilter: uses_bounding_box_units content_uses_bounding_box_units x y width height
+lua/svg/scene.lua SceneGroup: discriminator transform content_nodes opacity blend_mode clip_path mask bounding_box ink_box is_isolated
+lua/svg/scene.lua SvgScene: width height group
+lua/svg/scene.lua MarkerVertex: x y
+lua/svg/scene.lua ContentContext: viewport_size
+lua/svg/stroke.lua StrokeStyle: stroke_width line_cap line_join miter_limit dash_lengths dash_offset tolerance
+lua/svg/css_cascade.lua SvgDeclaration: property_name is_important
+lua/svg/css_cascade.lua SvgStyleRule: selector
+lua/svg/text_layout.lua SvgGlyph: advance outline
+lua/svg/text_layout.lua ShapedSvgText: glyphs ascent descent x_height
 lua/svg/text_layout.lua Box: x0 y0 x1 y1
-lua/svg/text_layout.lua Piece: path style box
-lua/svg/text_layout.lua Size: w h
-lua/svg/text_layout.lua Place: view language style find path
-lua/svg/text_layout.lua Run: text style x y dx dy rotate from length
-lua/svg/text_layout.lua Lists: first x y dx dy rotate
-lua/svg/text_layout.lua Placed: path piece x y turn advance size
-lua/svg/text_layout.lua Paragraph: text style
+lua/svg/text_layout.lua StyledOutline: path style bounding_box
+lua/svg/text_layout.lua UserSpaceSize: width height
+lua/svg/text_layout.lua TextLayoutContext: viewport_size
+lua/svg/text_layout.lua StyledTextRun: text style x y dx dy rotate
+lua/svg/text_layout.lua CharacterPositions: x y dx dy rotate
+lua/svg/text_layout.lua PlacedSvgGlyph: x y advance
+lua/svg/text_layout.lua HtmlParagraph: text style
 lua/tables/table_edits.lua Options: event_loop tables table saved_state
 lua/tables/table_edits.lua Entry: was values others is_removed is_gone
 lua/tables/table_edits.lua New: key values

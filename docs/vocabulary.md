@@ -328,6 +328,21 @@ Images:
 | `metadata_block` | the bytes of one standard, such as EXIF, in an image file |
 | MCU, `mcu` | minimum coded unit: the smallest group of blocks in a JPEG that can be copied by itself (ITU-T T.81) |
 | `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
+
+SVG files, with the terms of SVG 2 and CSS:
+
+| Term | Meaning |
+|---|---|
+| `scene` | an SVG document as groups, shapes and images, in which all references are resolved |
+| `bounding_box`, `ink_box` | the box that `objectBoundingBox` refers to, without the stroke; everything that can be painted |
+| `view_box`, `viewport_size` | the `viewBox` attribute; the size that percentages refer to |
+| `uses_bounding_box_units` | coordinates are fractions of the bounding box (`objectBoundingBox`) instead of user units |
+| `presentation attribute`, `declaration` | an attribute that sets a CSS property; a property with its value in CSS |
+| `subpath`, `flatten` | the part of a path from one "move to" to the next; approximate its curves with lines |
+| `filter_primitive` | one step of a filter, such as `feGaussianBlur` |
+| `influence_radius` | how far apart two pixels can be if a filter lets one change the other |
+| `shaping_request` | a text with its fonts and language, encoded for the program, which shapes it |
+| `required_resources`, resolved SVG | the texts and images that the locked process needs; the SVG file together with them |
 | `data_loss_message` | what a new image file lacks compared to the original, for the user |
 
 Sound, video and media:

@@ -44,7 +44,7 @@ lua/bind/preprocess.lua: File Trouble Headers Options Frame Condition
 lua/bind/records.lua: Constant Shape Words
 lua/bind/tokens.lua: Token Comment
 lua/bind/wrappers.lua: Description Room
-lua/boards/board.lua: Point Text Shape Address Group Picture Stroke Line Unknown Item Add Edit Board Changed File
+lua/boards/board.lua: Point Text Shape Address Group Picture Line Unknown Item Add Edit Board Changed File
 lua/boards/canvas.lua: Read
 lua/boards/window_renderer.lua: Kept Drawn
 lua/boards/excalidraw.lua: Element Words Read
@@ -180,7 +180,6 @@ lua/pdog/chat_pieces.lua: Piece
 lua/pdog/checking_backgrounds.lua: Options Checking
 lua/pdog/confirmation_dialog.lua: Field Options Other Asked
 lua/pdog/clipboard_history.lua: Tool Others Options
-lua/pdog/settings_schema.lua: Lists
 lua/pdog/permanent_deletion.lua: Item From Options As Counted Now
 lua/pdog/desktop_palette.lua: Options
 lua/pdog/desktop_presentation.lua: Tool Options Fitting
@@ -581,7 +580,7 @@ lua/model_3d/gpu_scene.lua: Layout Draw Pictured
 lua/model_3d/open_model.lua: From File Options OpenedModel Opening
 lua/model_3d/frame_batches.lua: Drawn Task Add Walk
 lua/model_3d/model_reader.lua: Model Request Reading
-lua/model_3d/scene.lua: Buffer View Primitive Node Image Camera Place Scene More Sound Checked Checking
+lua/model_3d/scene.lua: Buffer View Node Image Camera Place More Sound Checked Checking
 lua/model_3d/sent.lua: Part Draw Description Options Sending Range
 lua/model_3d/vrm.lua: Range Facts Read
 lua/model_3d/sandboxed_model_reader.lua: System
@@ -686,7 +685,7 @@ lua/pages/properties.lua: Display Edge Corner Shadow Piece Style Making Effect S
 lua/pages/page_content.lua: Pair Fixed Seen
 lua/pages/selectors.lua: Answer Part Step
 lua/pages/engine_control.lua: Answer Request Done Options Key Waiting
-lua/pages/styles.lua: Place Mark Pending Prepared Unknown Asked Condition Face Sheets Found Options Hit Active Match
+lua/pages/styles.lua: Place Mark Pending Prepared Unknown Asked Condition Face Found Options Hit Active Match
 lua/pages/tables.lua: Within Tables Spot Side Sides Track Grid Kind Held
 lua/pages/dom_tree.lua: Element Text Node Page
 lua/pages/css_values.lua: Sum Length Color
@@ -767,7 +766,7 @@ lua/software/dpkg.lua: Options
 lua/software/flatpak.lua: Options
 lua/software/installed_software.lua: Process Options Member Joined
 lua/software/unmanaged_apps.lua: Options
-lua/software/nix.lua: Options Path
+lua/software/nix.lua: Options
 lua/software/nixos_configuration.lua: Options Names Token Frame Binding
 lua/software/pacman.lua: Options
 lua/software/software_rows.lua: Row Changes Listing
@@ -788,18 +787,7 @@ lua/app_stores/itch.lua: Options
 lua/app_stores/schema_org_products.lua: Options
 lua/app_stores/steam.lua: Options
 lua/app_stores/store.lua: Offer Store
-lua/svg/drawings.lua: Options
-lua/svg/filters.lua: Options Result
-lua/svg/pixel_layers.lua: Layer
-lua/svg/text_outlines.lua: Listed
-lua/svg/scene_painter.lua: Seen Source Level
-lua/svg/paths.lua: Path Line
-lua/svg/resolved_svg.lua: Wants Picture
-lua/svg/scene.lua: Stop Pattern View Paint Stroke Shape Image Clip Primitive Group Node Scene Corner Around
-lua/svg/stroke.lua: Options
-lua/svg/css_cascade.lua: Style Said Rule Sheets
-lua/svg/text_layout.lua: Glyph Shaped Box Piece Size Place Run Lists Placed Paragraph
-lua/svg/sandboxed_svg_renderer.lua: System
+lua/svg/text_layout.lua: Box
 lua/tables/table_edits.lua: Options Entry New Group Part Step Names
 lua/tables/html_cells.lua: Cells
 lua/tables/csv.lua: Options Field Line Reading Texts Held Said Seen Work
@@ -884,7 +872,7 @@ lua/ui/edit_review.lua: Options Row
 lua/ui/elements.lua: Person Items Status Above Text Draw Drawing Under As Clip Group View Part Element
 lua/ui/window_fade.lua: Hole
 lua/ui/text_field.lua: Options Code Worn Spot Outline
-lua/ui/field_help.lua: Wants Options Said Item Popup Key
+lua/ui/field_help.lua: Options Said Item Popup Key
 lua/ui/object_fit_css.lua: Picture Pictures
 lua/ui/grid.lua: Options Line Place Area Seen How About Typed Cut Copied Command Answered Waits Saved Moved
 lua/ui/grid_shown.lua: Colors Small Options Region Box Laid Sides Areas

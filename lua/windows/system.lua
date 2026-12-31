@@ -47,7 +47,7 @@ local sound_lines = require("windows.sound_lines")
 local standing = require("windows.standing")
 local stands = require("window.desktop_window_positions")
 local system_fonts = require("text.system_fonts")
-local drawings = require("svg.drawings")
+local svg_image_renderer = require("svg.svg_image_renderer")
 local flattened_reading = require("image.flattened_reading")
 local texts = require("windows.buffer_strings")
 local indexed = require("search.indexed_source")
@@ -174,7 +174,7 @@ return function(opts)
 		end
 	end
 	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random_bytes = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = drawings({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
+	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = svg_image_renderer.create_svg_image_renderer({ fonts = { family_face = all_fonts.family_face, preferred_face = all_fonts.preferred_face, list = function(faces, more) return all_fonts.list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
 	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
