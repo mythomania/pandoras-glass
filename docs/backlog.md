@@ -197,6 +197,19 @@ might as well think carefully about it".
 - **When this happens, do that:** notifications and sounds for whatever a person chooses; custom actions, such as the user's script for file pages
   (keys for a random item, the next numbered file, copying the path, opening an address made from the name); automation, also over many files,
   such as renaming: "i'm not a fan of string formatting" as the general form for that.
+- **From December 31,** when the website was talked about. Quotes are the user's, the rest is the assistant's:
+  - What it is: "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". What people can't do today: "how do you convert an image", "how do you make a quick
+    note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do i browse my folder history", "how do i undo/manage deleted files and other
+    actions without losing track of all of them in trash", "how do i undo a saved edited image".
+  - **The website** is a "full product website", in a repository of its own, as this one is what people clone or download as a ZIP. Its hand-written docs and the changelog are there too, not here. The reference comes from
+    the doc comments. Its pages are made with `ui.page`: formatted text first (branch `formatted-text`), then whole sites: navigation, checked links, page descriptions, a sitemap and a feed.
+  - **History that belongs to things:** "History" lists the steps of open windows, and undoing an older step undoes the later ones of that window too. What it would take is in [history.md](history.md).
+  - **A group of windows** that can be hidden and shown. So far it's all windows or none.
+  - **Every major image format in a fresh download:** PNG and JPEG are written without anything else. WebP, AVIF and GIF need a library that each person has to build ([converting.md](converting.md), section 9).
+  - **The first screen** is a search field with a list of actions. Nothing on it shows that the parts can be taken and put together differently.
+  - **Starting on Linux after a ZIP was unpacked without the executable bits:** `sh bin/pdog` fails, as the copy that it runs from has none either. It could set them on the copy.
+  - **A README:** what this is, how to start it, and that Windows warns about a program that isn't signed.
+  - **A list in a window hangs the program** if its first item has a height of 0, for example because it couldn't be built (`lines` in `lua/ui/layout_functions.lua`). Reported by an agent on December 31, not looked into yet.
 - **Ideas from December 30,** none of them designed. Quotes are the user's, the rest is the assistant's:
   - **Controls from a signature:** "design automation", which "should internally be just another projection of the api"; "buttons to do arbitrary things", "drop areas to do arbitrary things",
     "multiple drop areas for multiple inputs; and multi select for list inputs". A drop area for each parameter. "ok example of real world usecases":
