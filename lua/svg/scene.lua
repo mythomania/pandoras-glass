@@ -30,8 +30,9 @@ local M = {}
 --: ClipPath = { uses_bounding_box_units = Boolean, transform = Affine, content_nodes = List(SceneNode), clip_path = Optional(ClipPath) }
 --: SceneMask = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, is_alpha_mask = Boolean, x = Number, y = Number, width = Number, height = Number, content_nodes = List(SceneNode), clip_path = Optional(ClipPath), mask = Optional(SceneMask) }
 --: FilterPrimitive = { element_name = String, attributes = Map(String, String), primitive_style = Style, child_elements = List({ child_element_name = String, attributes = Map(String, String) }) }
--- For a CSS filter function, width is negative: it has no filter region, and height is how far it extends the ink in every direction.
---: SvgFilter = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, x = Number, y = Number, width = Number, height = Number, filter_primitives = List(FilterPrimitive) }
+-- x, y, width, height: The filter region. ink_outset: Set if the output isn't cut off at a region, as for CSS filter functions: how far the
+-- filter extends the ink in every direction.
+--: SvgFilter = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, x = Number, y = Number, width = Number, height = Number, ink_outset = Optional(Number), filter_primitives = List(FilterPrimitive) }
 -- bounding_box, ink_box, overflow_clip_box: In the coordinates of the contents, without `transform`. overflow_clip_box: The viewport at
 -- which the contents are cut off.
 --: SceneGroup = { discriminator = "group", transform = Affine, content_nodes = List(SceneNode), opacity = Number, blend_mode = String, is_isolated = Boolean, clip_path = Optional(ClipPath), mask = Optional(SceneMask), filters = List(SvgFilter), overflow_clip_box = Optional(Box), bounding_box = Optional(Box), ink_box = Optional(Box) }
@@ -409,7 +410,10 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 						end
 					end
 					local reference_width, reference_height = uses_bounding_box_units and 1 or context.viewport_size.width, uses_bounding_box_units and 1 or context.viewport_size.height
-					filters[#filters + 1] = { uses_bounding_box_units = uses_bounding_box_units, content_uses_bounding_box_units = attributes.primitiveUnits == "objectBoundingBox", x = css_cascade.parse_length(attributes.x or "-10%", reference_width, font_size_px) or 0, y = css_cascade.parse_length(attributes.y or "-10%", reference_height, font_size_px) or 0, width = css_cascade.parse_length(attributes.width or "120%", reference_width, font_size_px) or 0, height = css_cascade.parse_length(attributes.height or "120%", reference_height, font_size_px) or 0, filter_primitives = primitives }
+					local region_width, region_height = css_cascade.parse_length(attributes.width or "120%", reference_width, font_size_px) or 0, css_cascade.parse_length(attributes.height or "120%", reference_height, font_size_px) or 0
+					-- A negative width is an error whose effect SVG 1.1 (15.5) leaves open. The output isn't cut off then.
+					local ink_outset = region_width < 0 and region_height or nil
+					filters[#filters + 1] = { uses_bounding_box_units = uses_bounding_box_units, content_uses_bounding_box_units = attributes.primitiveUnits == "objectBoundingBox", x = css_cascade.parse_length(attributes.x or "-10%", reference_width, font_size_px) or 0, y = css_cascade.parse_length(attributes.y or "-10%", reference_height, font_size_px) or 0, width = region_width, height = region_height, ink_outset = ink_outset, filter_primitives = primitives }
 				end
 			else
 				local primitive, ink_outset = nil, 0 --: is(primitive, Optional(FilterPrimitive))
@@ -444,7 +448,7 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 					primitive = create_filter_primitive("feColorMatrix", { values = ("%f 0 0 0 %f 0 %f 0 0 %f 0 0 %f 0 %f 0 0 0 %f 0"):format(slope, intercept, slope, intercept, slope, intercept, alpha_slope) }, srgb_style)
 				end
 				if primitive then
-					filters[#filters + 1] = { uses_bounding_box_units = false, content_uses_bounding_box_units = false, x = 0, y = 0, width = -1, height = ink_outset, filter_primitives = { primitive } }
+					filters[#filters + 1] = { uses_bounding_box_units = false, content_uses_bounding_box_units = false, x = 0, y = 0, width = 0, height = 0, ink_outset = ink_outset, filter_primitives = { primitive } }
 				end
 			end
 		end
@@ -779,7 +783,8 @@ function M.create_scene(svg_element, shaped_texts, image_sizes)
 		group.opacity, group.blend_mode, group.clip_path, group.mask, group.filters, group.is_isolated = opacity, blend_mode, clip_path, mask, filters, style.isolation == "isolate"
 		local bounding_box, ink_box = group.bounding_box, group.ink_box --: is(ink_box, Optional(Box))
 		for _, filter in ipairs(filters) do
-			if filter.width < 0 then if ink_box then ink_box = { x0 = ink_box.x0 - filter.height, y0 = ink_box.y0 - filter.height, x1 = ink_box.x1 + filter.height, y1 = ink_box.y1 + filter.height } end
+			local ink_outset = filter.ink_outset
+			if ink_outset then if ink_box then ink_box = { x0 = ink_box.x0 - ink_outset, y0 = ink_box.y0 - ink_outset, x1 = ink_box.x1 + ink_outset, y1 = ink_box.y1 + ink_outset } end
 			elseif filter.uses_bounding_box_units then
 				if bounding_box then
 					local box_width, box_height = bounding_box.x1 - bounding_box.x0, bounding_box.y1 - bounding_box.y0

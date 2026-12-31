@@ -348,7 +348,7 @@ function M.apply_filter(layer_pool, input_layer, primitives, coordinates)
 			output = composite
 		elseif primitive_name == "feBlend" then
 			output = copy_layer(get_input(attributes.in2, is_linear).layer)
-			M.blend_pixels(get_input(attributes["in"], is_linear).layer.values, output.values, 0, pixel_count, attributes.mode or style.mode or "normal")
+			M.blend_pixels(get_input(attributes["in"], is_linear).layer.values, output.values, 0, pixel_count, attributes.mode or "normal")
 		elseif primitive_name == "feMorphology" then
 			local current_layer, radius_x, radius_y = get_input(attributes["in"], is_linear).layer, parse_number_pair(attributes.radius, 0)
 			local is_dilated = attributes.operator == "dilate"

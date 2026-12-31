@@ -369,7 +369,7 @@ end
 
 -- Clipping --------------------------------------------------------------------
 
--- Adds the coverage of the shapes to a coverage layer. Overlapping shapes count as their union.
+-- Adds the coverage of the shapes to a coverage layer. Where several shapes cover a pixel, p and q become p + q - p * q.
 function ScenePainter:add_node_coverage(content_nodes, transform, region, destination)
 	--: is(content_nodes, List(Node)); is(transform, Affine); is(region, ClippedRegion); is(destination, Layer)
 	--: returns()
@@ -624,8 +624,8 @@ function ScenePainter:create_filtered_layer(group, transform, region)
 		local filtered_layer = filters.apply_filter(self.layer_pool, layer, filter.filter_primitives, { pixels_per_unit_x = pixels_per_unit_x, pixels_per_unit_y = pixels_per_unit_y, uses_bounding_box_units = filter.content_uses_bounding_box_units, reference_x = origin_x, reference_y = origin_y, reference_width = base_x1 - base_x0, reference_height = base_y1 - base_y0 })
 		self.layer_pool:release_layer(layer)
 		layer = filtered_layer
-		-- Clears what is outside the filter region. CSS filter functions have none.
-		if width >= 0 then
+		-- Clears what is outside the filter region.
+		if not filter.ink_outset then
 			local left, top, right, bottom = affine.transform_bounds(layer_transform, x, y, x + width, y + height)
 			local start_x, start_y, end_x, end_y = floor(left + 0.5), floor(top + 0.5), floor(right + 0.5), floor(bottom + 0.5)
 			for row = 0, layer_height - 1 do
