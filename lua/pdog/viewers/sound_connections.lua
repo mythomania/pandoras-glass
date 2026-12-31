@@ -1,7 +1,7 @@
 -- Shows what gives and takes sound and what is connected to what, and lets a person connect them: drag from a thing on one side onto a thing on the
 -- other. pdog.sound_connections decides what is shown and where; this draws it and has the pointer.
 --
---   sound_connections(o, of) -> a Way for a audio_io.connection_keeper.Keeper, whose `graph` is the audio_io.sound_graph.SoundGraph that it shows. o: Options, below
+--   sound_connections(o, of) -> a Way for a audio_io.connection_keeper.ConnectionStore, whose `graph` is the audio_io.sound_graph.SoundGraph that it shows. o: Options, below
 --     of: nil, or what makes it the Way for a row of the list of these things (pdog.sound_rows) instead: id: of the Way. shows: the type of the rows.
 --       at: the address of the Keeper. thing_key(the row's address) -> the key of the row's thing, or nil if it isn't such an address.
 --       Such a window shows the same view with the row's thing chosen, so that its path is what isn't dimmed; the thing is shown though it may be idle.
@@ -1107,6 +1107,6 @@ return function(o, of)
 		end
 		look()
 	end
-	local own = { id = of and of.id or "sound_connections", supported_type_name = of and of.shows or "audio_io.connection_keeper.Keeper", open = open } --: is(own, way.Viewer)
+	local own = { id = of and of.id or "sound_connections", supported_type_name = of and of.shows or "audio_io.connection_keeper.ConnectionStore", open = open } --: is(own, way.Viewer)
 	return own
 end

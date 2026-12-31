@@ -1,4 +1,4 @@
--- What the view "Sound connections" shows of what gives and takes sound (a audio_io.connection_keeper.Keeper and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
+-- What the view "Sound connections" shows of what gives and takes sound (a audio_io.connection_keeper.ConnectionStore and its graph, as the view read them), and where: columns that nobody arranges, what gives on the left, what takes on
 -- the right, what does both in the middle, and one line per connection. It draws nothing (pdog.viewers.sound_connections does).
 --
 --   sound_connections.graph_of(looked) -> what a audio_io.sound_graph's look gave, as the Graph that everything here takes, with nothing remembered

@@ -2,7 +2,7 @@
 -- forgets a connection with either end, and a program's sound ends whenever it is restarted or stops playing.
 --
 --   identity_of(thing, graph) -> what is remembered of a thing. fits(identity, thing) -> whether a thing is one that was meant
---   keeper(opts) -> a audio_io.connection_keeper.Keeper, close. opts: graph: a audio_io.sound_graph.SoundGraph. tools: results.Tools. read() -> what was kept. write(all): keeps it for the next start.
+--   keeper(opts) -> a audio_io.connection_keeper.ConnectionStore, close. opts: graph: a audio_io.sound_graph.SoundGraph. tools: results.Tools. read() -> what was kept. write(all): keeps it for the next start.
 --       close(): it follows nothing from then on
 --
 -- It follows the graph only while something is remembered. Every giver that fits is connected, so with two instances of a program both are. Of the takers that
