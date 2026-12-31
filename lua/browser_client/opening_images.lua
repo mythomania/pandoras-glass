@@ -30,8 +30,6 @@ local way = require("pdog.viewer")
 --: local File = files.File
 --: local PictureEdits = picture_edits.PictureEdits
 --: local Thing = thing.Resource
---: extends(turned.ImageRectangle, filled.Part)
---: extends(turned.ImageRectangle, tiled.Part)
 --: extends(turned.ImageRectangle, picture_edits.Area)
 --: extends(turned.BlockGridAxis, planes.Step)
 --: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { pixel_images.PixelImage }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
@@ -102,7 +100,7 @@ return function(o)
 			-- What the computer can do with it, once that is known.
 			local look = nil --: is(look, Optional(picture_edits.ImageFormatInfo))
 			local function shown_of(area)
-				--: is(area, Optional(tiled.Part))
+				--: is(area, Optional(turned.ImageRectangle))
 				--: returns(shown.LargeImage)
 				local own_picture = address and not area and picture_at(address, width, height) or nil
 				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.new(), tiles = tiles, address = address } --: is(large, tiled.Large)

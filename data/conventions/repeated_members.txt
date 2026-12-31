@@ -855,7 +855,7 @@ lua/draw/raster.lua Segment: top bottom
 lua/draw/resampled_image.lua TileImage: tile image
 lua/draw/resampled_image.lua TileImage: tile_placement
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
-lua/draw/resampled_image.lua ImagePyramidPaint: discriminator number x y width height scaling
+lua/draw/resampled_image.lua ImagePyramidPaint: discriminator x y width height scaling
 lua/draw/resampled_image.lua ScaledImagePaint: discriminator image x y width height scaling
 lua/draw/resampled_image.lua DeferredRenderTask: x0 y0 x1 y1 run
 lua/draw/resampled_image.lua PaintRegion: x0 y0 x1 y1 left top right bottom deferred_render_tasks is_content_moving is_content_resizing_or_rotating
@@ -2071,7 +2071,6 @@ lua/browser_client/canvas_document.lua One: node surface
 lua/browser_client/canvas_document.lua Held: one x y
 lua/browser_client/canvas_document.lua Pinch: apart x y
 lua/browser_client/canvas_document.lua Told: x y count shift ctrl device
-lua/browser_client/background_image.lua Part: x y width height
 lua/browser_client/background_image.lua Wanted: part is_mirrored
 lua/browser_client/background_image.lua Placed: image at
 lua/browser_client/navigation.lua How: state into from wanted is_back is_again
@@ -2151,7 +2150,6 @@ lua/browser_client/dom_renderer.lua Row: node table id
 lua/browser_client/dom_renderer.lua Left: value from to direction top across
 lua/browser_client/dom_renderer.lua Pressed: node box
 lua/browser_client/side_preview.lua Options: browser desk owner open
-lua/browser_client/image_tiles.lua Part: x y width height
 lua/browser_client/image_tiles.lua Large: width height part changes tiles address
 lua/browser_client/image_tiles.lua Shown: of draw stop
 lua/browser_client/image_tiles.lua One: tile
@@ -3329,8 +3327,6 @@ lua/image/tiled_image.lua TileEntry: image
 lua/image/tiled_image.lua VisibleTile: tile image tile_placement box
 lua/image/tiled_image.lua TiledImageView: release
 lua/image/mipmap_tiles.lua MipmapTile: column row frame_number
-lua/image/mipmap_tiles.lua Box: x y w h
-lua/image/mipmap_tiles.lua TilePlacement: x y w h
 lua/image/mipmap_tiles.lua -: tile
 lua/image/thumbnails.lua ThumbnailCacheOptions: files memory event_loop now_unix_seconds get_storage_properties root name log permanent_drives
 lua/image/thumbnails.lua OwnThumbnail: byte_count
@@ -4287,6 +4283,7 @@ lua/ui/control.lua Inner: key is box
 lua/ui/control.lua Frame: begins chosen fill line halo
 lua/ui/control.lua ControlProperties: set frame pan scale says inner should_capture_key cursor zoom across role name level cells value selected checked disabled choice columns popup active press on_pointer_leave drag can_drag bar key copy paste offers takes edit focused
 lua/ui/control.lua Source: count key_at index_of name letters
+lua/ui/control.lua Box: x y w h
 lua/ui/desktop_stillness.lua Source: key is_still
 lua/ui/window_styles.lua Options: person state pictures
 lua/ui/window_styles.lua Ink: size color weight align halo

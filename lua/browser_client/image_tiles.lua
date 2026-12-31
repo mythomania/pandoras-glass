@@ -4,6 +4,7 @@
 --     shown.of: that Large. shown.draw(node): shows in the figure what is seen of it. shown.stop()
 local browsers = require("web.browser")
 local changes = require("object_store.change_tracking")
+local image_orientation = require("image.orientation")
 local steps = require("image.mipmap_tiles")
 local stepped = require("image.tiled_image")
 
@@ -11,9 +12,8 @@ local M = {}
 
 --: local Element = browsers.Element
 --: local Tile = steps.MipmapTile
---: Part = { x = Number, y = Number, width = Number, height = Number }
 -- Exactly one of the two: tiles: it comes in these. address: the browser has it as one file. part: what is seen of the original; nil: all. changes: "" is written there for anything new to draw.
---: Large = { width = Number, height = Number, part = Optional(Part), changes = changes.Changes, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
+--: Large = { width = Number, height = Number, part = Optional(image_orientation.ImageRectangle), changes = changes.Changes, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
 --: Shown = { of = Large, draw = Function({ Element }, {}), stop = Function({}, {}) }
 --: One = { img = Element, tile = Tile, is_decoded = Boolean }
 
@@ -48,7 +48,7 @@ local function image(browser, address)
 end
 
 local function of_file(browser, of, part, address)
-	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(address, String)
+	--: is(browser, browsers.Window); is(of, Large); is(part, image_orientation.ImageRectangle); is(address, String)
 	--: returns(Shown)
 	local img = image(browser, address)
 	return { of = of, draw = function(node)
@@ -62,7 +62,7 @@ local function of_file(browser, of, part, address)
 end
 
 local function in_tiles(browser, of, part, source, share)
-	--: is(browser, browsers.Window); is(of, Large); is(part, Part); is(source, stepped.TiledImage(String)); is(share, Function({}, { Number }))
+	--: is(browser, browsers.Window); is(of, Large); is(part, image_orientation.ImageRectangle); is(source, stepped.TiledImage(String)); is(share, Function({}, { Number }))
 	--: returns(Shown)
 	local viewer = stepped.create_view({ tiled_image = source, get_pixels_per_screen_pixel = share, is_remote = true }) --: is(viewer, stepped.TiledImageView(String))
 	local all, scale, rests = {}, 0, nil --: is(all, Map(String, One)); is(rests, Optional(browsers.Timer))
@@ -116,8 +116,8 @@ local function in_tiles(browser, of, part, source, share)
 		if box.width == 0 or node.clientWidth == 0 then return end
 		local by, left, top = box.width / part.width, around.left + node.clientLeft - box.left, around.top + node.clientTop - box.top
 		local x, y = max(0, left), max(0, top)
-		local seen = { x = part.x + x / by, y = part.y + y / by, w = (min(box.width, left + node.clientWidth) - x) / by, h = (min(box.height, top + node.clientHeight) - y) / by } --: is(seen, steps.Box)
-		if seen.w <= 0 or seen.h <= 0 then return end
+		local seen = { x = part.x + x / by, y = part.y + y / by, width = (min(box.width, left + node.clientWidth) - x) / by, height = (min(box.height, top + node.clientHeight) - y) / by } --: is(seen, image_orientation.ImageRectangle)
+		if seen.width <= 0 or seen.height <= 0 then return end
 		local density = browser.devicePixelRatio
 		local now = by * min(DENSEST, density)
 		if scale ~= 0 and math.abs(now / scale - 1) > 0.001 then
@@ -146,7 +146,7 @@ local function in_tiles(browser, of, part, source, share)
 		for _, one in pairs(all) do
 			local at = steps.get_tile_placement(of.width, of.height, one.tile)
 			local x0, y0 = edge(box.left, at.x - part.x), edge(box.top, at.y - part.y)
-			one.img.style.cssText = placed(x0, y0, edge(box.left, at.x - part.x + at.w) - x0, edge(box.top, at.y - part.y + at.h) - y0)
+			one.img.style.cssText = placed(x0, y0, edge(box.left, at.x - part.x + at.width) - x0, edge(box.top, at.y - part.y + at.height) - y0)
 		end
 		if has_names then clear(names) end
 		inside.style.overflow = (part.width < of.width or part.height < of.height) and "clip" or ""
@@ -162,7 +162,7 @@ end
 function M.new(browser, of, share)
 	--: is(browser, browsers.Window); is(of, Large); is(share, Function({}, { Number }))
 	--: returns(Shown)
-	local part, source = of.part or { x = 0, y = 0, width = of.width, height = of.height }, of.tiles --: is(part, Part)
+	local part, source = of.part or { x = 0, y = 0, width = of.width, height = of.height }, of.tiles --: is(part, image_orientation.ImageRectangle)
 	if source then return in_tiles(browser, of, part, source, share) end
 	return of_file(browser, of, part, of.address or "")
 end

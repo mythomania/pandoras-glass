@@ -20,10 +20,10 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 -- column, row: From 0 at the top left.
 --: MipmapTile = { mipmap_level = Number, column = Number, row = Number, frame_number = Number }
---: Box = { x = Number, y = Number, w = Number, h = Number }
--- x, y, w, h: The area that the tile covers in the original, which can extend beyond the edge. tile_width_px, tile_height_px: The size of
--- the tile.
---: TilePlacement = { x = Number, y = Number, w = Number, h = Number, tile_width_px = Number, tile_height_px = Number }
+-- x, y, width, height: The area that the tile covers in the original, which can extend beyond the edge. tile_width_px, tile_height_px: The
+-- size of the tile.
+--: extends(TilePlacement, image_orientation.ImageRectangle)
+--: TilePlacement = { x = Number, y = Number, width = Number, height = Number, tile_width_px = Number, tile_height_px = Number }
 
 -- get_side_length_at_level(length, mipmap_level): Returns the length of a side of the original in this level.
 function M.get_side_length_at_level(length, mipmap_level)
@@ -63,7 +63,7 @@ function M.get_tile_placement(width, height, tile)
 	--: returns(TilePlacement)
 	local scale, left, top = 2 ^ tile.mipmap_level, tile.column * TILE_SIDE, tile.row * TILE_SIDE
 	local tile_width, tile_height = min(TILE_SIDE, M.get_side_length_at_level(width, tile.mipmap_level) - left), min(TILE_SIDE, M.get_side_length_at_level(height, tile.mipmap_level) - top)
-	return { x = left * scale, y = top * scale, w = tile_width * scale, h = tile_height * scale, tile_width_px = tile_width, tile_height_px = tile_height }
+	return { x = left * scale, y = top * scale, width = tile_width * scale, height = tile_height * scale, tile_width_px = tile_width, tile_height_px = tile_height }
 end
 
 -- list_visible_tiles(width, height, mipmap_level, visible_box, frame_number): Returns the tiles that overlap the visible box, which is in
@@ -72,12 +72,12 @@ function M.list_visible_tiles(width, height, mipmap_level, visible_box, frame_nu
 	--: is(width, Number)
 	--: is(height, Number)
 	--: is(mipmap_level, Number)
-	--: is(visible_box, Box)
+	--: is(visible_box, image_orientation.ImageRectangle)
 	--: is(frame_number, Number)
 	--: returns(List(MipmapTile))
 	local source_side, tiles_with_distance = TILE_SIDE * 2 ^ mipmap_level, {}
 	--: is(tiles_with_distance, List({ tile = MipmapTile, squared_distance = Number }))
-	local left, top, right, bottom = max(0, visible_box.x), max(0, visible_box.y), min(width, visible_box.x + visible_box.w), min(height, visible_box.y + visible_box.h)
+	local left, top, right, bottom = max(0, visible_box.x), max(0, visible_box.y), min(width, visible_box.x + visible_box.width), min(height, visible_box.y + visible_box.height)
 	if right <= left or bottom <= top then return {} end
 	local middle_column, middle_row = (left + right) / 2 / source_side - 0.5, (top + bottom) / 2 / source_side - 0.5
 	for row = floor(top / source_side), ceil(bottom / source_side) - 1 do

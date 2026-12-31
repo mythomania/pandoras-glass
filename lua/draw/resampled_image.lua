@@ -9,6 +9,7 @@ local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
 local resampling = require("draw.resampling")
+local image_orientation = require("image.orientation")
 local mipmap_tiles = require("image.mipmap_tiles")
 
 local abs, ceil, floor, huge, max, min, sqrt = math.abs, math.ceil, math.floor, math.huge, math.max, math.min, math.sqrt
@@ -22,14 +23,14 @@ local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x40
 --: local Pixels = memories.UInt32s
 --: local Scaling = resampling.Scaling
 --: local Taps = resampling.Taps
---: TileImage = { tile = mipmap_tiles.MipmapTile, image = pixel_images.PixelImage, tile_placement = mipmap_tiles.TilePlacement, source_box = mipmap_tiles.Box }
+--: TileImage = { tile = mipmap_tiles.MipmapTile, image = pixel_images.PixelImage, tile_placement = mipmap_tiles.TilePlacement, source_box = image_orientation.ImageRectangle }
 -- An image that is available in several sizes, split into tiles.
 -- is_animated: it's soon replaced by the next frame. Showing an approximation first would flicker, so it's never done for these.
---: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = change_tracking.Changes, request_visible_tiles = Function({ mipmap_tiles.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.MipmapTile }, { Optional(pixel_images.PixelImage) }) }
--- x, y, width, height: the box of the whole image. number: which image of the pyramid, if it has several.
+--: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, coarsest_level = Number, changes = change_tracking.Changes, request_visible_tiles = Function({ image_orientation.ImageRectangle, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.MipmapTile }, { Optional(pixel_images.PixelImage) }) }
+-- x, y, width, height: the box of the whole image. displayed_frame_number: from 0. Images that aren't animated have only this one.
 -- visible_source_box: the part that can become visible by moving, in pixels of the image. nil: all of it.
 -- The needed tiles are only determined when it's drawn, so zooming doesn't need a new list.
---: ImagePyramidPaint = { discriminator = "image_pyramid", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, width = Number, height = Number, visible_source_box = Optional(mipmap_tiles.Box), scaling = Optional(Scaling) }
+--: ImagePyramidPaint = { discriminator = "image_pyramid", image_pyramid = ImagePyramid, displayed_frame_number = Number, x = Number, y = Number, width = Number, height = Number, visible_source_box = Optional(image_orientation.ImageRectangle), scaling = Optional(Scaling) }
 -- has_unreadable_pixels: the pixels are in a texture, so that the image can't be reduced here.
 --: ScaledImagePaint = {
 --:   discriminator = "image", image = pixel_images.PixelImage, has_unreadable_pixels = Optional(Boolean),
@@ -197,7 +198,7 @@ function ScaledImageRenderer:create_plan(paint, from_device, region)
 	--: is(region, PaintRegion)
 	--: returns(Optional(ScaledImagePlan))
 	local pyramid, image, visible_source_box = nil, nil, nil
-	--: is(pyramid, Optional(ImagePyramid)); is(image, Optional(pixel_images.PixelImage)); is(visible_source_box, Optional(mipmap_tiles.Box))
+	--: is(pyramid, Optional(ImagePyramid)); is(image, Optional(pixel_images.PixelImage)); is(visible_source_box, Optional(image_orientation.ImageRectangle))
 	if paint.discriminator == "image_pyramid" then pyramid, visible_source_box = paint.image_pyramid, paint.visible_source_box else image = paint.image end
 	local width, height = pyramid and pyramid.width or image and image.width or 0, pyramid and pyramid.height or image and image.height or 0
 	if width <= 0 or height <= 0 or paint.width <= 0 or paint.height <= 0 then return nil end
@@ -258,16 +259,16 @@ function ScaledImageRenderer:create_plan(paint, from_device, region)
 		add_part(smaller_image, 0, 0, width, height, 0, 0, source_pixels_per_pixel)
 	elseif pyramid then
 		local x0, y0, x1, y1 = affines.transform_bounds(device_to_source, region.left, region.top, region.right, region.bottom)
-		if visible_source_box then x0, y0, x1, y1 = max(x0, visible_source_box.x), max(y0, visible_source_box.y), min(x1, visible_source_box.x + visible_source_box.w), min(y1, visible_source_box.y + visible_source_box.h) end
+		if visible_source_box then x0, y0, x1, y1 = max(x0, visible_source_box.x), max(y0, visible_source_box.y), min(x1, visible_source_box.x + visible_source_box.width), min(y1, visible_source_box.y + visible_source_box.height) end
 		x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
 		if x0 >= x1 or y0 >= y1 then return nil end
-		local tile_images = pyramid.request_visible_tiles({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, oversampling / min_source_pixels, paint.discriminator == "image_pyramid" and paint.number or 0, region.is_content_resizing_or_rotating)
+		local tile_images = pyramid.request_visible_tiles({ x = x0, y = y0, width = x1 - x0, height = y1 - y0 }, oversampling / min_source_pixels, paint.discriminator == "image_pyramid" and paint.displayed_frame_number or 0, region.is_content_resizing_or_rotating)
 		for _, tile_image in ipairs(tile_images) do
 			local placement, source_box, source_pixels_per_pixel = tile_image.tile_placement, tile_image.source_box, 2 ^ tile_image.tile.mipmap_level
 			local image_to_draw, margin = tile_image.image, 0
-			if tile_image.tile.mipmap_level == pyramid.last_level then image_to_draw, source_pixels_per_pixel = halve_while_too_large(image_to_draw, source_pixels_per_pixel)
+			if tile_image.tile.mipmap_level == pyramid.coarsest_level then image_to_draw, source_pixels_per_pixel = halve_while_too_large(image_to_draw, source_pixels_per_pixel)
 			else image_to_draw, margin = self:add_margin(pyramid, tile_image, scaling.source_oversampling_log2 > 0 and resampling.MAX_TAPS_PER_SIDE or 4) end
-			add_part(image_to_draw, source_box.x, source_box.y, source_box.x + source_box.w, source_box.y + source_box.h, placement.x - margin * source_pixels_per_pixel, placement.y - margin * source_pixels_per_pixel, source_pixels_per_pixel)
+			add_part(image_to_draw, source_box.x, source_box.y, source_box.x + source_box.width, source_box.y + source_box.height, placement.x - margin * source_pixels_per_pixel, placement.y - margin * source_pixels_per_pixel, source_pixels_per_pixel)
 		end
 	end
 	if #image_parts == 0 then return nil end

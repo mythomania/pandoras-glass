@@ -2,6 +2,7 @@
 -- Used by windows, pages and the GPU renderer alike. The type parameter I is the content of a tile: pixels in a window, an address in a
 -- page. docs/media.md, "Pictures in steps", explains the design.
 local changes = require("object_store.change_tracking")
+local image_orientation = require("image.orientation")
 local mipmap_tiles = require("image.mipmap_tiles")
 
 local M = {}
@@ -15,7 +16,7 @@ local REUSED_TILE_RESOLUTION_RATIO = 0.8
 local PREFETCH_MARGIN_RATIO = 0.5
 
 --: local Tile = mipmap_tiles.MipmapTile
---: local Box = mipmap_tiles.Box
+--: local ImageRectangle = image_orientation.ImageRectangle
 -- last_use: The value of use_count when the tile was used last.
 --: CachedTile = { cached_byte_count = Number, last_use = Number, is_requested = Function({}, { Boolean }), evict = Function({}, {}) }
 --: TileCache = { max_cached_bytes = Number, cached_bytes = Number, use_count = Number, cached_tiles = List(CachedTile) }
@@ -40,14 +41,14 @@ local PREFETCH_MARGIN_RATIO = 0.5
 -- tile: The tile that the image is from. It can be a substitute from another level.
 -- tile_placement: The area of that tile.
 -- box: The part of the original for which it's drawn, which can be smaller.
---: function VisibleTile(I) return { tile = Tile, image = I, tile_placement = mipmap_tiles.TilePlacement, box = Box } end
+--: function VisibleTile(I) return { tile = Tile, image = I, tile_placement = mipmap_tiles.TilePlacement, box = ImageRectangle } end
 -- select_tiles(visible_box, scale, frame_number, is_moving, upcoming_frame_count): Returns what to draw, and whether all visible tiles of
 -- the frame are loaded. Until they are, returns tiles of the previous frame. Also requests the missing tiles.
 --   visible_box: In pixels of the original.
 --   scale: Screen pixels per pixel of the original.
 --   is_moving: The user is zooming, so nothing is fetched for remote images yet.
 --   upcoming_frame_count: How many of the next frames to fetch as well.
---: function TiledImageView(I) return { select_tiles = Function({ Box, Number, Number, Boolean, Number }, { List(VisibleTile(I)), Boolean }), release = Function({}, {}) } end
+--: function TiledImageView(I) return { select_tiles = Function({ ImageRectangle, Number, Number, Boolean, Number }, { List(VisibleTile(I)), Boolean }), release = Function({}, {}) } end
 -- get_pixels_per_screen_pixel(): Returns how many pixels a level needs per screen pixel. With 1, it's never enlarged.
 -- is_remote: Fetching is expensive, so only visible tiles are fetched.
 --: function TiledImageViewOptions(I) return { tiled_image = TiledImage(I), get_pixels_per_screen_pixel = Function({}, { Number }), is_remote = Boolean } end
@@ -235,7 +236,7 @@ function M.create_view(options)
 	--: is(displayed_frame, Optional(Number))
 	local width, height, coarsest_level, finest_level = tiled_image.width, tiled_image.height, tiled_image.coarsest_mipmap_level, tiled_image.finest_mipmap_level
 	local function list_visible_tiles(mipmap_level, visible_box, frame_number)
-		--: is(mipmap_level, Number); is(visible_box, Box); is(frame_number, Number)
+		--: is(mipmap_level, Number); is(visible_box, ImageRectangle); is(frame_number, Number)
 		--: returns(List(Tile))
 		return mipmap_tiles.list_visible_tiles(width, height, mipmap_level, visible_box, frame_number)
 	end
@@ -251,7 +252,7 @@ function M.create_view(options)
 	local function add_visible_tile(visible_tiles, tile, box)
 		--: is(visible_tiles, List(VisibleTile(I)))
 		--: is(tile, Tile)
-		--: is(box, Box)
+		--: is(box, ImageRectangle)
 		--: returns(Boolean)
 		local image = tiled_image.find_tile(tile)
 		if not image then return false end
@@ -262,9 +263,9 @@ function M.create_view(options)
 	end
 	local function get_tile_box(tile)
 		--: is(tile, Tile)
-		--: returns(Box)
+		--: returns(ImageRectangle)
 		local tile_placement = mipmap_tiles.get_tile_placement(width, height, tile)
-		return { x = tile_placement.x, y = tile_placement.y, w = min(tile_placement.w, width - tile_placement.x), h = min(tile_placement.h, height - tile_placement.y) }
+		return { x = tile_placement.x, y = tile_placement.y, width = min(tile_placement.width, width - tile_placement.x), height = min(tile_placement.height, height - tile_placement.y) }
 	end
 	-- Adds the tile, or the four tiles of the next finer level, or a part of the next coarser tile that is loaded.
 	local function add_tile_or_substitutes(visible_tiles, tile)
@@ -288,7 +289,7 @@ function M.create_view(options)
 		end
 	end
 	local function choose_level(visible_box, scale, frame_number)
-		--: is(visible_box, Box)
+		--: is(visible_box, ImageRectangle)
 		--: is(scale, Number)
 		--: is(frame_number, Number)
 		--: returns(Number)
@@ -303,7 +304,7 @@ function M.create_view(options)
 
 	local function select_tiles(visible_box, scale, frame_number, is_moving, upcoming_frame_count)
 		--: is(upcoming_frame_count, Number)
-		--: is(visible_box, Box)
+		--: is(visible_box, ImageRectangle)
 		--: is(scale, Number)
 		--: is(frame_number, Number)
 		--: is(is_moving, Boolean)
@@ -325,14 +326,14 @@ function M.create_view(options)
 		end
 		-- Not for animations: the frame is over before the user gets there.
 		if not options.is_remote and tiled_image.frame_count == 1 and #tiles > 0 then
-			local margin_x, margin_y = visible_box.w * PREFETCH_MARGIN_RATIO, visible_box.h * PREFETCH_MARGIN_RATIO
-			local extended_box = { x = visible_box.x - margin_x, y = visible_box.y - margin_y, w = visible_box.w + 2 * margin_x, h = visible_box.h + 2 * margin_y }
-			--: is(extended_box, Box)
+			local margin_x, margin_y = visible_box.width * PREFETCH_MARGIN_RATIO, visible_box.height * PREFETCH_MARGIN_RATIO
+			local extended_box = { x = visible_box.x - margin_x, y = visible_box.y - margin_y, width = visible_box.width + 2 * margin_x, height = visible_box.height + 2 * margin_y }
+			--: is(extended_box, ImageRectangle)
 			local extended_tiles = list_visible_tiles(mipmap_level, extended_box, frame_number)
 			for _, tile in ipairs(extended_tiles) do requested_tiles[#requested_tiles + 1] = tile end
 			if is_complete and mipmap_level > finest_level and has_all_tiles(extended_tiles) then
-				local middle_box = { x = visible_box.x + margin_x / 2, y = visible_box.y + margin_y / 2, w = max(1, visible_box.w - margin_x), h = max(1, visible_box.h - margin_y) }
-				--: is(middle_box, Box)
+				local middle_box = { x = visible_box.x + margin_x / 2, y = visible_box.y + margin_y / 2, width = max(1, visible_box.width - margin_x), height = max(1, visible_box.height - margin_y) }
+				--: is(middle_box, ImageRectangle)
 				for _, tile in ipairs(list_visible_tiles(mipmap_level - 1, middle_box, frame_number)) do requested_tiles[#requested_tiles + 1] = tile end
 			end
 		end

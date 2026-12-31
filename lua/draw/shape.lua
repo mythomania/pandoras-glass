@@ -273,7 +273,7 @@ local function place_paint(paint, placement)
 	local pixel_alignment = placement.pixel_alignment
 	if paint.discriminator == "image_pyramid" and pixel_alignment then
 		local scale, x, y = pixel_alignment.scale, round_to_whole((pixel_alignment.origin_x + paint.x) * pixel_alignment.scale), round_to_whole((pixel_alignment.origin_y + paint.y) * pixel_alignment.scale)
-		local placed_paint = { discriminator = "image_pyramid", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, width = round_to_whole((pixel_alignment.origin_x + paint.x + paint.width) * scale) - x,
+		local placed_paint = { discriminator = "image_pyramid", image_pyramid = paint.image_pyramid, displayed_frame_number = paint.displayed_frame_number, x = x, y = y, width = round_to_whole((pixel_alignment.origin_x + paint.x + paint.width) * scale) - x,
 			height = round_to_whole((pixel_alignment.origin_y + paint.y + paint.height) * scale) - y, visible_source_box = paint.visible_source_box, scaling = paint.scaling }
 		--: is(placed_paint, paints.Paint)
 		return placed_paint, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }

@@ -175,7 +175,7 @@ function M.create_tile_reader(options)
 				and requested_tile.column * mipmap_tiles.TILE_SIDE_PX < mipmap_tiles.get_side_length_at_level(width, mipmap_level) and requested_tile.row * mipmap_tiles.TILE_SIDE_PX < mipmap_tiles.get_side_length_at_level(height, mipmap_level)
 			if not does_tile_exist then return report_result(results.failed("This tile doesn't exist.")) end
 			local tile_placement, has_ended = mipmap_tiles.get_tile_placement(width, height, requested_tile), false
-			local read_request = open_image:read({ frame_number = requested_tile.frame_number, crop_rectangle = { x = tile_placement.x, y = tile_placement.y, width = math.min(tile_placement.w, width - tile_placement.x), height = math.min(tile_placement.h, height - tile_placement.y) },
+			local read_request = open_image:read({ frame_number = requested_tile.frame_number, crop_rectangle = { x = tile_placement.x, y = tile_placement.y, width = math.min(tile_placement.width, width - tile_placement.x), height = math.min(tile_placement.height, height - tile_placement.y) },
 				output_size = { width = tile_placement.tile_width_px, height = tile_placement.tile_height_px }, should_average_pixels = true }, function(image, error_message)
 				if has_ended then return end
 				has_ended = true

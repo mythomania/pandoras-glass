@@ -206,7 +206,7 @@ function M.new(o)
 				return
 			end
 			local canvas = browser.OffscreenCanvas.new(steps.get_side_length_at_level(width, step), steps.get_side_length_at_level(height, step))
-			local pen, wanted = canvas.getContext("2d"), steps.list_visible_tiles(width, height, step, { x = 0, y = 0, w = width, h = height }, 0)
+			local pen, wanted = canvas.getContext("2d"), steps.list_visible_tiles(width, height, step, { x = 0, y = 0, width = width, height = height }, 0)
 			local left, at = #wanted, 0
 			local function failed(trouble)
 				--: is(trouble, Optional(String))
