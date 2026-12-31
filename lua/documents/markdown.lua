@@ -1583,7 +1583,7 @@ function M.create_syntax(syntax)
 	local function is_html_text(place)
 		--: is(place, source_mapped_document.TextPlace)
 		--: returns(Boolean)
-		return place.syntax_context == "text" or place.syntax_context == "code"
+		return place.syntax_context == "text" or place.syntax_context == "code" or place.syntax_context == "pre-wrap"
 	end
 	local function serialize_without_losses(blocks, first_footnote_number)
 		--: is(blocks, List(Block)); is(first_footnote_number, Number)

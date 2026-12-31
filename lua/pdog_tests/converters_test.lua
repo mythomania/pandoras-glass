@@ -44,4 +44,16 @@ end, pictures_keep_their_size_and_alternative_text = function(world, own, eq)
 	local written = world.value(function(told) return own.writer.write_document({ format = own.format, title = nil, blocks = before.blocks }, told) end)
 	eq(#written.data_losses, 0, "losses")
 	eq(pictures(written.value, own.format), expected, "written and read again")
+end, spaces_in_a_row_come_back = function(world, own, eq)
+	local texts, blocks = { "a  b", "a \t b", "one", "a\nb" }, {}
+	-- Markdown has no way to begin or end a paragraph with a space.
+	if own.format == formats.html then for _, text in ipairs({ " a", "a ", " ", "a\n  b  \nc" }) do texts[#texts + 1] = text end end
+	for i, text in ipairs(texts) do blocks[i] = { discriminator = "paragraph", text = text, marks = {} } end
+	blocks[#blocks + 1] = { discriminator = "heading", level = 2, text = "a  strong  one", marks = { { discriminator = "style", start_byte = 2, end_byte = 10, text_style = "strong" } } }
+	texts[#texts + 1] = own.format == formats.html and "a  strong  one" or nil
+	local written = world.value(function(told) return own.writer.write_document({ format = own.format, title = nil, blocks = blocks }, told) end)
+	eq(#written.data_losses, 0, "losses")
+	local after = documents.list_text_blocks(read(world, our_reader(world), { content = written.value, format = own.format }).value.blocks)
+	for i, text in ipairs(texts) do eq(after[i].text, text, "text " .. i) end
+	if own.format == formats.html then eq(written.value:find("<p>one</p>", 1, true) ~= nil, true, "no style where nothing would be lost") end
 end })

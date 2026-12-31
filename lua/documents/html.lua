@@ -2,8 +2,8 @@
 --
 -- Footnotes and citations are written as pandoc does, with role="doc-noteref" and data-cites. epub:type is read as well. <del> is a
 -- suggested deletion, and <s> is struck text. Scripts aren't run. White space that a browser collapses isn't in the texts. A change to a
--- text with two consecutive spaces therefore fails. A DocumentWriter writes them, but they are read as one, and it doesn't report that as a
--- data loss.
+-- text with two consecutive spaces therefore fails, except in paragraphs and headings with `white-space: pre-wrap`. A DocumentWriter gives
+-- them that style if they would lose spaces otherwise, as the HTML standard recommends for editors (6.8.3).
 local documents = require("documents.document")
 local nested_markup = require("documents.nested_markup")
 local results = require("results")
@@ -98,6 +98,7 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 		return { part_index = part_index, source_start_byte = position, source_end_byte = end_byte, line_prefix = text:sub(position + 1, start_byte):match("\n([ \t]*)$") or "" }
 	end
 
+	-- preserves_spaces: The element is a <pre>, or has a style that keeps all white space.
 	--: InlineContent = { text_builder = source_mapped_document.TextBuilder, is_after_space = Boolean, preserves_spaces = Boolean }
 	local function create_inline_content(preserves_spaces)
 		--: is(preserves_spaces, Boolean)
@@ -218,7 +219,7 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 	local function finish_text_block(inline_content, create_block, block_place, syntax_context, insertion_byte)
 		--: is(inline_content, InlineContent); is(create_block, Function({ String, List(Mark) }, { documents.TextBlock })); is(block_place, source_mapped_document.BlockPlace); is(syntax_context, String); is(insertion_byte, Optional(Number))
 		-- Browsers don't show a space at the end, or the line break after the last line of code.
-		inline_content.text_builder.remove_last_character(inline_content.preserves_spaces and "\n" or " ")
+		if syntax_context ~= "pre-wrap" then inline_content.text_builder.remove_last_character(inline_content.preserves_spaces and "\n" or " ") end
 		local block = create_block(inline_content.text_builder.get_text(), inline_content.text_builder.marks)
 		parsed_document.text_places[block] = inline_content.text_builder.create_text_place(syntax_context, insertion_byte, "")
 		return block, block_place
@@ -286,7 +287,8 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 		end
 		local level = name:match("^h([1-6])$")
 		if name == "p" or level or name == "pre" then
-			local inline_content = create_inline_content(name == "pre")
+			local is_pre_wrap = name ~= "pre" and (element.attributes.style or ""):lower():find("%f[%w-]white%-space%s*:%s*pre%-wrap") ~= nil
+			local inline_content = create_inline_content(name == "pre" or is_pre_wrap)
 			local code_element, syntax = element, nil
 			--: is(syntax, Optional(String))
 			if name == "pre" then
@@ -303,7 +305,7 @@ function M.add_page(parsed_document, part_index, text, is_xhtml)
 				if name == "pre" then return { discriminator = "code", text = block_text, marks = marks, language = syntax } end
 				if level then return { discriminator = "heading", text = block_text, marks = marks, level = tonumber(level) or 1, name = element.attributes.id } end
 				return create_paragraph(block_text, marks)
-			end, block_place, name == "pre" and "code" or "text", code_element.inner_start_byte)
+			end, block_place, name == "pre" and "code" or is_pre_wrap and "pre-wrap" or "text", code_element.inner_start_byte)
 			-- Many programs write empty paragraphs. They are kept.
 			return add_block(blocks, block, block_place)
 		elseif name == "ul" or name == "ol" or name == "menu" then
@@ -395,6 +397,26 @@ local function serialize_text(text)
 	return (source_mapped_xml.escape_text(text):gsub("\n", "<br/>\n"))
 end
 
+-- The same for text in an element with `white-space: pre-wrap`, where a line break in the source is one in the text, too.
+local function serialize_pre_wrap_text(text)
+	--: is(text, String)
+	--: returns(String)
+	return (source_mapped_xml.escape_text(text):gsub("\n", "<br/>"))
+end
+
+local function serialize_text_in_place(text, place)
+	--: is(text, String); is(place, source_mapped_document.TextPlace)
+	--: returns(String)
+	return place.syntax_context == "pre-wrap" and serialize_pre_wrap_text(text) or serialize_text(text)
+end
+
+-- Returns whether the text has white space that is collapsed or removed when a paragraph is shown or read.
+local function has_collapsible_spaces(text)
+	--: is(text, String)
+	--: returns(Boolean)
+	return text:find("[\t\f]") ~= nil or text:find("  ", 1, true) ~= nil or text:find("\n ", 1, true) ~= nil or text:sub(1, 1) == " " or text:sub(-1) == " "
+end
+
 local function serialize_author_attributes(mark)
 	--: is(mark, Mark)
 	--: returns(String)
@@ -481,7 +503,9 @@ function M.serialize(blocks, report_data_loss, first_footnote_number)
 			if text_block then
 				local footnotes = {}
 				--: is(footnotes, List({ name = String, blocks = List(Block) }))
-				local text = nested_markup.serialize_nested_marks(text_block.text, text_block.marks, text_block.discriminator == "code" and source_mapped_xml.escape_text or serialize_text, function(mark, marked_text)
+				local is_pre_wrap = text_block.discriminator ~= "code" and has_collapsible_spaces(text_block.text)
+				local style_attribute = is_pre_wrap and ' style="white-space: pre-wrap"' or ""
+				local text = nested_markup.serialize_nested_marks(text_block.text, text_block.marks, text_block.discriminator == "code" and source_mapped_xml.escape_text or is_pre_wrap and serialize_pre_wrap_text or serialize_text, function(mark, marked_text)
 					if mark.discriminator == "footnote" then
 						footnote_number = footnote_number + 1
 						local name = "note-" .. footnote_number
@@ -492,9 +516,9 @@ function M.serialize(blocks, report_data_loss, first_footnote_number)
 				if text_block.discriminator == "heading" then
 					local level = math.min(text_block.level, 6)
 					if text_block.level > 6 then report_data_loss(("level %d of a heading"):format(text_block.level), "HTML has six", text_block.text) end
-					append_html(indent .. "<h" .. level .. (text_block.name and ' id="' .. source_mapped_xml.escape_text(text_block.name) .. '"' or "") .. ">" .. text .. "</h" .. level .. ">\n")
+					append_html(indent .. "<h" .. level .. (text_block.name and ' id="' .. source_mapped_xml.escape_text(text_block.name) .. '"' or "") .. style_attribute .. ">" .. text .. "</h" .. level .. ">\n")
 				elseif text_block.discriminator == "code" then append_html(indent .. "<pre><code" .. (text_block.language and ' class="language-' .. source_mapped_xml.escape_text(text_block.language) .. '"' or "") .. ">" .. text .. (text_block.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n")
-				else append_html(indent .. "<p>" .. text .. "</p>\n") end
+				else append_html(indent .. "<p" .. style_attribute .. ">" .. text .. "</p>\n") end
 				for _, footnote in ipairs(footnotes) do
 					append_html(indent .. '<aside id="' .. footnote.name .. '" role="doc-footnote">\n')
 					append_blocks(footnote.blocks, indent .. "\t")
@@ -599,12 +623,12 @@ function M.create_syntax(parse)
 			if source_segment.segment_context == "formula" then return nil, "a formula is changed as a whole: take it away and add another" end
 			if place.syntax_context == "code" then return source_mapped_xml.escape_text(text), nil end
 			if source_segment.segment_context == "attribute" then return source_mapped_xml.escape_text(text), nil end
-			return serialize_text(text), nil
+			return serialize_text_in_place(text, place), nil
 		end,
 		escape_first_text = function(text, place)
 			--: is(text, String)
 			if place.syntax_context == "code" then return source_mapped_xml.escape_text(text), nil end
-			return serialize_text(text), nil
+			return serialize_text_in_place(text, place), nil
 		end,
 		create_mark_edits = function(parts, block, place, mark, parsed_document)
 			if mark.discriminator == "footnote" then
@@ -632,7 +656,7 @@ function M.create_syntax(parse)
 			local mark_place = parsed_document.mark_places[mark]
 			if mark_place and keeps_text and mark_place.inner_start_byte == mark_place.inner_end_byte and mark.start_byte < mark.end_byte then
 				-- The text is from an attribute, or was made from the content.
-				return { { part_index = mark_place.part_index, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text(block.text:sub(mark.start_byte + 1, mark.end_byte)) } }, nil
+				return { { part_index = mark_place.part_index, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text_in_place(block.text:sub(mark.start_byte + 1, mark.end_byte), place) } }, nil
 			end
 			return source_mapped_document.create_unwrapping_edits(parts, block, place, mark, parsed_document, keeps_text)
 		end,
@@ -643,7 +667,7 @@ function M.create_syntax(parse)
 			-- Only the first line is indented, because line breaks and spaces in <pre> belong to the text.
 			return "\n" .. line_prefix .. text:gsub("\n$", ""), nil
 		end,
-		create_suggestion_edits = function(_, _, place, change, suggestion) return M.create_suggestion_edits(place, change, suggestion, serialize_text(change.replacement_text)) end,
+		create_suggestion_edits = function(_, _, place, change, suggestion) return M.create_suggestion_edits(place, change, suggestion, serialize_text_in_place(change.replacement_text, place)) end,
 		complete_edits = function(_, edits) return edits end,
 	}
 end
