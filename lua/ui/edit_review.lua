@@ -437,6 +437,6 @@ function EditReview:close()
 	self.preview_field = nil
 end
 
-M.Review, M.format_changed_line = EditReview, format_changed_line
+M.format_changed_line = format_changed_line
 
 return M

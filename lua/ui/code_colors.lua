@@ -14,7 +14,7 @@ local function create_colors_by_name(colors)
 	return highlight_colors
 end
 
-M.SYNTAX_COLORS_ON_LIGHT = create_colors_by_name({
+local SYNTAX_COLORS_ON_LIGHT = create_colors_by_name({
 	{ color = 0xffb3261e, token_names = "diff.minus" },
 	{ color = 0xff66707c, token_names = "comment punctuation.special" },
 	{ color = 0xff8a2fb0, token_names = "keyword repeat conditional preproc include import exception storageclass storage function.macro" },
@@ -25,7 +25,7 @@ M.SYNTAX_COLORS_ON_LIGHT = create_colors_by_name({
 	{ color = 0xff8b5a00, token_names = "constant symbol variable.builtin parameter.builtin" },
 	{ color = 0xff3f5a86, token_names = "property field variable.member variable.other.member string.special.key text.reference markup.link" },
 })
-M.SYNTAX_COLORS_ON_DARK = create_colors_by_name({
+local SYNTAX_COLORS_ON_DARK = create_colors_by_name({
 	{ color = 0xffff9a90, token_names = "diff.minus" },
 	{ color = 0xff98a2b0, token_names = "comment punctuation.special" },
 	{ color = 0xffd3a0f0, token_names = "keyword repeat conditional preproc include import exception storageclass storage function.macro" },
@@ -110,7 +110,7 @@ end
 function M.get_syntax_colors(text_color)
 	--: is(text_color, Number)
 	--: returns(Map(String, Number))
-	return is_light_color(text_color) and M.SYNTAX_COLORS_ON_DARK or M.SYNTAX_COLORS_ON_LIGHT
+	return is_light_color(text_color) and SYNTAX_COLORS_ON_DARK or SYNTAX_COLORS_ON_LIGHT
 end
 
 return M

@@ -925,6 +925,6 @@ function PlaneView:get_control(plane_content)
 	}
 end
 
-M.Plane, M.snap_area_to_grid = PlaneView, snap_area_to_grid
+M.snap_area_to_grid = snap_area_to_grid
 
 return M

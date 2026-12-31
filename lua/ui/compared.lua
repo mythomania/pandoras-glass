@@ -67,6 +67,4 @@ function FieldComparison:close()
 	self.edited_field:compare_with(nil, nil, nil)
 end
 
-M.FieldComparison = FieldComparison
-
 return M

@@ -209,6 +209,4 @@ function HelpPopup:get_ms_until_next_event()
 	return attached and attached:get_ms_until_next_event()
 end
 
-M.HelpPopup = HelpPopup
-
 return M

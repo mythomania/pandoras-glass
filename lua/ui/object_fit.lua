@@ -13,15 +13,6 @@ local floor, max, min = math.floor, math.max, math.min
 
 M.FIT_MODES = { "fit", "cover", "stretch", "center", "tile", "mirrored_tile", "nine_patch", "tiled_nine_patch" }
 --: is(M.FIT_MODES, List(String))
-local IS_FIT_MODE = {} --: is(IS_FIT_MODE, Set(String))
-for _, fit_mode in ipairs(M.FIT_MODES) do IS_FIT_MODE[fit_mode] = true end
-
-function M.is_fit_mode(id)
-	--: is(id, String)
-	--: returns(Boolean)
-	return IS_FIT_MODE[id] == true
-end
-
 function M.is_nine_patch(mode)
 	--: is(mode, String)
 	--: returns(Boolean)

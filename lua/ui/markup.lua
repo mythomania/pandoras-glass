@@ -241,7 +241,7 @@ end
 local cached_wave_shapes = {} --: is(cached_wave_shapes, List(CachedWaveShape))
 -- Returns the shape of a waveform as a CSS polygon() relative to the size of the slider. Silence and the part that isn't known yet are a
 -- thin line.
-function M.get_wave_shape(waveform)
+local function get_wave_shape(waveform)
 	--: is(waveform, toolbar.Waveform)
 	--: returns(String)
 	for _, outline in ipairs(cached_wave_shapes) do
@@ -480,7 +480,7 @@ local function create_nodes_from_page_element(writer, page_element)
 		attributes:add("type", "range"):add("tabindex", writer.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(page_element.value * 100)))
 		-- The CSS clips the track with --wave and colors it up to --at.
 		local wave = page_element.waveform
-		if wave and wave.samples then attributes:add("data-wave", "1"):add("style", "--at: " .. math.floor(page_element.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.get_wave_shape(wave)) end
+		if wave and wave.samples then attributes:add("data-wave", "1"):add("style", "--at: " .. math.floor(page_element.value * 1000 + 0.5) / 10 .. "%; --wave: " .. get_wave_shape(wave)) end
 		return { create_element("input", attributes:add("aria-label", page_element.accessible_name):add("aria-valuetext", page_element.value_text):add_if("disabled", page_element.is_disabled).list, {}, origin) }
 	elseif page_element.discriminator == "meter" then
 		-- The CSS fills it up to --at.

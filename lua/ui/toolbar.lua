@@ -479,6 +479,5 @@ function M.create_toolbar_element(toolbar, options)
 	return { discriminator = "group", key = toolbar.id, control = { role = "toolbar", name = toolbar.label }, layout_manager = arrange, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_toolbar_background, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", layout_manager = row, children = children } } }
 end
 
-M.TOOLBAR_HEIGHT_PX = TOOLBAR_HEIGHT_PX
 
 return M

@@ -74,7 +74,7 @@ local function format_popup_text(popup_text)
 	if not kind then return convert_markdown_to_text(popup_text.text) end
 	return kind .. ": " .. short_markdown.truncate(popup_text.text:gsub("^%s+", ""):gsub("%s+$", ""), MAX_EXPLANATION_BYTES)
 end
-M.convert_markdown_to_text, M.format_popup_text, M.MAX_EXPLANATION_BYTES = convert_markdown_to_text, format_popup_text, MAX_EXPLANATION_BYTES
+M.format_popup_text, M.MAX_EXPLANATION_BYTES = format_popup_text, MAX_EXPLANATION_BYTES
 
 local Help = {}
 Help.__index = Help

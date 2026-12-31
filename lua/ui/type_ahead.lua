@@ -47,6 +47,4 @@ function M.typed_text_from_key_event(key_event)
 	return text
 end
 
-M.TypeAhead = TypeAhead
-
 return M

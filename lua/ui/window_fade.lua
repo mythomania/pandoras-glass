@@ -100,6 +100,4 @@ function WindowFade:apply_to_display_list(display_list, changed_rects, width, he
 	return faded_list, redrawn_rects
 end
 
-M.WindowFade = WindowFade
-
 return M

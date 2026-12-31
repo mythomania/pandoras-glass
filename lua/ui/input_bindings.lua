@@ -81,7 +81,7 @@ end
 -- Returns the input for the character that a key types, without Shift, such as "ctrl++" for Ctrl+Shift+1 on a layout where that types a +.
 -- Use it if the result of input_from_key_event() isn't bound. Returns nil if that is the same, and for letters, because bindings for
 -- letters include Shift.
-function M.input_from_typed_character(key_event)
+local function input_from_typed_character(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(Optional(String))
 	local text = key_event.text
@@ -105,7 +105,7 @@ function M.list_inputs_from_key_event(key_event)
 	--: is(key_event, controls.Key)
 	--: returns(List(String))
 	local inputs, text = {}, key_event.text --: is(inputs, List(String))
-	local by_key, by_text = M.input_from_key_event(key_event), M.input_from_typed_character(key_event)
+	local by_key, by_text = M.input_from_key_event(key_event), input_from_typed_character(key_event)
 	if by_key then inputs[1] = by_key end
 	if by_text then inputs[#inputs + 1] = by_text end
 	if text and text:find("^[^%c ]") and not key_event.is_ctrl_pressed and not key_event.is_alt_pressed and not key_event.is_super_pressed then inputs[#inputs + 1] = "character" end
@@ -233,13 +233,6 @@ end
 function M.create_held_keys()
 	--: returns(HeldKeys)
 	return { commands_by_key = {}, deferred_presses = {}, replayed_key = nil }
-end
-
--- Returns whether a binding with is_active_while_pressed is holding a key.
-function M.is_key_held(held_keys, key_name)
-	--: is(held_keys, HeldKeys); is(key_name, String)
-	--: returns(Boolean)
-	return held_keys.commands_by_key[key_name] ~= nil
 end
 
 -- Must be called when a key was released. Calls the commands that hold it, and then runs the press that was waiting, unless one of the

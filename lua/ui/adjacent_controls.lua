@@ -119,7 +119,7 @@ end
 function M.new(options)
 	--: is(options, AdjacentControlsOptions)
 	--: returns(AdjacentControls)
-	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_shown_by_request = false, is_hidden = false, pressed_control = nil, are_controls_visible = false, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
+	local self = setmetatable({ options = options, popups_by_key = {}, is_pointer_over_content = false, hovered_control_key = nil, pointer_changed_at_ms = 0, is_hidden = false, pressed_control = nil, are_controls_visible = false, is_hidden_until_pointer_moves = false, had_open_popup = false, controls = {}, placed_controls = {}, row_boxes = {}, undrawn_rows = {}, frozen_row = nil, next_refresh_at_ms = 0, is_refresh_pending = false }, AdjacentControls)
 	-- row_boxes, undrawn_rows: the row_boxes and undrawn_rows of the last update().
 	--: is(self.row_boxes, Map(String, popups.Rect)); is(self.undrawn_rows, Set(String))
 	--: is(self.controls, List(AdjacentControl)); is(self.placed_controls, List(AdjacentControl)); is(self.frozen_row, Optional(FrozenRow)); is(self.next_refresh_at_ms, Number)
@@ -198,7 +198,7 @@ end
 local function should_be_visible(self)
 	--: is(self, AdjacentControls)
 	--: returns(Boolean)
-	return self.are_controls_visible and self.options.has_open_popup() or not self.is_hidden and (self.is_pointer_over_content or self.hovered_control_key ~= nil or self.is_shown_by_request or self.pressed_control ~= nil)
+	return self.are_controls_visible and self.options.has_open_popup() or not self.is_hidden and (self.is_pointer_over_content or self.hovered_control_key ~= nil or self.pressed_control ~= nil)
 end
 
 -- Must be called for each movement of the pointer.
@@ -214,7 +214,7 @@ end
 -- Hides the controls until the pointer enters the content again.
 function AdjacentControls:hide()
 	--: returns()
-	self.is_hidden, self.is_shown_by_request, self.are_controls_visible = true, false, false
+	self.is_hidden, self.are_controls_visible = true, false
 end
 
 function AdjacentControls:hide_until_pointer_moves()
@@ -222,12 +222,6 @@ function AdjacentControls:hide_until_pointer_moves()
 	if self.is_hidden then return end
 	self:hide()
 	self.is_hidden_until_pointer_moves = true
-end
-
--- Shows the controls for users who don't use the pointer.
-function AdjacentControls:show_without_pointer()
-	--: returns()
-	self.is_hidden, self.is_shown_by_request, self.are_controls_visible = false, true, true
 end
 
 function AdjacentControls:find_attached_popup(key)
