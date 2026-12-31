@@ -656,30 +656,30 @@ lua/documents/document_converter.lua Order: original target title look has_conte
 lua/documents/document_converter.lua Converted: content format is_checked
 lua/documents/document_converter.lua Converter: sources targets convert
 lua/documents/document.lua Format: name
-lua/documents/document.lua Look: discriminator from_byte to_byte text_style
-lua/documents/document.lua InlineCode: discriminator from_byte to_byte
-lua/documents/document.lua AddressedLink: discriminator from_byte to_byte address title
-lua/documents/document.lua Picture: discriminator from_byte to_byte address title
-lua/documents/document.lua Formula: discriminator from_byte to_byte notation source is_display
-lua/documents/document.lua AddressedNote: discriminator from_byte to_byte blocks
+lua/documents/document.lua Look: discriminator text_style
+lua/documents/document.lua InlineCode: discriminator
+lua/documents/document.lua LinkOf: discriminator address title
+lua/documents/document.lua Picture: discriminator address title
+lua/documents/document.lua Formula: discriminator notation source is_display
+lua/documents/document.lua NoteOf: discriminator blocks
 lua/documents/document.lua Cited: key prefix suffix
-lua/documents/document.lua Citation: discriminator from_byte to_byte
-lua/documents/document.lua Insertion: discriminator from_byte to_byte by at_unix_seconds
-lua/documents/document.lua Deletion: discriminator from_byte to_byte by at_unix_seconds
-lua/documents/document.lua Comment: discriminator from_byte to_byte author_name text
-lua/documents/document.lua Tag: discriminator from_byte to_byte name
-lua/documents/document.lua Embedded: discriminator from_byte to_byte address
-lua/documents/document.lua Substituted: discriminator from_byte to_byte
-lua/documents/document.lua UnknownMark: discriminator from_byte to_byte description
-lua/documents/document.lua AddressedParagraph: discriminator text marks
-lua/documents/document.lua AddressedHeading: discriminator text marks level name
-lua/documents/document.lua AddressedCode: discriminator text marks language
-lua/documents/document.lua AddressedItem: blocks is_checked
-lua/documents/document.lua AddressedListBlock: discriminator items is_numbered
-lua/documents/document.lua AddressedQuote: discriminator blocks
-lua/documents/document.lua AddressedGroup: discriminator blocks
-lua/documents/document.lua AddressedCell: blocks is_heading align columns rows
-lua/documents/document.lua AddressedTableBlock: discriminator rows
+lua/documents/document.lua Citation: discriminator
+lua/documents/document.lua Insertion: discriminator by at_unix_seconds
+lua/documents/document.lua Deletion: discriminator by at_unix_seconds
+lua/documents/document.lua Comment: discriminator author_name text
+lua/documents/document.lua Tag: discriminator name
+lua/documents/document.lua Embedded: discriminator address
+lua/documents/document.lua Substituted: discriminator
+lua/documents/document.lua UnknownMark: discriminator description
+lua/documents/document.lua ParagraphOf: discriminator text marks
+lua/documents/document.lua HeadingOf: discriminator text marks level name
+lua/documents/document.lua CodeOf: discriminator text marks language
+lua/documents/document.lua ItemOf: blocks is_checked
+lua/documents/document.lua ListBlockOf: discriminator items is_numbered
+lua/documents/document.lua QuoteOf: discriminator blocks
+lua/documents/document.lua GroupOf: discriminator blocks
+lua/documents/document.lua CellOf: blocks is_heading align columns rows
+lua/documents/document.lua TableBlockOf: discriminator rows
 lua/documents/document.lua Line: discriminator
 lua/documents/document.lua Unknown: discriminator description
 lua/documents/document.lua Passage: block from_byte to_byte

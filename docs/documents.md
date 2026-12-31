@@ -48,8 +48,25 @@ says what is there or nothing. The first that does wins, and since it's a list, 
 registry, and no function gets the parser: what it needs of it, such as reading what is inside, it's handed.
 The same with writing: `own` in these Parts says how marks are written that only this kind of Markdown has, such as links between notes (docs/notes.md).
 
-**What a text becomes is made of functions, too.** `documents.block_conversion` has a type with one function for each kind of block, and one for each kind of mark. What they give can be anything: `pages.from_document` makes the elements of a page, `documents.html` texts. Whoever puts them together hands them what they need, such as where a link leads or which number a note has, so none of them can be used without it, and the checker refuses converters that lack a kind.
+**What a text becomes is made of functions, too.** `documents.block_conversion` has a type with one function for each kind of block, and one for each kind of mark. What they give can be anything: `pages.from_document` makes the elements of a page, `documents.html` texts. Their `create_…` functions take what the converters need, such as where a link leads, and give a new table each time. Whoever wants other pictures replaces `convert_picture` in it and keeps the rest. The checker refuses converters that lack a kind.
+`from_document.page` and `html.serialize` only put these together. `from_document.convert_to_nodes` and `html.serialize_with` take all of it from whoever calls them: the converters, and what becomes of the notes.
 `documents.nested_marks` makes a tree of a text and its marks, `documents.numbered_notes` numbers notes for a list at the end, and `documents.resolved_links` replaces what links lead to. The type of the result says so: `AddressedBlock(PageAddress)` isn't a `Block`, whose links are still as somebody wrote them.
+
+**Kinds can be added without changing the library.** The types of blocks and marks take what is inside of them, so a `OneOf` can have others beside them. Its blocks can be inside of the library's, and the other way around:
+
+```lua
+--: function Chart(A) return { discriminator = "chart", bar_heights = List(Number), caption = List(ChartedBlock(A)) } end
+--: function ChartedMark(A) return OneOf(documents.Look, documents.LinkOf(A), documents.NoteOf(ChartedBlock(A))) end
+--: function ChartedBlock(A) return OneOf(documents.ParagraphOf(ChartedMark(A)), documents.ListBlockOf(ChartedBlock(A)), Chart(A)) end
+```
+
+A function for these handles its own kinds and leaves the others to the library:
+
+```lua
+if block.discriminator == "chart" then return create_chart(block, context) else return block_conversion.convert_block(block, converters, context) end
+```
+
+The library's functions only take the kinds that they know. So where a kind is forgotten, the checker names it. That is also true of finding notes in it (`documents.content_kinds`) and of replacing what links lead to (`documents.block_mapping`). Writers such as Markdown's refuse blocks with added kinds, until `block_mapping` has replaced those by some that they know.
 `ui.markup` and `ui.markdown_elements` don't use any of this yet.
 
 **Our Markdown** agrees with 596 of the 652 examples of CommonMark 0.31. What it reads in another way than the others: code with tabs right after the sign of a list

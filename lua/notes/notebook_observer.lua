@@ -115,15 +115,15 @@ local function document_visitor(visitor)
 	--: returns(document_observer.Visitor)
 	return { Document = visitor.Document, DocumentReader = visitor.DocumentReader, Writer = visitor.Writer }
 end
-local function kind_document_TextBlock(watcher)
-	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(document.TextBlock, document_observer.TextBlock))
-	return document_observer.kinds.TextBlock(document_watcher(watcher))
-end
 local function kind_document_Block(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(document.Block, document_observer.Block))
 	return document_observer.kinds.Block(document_watcher(watcher))
+end
+local function kind_document_TextBlock(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(document.TextBlock, document_observer.TextBlock))
+	return document_observer.kinds.TextBlock(document_watcher(watcher))
 end
 local function walk_document_Document(value, visitor)
 	--: is(value, document_observer.Document)

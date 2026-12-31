@@ -11,9 +11,9 @@
 -- Notes and citations are written as pandoc and ebooks write them: role="doc-noteref" and epub:type, data-cites. <del> is a deletion that somebody can reject, and <s> is a text that is struck.
 -- What scripts add isn't there. Spaces that HTML doesn't show aren't in the texts: a text with two spaces next to each other can't be written, and that is told.
 local block_conversion = require("documents.block_conversion")
+local content_kinds = require("documents.content_kinds")
 local documents = require("documents.document")
 local nesting = require("documents.nested_markup")
-local nested_marks = require("documents.nested_marks")
 local results = require("results")
 local source = require("documents.source_mapped_document")
 local tags = require("documents.source_mapped_xml")
@@ -417,11 +417,8 @@ local function titled(title)
 	return title and ' title="' .. tags.escaped(title) .. '"' or ""
 end
 
---: SerializationContext = { on_data_loss = DataLossCallback }
--- One function for each kind of mark: what stands around its text, or instead of it. nil: HTML has nothing for that. write_note: for a note, as only who writes all blocks knows its number and where its text goes.
---: MarkSerializationContext = { covered_text = String, on_data_loss = DataLossCallback, write_note = Function({ documents.Note }, { Optional(nesting.Written) }) }
---: extends(MarkSerializationContext, SerializationContext)
---: extends(MarkSerializationContext, nested_marks.CoveringMark)
+-- What a mark is written as depends on more than the mark. write_note: for a note, as only who writes all blocks knows its number and where its text goes.
+--: function MarkSerializationContext(B) return { covered_text = String, write_note = Function({ documents.NoteOf(B) }, { Optional(nesting.Written) }) } end
 
 local function write_tags(name, attributes)
 	--: is(name, String); is(attributes, Optional(String))
@@ -429,56 +426,60 @@ local function write_tags(name, attributes)
 	return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", instead = nil }
 end
 
-M.mark_serializers = {
-	convert_look = function(mark) return write_tags(TAGS[mark.text_style] or "span") end,
-	convert_inline_code = function() return write_tags("code") end,
-	convert_link = function(mark) return write_tags("a", ' href="' .. tags.escaped(mark.address) .. '"' .. titled(mark.title)) end,
-	convert_picture = function(mark, context) return { opening = '<img src="' .. tags.escaped(mark.address) .. '" alt="', closing = '"' .. titled(mark.title) .. "/>", instead = tags.escaped(context.covered_text) } end,
-	convert_formula = function(mark, context)
-		if mark.notation == "MathML" then return { opening = "", closing = "", instead = mark.source } end
-		if mark.notation == "Office" then
-			context.on_data_loss("a formula", "HTML has no such formulas", context.covered_text)
+-- One function for each kind of mark: what stands around its text, or instead of it. nil: HTML has nothing for that. They are new each time, so one of them can be replaced.
+function M.create_mark_serializers(on_data_loss)
+	--: is(on_data_loss, DataLossCallback)
+	--: returns(block_conversion.MarkConverters(results.Content(String), B, MarkSerializationContext(B), Optional(nesting.Written)))
+	return {
+		convert_look = function(mark) return write_tags(TAGS[mark.text_style] or "span") end,
+		convert_inline_code = function() return write_tags("code") end,
+		convert_link = function(mark) return write_tags("a", ' href="' .. tags.escaped(mark.address) .. '"' .. titled(mark.title)) end,
+		convert_picture = function(mark, context) return { opening = '<img src="' .. tags.escaped(mark.address) .. '" alt="', closing = '"' .. titled(mark.title) .. "/>", instead = tags.escaped(context.covered_text) } end,
+		convert_formula = function(mark, context)
+			if mark.notation == "MathML" then return { opening = "", closing = "", instead = mark.source } end
+			if mark.notation == "Office" then
+				on_data_loss("a formula", "HTML has no such formulas", context.covered_text)
+				return nil
+			end
+			return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", instead = tags.escaped((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
+		end,
+		convert_note = function(mark, context) return context.write_note(mark) end,
+		convert_citation = function(mark, context)
+			local keys = {}
+			--: is(keys, List(String))
+			for _, one in ipairs(mark.cited) do
+				keys[#keys + 1] = one.key
+				if one.prefix .. one.suffix ~= "" and not context.covered_text:find(one.suffix, 1, true) then on_data_loss("what is said with a citation", "HTML only has what is cited", one.key) end
+			end
+			return write_tags("span", ' class="citation" data-cites="' .. tags.escaped(table.concat(keys, " ")) .. '"')
+		end,
+		convert_insertion = function(mark) return write_tags("ins", person(mark)) end,
+		convert_deletion = function(mark) return write_tags("del", person(mark)) end,
+		convert_comment = function(mark, context)
+			on_data_loss("a comment", "HTML has no comments for readers", mark.text)
 			return nil
-		end
-		return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", instead = tags.escaped((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
-	end,
-	convert_note = function(mark, context) return context.write_note(mark) end,
-	convert_citation = function(mark, context)
-		local keys = {}
-		--: is(keys, List(String))
-		for _, one in ipairs(mark.cited) do
-			keys[#keys + 1] = one.key
-			if one.prefix .. one.suffix ~= "" and not context.covered_text:find(one.suffix, 1, true) then context.on_data_loss("what is said with a citation", "HTML only has what is cited", one.key) end
-		end
-		return write_tags("span", ' class="citation" data-cites="' .. tags.escaped(table.concat(keys, " ")) .. '"')
-	end,
-	convert_insertion = function(mark) return write_tags("ins", person(mark)) end,
-	convert_deletion = function(mark) return write_tags("del", person(mark)) end,
-	convert_comment = function(mark, context)
-		context.on_data_loss("a comment", "HTML has no comments for readers", mark.text)
-		return nil
-	end,
-	convert_tag = function(mark, context)
-		context.on_data_loss("that something is a tag", "HTML has none", mark.name)
-		return nil
-	end,
-	convert_embedded = function(mark, context)
-		context.on_data_loss("embedded content", "it can't be found without the original location", mark.address)
-		return nil
-	end,
-	convert_substituted = function() return nil end,
-	convert_unknown_mark = function(mark, context)
-		context.on_data_loss("something", "it wasn't understood when it was read", mark.description)
-		return nil
-	end,
-}
---: is(M.mark_serializers, block_conversion.MarkConverters(results.Content(String), MarkSerializationContext, Optional(nesting.Written)))
+		end,
+		convert_tag = function(mark, context)
+			on_data_loss("that something is a tag", "HTML has none", mark.name)
+			return nil
+		end,
+		convert_embedded = function(mark, context)
+			on_data_loss("embedded content", "it can't be found without the original location", mark.address)
+			return nil
+		end,
+		convert_substituted = function() return nil end,
+		convert_unknown_mark = function(mark, context)
+			on_data_loss("something", "it wasn't understood when it was read", mark.description)
+			return nil
+		end,
+	}
+end
 
 -- What stands around a text for a mark, but not for notes. nil: HTML has nothing for that.
 function M.serialize_mark(mark, under, lose)
 	--: is(mark, Mark); is(under, String); is(lose, DataLossCallback)
 	--: returns(Optional(nesting.Written))
-	return block_conversion.convert_mark(mark, M.mark_serializers, { covered_text = under, on_data_loss = lose, write_note = function() return nil end })
+	return block_conversion.convert_mark(mark, M.create_mark_serializers(lose), { covered_text = under, write_note = function() return nil end })
 end
 
 local function reference(name)
@@ -487,103 +488,136 @@ local function reference(name)
 	return '<a href="#' .. name .. '" role="doc-noteref"><sup>' .. (name:match("%d+$") or "*") .. "</sup></a>"
 end
 
--- One function for each kind of block. serialize_blocks: what is inside of a block, indented by this. serialize_text: its text with the marks.
---: BlockSerializationContext = { indentation = String, serialize_blocks = Function({ List(Block), String }, { String }), serialize_text = Function({ documents.TextBlock }, { String }), on_data_loss = DataLossCallback }
---: extends(BlockSerializationContext, SerializationContext)
+-- serialize_blocks: what is inside of a block, indented by this. serialize_text: a text with its marks; the function escapes a part without marks.
+--: function BlockSerializationContext(B, K) return { indentation = String, serialize_blocks = Function({ List(B), String }, { String }), serialize_text = Function({ String, List(K), Function({ String }, { String }) }, { String }) } end
 
 local function write_around_blocks(name, attributes, blocks, context)
-	--: is(name, String); is(attributes, String); is(blocks, List(Block)); is(context, BlockSerializationContext)
+	--: is(name, String); is(attributes, String); is(blocks, List(B)); is(context, BlockSerializationContext(B, K))
 	--: returns(String)
 	return context.indentation .. "<" .. name .. attributes .. ">\n" .. context.serialize_blocks(blocks, context.indentation .. "\t") .. context.indentation .. "</" .. name .. ">\n"
 end
 
-M.block_serializers = {
-	convert_paragraph = function(block, context) return context.indentation .. "<p>" .. context.serialize_text(block) .. "</p>\n" end,
-	convert_heading = function(block, context)
-		local text, level = context.serialize_text(block), math.min(block.level, 6)
-		if block.level > 6 then context.on_data_loss(("level %d of a heading"):format(block.level), "HTML has six", block.text) end
-		return context.indentation .. "<h" .. level .. (block.name and ' id="' .. tags.escaped(block.name) .. '"' or "") .. ">" .. text .. "</h" .. level .. ">\n"
-	end,
-	convert_code_block = function(block, context)
-		return context.indentation .. "<pre><code" .. (block.language and ' class="language-' .. tags.escaped(block.language) .. '"' or "") .. ">" .. context.serialize_text(block) .. (block.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n"
-	end,
-	convert_list = function(block, context)
-		local indentation, name = context.indentation, block.is_numbered and "ol" or "ul"
-		local parts = { indentation .. "<" .. name .. (block.is_numbered and block.first_number ~= 1 and ' start="' .. block.first_number .. '"' or "") .. ">\n" }
-		--: is(parts, List(String))
-		for _, item in ipairs(block.items) do
-			local checkbox = item.is_checked ~= nil and '<input type="checkbox" disabled=""' .. (item.is_checked and " checked=\"\"" or "") .. "/>" or ""
-			parts[#parts + 1] = indentation .. "<li>" .. checkbox .. "\n" .. context.serialize_blocks(item.blocks, indentation .. "\t") .. indentation .. "</li>\n"
-		end
-		return table.concat(parts) .. indentation .. "</" .. name .. ">\n"
-	end,
-	convert_quote = function(block, context) return write_around_blocks("blockquote", "", block.blocks, context) end,
-	convert_group = function(block, context)
-		local name = nil
-		--: is(name, Optional(String))
-		for tag, role in pairs(GROUPS) do if role == block.group_role and (not name or tag < name) then name = tag end end
-		if name == "caption" then name = "figcaption" end
-		return write_around_blocks(name or "div", "", block.blocks, context)
-	end,
-	convert_table = function(block, context)
-		local parts = { context.indentation .. "<table>\n" }
-		--: is(parts, List(String))
-		for _, row in ipairs(block.rows) do
-			parts[#parts + 1] = context.indentation .. "<tr>\n"
-			for _, cell in ipairs(row) do
-				parts[#parts + 1] = write_around_blocks(cell.is_heading and "th" or "td", (cell.columns > 1 and ' colspan="' .. cell.columns .. '"' or "") .. (cell.rows > 1 and ' rowspan="' .. cell.rows .. '"' or ""), cell.blocks, context)
+-- One function for each kind of block. They are new each time, so one of them can be replaced.
+function M.create_block_serializers(on_data_loss)
+	--: is(on_data_loss, DataLossCallback)
+	--: returns(block_conversion.BlockConverters(B, K, BlockSerializationContext(B, K), String))
+	return {
+		convert_paragraph = function(block, context) return context.indentation .. "<p>" .. context.serialize_text(block.text, block.marks, escape) .. "</p>\n" end,
+		convert_heading = function(block, context)
+			local text, level = context.serialize_text(block.text, block.marks, escape), math.min(block.level, 6)
+			if block.level > 6 then on_data_loss(("level %d of a heading"):format(block.level), "HTML has six", block.text) end
+			return context.indentation .. "<h" .. level .. (block.name and ' id="' .. tags.escaped(block.name) .. '"' or "") .. ">" .. text .. "</h" .. level .. ">\n"
+		end,
+		convert_code_block = function(block, context)
+			return context.indentation .. "<pre><code" .. (block.language and ' class="language-' .. tags.escaped(block.language) .. '"' or "") .. ">" .. context.serialize_text(block.text, block.marks, tags.escaped) .. (block.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n"
+		end,
+		convert_list = function(block, context)
+			local indentation, name = context.indentation, block.is_numbered and "ol" or "ul"
+			local parts = { indentation .. "<" .. name .. (block.is_numbered and block.first_number ~= 1 and ' start="' .. block.first_number .. '"' or "") .. ">\n" }
+			--: is(parts, List(String))
+			for _, item in ipairs(block.items) do
+				local checkbox = item.is_checked ~= nil and '<input type="checkbox" disabled=""' .. (item.is_checked and " checked=\"\"" or "") .. "/>" or ""
+				parts[#parts + 1] = indentation .. "<li>" .. checkbox .. "\n" .. context.serialize_blocks(item.blocks, indentation .. "\t") .. indentation .. "</li>\n"
 			end
-			parts[#parts + 1] = context.indentation .. "</tr>\n"
-		end
-		return table.concat(parts) .. context.indentation .. "</table>\n"
-	end,
-	convert_line = function(_, context) return context.indentation .. "<hr/>\n" end,
-	convert_unknown_block = function(block, context)
-		context.on_data_loss("something", "it wasn't understood when it was read", block.description)
-		return ""
-	end,
-}
---: is(M.block_serializers, block_conversion.BlockConverters(results.Content(String), BlockSerializationContext, String))
+			return table.concat(parts) .. indentation .. "</" .. name .. ">\n"
+		end,
+		convert_quote = function(block, context) return write_around_blocks("blockquote", "", block.blocks, context) end,
+		convert_group = function(block, context)
+			local name = nil
+			--: is(name, Optional(String))
+			for tag, role in pairs(GROUPS) do if role == block.group_role and (not name or tag < name) then name = tag end end
+			if name == "caption" then name = "figcaption" end
+			return write_around_blocks(name or "div", "", block.blocks, context)
+		end,
+		convert_table = function(block, context)
+			local parts = { context.indentation .. "<table>\n" }
+			--: is(parts, List(String))
+			for _, row in ipairs(block.rows) do
+				parts[#parts + 1] = context.indentation .. "<tr>\n"
+				for _, cell in ipairs(row) do
+					parts[#parts + 1] = write_around_blocks(cell.is_heading and "th" or "td", (cell.columns > 1 and ' colspan="' .. cell.columns .. '"' or "") .. (cell.rows > 1 and ' rowspan="' .. cell.rows .. '"' or ""), cell.blocks, context)
+				end
+				parts[#parts + 1] = context.indentation .. "</tr>\n"
+			end
+			return table.concat(parts) .. context.indentation .. "</table>\n"
+		end,
+		convert_line = function(_, context) return context.indentation .. "<hr/>\n" end,
+		convert_unknown_block = function(block, context)
+			on_data_loss("something", "it wasn't understood when it was read", block.description)
+			return ""
+		end,
+	}
+end
 
---: UnwrittenNote = { note_id = String, unwritten_note = documents.Note }
+-- What a note becomes in a text, and where its own text is.
+--: function NoteSerializers(B) return { write_note_reference = Function({ Number }, { nesting.Written }), write_note_text = Function({ Number, documents.NoteOf(B), String, Function({ List(B), String }, { String }) }, { String }) } end
+
+function M.create_note_serializers()
+	--: returns(NoteSerializers(B))
+	return {
+		write_note_reference = function(number) return { opening = reference("note-" .. number), closing = "", instead = nil } end,
+		write_note_text = function(number, note, indentation, serialize_blocks)
+			return indentation .. '<aside id="note-' .. number .. '" role="doc-footnote">\n' .. serialize_blocks(note.blocks, indentation .. "\t") .. indentation .. "</aside>\n"
+		end,
+	}
+end
+
+-- All that depends on which kinds there are.
+--: function Serialization(B, K) return { get_serialized_span = Function({ K }, { documents.Span }), serialize_block = Function({ B, BlockSerializationContext(B, K) }, { String }), serialize_text_mark = Function({ K, MarkSerializationContext(B) }, { Optional(nesting.Written) }), note_serializers = NoteSerializers(B) } end
+
+--: function UnwrittenNote(B) return { note_number = Number, unwritten_note = documents.NoteOf(B) } end
+
+-- As ebooks have them, the notes of a text come right after the block that it is in.
+function M.serialize_with(blocks, serialization, first_note)
+	--: is(blocks, List(B)); is(serialization, Serialization(B, K)); is(first_note, Number)
+	--: returns(String)
+	local note_count, unwritten_notes = first_note - 1, {}
+	--: is(unwritten_notes, List(UnwrittenNote(B)))
+	local function write_note(note)
+		--: is(note, documents.NoteOf(B))
+		--: returns(Optional(nesting.Written))
+		note_count = note_count + 1
+		local unwritten = { note_number = note_count, unwritten_note = note }
+		--: is(unwritten, UnwrittenNote(B))
+		unwritten_notes[#unwritten_notes + 1] = unwritten
+		return serialization.note_serializers.write_note_reference(note_count)
+	end
+	local function serialize_text(text, marks, escape_text)
+		--: is(text, String); is(marks, List(K)); is(escape_text, Function({ String }, { String }))
+		--: returns(String)
+		return nesting.nest_any_marks(text, marks, serialization.get_serialized_span, escape_text, function(mark, under)
+			return serialization.serialize_text_mark(mark, { covered_text = under, write_note = write_note })
+		end)
+	end
+	local function serialize_blocks(inner_blocks, indentation)
+		--: is(inner_blocks, List(B)); is(indentation, String)
+		--: returns(String)
+		-- Those of a text that the block around these has itself come after that block.
+		local outer_notes, parts = unwritten_notes, {}
+		--: is(parts, List(String))
+		local context = { indentation = indentation, serialize_blocks = serialize_blocks, serialize_text = serialize_text }
+		--: is(context, BlockSerializationContext(B, K))
+		for _, block in ipairs(inner_blocks) do
+			unwritten_notes = {}
+			parts[#parts + 1] = serialization.serialize_block(block, context)
+			for _, one in ipairs(unwritten_notes) do parts[#parts + 1] = serialization.note_serializers.write_note_text(one.note_number, one.unwritten_note, indentation, serialize_blocks) end
+		end
+		unwritten_notes = outer_notes
+		return table.concat(parts)
+	end
+	return serialize_blocks(blocks, "")
+end
 
 function M.serialize(blocks, lose, first_note)
 	--: is(blocks, List(Block)); is(lose, DataLossCallback); is(first_note, Number)
 	--: returns(String)
-	local note_count, unwritten_notes = first_note - 1, {}
-	--: is(unwritten_notes, List(UnwrittenNote))
-	local function write_note(note)
-		--: is(note, documents.Note)
-		--: returns(Optional(nesting.Written))
-		note_count = note_count + 1
-		local name = "note-" .. note_count
-		local unwritten = { note_id = name, unwritten_note = note }
-		--: is(unwritten, UnwrittenNote)
-		unwritten_notes[#unwritten_notes + 1] = unwritten
-		return { opening = reference(name), closing = "", instead = nil }
-	end
-	local function serialize_text(block)
-		--: is(block, documents.TextBlock)
-		--: returns(String)
-		return nesting.nested(block.text, block.marks, block.discriminator == "code" and tags.escaped or escape, function(mark, under)
-			return block_conversion.convert_mark(mark, M.mark_serializers, { covered_text = under, on_data_loss = lose, write_note = write_note })
-		end)
-	end
-	local function serialize_blocks(inner_blocks, indentation)
-		--: is(inner_blocks, List(Block)); is(indentation, String)
-		--: returns(String)
-		local parts = {}
-		--: is(parts, List(String))
-		for _, block in ipairs(inner_blocks) do
-			parts[#parts + 1] = block_conversion.convert_block(block, M.block_serializers, { indentation = indentation, serialize_blocks = serialize_blocks, serialize_text = serialize_text, on_data_loss = lose })
-			-- As ebooks have them, the notes of a text come right after it.
-			local notes = unwritten_notes
-			unwritten_notes = {}
-			for _, note in ipairs(notes) do parts[#parts + 1] = indentation .. '<aside id="' .. note.note_id .. '" role="doc-footnote">\n' .. serialize_blocks(note.unwritten_note.blocks, indentation .. "\t") .. indentation .. "</aside>\n" end
-		end
-		return table.concat(parts)
-	end
-	return serialize_blocks(blocks, "")
+	local block_serializers, mark_serializers = M.create_block_serializers(lose), M.create_mark_serializers(lose)
+	return M.serialize_with(blocks, {
+		get_serialized_span = content_kinds.get_built_in_mark_span,
+		serialize_block = function(block, context) return block_conversion.convert_block(block, block_serializers, context) end,
+		serialize_text_mark = function(mark, context) return block_conversion.convert_mark(mark, mark_serializers, context) end,
+		note_serializers = M.create_note_serializers(),
+	}, first_note)
 end
 
 -- The first number that no note has yet.

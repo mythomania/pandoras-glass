@@ -6,12 +6,13 @@ local documents = require("documents.document")
 
 local M = {}
 
--- A: what links lead to.
---: function BlockConverters(A, C, R) return { convert_paragraph = Function({ documents.AddressedParagraph(A), C }, { R }), convert_heading = Function({ documents.AddressedHeading(A), C }, { R }), convert_code_block = Function({ documents.AddressedCode(A), C }, { R }), convert_list = Function({ documents.AddressedListBlock(A), C }, { R }), convert_quote = Function({ documents.AddressedQuote(A), C }, { R }), convert_group = Function({ documents.AddressedGroup(A), C }, { R }), convert_table = Function({ documents.AddressedTableBlock(A), C }, { R }), convert_line = Function({ documents.Line, C }, { R }), convert_unknown_block = Function({ documents.Unknown, C }, { R }) } end
---: function MarkConverters(A, C, R) return { convert_look = Function({ documents.Look, C }, { R }), convert_inline_code = Function({ documents.InlineCode, C }, { R }), convert_link = Function({ documents.AddressedLink(A), C }, { R }), convert_picture = Function({ documents.Picture, C }, { R }), convert_formula = Function({ documents.Formula, C }, { R }), convert_note = Function({ documents.AddressedNote(A), C }, { R }), convert_citation = Function({ documents.Citation, C }, { R }), convert_insertion = Function({ documents.Insertion, C }, { R }), convert_deletion = Function({ documents.Deletion, C }, { R }), convert_comment = Function({ documents.Comment, C }, { R }), convert_tag = Function({ documents.Tag, C }, { R }), convert_embedded = Function({ documents.Embedded, C }, { R }), convert_substituted = Function({ documents.Substituted, C }, { R }), convert_unknown_mark = Function({ documents.UnknownMark, C }, { R }) } end
+-- A: what a link leads to, B: the blocks inside of a block, K: the marks of a text. All three can be of whoever calls this, so a function can be handed blocks with kinds of their own:
+--   if block.discriminator == "chart" then return convert_chart(block, context) else return block_conversion.convert_block(block, converters, context) end
+--: function BlockConverters(B, K, C, R) return { convert_paragraph = Function({ documents.ParagraphOf(K), C }, { R }), convert_heading = Function({ documents.HeadingOf(K), C }, { R }), convert_code_block = Function({ documents.CodeOf(K), C }, { R }), convert_list = Function({ documents.ListBlockOf(B), C }, { R }), convert_quote = Function({ documents.QuoteOf(B), C }, { R }), convert_group = Function({ documents.GroupOf(B), C }, { R }), convert_table = Function({ documents.TableBlockOf(B), C }, { R }), convert_line = Function({ documents.Line, C }, { R }), convert_unknown_block = Function({ documents.Unknown, C }, { R }) } end
+--: function MarkConverters(A, B, C, R) return { convert_look = Function({ documents.Look, C }, { R }), convert_inline_code = Function({ documents.InlineCode, C }, { R }), convert_link = Function({ documents.LinkOf(A), C }, { R }), convert_picture = Function({ documents.Picture, C }, { R }), convert_formula = Function({ documents.Formula, C }, { R }), convert_note = Function({ documents.NoteOf(B), C }, { R }), convert_citation = Function({ documents.Citation, C }, { R }), convert_insertion = Function({ documents.Insertion, C }, { R }), convert_deletion = Function({ documents.Deletion, C }, { R }), convert_comment = Function({ documents.Comment, C }, { R }), convert_tag = Function({ documents.Tag, C }, { R }), convert_embedded = Function({ documents.Embedded, C }, { R }), convert_substituted = Function({ documents.Substituted, C }, { R }), convert_unknown_mark = Function({ documents.UnknownMark, C }, { R }) } end
 
 function M.convert_block(block, converters, context)
-	--: is(block, documents.AddressedBlock(A)); is(converters, BlockConverters(A, C, R)); is(context, C)
+	--: is(block, documents.BuiltInBlock(B, K)); is(converters, BlockConverters(B, K, C, R)); is(context, C)
 	--: returns(R)
 	if block.discriminator == "paragraph" then return converters.convert_paragraph(block, context)
 	elseif block.discriminator == "heading" then return converters.convert_heading(block, context)
@@ -25,7 +26,7 @@ function M.convert_block(block, converters, context)
 end
 
 function M.convert_mark(mark, converters, context)
-	--: is(mark, documents.AddressedMark(A)); is(converters, MarkConverters(A, C, R)); is(context, C)
+	--: is(mark, documents.BuiltInMark(A, B)); is(converters, MarkConverters(A, B, C, R)); is(context, C)
 	--: returns(R)
 	if mark.discriminator == "look" then return converters.convert_look(mark, context)
 	elseif mark.discriminator == "code" then return converters.convert_inline_code(mark, context)

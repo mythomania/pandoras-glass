@@ -1,57 +1,34 @@
 -- Replaces what links lead to, everywhere in a text and in its notes: say, the path of a file by the address of the page that is made of it.
 --
 -- The type of the result says what links lead to now. So a function that takes AddressedBlock(PageAddress) can't be handed a text whose links are still as somebody wrote them: the checker refuses it.
+-- This is for blocks without any other kinds. Who has some puts the same together with theirs, of documents.block_mapping.
+local block_mapping = require("documents.block_mapping")
 local documents = require("documents.document")
 
 local M = {}
 
-local function resolve_marks(marks, get_address, resolve_blocks)
-	--: is(marks, List(documents.AddressedMark(A))); is(get_address, Function({ documents.AddressedLink(A) }, { B })); is(resolve_blocks, Function({ List(documents.AddressedBlock(A)) }, { List(documents.AddressedBlock(B)) }))
-	--: returns(List(documents.AddressedMark(B)))
-	local resolved_marks = {}
-	--: is(resolved_marks, List(documents.AddressedMark(B)))
-	for _, mark in ipairs(marks) do
-		if mark.discriminator == "link" then resolved_marks[#resolved_marks + 1] = { discriminator = "link", from_byte = mark.from_byte, to_byte = mark.to_byte, address = get_address(mark), title = mark.title }
-		elseif mark.discriminator == "note" then resolved_marks[#resolved_marks + 1] = { discriminator = "note", from_byte = mark.from_byte, to_byte = mark.to_byte, blocks = resolve_blocks(mark.blocks) }
-		else resolved_marks[#resolved_marks + 1] = mark end
+local function resolve_block(block, get_address)
+	--: is(block, documents.AddressedBlock(A)); is(get_address, Function({ documents.LinkOf(A) }, { A2 }))
+	--: returns(documents.AddressedBlock(A2))
+	local function resolve_inner_block(inner_block)
+		--: is(inner_block, documents.AddressedBlock(A))
+		--: returns(documents.AddressedBlock(A2))
+		return resolve_block(inner_block, get_address)
 	end
-	return resolved_marks
+	local function resolve_mark(mark)
+		--: is(mark, documents.AddressedMark(A))
+		--: returns(documents.AddressedMark(A2))
+		return block_mapping.map_mark(mark, get_address, resolve_inner_block)
+	end
+	return block_mapping.map_block(block, resolve_inner_block, resolve_mark)
 end
 
--- The blocks that come out are new ones: what belongs to a block of the source, such as a change of it, can't be asked about them.
 function M.resolve_links(blocks, get_address)
-	--: is(blocks, List(documents.AddressedBlock(A))); is(get_address, Function({ documents.AddressedLink(A) }, { B }))
-	--: returns(List(documents.AddressedBlock(B)))
-	local function resolve_blocks(inner_blocks)
-		--: is(inner_blocks, List(documents.AddressedBlock(A)))
-		--: returns(List(documents.AddressedBlock(B)))
-		return M.resolve_links(inner_blocks, get_address)
-	end
+	--: is(blocks, List(documents.AddressedBlock(A))); is(get_address, Function({ documents.LinkOf(A) }, { A2 }))
+	--: returns(List(documents.AddressedBlock(A2)))
 	local resolved_blocks = {}
-	--: is(resolved_blocks, List(documents.AddressedBlock(B)))
-	for _, block in ipairs(blocks) do
-		if block.discriminator == "paragraph" then resolved_blocks[#resolved_blocks + 1] = { discriminator = "paragraph", text = block.text, marks = resolve_marks(block.marks, get_address, resolve_blocks) }
-		elseif block.discriminator == "heading" then resolved_blocks[#resolved_blocks + 1] = { discriminator = "heading", text = block.text, marks = resolve_marks(block.marks, get_address, resolve_blocks), level = block.level, name = block.name }
-		elseif block.discriminator == "code" then resolved_blocks[#resolved_blocks + 1] = { discriminator = "code", text = block.text, marks = resolve_marks(block.marks, get_address, resolve_blocks), language = block.language }
-		elseif block.discriminator == "list" then
-			local items = {}
-			--: is(items, List(documents.AddressedItem(B)))
-			for item_index, item in ipairs(block.items) do items[item_index] = { blocks = resolve_blocks(item.blocks), is_checked = item.is_checked } end
-			resolved_blocks[#resolved_blocks + 1] = { discriminator = "list", items = items, is_numbered = block.is_numbered, first_number = block.first_number }
-		elseif block.discriminator == "quote" then resolved_blocks[#resolved_blocks + 1] = { discriminator = "quote", blocks = resolve_blocks(block.blocks) }
-		elseif block.discriminator == "group" then resolved_blocks[#resolved_blocks + 1] = { discriminator = "group", group_role = block.group_role, blocks = resolve_blocks(block.blocks) }
-		elseif block.discriminator == "table" then
-			local rows = {}
-			--: is(rows, List(List(documents.AddressedCell(B))))
-			for row_index, row in ipairs(block.rows) do
-				local cells = {}
-				--: is(cells, List(documents.AddressedCell(B)))
-				for cell_index, cell in ipairs(row) do cells[cell_index] = { blocks = resolve_blocks(cell.blocks), is_heading = cell.is_heading, align = cell.align, columns = cell.columns, rows = cell.rows } end
-				rows[row_index] = cells
-			end
-			resolved_blocks[#resolved_blocks + 1] = { discriminator = "table", rows = rows }
-		else resolved_blocks[#resolved_blocks + 1] = block end
-	end
+	--: is(resolved_blocks, List(documents.AddressedBlock(A2)))
+	for _, block in ipairs(blocks) do resolved_blocks[#resolved_blocks + 1] = resolve_block(block, get_address) end
 	return resolved_blocks
 end
 

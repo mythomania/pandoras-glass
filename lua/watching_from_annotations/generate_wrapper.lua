@@ -79,9 +79,14 @@ local function written_out(parse, source, value, names, other_source, others)
 	end
 	assert(text, (module and module .. "." or "") .. wanted .. " isn't there")
 	text = text:gsub("%f[%w_.]" .. parameter .. "%f[^%w_]", function() return its end)
-	for full, name in pairs(names) do
-		local there = module and full:match("^" .. module .. "%.(.*)$") or not module and full:match("^%w+%(.*$")
-		if there then text = text:gsub("%f[%w_.]" .. there:gsub("%p", "%%%0"), name) end
+	-- The name of what is inside of a type comes first, as names have that by its name: ParagraphOf(AddressedMark(Text)), ParagraphOf(Mark), Paragraph.
+	local before = nil
+	while before ~= text do
+		before = text
+		for full, name in pairs(names) do
+			local there = module and full:match("^" .. module .. "%.(.*)$") or not module and full:match("^%w+%(.*$")
+			if there then text = text:gsub("%f[%w_.]" .. there:gsub("%p", "%%%0"), name) end
+		end
 	end
 	-- Names of results that the other module has as its own.
 	for short, full in other_source:gmatch("%-%-: local (%w+) = (results%.%w+)") do text = text:gsub("%f[%w_.]" .. short .. "%f[^%w_]", full) end

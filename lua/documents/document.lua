@@ -50,17 +50,20 @@ local results = require("results")
 
 local M = {}
 
--- Addressed…(A): A is what a link leads to. So a function that needs links that are resolved can say so, and is refused those of a reader (documents.resolved_links).
+-- Whoever needs more kinds of blocks or marks makes a OneOf of their own, with theirs beside these: the types that end in "Of" take what is inside of them. B: blocks, K: marks, A: what a link leads to.
+--   --: function Chart(A) return { discriminator = "chart", caption = List(ChartedBlock(A)) } end
+--   --: function ChartedBlock(A) return OneOf(documents.ParagraphOf(documents.AddressedMark(A)), documents.QuoteOf(ChartedBlock(A)), Chart(A)) end
+-- Functions for these kinds take a BuiltInBlock(B, K), so the checker refuses them a kind that they don't know (documents.content_kinds).
 -- name: for people and to tell them apart. file_extension: without the dot
 --: Format = { name = String, file_extension = String }
 --: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted", "spoken")
 --: Notation = OneOf("TeX", "MathML", "Office")
 --: Look = { discriminator = "look", from_byte = Number, to_byte = Number, text_style = LookOf }
 --: InlineCode = { discriminator = "code", from_byte = Number, to_byte = Number }
---: function AddressedLink(A) return { discriminator = "link", from_byte = Number, to_byte = Number, address = A, title = Optional(results.Content(String)) } end
+--: function LinkOf(A) return { discriminator = "link", from_byte = Number, to_byte = Number, address = A, title = Optional(results.Content(String)) } end
 --: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
 --: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = results.Content(String), is_display = Boolean }
---: function AddressedNote(A) return { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(AddressedBlock(A)) } end
+--: function NoteOf(B) return { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(B) } end
 --: Cited = { key = results.Content(String), prefix = results.Content(String), suffix = results.Content(String) }
 --: Citation = { discriminator = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
 --: Insertion = { discriminator = "insertion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
@@ -70,28 +73,31 @@ local M = {}
 --: Embedded = { discriminator = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
 --: Substituted = { discriminator = "substituted", from_byte = Number, to_byte = Number, placeholder = results.Content(String) }
 --: UnknownMark = { discriminator = "unknown", from_byte = Number, to_byte = Number, description = results.Content(String) }
---: function AddressedMark(A) return OneOf(Look, InlineCode, AddressedLink(A), Picture, Formula, AddressedNote(A), Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark) end
---: function AddressedParagraph(A) return { discriminator = "paragraph", text = results.Content(String), marks = List(AddressedMark(A)) } end
---: function AddressedHeading(A) return { discriminator = "heading", text = results.Content(String), marks = List(AddressedMark(A)), level = Number, name = Optional(String) } end
---: function AddressedCode(A) return { discriminator = "code", text = results.Content(String), marks = List(AddressedMark(A)), language = Optional(String) } end
---: function AddressedTextBlock(A) return OneOf(AddressedParagraph(A), AddressedHeading(A), AddressedCode(A)) end
---: function AddressedItem(A) return { blocks = List(AddressedBlock(A)), is_checked = Optional(Boolean) } end
---: function AddressedListBlock(A) return { discriminator = "list", items = List(AddressedItem(A)), is_numbered = Boolean, first_number = Number } end
---: function AddressedQuote(A) return { discriminator = "quote", blocks = List(AddressedBlock(A)) } end
---: function AddressedGroup(A) return { discriminator = "group", group_role = results.Content(String), blocks = List(AddressedBlock(A)) } end
+--: function BuiltInMark(A, B) return OneOf(Look, InlineCode, LinkOf(A), Picture, Formula, NoteOf(B), Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark) end
+--: function ParagraphOf(K) return { discriminator = "paragraph", text = results.Content(String), marks = List(K) } end
+--: function HeadingOf(K) return { discriminator = "heading", text = results.Content(String), marks = List(K), level = Number, name = Optional(String) } end
+--: function CodeOf(K) return { discriminator = "code", text = results.Content(String), marks = List(K), language = Optional(String) } end
+--: function ItemOf(B) return { blocks = List(B), is_checked = Optional(Boolean) } end
+--: function ListBlockOf(B) return { discriminator = "list", items = List(ItemOf(B)), is_numbered = Boolean, first_number = Number } end
+--: function QuoteOf(B) return { discriminator = "quote", blocks = List(B) } end
+--: function GroupOf(B) return { discriminator = "group", group_role = results.Content(String), blocks = List(B) } end
 -- align: "left", "center" or "right"; nil: not said.
---: function AddressedCell(A) return { blocks = List(AddressedBlock(A)), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number } end
---: function AddressedTableBlock(A) return { discriminator = "table", rows = List(List(AddressedCell(A))) } end
+--: function CellOf(B) return { blocks = List(B), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number } end
+--: function TableBlockOf(B) return { discriminator = "table", rows = List(List(CellOf(B))) } end
 --: Line = { discriminator = "line" }
 --: Unknown = { discriminator = "unknown", description = results.Content(String) }
---: function AddressedBlock(A) return OneOf(AddressedParagraph(A), AddressedHeading(A), AddressedCode(A), AddressedListBlock(A), AddressedQuote(A), AddressedGroup(A), AddressedTableBlock(A), Line, Unknown) end
+--: function BuiltInBlock(B, K) return OneOf(ParagraphOf(K), HeadingOf(K), CodeOf(K), ListBlockOf(B), QuoteOf(B), GroupOf(B), TableBlockOf(B), Line, Unknown) end
+-- Without any other kinds. A: such as the addresses that documents.resolved_links gives.
+--: function AddressedMark(A) return OneOf(Look, InlineCode, LinkOf(A), Picture, Formula, NoteOf(AddressedBlock(A)), Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark) end
+--: function AddressedBlock(A) return OneOf(ParagraphOf(AddressedMark(A)), HeadingOf(AddressedMark(A)), CodeOf(AddressedMark(A)), ListBlockOf(AddressedBlock(A)), QuoteOf(AddressedBlock(A)), GroupOf(AddressedBlock(A)), TableBlockOf(AddressedBlock(A)), Line, Unknown) end
 -- As a reader gives them, with addresses as the source has them.
---: Link = AddressedLink(results.Content(String)); Note = AddressedNote(results.Content(String)); Mark = AddressedMark(results.Content(String))
---: Paragraph = AddressedParagraph(results.Content(String)); Heading = AddressedHeading(results.Content(String)); Code = AddressedCode(results.Content(String)); TextBlock = AddressedTextBlock(results.Content(String))
---: Item = AddressedItem(results.Content(String)); ListBlock = AddressedListBlock(results.Content(String)); Quote = AddressedQuote(results.Content(String)); Group = AddressedGroup(results.Content(String))
---: Cell = AddressedCell(results.Content(String)); TableBlock = AddressedTableBlock(results.Content(String)); Block = AddressedBlock(results.Content(String))
+--: Mark = AddressedMark(results.Content(String)); Block = AddressedBlock(results.Content(String))
+--: Link = LinkOf(results.Content(String)); Note = NoteOf(Block)
+--: Paragraph = ParagraphOf(Mark); Heading = HeadingOf(Mark); Code = CodeOf(Mark); TextBlock = OneOf(Paragraph, Heading, Code)
+--: Item = ItemOf(Block); ListBlock = ListBlockOf(Block); Quote = QuoteOf(Block); Group = GroupOf(Block); Cell = CellOf(Block); TableBlock = TableBlockOf(Block)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Span = { from_byte = Number, to_byte = Number }
+--: extends(Look, Span); extends(InlineCode, Span); extends(LinkOf(A), Span); extends(Picture, Span); extends(Formula, Span); extends(NoteOf(B), Span); extends(Citation, Span); extends(Insertion, Span); extends(Deletion, Span); extends(Comment, Span); extends(Tag, Span); extends(Embedded, Span); extends(Substituted, Span); extends(UnknownMark, Span)
 --: Lead = { link = Link, block = TextBlock }
 --: NewText = { discriminator = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = results.Content(String) }
 --: Marking = { discriminator = "marking", block = TextBlock, mark = Mark }
