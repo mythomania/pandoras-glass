@@ -488,7 +488,8 @@ function M.apply_coverage_since_backdrop(surface, backdrop, coverage, opacity, x
 	end
 end
 
--- One color channel of the result, from 0 to 255. The shares say how much of the source alone, of the backdrop alone and of both is visible.
+-- One color channel of the result, from 0 to 255. The shares say how much of the source alone, of the backdrop alone and of both is
+-- visible.
 local function compose_channel(source_only_share, source, backdrop_only_share, backdrop, shared_share, blended)
 	return floor((source_only_share * source + backdrop_only_share * backdrop + shared_share * max(0, min(1, blended))) * 255 + 0.5)
 end

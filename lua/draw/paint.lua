@@ -516,8 +516,8 @@ local function convert_video_frame_paint(paint, from_device, region, convert)
 	local frame_pixels_per_column, frame_pixels_per_row = sqrt(from_device.a * from_device.a + from_device.c * from_device.c) * width / paint.width, sqrt(from_device.b * from_device.b + from_device.d * from_device.d) * height / paint.height
 	local converted_width, converted_height, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
 	converted_width, converted_height = video_frame_planes.calculate_converted_size(paint.planes, min(frame_pixels_per_column, frame_pixels_per_row) / 2 ^ scaling.source_oversampling_log2)
-	-- Converts directly to the drawn size if the conversion averages pixels in the same way as the scaling. While the size is changing, that
-	-- would need a new image for every frame.
+	-- Converts directly to the drawn size if the conversion averages pixels in the same way as the scaling. While the size is changing,
+	-- that would need a new image for every frame.
 	if scaling == resampling.linear and not region.is_content_resizing_or_rotating and from_device.a > 0 and from_device.d > 0 and from_device.b == 0 and from_device.c == 0 and min(frame_pixels_per_column, frame_pixels_per_row) >= 1 and max(frame_pixels_per_column, frame_pixels_per_row) <= video_frame_planes.MAX_AVERAGED_PIXELS then
 		local x, y, drawn_width, drawn_height = (paint.x - from_device.e) / from_device.a, (paint.y - from_device.f) / from_device.d, paint.width / from_device.a, paint.height / from_device.d
 		local is_whole = true

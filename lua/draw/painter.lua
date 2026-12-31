@@ -1,5 +1,5 @@
--- The interface that draw.display_list draws with. draw.cpu_painter implements it for surfaces in memory, and draw.gpu_painter for the graphics
--- card. Both get the same calls in device pixels, so that positions are only calculated in draw.display_list and draw.shape.
+-- The interface that draw.display_list draws with. draw.cpu_painter implements it for surfaces in memory, and draw.gpu_painter for the
+-- graphics card. Both get the same calls in device pixels, so that positions are only calculated in draw.display_list and draw.shape.
 local blends = require("draw.blend")
 local distortions = require("draw.distortion")
 local filters = require("draw.filter")

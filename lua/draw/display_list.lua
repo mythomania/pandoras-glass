@@ -821,7 +821,8 @@ function DisplayList:find_overwritten_rows(x0, y0, x1, y1, scale)
 	return find_overwritten_rows_in_content(close_content(self), 0, 0, scale, x0, y0, x1, y1)
 end
 
--- Draws within the painter's clip. origin_x, origin_y: where the list's origin is, in logical pixels. scale: device pixels per logical pixel.
+-- Draws within the painter's clip. origin_x, origin_y: where the list's origin is, in logical pixels. scale: device pixels per logical
+-- pixel.
 function DisplayList:draw_with_painter(painter, origin_x, origin_y, scale, glyphs)
 	--: is(painter, Painter); is(origin_x, Number); is(origin_y, Number); is(scale, Number); is(glyphs, GlyphImages)
 	--: returns()

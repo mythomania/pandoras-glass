@@ -222,8 +222,8 @@ function ScaledImageRenderer:create_plan(paint, from_device, region)
 		--: returns()
 		local device_x0, device_y0, device_x1, device_y1 = affines.transform_bounds(source_to_device, x0, y0, x1, y1)
 		device_x0, device_y0, device_x1, device_y1 = floor(device_x0) - 1, floor(device_y0) - 1, ceil(device_x1) + 1, ceil(device_y1) + 1
-		-- Extends the outer parts beyond the edges of the original, for pixels that are only partly covered. The part of the original itself is
-		-- never reduced to the surface, because cached cells are also used for other surfaces and positions.
+		-- Extends the outer parts beyond the edges of the original, for pixels that are only partly covered. The part of the original
+		-- itself is never reduced to the surface, because cached cells are also used for other surfaces and positions.
 		local touches_left, touches_top, touches_right, touches_bottom = x0 <= 0, y0 <= 0, x1 >= width, y1 >= height
 		if touches_left then x0 = -huge end
 		if touches_top then y0 = -huge end

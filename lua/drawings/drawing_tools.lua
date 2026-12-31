@@ -401,10 +401,10 @@ function M.new(options)
 	draw_tool = { on_pointer_down = function(event)
 		is_selecting_with_key = selection.is_keyed()
 		return (is_selecting_with_key and selection.hand or plain_draw_tool).on_pointer_down(event)
-	end, move = function(event) return (is_selecting_with_key and selection.hand or plain_draw_tool).move(event) end, on_pointer_up = function(at)
+	end, move = function(event) return (is_selecting_with_key and selection.hand or plain_draw_tool).move(event) end, on_pointer_up = function(event)
 		local pressed_tool = is_selecting_with_key and selection.hand or plain_draw_tool
 		is_selecting_with_key = false
-		return pressed_tool.on_pointer_up(at)
+		return pressed_tool.on_pointer_up(event)
 	end, cancel = function()
 		local pressed_tool = is_selecting_with_key and selection.hand or plain_draw_tool
 		is_selecting_with_key = false

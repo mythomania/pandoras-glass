@@ -94,7 +94,8 @@ local function accumulate_arc(accumulation_row, row_width, row_y, center_x, cent
 	end
 end
 
--- Accumulates the part of the left or right side that is in a row of pixels: the arcs of the two corners and the straight part between them.
+-- Accumulates the part of the left or right side that is in a row of pixels: the arcs of the two corners and the straight part between
+-- them.
 local function accumulate_side(accumulation_row, row_width, row_y, x, top, bottom, top_radius_x, top_radius_y, bottom_radius_x, bottom_radius_y, is_downward)
 	--: is(accumulation_row, Floats); is(row_width, Number); is(row_y, Number); is(x, Number); is(top, Number); is(bottom, Number)
 	--: is(top_radius_x, Number); is(top_radius_y, Number); is(bottom_radius_x, Number); is(bottom_radius_y, Number)

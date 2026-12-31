@@ -1350,7 +1350,8 @@ function RenderTarget:draw_movable_group(movable, content_identity, to_device, p
 		else
 			local margin_x, margin_y = RECORDED_MARGIN_FRACTION * (visible_x1 - visible_x0), RECORDED_MARGIN_FRACTION * (visible_y1 - visible_y0)
 			record_x0, record_y0, record_x1, record_y1 = max(record_x0 - margin_x, x0), max(record_y0 - margin_y, y0), min(record_x1 + margin_x, x1), min(record_y1 + margin_y, y1)
-			-- Not rotated, so that cached glyphs can be used, and near the origin. If the scale stays the same, so does the subpixel position.
+			-- Not rotated, so that cached glyphs can be used, and near the origin. If the scale stays the same, so does the subpixel
+			-- position.
 			local pixel_alignment = previous_scene and is_reusable and previous_scene.placement.pixel_alignment
 			local subpixel_x, subpixel_y = 0, 0
 			if pixel_alignment then scale, subpixel_x, subpixel_y = pixel_alignment.scale, pixel_alignment.origin_x * pixel_alignment.scale % 1, pixel_alignment.origin_y * pixel_alignment.scale % 1 end
