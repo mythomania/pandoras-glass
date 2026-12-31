@@ -2,12 +2,15 @@
 -- files of the repository, each followed by a zero byte. All paths are from its root, which is the current directory.
 -- Prints the errors.
 -- check.lua [--time] --all: checks those that repository.lua lists for it instead, only the names in files without types, and names those files.
+-- check.lua --shorten <list> --all: prints instead what is left of that list of exceptions without what no longer belongs there. Fails if any file has an error, as then not all is known.
+-- Also holds the files to the conventions of repository.lua about functions. Only with --all does it say what no longer belongs into their lists.
 -- check.lua --workers <count> ...: as either, with so many more processes that check files at the same time and keep
 --   the results, see workers.lua. What is printed is the same.
 -- check.lua --worker <pipe> <number>: one of those, which worker.lua starts. It reads the number of Lua files, a line for each,
 --   and then a line for each file to check. When one is done, it writes its number and the path.
 local outside = ...
 local checker = require("annotated_lua.checker")
+local conventions = require("annotated_lua.conventions")
 local start_workers = require("annotated_lua.workers")
 local in_order = require("annotated_lua.in_order")
 local repository = require("pdog.conventions")
@@ -17,6 +20,11 @@ local typed = require("annotated_lua.typed")
 local paths = outside.arguments
 local show_time = paths[1] == "--time"
 if show_time then
+	table.remove(paths, 1)
+end
+local shortened = paths[1] == "--shorten" and paths[2]
+if shortened then
+	table.remove(paths, 1)
 	table.remove(paths, 1)
 end
 local worker_count = paths[1] == "--workers" and tonumber(paths[2])
@@ -140,6 +148,20 @@ for _, one in ipairs(check.errors()) do
 	if not unchecked[one.file] then
 		errors[#errors + 1] = one
 	end
+end
+-- What an entry of a list is about is only known if that file was checked and has no error.
+local is_all_known = is_all and #errors == 0
+if shortened and not is_all_known then
+	outside.print_error(errors[1] and show_all(errors, read) or "--shorten needs --all")
+	return false
+end
+local broken, lists = conventions.check(repository.conventions, { ["function"] = check.undeclared_functions() }, read)
+if shortened then
+	outside.print((assert(lists[shortened], "no convention about functions has this list"):gsub("\n$", "")))
+	return true
+end
+for _, one in ipairs(broken) do
+	if is_all_known or not lists[one.file] then errors[#errors + 1] = one end
 end
 if #errors > 0 then
 	outside.print_error(show_all(errors, read))

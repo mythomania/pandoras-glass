@@ -14,6 +14,7 @@ local outside = ...
 local declared = require("annotated_lua.declared")
 local derived_names = require("annotated_lua.derived_names")
 local named_symbols = require("annotated_lua.named_symbols")
+local new_checker = require("annotated_lua.checker")
 local new_names_checker = require("annotated_lua.names")
 local new_renaming = require("annotated_lua.renaming")
 local naming_rules = require("pdog.naming_rules")
@@ -228,7 +229,34 @@ if shows_settled then
 	end
 end
 
--- The lists in data/conventions identify fields and types by file and type name.
+-- renamed[path .. "\0" .. name]: the new name of a function in the list of those without declared types. Renaming changes neither which functions these are nor their order, so
+-- they are looked for in the sources before and after it.
+local function renamed_functions()
+	local before_by_path, after_by_path, renamed = {}, {}, {}
+	for _, change in ipairs(changed) do before_by_path[change.path], after_by_path[change.path] = change.before, change.after end
+	local function undeclared_in(source_by_path)
+		local check = new_checker(repository, outside.names, files, function(path)
+			local source = source_by_path[path] or outside.read(path)
+			return source, outside.sha256(source)
+		end)
+		for path in pairs(source_by_path) do check(path) end
+		local by_path = {}
+		for _, declaration in ipairs(check.undeclared_functions()) do
+			by_path[declaration.file] = by_path[declaration.file] or {}
+			table.insert(by_path[declaration.file], declaration.name)
+		end
+		return by_path
+	end
+	local old_names, renamed_names = undeclared_in(before_by_path), undeclared_in(after_by_path)
+	for path in pairs(before_by_path) do
+		local old, new = old_names[path] or {}, renamed_names[path] or {}
+		if #old ~= #new then report(path .. ": other functions lack declared types after the renaming, so the list of them wasn't updated for this file")
+		else for index, name in ipairs(old) do renamed[path .. "\0" .. name] = new[index] end end
+	end
+	return renamed
+end
+
+-- The lists in data/conventions identify fields and types by file and type name, and functions by file and name.
 local function rename_exceptions()
 	local renamed_members, renamed_types = {}, {}
 	local all, checked = declared.start(), {}
@@ -249,6 +277,7 @@ local function rename_exceptions()
 		if new_name then renamed_members[declaration.file .. "\0" .. declaration.type .. "\0" .. declaration.name] = new_name end
 	end
 	local edits = {}
+	local names_of_functions = renamed_functions()
 	for _, convention in ipairs(repository.conventions) do
 		local before = outside.read(convention.except)
 		local after = before:gsub("[^\n]+", function(line)
@@ -257,7 +286,7 @@ local function rename_exceptions()
 			local path, type_name = place:match("^(%S+) (%S+)$")
 			local list = {}
 			for name in names:gmatch("%S+") do
-				local new_name = type_name and renamed_members[path .. "\0" .. type_name .. "\0" .. name] or not type_name and renamed_types[place .. "\0" .. name]
+				local new_name = convention.each == "function" and names_of_functions[place .. "\0" .. name] or type_name and renamed_members[path .. "\0" .. type_name .. "\0" .. name] or convention.each == "type" and renamed_types[place .. "\0" .. name]
 				list[#list + 1] = new_name or name
 			end
 			local new_type = type_name and renamed_types[path .. "\0" .. type_name]

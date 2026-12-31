@@ -1,13 +1,13 @@
 -- Holds a codebase to conventions, which are data that it is handed: it has none itself. This repository's are in repository.lua.
 --
 -- check(conventions, declared, read) -> errors, lists
---   convention = { id, each, refuse, instead, except? }
---     each: what it is about: a key of what declared.lua gives, "type" or "member"
+--   convention = { id, each, refuse, instead?, except? }
+--     each: what it is about: a key of `declared`. "type" and "member" are held to by check_names.lua, "function" by check.lua
 --     refuse(one) -> whether it refuses this declaration (declared.lua says what is known of it); or another declaration, which is the other place of the mistake
---     instead: what to write, in words
+--     instead: what to write, in words. Without it, the declaration has the whole message
 --     except: the file with the declarations that it lets pass although it refuses them. One that it wouldn't refuse is an error there, so that list only gets shorter
---       unless somebody adds to it. A line is `file: name name` for types, and `file Type: name name` for members; "#" begins a comment. In a name, %20 is the byte 0x20
---   declared: of declared.lua. read(path) -> the text of a file
+--       unless somebody adds to it. A line is `file: name name` for types and functions, and `file Type: name name` for members; "#" begins a comment. In a name, %20 is the byte 0x20
+--   declared: { [each] = declaration[] }: of declared.lua, or of undeclared_functions.lua. Conventions about anything else are left out. read(path) -> the text of a file
 --   errors: of the form in source_file.lua. Two declarations that refuse each other are one error
 --   lists: { [except] = the text of that file without what no longer belongs there }
 local M = {}
@@ -17,7 +17,7 @@ local function place_of(one)
 end
 M.place_of = place_of
 function M.escape(name)
-	return (name:gsub("[^%w_]", function(byte) return ("%%%02X"):format(byte:byte()) end))
+	return (name:gsub("[^%w_.]", function(byte) return ("%%%02X"):format(byte:byte()) end))
 end
 
 -- entries[place][name] = { from, to }, bytes of the text; the lines, each { text } or { place, names }; and what can't be read.
@@ -54,13 +54,13 @@ end
 
 function M.check(conventions, declared, read)
 	local errors, lists = {}, {}
-	for _, convention in ipairs(conventions) do
+	for _, convention in ipairs(conventions) do if declared[convention.each] then
 		local path = convention.except
 		local entries, lines = {}, {}
 		if path then entries, lines = read_list(path, read(path), errors) end
 		-- used[place][name]: whether a declaration needs the entry. told[one]: the other place of its error
 		local used, told = {}, {}
-		for _, one in ipairs(assert(declared[convention.each], convention.each)) do
+		for _, one in ipairs(declared[convention.each]) do
 			local other = convention.refuse(one)
 			if other then
 				local place = place_of(one)
@@ -69,7 +69,7 @@ function M.check(conventions, declared, read)
 					used[place][one.name] = true
 				elseif not (other ~= true and told[other] == one) then
 					told[one] = other
-					errors[#errors + 1] = { file = one.file, from = one.from, to = one.to, message = "'" .. one.name .. "' breaks our convention '" .. convention.id .. "': " .. convention.instead,
+					errors[#errors + 1] = { file = one.file, from = one.from, to = one.to, message = convention.instead and "'" .. one.name .. "' breaks our convention '" .. convention.id .. "': " .. convention.instead or one.message,
 						places = other ~= true and { { file = other.file, from = other.from, to = other.to, text = one.count > 2 and ("also here, and in %d more places"):format(one.count - 2) or "also here" } } or nil }
 				end
 			end
@@ -83,13 +83,13 @@ function M.check(conventions, declared, read)
 				else
 					local entry = entries[line.place][name]
 					errors[#errors + 1] = { file = path, from = entry.from, to = entry.to, message = "'" .. name .. "' no longer breaks '" .. convention.id .. "' in " .. line.place
-						.. ": remove it from this list (check_names.lua --shorten does)" }
+						.. ": remove it from this list (" .. (convention.each == "function" and "check.lua" or "check_names.lua") .. " --shorten does)" }
 				end
 			end
 			if line.text or names[1] then kept[#kept + 1] = line.text or line.place .. ": " .. table.concat(names, " ") end
 		end
 		if path then lists[path] = table.concat(kept, "\n") .. "\n" end
-	end
+	end end
 	return errors, lists
 end
 

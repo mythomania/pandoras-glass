@@ -74,6 +74,8 @@ return function(state, types, annotations, library)
 		local letters, letters_of, type_params = { names = {} }, {}, {}
 		-- signatures[Function]: what the annotation at the top of its body says of it, or false, see signature_of. in_signature: the calls of `returns` in those
 		local signatures, in_signature = {}, {}
+		-- unstated[Function]: the Ids of its parameters that no `is` at the top of its body is of, and has_rest: whether one is of `...`
+		local unstated = {}
 		-- What the annotation that is being read is about, for readonly.lua
 		local purpose = "declaration"
 		-- is_parameter[declaration]: whether a local is one: "given" if something else says already what it gets, as its function's signature does
@@ -986,6 +988,21 @@ return function(state, types, annotations, library)
 
 		-- The Functions that are written as an argument
 		local is_argument = {}
+		-- The same, and those that are one of the values that an argument can have, as in `is_on and function() end or nil`
+		local in_argument = {}
+		local function note_argument(node)
+			if node.type == "Function" then
+				in_argument[node] = true
+			elseif node.type == "Paren" then
+				note_argument(node.expr)
+			elseif node.type == "Binary" then
+				note_argument(node.left)
+				note_argument(node.right)
+			elseif node.type == "Ternary" then
+				note_argument(node.yes)
+				note_argument(node.no)
+			end
+		end
 		-- Nodes that can hold a literal, whose type depends on what is expected of it.
 		local HAS_CONTEXT = { Table = true, Function = true, Paren = true, Binary = true, Ternary = true }
 
@@ -995,6 +1012,7 @@ return function(state, types, annotations, library)
 		local function arguments(func, nodes, name, self, self_node)
 			for _, node in ipairs(nodes) do
 				is_argument[node] = node.type == "Function" or nil
+				note_argument(node)
 			end
 			local known = func and types.expected(func)
 			if not known or known.kind ~= "function" or known.forms then
@@ -1631,6 +1649,17 @@ return function(state, types, annotations, library)
 			func.params = signature and signature.is_whole and signature.type.params or func.params
 			-- A compiler has to know how many values there are, also those that nobody can use.
 			keep("functions", node, #func.results == 0 and { kind = "function", params = func.params, results = inferred } or func)
+			-- What is written as an argument is typed by its context.
+			if node ~= chunk_function and not goal and not in_argument[node] then
+				local parameters, has_results = {}, signature ~= nil
+				for _, param in ipairs(unstated[node]) do
+					if not stated[param] then parameters[#parameters + 1] = param.name end
+				end
+				if node.vararg and not unstated[node].has_rest then parameters[#parameters + 1] = "..." end
+				if #parameters > 0 or not has_results then
+					func.undeclared = { node = node, parameters = parameters, has_results = has_results, returns_nothing = #inferred == 0 and not inferred.rest }
+				end
+			end
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
 			letters = outer_letters
 			calls.count, calls.last = count, last_call
@@ -2324,6 +2353,7 @@ return function(state, types, annotations, library)
 			local first, says, calls = func.body[1], {}, {}
 			-- Several parameters can have the name `_`: each `is(_, ...)` is of the next one. unsaid: those that none was of yet
 			local unsaid = { unpack(func.params) }
+			unstated[func] = unsaid
 			if func == chunk_function or not first or first.type ~= "Annotation" then
 				return nil
 			end
@@ -2341,6 +2371,7 @@ return function(state, types, annotations, library)
 						end
 					end
 					says[of or NONE] = says[of or NONE] or args[2]
+					unsaid.has_rest = unsaid.has_rest or of == "..."
 					in_signature[node] = of
 				end
 			end
@@ -2495,7 +2526,7 @@ return function(state, types, annotations, library)
 				if not object then
 					type = env[declaration]
 				elseif entry and object.open then
-					entry.is_unread = nil
+					entry.is_unread, entry.declared_as = nil, wanted
 					type = entry.own or entry.value or entry.get
 				end
 				-- It holds for all that is ever assigned, and not only for what is there now.
