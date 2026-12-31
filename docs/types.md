@@ -6,7 +6,7 @@
     git ls-files -z '*.lua' | bin/pdog start=annotated_lua.run check.lua lua/text/editor.lua  # one file and everything it requires
 
 `lua/annotated_lua/run.lua` runs any program of that folder so, with the words after it as its arguments. The second command needs the list of Lua files on standard input to resolve `require`. `lua/annotated_lua/all.lua` type-checks the files listed as `typed_places` in
-`lua/pdog/conventions.lua`, and checks only syntax and names in the others. `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
+`lua/pdog/conventions.lua`, and checks only syntax and names in the others ("Files without types"). `untyped` in the same file lists the exceptions, mostly FFI code and process entry points, with reasons.
 
 **Guarantee:** an accepted program never indexes, calls or does arithmetic on a value of the wrong type, and `nil` never appears where the type
 excludes it. It can still fail in other ways: `error`, a malformed pattern, a list with a gap, a wrong key given to `next`, stack overflow, an endless loop.
@@ -416,6 +416,21 @@ Both read the list of files from the standard input, as `check.lua` does: `git l
 How it works: each place has a label, and "if all of these can be changed, that one has to be" is kept as a clause between labels (`readonly.lua`). What a changeable table needs in addition, that its items are of
 exactly one type, is compared under the condition that it gets changeable.
 
+## Files without types
+
+In a file without types, such as the entry point of a process or a test, one thing is checked: the names that it uses of types that files with types declare. So after a renaming, no old name is left there.
+
+- **An error** is a field or method that is read, called or set and that none of the types has that can be there; and a field that a table has too many. A table that is written where the type is asked for may have
+  no other fields. One that is made elsewhere may, as it can serve several types, unless it lacks a field that has to be there: then the other one can be the old name of that.
+- **Everything else** is not an error, as before: a wrong type, a value that can be `nil`, a parameter without a type. What such a file hands in isn't covered by the guarantee.
+- **What is known** is what the checker infers. Of a parameter it knows nothing, so a file that gets its objects as parameters needs `is` for them, as `lua/pdog_tests/looks/cases.lua` has. What `is` says there is only used for the names.
+- **Not noticed:** an old name in a table that another file made, a value that is loaded by a computed name, the name of an entry of a `Map`, and an old name that another type has that can be there.
+- `dofile(root .. "/lua/linux.lua")` gives what that file returns, as `require` does, if the path is written out from "/lua/" on.
+
+`unchecked_names` in `lua/pdog/conventions.lua` lists the files where not even names are checked, each with the reason: the checker's own, those that call made-up C libraries, and tests with such names that nobody has gone through yet.
+
+What a sandboxed process is handed is a `ModulePlatform` (`lua/sandboxed_process/child.lua`). Its module is loaded by a computed name, so nothing notices one that doesn't say `is(platform, child.ModulePlatform(...))`.
+
 ## Lua's library
 
 What Lua and `lua/sandbox.lua` provide is declared in `lua/annotated_lua/lua_library.lua`, as our own functions are, with empty bodies. Only the checker reads that file, nobody runs it.
@@ -715,7 +730,7 @@ a file once those that it requires are done, and some written steps name the fil
 in a folder, `cache.lua` over a folder and real processes. Neither sees `cache.lua` writing a wrong entry that it also reads back wrongly the same way,
 nor two real processes writing at the same instant.
 
-`lua/annotated_lua/tests/planted_test.lua` guards the way to the repository's own files: one file of each folder begins with a mistake in what `check.lua --all` reads, and each
+`lua/annotated_lua/tests/planted_test.lua` guards the way to the repository's own files: one file of each folder begins with a mistake in what `check.lua --all` reads, and one of each folder with files without types with a wrong name, and each
 has to be found (3 s, only when the checker or the folders are others). `lua/annotated_lua/all.lua` also counts the files itself and compares that with how many were checked for names and for types, and `check.lua`
 fails if a file that it was to check has no result.
 

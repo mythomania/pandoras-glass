@@ -178,6 +178,25 @@ return {
 	-- Folders in those whose files have no types yet. Of two folders that a file is in, the longer one decides.
 	not_yet_typed = { "lua/annotated_lua/", "lua/pdog_tests/",
 		"lua/bind/from_headers/", "lua/gpu/from_khronos/", "lua/dbus/from_descriptions/", "lua/commands/from_manuals/", "lua/net/from_specifications/", "lua/watching_from_annotations/", "lua/web/codecs_from_annotations/", "lua/windows/packaged/", "lua/unicode/from_ucd/", "lua/built_from_source/" },
+	-- Of files without types, only the names are checked that they use of declared types (docs/types.md, "Files without types"). Not even those in these folders, each with the reason.
+	unchecked_names = {
+		["lua/annotated_lua/"] = "is part of the checker",
+		["lua/pdog_tests/bind/"] = "calls C libraries that are made up there, whose functions no type has",
+		["lua/pdog_tests/locked/calls.lua"] = "calls the C library directly, whose type isn't known where it is opened",
+		["lua/pdog_tests/box_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/by_hand/engines_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/by_hand/writing_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/converting_many_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/fallback_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/feeds_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/games_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/media_playing_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/schedules_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/store_lists_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/support.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/tasks_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+		["lua/pdog_tests/watching_test.lua"] = "uses names that no type has, and nobody has gone through them yet",
+	},
 	untyped = {
 		["lua/pdog/conventions.lua"] = "has no types yet",
 		["lua/library_process/inline_functions.lua"] = "has no types yet",

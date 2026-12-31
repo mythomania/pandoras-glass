@@ -34,6 +34,7 @@ local messages = require("annotated_lua.messages")
 local new_annotations = require("annotated_lua.annotations")
 local new_walker = require("annotated_lua.walk")
 local library_facts = require("annotated_lua.library")
+local typed = require("annotated_lua.typed")
 local read_declared = require("annotated_lua.declared_library")
 local in_order = require("annotated_lua.in_order")
 local readonly = require("annotated_lua.readonly")
@@ -170,6 +171,9 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	-- One mistake gives one error: one for each place, and one for each place that a nil comes from, which names the others
 	-- in the same file.
 	function state.report(problem)
+		if state.names then
+			return
+		end
 		local place = problem.file .. " " .. problem.from
 		by_origin[problem.file] = by_origin[problem.file] or setmetatable({}, { __mode = "k" })
 		local origin, by_origin = problem.origin, by_origin[problem.file]
@@ -191,9 +195,47 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 	end
 	local describe_error = new_errors.errors(read, types)
 	state.failed = 0
-	function state.fail(...)
+	-- What a file without types may do is up to it, but not which names it uses: a field that a declared type of a file with types doesn't have is an error there, and nothing else.
+	-- has_names_only(path): whether that is how this file is checked. Those that aren't checked at all are walked like the others, and check.lua leaves out what is found.
+	local checks_names, has_types = {}, {}
+	local function has_names_only(path)
+		if checks_names[path] == nil then
+			local is_typed, reason, _, unchecked_because = true, nil, nil, nil
+			if repository.typed_places then is_typed, reason, _, unchecked_because = typed(repository, path) end
+			checks_names[path], has_types[path] = not is_typed and reason ~= nil and not unchecked_because, is_typed
+		end
+		return checks_names[path]
+	end
+	-- state.names: of such a file while it is walked, otherwise nil. A value can be one of several types, and the file needn't test which. So a missing field only counts if no type has it
+	-- that gets to that place. add_known(site, key): one has it. add_missing(site, key, problem): one hasn't
+	local function new_name_check()
+		local known, missing = {}, {}
+		local function keys_at(site)
+			known[site.node] = known[site.node] or {}
+			return known[site.node]
+		end
+		return { add_known = function(site, key)
+			if site and site.node then keys_at(site)[key] = true end
+		end, add_missing = function(site, key, problem)
+			missing[#missing + 1] = { keys = keys_at(site), key = key, problem = problem }
+		end, finish = function(report)
+			for _, one in ipairs(missing) do
+				if not one.keys[one.key] then report(one.problem) end
+			end
+		end }
+	end
+	local function is_named_elsewhere(table)
+		local file = table.kind == "table" and (table.file or table.found_in)
+		return file and file ~= state.path and (table.declared or table.closed) and not has_names_only(file) and has_types[file] or false
+	end
+	function state.fail(kind, lhs, rhs, from, to, key)
 		state.failed = state.failed + 1
-		state.report(describe_error(state.site, state.inside, state.is_inner, ...))
+		if not state.names then
+			return state.report(describe_error(state.site, state.inside, state.is_inner, kind, lhs, rhs, from, to, key))
+		end
+		if kind == "no field" and is_named_elsewhere(lhs) or kind == "extra" and is_named_elsewhere(rhs) then
+			state.names.add_missing(to, key, describe_error(state.site, state.inside, state.is_inner, kind, lhs, rhs, from, to, key))
+		end
 	end
 	state.fail_later = state.fail
 
@@ -369,7 +411,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 			source, hash = read(path)
 		end
 		if kept and not was_asked then
-			key, requires, uses = kept.requires(path, hash)
+			key, requires, uses = kept.requires(path, has_names_only(path) and "names " .. hash or hash)
 		end
 		-- What isn't kept yet can be by the time it is asked again: another process may have walked the file.
 		if only_kept and requires then
@@ -489,7 +531,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 			result.is_checked = true
 			return
 		end
-		local level, site, before, open_counts = state.level, state.site, state.known_files, state.open_counts
+		local level, site, before, open_counts, outer_names = state.level, state.site, state.known_files, state.open_counts, state.names
 		local outer, compared, passed, lent, extended = state.path, state.compared, state.passed, state.lent, state.extended
 		lend(false)
 		state.open_counts, state.path = {}, path
@@ -497,6 +539,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		state.known_files = { [path] = true }
 		result.known_files = state.known_files
 		state.level = 0
+		state.names = has_names_only(path) and new_name_check() or nil
 		checking[#checking + 1] = path
 		local found = scan(chunk, names.declarations)
 		found.fields_read = find_uses(chunk, names)
@@ -520,6 +563,11 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 			one.file = path
 			state.report(one)
 		end
+		if state.names then
+			local finish = state.names.finish
+			state.names = nil
+			finish(state.report)
+		end
 		result.is_checked = true
 		if #state.extended == 0 then
 			-- Nobody has to know that a file is there if it only says something of its own types.
@@ -533,6 +581,7 @@ return function(repository, inside, files, read, has_facts, cache, staying)
 		checking[#checking] = nil
 		lend(false)
 		state.level, state.site, state.known_files, state.open_counts, state.path = level, site, before, open_counts, outer
+		state.names = outer_names
 		state.compared, state.passed, state.lent, state.extended = compared, passed, lent, extended
 		lend(true)
 		checked[#checked + 1] = path
