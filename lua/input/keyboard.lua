@@ -37,7 +37,7 @@ local SHIFT, LOCK, CONTROL, MOD1, MOD4 = 1, 2, 4, 8, 64
 
 -- Names of keys that type no character, by keysym; keypad keysyms name
 -- their main-keyboard equivalents.
-local NAMES = {
+local KEY_NAMES_BY_KEYSYM = {
 	[0xff09] = "tab", [0xfe20] = "tab", [0xff89] = "tab",
 	[0xff0d] = "enter", [0xff8d] = "enter",
 	[0x20] = "space", [0xff80] = "space",
@@ -51,108 +51,108 @@ local NAMES = {
 	-- XF86AudioPlay, XF86AudioPause, XF86AudioPrev and XF86AudioNext. A window gets them only while it has the keyboard and the desktop has no use of its own for them.
 	[0x1008ff14] = "media_play", [0x1008ff31] = "media_play", [0x1008ff16] = "media_previous", [0x1008ff17] = "media_next",
 }
-for i = 1, 24 do NAMES[0xffbd + i] = "f" .. i end -- F1..F24
-for i = 1, 4 do NAMES[0xff90 + i] = "f" .. i end -- KP_F1..KP_F4
+for i = 1, 24 do KEY_NAMES_BY_KEYSYM[0xffbd + i] = "f" .. i end -- F1..F24
+for i = 1, 4 do KEY_NAMES_BY_KEYSYM[0xff90 + i] = "f" .. i end -- KP_F1..KP_F4
 
-local function control(cp)
-	return cp < 0x20 or (cp >= 0x7f and cp <= 0x9f)
+local function is_control_character(code_point)
+	return code_point < 0x20 or (code_point >= 0x7f and code_point <= 0x9f)
 end
 
 -- The text of keysyms, or nil when one has none or it holds a control
 -- character.
-local function text_of(syms)
+local function text_from_keysyms(pressed_keysyms)
 	local parts = {}
-	for i, s in ipairs(syms) do
-		local cp = keysyms.code_point_from_keysym(s)
-		if not cp or cp == 0 or control(cp) then return nil end
-		parts[i] = utf8.encode_code_point(cp)
+	for position, keysym in ipairs(pressed_keysyms) do
+		local code_point = keysyms.code_point_from_keysym(keysym)
+		if not code_point or code_point == 0 or is_control_character(code_point) then return nil end
+		parts[position] = utf8.encode_code_point(code_point)
 	end
 	return table.concat(parts)
 end
 
 -- s, or nil when it holds a control character.
-local function without_controls(s)
-	--: is(s, String)
+local function get_text_without_controls(text)
+	--: is(text, String)
 	--: returns(Optional(String))
-	if s:find("[%z\1-\31\127]") or s:find("\194[\128-\159]") then return nil end
-	return s
+	if text:find("[%z\1-\31\127]") or text:find("\194[\128-\159]") then return nil end
+	return text
 end
 
 -- The printable ASCII character of a keysym, lowercased, or nil.
-local function ascii(sym)
-	local cp = sym and keysyms.code_point_from_keysym(sym)
-	if cp and cp > 0x20 and cp < 0x7f then return string.char(cp):lower() end
+local function find_ascii_character(keysym)
+	local code_point = keysym and keysyms.code_point_from_keysym(keysym)
+	if code_point and code_point > 0x20 and code_point < 0x7f then return string.char(code_point):lower() end
 end
 
 -- The bits of a virtual modifier, and `real` as well unless the keymap ties it to a real one. In a keymap that Hyprland writes for a virtual keyboard, such as wtype's, it only stands for itself.
-local function mask_of(keymap, name, real)
-	--: is(keymap, xkb.Keymap); is(name, String); is(real, Number)
+local function compute_modifier_mask(keymap, modifier_name, real_modifier_mask)
+	--: is(keymap, xkb.Keymap); is(modifier_name, String); is(real_modifier_mask, Number)
 	--: returns(Number)
-	local mask = keymap:find_virtual_modifier_mapping(name) or 0
-	return band(mask, 0xff) ~= 0 and mask or bor(mask, real)
+	local mask = keymap:find_virtual_modifier_mapping(modifier_name) or 0
+	return band(mask, 0xff) ~= 0 and mask or bor(mask, real_modifier_mask)
 end
 
-local function new(keymap, load_compose)
+local function create_keyboard(keymap, load_compose_table)
 	--: is(keymap, xkb.Keymap)
-	--: is(load_compose, Function({}, { Optional(compose.ComposeTable) }))
+	--: is(load_compose_table, Function({}, { Optional(compose.ComposeTable) }))
 	--: returns(Keyboard)
-	return setmetatable({ keymap = keymap, load_compose = load_compose, compose = nil, mods = 0, group = 0,
-		alt_mask = mask_of(keymap, "Alt", MOD1), super_mask = mask_of(keymap, "Super", MOD4) }, Keyboard)
+	return setmetatable({ keymap = keymap, load_compose_table = load_compose_table, compose_state = nil, effective_modifier_mask = 0, effective_layout_index = 0,
+		alt_mask = compute_modifier_mask(keymap, "Alt", MOD1), super_mask = compute_modifier_mask(keymap, "Super", MOD4) }, Keyboard)
 end
 
-function M.keyboard_from_keymap_text(text, load_compose)
-	local keymap, err = xkb.parse_keymap(text)
-	if not keymap then return nil, err end
-	return new(keymap, load_compose)
+function M.keyboard_from_keymap_text(keymap_text, load_compose_table)
+	local keymap, error_message = xkb.parse_keymap(keymap_text)
+	if not keymap then return nil, error_message end
+	return create_keyboard(keymap, load_compose_table)
 end
 
-function Keyboard:set_modifiers_and_layout(depressed, latched, locked, group)
-	self.mods = self.keymap:compute_effective_modifiers(depressed, latched, locked)
-	self.group = self.keymap:compute_effective_layout(group or 0)
+function Keyboard:set_modifiers_and_layout(depressed_mask, latched_mask, locked_mask, layout_index)
+	self.effective_modifier_mask = self.keymap:compute_effective_modifiers(depressed_mask, latched_mask, locked_mask)
+	self.effective_layout_index = self.keymap:compute_effective_layout(layout_index or 0)
 end
 
 function Keyboard:get_active_modifiers()
 	--: returns(data_exchange.PressedModifiers)
-	local m = self.mods
-	return { shift = band(m, SHIFT) ~= 0, ctrl = band(m, CONTROL) ~= 0, alt = band(m, self.alt_mask) ~= 0, super = band(m, self.super_mask) ~= 0 }
+	local modifier_mask = self.effective_modifier_mask
+	return { shift = band(modifier_mask, SHIFT) ~= 0, ctrl = band(modifier_mask, CONTROL) ~= 0, alt = band(modifier_mask, self.alt_mask) ~= 0, super = band(modifier_mask, self.super_mask) ~= 0 }
 end
 
 function Keyboard:get_real_modifier_mask()
-	return band(self.keymap:resolve_virtual_modifiers(self.mods), 0xff)
+	return band(self.keymap:resolve_virtual_modifiers(self.effective_modifier_mask), 0xff)
 end
 
-function Keyboard:can_key_repeat(code)
-	local key = self.keymap.keys_by_keycode[code]
-	return key and key.repeats or false
+function Keyboard:can_key_repeat(keycode)
+	local key = self.keymap.keys_by_keycode[keycode]
+	return key and key.can_repeat or false
 end
 
-function Keyboard:get_keysym(code)
-	local syms = self.keymap:find_keysyms(code, self.mods, self.group)
-	return syms and syms[1] or 0
+function Keyboard:get_keysym(keycode)
+	local key_keysyms = self.keymap:find_keysyms(keycode, self.effective_modifier_mask, self.effective_layout_index)
+	return key_keysyms and key_keysyms[1] or 0
 end
 
-function Keyboard:compose_state()
-	if not self.compose then self.compose = compose.create_state(self.load_compose()) end
-	return self.compose
+function Keyboard:get_compose_state()
+	if not self.compose_state then self.compose_state = compose.create_state(self.load_compose_table()) end
+	return self.compose_state
 end
 
 -- The shortcut character of a key: what it types with the current state
 -- but without Shift and Lock, if ASCII, else the same from the first group
 -- where it is.
-function Keyboard:shortcut(code)
+function Keyboard:find_shortcut_character(keycode)
 	local keymap = self.keymap
-	local mods = band(self.mods, bnot(bor(SHIFT, LOCK)))
-	local syms = keymap:find_keysyms(code, mods, self.group)
-	local c = syms and ascii(syms[1])
-	if c then return c end
-	for g = 0, keymap.layout_count - 1 do
-		syms = keymap:find_keysyms(code, mods, g)
-		c = syms and ascii(syms[1])
-		if c then return c end
+	local modifier_mask = band(self.effective_modifier_mask, bnot(bor(SHIFT, LOCK)))
+	local key_keysyms = keymap:find_keysyms(keycode, modifier_mask, self.effective_layout_index)
+	local character = key_keysyms and find_ascii_character(key_keysyms[1])
+	if character then return character end
+	for layout_index = 0, keymap.layout_count - 1 do
+		key_keysyms = keymap:find_keysyms(keycode, modifier_mask, layout_index)
+		character = key_keysyms and find_ascii_character(key_keysyms[1])
+		if character then return character end
 	end
 end
 
-function Keyboard:event(key, text, keysym)
+function Keyboard:create_key_press(key, text, keysym)
 	--: is(key, Optional(String)); is(text, Optional(String)); is(keysym, Number)
 	--: returns(Optional(InterpretedKeyPress))
 	if not key and not text then return nil end
@@ -162,37 +162,37 @@ end
 --: InterpretedKeyPress = { key = Optional(String), text = Optional(String), shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, keysym = Number }
 --: extends(InterpretedKeyPress, data_exchange.PressedModifiers)
 
-function Keyboard:process_key_press(code)
-	local syms = self.keymap:find_keysyms(code, self.mods, self.group)
-	local sym = syms and syms[1]
-	if not (syms and sym) then return nil end
+function Keyboard:process_key_press(keycode)
+	local key_keysyms = self.keymap:find_keysyms(keycode, self.effective_modifier_mask, self.effective_layout_index)
+	local keysym = key_keysyms and key_keysyms[1]
+	if not (key_keysyms and keysym) then return nil end
 	local text
-	local state = self:compose_state()
-	if #syms == 1 then
-		local status, ctext = state:feed(sym)
+	local compose_state = self:get_compose_state()
+	if #key_keysyms == 1 then
+		local status, composed_text = compose_state:feed(keysym)
 		if status == "composing" or status == "canceled" then return nil end
 		if status == "composed" then
-			text = ctext and ctext ~= "" and without_controls(ctext) or nil
+			text = composed_text and composed_text ~= "" and get_text_without_controls(composed_text) or nil
 		else
-			text = text_of(syms)
+			text = text_from_keysyms(key_keysyms)
 		end
 	else
-		state:reset()
-		text = text_of(syms)
+		compose_state:reset()
+		text = text_from_keysyms(key_keysyms)
 	end
-	local key = NAMES[sym]
-	if not key and text then key = self:shortcut(code) end
-	return self:event(key, text, sym)
+	local key = KEY_NAMES_BY_KEYSYM[keysym]
+	if not key and text then key = self:find_shortcut_character(keycode) end
+	return self:create_key_press(key, text, keysym)
 end
 
-function Keyboard:interpret_keysym(sym, state)
-	local saved = self.mods
-	self.mods = band(state, 0xff)
-	local text = text_of({ sym })
-	local key = NAMES[sym] or (text and ascii(keysyms.convert_to_lowercase(sym)))
-	local ev = self:event(key, text, sym)
-	self.mods = saved
-	return ev
+function Keyboard:interpret_keysym(keysym, real_modifier_mask)
+	local previous_modifier_mask = self.effective_modifier_mask
+	self.effective_modifier_mask = band(real_modifier_mask, 0xff)
+	local text = text_from_keysyms({ keysym })
+	local key = KEY_NAMES_BY_KEYSYM[keysym] or (text and find_ascii_character(keysyms.convert_to_lowercase(keysym)))
+	local key_press = self:create_key_press(key, text, keysym)
+	self.effective_modifier_mask = previous_modifier_mask
+	return key_press
 end
 
 return M

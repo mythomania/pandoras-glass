@@ -114,7 +114,7 @@ lua/annotated_lua/syntax.lua MethodCallNode: type from to args safe object metho
 lua/annotated_lua/syntax.lua NameNode: type from to name
 lua/annotated_lua/syntax.lua NilNode: type from to
 lua/annotated_lua/syntax.lua NumberNode: type from to value suffix
-lua/annotated_lua/syntax.lua NumericForNode: type from to var start limit step body
+lua/annotated_lua/syntax.lua NumericForNode: type from to start limit step body
 lua/annotated_lua/syntax.lua ParenNode: type from to expr
 lua/annotated_lua/syntax.lua ReadPattern: node ends kinds
 lua/annotated_lua/syntax.lua RepeatNode: type from to body test
@@ -258,7 +258,7 @@ lua/bind/call_plan.lua Place: of path kind
 lua/bind/call_plan.lua Ask: how call through type place other value high fields values message is_not
 lua/bind/call_plan.lua Piece: type offset
 lua/bind/call_plan.lua Slot: of name index
-lua/bind/call_plan.lua Param: how label index type lo hi masks part part_of values sizes memory least writes nullable kind keep keeper refers leads is_read callback reads wide is_new never pieces threads origin is_sealed
+lua/bind/call_plan.lua Param: how label index type lo hi masks part part_of values sizes memory least writes nullable kind keep keeper leads is_read callback reads wide is_new never pieces threads origin is_sealed
 lua/bind/call_plan.lua Result: how from type memory kind nullable length times release owners needs count is_new wide is_own less is_sealed freed
 lua/bind/call_plan.lua Failure: how value name
 lua/bind/call_plan.lua Callback: type params answer result keeper is_through stays has_threads
@@ -872,7 +872,7 @@ lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane get_origi
 lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw change_line_width_by_steps list_choosers serialize_state paste create_text_item
 lua/drawings/drawing_tools.lua ItemDraft: points
 lua/files/formats/zip_parts.lua Entry: crc path flags method size comment outer next_at
-lua/input/xkb_keymap.lua Decl: var modifiers type key modmap keycode
+lua/input/xkb_keymap.lua KeymapDeclaration: key_type key keycode
 lua/pdog/application_source.lua Options: id label scope tools load say
 lua/pdog/sorted_filtered_list.lua Contents: keys mark
 lua/pdog/sorted_filtered_list.lua Filing: is_down fits
@@ -2141,7 +2141,7 @@ lua/browser_client/viewers.lua Options: browser parts side buffers reach file_of
 lua/input/compose.lua LocaleDataSource: root read
 lua/input/compose.lua ComposeParseOptions: locale source home read
 lua/input/compose.lua Token: kind value
-lua/input/compose.lua Node: next text sym
+lua/input/compose.lua Node: next text
 lua/input/compose.lua ComposeTable: root
 lua/input/compose.lua Range: first last
 lua/input/compose.lua Data: letters
@@ -2167,29 +2167,24 @@ lua/input/dbus_input_method.lua Context: kind conn path stops
 lua/input/dbus_input_method.lua Told: focus surrounding rect
 lua/input/dbus_input_method.lua Attribute: type value start finish
 lua/input/keyboard.lua InterpretedKeyPress: key text keysym
-lua/input/xkb_keymap.lua Modifier: name real
-lua/input/xkb_keymap.lua Entry: mods mask level
-lua/input/xkb_keymap.lua Type: mods mask levels entries
-lua/input/xkb_keymap.lua Group: type levels
-lua/input/xkb_keymap.lua Key: code groups range redirect repeats modmap vmodmap
-lua/input/xkb_keymap.lua Tokens: kinds texts
-lua/input/xkb_keymap.lua Level: syms acts
-lua/input/xkb_keymap.lua Levels: field list
-lua/input/xkb_keymap.lua Call: name args
-lua/input/xkb_keymap.lua Pair: a b
-lua/input/xkb_keymap.lua Expr: number word refers call sum difference negative levels
-lua/input/xkb_keymap.lua Var: field index value
-lua/input/xkb_keymap.lua ModifierDecl: name value
-lua/input/xkb_keymap.lua InterpretDecl: sym match body
-lua/input/xkb_keymap.lua Named: name body
-lua/input/xkb_keymap.lua Mapped: name sym
-lua/input/xkb_keymap.lua ModmapDecl: keys
-lua/input/xkb_keymap.lua KeycodeDecl: name code
-lua/input/xkb_keymap.lua AliasDecl: name real
-lua/input/xkb_keymap.lua Types: list by_name default
-lua/input/xkb_keymap.lua Interpret: sym match mods repeats
-lua/input/xkb_keymap.lua GroupInfo: type syms acts
-lua/input/xkb_keymap.lua KeyInfo: groups vmodmap repeats range redirect
+lua/input/xkb_keymap.lua Modifier: name
+lua/input/xkb_keymap.lua KeyTypeEntry: declared_mask resolved_mask
+lua/input/xkb_keymap.lua KeyType: declared_mask resolved_mask entries
+lua/input/xkb_keymap.lua KeyLayout: key_type
+lua/input/xkb_keymap.lua KeymapKey: keycode layouts out_of_range_policy redirect_layout_index can_repeat virtual_modifier_mask
+lua/input/xkb_keymap.lua KeymapTokens: texts
+lua/input/xkb_keymap.lua LevelList: levels
+lua/input/xkb_keymap.lua FunctionCall: function_name arguments
+lua/input/xkb_keymap.lua KeymapExpression: number call sum difference negative levels
+lua/input/xkb_keymap.lua VirtualModifierDeclaration: name
+lua/input/xkb_keymap.lua InterpretDeclaration: keysym assignments
+lua/input/xkb_keymap.lua NamedBlock: name assignments
+lua/input/xkb_keymap.lua ModifierMapItem: key_name keysym
+lua/input/xkb_keymap.lua ModifierMapDeclaration: items
+lua/input/xkb_keymap.lua KeycodeDeclaration: key_name
+lua/input/xkb_keymap.lua KeyAliasDeclaration: key_name
+lua/input/xkb_keymap.lua Interpretation: keysym can_repeat
+lua/input/xkb_keymap.lua KeyDefinition: layouts virtual_modifier_mask can_repeat out_of_range_policy redirect_layout_index
 lua/folders/shared_text_file.lua TextFile: read remove
 lua/folders/shared_text_file.lua -: version text
 lua/persistent_processes/persistent_process.lua KeptMessage: discriminator

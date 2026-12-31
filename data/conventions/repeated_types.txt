@@ -31,7 +31,7 @@ lua/bind/core.lua: Link Carrier Layout Memory Loaded Running Shown Region File C
 lua/bind/declarations.lua: Attribute Function_ Place
 lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
-lua/bind/expressions.lua: Value Cursor Type Param Field Record Types
+lua/bind/expressions.lua: Value Cursor Type Param Field Record
 lua/bind/fields.lua: Index Level Only Said Condition Within Field About Found Base
 lua/bind/handle_ids.lua: Owner Kind Kept
 lua/bind/binding_cache.lua: Entry Span Asking
@@ -356,7 +356,7 @@ lua/pdog/window_states.lua: Rect Member State Options
 lua/pdog/display_text.lua: Options Words
 lua/pdog/edited_texts.lua: Entry Live Options
 lua/executable_files/elf.lua: Section Found Load
-lua/executable_files/pe.lua: Pair Version Section Found Element Mapped Entry
+lua/executable_files/pe.lua: Pair Version Section Found Element Entry
 lua/executable_files/executable_metadata.lua: Options Found
 lua/executable_files/random_access_reader.lua: View
 lua/feeds/feed.lua: About Entry Feed
@@ -459,7 +459,7 @@ lua/browser_client/viewers.lua: Options
 lua/input/compose.lua: Token Node Range
 lua/input/dbus_value.lua: Text Items Variant Value
 lua/input/dbus_input_method.lua: Waiting Told Attribute
-lua/input/xkb_keymap.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
+lua/input/xkb_keymap.lua: Modifier
 lua/kernel/sysfs_documentation.lua: Fact Pattern
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
