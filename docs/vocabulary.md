@@ -216,6 +216,87 @@ From reading their declarations. Other files use them, so everyone has to use th
 **Type names declared in many files** are vague in each: `Options`, `Found`, `Known`, `Shown`, `Seen`, `Held`, `Kept`, `Own`, `Said`, `Heard`, `Asked`, `Wanted`, `Drawn`, `Laid`, `Place`, `Spot`, `At`, `On`, `Look`, `How`, `What`, `One`, `Whole`,
 `Work`, `Waiting`. Name each for its content with the noun of its module: `Options` → `<Constructor>Options`; `Found` → `SearchResult` or the noun; `Place` → `Position`, `Rectangle` or `Location`; `Shown` → `RenderedElement` or the noun; `Wanted` → `<Noun>Request`.
 
+## Terms by subject
+
+Folders and files:
+
+| Term | Meaning |
+|---|---|
+| `FileEntry`, `file_entry` | a file under its name in a folder |
+| hard link | another directory entry of the same file: `add_hard_link`, `known_hard_link_count`. `Link` alone is always a symbolic link |
+| `has_same_path`, `is_same_as` | two entries have the same path in their storage; two entries are the same item |
+| `EntryDestination`, `destination` | where an entry is copied or moved to |
+| `create_…_entry`, `add_…` | make the object for an existing item; make the item in the storage |
+| `CompactListing` | names, sizes and times of a folder's entries, without an object for each |
+| `entity_tag`, `version_tag` | identifies the version of an entry; the serialized status of an entry on a disk, from which the entry can be made again |
+| `stamp` | an opaque text that changes whenever an item does, "" if unknown. An `entity_tag` is one |
+| `temporary_path` | the hidden `.NAME.part-…` that is renamed when it's complete |
+| `skip_reason` | why an entry isn't searched |
+
+Search and indexes:
+
+| Term | Meaning |
+|---|---|
+| `pass` | one complete listing of a source to update its index |
+| `change_set`, `changed_item` | what changed in a source since a previous state |
+| `candidate`, `cursor` | an item that an index finds and that still has to be checked; reads candidates in batches |
+| `matches_conditions` | whether properties match a list of conditions |
+| `property_type` | the type of a property, not its "kind" |
+| `case_fold_…` | convert texts for a comparison that ignores case, as in Unicode |
+| `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
+
+Commands and processes:
+
+| Term | Meaning |
+|---|---|
+| `PathCapability` | a path together with the right to read or write there |
+| `sandboxed` | confined to the paths and the network access that a program was given |
+| `readable_files` | what a sandboxed process may read |
+| `cpu_ms` | time that a process has calculated, as opposed to elapsed time |
+| `operand`, `option name`, `subcommand` | as in the POSIX Utility Conventions |
+| `synopsis form` | one way to call a command, a line of SYNOPSIS |
+| `value placement` | how a value follows the option's name: next argument, joined, or after "=" |
+| `format directive` | a letter of a format string, such as `%H` |
+| `stderr`, `stderr_text` | the standard error of a process as an option or stream; its text |
+
+Connections and the web page:
+
+| Term | Meaning |
+|---|---|
+| `endpoint` | the computer's or the page's side of a codec |
+| `<noun>_codec`, `types_hash` | converts the values of one type or module; changes when these types change |
+| `remote_method` | a function that the other end can call |
+| registered object | an object that `Endpoint.register_object` gave an address |
+| `ResourceServer` | finds and calls the resources that a device has access to |
+| `HostedSite` | a UI that is served to other devices |
+| `shared_object` | a record of functions that a page can call |
+| `invitation` | the token and link that let one device in, once |
+| `serve_<noun>` | handles a request of the other end |
+
+Time, windows and actions:
+
+| Term | Meaning |
+|---|---|
+| `clock` | seconds from 1970-01-01 00:00 to what a wall clock shows, without a time zone. A point in time is `unix_seconds` |
+| `day_number` | days since 1970-01-01 |
+| `recurrence rule`, `occurrence`, `interval` | as in RFC 5545 |
+| `check_interval_ms`, `retry_ms`, `retry_after_ms` | how often a source without notifications is checked; the delay before a retry; when an unavailable operation can be tried again, nil if unknown |
+| `window role`, `reserved space` | ordinary or pinned to the screen; what a pinned window keeps free at an edge |
+| client-side decorations | title bar and border that the program draws |
+| cancelable operation | what one place can cancel, the latest first. Not a `results.Operation` |
+
+In all parts:
+
+| Term | Meaning |
+|---|---|
+| `subscribe_to_changes`, `subscribe_to_progress` | call an `EventListener` for each event until the operation is canceled |
+| `expect_<type>`, `checked_<noun>` | return the value if it's valid, otherwise raise an error |
+| `process_pending_work`, `schedule_processing` | do what is due and return when there is more; request that from the event loop |
+| `pending_<noun>` | waits to be sent or answered |
+| `create_step_function` | makes a function that runs a body up to its next pause at each call |
+| `Unobserved(T)`, `<value>_wrapper` | not reported to observers; a `ValueWrapper` of `call_observer` |
+| `data_losses` | a list of `DataLoss` |
+
 ## Modules and files
 
 A module is named for what it provides: a noun, singular or plural, or `<noun>_<verb>ing` if it's a process. Based on the first line of each file, not on its code. These are proposals: no file has been renamed.
