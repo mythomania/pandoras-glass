@@ -993,7 +993,7 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	--: is(values, List(Number))
 	local kind = PAINT_KINDS.linear
 	if plan.discriminator == "linear" then
-		values[7], values[8], values[9], values[10] = plan.position_at_origin, plan.step_x, plan.step_y, plan.is_repeating and 1 or 0
+		values[7], values[8], values[9], values[10] = plan.position_at_origin, plan.position_per_pixel_x, plan.position_per_pixel_y, plan.is_repeating and 1 or 0
 	else
 		local device_to_gradient = plan.from_device
 		values[7], values[8], values[9], values[10], values[11], values[12] = device_to_gradient.a, device_to_gradient.b, device_to_gradient.c, device_to_gradient.d, device_to_gradient.e, device_to_gradient.f

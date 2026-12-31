@@ -53,9 +53,9 @@ function M.new(around, id, fill_behind)
 		local function add(name, of, mode, scale, insets)
 			--: is(name, String); is(of, fillings.BackgroundImage); is(mode, String); is(scale, Number); is(insets, Optional(List(Number)))
 			--: returns()
-			local image, times = of.image(), mode == "mirrored_tile" and 2 or 1
+			local image, times = of.get_image(), mode == "mirrored_tile" and 2 or 1
 			if not image then return end
-			local edges = filling.is_nine(mode) and filling.insets(insets or of.insets, of.width, of.height) or nil
+			local edges = filling.is_nine(mode) and filling.insets(insets or of.nine_patch_insets, of.width, of.height) or nil
 			now[name] = image
 			new[#new + 1] = { discriminator = "picture", picture = name, mode = mode, scale = scale, size = { of.width * times, of.height * times }, insets = edges }
 			text = ("%s%s %s %s %s %s"):format(text, name, mode, tostring(scale), tostring(of.width), tostring(of.height))

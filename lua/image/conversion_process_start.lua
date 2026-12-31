@@ -1,6 +1,8 @@
--- The entry point of a process that converts pictures (image.batch_conversion), a new LuaJIT process. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it should only connect other modules:
+-- The entry point of a process that converts images (image.batch_conversion), a new LuaJIT process. It runs outside of the sandbox
+-- (sandbox.lua) and isn't type-checked, so it should only connect other modules.
 --
---   conversion_process_start.lua ROOT PARENT WORD..., as described in worker_process.lua. WORD...: image.conversion_worker's
+--   conversion_process_start.lua ROOT PARENT ARGUMENT..., as described in worker_process.lua. For the arguments, see
+--   image.conversion_worker.
 local root, parent = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")

@@ -13,6 +13,7 @@
 --       replace: nil: the content is here. Otherwise it's on the computer of the file: puts it there, and what was there before into the trash. told(before, said): that back in its place, as another Replace, and what the user should know, or ""; told(nil, why)
 --   Again: opened: the new image. gone: why the file can't be read. why: why it can be read but not shown. All nil: the image is unchanged
 --   Showing: solid: image.opaque_region, for an animated image with transparency
+local image_orientation = require("image.orientation")
 local changes = require("object_store.change_tracking")
 local invoking = require("actions.action")
 local picture_formats = require("pdog.image_formats")
@@ -27,7 +28,8 @@ local filling = require("ui.object_fit")
 local json = require("web.json")
 local layouts = require("text.layout")
 local nine_patch = require("image.nine_patch")
-local pictures = require("image.image")
+local paints = require("draw.paint")
+local pictures = require("image.image_reader")
 local on_picture = require("drawings.image_drawing")
 local on_plane = require("pdog.zoomable_viewer")
 local planes = require("ui.zoomable_plane")
@@ -41,7 +43,7 @@ local values = require("web.json_validation")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json
---: local Part = pictures.ImageRectangle
+--: local Part = image_orientation.ImageRectangle
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(popups.Rect) }, { Optional(List(popups.Rect)) }) }
 -- why(): why it can't be shown, or nil
 --: Showing = { large_image = shown.LargeImage, solid = Optional(Solid), get_error_message = Optional(Function({}, { Optional(String) })), stop = Function({}, {}) }
@@ -53,7 +55,6 @@ local way = require("pdog.viewer")
 --: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { keeps_small = Optional(Function({ String, String }, { Boolean })), fill_behind = on_plane.FillBehind, open_viewed_image = Function({ way.ViewerContext, Function({ Optional(OpenedImage) }, {}) }, {}), of_content = Function({ String, Function({ Optional(OpenedImage) }, {}) }, {}), create_thumbnail = Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})) }
 --: extends(drawings.DrawingTool, way.Tool)
---: extends(pictures.ImageRectangle, steps.ImageRectangle)
 --: Draw = { palette = List(color_choosers.NamedColor), new_id = Function({}, { String }) }
 --: Options = { checkers = Function({ Number, Number }, { pixel_images.PixelImage }), opener = Opener, draw = Optional(Draw) }
 
@@ -63,7 +64,7 @@ local NEAR = 4
 
 -- Converts the visible part of a picture to JSON and back.
 local function part_json(part)
-	--: is(part, pictures.ImageRectangle)
+	--: is(part, image_orientation.ImageRectangle)
 	--: returns(Json)
 	return { discriminator = "object", fields = { x = part.x, y = part.y, width = part.width, height = part.height } }
 end
@@ -79,15 +80,15 @@ return function(o)
 				local picture, kept, noted = opened, around.kept, changes.new()
 				--: is(picture, OpenedImage)
 				local whole, gone, token = { x = 0, y = 0, width = picture.width, height = picture.height }, nil, 0
-				--: is(whole, pictures.ImageRectangle); is(gone, Optional(String)); is(token, Number)
+				--: is(whole, image_orientation.ImageRectangle); is(gone, Optional(String)); is(token, Number)
 				local function part_of(value)
 					--: is(value, Optional(Json))
-					--: returns(pictures.ImageRectangle)
+					--: returns(image_orientation.ImageRectangle)
 					local worked, part = pcall(function()
 						local f = values.expect_fields(value)
 						local x, y, w, h = math.floor(values.expect_number(f.x)), math.floor(values.expect_number(f.y)), math.floor(values.expect_number(f.width)), math.floor(values.expect_number(f.height))
 						if x < 0 or y < 0 or w < 1 or h < 1 or x + w > whole.width or y + h > whole.height then return whole end
-						local out = { x = x, y = y, width = w, height = h } --: is(out, pictures.ImageRectangle)
+						local out = { x = x, y = y, width = w, height = h } --: is(out, image_orientation.ImageRectangle)
 						return out
 					end)
 					if not worked then part = nil end
@@ -123,7 +124,7 @@ return function(o)
 				end)
 				local shapes = is_read and saved_shapes or {} --: is(shapes, List(boards.Item))
 				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
-				--: is(part, pictures.ImageRectangle); is(showing, Optional(Showing)); is(is_cropping, Boolean)
+				--: is(part, image_orientation.ImageRectangle); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number, is_closed = 0, false
 				local placed = on_plane.new(around, "picture", o.opener.fill_behind)
 				local plane = placed.plane
@@ -137,14 +138,14 @@ return function(o)
 				end
 				-- While cropping, the whole picture is visible, and `part` is what will be left.
 				local function visible()
-					--: returns(pictures.ImageRectangle)
+					--: returns(image_orientation.ImageRectangle)
 					return is_cropping and whole or part
 				end
 				local function ask_area()
 					plane:give(function() end, { x = part.x, y = part.y, w = part.width, h = part.height }, picture.grid, function(area) if crop_to then crop_to(area) end end)
 				end
 				local function look_at(new)
-					--: is(new, pictures.ImageRectangle)
+					--: is(new, image_orientation.ImageRectangle)
 					--: returns()
 					local before = showing
 					part, solid_number = new, solid_number + 1
@@ -154,7 +155,7 @@ return function(o)
 					noted:record_change("")
 				end
 				local function show(one)
-					--: is(one, pictures.ImageRectangle)
+					--: is(one, image_orientation.ImageRectangle)
 					--: returns()
 					if is_cropping then
 						part = part_of(part_json(one))
@@ -178,10 +179,10 @@ return function(o)
 				end
 				-- A change that isn't saved to the file: of the visible part, of the drawing, or of both.
 				local function change_of(text, before, new, edit)
-					--: is(text, String); is(before, pictures.ImageRectangle); is(new, pictures.ImageRectangle); is(edit, Optional(drawings.ReversibleEdits))
+					--: is(text, String); is(before, image_orientation.ImageRectangle); is(new, image_orientation.ImageRectangle); is(edit, Optional(drawings.ReversibleEdits))
 					--: returns(way.Change)
 					local function go(to, change, done)
-						--: is(to, pictures.ImageRectangle); is(change, Optional(List(boards.Edit))); is(done, Function({ Optional(String) }, {}))
+						--: is(to, image_orientation.ImageRectangle); is(change, Optional(List(boards.Edit))); is(done, Function({ Optional(String) }, {}))
 						--: returns()
 						if change then put(change) end
 						if to.x ~= part.x or to.y ~= part.y or to.width ~= part.width or to.height ~= part.height then show(to) end
@@ -194,7 +195,7 @@ return function(o)
 					end, back = function(done) go(before, edit and edit.undo_edits, done) end, forth = function(done) go(new, edit and edit.redo_edits, done) end }
 				end
 				local function crop(new)
-					--: is(new, pictures.ImageRectangle)
+					--: is(new, image_orientation.ImageRectangle)
 					--: returns()
 					local before = part
 					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
@@ -225,7 +226,7 @@ return function(o)
 					return change_of(values.expect_text(f.text), part_of(f.before), part_of(f.after), own)
 				end
 				-- The part that is to be left of the file's next content.
-				local next_part = nil --: is(next_part, Optional(pictures.ImageRectangle))
+				local next_part = nil --: is(next_part, Optional(image_orientation.ImageRectangle))
 				local function look_again(is_anew, done)
 					--: is(is_anew, Boolean); is(done, Function({ Optional(String) }, {}))
 					--: returns()
@@ -257,7 +258,7 @@ return function(o)
 				-- A copy of a picture without pixels, such as an SVG, is as large as it's shown.
 				local function enlargement()
 					--: returns(Number)
-					return steps.enlargement(picture.finest, plane:get_scale(), part, whole.width, whole.height)
+					return steps.get_enlargement_factor(picture.finest, plane:get_scale(), part, whole.width, whole.height)
 				end
 				local function copy_size()
 					--: returns(Optional(String))
@@ -276,7 +277,7 @@ return function(o)
 				end
 				-- Writes new content to the file, and updates the visible part and the undo steps.
 				local function write(to, new_part, new_shapes, done)
-					--: is(to, String); is(new_part, pictures.ImageRectangle); is(new_shapes, List(boards.Item))
+					--: is(to, String); is(new_part, image_orientation.ImageRectangle); is(new_shapes, List(boards.Item))
 					--: is(done, Function({ Optional(String) }, {}))
 					--: returns()
 					around.replace(to, function(result)
@@ -294,9 +295,9 @@ return function(o)
 					end)
 				end
 				local function replace(old, new, old_part, old_shapes)
-					--: is(old, String); is(new, String); is(old_part, pictures.ImageRectangle); is(old_shapes, List(boards.Item))
+					--: is(old, String); is(new, String); is(old_part, image_orientation.ImageRectangle); is(old_shapes, List(boards.Item))
 					--: returns()
-					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, pictures.ImageRectangle)
+					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, image_orientation.ImageRectangle)
 					-- Move the original to the trash first, so that it can always be restored.
 					around.put_in_trash(old, function(why)
 						if why then return around.show_message("Not saved. Can't move the original to the trash: " .. why) end
@@ -309,12 +310,12 @@ return function(o)
 				end
 				-- The same if the new content is on the computer of the file.
 				local function replace_there(put, old_part, old_shapes)
-					--: is(put, Replace); is(old_part, pictures.ImageRectangle); is(old_shapes, List(boards.Item))
+					--: is(put, Replace); is(old_part, image_orientation.ImageRectangle); is(old_shapes, List(boards.Item))
 					--: returns()
-					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, pictures.ImageRectangle)
+					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, image_orientation.ImageRectangle)
 					local before, after, said = nil, nil, "" --: is(before, Optional(Replace)); is(after, Optional(Replace))
 					local function run(one, new, new_shapes, done)
-						--: is(one, Optional(Replace)); is(new, pictures.ImageRectangle); is(new_shapes, List(boards.Item)); is(done, Function({ Optional(Replace), Optional(String) }, {}))
+						--: is(one, Optional(Replace)); is(new, image_orientation.ImageRectangle); is(new_shapes, List(boards.Item)); is(done, Function({ Optional(Replace), Optional(String) }, {}))
 						--: returns()
 						if not one then return done(nil, "The other version no longer exists.") end
 						next_part = new
@@ -459,12 +460,12 @@ return function(o)
 					if last and last.picture ~= picture and filled then filled.release() end
 					if not last or last.picture ~= picture or last.part ~= part or last.shapes ~= shapes or last.is_mirrored ~= is_mirrored then
 						filled_with = { picture = picture, part = part, shapes = shapes, is_mirrored = is_mirrored }
-						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_named(around.resource.name), kept:timers())
+						local new = picture.fill(is_cropped() and part or nil, shapes, now, not is_changed() and nine_patch.is_nine_patch_file_name(around.resource.name), kept:timers())
 						if coming then coming.release() end
 						coming = new
 					end
 					local new = coming
-					if new and (new.image() or not filled) then
+					if new and (new.get_image() or not filled) then
 						if filled then filled.release() end
 						filled, coming = new, nil
 					end
@@ -563,7 +564,7 @@ return function(o)
 						local how, of = mode(), filled
 						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then
 							if not of then return nil end
-							local edges = filling.is_nine(how) and filling.insets(around.get_theme("picture", around.resource).insets or of.insets, of.width, of.height) or { 0, 0, 0, 0 }
+							local edges = filling.is_nine(how) and filling.insets(around.get_theme("picture", around.resource).insets or of.nine_patch_insets, of.width, of.height) or { 0, 0, 0, 0 }
 							local top, right, bottom, left = edges[1] or 0, edges[2] or 0, edges[3] or 0, edges[4] or 0
 							says = ("%s%s %s %s %d %d %d %d %d %d"):format(says, all.is_known() and " known" or "", how, tostring(scale), w, h, top, right, bottom, left)
 							return { says = says, rects = function()

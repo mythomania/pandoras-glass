@@ -52,9 +52,10 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: PaintRows = { is_opaque = Optional(Boolean), write_row = Method({ Number, Pixels, Number, Number }, {}) }
 -- Plans are what is needed to calculate the pixels, for callers that do it themselves. from_device: from device pixels to units of the
 -- gradient or to the coordinates of the paint.
--- position_at_origin, step_x, step_y: the position in the gradient at device pixel 0, 0, and how much it changes per pixel.
+-- position_at_origin, position_per_pixel_x, position_per_pixel_y: the position in the gradient at device pixel 0, 0, and how much it
+-- changes per pixel.
 --: LinearGradientPlan = {
---:   discriminator = "linear", color_table = GradientColorTable, position_at_origin = Number, step_x = Number, step_y = Number,
+--:   discriminator = "linear", color_table = GradientColorTable, position_at_origin = Number, position_per_pixel_x = Number, position_per_pixel_y = Number,
 --:   is_repeating = Boolean,
 --: }
 --: RadialGradientPlan = { discriminator = "radial", color_table = GradientColorTable, from_device = Affine, is_repeating = Boolean }
@@ -156,8 +157,8 @@ LinearRows.__index = LinearRows
 function LinearRows:write_row(y, out, x0, x1)
 	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
-	local color_table, step_x, is_repeating = self.plan.color_table, self.plan.step_x, self.plan.is_repeating
-	local colors, row_start = color_table.colors, self.plan.position_at_origin + self.plan.step_y * (y + 0.5) + step_x * 0.5
+	local color_table, step_x, is_repeating = self.plan.color_table, self.plan.position_per_pixel_x, self.plan.is_repeating
+	local colors, row_start = color_table.colors, self.plan.position_at_origin + self.plan.position_per_pixel_y * (y + 0.5) + step_x * 0.5
 	-- The whole row has the same color.
 	if abs(step_x) * (x1 - x0) * color_table.colors_per_unit < 1e-6 then
 		out:fill(x0, x1 - x0, colors:get(find_color_index(color_table, row_start + step_x * x0, is_repeating)))
@@ -573,7 +574,7 @@ function PaintRenderer:create_plan(paint, from_device, region)
 		-- A gradient without a length has its last color everywhere (CSS Images 3, 3.4.3).
 		if squared_length == 0 then delta_x, delta_y, squared_length = 0, 0, 1 end
 		local position_at_origin = paint.x1 == paint.x0 and paint.y1 == paint.y0 and 1e9 or ((from_device.e - paint.x0) * delta_x + (from_device.f - paint.y0) * delta_y) / squared_length
-		return { discriminator = "linear", color_table = color_table, position_at_origin = position_at_origin, step_x = (from_device.a * delta_x + from_device.b * delta_y) / squared_length, step_y = (from_device.c * delta_x + from_device.d * delta_y) / squared_length,
+		return { discriminator = "linear", color_table = color_table, position_at_origin = position_at_origin, position_per_pixel_x = (from_device.a * delta_x + from_device.b * delta_y) / squared_length, position_per_pixel_y = (from_device.c * delta_x + from_device.d * delta_y) / squared_length,
 			is_repeating = paint.is_repeating or false }
 	elseif paint.discriminator == "radial" then
 		local radius_x, radius_y = max(1e-6, paint.radius_x), max(1e-6, paint.radius_y)

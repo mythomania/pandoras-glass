@@ -27,7 +27,7 @@ local windows = require("executable_files.random_access_reader")
 
 local M = {}
 
---: local Entry = entries.Entry
+--: local Entry = entries.MetadataEntry
 --: local Shown = entries.JsonDocumentView
 --: Options = { file_exists = Optional(Function({ String }, { Boolean })) }
 --: ExecutableMetadataReader = {
@@ -65,7 +65,7 @@ local function list_texts(texts)
 	--: is(texts, List(String))
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	for i, one in ipairs(texts) do out[i] = json.serialize_text(bytes.text(one)) end
+	for i, one in ipairs(texts) do out[i] = json.serialize_text(bytes.utf8_from_utf8_or_latin1(one)) end
 	return "[" .. table.concat(out, ", ") .. "]"
 end
 
@@ -81,16 +81,16 @@ local function show_elf(found, is_there)
 	local interpreter = found.interpreter
 	if interpreter then entries.add_text(out, "Interpreter", interpreter .. (is_there and not is_there(interpreter) and " (not found)" or "")) end
 	entries.add_text(out, "SONAME", found.soname)
-	if #found.needed > 0 then out[#out + 1] = entries.source("Needed libraries", list_texts(found.needed)) end
+	if #found.needed > 0 then out[#out + 1] = entries.create_json_entry("Needed libraries", list_texts(found.needed)) end
 	entries.add_text(out, "RPATH", found.rpath)
 	entries.add_text(out, "RUNPATH", found.runpath)
 	entries.add_text(out, "Build ID", found.build_id)
-	out[#out + 1] = entries.source("Stripped", found.is_stripped and "true" or "false")
-	if found.has_debug_info then out[#out + 1] = entries.source("Debug info", "true") end
+	out[#out + 1] = entries.create_json_entry("Stripped", found.is_stripped and "true" or "false")
+	if found.has_debug_info then out[#out + 1] = entries.create_json_entry("Debug info", "true") end
 	local rows = {} --: is(rows, List(String))
-	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Type": %s, "Bytes": %.0f }'):format(json.serialize_text(bytes.text(one.name)), json.serialize_text(one.type), one.size_bytes) end
-	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
-	local shown = { json = entries.write(out), open = { "/0/Needed libraries" } } --: is(shown, Shown)
+	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Type": %s, "Bytes": %.0f }'):format(json.serialize_text(bytes.utf8_from_utf8_or_latin1(one.name)), json.serialize_text(one.type), one.size_bytes) end
+	if #rows > 0 then out[#out + 1] = entries.create_json_entry("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
+	local shown = { json = entries.serialize_entries(out), open = { "/0/Needed libraries" } } --: is(shown, Shown)
 	return shown
 end
 
@@ -132,22 +132,22 @@ local function show_pe(found)
 		local languages = {} --: is(languages, List(Entry))
 		for i, version in ipairs(found.versions) do
 			local strings = {} --: is(strings, List(Entry))
-			for _, one in ipairs(version.strings) do strings[#strings + 1] = entries.text(one.key, one.value) end
-			languages[i] = entries.group(version.language, strings)
+			for _, one in ipairs(version.strings) do strings[#strings + 1] = entries.create_text_entry(one.key, one.value) end
+			languages[i] = entries.create_group_entry(version.language, strings)
 		end
-		out[#out + 1] = entries.group("Version information", languages)
+		out[#out + 1] = entries.create_group_entry("Version information", languages)
 		if #languages == 1 then open[#open + 1] = "/0/Version information" end
 	end
-	if #found.imports > 0 then out[#out + 1] = entries.source("Imported libraries", list_texts(found.imports)) end
-	if #found.delayed_imports > 0 then out[#out + 1] = entries.source("Delay-loaded libraries", list_texts(found.delayed_imports)) end
+	if #found.imports > 0 then out[#out + 1] = entries.create_json_entry("Imported libraries", list_texts(found.imports)) end
+	if #found.delayed_imports > 0 then out[#out + 1] = entries.create_json_entry("Delay-loaded libraries", list_texts(found.delayed_imports)) end
 	entries.add_text(out, "Library name", found.library_name)
 	local exported = found.export_count
-	if exported then out[#out + 1] = entries.source("Exports", json.serialize_number(exported)) end
+	if exported then out[#out + 1] = entries.create_json_entry("Exports", json.serialize_number(exported)) end
 	local rows = {} --: is(rows, List(String))
 	for i, one in ipairs(found.sections) do rows[i] = ('    { "Name": %s, "Virtual bytes": %.0f, "Bytes": %.0f }'):format(json.serialize_text(one.name), one.virtual_bytes, one.size_bytes) end
-	if #rows > 0 then out[#out + 1] = entries.source("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
+	if #rows > 0 then out[#out + 1] = entries.create_json_entry("Sections", "[\n" .. table.concat(rows, ",\n") .. "\n  ]") end
 	entries.add_text(out, "Manifest", found.manifest)
-	local shown = { json = entries.write(out), open = open } --: is(shown, Shown)
+	local shown = { json = entries.serialize_entries(out), open = open } --: is(shown, Shown)
 	return shown
 end
 

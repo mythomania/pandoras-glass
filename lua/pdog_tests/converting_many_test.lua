@@ -3,7 +3,7 @@ local converting = require("image.batch_conversion")
 local converting_here = require("image.in_process_converter")
 local converting_pictures = require("pdog.image_conversion")
 local picture_formats = require("pdog.image_formats")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local png_encoders = require("draw.png_encoder")
 local support = ...
 local eq, memory, files = support.eq, support.memory, support.files
@@ -12,13 +12,13 @@ local T = {}
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
-local its = pictures({ files = files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
-local function open(from, told) return its.open(from, told) end
+local its = pictures.create_image_reader({ files = files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = (support.locked(sockets, fail)) })
+local function open(from, told) return its.open_image(from, told) end
 local function new_hand(own_files)
-	return converting_here({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, open_to_convert = open, image_writing = nil, new_jpeg_quality = function() return nil end })
+	return converting_here.create_in_process_converter({ image_files = own_files, memory = memory, now_ms = support.now_ms, schedule = sockets.schedule, now_unix_seconds = function() return 0 end, open_image = open, image_encoder = nil, get_new_jpeg_quality = function() return nil end })
 end
 local function new(start, own_files)
-	return converting.new({ part_files = own_files or files, random_text = function(count) return ("r"):rep(count) end, log_converting = fail, new_converter = start or function() return new_hand(own_files or files) end, converting_room = function() return 2, 2 ^ 24 end })
+	return converting.create_batch_converter({ file_system = own_files or files, random_bytes = function(count) return ("r"):rep(count) end, log = fail, create_converter = start or function() return new_hand(own_files or files) end, get_capacity = function() return 2, 2 ^ 24 end })
 end
 local function wait_until(is_done)
 	local give_up = support.now_ms() + 60000
@@ -31,8 +31,8 @@ local JPEG, PNG = assert(picture_formats.read("jpeg")), assert(picture_formats.r
 
 local function looked(paths, how, is_deep)
 	local out, is_over = { found = {}, left = {}, others = 0, below = 0, folders = 0 }, false
-	new().look_for_images({ picked_paths = paths, has_subfolders = is_deep or false, copy_format = how }, { to_convert = function(one) out.found[#out.found + 1] = one end, not_convertible = function(path, why) out.left[path:match("[^/]*$")] = why end,
-		not_images = function(count) out.others = out.others + count end, all_found = function() end, in_subfolders = function(count, folders) out.below, out.folders = count, folders end, look_ended = function(why)
+	new().find_images({ selected_paths = paths, includes_subfolders = is_deep or false, format_options = how }, { on_convertible_image = function(one) out.found[#out.found + 1] = one end, on_unconvertible_image = function(path, why) out.left[path:match("[^/]*$")] = why end,
+		on_other_files = function(count) out.others = out.others + count end, on_all_images_found = function() end, on_subfolder_images_counted = function(count, folders) out.below, out.folders = count, folders end, on_search_ended = function(why)
 			eq(why, nil)
 			is_over = true
 		end })
@@ -42,7 +42,7 @@ local function looked(paths, how, is_deep)
 end
 local function converted(its_converting, all, how)
 	local out, is_over = {}, false
-	its_converting.convert_images(all, how, function(one) out[one.converted_image.original_path:match("[^/]*$")] = one.converted_copy end, function() is_over = true end)
+	its_converting.convert_images(all, how, function(one) out[one.original_image.original_path:match("[^/]*$")] = one.converted_copy end, function() is_over = true end)
 	wait_until(function() return is_over end)
 	return out
 end
@@ -77,12 +77,12 @@ function T.what_is_found_and_what_is_left_out()
 		local out = looked({ folder }, JPEG)
 		-- The JPEG is only converted if it's to change.
 		eq(#out.found, 2)
-		eq(out.found[1].is_already_so, true)
-		eq(out.found[1].image_width .. " " .. out.found[1].image_height, "48 32")
+		eq(out.found[1].has_requested_format, true)
+		eq(out.found[1].original_width .. " " .. out.found[1].original_height, "48 32")
 		eq(out.found[2].copy_name, "sea 2.jpg")
-		eq(out.found[2].is_copy_numbered, true)
-		eq(out.found[2].image_pixels, 16)
-		eq(out.found[2].is_already_so, false)
+		eq(out.found[2].is_copy_name_numbered, true)
+		eq(out.found[2].max_pixel_count, 16)
+		eq(out.found[2].has_requested_format, false)
 		eq(out.others, 1)
 		eq(out.below, 1)
 		eq(out.folders, 1)
@@ -98,8 +98,8 @@ function T.two_originals_of_one_name_get_two_copies()
 	with({ ["a.png"] = small_png(RED), ["a.bmp"] = test_picture("bits.bmp") }, function(folder)
 		local all = looked({ folder }, JPEG).found
 		local out = converted(new(), all, JPEG)
-		eq(out["a.png"].failed_why, nil)
-		eq(out["a.bmp"].failed_why, nil)
+		eq(out["a.png"].error_message, nil)
+		eq(out["a.bmp"].error_message, nil)
 		eq(names(folder), "a 2.jpg, a.bmp, a.jpg, a.png")
 	end)
 end
@@ -108,9 +108,9 @@ function T.a_broken_one_does_not_stop_the_others()
 	local whole = small_png(RED)
 	with({ ["1.png"] = whole, ["2.png"] = "nothing", ["3.png"] = whole:sub(1, 40), ["4.png"] = whole }, function(folder)
 		local out = converted(new(), looked({ folder }, JPEG).found, JPEG)
-		eq(out["1.png"].written_name, "1.jpg")
-		eq(out["4.png"].written_name, "4.jpg")
-		assert(out["2.png"].failed_why and out["3.png"].failed_why)
+		eq(out["1.png"].final_name, "1.jpg")
+		eq(out["4.png"].final_name, "4.jpg")
+		assert(out["2.png"].error_message and out["3.png"].error_message)
 		eq(names(folder), "1.jpg, 1.png, 2.png, 3.png, 4.jpg, 4.png")
 		eq(files.read_file(folder .. "/1.png"), whole)
 	end)
@@ -120,7 +120,7 @@ function T.a_name_taken_since_is_not_overwritten()
 	with({ ["sea.png"] = small_png(RED) }, function(folder)
 		local all = looked({ folder }, JPEG).found
 		assert(files.replace_file(folder .. "/sea.jpg", "somebody's"))
-		eq(converted(new(), all, JPEG)["sea.png"].written_name, "sea 2.jpg")
+		eq(converted(new(), all, JPEG)["sea.png"].final_name, "sea 2.jpg")
 		eq(files.read_file(folder .. "/sea.jpg"), "somebody's")
 	end)
 end
@@ -128,7 +128,7 @@ end
 function T.what_a_jpeg_loses_is_told()
 	with({ ["half.png"] = small_png(0x80ff0000) }, function(folder)
 		local one = converted(new(), looked({ folder }, JPEG).found, JPEG)["half.png"]
-		assert(one.copy_lacks and one.copy_lacks:find("white", 1, true), one.copy_lacks)
+		assert(one.data_loss_message and one.data_loss_message:find("white", 1, true), one.data_loss_message)
 	end)
 end
 
@@ -144,7 +144,7 @@ function T.a_folder_that_takes_nothing_is_given_up()
 	end
 	with({ ["1.png"] = small_png(RED), ["2.png"] = small_png(RED), ["3.png"] = small_png(RED), ["4.png"] = small_png(RED), ["5.png"] = small_png(RED) }, function(folder)
 		local out = converted(new(nil, own), looked({ folder }, JPEG).found, JPEG)
-		for i = 1, 5 do eq(out[i .. ".png"].failed_why, "The copy can't be saved: No space left on device.") end
+		for i = 1, 5 do eq(out[i .. ".png"].error_message, "The copy can't be saved: No space left on device.") end
 		assert(tries <= 2, "tried again and again")
 		eq(names(folder), "1.png, 2.png, 3.png, 4.png, 5.png")
 	end)
@@ -156,7 +156,7 @@ function T.stopping_keeps_what_is_finished_and_nothing_else()
 	with(all, function(folder)
 		local count, is_over, stop = 0, false, nil
 		stop = new().convert_images(looked({ folder }, JPEG).found, JPEG, function(one)
-			eq(one.converted_copy.failed_why, nil)
+			eq(one.converted_copy.error_message, nil)
 			count = count + 1
 			if count == 3 then stop() end
 		end, function() is_over = true end)
@@ -173,16 +173,16 @@ function T.a_converter_that_ends_is_replaced_once()
 	local function start()
 		starts = starts + 1
 		if starts > 1 then return new_hand(files) end
-		local hand = { look_through = function() end, stop_image = function(told) told() end, close_converter = function() end }
+		local hand = { find_images = function() end, cancel_conversion = function(told) told() end, close = function() end }
 		hand.convert_image = function(found, _, part)
 			assert(files.replace_file(found.copy_folder .. "/" .. part, "half"))
-			sockets.schedule(function() hand.converter_lost("killed") end, 0)
+			sockets.schedule(function() hand.on_converter_exit("killed") end, 0)
 		end
 		return hand
 	end
 	with({ ["1.png"] = small_png(RED) }, function(folder)
 		local all = looked({ folder }, JPEG).found
-		eq(converted(new(start), all, JPEG)["1.png"].written_name, "1.jpg")
+		eq(converted(new(start), all, JPEG)["1.png"].final_name, "1.jpg")
 		eq(starts, 2)
 		eq(names(folder), "1.jpg, 1.png")
 	end)
@@ -194,17 +194,17 @@ function T.what_is_told_over_a_connection()
 	local connect = require("linux.connections")(c, memory, sockets)
 	local sides = {}
 	local function start()
-		return apart.start(function()
+		return apart.create_conversion_client(function()
 			local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_NONBLOCK + c.SOCK_CLOEXEC, 0)
-			sides[#sides + 1] = apart.serve(connect(other), new_hand(files))
+			sides[#sides + 1] = apart.serve_conversions(connect(other), new_hand(files))
 			return connect(assert(one))
 		end)
 	end
 	with({ ["1.png"] = small_png(0x80ff0000), ["2.png"] = "nothing" }, function(folder)
 		local out = converted(new(start), looked({ folder }, JPEG).found, JPEG)
-		eq(out["1.png"].written_name, "1.jpg")
-		assert(out["1.png"].copy_byte_count > 0 and out["1.png"].copy_lacks:find("white", 1, true))
-		assert(out["2.png"].failed_why:find("Can't be read", 1, true))
+		eq(out["1.png"].final_name, "1.jpg")
+		assert(out["1.png"].copy_byte_count > 0 and out["1.png"].data_loss_message:find("white", 1, true))
+		assert(out["2.png"].error_message:find("Can't be read", 1, true))
 		-- The size of the broken one isn't known, so nothing is converted beside it.
 		eq(#sides, 1)
 		wait_until(function() return sides[1]() end)
@@ -213,11 +213,11 @@ end
 
 function T.to_png_and_nothing_twice()
 	with({ ["four.jpg"] = test_picture("four.jpg") }, function(folder)
-		eq(converted(new(), looked({ folder }, PNG).found, PNG)["four.jpg"].written_name, "four.png")
+		eq(converted(new(), looked({ folder }, PNG).found, PNG)["four.jpg"].final_name, "four.png")
 		local out = looked({ folder }, PNG)
 		eq(out.found[1].copy_name, "four 2.png")
-		eq(out.found[1].is_already_so, false)
-		eq(out.found[2].is_already_so, true)
+		eq(out.found[1].has_requested_format, false)
+		eq(out.found[2].has_requested_format, true)
 	end)
 end
 
@@ -245,7 +245,7 @@ function T.many_copies_are_one_change()
 		eq(change.is_change, true)
 		assert(said:find("Converted 2 images to JPEG.", 1, true) and said:find("white", 1, true), said)
 		eq(#failed, 1)
-		assert(failed[1].converted_copy.failed_why:find("Can't be read", 1, true))
+		assert(failed[1].converted_copy.error_message:find("Can't be read", 1, true))
 		eq(its_converting.stop_converting(window), false)
 	end)
 end
@@ -254,25 +254,25 @@ function T.many_get_another_width_over_a_connection()
 	local apart = require("image.conversion_process")
 	local connect = require("linux.connections")(support.libc, memory, sockets)
 	local function start()
-		return apart.start(function()
+		return apart.create_conversion_client(function()
 			local c = support.libc
 			local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_NONBLOCK + c.SOCK_CLOEXEC, 0)
-			apart.serve(connect(other), new_hand(files))
+			apart.serve_conversions(connect(other), new_hand(files))
 			return connect(assert(one))
 		end)
 	end
 	with({ ["four.jpg"] = test_picture("four.jpg"), ["red.png"] = small_png(RED) }, function(folder)
 		local how = resizing_to({ width_limits = { at_least = 12, at_most = 12 } })
 		local out = converted(new(start), looked({ folder }, how).found, how)
-		eq(out["four.jpg"].written_name, "four 2.jpg")
-		eq(out["red.png"].written_name, "red.jpg")
+		eq(out["four.jpg"].final_name, "four 2.jpg")
+		eq(out["red.png"].final_name, "red.jpg")
 		local all = looked({ folder }, how).found
-		eq(all[1].original_path:match("[^/]*$") .. " " .. all[1].image_width .. " " .. all[1].image_height, "four 2.jpg 12 8")
-		eq(all[4].original_path:match("[^/]*$") .. " " .. all[4].image_width .. " " .. all[4].image_height, "red.png 4 4")
+		eq(all[1].original_path:match("[^/]*$") .. " " .. all[1].original_width .. " " .. all[1].original_height, "four 2.jpg 12 8")
+		eq(all[4].original_path:match("[^/]*$") .. " " .. all[4].original_width .. " " .. all[4].original_height, "red.png 4 4")
 		eq(files.read_file(folder .. "/four.jpg"), test_picture("four.jpg"))
 		-- Nobody chose what gives.
 		how = resizing_to({ width_limits = { at_least = 12, at_most = 12 }, height_limits = { at_least = 2, at_most = 2 } })
-		assert(converted(new(start), { looked({ folder .. "/red.png" }, how).found[1] }, how)["red.png"].failed_why:find("proportions", 1, true))
+		assert(converted(new(start), { looked({ folder .. "/red.png" }, how).found[1] }, how)["red.png"].error_message:find("proportions", 1, true))
 	end)
 end
 

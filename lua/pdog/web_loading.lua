@@ -2,7 +2,7 @@
 --
 --   web_loading.new(options) -> Loading
 --     network: linux.network's. settings(), allow(rule): the rules for everything, as pdog.web_access has them. files, saving, now_unix_seconds, log: as elsewhere in the program. state, cache: folders; cache nil: nothing is kept
---     path_of(at): the path of a thing on the disk, or nil. place_of: search.indexed_source's PlaceOf. read_picture: image.image's read
+--     path_of(at): the path of a thing on the disk, or nil. place_of: search.indexed_source's PlaceOf. read_picture: image.image_reader's read
 --   Loading:
 --     access: an pdog.web_access. may_schema(address), allow_schema(host) -> why not, or nil; host nil: everything
 --     get(address, path, is_once, told): told(bytes), or told(nil, why). path: of the document that has the picture, or nil. is_once: whatever the rules say
@@ -13,7 +13,7 @@ local indexed = require("search.indexed_source")
 local on_disk = require("files.file_system")
 local networks = require("net.network")
 local paints = require("draw.paint")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local remote_pictures = require("pdog.remote_images")
 local results = require("results")
 local rules = require("pdog.web_rules")
@@ -62,7 +62,7 @@ function M.new(o)
 		local is_over = false
 		local running = get(address, path, is_once, function(bytes, why)
 			if not bytes then return done(nil, why) end
-			o.read_picture({ path = nil, bytes = bytes, enlarged = nil }, { fit = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
+			o.read_picture({ path = nil, bytes = bytes, enlarged = nil }, { max_output_size = { width = fit.width, height = fit.height } }, function(image, no) if not is_over then done(image, no) end end)
 		end)
 		return { cancel = function()
 			is_over = true

@@ -1,37 +1,34 @@
--- What a color profile (ICC.1) says about itself.
---
---   name(profile) -> its description, or nil
---   space(profile) -> the colors that it's for, such as "RGB", "GRAY" and "CMYK"
---   chunk(profile) -> for a PNG file (third edition, 11.3.2.3), compressed as blocks that are only stored (RFC 1950 and 1951)
-local bytes = require("image.metadata.bytes")
+-- Reads what an ICC profile (ICC.1) says about itself, and embeds profiles in PNG files.
+local byte_functions = require("image.metadata.bytes")
 
 local png_chunks = require("draw.png_chunk")
 
 local M = {}
 
-local MOST_TAGS, ENGLISH = 200, "en"
+local MAX_TAGS, ENGLISH_LANGUAGE_CODE = 200, "en"
 
-function M.name(s)
-	--: is(s, String)
+-- find_profile_name(profile): Returns the description of the profile, or nil.
+function M.find_profile_name(profile)
+	--: is(profile, String)
 	--: returns(Optional(String))
-	local number, part = bytes.number, bytes.read_byte_range
+	local read_unsigned_integer, read_byte_range = byte_functions.read_unsigned_integer, byte_functions.read_byte_range
 	local worked, name = pcall(function()
-		for i = 0, math.min(MOST_TAGS, number(s, 129, 4, false)) - 1 do
-			local at = 133 + i * 12
-			if s:sub(at, at + 3) ~= "desc" then continue end
-			local from = number(s, at + 4, 4, false) + 1
-			local kind = part(s, from, 4)
-			if kind == "desc" then return bytes.text((part(s, from + 12, number(s, from + 8, 4, false)):gsub("%z.*$", ""))) end
-			if kind ~= "mluc" then return nil end
-			-- One text for each language.
-			local first = nil --: is(first, Optional(String))
-			for k = 0, math.min(MOST_TAGS, number(s, from + 8, 4, false)) - 1 do
-				local record = from + 16 + k * 12
-				local text = bytes.utf16(part(s, from + number(s, record + 8, 4, false), number(s, record + 4, 4, false)), false):gsub("%z+$", "")
-				if part(s, record, 2) == ENGLISH then return text end
-				first = first or text
+		for i = 0, math.min(MAX_TAGS, read_unsigned_integer(profile, 129, 4, false)) - 1 do
+			local entry_position = 133 + i * 12
+			if profile:sub(entry_position, entry_position + 3) ~= "desc" then continue end
+			local tag_position = read_unsigned_integer(profile, entry_position + 4, 4, false) + 1
+			local tag_type = read_byte_range(profile, tag_position, 4)
+			if tag_type == "desc" then return byte_functions.utf8_from_utf8_or_latin1((read_byte_range(profile, tag_position + 12, read_unsigned_integer(profile, tag_position + 8, 4, false)):gsub("%z.*$", ""))) end
+			if tag_type ~= "mluc" then return nil end
+			-- There is one text for each language.
+			local first_text = nil --: is(first_text, Optional(String))
+			for record_index = 0, math.min(MAX_TAGS, read_unsigned_integer(profile, tag_position + 8, 4, false)) - 1 do
+				local record_position = tag_position + 16 + record_index * 12
+				local text = byte_functions.utf8_from_utf16(read_byte_range(profile, tag_position + read_unsigned_integer(profile, record_position + 8, 4, false), read_unsigned_integer(profile, record_position + 4, 4, false)), false):gsub("%z+$", "")
+				if read_byte_range(profile, record_position, 2) == ENGLISH_LANGUAGE_CODE then return text end
+				first_text = first_text or text
 			end
-			return first
+			return first_text
 		end
 		return nil
 	end)
@@ -39,25 +36,28 @@ function M.name(s)
 	return name
 end
 
-function M.space(s)
-	--: is(s, String)
+-- get_color_space(profile): Returns the color space of the image data that the profile is for, such as "RGB", "GRAY" or "CMYK".
+function M.get_color_space(profile)
+	--: is(profile, String)
 	--: returns(String)
-	return (s:sub(17, 20):gsub("%s+$", ""))
+	return (profile:sub(17, 20):gsub("%s+$", ""))
 end
 
-function M.chunk(profile)
+-- create_png_profile_chunk(profile): Returns an iCCP chunk (PNG third edition, 11.3.2.3). The profile is in stored blocks, without
+-- compression (RFC 1950 and 1951).
+function M.create_png_profile_chunk(profile)
 	--: is(profile, String)
 	--: returns(png_chunks.PngChunk)
-	local a, b, parts = 1, 0, {} --: is(parts, List(String))
+	local adler_low, adler_high, parts = 1, 0, {} --: is(parts, List(String))
 	for i = 1, #profile do
-		a = (a + (profile:byte(i) or 0)) % 65521
-		b = (b + a) % 65521
+		adler_low = (adler_low + (profile:byte(i) or 0)) % 65521
+		adler_high = (adler_high + adler_low) % 65521
 	end
-	for at = 1, #profile, 65535 do
-		local part = profile:sub(at, at + 65534)
-		parts[#parts + 1] = (at + 65535 > #profile and "\1" or "\0") .. bytes.write(#part, 2, true) .. bytes.write(65535 - #part, 2, true) .. part
+	for position = 1, #profile, 65535 do
+		local part = profile:sub(position, position + 65534)
+		parts[#parts + 1] = (position + 65535 > #profile and "\1" or "\0") .. byte_functions.bytes_from_unsigned_integer(#part, 2, true) .. byte_functions.bytes_from_unsigned_integer(65535 - #part, 2, true) .. part
 	end
-	return { chunk_type = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes.write(b, 2, false) .. bytes.write(a, 2, false) }
+	return { chunk_type = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. byte_functions.bytes_from_unsigned_integer(adler_high, 2, false) .. byte_functions.bytes_from_unsigned_integer(adler_low, 2, false) }
 end
 
 return M

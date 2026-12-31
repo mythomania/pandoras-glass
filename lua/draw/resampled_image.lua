@@ -22,10 +22,10 @@ local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x40
 --: local Pixels = memories.UInt32s
 --: local Scaling = resampling.Scaling
 --: local Taps = resampling.Taps
---: TileImage = { tile = mipmap_tiles.Tile, image = pixel_images.PixelImage, tile_placement = mipmap_tiles.TilePlacement, source_box = mipmap_tiles.Box }
+--: TileImage = { tile = mipmap_tiles.MipmapTile, image = pixel_images.PixelImage, tile_placement = mipmap_tiles.TilePlacement, source_box = mipmap_tiles.Box }
 -- An image that is available in several sizes, split into tiles.
 -- is_animated: it's soon replaced by the next frame. Showing an approximation first would flicker, so it's never done for these.
---: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = change_tracking.Changes, request_visible_tiles = Function({ mipmap_tiles.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.Tile }, { Optional(pixel_images.PixelImage) }) }
+--: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = change_tracking.Changes, request_visible_tiles = Function({ mipmap_tiles.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ mipmap_tiles.MipmapTile }, { Optional(pixel_images.PixelImage) }) }
 -- x, y, width, height: the box of the whole image. number: which image of the pyramid, if it has several.
 -- visible_source_box: the part that can become visible by moving, in pixels of the image. nil: all of it.
 -- The needed tiles are only determined when it's drawn, so zooming doesn't need a new list.
@@ -52,14 +52,14 @@ local ROUNDING_HALVES, WEIGHT_BITS, CHANNEL_PAIR_MASK, INTEGER_WEIGHT_SUM = 0x40
 -- x, y: the position of the image's top left corner in the original.
 -- source_pixels_per_pixel: how many pixels of the original a pixel of the image is wide.
 -- device_x0 to device_y1: a box in device pixels that contains all of it, with a small margin.
---: ImagePart = {
+--: ScaledImagePart = {
 --:   image = pixel_images.PixelImage, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number,
 --:   source_pixels_per_pixel = Number, horizontal_taps = Taps, vertical_taps = Taps,
 --:   device_x0 = Number, device_y0 = Number, device_x1 = Number, device_y1 = Number,
 --: }
 -- device_to_source: from device pixels to pixels of the original.
 -- is_approximation: `scaling` is a faster one than requested, because the content is being resized or rotated.
---: ScaledImagePlan = { discriminator = "scaled", device_to_source = Affine, image_parts = List(ImagePart), scaling = Scaling, is_approximation = Boolean }
+--: ScaledImagePlan = { discriminator = "scaled", device_to_source = Affine, image_parts = List(ScaledImagePart), scaling = Scaling, is_approximation = Boolean }
 
 local M = {}
 
@@ -143,7 +143,7 @@ function ScaledImageRenderer:add_margin(pyramid, tile_image, margin)
 	for index = 0, 8 do
 		local column, row = tile.column + index % 3 - 1, tile.row + floor(index / 3) - 1
 		if index ~= 4 and column >= 0 and row >= 0 then
-			local neighbor = pyramid.tile({ mipmap_level = tile.mipmap_level, column = column, row = row, number = tile.number })
+			local neighbor = pyramid.tile({ mipmap_level = tile.mipmap_level, column = column, row = row, frame_number = tile.frame_number })
 			if neighbor then neighbors[index], neighbor_mask = neighbor, bor(neighbor_mask, lshift(1, index)) end
 		end
 	end
@@ -156,7 +156,7 @@ function ScaledImageRenderer:add_margin(pyramid, tile_image, margin)
 	local function convert_to_neighbor(position, tile_size, neighbor_size)
 		--: is(position, Number); is(tile_size, Number); is(neighbor_size, Number)
 		--: returns(Optional(Number))
-		if position < 0 then return mipmap_tiles.TILE + position end
+		if position < 0 then return mipmap_tiles.TILE_SIDE_PX + position end
 		return position - tile_size < neighbor_size and position - tile_size or nil
 	end
 	local function get_pixel(x, y)
@@ -214,7 +214,7 @@ function ScaledImageRenderer:create_plan(paint, from_device, region)
 	local source_pixels_per_column, source_pixels_per_row = sqrt(device_to_source.a * device_to_source.a + device_to_source.c * device_to_source.c), sqrt(device_to_source.b * device_to_source.b + device_to_source.d * device_to_source.d)
 	local min_source_pixels, oversampling = min(source_pixels_per_column, source_pixels_per_row), 2 ^ scaling.source_oversampling_log2
 	local image_parts = {}
-	--: is(image_parts, List(ImagePart))
+	--: is(image_parts, List(ScaledImagePart))
 	local is_axis_aligned = device_to_source.b == 0 and device_to_source.c == 0
 	local function add_part(source_image, x0, y0, x1, y1, x, y, source_pixels_per_pixel)
 		--: is(source_image, pixel_images.PixelImage)
@@ -294,7 +294,7 @@ end
 -- resampled_rows: by slot, with four channels per pixel. Empty if integer_resampling is used.
 -- row_by_slot: which row of the image each slot contains.
 --: AxisAlignedPart = {
---:   integer_resampling = Optional(IntegerResampling), image_part = ImagePart, first_visible_x = Number, visible_end_x = Number,
+--:   integer_resampling = Optional(IntegerResampling), image_part = ScaledImagePart, first_visible_x = Number, visible_end_x = Number,
 --:   first_source_columns = memories.Int32s, weight_offsets = memories.Int32s, resampled_rows = memories.Floats,
 --:   row_by_slot = Map(Number, Number),
 --: }
@@ -313,7 +313,7 @@ end
 local function create_axis_aligned_part(memory, from_device, image_part, x0, x1)
 	--: is(memory, memories.Memory)
 	--: is(from_device, Affine)
-	--: is(image_part, ImagePart)
+	--: is(image_part, ScaledImagePart)
 	--: is(x0, Number); is(x1, Number)
 	--: returns(Optional(AxisAlignedPart))
 	local width, first_x, end_x = x1 - x0, huge, -huge
@@ -428,10 +428,10 @@ ScaledRowWriter.__index = ScaledRowWriter
 -- known_part_by_image_part: shared by cells in the same column, whose rows can be the ones after those of the cell above. It's filled here.
 -- nil: not shared.
 local function create_scaled_row_writer(memory, from_device, image_parts, x0, x1, known_part_by_image_part)
-	--: is(known_part_by_image_part, Optional(Map(ImagePart, AxisAlignedPart)))
+	--: is(known_part_by_image_part, Optional(Map(ScaledImagePart, AxisAlignedPart)))
 	--: is(memory, memories.Memory)
 	--: is(from_device, Affine)
-	--: is(image_parts, List(ImagePart))
+	--: is(image_parts, List(ScaledImagePart))
 	--: is(x0, Number); is(x1, Number)
 	--: returns(ScaledRowWriter)
 	local is_upright, axis_aligned_parts = from_device.b == 0 and from_device.c == 0, {}
@@ -647,7 +647,7 @@ function CachedRows:find_cell(column, row)
 	--: returns(Optional(Cell), Optional(Function({}, { Cell })))
 	local scaler, grid, image_ids, image_parts = self.scaler, self.grid, {}, {}
 	--: is(image_ids, List(Number))
-	--: is(image_parts, List(ImagePart))
+	--: is(image_parts, List(ScaledImagePart))
 	local x, y = column * CELL_SIZE, row * CELL_SIZE
 	for _, image_part in ipairs(self.image_parts) do
 		if image_part.device_x0 < x + CELL_SIZE and image_part.device_x1 > x and image_part.device_y0 < y + CELL_SIZE and image_part.device_y1 > y then image_ids[#image_ids + 1], image_parts[#image_parts + 1] = scaler:get_image_id(image_part.image), image_part end
@@ -663,7 +663,7 @@ function CachedRows:find_cell(column, row)
 		end
 	end
 	return nil, function()
-		local known_part_by_image_part = self.known_parts_by_column[column] or {} --: is(known_part_by_image_part, Map(ImagePart, AxisAlignedPart))
+		local known_part_by_image_part = self.known_parts_by_column[column] or {} --: is(known_part_by_image_part, Map(ScaledImagePart, AxisAlignedPart))
 		self.known_parts_by_column[column] = known_part_by_image_part
 		local pixels, row_writer = scaler.memory.UInt32s(CELL_SIZE * CELL_SIZE), create_scaled_row_writer(scaler.memory, grid.from_device, image_parts, x, x + CELL_SIZE, known_part_by_image_part)
 		local row_step = grid.scaling.skips_source_pixels and 2 or 1
@@ -732,7 +732,7 @@ function ScaledImageRenderer:create_cached_rows(source, plan, deferred_render_ta
 	--: returns(CachedRows)
 	local grid, origin_x, origin_y = self:get_cell_grid(source, plan.device_to_source, plan.scaling)
 	local image_parts, current_cells, approximate_scaling = {}, {}, preview_scaling or plan.scaling.scaling_while_resizing
-	--: is(image_parts, List(ImagePart))
+	--: is(image_parts, List(ScaledImagePart))
 	--: is(current_cells, Map(Number, Cell))
 	for index, image_part in ipairs(plan.image_parts) do
 		image_parts[index] = { image = image_part.image, x0 = image_part.x0, y0 = image_part.y0, x1 = image_part.x1, y1 = image_part.y1, x = image_part.x, y = image_part.y, source_pixels_per_pixel = image_part.source_pixels_per_pixel, horizontal_taps = image_part.horizontal_taps, vertical_taps = image_part.vertical_taps, device_x0 = image_part.device_x0 - origin_x, device_y0 = image_part.device_y0 - origin_y,
@@ -742,7 +742,7 @@ function ScaledImageRenderer:create_cached_rows(source, plan, deferred_render_ta
 	--: is(preview_rows, Optional(CachedRows))
 	if approximate_scaling and deferred_render_tasks then
 		local device_to_source, approximate_parts = plan.device_to_source, {}
-		--: is(approximate_parts, List(ImagePart))
+		--: is(approximate_parts, List(ScaledImagePart))
 		local source_pixels_per_column, source_pixels_per_row = sqrt(device_to_source.a * device_to_source.a + device_to_source.c * device_to_source.c), sqrt(device_to_source.b * device_to_source.b + device_to_source.d * device_to_source.d)
 		for index, image_part in ipairs(plan.image_parts) do
 			approximate_parts[index] = { image = image_part.image, x0 = image_part.x0, y0 = image_part.y0, x1 = image_part.x1, y1 = image_part.y1, x = image_part.x, y = image_part.y, source_pixels_per_pixel = image_part.source_pixels_per_pixel, horizontal_taps = resampling.get_taps(self.memory, approximate_scaling, source_pixels_per_column / image_part.source_pixels_per_pixel),
@@ -752,7 +752,7 @@ function ScaledImageRenderer:create_cached_rows(source, plan, deferred_render_ta
 		--: is(approximate_plan, ScaledImagePlan)
 		preview_rows = self:create_cached_rows(source, approximate_plan, nil, nil)
 	end
-	local is_opaque, known_parts_by_column = nil, {} --: is(is_opaque, Optional(Boolean)); is(known_parts_by_column, Map(Number, Map(ImagePart, AxisAlignedPart)))
+	local is_opaque, known_parts_by_column = nil, {} --: is(is_opaque, Optional(Boolean)); is(known_parts_by_column, Map(Number, Map(ScaledImagePart, AxisAlignedPart)))
 	return setmetatable({ known_parts_by_column = known_parts_by_column, scaler = self, grid = grid, image_parts = image_parts, origin_x = origin_x, origin_y = origin_y, current_row = huge, current_cells = current_cells, is_opaque = is_opaque, preview_rows = preview_rows, deferred_render_tasks = deferred_render_tasks }, CachedRows)
 end
 

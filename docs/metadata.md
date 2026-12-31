@@ -6,7 +6,7 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 
 ## Reading
 
-`lua/picture/metadata/` works in two steps, each with a list that others can be added to:
+`lua/image/metadata/` works in two steps, each with a list that others can be added to:
 
 1. **Containers** (`containers.lua`) find metadata in a file and return it as **blocks**: EXIF, XMP, IPTC, color profile, text with a keyword, or something unknown with its name and size. There is one for each of PNG, JPEG, WebP, GIF, TIFF, and HEIC and AVIF.
 2. **Readers** (in `interpreting.lua`) turn blocks into named values. Each gets all blocks and adds a section for what it recognizes: sd-webui, ComfyUI, NovelAI, character cards, then what cameras and editors write. Text that no reader recognizes is shown as it is. Programs that generate images are a list of their own, in `ai_generator_metadata.lua`.
@@ -25,7 +25,7 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 
 **Security.** Files come from strangers. The parsers are our own Lua code on strings, as for ZIP and tar (interfaces.md), so a malicious file can't corrupt memory and no sandboxed process is needed. Every read checks bounds, and there are limits for the number of blocks and tags, nesting, and the size of decompressed text (16 MB). An error affects only the block it's in, which is listed under "Not read" with the reason.
 
-**Stealth metadata** is in the lowest bits of the pixels, so the image has to be decoded, which happens in the sandboxed process of `image.image`, with `is_stored` for the exact values. It's only done when metadata is asked for and the format is lossless (PNG, lossless WebP, TIFF). First only the columns with the 15-byte signature are fetched, then only the columns with data.
+**Stealth metadata** is in the lowest bits of the pixels, so the image has to be decoded, which happens in the sandboxed process of `image.image_reader`, with `should_keep_stored_colors` for the exact values. It's only done when metadata is asked for and the format is lossless (PNG, lossless WebP, TIFF). First only the columns with the 15-byte signature are fetched, then only the columns with data.
 
 **Krita and OpenRaster files** (docs/media.md, "Files with a flattened image inside") have their facts in XML inside the zip. `image.metadata.image_metadata` gets `flattened` and asks it when a file begins as one of them. Shown: the document (title, subject, description, keywords, author, license, when it was made and changed, editing time), the image (resolution, color model, bit depth, profile, software), and the layers as a tree, each a line with its kind, whether it's visible, its opacity and its blend mode. `description` (also the title), `keywords`, `author`, `software`, `width_px` and `height_px` become properties. XML that can't be read is said under "Not read", and the image still shows.
 
@@ -98,14 +98,14 @@ Cropping destroys stealth metadata, so its text is stored as PNG text with the s
 
 ### Pixels
 
-An edited image, which is cropped or has a drawing on it, keeps the format of the file if that is PNG or JPEG, with its bit depth and color profile (`crop_file.lua`).
+An edited image, which is cropped or has a drawing on it, keeps the format of the file if that is PNG or JPEG, with its bit depth and color profile (`image_cropper.lua`).
 
 | Format | Edited, it is | Lost | "Save" |
 |---|---|---|---|
 | PNG | a PNG with the same pixels, 8 or 16 bits, gray or color, transparency, color profile. Encoded again, but without loss | palette, interlacing, suggested background | yes |
 | Animated PNG | a PNG of the first frame | the other frames | no |
 | JPEG, if the area begins at a block on the left and at the top | a JPEG with the same blocks (`jpeg_crop.lua`, the same result as `jpegtran -crop`). Only those that something is drawn on are encoded again | nothing, but for those blocks | yes |
-| JPEG, any other area | a JPEG that is encoded again (`jpeg_again.lua`) | a little quality; CMYK becomes RGB | yes |
+| JPEG, any other area | a JPEG that is encoded again (`jpeg_reencoding.lua`) | a little quality; CMYK becomes RGB | yes |
 | TIFF, WebP, HEIC, AVIF | a PNG of the decoded pixels, with 16 bits if the file has more than 8 | floating point is rounded to 16 bits, CMYK becomes RGB | no |
 | GIF | a PNG of the first frame | the other frames | no |
 

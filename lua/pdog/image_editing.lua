@@ -1,17 +1,18 @@
 -- Has the PictureEdits (pdog.remote_image_edits) for the pictures of this computer.
 --
---   editing_pictures.new({ tools, open, cropping, without, made, originals, pixels }) -> a PictureEdits. pixels: as in pdog.opening_images. open: linux.system's open_picture. cropping: image.crop_file's. without: image.metadata.remove_metadata's
+--   editing_pictures.new({ tools, open, cropping, without, made, originals, pixels }) -> a PictureEdits. pixels: as in pdog.opening_images. open: linux.system's open_picture. cropping: image.image_cropper's. without: image.metadata.remove_metadata's
 --     made: of M.made(), whose pictures only this one gives out: each device needs its own, and it stays when the page is loaded again
 --     Originals: put_over(what, told): replaces what the file has, unless its digest (pdog.text_files) isn't `expects`. trashes: that goes to the trash first, and told gets its path there
 --       read_trashed(path, told): what was put there
 --
 -- Undoing doesn't depend on how much fits into the memory: originals are read from the trash, and an edited picture that isn't in the memory anymore is made again from the original.
-local crop_files = require("image.crop_file")
+local image_orientation = require("image.orientation")
+local crop_files = require("image.image_cropper")
 local boards = require("boards.board")
 local edits = require("pdog.remote_image_edits")
 local files = require("files.file")
 local memories = require("bind.memory")
-local pictures = require("image.image")
+local pictures = require("image.image_reader")
 local removing = require("image.metadata.remove_metadata")
 local results = require("results")
 local sources = require("video.video_source")
@@ -38,7 +39,7 @@ local MOST_BY = 512
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
 --: Originals = { put_over = Function({ ToPut, results.ResultCallback(Optional(String)) }, { Running }), read_trashed = Function({ String, results.ResultCallback(String) }, { Running }) }
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
---: Options = { tools = results.EventLoop, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.RemoveMetadata, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.ImageRectangle, Number }, { memories.UInt32s }) }
+--: Options = { tools = results.EventLoop, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), cropping = crop_files.ImageCropper, without = removing.RemoveMetadata, made = Made, originals = Originals, pixels = Function({ List(boards.Item), image_orientation.ImageRectangle, Number }, { memories.UInt32s }) }
 
 function M.create_edited_image_cache()
 	--: returns(Made)
@@ -76,7 +77,7 @@ function M.new(o)
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
 	local function open(file, enlarged, steps, fail, run)
-		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(run, Function({ pictures.Picture, String }, {}))
+		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(run, Function({ pictures.OpenImage, String }, {}))
 		--: returns()
 		steps.set_current_operation(file.read(function(got)
 			if got.discriminator ~= "done" then return fail(got) end
@@ -98,8 +99,8 @@ function M.new(o)
 		--: returns(Running)
 		local steps = results.create_operation_sequence()
 		open(file, nil, steps, function(result) told(result) end, function(picture, bytes)
-			local jpeg = cropping.parse_jpeg(bytes)
-			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.ImageFormatInfo)
+			local jpeg = cropping.parse_croppable_jpeg(bytes)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.frame_count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.list_additional_formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.mcu_width, step_y = jpeg.mcu_height } or nil } --: is(out, edits.ImageFormatInfo)
 			picture:close()
 			told(results.success(out))
 		end)
@@ -109,7 +110,7 @@ function M.new(o)
 	-- What is drawn over it, or nil, and why it can't be: it comes from another device.
 	local function over_of(shapes, by)
 		--: is(shapes, Optional(List(boards.Item))); is(by, Number)
-		--: returns(Optional(crop_files.RenderOverlay), Optional(String))
+		--: returns(Optional(pictures.RenderOverlay), Optional(String))
 		if not shapes or #shapes == 0 then return nil, nil end
 		local points, letters = 0, 0
 		-- False for what isn't a number, too.
@@ -151,17 +152,17 @@ function M.new(o)
 		if wanted.should_remove_metadata then
 			steps.set_current_operation(file.read(function(got)
 				if got.discriminator ~= "done" then return told(got) end
-				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.ImageRectangle))
-				o.without(got.value, own_part, over, function(new, is_png, said)
-					if not new then return told(results.failed(said)) end
-					local out = { bytes = new, is_png = is_png, said = said, from = text_files.digest(got.value) } --: is(out, Rendered)
+				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(image_orientation.ImageRectangle))
+				o.without(got.value, own_part, over, function(new, why)
+					if not new then return told(results.failed(why or "")) end
+					local out = { bytes = new.bytes, is_png = new.is_png, said = new.removal_message, from = text_files.digest(got.value) } --: is(out, Rendered)
 					told(results.success(out))
 				end)
 			end))
 			return steps.operation
 		end
 		open(file, by > 1 and by or nil, steps, function(result) told(result) end, function(picture, bytes)
-			local wide, high = floor(picture.width / picture.enlarged + 0.5), floor(picture.height / picture.enlarged + 0.5)
+			local wide, high = floor(picture.width / picture.enlargement_factor + 0.5), floor(picture.height / picture.enlargement_factor + 0.5)
 			local x, y, w, h = part and part.x or 0, part and part.y or 0, part and part.width or wide, part and part.height or high
 			-- It comes from another device.
 			local is_inside = x >= 0 and y >= 0 and w >= 1 and h >= 1 and x + w <= wide and y + h <= high
@@ -169,16 +170,16 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The image has changed."))
 			end
-			local own_part = steps_of.enlarged({ x = x, y = y, width = w, height = h }, picture.enlarged, picture.width, picture.height)
+			local own_part = steps_of.enlarge_rectangle({ x = x, y = y, width = w, height = h }, picture.enlargement_factor, picture.width, picture.height)
 			-- Rounding can add a row and a column.
-			if picture.enlarged > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MOST_ENLARGED then
+			if picture.enlargement_factor > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MAX_ENLARGED_PIXELS then
 				picture:close()
 				return told(results.failed("The image would be too large."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { quality_preset = wanted.quality_preset, most_bytes = wanted.most_bytes, number = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
+			cropping.crop_image({ source_image = picture, source_bytes = bytes, crop_rectangle = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, output_format = wanted.format or wanted.is_png and "png" or wanted.is_jpeg and "jpeg" or nil, quality = { quality_preset = wanted.quality_preset, max_file_bytes = wanted.most_bytes, format_quality = wanted.number }, should_remove_hidden_data = false, render_overlay = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
-				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.data_loss_message, from = text_files.digest(bytes) } --: is(out, Rendered)
+				local out = { bytes = new.bytes, is_png = new.format == "png", format = new.format, said = new.data_loss_message, from = text_files.digest(bytes) } --: is(out, Rendered)
 				told(results.success(out))
 			end)
 		end)

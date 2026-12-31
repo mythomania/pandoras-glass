@@ -182,7 +182,7 @@ function M.new(o)
 		opened.source.picture(image, function(full)
 			if not full then return then_("", 0, 0) end
 			local fitted = multiplied(o.memory, smaller.fit(o.memory, full, size))
-			o.written.write(fitted, function(there)
+			o.written.encode(fitted, function(there)
 				if there.discriminator ~= "done" then return then_("", 0, 0) end
 				o.written.store_bytes(file, what, there.value)
 				o.written.store_bytes(file, ("model texture %d size"):format(image), ("%d %d"):format(full.width, full.height))
@@ -252,7 +252,7 @@ function M.new(o)
 		o.opening.create_thumbnail(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_canceled() then return told({ discriminator = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
-			steps.set_current_operation(o.written.write(image, told, true))
+			steps.set_current_operation(o.written.encode_as_png(image, told))
 		end)
 		return steps.operation
 	end } --: is(own, views.ModelViews)

@@ -306,11 +306,29 @@ Drawing, images and screens:
 | `shape`, `paint` | what is filled; what it's filled with: a color, a gradient, an image or a video frame |
 | `coverage` | how much of each pixel a shape covers, from 0 to 1 |
 | `affine`, `transform` | the six numbers of a linear map with a translation; one that is applied to a group |
-| `image_pyramid`, `level`, `tile` | an image in several sizes; one of the sizes; a part of a level |
+| `image_pyramid` | an image in several sizes, each a `mipmap_level` that is loaded in `tile`s |
 | `scaling`, `kernel`, `taps` | how an image is resampled; the weight of a source pixel by its distance; the calculated weights |
 | `straight` alpha | the color values aren't premultiplied. Without this word, they are |
 | `<unit>_per_<unit>` | a ratio of sizes: `source_pixels_per_pixel`, `pixels_per_unit` |
 | `backdrop` | what is behind something that is drawn |
+
+Images:
+
+| Term | Meaning |
+|---|---|
+| `stored_…`, `displayed_…` | in the orientation in which the file has the pixels; as it's shown, after the EXIF orientation was applied |
+| `crop_rectangle` | the part of an image to read or keep, in pixels of the image as displayed |
+| `mipmap_level` | the image reduced by 2^n; 0 is the original. An image without pixels, such as an SVG, also has negative levels, which are larger. `finest_mipmap_level` is the largest version, `coarsest_mipmap_level` the first one that fits into one tile |
+| `tile` | a square part of a mipmap level |
+| `thumbnail`, `preview` | a small version for lists that the program makes; one that a file already contains, or a stored `thumbnail` |
+| vector image | an image without pixels, such as an SVG |
+| embedded image | an image inside a vector image. One inside a file of another format is an extracted image |
+| flattened image | the image that a file with layers, such as a Krita file, contains for programs that can't combine the layers |
+| `render_overlay` | returns what is drawn over an image |
+| `metadata_block` | the bytes of one standard, such as EXIF, in an image file |
+| MCU, `mcu` | minimum coded unit: the smallest group of blocks in a JPEG that can be copied by itself (ITU-T T.81) |
+| `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
+| `data_loss_message` | what a new image file lacks compared to the original, for the user |
 
 In all parts:
 

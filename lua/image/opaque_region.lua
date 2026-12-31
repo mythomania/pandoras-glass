@@ -1,141 +1,148 @@
--- Coarse opaque area of an animated picture with transparency, over all frames, for a window that lets the pointer through elsewhere. For still pictures, draw.opaque_region is exact.
---
---   solids.new(picture, told) -> solid; picture: one, or anything that is read like one. One that moves is there wherever one of its frames is. told(): once it's known
---   solid:rects(x, y, scale, leeway, w, h) -> where that is in a room of w by h that shows the picture from x, y on, each of its pixels as large as scale: whole numbers, `leeway` more around each, so
---     that a thin line can be had; nil: it isn't known yet, it can't be read, or there's nothing anywhere, which is no reason for it not to be had at all
---   solid:rects_of(memory, across, down, w, h, boxes) -> the same for a picture that fills this room in another way. across(x), down(y): which place of the picture is seen there. boxes: Rects in pixels of the picture that are opaque, too
---   solid:stop(): nobody wants to know any more
+-- Finds the approximate opaque region of a transparent image over all frames of its animation, for a window that lets the pointer through
+-- elsewhere. For still images, draw.opaque_region is exact.
 local memories = require("bind.memory")
 local opaque_regions = require("draw.opaque_region")
-local larges = require("image.large_image")
-local pictures = require("image.image")
+local large_image = require("image.large_image")
+local image_reader = require("image.image_reader")
 local popups = require("window.popup")
 
 local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
--- It's read as large as this at most, and that many of its pixels in each direction are one cell: a line of one pixel in a picture of 4000 still makes one of these an eighth opaque.
-local SIDE, CELL = 512, 4
--- What is less opaque than this (of 255) counts as nothing.
-local FAINT = 64
--- How many rectangles a window's input region gets at most.
-local MOST_PLACES = 1000
+-- MAX_READ_SIDE_PX: The image is reduced to this size at most. A line that is 1 pixel wide in an image of 4000 pixels still makes a reduced
+-- pixel 1/8 opaque.
+-- CELL_SIDE_PX: Size of a cell in reduced pixels.
+local MAX_READ_SIDE_PX, CELL_SIDE_PX = 512, 4
+-- Less opaque pixels count as transparent.
+local MIN_VISIBLE_ALPHA = 64
+-- Limit for the input region of a window.
+local MAX_RECTANGLES = 1000
 
 --: local Rect = popups.Rect
 
-local Solid = {}
-Solid.__index = Solid
+local OpaqueRegion = {}
+OpaqueRegion.__index = OpaqueRegion
 
-function M.new(picture, told)
-	--: is(picture, larges.Source); is(told, Function({}, {}))
-	--: returns(Solid)
-	-- cells: row after row, for those that have something.
-	local self = setmetatable({ across = 0, down = 0, width = picture.width, height = picture.height, cells = {}, is_known = false, has_any = false, request = nil, is_over = false }, Solid)
-	--: is(self.cells, Set(Number))
-	--: is(self.request, Optional(larges.Request))
-	local step = max(1, max(picture.width, picture.height) / SIDE)
-	local size = { width = max(1, floor(picture.width / step + 0.5)), height = max(1, floor(picture.height / step + 0.5)) } --: is(size, pictures.Size)
-	self.across, self.down = ceil(size.width / CELL), ceil(size.height / CELL)
-	local function add(image)
-		--: is(image, pictures.Image)
+-- create_opaque_region(image_source, callback): Reads all frames, then calls callback(). callback() isn't called after cancel().
+function M.create_opaque_region(image_source, callback)
+	--: is(image_source, large_image.ImageSource); is(callback, Function({}, {}))
+	--: returns(OpaqueRegion)
+	-- opaque_cells: The indexes of the cells, counted row by row, that are opaque in any frame.
+	local self = setmetatable({ column_count = 0, row_count = 0, width = image_source.width, height = image_source.height, opaque_cells = {}, is_loaded = false, has_opaque_cells = false, request = nil, is_canceled = false }, OpaqueRegion)
+	--: is(self.opaque_cells, Set(Number))
+	--: is(self.request, Optional(large_image.CancelableRequest))
+	local step = max(1, max(image_source.width, image_source.height) / MAX_READ_SIDE_PX)
+	local size = { width = max(1, floor(image_source.width / step + 0.5)), height = max(1, floor(image_source.height / step + 0.5)) } --: is(size, image_reader.ImageSize)
+	self.column_count, self.row_count = ceil(size.width / CELL_SIDE_PX), ceil(size.height / CELL_SIDE_PX)
+	local function add_opaque_cells(image)
+		--: is(image, image_reader.Image)
 		--: returns()
-		local px, cells, across = image.pixels, self.cells, self.across
+		local px, opaque_cells, column_count = image.pixels, self.opaque_cells, self.column_count
 		for y = 0, min(image.height, size.height) - 1 do
-			local from, row = y * image.width, floor(y / CELL) * across
+			local row_offset, first_cell = y * image.width, floor(y / CELL_SIDE_PX) * column_count
 			for x = 0, min(image.width, size.width) - 1 do
-				if px:get(from + x) >= FAINT * 2 ^ 24 then
-					cells[row + floor(x / CELL)] = true
-					self.has_any = true
+				if px:get(row_offset + x) >= MIN_VISIBLE_ALPHA * 2 ^ 24 then
+					opaque_cells[first_cell + floor(x / CELL_SIDE_PX)] = true
+					self.has_opaque_cells = true
 				end
 			end
 		end
 	end
-	local function read(number)
-		--: is(number, Number)
+	local function read_frame(frame_number)
+		--: is(frame_number, Number)
 		--: returns()
-		local wanted = { size = size, number = number, should_average_pixels = true } --: is(wanted, pictures.ImageReadOptions)
-		self.request = picture:read(wanted, function(image)
+		local read_options = { output_size = size, frame_number = frame_number, should_average_pixels = true } --: is(read_options, image_reader.ImageReadOptions)
+		self.request = image_source:read(read_options, function(image)
 			self.request = nil
-			if self.is_over then return end
+			if self.is_canceled then return end
 			if image then
-				add(image)
-				if number + 1 < picture.count then return read(number + 1) end
+				add_opaque_cells(image)
+				if frame_number + 1 < image_source.frame_count then return read_frame(frame_number + 1) end
 			end
-			self.is_known = image ~= nil
-			told()
+			self.is_loaded = image ~= nil
+			callback()
 		end)
 	end
-	read(0)
+	read_frame(0)
 	return self
 end
 
-function Solid:list_opaque_rectangles(x, y, scale, leeway, w, h)
-	--: is(x, Number); is(y, Number); is(scale, Number); is(leeway, Number); is(w, Number); is(h, Number)
+-- list_opaque_rectangles(x, y, scale, margin, w, h): Returns the opaque rectangles in integers for an image that is displayed at x, y in an
+-- area of w x h, or nil if the region isn't loaded, can't be read, or is empty. Returning nil for an empty region keeps the image
+-- reachable.
+--   scale: Displayed size of an image pixel.
+--   margin: Added on each side, so that the pointer can hit thin lines.
+function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
+	--: is(x, Number); is(y, Number); is(scale, Number); is(margin, Number); is(w, Number); is(h, Number)
 	--: returns(Optional(List(Rect)))
-	if not self.is_known or not self.has_any then return nil end
-	local across, down, cells = self.across, self.down, self.cells
-	local wide, high = self.width * scale / across, self.height * scale / down
-	local out, above = {}, {} --: is(out, List(Rect)); is(above, Map(String, Rect))
-	for row = 0, down - 1 do
-		local here, column = {}, 0 --: is(here, Map(String, Rect))
-		while column < across do
-			if cells[row * across + column] then
-				local first = column
-				while column < across and cells[row * across + column] do column = column + 1 end
-				local left, right = max(0, floor(x + first * wide - leeway)), min(w, ceil(x + column * wide + leeway))
-				local top, bottom = max(0, floor(y + row * high - leeway)), min(h, ceil(y + (row + 1) * high + leeway))
+	if not self.is_loaded or not self.has_opaque_cells then return nil end
+	local column_count, row_count, opaque_cells = self.column_count, self.row_count, self.opaque_cells
+	local cell_width, cell_height = self.width * scale / column_count, self.height * scale / row_count
+	local rectangles, rectangles_above = {}, {} --: is(rectangles, List(Rect)); is(rectangles_above, Map(String, Rect))
+	for row = 0, row_count - 1 do
+		local rectangles_in_row, column = {}, 0 --: is(rectangles_in_row, Map(String, Rect))
+		while column < column_count do
+			if opaque_cells[row * column_count + column] then
+				local first_column = column
+				while column < column_count and opaque_cells[row * column_count + column] do column = column + 1 end
+				local left, right = max(0, floor(x + first_column * cell_width - margin)), min(w, ceil(x + column * cell_width + margin))
+				local top, bottom = max(0, floor(y + row * cell_height - margin)), min(h, ceil(y + (row + 1) * cell_height + margin))
 				if right > left and bottom > top then
-					-- What is as wide as the one above it is one with it.
+					-- Extend the rectangle above if it has the same columns.
 					local key = ("%d %d"):format(left, right)
-					local one = above[key]
-					if one then one.h = bottom - one.y else
-						local new = { x = left, y = top, w = right - left, h = bottom - top } --: is(new, Rect)
-						one, out[#out + 1] = new, new
+					local rectangle = rectangles_above[key]
+					if rectangle then rectangle.h = bottom - rectangle.y else
+						local new_rectangle = { x = left, y = top, w = right - left, h = bottom - top } --: is(new_rectangle, Rect)
+						rectangle, rectangles[#rectangles + 1] = new_rectangle, new_rectangle
 					end
-					here[key] = one
+					rectangles_in_row[key] = rectangle
 				end
 			else column = column + 1 end
 		end
-		above = here
+		rectangles_above = rectangles_in_row
 	end
-	return out
+	return rectangles
 end
 
-function Solid:rects_of(memory, across, down, w, h, boxes)
-	--: is(memory, memories.Memory); is(across, Function({ Number }, { Number })); is(down, Function({ Number }, { Number })); is(w, Number); is(h, Number); is(boxes, List(Rect))
+-- list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles): Returns the opaque rectangles for an
+-- image that is displayed in an area of w x h in any arrangement, or nil if the region isn't loaded.
+--   image_x_from_x(x), image_y_from_y(y): Return the position in the image that is displayed there.
+--   opaque_rectangles: Parts of the image, in image pixels, that count as opaque in any case.
+function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, image_y_from_y, w, h, opaque_rectangles)
+	--: is(memory, memories.Memory); is(image_x_from_x, Function({ Number }, { Number })); is(image_y_from_y, Function({ Number }, { Number })); is(w, Number); is(h, Number); is(opaque_rectangles, List(Rect))
 	--: returns(Optional(List(Rect)))
-	if not self.is_known then return nil end
-	local columns, rows = self.across, self.down
-	local function cell_of(place, size, count)
-		--: is(place, Number); is(size, Number); is(count, Number)
+	if not self.is_loaded then return nil end
+	local column_count, row_count = self.column_count, self.row_count
+	local function get_cell_index(position, size, cell_count)
+		--: is(position, Number); is(size, Number); is(cell_count, Number)
 		--: returns(Number)
-		return max(0, min(count - 1, floor(place / size * count)))
+		return max(0, min(cell_count - 1, floor(position / size * cell_count)))
 	end
-	local seen = memory.Bytes(columns * rows)
-	for i = 0, columns * rows - 1 do if self.cells[i] then seen:set(i, 1) end end
-	for _, one in ipairs(boxes) do
-		for row = cell_of(one.y, self.height, rows), cell_of(one.y + one.h, self.height, rows) do
-			for column = cell_of(one.x, self.width, columns), cell_of(one.x + one.w, self.width, columns) do seen:set(row * columns + column, 1) end
+	local is_cell_opaque = memory.Bytes(column_count * row_count)
+	for i = 0, column_count * row_count - 1 do if self.opaque_cells[i] then is_cell_opaque:set(i, 1) end end
+	for _, rectangle in ipairs(opaque_rectangles) do
+		for row = get_cell_index(rectangle.y, self.height, row_count), get_cell_index(rectangle.y + rectangle.h, self.height, row_count) do
+			for column = get_cell_index(rectangle.x, self.width, column_count), get_cell_index(rectangle.x + rectangle.w, self.width, column_count) do is_cell_opaque:set(row * column_count + column, 1) end
 		end
 	end
-	local px, at = memory.UInt32s(w * h), memory.Int32s(w)
-	for x = 0, w - 1 do at:set(x, cell_of(across(x + 0.5), self.width, columns)) end
+	local px, columns_by_x = memory.UInt32s(w * h), memory.Int32s(w)
+	for x = 0, w - 1 do columns_by_x:set(x, get_cell_index(image_x_from_x(x + 0.5), self.width, column_count)) end
 	for y = 0, h - 1 do
-		local row = cell_of(down(y + 0.5), self.height, rows) * columns
-		for x = 0, w - 1 do if seen:get(row + at:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
+		local first_cell = get_cell_index(image_y_from_y(y + 0.5), self.height, row_count) * column_count
+		for x = 0, w - 1 do if is_cell_opaque:get(first_cell + columns_by_x:get(x)) ~= 0 then px:set(y * w + x, 0xff000000) end end
 	end
-	local drawn = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(drawn, opaque_regions.PixelBuffer)
-	return opaque_regions.find_input_rectangles(drawn, 1, MOST_PLACES)
+	local pixel_buffer = { pixels = px, width = w, height = h, stride = w, memory = memory } --: is(pixel_buffer, opaque_regions.PixelBuffer)
+	return opaque_regions.find_input_rectangles(pixel_buffer, 1, MAX_RECTANGLES)
 end
 
-function Solid:cancel()
-	self.is_over = true
+function OpaqueRegion:cancel()
+	--: returns()
+	self.is_canceled = true
 	local request = self.request
 	if request then request:cancel() end
 	self.request = nil
 end
 
-M.Solid = Solid
 
 return M

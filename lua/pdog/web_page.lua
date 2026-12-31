@@ -49,7 +49,7 @@ local M = {}
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
---: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Options = { web = servers.WebServer, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.ImageTileReader, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -101,7 +101,7 @@ function M.serve(o)
 		local name = names[path]
 		if not name then
 			count = count + 1
-			name = ("%d%s"):format(count, nine_patch.is_named(path) and ".9.png" or "")
+			name = ("%d%s"):format(count, nine_patch.is_nine_patch_file_name(path) and ".9.png" or "")
 			names[path] = name
 		end
 		return name
@@ -139,7 +139,7 @@ function M.serve(o)
 		local one = begin(device)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
-		local begins = { search = function(side) return search_codec.Search(side).write(search, "search") end, [AT] = function(side) return folder_codec.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_codec.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_codec.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_codec.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_codec.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_codec.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
+		local begins = { search = function(side) return search_codec.Search(side).write(search, "search") end, [AT] = function(side) return folder_codec.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_codec.ImageTileReader(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_codec.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_codec.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_codec.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_codec.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
 		local own_files, removed, edits = one.files, one.removed, one.edits
 		if edits then begins.edits = function(side) return remote_image_edits_codec.PictureEdits(side).write(edits, "edits") end end
 		look_for_page(o.look(), function(path)

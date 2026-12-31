@@ -135,22 +135,6 @@ lua/gpu/triangle_cost_benchmark.lua: return
 lua/gpu/triangle_pipeline.lua: M.glsl
 lua/gpu/vulkan_device.lua: return Room_.bytes Nothing_.wait Card.allocate Card.filled Card.buffer Card.room Card.picture Card.run finish
 lua/graphs/drawing.lua: Shown.draw
-lua/image/cropped_reader.lua: Cropped.read
-lua/image/heif.lua: return
-lua/image/image.lua: Request.cancel job.request.ends Picture.close return
-lua/image/jpeg_again.lua: return
-lua/image/jpeg_blocks.lua: return
-lua/image/jpeg_crop.lua: return
-lua/image/jpeg_file.lua: return
-lua/image/jpeg_writing.lua: return
-lua/image/large_image.lua: Large.go_on Large.release
-lua/image/metadata/containers.lua: return
-lua/image/metadata/in_webp.lua: return
-lua/image/metadata/metadata_segments.lua: return
-lua/image/metadata/remove_metadata.lua: return
-lua/image/opaque_region.lua: Solid.cancel
-lua/image/sandboxed_image_decoder.lua: return
-lua/image/sandboxed_image_encoder.lua: return
 lua/inflate.lua: return
 lua/input/compose.lua: M.locale_file nfc State.feed State.reset
 lua/input/compose_files.lua: return

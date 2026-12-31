@@ -227,7 +227,7 @@ Taken by the agent that built it (docs/media.md, "Files with a flattened image i
 - **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
 - **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
 - **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
-- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`READS` in `image.thumbnails`).
+- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`FAILED_THUMBNAILS_VERSION` in `image.thumbnails`).
 
 ## Boards
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.

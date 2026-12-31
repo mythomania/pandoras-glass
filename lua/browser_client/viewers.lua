@@ -125,7 +125,7 @@ function M.new(o, told)
 		end })
 	end
 
-	carried.call_remote_method(side, "tiles", "", "reads", nil, tiles_codec.Tiles(side), function(found)
+	carried.call_remote_method(side, "tiles", "", "reads", nil, tiles_codec.ImageTileReader(side), function(found)
 		if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 		local ways = {} --: is(ways, List(way.Viewer))
 		local folder_kind, checkers = folder_codec.Folder(side), {} --: is(checkers, Map(String, pixel_images.PixelImage))

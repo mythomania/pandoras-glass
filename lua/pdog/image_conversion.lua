@@ -17,11 +17,11 @@ local M = {}
 
 --: local Own = thing_windows.ResourceWindow
 --: local ImageToConvert = converting.ImageToConvert
---: ConvertingPicturesOptions = { image_converting = converting.ManyConverting, note_written = Function({ String, List(way.Brought), doing.Done }, {}), path_address = Function({ String }, { String }), shown_cancel_key = Function({}, { Optional(String) }), note_busy = Function({ Number }, {}),
+--: ConvertingPicturesOptions = { image_converting = converting.BatchConverter, note_written = Function({ String, List(way.Brought), doing.Done }, {}), path_address = Function({ String }, { String }), shown_cancel_key = Function({}, { Optional(String) }), note_busy = Function({ Number }, {}),
 --:   now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(ConvertingPicturesOptions, results.EventLoop)
 --: RunningConversion = { for_window = Own, stop_running = Function({}, {}) }
---: ConvertedMany = Function({ Optional(way.Change), String, List(converting.ConvertOutcome) }, {})
+--: ConvertedMany = Function({ Optional(way.Change), String, List(converting.ConversionOutcome) }, {})
 --: ConvertingPictures = { start_converting = Function({ List(ImageToConvert), picture_formats.ImageFormatOptions, Own, ConvertedMany }, {}), stop_converting = Function({ Own }, { Boolean }) }
 
 local PROGRESS_MS = 500
@@ -47,7 +47,7 @@ function M.new(o)
 	local function convert(all, how, from, told)
 		--: is(all, List(ImageToConvert)); is(how, picture_formats.ImageFormatOptions); is(from, Own); is(told, ConvertedMany)
 		--: returns()
-		local copies, failed, losses, lost_counts = {}, {}, {}, {} --: is(copies, List(way.Brought)); is(failed, List(converting.ConvertOutcome)); is(losses, List(String)); is(lost_counts, Map(String, Number))
+		local copies, failed, losses, lost_counts = {}, {}, {}, {} --: is(copies, List(way.Brought)); is(failed, List(converting.ConversionOutcome)); is(losses, List(String)); is(lost_counts, Map(String, Number))
 		local is_over, is_stopped, done_count = false, false, 0
 		o.note_busy(1)
 		local stop = nil --: is(stop, Optional(Function({}, {})))
@@ -66,13 +66,13 @@ function M.new(o)
 		o.schedule(show, o.now_ms() + PROGRESS_MS)
 		stop = o.image_converting.convert_images(all, how, function(outcome)
 			done_count = done_count + 1
-			local original, copy = outcome.converted_image, outcome.converted_copy
-			if copy.failed_why then
+			local original, copy = outcome.original_image, outcome.converted_copy
+			if copy.error_message then
 				failed[#failed + 1] = outcome
 				return
 			end
-			copies[#copies + 1] = { folder_at = o.path_address(original.copy_folder), name = copy.written_name or original.copy_name }
-			for line in (copy.copy_lacks or ""):gmatch("[^\n]+") do
+			copies[#copies + 1] = { folder_at = o.path_address(original.copy_folder), name = copy.final_name or original.copy_name }
+			for line in (copy.data_loss_message or ""):gmatch("[^\n]+") do
 				if not lost_counts[line] then losses[#losses + 1] = line end
 				lost_counts[line] = (lost_counts[line] or 0) + 1
 			end

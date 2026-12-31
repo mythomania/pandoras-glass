@@ -27,7 +27,7 @@ function M.picture(begins)
 		if first and begins:sub(1, #first) == first then return one[2] end
 	end
 	if begins:sub(1, 4) == "RIFF" and begins:sub(9, 12) == "WEBP" then return "WEBP" end
-	local packed = flattened.recognize(begins)
+	local packed = flattened.find_format_by_first_bytes(begins)
 	if packed then return packed.name end
 	if begins:sub(5, 8) == "ftyp" then
 		local size = (begins:byte(3) or 0) * 256 + (begins:byte(4) or 0)

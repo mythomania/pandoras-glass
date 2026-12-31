@@ -210,7 +210,7 @@ lua/pdog/folder_neighbors.lua: How Options Places
 lua/pdog/folder_watcher.lua: Hear Options Folder
 lua/pdog/path_watcher.lua: Hear Options
 lua/pdog/font_inspector.lua: Options
-lua/pdog/font_views.lua: Section Codes Named Letters
+lua/pdog/font_views.lua: Section Named Letters
 lua/pdog/graph_view.lua: Kind Reader Options Line
 lua/pdog/drop_preview.lua: Told Options Held Now
 lua/pdog/hiding.lua: Options
@@ -258,7 +258,7 @@ lua/pdog/opening_images.lua: Shared Options
 lua/pdog/download_origin.lua: Options
 lua/pdog/rate_limiter.lua: Tools
 lua/pdog/clipboard_actions.lua: Opened Options Copying Cut
-lua/pdog/remote_image_edits.lua: Area Jpeg Wanted Made ToAdd Before
+lua/pdog/remote_image_edits.lua: Area Wanted Made ToAdd Before
 lua/pdog/image_formats.lua: Format Step
 lua/pdog/inline_playback.lua: Wanted Playing Current
 lua/pdog/presentation.lua: Box Size Tab Control Tool Point Spot Around WindowOptions Window Offer
@@ -375,7 +375,7 @@ lua/pdog/web_loading.lua: Options
 lua/pdog/web_page.lua: Notebooks Beginning Options
 lua/pdog/web_rules.lua: Rule Settings Kind
 lua/pdog/web_scopes.lua: Scope Done
-lua/pdog/window_history.lua: Options Past Stamp
+lua/pdog/window_history.lua: Options Stamp
 lua/pdog/window_states.lua: Rect Member State Options States
 lua/pdog/display_text.lua: Options Words
 lua/pdog/edited_texts.lua: Entry Begun Fresh Live Options
@@ -465,7 +465,7 @@ lua/gpu/shader_termination.lua: Step Block
 lua/gpu/command_protocol.lua: There Source Answer
 lua/gpu/spirv.lua: Variable Type
 lua/graphs/comfyui.lua: Fields
-lua/graphs/drawing.lua: Colors Options Curve Drawn
+lua/graphs/drawing.lua: Colors Options Drawn
 lua/graphs/graph.lua: Port Value Node Link Group Graph Row
 lua/graphs/layered.lua: Node Link Spot
 lua/browser_client/resource_requests.lua: Bytes Content Asking
@@ -603,7 +603,7 @@ lua/media/playing.lua: Choice Seen Player
 lua/media/ffprobe_output.lua: Stream Facts
 lua/media/recording.lua: Recording Recorded
 lua/media/saved_projects.lua: Fields Names Things Reader
-lua/media/saving.lua: Exact Quality NewFile Cut
+lua/media/saving.lua: Exact NewFile Cut
 lua/media/sounds.lua: Stretch Given Silence Noise Mixed Kept InTime Stretched Part Sequence Sound
 lua/media/animated_values.lua: Point Moving Value
 lua/media/vips_painter.lua: Operation Given Mask Drawn Make Plan Setting
@@ -634,7 +634,7 @@ lua/nearby_devices/nearby_device.lua: Radio
 lua/net/abnf.lua: Node Grammar Kind Options Tree Speaker Arguments Bytes Then Matcher Part Found Shape Cursor
 lua/net/urls.lua: Address
 lua/net/butlerd.lua: Options
-lua/net/content_lines.lua: Kind Property Component Format Open
+lua/net/content_lines.lua: Kind Property Format Open
 lua/net/dav.lua: Texts Read Row
 lua/net/discovery.lua: Read
 lua/net/downloading.lua: Allowed Told
@@ -675,7 +675,7 @@ lua/notes/day_names.lua: Clock Names Token
 lua/notes/front_matter.lua: Rules Entry LinkThere
 lua/notes/note_folder.lua: Options Followed
 lua/notes/joplin.lua: Options
-lua/notes/notebook_backend.lua: Listed Write Keeping Doing Read Head Index Leading Meaning Placed NewText Notation
+lua/notes/notebook_backend.lua: Listed Keeping Doing Read Head Index Leading Placed NewText Notation
 lua/notes/notebook_implementation.lua: Options Told Seen Item
 lua/notes/logseq.lua: Settings Options Line Graph
 lua/notes/markdown.lua: Form Box
@@ -740,52 +740,10 @@ lua/pdf/sandboxed_pdf_reader.lua: System Font Open Turned
 lua/people/mail_contacts.lua: Options
 lua/people/vcard_address_book.lua: Options
 lua/people/people.lua: Picture Person
-lua/image/colors.lua: Curve Change
-lua/image/crop_file.lua: Other Options RenderOverlay Quality Wanted New Told Paint
-lua/image/background_pixels.lua: Source RenderOverlay Wanted
-lua/image/flattened.lua: Format
-lua/image/flattened/krita.lua: Facts Count
-lua/image/flattened_reading.lua: Found Reading
-lua/image/heif.lua: Colors Properties Box
-lua/image/jpeg_again.lua: Wanted Form
-lua/image/jpeg_blocks.lua: Blocks
-lua/image/jpeg_crop.lua: Changed Jpeg Plane
-lua/image/jpeg_file.lua: Codes
-lua/image/jpeg_writing.lua: Component What Add From Writing Codes
-lua/image/large_image.lua: Request Source Begin Within Shared
-lua/image/libraries.lua: Build Options
-lua/image/previews.lua: Found Look Small Read
-lua/image/making_tiles.lua: Tools Open
-lua/image/metadata/bytes.lua: Patch
-lua/image/metadata/containers.lua: Container
-lua/image/metadata/cropping.lua: Part
-lua/image/metadata/entries.lua: Entry
-lua/image/metadata/exif_tags.lua: Format About
-lua/image/metadata/metadata_blocks.lua: Block Problem Found
-lua/image/metadata/ai_generator_metadata.lua: Fields Program Node
-lua/image/metadata/in_gif.lua: Part
-lua/image/metadata/in_heif.lua: Box Item
-lua/image/metadata/in_jpeg.lua: Segment
-lua/image/metadata/metadata_segments.lua: Need End
-lua/image/metadata/in_png.lua: Placed
-lua/image/metadata/in_webp.lua: Chunk
-lua/image/metadata/interpreting.lua: Named All Meaning Reader
-lua/image/metadata/iptc.lua: Fields
-lua/image/metadata/image_metadata.lua: Read Options
-lua/image/metadata/remove_metadata.lua: Told Options
-lua/image/metadata/stealth_pnginfo.lua: Way
-lua/image/metadata/tiff.lua: Tag Range
-lua/image/metadata/xmp.lua: Property
-lua/image/image.lua: Taken Size ImageRectangle Image Job
-lua/image/tiled_image.lua: Held Room Source Options Who Kept Wants Piece Seen
-lua/image/mipmap_tiles.lua: Tile Box ImageRectangle
-lua/image/thumbnails.lua: Options Own
-lua/image/tiles.lua: Tile Tiles
-lua/image/orientation.lua: Area Step
-lua/image/sandboxed_image_decoder.lua: Past Decoder Tiles Source Found Pending Piece
+lua/image/mipmap_tiles.lua: Box
+lua/image/tiles.lua: Tile
+lua/image/image_reader.lua: Image
 lua/image/sandboxed_image_encoder.lua: Libraries System
-lua/image/image_encoder.lua: Options What Told Job Writing
-lua/image/encoded_image_cache.lua: Write Options Kept
 lua/geography/map.lua: Edge
 lua/geography/met_norway.lua: Options
 lua/geography/nearest_neighbor_index.lua: Point
@@ -995,7 +953,6 @@ lua/ui/persistent_state_json.lua: Fields
 lua/ui/layouts/wrapping_row.lua: Across Line
 lua/ui/layouts/column.lua: Down
 lua/ui/layouts/grid_areas.lua: Places Span Need Track
-lua/ui/layouts/tile_grid.lua: Tiles
 lua/ui/layouts/layout_interface.lua: Fixed Fit Share Size Room Limits
 lua/ui/list.lua: Options
 lua/ui/style_sheets.lua: Color Halo Stop Linear Radial Picture Layer Shadow Cut Rule Sheet Shown
@@ -1086,7 +1043,6 @@ lua/writing/shebang.lua: Word Line Options Found Change
 lua/writing/shipped_languages.lua: Said
 lua/writing/tree_colors.lua: Options Run Asked
 lua/writing/tree_colors_work.lua: System Asked
-lua/writing/unclosed_strings.lua: Patch
 lua/writing/unpacking.lua: Options Places Question
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
 lua/pdog_tests/asking_test.lua: Late
@@ -1099,7 +1055,7 @@ lua/pdog_tests/html_test.lua: Line
 lua/pdog_tests/handed.lua: Request Size Directory
 lua/pdog_tests/noted.lua: Saved Noted
 lua/pdog_tests/page/plane.lua: Model
-lua/pdog_tests/page/things.lua: Tree Got Ids Found Ended Place Count Songs Handed
+lua/pdog_tests/page/things.lua: Tree Got Ids Found Ended Place Songs Handed
 lua/pdog_tests/pages/lines.lua: Line
 lua/pdog_tests/screen_reader_test.lua: Texts Shown
 lua/pdog_tests/ui_test.lua: Root

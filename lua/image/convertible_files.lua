@@ -1,303 +1,302 @@
--- Finds and converts pictures on the disk, one after the other: a ImageConverter of image.batch_conversion. Reading and writing files blocks, so on Linux it works in processes of its own (image.conversion_worker).
+-- Finds and converts image files, one after the other, as an ImageConverter of image.batch_conversion. Reading and writing files blocks, so
+-- on Linux this runs in processes of its own (image.conversion_worker).
 --
---   converting_files.new(tools, cropping, chunk) -> a Converter. tools: image_files: files.file_system's; open_to_convert: linux.system's open_picture; the rest as in computer.platform_interface. cropping: image.crop_file's. chunk: the encode_chunk of a draw.png_chunk encoder
---
--- A picture is only written once it's complete in memory, in one go, so between two events there is never an unfinished file.
-local bytes_ = require("image.metadata.bytes")
+-- A copy is complete in memory before it's written, and written without a break, so there is never a partial file while other code runs.
+local byte_functions = require("image.metadata.bytes")
 local containers = require("image.metadata.containers")
-local converting = require("image.batch_conversion")
-local crop_files = require("image.crop_file")
+local batch_conversion = require("image.batch_conversion")
+local image_cropping = require("image.image_cropper")
 local files = require("files.file")
-local founds = require("image.metadata.metadata_blocks")
-local kinds = require("files.file_categories")
+local metadata_blocks = require("image.metadata.metadata_blocks")
+local file_categories = require("files.file_categories")
 local memories = require("bind.memory")
-local on_disk = require("files.file_system")
-local packings = require("files.archive_writer")
+local file_system = require("files.file_system")
+local archive_writer = require("files.archive_writer")
 local path = require("path")
-local picture_formats = require("pdog.image_formats")
-local pictures = require("image.image")
-local recognizing = require("media.format_detection")
-local sources = require("video.video_source")
-local tiffs = require("image.metadata.tiff")
+local image_formats = require("pdog.image_formats")
+local image_reader = require("image.image_reader")
+local format_detection = require("media.format_detection")
+local video_source = require("video.video_source")
+local tiff_structure = require("image.metadata.tiff")
 
 local M = {}
 
--- For how long it looks for pictures until something else can happen (ms), and what it reads of each: enough for the size, which most formats have at the beginning (bytes).
-local SLICE, HEAD = 10, 2 ^ 16
--- As other new files (files.disk_worker_tasks): read by everybody, written by the user.
-local RIGHTS = 420
+-- MAX_SLICE_MS: How long the search runs before other code can run.
+-- READ_START_BYTES: How much of each image is read. Enough for the size, which most formats have at the beginning.
+local MAX_SLICE_MS, READ_START_BYTES = 10, 2 ^ 16
+-- The same as for other new files (files.disk_worker_tasks): readable by everyone, writable by the user.
+local NEW_FILE_PERMISSIONS = 420
 
---: FileConvertingTools = { image_files = on_disk.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_to_convert = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }) }
---: extends(FileConvertingTools, packings.ArchiveWriterDependencies)
--- taken_names: in this folder, with those of the copies that are planned. closed_why: nothing can be written there
---: CopyPlace = { taken_names = Set(String), closed_why = Optional(String) }
--- is_subfolder: it's below a folder that was given
---: FolderToLookIn = { looked_in_path = String, is_subfolder = Boolean }
+--: FileConverterDependencies = { image_files = file_system.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }) }
+--: extends(FileConverterDependencies, archive_writer.ArchiveWriterDependencies)
+-- taken_names: The names in this folder, including those of the planned copies. write_error: Why nothing can be written there, or nil.
+--: CopyFolder = { taken_names = Set(String), write_error = Optional(String) }
+-- is_subfolder: The folder is below a selected one.
+--: FolderToSearch = { folder_path = String, is_subfolder = Boolean }
 
-function M.new(o, cropping, png_chunk)
-	--: is(o, FileConvertingTools); is(cropping, crop_files.Cropping); is(png_chunk, Function({ String, String }, { String }))
-	--: returns(converting.ImageConverter)
-	local disk = o.image_files
-	local all_containers = containers(bytes_.inflater(o.memory), png_chunk)
+function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
+	--: is(dependencies, FileConverterDependencies); is(image_cropper, image_cropping.ImageCropper); is(create_png_chunk, Function({ String, String }, { String }))
+	--: returns(batch_conversion.ImageConverter)
+	local disk = dependencies.image_files
+	local all_containers = containers.create_containers(byte_functions.create_inflate_function(dependencies.memory), create_png_chunk)
 
-	-- What the system said, without the path before it, which is said beside it: then many with the same reason can be told together.
-	local function because(what, why)
-		--: is(what, String); is(why, Optional(String))
+	-- Returns the error of the system without the path in front, which is shown separately. Then files with the same error can be grouped.
+	local function describe_failure(summary, error_message)
+		--: is(summary, String); is(error_message, Optional(String))
 		--: returns(String)
-		local reason = why and why:match(": ([^:]+)$") or why
-		return what .. (reason and ": " .. reason or "") .. "."
+		local reason = error_message and error_message:match(": ([^:]+)$") or error_message
+		return summary .. (reason and ": " .. reason or "") .. "."
 	end
-	-- How it begins, or nil and why. Never a device or a pipe, which could keep it waiting forever.
-	local function begins(at)
-		--: is(at, String)
+	-- Returns the first bytes, or nil and the error message. Never opens a device or a pipe, which could block forever.
+	local function read_first_bytes(path_to_read)
+		--: is(path_to_read, String)
 		--: returns(Optional(String), Optional(String), Number)
-		local real = disk.realpath(at)
-		local status = real and disk.status(real)
+		local real_path = disk.realpath(path_to_read)
+		local status = real_path and disk.status(real_path)
 		if not status then return nil, "No longer exists or can't be read.", 0 end
 		if status.file_type ~= "file" then return nil, "Not a file.", 0 end
-		local file, why = disk.open(at)
-		if not file then return nil, because("Can't be read", why), 0 end
-		local first, trouble = file:read(HEAD)
+		local file, error_message = disk.open(path_to_read)
+		if not file then return nil, describe_failure("Can't be read", error_message), 0 end
+		local first_bytes, read_error = file:read(READ_START_BYTES)
 		file:close()
-		return first, not first and because("Can't be read", trouble) or nil, status.size
+		return first_bytes, not first_bytes and describe_failure("Can't be read", read_error) or nil, status.size
 	end
-	-- How wide and high it's seen, if its format says so at the beginning.
-	local function dimensions_of(first)
-		--: is(first, String)
+	-- Returns the displayed width and height, if the first bytes contain them.
+	local function find_displayed_dimensions(first_bytes)
+		--: is(first_bytes, String)
 		--: returns(Optional(Number), Optional(Number))
-		local found = founds.new("")
-		for _, one in ipairs(all_containers) do
-			if one.is(first:sub(1, 64)) then
-				pcall(function() one.read(first, found) end)
+		local found_metadata = metadata_blocks.create_found_metadata("")
+		for _, container in ipairs(all_containers) do
+			if container.has_signature(first_bytes:sub(1, 64)) then
+				pcall(function() container.read_metadata(first_bytes, found_metadata) end)
 				break
 			end
 		end
-		local width, height = found.width, found.height
+		local width, height = found_metadata.width, found_metadata.height
 		if not (width and height and width > 0 and height > 0) then return nil, nil end
-		for _, block in ipairs(found.blocks) do
-			if block.kind == "exif" then
-				local worked, way = pcall(function()
-					local tiff = tiffs.open(block.bytes, false)
-					local tag = tiffs.find_tag(tiff, "Image", tiffs.ORIENTATION)
-					return tag and tiffs.numbers(tiff, tag)[1] or 1
+		for _, block in ipairs(found_metadata.blocks) do
+			if block.block_type == "exif" then
+				local worked, orientation = pcall(function()
+					local tiff = tiff_structure.parse_tiff(block.bytes, false)
+					local tag = tiff_structure.find_tag(tiff, "Image", tiff_structure.ORIENTATION_TAG)
+					return tag and tiff_structure.read_numbers(tiff, tag)[1] or 1
 				end)
-				if worked and way > 4 and way <= 8 then return height, width end
+				if worked and orientation > 4 and orientation <= 8 then return height, width end
 				break
 			end
 		end
 		return width, height
 	end
 
-	local function look(what, hearing)
-		--: is(what, converting.PickedForConverting); is(hearing, converting.LookingResults)
+	local function find_images(selection, callbacks)
+		--: is(selection, batch_conversion.ImageSelection); is(callbacks, batch_conversion.ImageSearchCallbacks)
 		--: returns()
-		local how, places = what.copy_format, {} --: is(places, Map(String, CopyPlace))
-		local ending = picture_formats.find_file_extension(false, how.format) or how.format
-		-- Folders are gone through in the order in which they're found, with what is in the current one.
-		local folders, next_folder, listed, next_listed = {}, 1, {}, 1 --: is(folders, List(FolderToLookIn)); is(listed, List(path.DirectoryEntry))
-		local current = nil --: is(current, Optional(FolderToLookIn))
-		local next_path, has_looked, others = 1, false, 0
-		local below_count, below_folders, has_below = 0, 0, false
+		local format_options, copy_folders = selection.format_options, {} --: is(copy_folders, Map(String, CopyFolder))
+		local extension = image_formats.find_file_extension(false, format_options.format) or format_options.format
+		-- Folders are searched in the order in which they're found. current_folder is the one being searched.
+		local folders_to_search, next_folder_index, directory_entries, next_entry_index = {}, 1, {}, 1 --: is(folders_to_search, List(FolderToSearch)); is(directory_entries, List(path.DirectoryEntry))
+		local current_folder = nil --: is(current_folder, Optional(FolderToSearch))
+		local next_path_index, has_reported_all_found, other_file_count = 1, false, 0
+		local subfolder_image_count, image_subfolder_count, has_counted_folder = 0, 0, false
 
-		local function place_of(folder)
+		local function get_copy_folder(folder)
 			--: is(folder, String)
-			--: returns(CopyPlace)
-			local known = places[folder]
-			if known then return known end
-			local place = { taken_names = {}, closed_why = nil } --: is(place, CopyPlace)
-			for _, one in ipairs(disk.list(folder) or {}) do place.taken_names[one.name] = true end
-			if not disk.can_write(folder) then place.closed_why = "Its folder can't be written to." end
-			places[folder] = place
-			return place
+			--: returns(CopyFolder)
+			local known_folder = copy_folders[folder]
+			if known_folder then return known_folder end
+			local copy_folder = { taken_names = {}, write_error = nil } --: is(copy_folder, CopyFolder)
+			for _, directory_entry in ipairs(disk.list(folder) or {}) do copy_folder.taken_names[directory_entry.name] = true end
+			if not disk.can_write(folder) then copy_folder.write_error = "Its folder can't be written to." end
+			copy_folders[folder] = copy_folder
+			return copy_folder
 		end
-		-- One file. is_given: it was named, so it's also said if it isn't a picture. is_counted: it's only counted.
-		local function look_at(folder, name, is_given, is_counted)
+		-- is_given: The file itself was selected, so it's reported even if it isn't an image. is_counted: Only count the file.
+		local function check_file(folder, name, is_given, is_counted)
 			--: is(folder, String); is(name, String); is(is_given, Boolean); is(is_counted, Boolean)
 			--: returns()
-			local at, kind = path.join(folder, name), kinds.category_id_from_file_name(name)
-			local first, why, size = nil, nil, 0 --: is(first, Optional(String)); is(why, Optional(String)); is(size, Number)
-			-- By its name where that says it, as very many files can be there. SVG and others begin like texts.
-			if kind == "image" or kind == "other" then first, why, size = begins(at) end
-			local format = first and recognizing.picture(first)
-			-- One that is broken from its first byte on is still one that somebody wants to have converted.
-			if kind ~= "image" and not format then
-				if is_given then hearing.not_convertible(at, why or "Not a picture.") elseif not is_counted then others = others + 1 end
+			local file_path, category_id = path.join(folder, name), file_categories.category_id_from_file_name(name)
+			local first_bytes, read_error, byte_count = nil, nil, 0 --: is(first_bytes, Optional(String)); is(read_error, Optional(String)); is(byte_count, Number)
+			-- Go by the name if possible, because there can be very many files. SVG and other formats start like text files.
+			if category_id == "image" or category_id == "other" then first_bytes, read_error, byte_count = read_first_bytes(file_path) end
+			local format = first_bytes and format_detection.picture(first_bytes)
+			-- A selected file with a damaged start is still one that the user wants to convert.
+			if category_id ~= "image" and not format then
+				if is_given then callbacks.on_unconvertible_image(file_path, read_error or "Not a picture.") elseif not is_counted then other_file_count = other_file_count + 1 end
 				return
 			end
 			if is_counted then
-				below_count = below_count + 1
-				if not has_below then has_below, below_folders = true, below_folders + 1 end
+				subfolder_image_count = subfolder_image_count + 1
+				if not has_counted_folder then has_counted_folder, image_subfolder_count = true, image_subfolder_count + 1 end
 				return
 			end
-			if not first then return hearing.not_convertible(at, why or "Can't be read.") end
-			local is_already = format ~= nil and picture_formats.can_leave(how, format, size)
-			local place = place_of(folder)
-			local trouble = place.closed_why
-			if trouble then return hearing.not_convertible(at, trouble) end
-			local stem, copy, number = name:match("^(.+)%.[^.]+$") or name, "", 1
+			if not first_bytes then return callbacks.on_unconvertible_image(file_path, read_error or "Can't be read.") end
+			local is_already = format ~= nil and image_formats.can_leave(format_options, format, byte_count)
+			local copy_folder = get_copy_folder(folder)
+			local write_error = copy_folder.write_error
+			if write_error then return callbacks.on_unconvertible_image(file_path, write_error) end
+			local stem, copy_name, number = name:match("^(.+)%.[^.]+$") or name, "", 1
 			repeat
-				copy = stem .. (number > 1 and " " .. number or "") .. "." .. ending
+				copy_name = stem .. (number > 1 and " " .. number or "") .. "." .. extension
 				number = number + 1
-			until not place.taken_names[copy]
-			-- Whether it's converted is decided later. If it is, it takes the next free name.
-			if not is_already then place.taken_names[copy] = true end
-			local width, height = dimensions_of(first)
-			local found = { original_path = at, copy_folder = folder, copy_name = copy, is_copy_numbered = number > 2, image_pixels = width and height and width * height, image_width = width, image_height = height, is_already_so = is_already } --: is(found, converting.ImageToConvert)
-			hearing.to_convert(found)
+			until not copy_folder.taken_names[copy_name]
+			-- Whether it's converted is decided later. If so, it gets the next free name.
+			if not is_already then copy_folder.taken_names[copy_name] = true end
+			local width, height = find_displayed_dimensions(first_bytes)
+			local image = { original_path = file_path, copy_folder = folder, copy_name = copy_name, is_copy_name_numbered = number > 2, max_pixel_count = width and height and width * height, original_width = width, original_height = height, has_requested_format = is_already } --: is(image, batch_conversion.ImageToConvert)
+			callbacks.on_convertible_image(image)
 		end
-		local function tell_others()
+		local function report_other_files()
 			--: returns()
-			if others > 0 then hearing.not_images(others) end
-			others = 0
+			if other_file_count > 0 then callbacks.on_other_files(other_file_count) end
+			other_file_count = 0
 		end
-		-- One thing more. Returns whether there was one.
-		local function step()
+		-- Handles one more file or folder. Returns whether there was one.
+		local function search_next()
 			--: returns(Boolean)
-			local entry, folder = listed[next_listed], current
+			local entry, folder = directory_entries[next_entry_index], current_folder
 			if entry and folder then
-				next_listed = next_listed + 1
-				local at = path.join(folder.looked_in_path, entry.name)
+				next_entry_index = next_entry_index + 1
+				local entry_path = path.join(folder.folder_path, entry.name)
 				if entry.name:sub(1, 1) == "." then return true end
-				if entry.file_type == "dir" then folders[#folders + 1] = { looked_in_path = at, is_subfolder = true }
-				-- What a link leads to can be a folder, which could lead back here.
-				elseif entry.file_type ~= "link" or disk.find_file_type(at) == "file" then look_at(folder.looked_in_path, entry.name, false, folder.is_subfolder and not what.has_subfolders) end
+				if entry.file_type == "dir" then folders_to_search[#folders_to_search + 1] = { folder_path = entry_path, is_subfolder = true }
+				-- A link can lead to a folder that contains this one.
+				elseif entry.file_type ~= "link" or disk.find_file_type(entry_path) == "file" then check_file(folder.folder_path, entry.name, false, folder.is_subfolder and not selection.includes_subfolders) end
 				return true
 			end
-			local given = what.picked_paths[next_path]
-			if given then
-				next_path = next_path + 1
-				if disk.find_file_type(given) == "dir" then folders[#folders + 1] = { looked_in_path = given, is_subfolder = false } else look_at(path.dirname(given), given:match("([^/]*)$") or "", true, false) end
+			local picked_path = selection.selected_paths[next_path_index]
+			if picked_path then
+				next_path_index = next_path_index + 1
+				if disk.find_file_type(picked_path) == "dir" then folders_to_search[#folders_to_search + 1] = { folder_path = picked_path, is_subfolder = false } else check_file(path.dirname(picked_path), picked_path:match("([^/]*)$") or "", true, false) end
 				return true
 			end
-			current = folders[next_folder]
-			-- The given ones come first, as those below them are added behind.
-			if not has_looked and not what.has_subfolders and (not current or current.is_subfolder) then
-				has_looked = true
-				tell_others()
-				hearing.all_found()
+			current_folder = folders_to_search[next_folder_index]
+			-- The selected folders come first, because subfolders are added at the end.
+			if not has_reported_all_found and not selection.includes_subfolders and (not current_folder or current_folder.is_subfolder) then
+				has_reported_all_found = true
+				report_other_files()
+				callbacks.on_all_images_found()
 			end
-			local new = current
-			if not new then return false end
-			next_folder, next_listed, has_below = next_folder + 1, 1, false
-			local entries, why = disk.list(new.looked_in_path)
-			listed = entries or {}
-			if not entries and (what.has_subfolders or not new.is_subfolder) then hearing.not_convertible(new.looked_in_path, because("Can't be read", why)) end
+			local folder_to_list = current_folder
+			if not folder_to_list then return false end
+			next_folder_index, next_entry_index, has_counted_folder = next_folder_index + 1, 1, false
+			local entries, error_message = disk.list(folder_to_list.folder_path)
+			directory_entries = entries or {}
+			if not entries and (selection.includes_subfolders or not folder_to_list.is_subfolder) then callbacks.on_unconvertible_image(folder_to_list.folder_path, describe_failure("Can't be read", error_message)) end
 			return true
 		end
-		local function go_on()
-			local last = o.now_ms() + SLICE
-			local was = below_count
+		local function search_slice()
+			local slice_end_ms = dependencies.now_ms() + MAX_SLICE_MS
+			local old_subfolder_image_count = subfolder_image_count
 			repeat
-				if not step() then
-					if below_count > was then hearing.in_subfolders(below_count, below_folders) end
-					if what.has_subfolders then
-						tell_others()
-						hearing.all_found()
+				if not search_next() then
+					if subfolder_image_count > old_subfolder_image_count then callbacks.on_subfolder_images_counted(subfolder_image_count, image_subfolder_count) end
+					if selection.includes_subfolders then
+						report_other_files()
+						callbacks.on_all_images_found()
 					end
-					return hearing.look_ended(nil)
+					return callbacks.on_search_ended(nil)
 				end
-			until o.now_ms() > last
-			if below_count > was then hearing.in_subfolders(below_count, below_folders) end
-			o.schedule(go_on, 0)
+			until dependencies.now_ms() > slice_end_ms
+			if subfolder_image_count > old_subfolder_image_count then callbacks.on_subfolder_images_counted(subfolder_image_count, image_subfolder_count) end
+			dependencies.schedule(search_slice, 0)
 		end
-		o.schedule(go_on, 0)
+		dependencies.schedule(search_slice, 0)
 	end
 
-	-- The conversion that is being done.
-	--: CurrentConversion = { is_given_up = Boolean, opening_request = Optional(pictures.Request), opened_picture = Optional(pictures.Picture) }
-	local doing = nil --: is(doing, Optional(CurrentConversion))
+	--: CurrentConversion = { is_canceled = Boolean, opening_request = Optional(image_reader.Request), opened_picture = Optional(image_reader.OpenImage) }
+	local current_conversion = nil --: is(current_conversion, Optional(CurrentConversion))
 
-	-- All of it or nothing.
-	local function write(found, part, bytes)
-		--: is(found, converting.ImageToConvert); is(part, String); is(bytes, String)
+	-- Writes the complete file or nothing.
+	local function write_copy(image, partial_file_name, bytes)
+		--: is(image, batch_conversion.ImageToConvert); is(partial_file_name, String); is(bytes, String)
 		--: returns(Optional(String), Optional(String), Boolean)
-		local at = path.join(found.copy_folder, part)
-		local file, why = disk.create(at)
-		if not file then return nil, because("The copy can't be saved", why), true end
-		local ok, trouble = file:write(o.memory.view(bytes))
-		if ok then ok, trouble = file:sync() end
+		local part_path = path.join(image.copy_folder, partial_file_name)
+		local file, error_message = disk.create(part_path)
+		if not file then return nil, describe_failure("The copy can't be saved", error_message), true end
+		local ok, write_error = file:write(dependencies.memory.view(bytes))
+		if ok then ok, write_error = file:sync() end
 		file:close()
-		if ok then ok, trouble = disk.set_rights(at, RIGHTS) end
+		if ok then ok, write_error = disk.set_rights(part_path, NEW_FILE_PERMISSIONS) end
 		if not ok then
-			disk.remove(at)
-			return nil, because("The copy can't be saved", trouble), true
+			disk.remove(part_path)
+			return nil, describe_failure("The copy can't be saved", write_error), true
 		end
-		-- The planned name, unless it was taken since. Then the next free number.
-		local stem, ending = found.copy_name:match("^(.+)(%.[^.]+)$")
-		local name, number = found.copy_name, 1
+		-- Use the planned name unless it was taken in the meantime. Then use the next free number.
+		local stem, extension = image.copy_name:match("^(.+)(%.[^.]+)$")
+		local name, number = image.copy_name, 1
 		while true do
-			local is_there, reason = disk.rename_to_free(at, path.join(found.copy_folder, name))
-			if is_there then break end
-			if disk.status(path.join(found.copy_folder, name)) == nil then
-				disk.remove(at)
-				return nil, because("The copy can't be saved", reason), false
+			local is_renamed, rename_error = disk.rename_to_free(part_path, path.join(image.copy_folder, name))
+			if is_renamed then break end
+			if disk.status(path.join(image.copy_folder, name)) == nil then
+				disk.remove(part_path)
+				return nil, describe_failure("The copy can't be saved", rename_error), false
 			end
 			number = number + 1
-			name = (stem or found.copy_name) .. " " .. number .. (ending or "")
+			name = (stem or image.copy_name) .. " " .. number .. (extension or "")
 		end
-		-- The copy is there. That its name lasts through a power cut can't be had everywhere.
-		disk.sync_dir(found.copy_folder)
+		-- The copy exists. Not every file system can guarantee that its name survives a power failure.
+		disk.sync_dir(image.copy_folder)
 		return name, nil, false
 	end
 
-	local function convert(found, how, part, told)
-		--: is(found, converting.ImageToConvert); is(how, picture_formats.ImageFormatOptions); is(part, String); is(told, Function({ converting.ConvertedCopy }, {}))
+	local function convert_image(image, format_options, partial_file_name, callback)
+		--: is(image, batch_conversion.ImageToConvert); is(format_options, image_formats.ImageFormatOptions); is(partial_file_name, String); is(callback, Function({ batch_conversion.ConvertedCopy }, {}))
 		--: returns()
-		local own = { is_given_up = false, opening_request = nil, opened_picture = nil } --: is(own, CurrentConversion)
-		doing = own
-		local function finish(made)
-			--: is(made, converting.ConvertedCopy)
+		local conversion = { is_canceled = false, opening_request = nil, opened_picture = nil } --: is(conversion, CurrentConversion)
+		current_conversion = conversion
+		local function finish(converted_copy)
+			--: is(converted_copy, batch_conversion.ConvertedCopy)
 			--: returns()
-			if own.is_given_up then return end
-			own.is_given_up, doing = true, nil
-			local picture = own.opened_picture
+			if conversion.is_canceled then return end
+			conversion.is_canceled, current_conversion = true, nil
+			local picture = conversion.opened_picture
 			if picture then picture:close() end
-			told(made)
+			callback(converted_copy)
 		end
-		local function fail(why, is_place)
-			--: is(why, Optional(String)); is(is_place, Boolean)
+		local function fail(error_message, is_folder_closed)
+			--: is(error_message, Optional(String)); is(is_folder_closed, Boolean)
 			--: returns()
-			finish({ written_name = nil, copy_byte_count = nil, copy_lacks = nil, failed_why = why or "Unknown error.", is_folder_closed = is_place })
+			finish({ final_name = nil, copy_byte_count = nil, data_loss_message = nil, error_message = error_message or "Unknown error.", is_folder_unwritable = is_folder_closed })
 		end
-		local first, why, size = begins(found.original_path)
-		if not first then return fail(why, false) end
-		local too_large = files.problem_of_size(size)
-		if too_large then return fail("Can't be converted: " .. too_large .. ".", false) end
-		local bytes, trouble = disk.read_file(found.original_path)
-		if not bytes then return fail(because("Can't be read", trouble), false) end
-		own.opening_request = o.open_to_convert({ bytes = bytes }, function(picture, reason)
-			if own.is_given_up then
+		local first_bytes, error_message, byte_count = read_first_bytes(image.original_path)
+		if not first_bytes then return fail(error_message, false) end
+		local size_problem = files.problem_of_size(byte_count)
+		if size_problem then return fail("Can't be converted: " .. size_problem .. ".", false) end
+		local bytes, read_error = disk.read_file(image.original_path)
+		if not bytes then return fail(describe_failure("Can't be read", read_error), false) end
+		conversion.opening_request = dependencies.open_image({ bytes = bytes }, function(picture, open_error)
+			if conversion.is_canceled then
 				if picture then picture:close() end
 				return
 			end
-			if not picture then return fail(because("Can't be read", reason), false) end
-			own.opened_picture = picture
-			local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = how.format == "png", is_jpeg = how.format == "jpeg", format = how.format,
-				quality = { quality_preset = how.quality_preset, most_bytes = how.most_bytes, number = how.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = how.wanted_dimensions } --: is(wanted, crop_files.Wanted)
-			cropping.crop(wanted, function(new, reason_)
-				if own.is_given_up then return end
-				if not new then return fail(because("Can't be converted", reason_), false) end
-				local name, unwritten, is_place = write(found, part, new.bytes)
-				if not name then return fail(unwritten, is_place) end
-				local lost, problem = new.data_loss_message, picture.problem
-				if problem then lost = problem:sub(1, 1):upper() .. problem:sub(2) .. "." .. (lost and "\n" .. lost or "") end
-				finish({ written_name = name, copy_byte_count = #new.bytes, copy_lacks = lost, failed_why = nil, is_folder_closed = false })
+			if not picture then return fail(describe_failure("Can't be read", open_error), false) end
+			conversion.opened_picture = picture
+			local crop_request = { source_image = picture, source_bytes = bytes, crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, output_format = format_options.format,
+				quality = { quality_preset = format_options.quality_preset, max_file_bytes = format_options.most_bytes, format_quality = format_options.number }, should_remove_hidden_data = false, render_overlay = nil, part_dimensions = format_options.wanted_dimensions } --: is(crop_request, image_cropping.CropRequest)
+			image_cropper.crop_image(crop_request, function(new_file, crop_error)
+				if conversion.is_canceled then return end
+				if not new_file then return fail(describe_failure("Can't be converted", crop_error), false) end
+				local name, write_error, is_folder_closed = write_copy(image, partial_file_name, new_file.bytes)
+				if not name then return fail(write_error, is_folder_closed) end
+				local data_loss_message, display_warning = new_file.data_loss_message, picture.display_warning
+				if display_warning then data_loss_message = display_warning:sub(1, 1):upper() .. display_warning:sub(2) .. "." .. (data_loss_message and "\n" .. data_loss_message or "") end
+				finish({ final_name = name, copy_byte_count = #new_file.bytes, data_loss_message = data_loss_message, error_message = nil, is_folder_unwritable = false })
 			end)
 		end)
 	end
-	local function stop(told)
-		--: is(told, Function({}, {}))
+	local function cancel_conversion(callback)
+		--: is(callback, Function({}, {}))
 		--: returns()
-		local own = doing
-		if own then
-			own.is_given_up, doing = true, nil
-			local request, picture = own.opening_request, own.opened_picture
+		local conversion = current_conversion
+		if conversion then
+			conversion.is_canceled, current_conversion = true, nil
+			local request, picture = conversion.opening_request, conversion.opened_picture
 			if picture then picture:close() elseif request then request:cancel() end
 		end
-		told()
+		callback()
 	end
-	local hand = { look_through = look, convert_image = convert, stop_image = stop, close_converter = function() stop(function() end) end, converter_lost = nil } --: is(hand, converting.ImageConverter)
-	return hand
+	local converter = { find_images = find_images, convert_image = convert_image, cancel_conversion = cancel_conversion, close = function() cancel_conversion(function() end) end, on_converter_exit = nil } --: is(converter, batch_conversion.ImageConverter)
+	return converter
 end
 
 return M

@@ -3,7 +3,7 @@
 --   thumbnails({ sys, settings, log, path_of, ways }) -> a smalls.Kept, or nil if there is no place for them
 --     path_of(at): the path of a file on this computer, or nil: nothing is kept of others. ways: the one with the id "picture" reads what was kept
 local abilities = require("computer.platform_interface")
-local looks = require("image.previews")
+local looks = require("image.preview_cache")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
 local results = require("results")
@@ -19,7 +19,7 @@ local way = require("pdog.viewer")
 --:   ways = List(way.Viewer),
 --: }
 
--- What image.previews keeps are PNG files.
+-- What image.preview_cache keeps are PNG files.
 local PNG = "\137PNG\r\n\26\n"
 
 return function(o)
@@ -54,14 +54,14 @@ return function(o)
 				local make = first:sub(1, #PNG) == PNG and of_picture and of_picture.create_thumbnail or small
 				make(first, read_it, wanted, function(new)
 					last = new
-					hear(new and { picture = image_of(new), text = new.text, image_info = nil })
+					hear(new and { preview_image = image_of(new), preview_text = new.text, image_info = nil })
 				end, of)
 			end)(begins, read, side, function(look) told(look and last) end)
 		end
 	end
 	local made = { around = around, forget = function(paths)
 		--: is(paths, List(String))
-		for _, path in ipairs(paths) do kept.forget(path) end
+		for _, path in ipairs(paths) do kept.forget_previews(path) end
 	end } --: is(made, smalls.Kept)
 	return made
 end

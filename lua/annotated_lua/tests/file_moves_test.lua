@@ -52,6 +52,9 @@ expect("module names in comments and documents", "lua/x/old.lua lua/x/new.lua", 
 expect("a path in lua/ without its ending, in a string", "lua/x/old.lua lua/x/new.lua", {
 	["lua/x/old.lua"] = "return {}\n", ["lua/user.lua"] = "return { [\"x/old\"] = 1, [\"x/older\"] = 2 }\n",
 }, { ["lua/x/new.lua"] = "return {}\n", ["lua/user.lua"] = "return { [\"x/new\"] = 1, [\"x/older\"] = 2 }\n" })
+expect("a file that dofile runs", "lua/x/old.lua lua/x/new.lua", {
+	["lua/x/old.lua"] = "return {}\n", ["lua/x/other.lua"] = "return {}\n", ["lua/start.lua"] = "local ROOT = ...\ndofile(ROOT .. \"/lua/x/other.lua\")\nreturn dofile(ROOT .. \"/lua/x/old.lua\")\n",
+}, { ["lua/x/new.lua"] = "return {}\n", ["lua/x/other.lua"] = "return {}\n", ["lua/start.lua"] = "local ROOT = ...\ndofile(ROOT .. \"/lua/x/other.lua\")\nreturn dofile(ROOT .. \"/lua/x/new.lua\")\n" })
 expect("a folder, with files that aren't Lua, and its name", "lua/x/ lua/y/", {
 	["lua/x/a.lua"] = "return {}\n", ["lua/x/deep/b.lua"] = "return require(\"x.a\")\n", ["lua/x/c.txt"] = "lua/x/ and lua/x/deep/\n",
 }, { ["lua/y/a.lua"] = "return {}\n", ["lua/y/deep/b.lua"] = "return require(\"y.a\")\n", ["lua/y/c.txt"] = "lua/y/ and lua/y/deep/\n" })

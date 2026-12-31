@@ -7,7 +7,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local M = {}
 
---: PlacedScreenImage = { source_image = pixel_images.PixelImage, rectangle = screen_capture.ScreenRectangle }
+--: PlacedScreenImage = { captured_image = pixel_images.PixelImage, rectangle = screen_capture.ScreenRectangle }
 
 -- Returns the combined image, which is transparent where no screen is, and whether a screen was resampled. The scale is that of the densest
 -- screen, so that its pixels stay as they are. Screens with another scale are resampled by taking the nearest pixel.
@@ -28,14 +28,14 @@ function M.combine_screen_images(memory, screen_images)
 		--: is(rectangle, screen_capture.ScreenRectangle)
 		next_x = next_x + image.width
 		if rectangle.width > 0 and rectangle.height > 0 then
-			placed_images[#placed_images + 1] = { source_image = image, rectangle = rectangle }
+			placed_images[#placed_images + 1] = { captured_image = image, rectangle = rectangle }
 		end
 	end
 	if #placed_images == 0 then return first_image.image, false end
 	local scale, left, top, right, bottom = 0, math.huge, math.huge, -math.huge, -math.huge
 	for _, placed_image in ipairs(placed_images) do
 		local rectangle = placed_image.rectangle
-		scale = max(scale, placed_image.source_image.width / rectangle.width)
+		scale = max(scale, placed_image.captured_image.width / rectangle.width)
 		left, top = min(left, rectangle.x), min(top, rectangle.y)
 		right, bottom = max(right, rectangle.x + rectangle.width), max(bottom, rectangle.y + rectangle.height)
 	end
@@ -43,7 +43,7 @@ function M.combine_screen_images(memory, screen_images)
 	local pixels, is_resampled = memory.UInt32s(width * height), false
 	pixels:fill(0, width * height, 0)
 	for _, placed_image in ipairs(placed_images) do
-		local source, rectangle = placed_image.source_image, placed_image.rectangle
+		local source, rectangle = placed_image.captured_image, placed_image.rectangle
 		local x0, y0 = floor((rectangle.x - left) * scale + 0.5), floor((rectangle.y - top) * scale + 0.5)
 		local scaled_width = min(width - x0, floor(rectangle.width * scale + 0.5))
 		local scaled_height = min(height - y0, floor(rectangle.height * scale + 0.5))

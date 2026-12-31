@@ -57,23 +57,23 @@ function M.create_distortion(map_to_source, content_bounds, x0, y0, x1, y1, is_c
 
 	-- For each level: the bounds u0, v0, u1, v1 of what its cells show, and the first and last + 1 column and row of these cells.
 	--: LevelExtent = {
-	--:   u0 = Number, v0 = Number, u1 = Number, v1 = Number, first_column = Number, first_row = Number, end_column = Number, end_row = Number,
+	--:   u0 = Number, v0 = Number, u1 = Number, v1 = Number, first_cell_column = Number, first_cell_row = Number, end_cell_column = Number, end_cell_row = Number,
 	--: }
 	local extents = {} --: is(extents, Map(Number, LevelExtent))
-	local function extend_level(exponent, u0, v0, u1, v1, first_column, first_row, end_column, end_row)
+	local function extend_level(exponent, u0, v0, u1, v1, first_cell_column, first_cell_row, end_cell_column, end_cell_row)
 		--: is(exponent, Number); is(u0, Number); is(v0, Number); is(u1, Number); is(v1, Number)
-		--: is(first_column, Number); is(first_row, Number); is(end_column, Number); is(end_row, Number)
+		--: is(first_cell_column, Number); is(first_cell_row, Number); is(end_cell_column, Number); is(end_cell_row, Number)
 		--: returns()
 		local extent = extents[exponent]
 		if not extent then
 			extents[exponent] = {
-				u0 = u0, v0 = v0, u1 = u1, v1 = v1, first_column = first_column, first_row = first_row, end_column = end_column, end_row = end_row,
+				u0 = u0, v0 = v0, u1 = u1, v1 = v1, first_cell_column = first_cell_column, first_cell_row = first_cell_row, end_cell_column = end_cell_column, end_cell_row = end_cell_row,
 			}
 			return
 		end
 		extent.u0, extent.v0, extent.u1, extent.v1 = min(extent.u0, u0), min(extent.v0, v0), max(extent.u1, u1), max(extent.v1, v1)
-		extent.first_column, extent.first_row = min(extent.first_column, first_column), min(extent.first_row, first_row)
-		extent.end_column, extent.end_row = max(extent.end_column, end_column), max(extent.end_row, end_row)
+		extent.first_cell_column, extent.first_cell_row = min(extent.first_cell_column, first_cell_column), min(extent.first_cell_row, first_cell_row)
+		extent.end_cell_column, extent.end_cell_row = max(extent.end_cell_column, end_cell_column), max(extent.end_cell_row, end_cell_row)
 	end
 	for row = 0, row_count - 1 do
 		for column = 0, column_count - 1 do
@@ -103,7 +103,7 @@ function M.create_distortion(map_to_source, content_bounds, x0, y0, x1, y1, is_c
 		if extent and (extent.u1 - extent.u0) * (extent.v1 - extent.v0) * 4 ^ exponent > max_level_pixels then
 			extents[exponent], replacement_exponents[exponent] = nil, exponent - 1
 			extend_level(exponent - 1, extent.u0, extent.v0, extent.u1, extent.v1,
-				extent.first_column, extent.first_row, extent.end_column, extent.end_row)
+				extent.first_cell_column, extent.first_cell_row, extent.end_cell_column, extent.end_cell_row)
 		end
 	end
 	local levels, index_by_exponent = {}, {} --: is(levels, List(DistortionLevel)); is(index_by_exponent, Map(Number, Number))
@@ -113,8 +113,8 @@ function M.create_distortion(map_to_source, content_bounds, x0, y0, x1, y1, is_c
 			local x, y = floor(extent.u0 * scale) - MARGIN, floor(extent.v0 * scale) - MARGIN
 			levels[#levels + 1] = {
 				scale = scale, x = x, y = y, width = ceil(extent.u1 * scale) + MARGIN - x, height = ceil(extent.v1 * scale) + MARGIN - y,
-				left = x0 + extent.first_column * CELL_SIZE, top = y0 + extent.first_row * CELL_SIZE,
-				right = x0 + extent.end_column * CELL_SIZE, bottom = y0 + extent.end_row * CELL_SIZE,
+				left = x0 + extent.first_cell_column * CELL_SIZE, top = y0 + extent.first_cell_row * CELL_SIZE,
+				right = x0 + extent.end_cell_column * CELL_SIZE, bottom = y0 + extent.end_cell_row * CELL_SIZE,
 			}
 			index_by_exponent[exponent] = #levels
 		end

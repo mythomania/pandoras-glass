@@ -119,9 +119,11 @@ function M.new(support)
 	end
 	-- media.library_opener, whose copies are in the folder `path`: FFmpeg, as the library, in locked processes. play_film: video.player's, or nil
 	function world.library_opener(path, play_film)
-		local options = { files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = support.locked(sockets, function(why) error(why, 0) end) }
+		local start = support.locked(sockets, function(why) error(why, 0) end)
+		local image_reader = require("image.image_reader").create_image_reader({ files = support.files, memory = memory, root = support.root, event_loop = sockets, now_ms = support.now_ms, start_process = start })
+		local open_film = require("video.video")({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = start })
 		return require("media.library_opener")({ tools = tools, memory = memory, copies = require("media.temporary_copies").new({ tools = tools, place = world.commands.create_path_capability(path, "write"), folder = world.folder(path) }),
-			open_picture = require("image.image")(options).open, open_film = require("video.video")(options), play_film = play_film })
+			open_picture = image_reader.open_image, open_film = open_film, play_film = play_film })
 	end
 	-- A Format of lua/files/formats by its name
 	function world.format(name)
