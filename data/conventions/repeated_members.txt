@@ -477,8 +477,8 @@ lua/commands/process_runner.lua ProgramOpener: open
 lua/commands/argument_list.lua Argument: words
 lua/commands/argument_list.lua Call: program arguments
 lua/worker_process.lua DiskFolders: get_folder close
-lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden
+lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -4726,7 +4726,7 @@ lua/web/shared_object_server.lua QueryMethod: discriminator prepare
 lua/web/shared_object_server.lua ChangeMethod: discriminator prepare
 lua/web/shared_object_server.lua WebSocketConnection: send close
 lua/web/shared_object_server.lua ActiveReading: reader
-lua/web/shared_object_server.lua SharedObjectServerOptions: has_running_changes page_build_id now_ms log schedule_processing page_state_store
+lua/web/shared_object_server.lua SharedObjectServerOptions: has_running_changes page_build_id now_ms log schedule_processing page_state_store create_shared_objects
 lua/web/qr_code.lua QrCode: size
 lua/web/resource_server.lua HttpResponse: status body
 lua/web/resource_server.lua ContentReader: size_bytes content_tag read_byte_range
@@ -4736,7 +4736,7 @@ lua/web/server.lua Listener: port close
 lua/web/server.lua HttpContent: media_type body status
 lua/web/server.lua WebServerOptions: listen schedule memory now_ms now_unix_seconds random_bytes log
 lua/web/server.lua BaseUrl: origin
-lua/web/server.lua SiteOptions: port page_build_id page_state_store has_running_changes
+lua/web/server.lua SiteOptions: port page_build_id page_state_store has_running_changes create_shared_objects
 lua/web/server.lua ContentTransfer: read_byte_range
 lua/web/server.lua IncompleteRequest: request parts
 lua/web/event_stream.lua EventStreamOptions: now_ms log schedule_processing

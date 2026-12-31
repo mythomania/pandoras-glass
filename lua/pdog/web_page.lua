@@ -163,7 +163,7 @@ function M.serve(o)
 	end, is_device_read_only = function(device)
 		local one = begin(device)
 		return not one or not one.can_change
-	end, get_shared_objects = function() return {} end, page_build_id = "" })
+	end, create_shared_objects = function() return {} end, page_build_id = "" })
 	return handing, why
 end
 

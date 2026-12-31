@@ -82,7 +82,7 @@ function M.inside(c, memory, parent, architecture, root)
 	c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
 	local socket, process, files = sockets(c, memory, function(why) error(why, 0) end), processes(c), files_of(c, memory)
 	local start = M.new({ c = c, memory = memory, architecture = architecture, root = root, socket = socket, now_ms = process.now_ms }).start
-	local context = { disk_folders = function(is_low)
+	local context = { create_disk_folders = function(is_low)
 		--: is(is_low, Boolean)
 		local watch = watching({ c = c, memory = memory, socket = socket })
 		local disk = folders({ start_worker_process = start, schedule = socket.schedule, now_ms = process.now_ms, watch_folder = watch.file, is_low_priority = is_low })

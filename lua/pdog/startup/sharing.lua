@@ -2,7 +2,7 @@
 --
 --   sharing({ sys, character_names, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }) -> sharing: pdog.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
 --     serve(now, bases, devices, keep) -> pdog.web_page's Page, or nil and why
---     models, ways, schemas, sources: of the modules here with these names. source: the folder of the program. disk: linux.system's disk_folders(). index_of(path): its index, or nil
+--     models, ways, schemas, sources: of the modules here with these names. source: the folder of the program. disk: linux.system's create_disk_folders(). index_of(path): its index, or nil
 local abilities = require("computer.platform_interface")
 local described = require("web.type_descriptions")
 local declared_settings = require("pdog.settings_schema")

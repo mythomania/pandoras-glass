@@ -817,7 +817,7 @@ function CHECKS.moving(world, own, eq)
 	local lost = {}
 	for _, one in ipairs(plan.losses) do
 		assert(one.loss.reason ~= "", "why")
-		lost[#lost + 1] = one.title .. ": " .. one.loss.lost_item_description .. " " .. (one.loss.content or "")
+		lost[#lost + 1] = one.title .. ": " .. one.loss.lost_item_description .. " " .. (one.loss.identifying_content or "")
 	end
 	table.sort(lost)
 	eq(table.concat(lost, "\n"), own.moving_loses or "", "what is lost")
