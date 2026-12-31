@@ -9,6 +9,7 @@
 --   size(text) -> how many bytes it takes in UTF-8, to know how much is kept
 --   first(text, count) -> its first characters, that many or all it has; characters are those of Unicode
 --   last(text, count) -> its last characters, likewise
+--   split_at_bytes(text, positions) -> its parts, cut where so many bytes of UTF-8 are before; positions: never falling, and each between two characters
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -68,6 +69,17 @@ function M.last_characters(text, count)
 	local _, starts = utf8.decode(text)
 	local first = starts[#starts - count]
 	return first and text:sub(first + 1) or text
+end
+
+function M.split_at_bytes(text, positions)
+	--: is(text, String)
+	--: is(positions, List(Number))
+	--: returns(List(String))
+	local parts, from = {}, 0
+	--: is(parts, List(String))
+	for i, to in ipairs(positions) do parts[i], from = text:sub(from + 1, to), to end
+	parts[#parts + 1] = text:sub(from + 1)
+	return parts
 end
 
 return M

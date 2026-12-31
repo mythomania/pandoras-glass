@@ -5,6 +5,7 @@
 --     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
 --   styles.BASE: what is the same for all pages, to be loaded before that
 local filling_css = require("ui.object_fit_css")
+local formatted = require("ui.formatted_text_styles")
 local lays = require("ui.lays")
 local looks = require("ui.style_sheets")
 local marks = require("ui.control_symbols")
@@ -26,17 +27,18 @@ local TICK, DASH = marks.polygon(marks.get_symbol("tick", false)), marks.polygon
 -- What browsers do by themselves and a window doesn't is taken away here, and nothing of a look is said. Sizes are those of
 -- ui.window_renderer, except where a group is as wide as a field in it would like to be: there, the room around the text of the
 -- field comes on top of the 12em, and Firefox takes the width of 20 letters, as it doesn't know `contain` for fields.
+local FIXED = "--font-size: var(--code-size, 1); font: var(--code-weight, 400) calc(1em * var(--code-ratio, 1)) var(--code-font, ui-monospace, monospace); font-feature-settings: var(--code-features, normal); font-variation-settings: var(--code-axes, normal); tab-size: 4;"
 M.BASE = [[
 @layer base {
 	*, ::before, ::after { box-sizing: border-box; }
-	body, h1, p, pre, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
+	body, h1, h2, h3, h4, h5, h6, p, pre, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
 	/* Browsers don't agree on what a fieldset does with more height than it needs. */
 	fieldset, dialog, menu { align-content: start; }
 	fieldset { min-inline-size: auto; }
 	html { text-align: left; font-family: system-ui, sans-serif; }
 	html:dir(rtl) { text-align: right; }
-	h1, p, pre, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
-	h1, button, input, textarea, select { font: inherit; }
+	h1, h2, h3, h4, h5, h6, p, pre, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
+	h1, h2, h3, h4, h5, h6, button, input, textarea, select { font: inherit; }
 	a { color: inherit; text-decoration: none; }
 	button, input, textarea, select {
 		margin: 0;
@@ -47,7 +49,7 @@ M.BASE = [[
 		background: none;
 		text-align: inherit;
 	}
-	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
+	h1, h2, h3, h4, h5, h6, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
 	/* The variables are the fonts of the settings, if the page has any. */
 	pre, textarea[data-letters="fixed"] {
 		--font-size: var(--code-size, 1);
@@ -242,19 +244,34 @@ M.BASE = [[
 	:is(main, section) > table { max-height: none; overflow: visible; contain: none; }
 	thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	tr { cursor: default; }
+
+]] .. formatted.format_sheet(".formatted_text", "color-mix(in srgb, currentcolor 35%, transparent)", FIXED):gsub("([^\n]+)", "\t%1") .. formatted.format_syntax_sheet(".formatted_text"):gsub("([^\n]+)", "\t%1") .. [[
+	/* Above, each of these is a text of its own. In code they are parts of a line. */
+	.formatted_text pre :is(a, span) { white-space: inherit; unicode-bidi: normal; }
+	/* What is said above of the tables and boxes of a UI. A table that is too wide can be scrolled. */
+	.formatted_text table { display: block; width: fit-content; max-width: 100%; max-height: none; overflow: auto; contain: none; }
+	.formatted_text input { appearance: auto; width: 13px; height: 13px; opacity: 1; }
+	.formatted_text input::before { content: none; }
 }
 ]]
 
 -- What has the rule that is named like a kind, in the order in which they are written.
-local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "meter", "unfold", "summary",
-	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator" }
+local KINDS = { "page", "top", "heading", "heading_1", "heading_2", "heading_3", "heading_4", "heading_5", "heading_6", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "meter", "unfold", "summary",
+	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator", "formatted_text" }
 --: is(KINDS, List(String))
+for _, part in ipairs(formatted.PARTS) do KINDS[#KINDS + 1] = part end
 local ELEMENTS = { page = "body", top = "header", heading = "h1", text = "p", picture = "img", link = "a", button = "button", field = "input", check = "label",
 	box = "label > input", one_of = "select", choices = "fieldset", range = '[type="range"]', meter = '[role="meter"]', unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
-	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
+	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]', formatted_text = ".formatted_text" }
 --: is(ELEMENTS, Map(String, String))
+for i = 1, 6 do ELEMENTS[("heading_%d"):format(i)] = ("h%d"):format(i) end
+for _, part in ipairs(formatted.PARTS) do ELEMENTS[part] = ":is(" .. formatted.get_selector(part) .. "):where(.formatted_text *)" end
+-- Written with elements that are in formatted texts, too, where they have other rules.
+local OUTSIDE = { "group", "table", "row", "cell", "unfold", "summary" }
+--: is(OUTSIDE, List(String))
 -- What stands for a kind in a page that has things of others that are written with the same element.
---: Has = { menus = Boolean, checks = Boolean, lines = Boolean, planes = Boolean, ranges = Boolean }
+-- heading_levels: headings below the first level.
+--: Has = { formatted_texts = Boolean, heading_levels = Boolean, menus = Boolean, checks = Boolean, lines = Boolean, planes = Boolean, ranges = Boolean }
 local function elements_of(has)
 	--: is(has, Has)
 	--: returns(Map(String, String))
@@ -262,7 +279,9 @@ local function elements_of(has)
 	--: is(out, Map(String, String))
 	for kind, element in pairs(ELEMENTS) do out[kind] = element end
 	if has.menus then out.button = "button:where(:not(menu *))" end
-	if has.checks or has.ranges then out.field = 'input:where(:not([type="checkbox"], [type="radio"], [type="range"]))' end
+	if has.heading_levels then out.heading = ":is(h1, h2, h3, h4, h5, h6)" end
+	if has.formatted_texts then for _, kind in ipairs(OUTSIDE) do out[kind] = (out[kind] or "") .. ":where(:not(.formatted_text, .formatted_text *))" end end
+	if has.checks or has.ranges or has.formatted_texts then out.field = 'input:where(:not([type="checkbox"], [type="radio"], [type="range"]))' end
 	if has.planes then out.picture = "img:where(:not(figure *))" end
 	if has.lines then out.field = ":is(" .. (out.field or "") .. ", textarea)" end
 	return out
@@ -722,6 +741,8 @@ local function said(on, w, name, kind, first)
 	local out, blocks, lay = {}, {}, w.layout
 	--: is(out, List(String))
 	--: is(blocks, List(String))
+	local gap = lay and lay.discriminator == "down" and formatted.CONTAINERS[kind] and (lay.gap_rem or 0) or nil
+	if gap then blocks[1] = "& > * + * {\n\tmargin-top: " .. rem(gap) .. ";\n}" end
 	if lay and HOLDS[kind] then
 		local rule, places = on.look[name], places_of(lay)
 		local css = arranged(on, lay, name, not first and rule and rule.layout or nil)
@@ -898,7 +919,7 @@ local ROWS = 100
 local function uses_of(page)
 	--: is(page, things.Page)
 	--: returns(List(Use), Has)
-	local has = { menus = false, checks = false, lines = false, planes = false, ranges = false }
+	local has = { formatted_texts = false, heading_levels = false, menus = false, checks = false, lines = false, planes = false, ranges = false }
 	--: is(has, Has)
 	local uses, by = {}, {}
 	--: is(uses, List(Use))
@@ -947,6 +968,8 @@ local function uses_of(page)
 			end
 			use_cells(el.like or {})
 		elseif el.discriminator == "unfold" then walk(el.inside)
+		elseif el.discriminator == "formatted_text" then has.formatted_texts, has.heading_levels = true, true
+		elseif el.discriminator == "heading" then has.heading_levels = has.heading_levels or (el.heading_level or 1) > 1
 		elseif el.discriminator == "button" then has.menus = has.menus or el.menu ~= nil
 		elseif el.discriminator == "plane" then
 			has.planes = true
@@ -1103,6 +1126,7 @@ function M.css(page, pictures, within)
 	for _, use in ipairs(uses) do
 		for _, kind in ipairs(use.kinds) do looks.validate_rule(kind, looks.merge_rules(look[kind], look[use.name])) end
 	end
+	if has.formatted_texts then formatted.validate_sheet(look) end
 	local main = page.main
 	if main.discriminator == "table" then
 		local own = main.style_rule and main.style_rule.name

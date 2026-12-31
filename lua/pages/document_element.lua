@@ -6,6 +6,7 @@
 --   part:element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
 --     Home and End go to its beginning and end. Everything else that scrolls comes with the view
 --   part.bar: a scroll bar's (ui.bar). ui.window_renderer takes a Part as it is
+--   options.reveal_piece(key, is_start): then it doesn't scroll by itself but is as high as all that is in it, whatever room there is, and this scrolls what is around it until that piece is seen; is_start: at the top
 --   part:show(key): brings a piece into view, as little as that takes. part.searched: for ui.search, which ui.window_renderer opens with Ctrl+F
 --   options.borrowed: pages.engine_element's, if a web engine may show it: then that is shown as soon as it's there, and Ctrl+F searches there
 --   part:go(name) -> whether the document has that place: goes there
@@ -33,7 +34,7 @@ local STEP_MS, STEP_PART = 30, 0.2
 local MOST_CELLS = 400
 
 --: Screen = { w = Number, h = Number, density = Number }
---: Options = { name = Function({}, { String }), ui_state = kept.Kept, scroll_position_key = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
+--: Options = { name = Function({}, { String }), ui_state = kept.Kept, scroll_position_key = String, screen = Function({}, { Screen }), ring = Number, reveal_piece = Optional(Function({ String, Boolean }, {})), borrowed = Optional(borrowing.Borrowed) }
 --: Spot = { y = Number, h = Number }
 -- Something in a piece that somebody who can't see it is told of, with where it is.
 --: Arranged = { of = Optional(viewings.Piece), made = Map(String, elements.LayoutManager) }
@@ -227,6 +228,8 @@ function Part:let_go() set_asks(self, false) end
 function Part:start_at(key)
 	--: is(key, String)
 	--: returns()
+	local reveal = self.options.reveal_piece
+	if reveal then return reveal(key, true) end
 	local index = self.viewing:index_of(key)
 	move(self, key, index, 0)
 end
@@ -234,6 +237,8 @@ end
 function Part:show(key)
 	--: is(key, String)
 	--: returns()
+	local reveal = self.options.reveal_piece
+	if reveal then return reveal(key, false) end
 	local spot = self.spots[key]
 	if spot and spot.y >= 0 and spot.y + spot.h <= self.h then return end
 	local index = self.viewing:index_of(key)
@@ -566,7 +571,7 @@ function Part:element(key, grows)
 	-- Notes where each piece is, for what reaches over several of them.
 	local lines = { fill = function(items, room, index, offset)
 		--: is(items, elements.Items); is(room, elements.AvailableSpace); is(index, Number); is(offset, Number)
-		self.spots, self.h = {}, room.h or 0
+		self.spots, self.h = {}, options.reveal_piece and huge or room.h or 0
 		local names = viewing:keys()
 		local own = { count = items.count, get_child = function(i)
 			--: is(i, Number)
@@ -577,13 +582,30 @@ function Part:element(key, grows)
 			return noted(child, spot)
 		end }
 		--: is(own, elements.Items)
-		return arrange.lines.fill(own, room, index, offset)
+		if not options.reveal_piece then return arrange.lines.fill(own, room, index, offset) end
+		local y = 0
+		for i = 1, own.count do
+			local child = own.get_child(i)
+			local _, h = child:measure(room.w, nil)
+			child:set_position(0, y)
+			y = y + h
+		end
+		return 1, 0
 	end, find_item_delta_for_key = function() return nil end }
 	--: is(lines, elements.ScrollingLayout)
 	local fitted = {
 		measure_intrinsic_widths = function() return 0, 600 end,
 		place_children = function(children, room)
 			--: is(children, elements.Items); is(room, elements.AvailableSpace)
+			if options.reveal_piece then
+				viewing:fit(room.w, 0, 0, 0, 1)
+				local pieces = children.get_child(2)
+				local _, high = pieces:measure(room.w, nil)
+				pieces:set_position(0, 0)
+				children.get_child(1):measure(room.w, high)
+				children.get_child(1):set_position(0, 0)
+				return room.w, high
+			end
 			local screen = options.screen()
 			viewing:fit(room.w, room.h or 0, screen.w, screen.h, screen.density)
 			local canvas_of, pieces = children.get_child(1), children.get_child(2)
@@ -618,7 +640,7 @@ function Part:element(key, grows)
 			end
 			local how = e.shift and EXTENDS[e.key or ""]
 			if how then return extend(self, how) end
-			if e.key == "home" or e.key == "end" then
+			if not options.reveal_piece and (e.key == "home" or e.key == "end") then
 				local count = #viewing:keys()
 				if e.key == "home" then move(self, nil, 1, 0) else move(self, viewing:keys()[count], max(1, count), -huge) end
 				return true

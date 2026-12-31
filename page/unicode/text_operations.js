@@ -63,6 +63,17 @@ export function last_characters(text, count) {
 }
 
 const utf8 = new TextEncoder();
+const from_utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/**
+ * Its parts, cut where so many bytes of UTF-8 are before.
+ * @param {string} text
+ * @param {number[]} positions
+ */
+export function split_at_bytes(text, positions) {
+	const bytes = utf8.encode(text);
+	return [...positions, bytes.length].map((to, i) => from_utf8.decode(bytes.subarray(i > 0 ? positions[i - 1] : 0, to)));
+}
 
 /**
  * Returns the length in UTF-8 bytes.

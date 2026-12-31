@@ -1440,6 +1440,21 @@ local function show(node, y, h)
 	end
 end
 
+-- Scrolls the views around node, which is seen already, so that node begins at their top, or as near to it as their end allows.
+local function to_top(node)
+	--: is(node, Optional(Node))
+	--: returns()
+	local y = 0
+	while node do
+		local above = node.parent
+		if not above or node.y == -huge or node.y == huge or above_of(node.el) then return end
+		local seen = above.seen
+		if seen then go_to(above, seen, seen.at.key, seen.at.index, seen.at.offset - y - node.y) end
+		y = y + node.y
+		node = above
+	end
+end
+
 -- How wide the lines of a text are that are laid out, and the room for them.
 local function wide_of(node, on)
 	--: is(node, Node); is(on, editor.Editor)
@@ -1501,6 +1516,20 @@ local function on_stamp(el)
 	return nil
 end
 
+-- Whether node is higher than the view around it and some of it is seen there. Then it can't be seen as a whole, and nothing is gained by scrolling to its start.
+local function is_partly_seen(node)
+	--: is(node, Node)
+	--: returns(Boolean)
+	local y, h, inner = 0, node.h, node
+	while true do
+		local above = inner.parent
+		if not above or inner.y == -huge or inner.y == huge or above_of(inner.el) then return false end
+		y = y + inner.y
+		if above.seen then return h > above.h and y < above.h and y + h > 0 end
+		inner = above
+	end
+end
+
 -- Scrolls to the caret after it has moved, and to an element that got the focus by keyboard.
 local function show_focus(hub)
 	--: is(hub, Hub)
@@ -1532,7 +1561,7 @@ local function show_focus(hub)
 			show(node, y, h)
 			if on.edited_text.multiline then show_across(node, on) end
 		end
-	elseif wanted == node.path then
+	elseif wanted == node.path and not is_partly_seen(node) then
 		show(node, 0, node.h)
 	end
 end
@@ -1789,6 +1818,9 @@ function UI:update()
 			if inside[1] then self:set_focus(inside[1], hub.by_key) end
 		end
 		show_focus(hub)
+		local sought = hub.state.sought
+		hub.state.sought = nil
+		if sought and self:show(sought) and hub.state.sought_start then to_top(hub.by_path[sought]) end
 		tell_focus(hub)
 		local is_other = show_longs(hub)
 		if not is_other and #hub.waiting == 0 and #hub.unfilled == 0 then break end

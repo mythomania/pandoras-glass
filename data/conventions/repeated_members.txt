@@ -3186,6 +3186,7 @@ lua/pages/css_values.lua Color: system
 lua/pages/css_values.lua Kinds: percent negative number
 lua/pages/document_view.lua PageSource: discriminator html
 lua/pages/document_view.lua DocumentSource: discriminator document
+lua/pages/document_view.lua TreeSource: discriminator
 lua/pages/document_view.lua Loaded: content
 lua/pages/document_view.lua Highlight: marks color
 lua/pages/document_view.lua Heading: level name id
@@ -4543,6 +4544,7 @@ lua/ui/page_description.lua Column: name
 lua/ui/page_description.lua Table: discriminator name columns source row can_drag list keys menu
 lua/ui/page_description.lua Plane: discriminator w h picture plane overlay
 lua/ui/page_description.lua Document: discriminator document label
+lua/ui/page_description.lua FormattedText: discriminator
 lua/ui/page_description.lua Dialog: discriminator name open close children
 lua/ui/page_description.lua Page: menu title top main
 lua/ui/timer.lua Timer: due at order place is_over run

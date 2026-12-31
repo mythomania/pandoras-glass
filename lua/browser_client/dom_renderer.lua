@@ -38,12 +38,13 @@ local M = {}
 --: local Table = things.Table
 --: local Field = fields.Field
 --: Written = { node = Element, thing = things.PageElement }
---: Native = { write = Function({ Element, String }, {}), put = Function({ Element, Element, Optional(Element) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
+--: Native = { write = Function({ Element, String }, {}), put = Function({ Element, Element, Optional(Element) }, {}), keep_selection = Function({ Element, Function({}, {}) }, {}), draw_over = planes.DrawOver, coalesced = Function({ browsers.PointerEvent }, { List(browsers.PointerEvent) }), when_idle = Function({ Function({}, {}) }, {}),
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
+--: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), get_code_ranges = Optional(markup.GetCodeRanges), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})), keep_still = Optional(Function({ Boolean }, {})),
 --:   bound = Optional(Function({ controls.Key }, { Boolean })) }
+--: extends(Options, markup.CodeOptions)
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
 --: Shown = { rows = rows.Rows, el = Table, reader = changes.ChangeReader, shows = Optional(String), asked = Number, active = Optional(String), first = Optional(Number) }
@@ -54,7 +55,7 @@ local M = {}
 --: Pressed = { node = Element, box = browsers.DOMRect }
 
 -- What a press on a row can be on without being on something else that is pressed.
-local IN_ROWS = { group = true, heading = true, link = true, picture = true, text = true } --: is(IN_ROWS, Set(String))
+local IN_ROWS = { formatted_text = true, group = true, heading = true, link = true, picture = true, text = true } --: is(IN_ROWS, Set(String))
 local MOVES = { up = true, down = true, left = true, right = true, page_up = true, page_down = true } --: is(MOVES, Set(String))
 
 -- How it was pressed. A screen reader's press comes without a pointer; those of keys don't get here, as keydown took them.
@@ -108,7 +109,7 @@ function M.new(browser, native, o)
 	local function options_of(is_unseen)
 		--: is(is_unseen, Boolean)
 		--: returns(markup.MarkupOptions)
-		return { prefix = prefix, pictures = o.pictures, documents = nil, is_stepped = function(name) return o.large(name) ~= nil end, is_drawn = function(name) return o.drawn(name) ~= nil end, is_written = function(name)
+		return { prefix = prefix, pictures = o.pictures, documents = nil, get_code_ranges = o.get_code_ranges, is_stepped = function(name) return o.large(name) ~= nil end, is_drawn = function(name) return o.drawn(name) ~= nil end, is_written = function(name)
 			local one = o.drawn(name)
 			return one ~= nil and one.is().role == "document"
 		end, rows = function() return 1, 0 end, is_unseen = is_unseen }

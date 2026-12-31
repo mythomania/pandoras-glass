@@ -20,6 +20,7 @@ local function kinds(thing)
 	--: returns(String)
 	local look = thing.style_rule
 	local name = thing.discriminator .. " " .. (look and look.name or "")
+	if thing.discriminator == "heading" and (thing.heading_level or 1) > 1 then name = name .. " below" else end
 	if thing.discriminator ~= "group" then return name end
 	local all = {} --: is(all, List(String))
 	for i, one in ipairs(thing.children) do all[i] = kinds(one) end

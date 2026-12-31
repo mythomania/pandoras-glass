@@ -6,6 +6,7 @@
 --   state:active(name) -> whether it has the focus, and whether it got it by Tab; also for the active item of a view
 --   state:holds(name): whether it or something in it has the focus
 --   state:ask(name): requests the focus for it; state.wanted: the name until it gets the focus. In a guest (ui.elements), "" is the first element in it that can have the focus
+--   state:bring_into_view(name, is_start): scrolls what is around that element until it's seen, as little as that takes; is_start: until it begins at the top. state.sought: the name until then
 --   state:below(w): whether the page has less width than w logical pixels. That is less than the window has if something is beside it
 --   Names are those of ui.element_tree's nodes: the keys from the outermost element on, each with "/" before it.
 local changes = require("object_store.change_tracking")
@@ -30,7 +31,7 @@ function M.new()
 	--: is(over, Names)
 	--: is(down, Names)
 	--: is(asked, Set(Number))
-	return setmetatable({ over = over, down = down, asked = asked, w = 0, focused_path = nil, by_key = false, wanted = nil, changes = changes.new() }, State)
+	return setmetatable({ over = over, down = down, asked = asked, w = 0, focused_path = nil, by_key = false, wanted = nil, sought = nil, sought_start = false, changes = changes.new() }, State)
 end
 
 -- Requests the focus for an element, which gets it if it exists after the next update.
@@ -38,6 +39,12 @@ function State:ask(name)
 	--: is(name, String)
 	--: returns()
 	self.wanted = name
+end
+
+function State:bring_into_view(name, is_start)
+	--: is(name, String); is(is_start, Boolean)
+	--: returns()
+	self.sought, self.sought_start = name, is_start
 end
 
 function State:hovered(name)

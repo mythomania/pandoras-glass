@@ -4,6 +4,7 @@
 --   shown.new({ person, kept, page, pictures, documents, open }) -> root, for ui.element_tree and ui.window. page(): the description;
 --     it is asked again when something that it read has changed. kept: the one of this window. pictures(name): what the program
 --     has under that name; large(name): the same for a plane, if it is read as it's seen, such as by image.large_image. open(address): a link was followed.
+--     get_code_ranges: as for ui.markup.
 local arrange = require("ui.layout_functions")
 local changes = require("object_store.change_tracking")
 local bars = require("ui.bar")
@@ -16,10 +17,13 @@ local elements = require("ui.elements")
 local field_search = require("ui.field_search")
 local fields = require("ui.text_field")
 local filling = require("ui.object_fit")
+local formatted_views = require("ui.formatted_text_view")
+local formatted = require("ui.formatted_text_styles")
 local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.persistent_state")
 local looks = require("ui.style_sheets")
 local marks = require("ui.control_symbols")
+local markup = require("ui.markup")
 local menus = require("ui.menu")
 local paints = require("draw.gradients_and_images")
 local radios = require("ui.radios")
@@ -46,7 +50,8 @@ local max, min, huge = math.max, math.min, math.huge
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.document_element's Part is one.
 -- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
 --: DocumentView = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean) }
---: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
+--: Options = { find_large_image = Optional(Function({ String }, { Optional(LargeImage) })), person = elements.Person, ui_state = keeping.Kept, page = Function({}, { things.Page }), get_code_ranges = Optional(markup.GetCodeRanges), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { DocumentView })), open = Optional(Function({ String }, {})) }
+--: extends(Options, markup.CodeOptions)
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -1030,14 +1035,45 @@ function M.new(o)
 			across = { lies_over = el.plane.frame ~= nil or el.plane.rest ~= "whole", size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
 	end
 
+	local formatted_by_path = {}
+	--: is(formatted_by_path, Map(String, formatted_views.View))
+	local function formatted_text_of(dress, around, el)
+		--: is(dress, Dress); is(around, Around); is(el, things.FormattedText)
+		--: returns(elements.Element)
+		local path = around.path .. "/" .. tree.path_component_from_key(el.key)
+		local worn, near = wear(dress, "formatted_text", el.style_rule), near_of("formatted_text", el.style_rule, around, path, false, el.states)
+		local mask, may = met(worn, near)
+		local rule = rule_of(worn, mask)
+		local ink, layout, view = inked(around.ink, rule), rule.layout, formatted_by_path[path]
+		formatted.validate_sheet(dress.sheet)
+		if layout and layout.discriminator ~= "down" then error("formatted_text: what is in a formatted text stands one below the other", 0) end
+		if not view then
+			view = formatted_views.new(person, o.ui_state, path .. "/text", function(address)
+				local open = o.open
+				if open then open(address) end
+			end, function(name) return dresser.picture(name) or error("nobody handed over the picture " .. name, 0) end, o.get_code_ranges)
+			formatted_by_path[path] = view
+		end
+		view:update(el.content_blocks, ink, em, layout and layout.discriminator == "down" and (layout.gap_rem or 0) or nil, function(kind, link_path)
+			if not dress.sheet[kind] then return nil end
+			local part = wear(dress, kind, nil)
+			-- Nobody can point at the path that is made up here, so a rule for a whole kind is the one without the pointer.
+			local now = met(part, { kind = kind, name = nil, path = link_path or path .. "/" .. kind, chosen = false, open = false, off = false, states = nil, above = near })
+			return rule_of(part, now)
+		end)
+		local inside = view.part:element("text", true)
+		if not worn.boxed and not worn.felt then return { discriminator = "group", key = el.key, arrange = PLAIN, children = { inside } } end
+		return box(worn, mask, may, ink, { key = el.key, names = NO_NAMES, children = { inside } })
+	end
+
 	local named = {}
 	--: is(named, Map(String, String))
 	-- The documents and texts of a page that can be searched.
 	local function searchable(page)
 		--: is(page, things.Page)
 		--: returns(List(Searchable))
-		local documents, found = o.documents, {}
-		--: is(found, List(Searchable))
+		local documents, found, looked = o.documents, {}, {}
+		--: is(found, List(Searchable)); is(looked, Map(formatted_views.View, Boolean))
 		local function look(all)
 			--: is(all, List(things.PageElement))
 			--: returns()
@@ -1048,6 +1084,14 @@ function M.new(o)
 				elseif el.discriminator == "field" then
 					if el.field.edited_text.multiline and not el.field.edited_text.password then found[#found + 1] = { label = el.label, searched = search_of(el.field) } end
 				elseif el.discriminator == "group" then look(el.children)
+				elseif el.discriminator == "formatted_text" then
+					for _, view in pairs(formatted_by_path) do
+						local searched = view.part.searched
+						if searched and view.content_blocks == el.content_blocks and not looked[view] then
+							looked[view] = true
+							found[#found + 1] = { label = page.title, searched = searched }
+						end
+					end
 				elseif el.discriminator == "unfold" then if el.open then look({ el.inside }) end
 				else end
 			end
@@ -1427,13 +1471,30 @@ function M.new(o)
 			is = behaviors.button({ name = name, disabled = el.is_disabled, press = function() if press then press() end end }) })
 	end
 
+	-- The rule of a level comes after that of all headings and before the one of its own, as in a page. Kept, since a rule is known by which table it is.
+	local leveled = {}
+	--: is(leveled, Map(looks.Rule, Map(looks.Rule, looks.Rule)))
+	local function heading_rule(dress, el)
+		--: is(dress, Dress); is(el, things.Heading)
+		--: returns(Optional(looks.Rule))
+		local below = dress.sheet[("heading_%d"):format(math.max(1, math.min(6, el.heading_level or 1)))]
+		if not below then return el.style_rule end
+		local by = leveled[below] or {}
+		--: is(by, Map(looks.Rule, looks.Rule))
+		local own = el.style_rule or NONE
+		local rule = by[own] or looks.merge_rules(below, el.style_rule)
+		by[own] = rule
+		leveled[below] = by
+		return rule
+	end
+
 	function thing(dress, around, el)
 		--: is(dress, Dress)
 		--: is(around, Around)
 		--: is(el, things.PageElement)
 		--: returns(elements.Element)
 		if el.discriminator == "heading" then
-			return words_of(dress, around, "heading", el.style_rule, el.states, el.key, el.text, { role = "heading", name = el.text })
+			return words_of(dress, around, "heading", heading_rule(dress, el), el.states, el.key, el.text, { role = "heading", name = el.text })
 		elseif el.discriminator == "text" then
 			local role = el.done and "progressbar" or el.live
 			return words_of(dress, around, "text", el.style_rule, el.states, el.key, el.text, role and { role = role, name = el.done and el.label or el.text, value = el.done and tostring(el.done) or nil } or nil, el.letters)
@@ -1470,6 +1531,7 @@ function M.new(o)
 		elseif el.discriminator == "plane" then
 			return plane_of(dress, around, el, false)
 		elseif el.discriminator == "document" then return document_of(around, el, false)
+		elseif el.discriminator == "formatted_text" then return formatted_text_of(dress, around, el)
 		else
 			return table_of(dress, around, el, false)
 		end

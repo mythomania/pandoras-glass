@@ -1,6 +1,7 @@
 -- The content of a UI as data, shown in a window (ui.window_renderer) or as a page (ui.page): what there is and what can be done with it, not where it is or how it looks. `look` names the style
 -- rule. Every kind has an equivalent in HTML.
 local controls = require("ui.control")
+local documents = require("documents.document")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
 local lists = require("ui.list")
@@ -16,14 +17,14 @@ local M = {}
 -- style_rule: a rule applied over that of the kind. states: names defined by the program, for conditions in looks.
 --: StyledElement = { key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)) }
 
--- picture: a name that the program resolves for ui.window_renderer and ui.page.
---: Heading = { discriminator = "heading", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String }
+-- heading_level: from 1, the highest and the usual one, to 6.
+--: Heading = { discriminator = "heading", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, heading_level = Optional(Number) }
 --: extends(Heading, StyledElement)
 -- live: announced to screen readers when it changes: "status" when convenient, "alert" immediately, for errors. A status must already exist, with the text "", before it has a message.
 -- done: progress from 0 to 1. The text is then a progress bar with the name `label` and the value `text`. letters: as those of a Field.
 --: Text = { discriminator = "text", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), text = String, letters = Optional(String), live = Optional(String), label = Optional(String), done = Optional(Number) }
 --: extends(Text, StyledElement)
--- label: the alternative text; "" if it adds nothing to the surrounding text.
+-- picture: a name that the program resolves for ui.window_renderer and ui.page. label: the alternative text; "" if it adds nothing to the surrounding text.
 --: Picture = { discriminator = "picture", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), picture = String, label = String }
 --: extends(Picture, StyledElement)
 -- to: an address starting with http:, https:, mailto:, /, # or ?. picture: shown before the text; `lay` in the rule can arrange them as "picture" and "text".
@@ -86,7 +87,13 @@ local M = {}
 -- document: a name that the program resolves for ui.window_renderer (pages.document_element) and ui.page (a frame address, pages.sandboxed_iframe).
 --: Document = { discriminator = "document", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
 --: extends(Document, StyledElement)
---: PageElement = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Range, Meter, Unfold, Group, Table, Plane, Document)
+-- A text with paragraphs, headings, lists and so on, as a part of what is around it: as high as its content, in the look of the page. content_blocks: as readers of documents give them (documents.document).
+-- Its rule is about all of it. What is in it has the rules of the kinds heading, text (a paragraph), link and picture, and of ui.formatted_text_styles' PARTS.
+-- The address of a picture is a name, as in Picture. Links lead where those of the kind link can, or to "#" and the name of a heading of the same text.
+-- What can't be shown yet, such as a formula, is there as it's written, and marked.
+--: FormattedText = { discriminator = "formatted_text", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), content_blocks = List(documents.Block) }
+--: extends(FormattedText, StyledElement)
+--: PageElement = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Range, Meter, Unfold, Group, Table, Plane, Document, FormattedText)
 
 -- A modal dialog. close(): called for Escape.
 --: Dialog = { discriminator = "dialog", key = String, style_rule = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(PageElement) }

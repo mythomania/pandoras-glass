@@ -3,11 +3,16 @@
 --
 --   code_colors.light, code_colors.dark: for light and dark backgrounds
 --   code_colors.on(ink) -> the set that fits text of this color
+--   code_colors.is_light(ink): whether that is the set for dark backgrounds
+--   code_colors.SYNTAX_KINDS, code_colors.syntax_defaults: the groups below as kinds for the rules of a look, with their two colors. code_colors.get_syntax_kind(name): that of a name, nil: the text's color
 --   code_colors.changed(ink) -> the colors behind added and removed text
 --   code_colors.marks(ink) -> the colors of the marks beside added and changed lines, and where some were removed
 --   code_colors.problems(ink) -> the colors that mark problems, by their kind (writing.language_assistant)
 --   code_colors.emphasis: which names are "bold" or "italic"; only for texts where these are markup, such as Markdown
 local M = {}
+
+-- What a look can color in code (ui.formatted_text_styles), each for the names of one group below, in their order.
+M.SYNTAX_KINDS = { "syntax_removed", "syntax_comment", "syntax_keyword", "syntax_string", "syntax_number", "syntax_function", "syntax_type", "syntax_constant", "syntax_property" } --: is(M.SYNTAX_KINDS, List(String))
 
 --: Group = { color = Number, names = String }
 local function named(colors)
@@ -18,7 +23,7 @@ local function named(colors)
 	return out
 end
 
-M.light = named({
+local LIGHT = {
 	{ color = 0xffb3261e, names = "diff.minus" },
 	{ color = 0xff66707c, names = "comment punctuation.special" },
 	{ color = 0xff8a2fb0, names = "keyword repeat conditional preproc include import exception storageclass storage function.macro" },
@@ -28,8 +33,8 @@ M.light = named({
 	{ color = 0xff0d7377, names = "type constructor attribute label module namespace" },
 	{ color = 0xff8b5a00, names = "constant symbol variable.builtin parameter.builtin" },
 	{ color = 0xff3f5a86, names = "property field variable.member variable.other.member string.special.key text.reference markup.link" },
-})
-M.dark = named({
+} --: is(LIGHT, List(Group))
+local DARK = {
 	{ color = 0xffff9a90, names = "diff.minus" },
 	{ color = 0xff98a2b0, names = "comment punctuation.special" },
 	{ color = 0xffd3a0f0, names = "keyword repeat conditional preproc include import exception storageclass storage function.macro" },
@@ -39,7 +44,31 @@ M.dark = named({
 	{ color = 0xff74d3cf, names = "type constructor attribute label module namespace" },
 	{ color = 0xffe8c57a, names = "constant symbol variable.builtin parameter.builtin" },
 	{ color = 0xffb4c6e4, names = "property field variable.member variable.other.member string.special.key text.reference markup.link" },
-})
+} --: is(DARK, List(Group))
+M.light, M.dark = named(LIGHT), named(DARK)
+
+--: SyntaxDefault = { syntax_kind = String, on_light = Number, on_dark = Number }
+M.syntax_defaults = {} --: is(M.syntax_defaults, List(SyntaxDefault))
+local kinds = {} --: is(kinds, Map(String, String))
+for i, kind in ipairs(M.SYNTAX_KINDS) do
+	local on_light, on_dark = LIGHT[i], DARK[i]
+	if on_light and on_dark then
+		M.syntax_defaults[#M.syntax_defaults + 1] = { syntax_kind = kind, on_light = on_light.color, on_dark = on_dark.color }
+		for name in on_light.names:gmatch("%S+") do kinds[name] = kind end
+	end
+end
+
+function M.get_syntax_kind(name)
+	--: is(name, String)
+	--: returns(Optional(String))
+	local at = name --: is(at, Optional(String))
+	while at do
+		local kind = kinds[at]
+		if kind then return kind end
+		at = at:match("^(.*)%.")
+	end
+	return nil
+end
 
 M.emphasis = { ["text.strong"] = "bold", ["markup.bold"] = "bold", ["markup.strong"] = "bold", ["text.title"] = "bold", ["markup.heading"] = "bold", ["text.emphasis"] = "italic", ["markup.italic"] = "italic" }
 --: is(M.emphasis, Map(String, String))
@@ -50,12 +79,14 @@ local on_light = { added = 0x2600a040, added_words = 0x4000a040, removed = 0x22d
 local on_dark = { added = 0x2640d070, added_words = 0x4840d070, removed = 0x2cff6060, removed_words = 0x50ff6060 }
 --: is(on_light, Changed); is(on_dark, Changed)
 
+-- ui.formatted_text_styles says the same in CSS.
 local function is_light(ink)
 	--: is(ink, Number)
 	--: returns(Boolean)
 	local red, green, blue = math.floor(ink / 65536) % 256, math.floor(ink / 256) % 256, ink % 256
 	return red * 3 + green * 6 + blue > 1280
 end
+M.is_light = is_light
 
 function M.get_diff_background_colors(ink)
 	--: is(ink, Number)

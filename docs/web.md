@@ -5,7 +5,7 @@ In a page, the UI code runs in the browser (javascript.md), and the data stays w
 
 Alternatives that don't work: running our layout in the browser produces absolutely positioned boxes without meaning. Attaching layout to each element produces nested `div`s. Using HTML and CSS as the source would require implementing CSS for windows.
 
-- **`ui.page_description`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `range`, `unfold`, `group`, `table`, `plane` and `document`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
+- **`ui.page_description`** describes the content. The kinds are `page`, `heading`, `text`, `picture`, `link`, `button`, `field`, `check`, `one_of`, `range`, `unfold`, `group`, `table`, `plane`, `document` and `formatted_text`, plus menus and dialogs. Add a kind only if HTML has an element or the ARIA practices a pattern for it.
 - **`ui.style_sheets`** describes the appearance, as data.
 - **Actions are named functions** such as `press` and `done`, with `keys = { "ctrl+z" }`, not handlers for raw input. So the browser knows in advance which keys are taken.
 
@@ -37,6 +37,25 @@ A look refers to pictures by name, never by address, so a look from someone else
 - Marks on a plane only react to the pointer. Give the plane and a table the same `list`: the table then provides keyboard access and the screen reader's text, and selection and scrolling stay in sync.
 - `plane:give(done, area)` asks the user to draw or change a rectangle, by dragging, by clicking two opposite corners (WCAG 2.5.7), or by keyboard: arrows move it, Shift+arrows resize it, Enter confirms, Escape cancels. The rule `draft` styles it.
 
+## Formatted text
+
+A `formatted_text` holds a list of blocks as `documents.document` has them, so whatever reads documents can fill it, such as `documents.markdown`. It is as high as its content and scrolls with what is around it. `ui.markup` turns it into real elements. A window lays out the same elements with `lua/pages` (`ui.formatted_text_view`), which is why both start from one style sheet, `ui.formatted_text_styles`.
+
+- **Content:** paragraphs, headings, lists, quotes, code, tables, links, pictures and footnotes. What can't be shown yet, such as formulas and comments, is there as `[formula: x^2]`.
+- **Looks:** the rules of `heading`, `heading_1` to `heading_6`, `text`, `link` and `picture` apply as elsewhere. The other parts have kinds of their own: `text_list`, `text_list_item`, `text_quote`, `text_code`, `text_code_block`, `text_table`, `text_cell`, `text_heading_cell`, `text_notes` and `text_line`, and those for the colors of code. Rules for `group`, `table`, `row` and `cell` don't reach into a text. The gap of a `down` layout is the space between blocks.
+- **Refused looks:** gradients and pictures behind a part, `front`, `turned` and other properties that `lua/pages` can't draw. A page with a formatted text refuses them for `heading`, `text`, `link` and `picture` everywhere.
+- **Pictures** are referred to by name, and the program resolves the names. A name that it doesn't know is an error.
+- **Links** can lead where a `link` can, or to a heading of the same text: `#how-long` for "How long", as on GitHub. Other addresses are an error, including relative ones such as `other.md`; whoever hands over the text resolves those first. In the page, the ID of a heading begins with that of the text, because two texts can have the same headings.
+
+### Colors of code in a formatted text
+
+`pdog.highlighted_code` asks the computer's colorer (`pdog.text_colors`) what stands where. Its `get_ranges` is the option `get_code_ranges` of `ui.window_renderer`, `ui.page` and `browser_client.dom_renderer`, which know no colors of code without it. Each colored part becomes a `<span data-syntax="syntax_keyword">`, and the language is the class of the `code` element (`language-lua`).
+
+- **Windows and live pages** show the code at once and color it when the ranges arrive. A rule for code can only have a `color`, so nothing moves.
+- **Static pages** have to wait, since `ui.page` doesn't: `write_colored(create, on_written)` calls `create` again until everything that it asked for is there, and then hands over the page and the code that stayed plain, with the reasons.
+- **Looks:** the kinds are `syntax_comment`, `syntax_keyword`, `syntax_string`, `syntax_number`, `syntax_function`, `syntax_type`, `syntax_constant`, `syntax_property` and `syntax_removed`. Without a rule they have the colors of `ui.code_colors`, for a light or a dark background depending on the color of the text around them. These have a contrast of at least 4.5 on backgrounds from white to `#f4f4f4` and from black to `#303640`. A look with a block between these needs its own colors.
+- **Not the Custom Highlight API,** which colors text that is being edited ("Syntax highlighting" below): it needs a script, and these colors have to be there without one. The reasons for it don't apply here either: nobody types in this text, so its elements don't change with each letter.
+
 ## Large tables in pages
 
 The browser scrolls the page. Up to 30,000 rows, all of them are real elements, so that the browser's search, printing and screen readers have the whole table. They are grouped in `tbody` elements of 100: the groups near the visible area are made at once, the others while the browser has nothing else to do, and `content-visibility: auto` keeps it from laying out what isn't near. Rows that nobody can see yet are made without previews (`is_unseen` in `ui.page_description`' Table), so nothing is fetched for them.
@@ -57,6 +76,7 @@ Making them all takes 0.5 s of work, spread over about 2 s. In larger tables, th
 
 - An open drop-down list looks like the browser's own.
 - In a page, a button is pressed on releasing Space, and holding Enter repeats it. A window presses once, immediately.
+- In a formatted text, only links react to the pointer in a window: `hovered` on a paragraph or a heading in it applies only in pages. Checkboxes of lists are gray in pages, because browsers draw disabled ones so.
 - A click outside a menu also activates what's there in a page. In a window it only closes the menu.
 - Without scripts, table selection, arrow keys in menus and context menus don't work.
 - Browsers scroll to content that sticks out because it's `turned` or `scaled`.
@@ -154,7 +174,7 @@ The page begins with the `appearance` of the computer's settings. What is change
 
 - The element that exists for something, not a `div` with a role: a window is an `article` with a heading; the names in a folder are links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
 - Every thing has an address of its own, which those links use. Opening it shows that thing.
-- Heading levels follow the nesting. So far everything is an `h1`, one in each `article`.
+- A `heading` has a `heading_level` from 1 to 6. Without one it is an `h1`.
 - Without CSS, and in reader mode, the page is readable and in a sensible order: the elements of windows are in the order in which they were opened, and stacking is only `z-index`.
 - The browser's find, zoom, selection and printing keep working.
 

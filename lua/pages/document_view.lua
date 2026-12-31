@@ -7,6 +7,7 @@
 --     options.load: gets what a page asks for. nil: nothing is loaded, and viewing:unloaded() says what was asked for. It is never asked for scripts, frames, sound or video
 --     options.picture: reads the bytes of a picture. nil: none is shown
 --     options.image(address, told): reads the picture at an address itself, instead of `load` and `picture`. nil: these two do. What is in the document itself is always read by these
+--     options.get_image(address): a picture that is there already, instead of all of these; nil: there is none
 --     options.colored: how code is built (from_document)
 --     options.highlight: colors for code beyond that, asked for when a piece of code is drawn first; nil: none. marks(code, told): tells what stands where in it (writing.syntax_highlighter), once or never. color(name): of
 --       a mark with this name, nil: as the text
@@ -15,7 +16,7 @@
 --     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
 --   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
 --     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
---     source: { discriminator = "page", html } or { discriminator = "document", document }
+--     source: { discriminator = "page", html } or { discriminator = "document", document } or { discriminator = "tree", create_tree, tree_sheet }: elements that somebody has made, with their style sheet as CSS
 --   viewing:fit(w, h, screen_w, screen_h, density): how much room there is. Whoever shows it says so before it asks for anything
 --   viewing:keys() -> the pieces that it consists of, one below the other, each with a name that it keeps as long as it says the same. viewing:index_of(key) -> index, is_there
 --   viewing:piece(key) -> Piece, laid out for the room that there is; its y begins at the end of the piece before
@@ -69,13 +70,14 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: local Placed = placed.Placed
 --: PageSource = { discriminator = "page", html = results.Content(String) }
 --: DocumentSource = { discriminator = "document", document = documents.Document }
---: Source = OneOf(PageSource, DocumentSource)
+--: TreeSource = { discriminator = "tree", create_tree = Function({}, { tree.Page }), tree_sheet = String }
+--: Source = OneOf(PageSource, DocumentSource, TreeSource)
 --: Loaded = { content = results.Content(String) }
 --: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
 --: ReadPicture = Function({ String, results.ResultCallback(paints.Image) }, { results.Operation })
 --: Highlight = { marks = Function({ documents.Code, Function({ List(colorers.HighlightedRange) }, {}) }, {}), color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, name = String, id = String }
---: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
+--: Options = { fonts = fonts.Fonts, math_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load = Optional(Load), picture = Optional(ReadPicture), image = Optional(ReadPicture), get_image = Optional(Function({ String }, { Optional(paints.Image) })), highlight = Optional(Highlight), get_text_halo = Optional(Function({}, { Optional(lists.Halo) })), is_clear = Optional(Boolean), colored = Function({ documents.Code }, { Optional(syntax.Node) }), follow = Function({ String }, {}), instead = Optional(from_document.GetImageReplacement) }
 -- text: its number on the page. byte: in it.
 --: Point = { text = Number, byte = Number }
 -- Something in a page that can be pressed. to: where it leads, nil for the summary of a <details>. rects: where it's seen in its piece. name: for those who can't see it.
@@ -170,6 +172,8 @@ local function image_of(self, element)
 	--: is(self, Viewing); is(element, Element)
 	--: returns(Optional(paints.Image))
 	local address, read = element.attributes.src or "", self.options.picture
+	local get_image = self.options.get_image
+	if get_image then return get_image(address) end
 	local known = self.held[address]
 	if known then return known.image end
 	-- Until it has arrived, the one of the version before, so that nothing jumps.
@@ -386,6 +390,7 @@ function Viewing:set_source(source, is_newer)
 	self.opened = {}
 	local sources = {} --: is(sources, Map(Element, documents.Block))
 	if source.discriminator == "page" then self.page, self.sheet = html.read(source.html), ""
+	elseif source.discriminator == "tree" then self.page, self.sheet = source.create_tree(), source.tree_sheet
 	else
 		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
 		self.sheet = from_document.sheet(self.options.get_document_style())
@@ -575,7 +580,7 @@ function Viewing:get_block_layout(key)
 				is_open = self.opened[details]
 				if is_open == nil then is_open = details.attributes.open ~= nil end
 			end
-			lead = { element = around, to = is_link and around.attributes.href or nil, name = inline.plain(tree.get_text_content(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
+			lead = { element = around, to = is_link and around.attributes.href or nil, name = around.attributes["aria-label"] or inline.plain(tree.get_text_content(around)):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", rects = {}, is_open = is_open }
 			--: is(lead, Lead)
 		end
 		lead.rects[#lead.rects + 1] = rect
@@ -1088,7 +1093,11 @@ function Viewing:press(lead)
 	end
 	to = to:match("^%s*(.-)%s*$") or ""
 	if to:sub(1, 1) == "#" then
-		return self:go((to:sub(2):gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)))
+		-- As it's written, or else decoded (HTML, "indicated part of the document").
+		local key = self:go(to:sub(2)) or self:go((to:sub(2):gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)))
+		-- What isn't in a text that is a part of something can be elsewhere in that.
+		if not key and self.source and self.source.discriminator == "tree" then self.options.follow(to) end
+		return key
 	end
 	-- A tab or line in a scheme counts for nothing to browsers, so what has one isn't what it seems to be.
 	local scheme = to:gsub("%c", ""):match("^([%a][%w+.-]*):")
@@ -1142,7 +1151,7 @@ function Viewing:html()
 	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
 	--: is(own, tree.Page)
 	if source then
-		if source.discriminator == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
+		if source.discriminator == "page" then own = html.read(source.html) elseif source.discriminator == "tree" then own = source.create_tree() else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))

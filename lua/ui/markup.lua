@@ -12,9 +12,13 @@
 --   the thing that follows; after "//" come the parts of that menu. Keys in ids never contain ":" and are never empty.
 --   Links, menus of buttons, dialogs, unfolding, fields and checkboxes work without scripts. Context menus
 --   exist, but need a script to open; screen readers also need one to know that a checkbox is partly checked.
+local code_colors = require("ui.code_colors")
+local colorers = require("writing.syntax_highlighter")
+local documents = require("documents.document")
 local filling_css = require("ui.object_fit_css")
 local looks = require("ui.style_sheets")
 local planes = require("ui.zoomable_plane")
+local texts = require("unicode.text_operations")
 local things = require("ui.page_description")
 local toolbars = require("ui.toolbar")
 
@@ -30,10 +34,15 @@ local M = {}
 --: Words = { discriminator = "words", text = String }
 --: HtmlNode = OneOf(Element, Words)
 
+-- What stands where in the code of a formatted text, for its colors; nil: nobody knows it, or not yet. pdog.highlighted_code has one, and lets the writer of a page wait for it.
+--: GetCodeRanges = Function({ documents.Code }, { Optional(List(colorers.HighlightedRange)) })
+--: CodeOptions = { get_code_ranges = Optional(GetCodeRanges) }
+
 -- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.sandboxed_iframe). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
 -- states the total. is_unseen: as for the rows of ui.page_description' Table.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
---: MarkupOptions = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }), is_unseen = Optional(Boolean) }
+--: MarkupOptions = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }), is_unseen = Optional(Boolean), get_code_ranges = Optional(GetCodeRanges) }
+--: extends(MarkupOptions, CodeOptions)
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -321,6 +330,266 @@ local function plane_of(on, el, all, from, id)
 	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el, on.options.pictures)).list, { element("span", {}, inside) }, from)
 end
 
+-- Formatted texts -------------------------------------------------------------------------------------
+
+local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub", highlighted = "mark" }
+--: is(LOOKS, Map(String, String))
+
+-- What a mark becomes. inner_nodes: those of its element, to which the text under the mark is added, unless the element replaces that. closing_words: what follows that text.
+--: MarkedPiece = { mark_element = HtmlNode, inner_nodes = List(HtmlNode), replaces_text = Boolean, closing_words = Optional(String) }
+--: OpenMark = { opened_mark = documents.Mark, opened_piece = MarkedPiece }
+
+-- The text of a block with its marks, as `around` makes them. Marks can cross each other, elements can't, so one that does is there more than once.
+-- code_ranges: what stands where if it's code, in the order of the text, none in another; each part that can have a color is in an element of its own.
+local function inline_nodes(text, marks, around, code_ranges)
+	--: is(text, String); is(marks, List(documents.Mark)); is(around, Function({ documents.Mark, String }, { MarkedPiece })); is(code_ranges, Optional(List(colorers.HighlightedRange)))
+	--: returns(List(HtmlNode))
+	local out, open, cuts, seen, ordered, places, replaced_to = {}, {}, { 0 }, { [0] = true }, {}, {}, 0
+	--: is(out, List(HtmlNode)); is(open, List(OpenMark)); is(cuts, List(Number)); is(seen, Set(Number)); is(ordered, List(documents.Mark)); is(places, Map(documents.Mark, Number))
+	for i, mark in ipairs(marks) do
+		ordered[i], places[mark] = mark, i
+		for _, at in ipairs({ mark.from_byte, mark.to_byte }) do if not seen[at] then cuts[#cuts + 1], seen[at] = at, true end end
+	end
+	local syntax_kinds = {}
+	--: is(syntax_kinds, Map(Number, String))
+	for _, range in ipairs(code_ranges or {}) do
+		local kind = code_colors.get_syntax_kind(range.name)
+		if kind then
+			for _, at in ipairs({ range.from_byte, range.to_byte }) do if not seen[at] then cuts[#cuts + 1], seen[at] = at, true end end
+			syntax_kinds[range.from_byte] = kind
+		end
+	end
+	table.sort(cuts, function(a, b) return a < b end)
+	-- A mark can begin or end within a range.
+	local range_index, ranges = 1, code_ranges or {}
+	for _, at in ipairs(cuts) do
+		local range = ranges[range_index]
+		while range and range.to_byte <= at do
+			range_index = range_index + 1
+			range = ranges[range_index]
+		end
+		if range and range.from_byte < at then syntax_kinds[at] = code_colors.get_syntax_kind(range.name) end
+	end
+	-- Those around others first.
+	table.sort(ordered, function(a, b)
+		--: is(a, documents.Mark); is(b, documents.Mark)
+		if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end
+		if a.to_byte ~= b.to_byte then return a.to_byte > b.to_byte end
+		return (places[a] or 0) < (places[b] or 0)
+	end)
+	local parts = texts.split_at_bytes(text, cuts)
+	local function under(mark)
+		--: is(mark, documents.Mark)
+		--: returns(String)
+		local own = {}
+		--: is(own, List(String))
+		for i, at in ipairs(cuts) do if at >= mark.from_byte and at < mark.to_byte then own[#own + 1] = parts[i + 1] or "" end end
+		return table.concat(own)
+	end
+	local function close(count)
+		--: is(count, Number)
+		--: returns()
+		for k = #open, count + 1, -1 do
+			local gone, outer = open[k], open[k - 1]
+			local into, last_words = outer and outer.opened_piece.inner_nodes or out, gone and gone.opened_piece.closing_words
+			if last_words then into[#into + 1] = words(last_words) end
+			table.remove(open)
+		end
+	end
+	for i, from in ipairs(cuts) do
+		local kept, is_open = 0, {}
+		--: is(is_open, Set(documents.Mark))
+		for k, one in ipairs(open) do if kept == k - 1 and one.opened_mark.to_byte > from then kept = k end end
+		-- Only what ends here says what comes after it; one that is cut goes on.
+		for k, one in ipairs(open) do if k > kept and one.opened_mark.to_byte > from then one.opened_piece.closing_words = nil end end
+		close(kept)
+		for _, one in ipairs(open) do is_open[one.opened_mark] = true end
+		for _, mark in ipairs(ordered) do
+			local is_place = mark.from_byte == from and mark.to_byte == from
+			if from >= replaced_to and (is_place or mark.from_byte <= from and mark.to_byte > from and not is_open[mark]) then
+				local last, made = open[#open], around(mark, under(mark))
+				local into = last and last.opened_piece.inner_nodes or out
+				if not (is_place and not made.replaces_text) then into[#into + 1] = made.mark_element end
+				if made.replaces_text then replaced_to = math.max(replaced_to, mark.to_byte)
+				elseif not is_place then open[#open + 1] = { opened_mark = mark, opened_piece = made }
+				elseif made.closing_words then into[#into + 1] = words(made.closing_words) end
+			end
+		end
+		local part, last = parts[i + 1] or "", open[#open]
+		if part ~= "" and from >= replaced_to then
+			local into, kind = last and last.opened_piece.inner_nodes or out, syntax_kinds[from]
+			into[#into + 1] = kind and element("span", { { "data-syntax", kind } }, { words(part) }) or words(part)
+		end
+	end
+	close(0)
+	return out
+end
+
+-- What links in a text call a heading without a name of its own: as GitHub and most others have it.
+local function heading_name(text)
+	--: is(text, String)
+	--: returns(String)
+	return (texts.fold(text):gsub("[%c!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-"))
+end
+
+-- The names of all headings in these blocks, by block, with those in lists and so on. Two never have the same.
+local function heading_names(blocks)
+	--: is(blocks, List(documents.Block))
+	--: returns(Map(documents.Block, String), Set(String))
+	local names, taken, headings = {}, {}, {}
+	--: is(names, Map(documents.Block, String)); is(taken, Set(String)); is(headings, List(documents.Heading))
+	local function look(all)
+		--: is(all, List(documents.Block))
+		--: returns()
+		for _, block in ipairs(all) do
+			if block.discriminator == "heading" then headings[#headings + 1] = block
+			elseif block.discriminator == "quote" then look(block.blocks)
+			elseif block.discriminator == "group" then look(block.blocks)
+			elseif block.discriminator == "list" then for _, item in ipairs(block.items) do look(item.blocks) end
+			elseif block.discriminator == "table" then for _, row in ipairs(block.rows) do for _, cell in ipairs(row) do look(cell.blocks) end end
+			else end
+		end
+	end
+	look(blocks)
+	for _, heading in ipairs(headings) do
+		local plain, count = heading.name or heading_name(heading.text), 0
+		local name = plain
+		while taken[name] do
+			count = count + 1
+			name = plain .. "-" .. ("%d"):format(count)
+		end
+		names[heading], taken[name] = name, true
+	end
+	return names, taken
+end
+
+-- What is in a formatted text. id: of its element, which the ids in it begin with. picture(address, label, title): the element of a picture. get_code_ranges: as in MarkupOptions. The window lays out the same elements (ui.formatted_text_view).
+function M.formatted_text_nodes(blocks, id, picture, get_code_ranges)
+	--: is(blocks, List(documents.Block)); is(id, String); is(picture, Function({ String, String, Optional(String) }, { HtmlNode })); is(get_code_ranges, Optional(GetCodeRanges))
+	--: returns(List(HtmlNode))
+	local names, taken = heading_names(blocks)
+	local notes = {}
+	--: is(notes, List(documents.Note))
+
+	local function around(mark, text)
+		--: is(mark, documents.Mark); is(text, String)
+		--: returns(MarkedPiece)
+		local function plain(tag, after)
+			--: is(tag, String); is(after, Optional(String))
+			--: returns(MarkedPiece)
+			local children = {}
+			--: is(children, List(HtmlNode))
+			return { mark_element = element(tag, {}, children), inner_nodes = children, replaces_text = false, closing_words = after }
+		end
+		local function instead(node)
+			--: is(node, HtmlNode)
+			--: returns(MarkedPiece)
+			return { mark_element = node, inner_nodes = {}, replaces_text = true }
+		end
+		if mark.discriminator == "look" then return plain(LOOKS[mark.text_style] or "span", nil)
+		elseif mark.discriminator == "code" then return plain("code", nil)
+		elseif mark.discriminator == "link" then
+			local to = mark.address
+			local name = texts.strip_prefix(to, "#")
+			if name and taken[name] then to = "#" .. id .. "/" .. id_of(name)
+			elseif not things.is_address(to) then error("a link can't lead to " .. to, 0) end
+			local children = {}
+			--: is(children, List(HtmlNode))
+			return { mark_element = element("a", attributes():add("href", to):add("title", mark.title).list, children), inner_nodes = children, replaces_text = false }
+		elseif mark.discriminator == "picture" then return instead(picture(mark.address, text, mark.title))
+		elseif mark.discriminator == "note" then
+			notes[#notes + 1] = mark
+			local number = ("%d"):format(#notes)
+			return instead(element("sup", {}, { element("a", { { "href", "#" .. id .. "//note-" .. number }, { "id", id .. "//note-back-" .. number }, { "role", "doc-noteref" } }, { words(number) }) }))
+		elseif mark.discriminator == "citation" then
+			local cited = {}
+			--: is(cited, List(String))
+			for i, one in ipairs(mark.cited) do cited[i] = (one.prefix ~= "" and one.prefix .. " " or "") .. one.key .. (one.suffix ~= "" and " " .. one.suffix or "") end
+			return instead(words("[" .. table.concat(cited, "; ") .. "]"))
+		elseif mark.discriminator == "formula" then return instead(element("code", {}, { words("[formula: " .. mark.source .. "]") }))
+		elseif mark.discriminator == "insertion" then return plain("ins", nil)
+		elseif mark.discriminator == "deletion" then return plain("del", nil)
+		elseif mark.discriminator == "comment" then return plain("span", " [comment: " .. mark.text .. "]")
+		elseif mark.discriminator == "embedded" then return plain("span", " [embedded: " .. mark.address .. "]")
+		elseif mark.discriminator == "unknown" then return plain("span", " [" .. mark.description .. "]")
+		else return plain("span", nil) end
+	end
+
+	local function nodes_of(all)
+		--: is(all, List(documents.Block))
+		--: returns(List(HtmlNode))
+		local out = {}
+		--: is(out, List(HtmlNode))
+		for _, block in ipairs(all) do
+			if block.discriminator == "paragraph" then out[#out + 1] = element("p", {}, inline_nodes(block.text, block.marks, around))
+			elseif block.discriminator == "heading" then
+				out[#out + 1] = element(("h%d"):format(math.max(1, math.min(6, block.level))), { { "id", id .. "/" .. id_of(names[block] or "") } }, inline_nodes(block.text, block.marks, around))
+			elseif block.discriminator == "code" then
+				local language = block.language
+				out[#out + 1] = element("pre", {}, { element("code", attributes():add("class", language and "language-" .. language:gsub("%s.*$", "")).list, inline_nodes(block.text, block.marks, around, get_code_ranges and get_code_ranges(block))) })
+			elseif block.discriminator == "list" then
+				local items = {}
+				--: is(items, List(HtmlNode))
+				for i, item in ipairs(block.items) do
+					local inside = nodes_of(item.blocks)
+					if item.is_checked ~= nil then
+						local box, first = element("input", attributes():add("type", "checkbox"):on("checked", item.is_checked):add("disabled", "").list, {}), inside[1]
+						if first and first.discriminator == "element" and first.tag == "p" then table.insert(first.children, 1, box)
+						else table.insert(inside, 1, element("p", {}, { box })) end
+					end
+					items[i] = element("li", attributes():add("data-checked", item.is_checked ~= nil and (item.is_checked and "true" or "false") or nil).list, inside)
+				end
+				local all_of_it = attributes()
+				if block.is_numbered and block.first_number ~= 1 then all_of_it:add("start", ("%d"):format(block.first_number)) end
+				out[#out + 1] = element(block.is_numbered and "ol" or "ul", all_of_it.list, items)
+			elseif block.discriminator == "quote" then out[#out + 1] = element("blockquote", {}, nodes_of(block.blocks))
+			elseif block.discriminator == "group" then
+				local is_folded = block.group_role == "details" or block.group_role == "summary"
+				out[#out + 1] = element(is_folded and block.group_role or "div", is_folded and {} or { { "title", block.group_role } }, nodes_of(block.blocks))
+			elseif block.discriminator == "table" then
+				local rows = {}
+				--: is(rows, List(HtmlNode))
+				for i, row in ipairs(block.rows) do
+					local cells = {}
+					--: is(cells, List(HtmlNode))
+					for k, cell in ipairs(row) do
+						local own = attributes()
+						if cell.is_heading then own:add("scope", i == 1 and "col" or "row") end
+						if cell.columns > 1 then own:add("colspan", ("%d"):format(cell.columns)) end
+						if cell.rows > 1 then own:add("rowspan", ("%d"):format(cell.rows)) end
+						-- An attribute "style" would be refused by the Content-Security-Policy of lua/web/server.lua.
+						if cell.align then own:add("data-align", cell.align) end
+						cells[k] = element(cell.is_heading and "th" or "td", own.list, nodes_of(cell.blocks))
+					end
+					rows[i] = element("tr", {}, cells)
+				end
+				out[#out + 1] = element("table", {}, { element("tbody", {}, rows) })
+			elseif block.discriminator == "line" then out[#out + 1] = element("hr", {}, {})
+			else out[#out + 1] = element("p", {}, { words("[" .. block.description .. "]") }) end
+		end
+		return out
+	end
+
+	local out, items, i = nodes_of(blocks), {}, 1
+	--: is(items, List(HtmlNode))
+	-- A note can have notes.
+	while notes[i] do
+		local note, number = notes[i], ("%d"):format(i)
+		if not note then break end
+		local inside = nodes_of(note.blocks)
+		local back, last = element("a", { { "href", "#" .. id .. "//note-back-" .. number }, { "role", "doc-backlink" }, { "aria-label", "Back to the text" } }, { words("↩") }), inside[#inside]
+		if last and last.discriminator == "element" and last.tag == "p" then
+			local ends = last.children
+			ends[#ends + 1] = words(" ")
+			ends[#ends + 1] = back
+		else inside[#inside + 1] = element("p", {}, { back }) end
+		items[#items + 1] = element("li", { { "id", id .. "//note-" .. number } }, inside)
+		i = i + 1
+	end
+	if #items > 0 then out[#out + 1] = element("div", { { "role", "doc-endnotes" } }, { element("ol", {}, items) }) end
+	return out
+end
+
 local function row_of(on, el, id, index)
 	--: is(on, Writing)
 	--: is(el, things.Table)
@@ -441,7 +710,7 @@ local function thing(on, el)
 	local id = on.before .. id_of(el.key)
 	local all, from = attributes():add("id", id):add("class", class(el.style_rule, el.states)), { discriminator = "thing", page_element = el, id_prefix = on.before }
 	--: is(from, ElementOrigin)
-	if el.discriminator == "heading" then return { element("h1", all.list, { words(el.text) }, from) }
+	if el.discriminator == "heading" then return { element(("h%d"):format(math.max(1, math.min(6, el.heading_level or 1))), all.list, { words(el.text) }, from) }
 	elseif el.discriminator == "text" then
 		local done = el.done
 		if done then
@@ -509,6 +778,9 @@ local function thing(on, el)
 		if address:find("^[/\\][/\\]") or address:find("^[%w+.-]*:") or address:find("[%z\1-\32]") then error("a document has to be on the same server, not at " .. address, 0) end
 		-- The sandbox prevents any scripts in it from running.
 		return { element("iframe", all:add("src", address):add("title", el.label):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, from) }
+	elseif el.discriminator == "formatted_text" then
+		local own = class(el.style_rule, el.states)
+		return { element("div", { { "id", id }, { "class", own and "formatted_text " .. own or "formatted_text" } }, M.formatted_text_nodes(el.content_blocks, id, function(name, label, title) return picture_of(on, name, attributes():add("title", title), label, nil) end, on.options.get_code_ranges), from) }
 	else return table_of(on, el) end
 end
 
