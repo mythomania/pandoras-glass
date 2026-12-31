@@ -824,7 +824,7 @@ lua/draw/gpu_painter.lua AtlasPlacement: page x y width height
 lua/draw/gpu_painter.lua StandaloneImage: pixels last_used_order
 lua/draw/gpu_painter.lua ConvertedVideoFrame: image
 lua/draw/gpu_painter.lua ScenePiece: id
-lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving epoch last_used_order
+lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving last_used_order
 lua/draw/gpu_painter.lua PendingScene: content_identity placement x0 y0 x1 y1 top last_used_order
 lua/draw/gpu_painter.lua ShaderRecord: kind offset
 lua/draw/paint.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
@@ -1916,7 +1916,7 @@ lua/font/font_thumbnail.lua PositionedGlyph: glyph x y
 lua/font/font_thumbnail.lua Bounds: x0 y0 x1 y1
 lua/font/font_metadata.lua FontMetadataOptions: reader path_from_address
 lua/font/properties.lua Tools: memory
-lua/font/properties.lua Place: at size packed
+lua/font/properties.lua TablePosition: at size packed
 lua/font/font_reader.lua LaidOutText: height_px
 lua/font/font_reader.lua ColorGlyphImage: image left_px top_px
 lua/font/font_reader.lua FontReaderOptions: files memory schedule now_ms
@@ -1925,17 +1925,17 @@ lua/font/tables.lua FeatureRecord: tag name
 lua/font/tables.lua AxisRecord: tag name is_hidden
 lua/font/tables.lua InstanceRecord: name values
 lua/font/tables.lua Variations: axes styles
-lua/font/view.lua Colors: ink secondary_text_color line fill
-lua/font/view.lua Options: font face names timers person colors copy show_message controls set_axis
-lua/font/view.lua Size: size laid stamp w epoch tries draw
-lua/font/view.lua Chunk: first stamp epoch tries glyphs
-lua/font/view.lua Drawn: list ink x0 x1
-lua/font/view.lua Row: discriminator size section first count
+lua/font/view.lua FontViewColors: ink secondary_text_color line fill
+lua/font/view.lua FontViewOptions: font face character_names timers person copy show_message set_axis
+lua/font/view.lua TextSize: text_size_px revision requested_epoch glyph_request_count draw
+lua/font/view.lua CharacterChunk: revision requested_epoch glyph_request_count
+lua/font/view.lua DrawnGlyph: ink
+lua/font/view.lua FontViewRow: discriminator text_size_px section
 lua/font/view.lua -: glyph size color picture
 lua/font/woff2.lua Outlines: count
 lua/font/woff2.lua Entry: tag version size
 lua/font/sandboxed_font_reader.lua System: harfbuzz
-lua/font/sandboxed_font_reader.lua Own: index tables face list ranges count given
+lua/font/sandboxed_font_reader.lua SelectedFace: index tables face list ranges count
 lua/formatting/formatter.lua Tools: reader compile
 lua/formatting/formatter.lua Formatter: edits
 lua/formatting/layout.lua Looks: unit separator mark

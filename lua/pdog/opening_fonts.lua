@@ -24,10 +24,10 @@ return function(o)
 			local nothing = { family_name = "", style_name = "", version = "", manufacturer = "", designer = "", description = "", license = "", license_url = "", copyright = "", glyph_count = 0, character_count = 0, units_per_em = 1000, ascender = 0, descender = 0,
 				code_point_ranges = {}, variation_axes = {}, named_instances = {}, font_features = {}, sample_text = "", sample_letters = "", is_incomplete = false } --: is(nothing, faces.FaceDescription)
 			local function seen() return around.get_theme("font", around.resource) end
-			local view = characters.create_font_view({ font = font, face = nothing, names = o.names(), timers = around.timers, person = around.person, colors = function()
+			local view = characters.create_font_view({ font = font, face = nothing, character_names = o.names(), timers = around.timers, person = around.person, get_colors = function()
 				local now = seen()
 				return { ink = now.document.ink, secondary_text_color = now.document.pale, line = now.panel.line, hover_background_color = now.document.raised, fill = now.panel.fill }
-			end, controls = function() return seen().panel end, copy = function(text) around.copy(selections.create_text_source(text)) end, show_message = around.show_message, set_axis = hears.set_axis })
+			end, get_slider_colors = function() return seen().panel end, copy = function(text) around.copy(selections.create_text_source(text)) end, show_message = around.show_message, set_axis = hears.set_axis })
 			told({ faces = font.face_count, names = font.read_face_names, face = function(index, hear)
 				font.select_face(index, function(face, trouble)
 					if face then view:set_face(face) end

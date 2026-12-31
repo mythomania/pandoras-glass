@@ -439,12 +439,11 @@ lua/search/item_list.lua: Row Listing
 lua/search/property.lua: Property Condition
 lua/folders/folder.lua: NewFile NewLink Folder Link Entry
 lua/folders/disk_folder.lua: DiskFolders
-lua/font/properties.lua: Tools Place
+lua/font/properties.lua: Tools
 lua/font/samples.lua: Sample
 lua/font/tables.lua: Variations
-lua/font/view.lua: Colors Options Size Chunk Drawn Row
 lua/font/woff2.lua: Entry
-lua/font/sandboxed_font_reader.lua: System Own
+lua/font/sandboxed_font_reader.lua: System
 lua/formatting/formatter.lua: Tools
 lua/formatting/layout.lua: Looks Test Atom
 lua/formatting/flat_syntax_tree.lua: Grammar Program Mistake Reader

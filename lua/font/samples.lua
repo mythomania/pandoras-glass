@@ -10,14 +10,14 @@ local M = {}
 
 -- Each uses all letters of its alphabet, or common ones where there are too many. A font for Chinese, Japanese or Korean also has Latin
 -- letters, but those aren't what it's for.
-local WIDE = {
+local CJK_SAMPLES = {
 	{ languages = { "ja", "Jpan" }, text = "いろはにほへと ちりぬるを 色は匂へど 散りぬるを", letters = "あ永" },
 	{ languages = { "ko", "Kore" }, text = "다람쥐 헌 쳇바퀴에 타고파", letters = "한글" },
 	{ languages = { "zh", "zh-Hans", "Hans" }, text = "视野无限广，窗外有蓝天", letters = "永体" },
 	{ languages = { "zh-TW", "zh-HK", "zh-Hant", "Hant" }, text = "視野無限廣，窗外有藍天", letters = "永體" },
 }
---: is(WIDE, List(Sample))
-local OTHERS = {
+--: is(CJK_SAMPLES, List(Sample))
+local OTHER_SAMPLES = {
 	{ languages = { "en" }, text = "The quick brown fox jumps over the lazy dog. 0123456789", letters = "Aa" },
 	{ languages = { "el" }, text = "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία", letters = "Αα" },
 	{ languages = { "ru" }, text = "Съешь же ещё этих мягких французских булок да выпей чаю", letters = "Аа" },
@@ -36,25 +36,25 @@ local OTHERS = {
 	{ languages = { "hy" }, text = "Բել դղյակի ձախ ժամն օֆ ազգությանը", letters = "Աա" },
 	{ languages = { "am" }, text = "ሰላም ለሁሉም ሰው", letters = "ሀለ" },
 }
---: is(OTHERS, List(Sample))
+--: is(OTHER_SAMPLES, List(Sample))
 -- Fonts with emoji have digits and signs before them, which aren't what they're for.
 local EMOJI = "😀😍😎🤔🥳👋👍🐈🌻🍕🚀🎉"
 -- How many of its own characters it gets without a sentence.
-local COUNT = 24
+local FALLBACK_CHARACTER_COUNT = 24
 
-function M.has_code_point(ranges, code)
-	--: is(ranges, List(Number)); is(code, Number)
+function M.has_code_point(ranges, code_point)
+	--: is(ranges, List(Number)); is(code_point, Number)
 	--: returns(Boolean)
 	local low, high = 1, math.floor(#ranges / 2)
 	while low <= high do
-		local at = math.floor((low + high) / 2)
-		local first, last = ranges[at * 2 - 1] or 0, ranges[at * 2] or 0
-		if code < first then high = at - 1 elseif code > last then low = at + 1 else return true end
+		local middle = math.floor((low + high) / 2)
+		local first_code_point, last_code_point = ranges[middle * 2 - 1] or 0, ranges[middle * 2] or 0
+		if code_point < first_code_point then high = middle - 1 elseif code_point > last_code_point then low = middle + 1 else return true end
 	end
 	return false
 end
 
-local function has_all(ranges, text)
+local function has_all_code_points(ranges, text)
 	--: is(ranges, List(Number)); is(text, String)
 	--: returns(Boolean)
 	for _, code in ipairs((utf8.decode_lossy(text))) do
@@ -63,52 +63,52 @@ local function has_all(ranges, text)
 	return true
 end
 
-local function best(ranges, languages)
+local function find_sample(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
 	--: returns(Optional(Sample))
-	local found, most = nil, -1 --: is(found, Optional(Sample))
-	for _, one in ipairs(WIDE) do
+	local best_sample, best_strength = nil, -1 --: is(best_sample, Optional(Sample))
+	for _, one in ipairs(CJK_SAMPLES) do
 		local strength = 0
 		for _, tag in ipairs(one.languages) do strength = math.max(strength, languages[tag] or 0) end
-		if strength > most and has_all(ranges, one.text) then found, most = one, strength end
+		if strength > best_strength and has_all_code_points(ranges, one.text) then best_sample, best_strength = one, strength end
 	end
-	if found then return found end
-	for _, one in ipairs(OTHERS) do if has_all(ranges, one.text) then return one end end
+	if best_sample then return best_sample end
+	for _, one in ipairs(OTHER_SAMPLES) do if has_all_code_points(ranges, one.text) then return one end end
 	return nil
 end
 
 -- The first `count` characters that can be seen.
-local function own(ranges, count)
+local function get_first_characters(ranges, count)
 	--: is(ranges, List(Number)); is(count, Number)
 	--: returns(String)
-	local out = {} --: is(out, List(String))
+	local parts = {} --: is(parts, List(String))
 	for i = 1, #ranges, 2 do
 		for code = ranges[i] or 0, ranges[i + 1] or -1 do
 			-- Not controls, spaces, joiners, marks of direction or selectors, nor the circle that stands for a letter with a mark.
 			if code > 0x20 and not (code >= 0x7f and code <= 0xa0) and code ~= 0xad and not (code >= 0x2000 and code <= 0x200f) and not (code >= 0x2028 and code <= 0x202f) and not (code >= 0x205f and code <= 0x206f)
-				and not (code >= 0xd800 and code < 0xe000) and not (code >= 0xfe00 and code <= 0xfe0f) and code ~= 0xfeff and code ~= 0x25cc and code < 0xe0000 or code >= 0xf0000 and code <= 0x10ffff then out[#out + 1] = utf8.encode_code_point(code) end
-			if #out == count then return table.concat(out) end
+				and not (code >= 0xd800 and code < 0xe000) and not (code >= 0xfe00 and code <= 0xfe0f) and code ~= 0xfeff and code ~= 0x25cc and code < 0xe0000 or code >= 0xf0000 and code <= 0x10ffff then parts[#parts + 1] = utf8.encode_code_point(code) end
+			if #parts == count then return table.concat(parts) end
 		end
 	end
-	return table.concat(out)
+	return table.concat(parts)
 end
 
 function M.get_sample_text(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
 	--: returns(String)
-	local one = best(ranges, languages)
-	return one and one.text or has_all(ranges, EMOJI) and EMOJI or own(ranges, COUNT)
+	local sample = find_sample(ranges, languages)
+	return sample and sample.text or has_all_code_points(ranges, EMOJI) and EMOJI or get_first_characters(ranges, FALLBACK_CHARACTER_COUNT)
 end
 
 -- Returns one or two characters for a preview.
 function M.get_sample_letters(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
 	--: returns(String)
-	local one = best(ranges, languages)
-	if one then return one.letters end
-	if has_all(ranges, EMOJI) then return utf8.encode_code_point(0x1f600) end
-	for _, other in ipairs(OTHERS) do if has_all(ranges, other.letters) then return other.letters end end
-	return own(ranges, 2)
+	local sample = find_sample(ranges, languages)
+	if sample then return sample.letters end
+	if has_all_code_points(ranges, EMOJI) then return utf8.encode_code_point(0x1f600) end
+	for _, other in ipairs(OTHER_SAMPLES) do if has_all_code_points(ranges, other.letters) then return other.letters end end
+	return get_first_characters(ranges, 2)
 end
 
 return M

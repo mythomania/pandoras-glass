@@ -116,7 +116,6 @@ lua/files/save_queue.lua: return
 lua/files/save_worker.lua: return
 lua/files/save_worker_tasks.lua: return
 lua/files/temporary_files.lua: M.new
-lua/font/view.lua: View.close
 lua/games/built_in_games.lua: return
 lua/games/game_launcher.lua: return
 lua/games/itch.lua: return

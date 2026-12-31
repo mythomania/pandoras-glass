@@ -17,12 +17,12 @@ local M = {}
 --: FontMetadataOptions = { reader = readings.FontReader, path_from_address = Function({ String }, { Optional(String) }), get_character_names = Function({}, { names.CharacterNames }) }
 
 -- Objects with the same fields, which are shown as a table.
-local function rows(name, all)
-	--: is(name, String); is(all, List(List(Entry)))
+local function rows(name, groups)
+	--: is(name, String); is(groups, List(List(Entry)))
 	--: returns(Entry)
-	local out = {} --: is(out, List(String))
-	for i, one in ipairs(all) do out[i] = entries.serialize_entries(one) end
-	return entries.create_json_entry(name, "[" .. table.concat(out, ",") .. "]")
+	local serialized_groups = {} --: is(serialized_groups, List(String))
+	for i, one in ipairs(groups) do serialized_groups[i] = entries.serialize_entries(one) end
+	return entries.create_json_entry(name, "[" .. table.concat(serialized_groups, ",") .. "]")
 end
 local function number(name, value)
 	--: is(name, String); is(value, Number)
@@ -30,63 +30,63 @@ local function number(name, value)
 	return entries.create_json_entry(name, json.serialize(value))
 end
 
-function M.list_metadata_sections(face, all_names, known)
-	--: is(face, faces.FaceDescription); is(all_names, List(String)); is(known, names.CharacterNames)
+function M.list_metadata_sections(face, face_names, character_names)
+	--: is(face, faces.FaceDescription); is(face_names, List(String)); is(character_names, names.CharacterNames)
 	--: returns(List(Entry))
-	local called, measures, axes, styles, features, blocks = {}, { number("Glyphs", face.glyph_count), number("Characters", face.character_count), number("Units per em", face.units_per_em), number("Ascender", face.ascender), number("Descender", face.descender) }, {}, {}, {}, {}
-	--: is(called, List(Entry)); is(measures, List(Entry)); is(axes, List(List(Entry))); is(styles, List(List(Entry))); is(features, List(List(Entry))); is(blocks, List(List(Entry)))
+	local name_entries, measure_entries, axes, styles, features, blocks = {}, { number("Glyphs", face.glyph_count), number("Characters", face.character_count), number("Units per em", face.units_per_em), number("Ascender", face.ascender), number("Descender", face.descender) }, {}, {}, {}, {}
+	--: is(name_entries, List(Entry)); is(measure_entries, List(Entry)); is(axes, List(List(Entry))); is(styles, List(List(Entry))); is(features, List(List(Entry))); is(blocks, List(List(Entry)))
 	for _, one in ipairs({ { "Family", face.family_name }, { "Style", face.style_name }, { "Version", face.version }, { "Manufacturer", face.manufacturer }, { "Designer", face.designer }, { "Description", face.description }, { "Copyright", face.copyright },
-		{ "License", face.license }, { "License URL", face.license_url } }) do entries.add_text(called, one[1], one[2]) end
+		{ "License", face.license }, { "License URL", face.license_url } }) do entries.add_text(name_entries, one[1], one[2]) end
 	for i, one in ipairs(face.variation_axes) do axes[i] = { entries.create_text_entry("Tag", one.axis_tag), entries.create_text_entry("Name", one.axis_name), number("Minimum", one.min_axis_value), number("Default", one.default_axis_value), number("Maximum", one.max_axis_value) } end
 	for i, one in ipairs(face.named_instances) do
-		local own = { entries.create_text_entry("Name", one.instance_name) } --: is(own, List(Entry))
-		for _, axis in ipairs(face.variation_axes) do own[#own + 1] = number(axis.axis_tag, one.value_by_axis_tag[axis.axis_tag] or axis.default_axis_value) end
-		styles[i] = own
+		local instance_entries = { entries.create_text_entry("Name", one.instance_name) } --: is(instance_entries, List(Entry))
+		for _, axis in ipairs(face.variation_axes) do instance_entries[#instance_entries + 1] = number(axis.axis_tag, one.value_by_axis_tag[axis.axis_tag] or axis.default_axis_value) end
+		styles[i] = instance_entries
 	end
 	local labels = {} --: is(labels, Map(String, String))
 	for _, one in ipairs(features_of.list_selectable_features(face.font_features)) do labels[one.selectable_feature_tag] = one.feature_label end
 	for i, one in ipairs(face.font_features) do features[i] = { entries.create_text_entry("Tag", one.feature_tag), entries.create_text_entry("Name", labels[one.feature_tag] or one.feature_name) } end
-	for i, one in ipairs(characters.list_block_sections(face.code_point_ranges, known.blocks)) do blocks[i] = { entries.create_text_entry("Block", one.section_block_name), number("Characters", one.character_count) } end
-	local out = { entries.create_group_entry("Names", called), entries.create_group_entry("Measures", measures) } --: is(out, List(Entry))
-	local function add(name, all)
-		--: is(name, String); is(all, List(List(Entry)))
+	for i, one in ipairs(characters.list_block_sections(face.code_point_ranges, character_names.blocks)) do blocks[i] = { entries.create_text_entry("Block", one.section_block_name), number("Characters", one.character_count) } end
+	local sections = { entries.create_group_entry("Names", name_entries), entries.create_group_entry("Measures", measure_entries) } --: is(sections, List(Entry))
+	local function add(name, groups)
+		--: is(name, String); is(groups, List(List(Entry)))
 		--: returns()
-		if #all > 0 then out[#out + 1] = rows(name, all) end
+		if #groups > 0 then sections[#sections + 1] = rows(name, groups) end
 	end
 	add("Axes", axes)
 	add("Styles", styles)
 	add("OpenType features", features)
 	add("Unicode blocks", blocks)
-	if #all_names > 1 then
-		local list = {} --: is(list, List(Json))
-		for i, one in ipairs(all_names) do list[i] = one end
-		out[#out + 1] = entries.create_json_entry("Fonts in this collection", json.serialize({ discriminator = "list", items = list }))
+	if #face_names > 1 then
+		local json_names = {} --: is(json_names, List(Json))
+		for i, one in ipairs(face_names) do json_names[i] = one end
+		sections[#sections + 1] = entries.create_json_entry("Fonts in this collection", json.serialize({ discriminator = "list", items = json_names }))
 	end
-	return out
+	return sections
 end
 
-function M.create_font_metadata_reader(o)
-	--: is(o, FontMetadataOptions)
+function M.create_font_metadata_reader(options)
+	--: is(options, FontMetadataOptions)
 	--: returns(ReadFontMetadata)
-	local function read(at, told)
-		--: is(at, String); is(told, Function({ Optional(List(Entry)), Optional(String) }, {}))
-		local path = o.path_from_address(at)
-		if not path then return told(nil, "it isn't a file on this computer") end
-		o.reader.open_font_file(path, function(font, why)
-			if not font then return told(nil, why) end
-			local own = font
-			own.select_face(1, function(face, trouble)
+	local function read(address, callback)
+		--: is(address, String); is(callback, Function({ Optional(List(Entry)), Optional(String) }, {}))
+		local path = options.path_from_address(address)
+		if not path then return callback(nil, "it isn't a file on this computer") end
+		options.reader.open_font_file(path, function(font, error_message)
+			if not font then return callback(nil, error_message) end
+			local opened_font = font
+			opened_font.select_face(1, function(face, face_error_message)
 				if not face then
-					own.close_font()
-					return told(nil, trouble)
+					opened_font.close_font()
+					return callback(nil, face_error_message)
 				end
-				local function tell(all)
-					--: is(all, List(String))
+				local function finish(face_names)
+					--: is(face_names, List(String))
 					--: returns()
-					own.close_font()
-					told(M.list_metadata_sections(face, all, o.get_character_names()), nil)
+					opened_font.close_font()
+					callback(M.list_metadata_sections(face, face_names, options.get_character_names()), nil)
 				end
-				if own.face_count > 1 then own.read_face_names(tell) else tell({}) end
+				if opened_font.face_count > 1 then opened_font.read_face_names(finish) else finish({}) end
 			end)
 		end)
 	end
