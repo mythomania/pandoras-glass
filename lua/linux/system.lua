@@ -521,7 +521,7 @@ return function(opts)
 		end,
 		subscribe_to_dark_mode = function(told)
 			--: is(told, Function({ Boolean }, {}))
-			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			return desktop_shade.watch_dark_color_preference(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		create_application_list = function(folder_at)
 			--: is(folder_at, Function({ String }, { folder.Folder }))
@@ -570,7 +570,7 @@ return function(opts)
 		end,
 		subscribe_to_reduced_motion = function(told)
 			--: is(told, Function({ Boolean }, {}))
-			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			return desktop_stillness.watch_reduced_motion_preference(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		read_time_zone_file = zone,
 		open_preview_cache = function(o)

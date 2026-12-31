@@ -17,6 +17,8 @@ local windows = require("window.window")
 
 local ceil = math.ceil
 
+local M = {}
+
 -- Larger than any menu, for measuring its size (logical pixels).
 local MEASURING_SIZE_PX = 4000
 
@@ -57,20 +59,21 @@ end
 local backgroundless_style_sheets = weak_map()
 --: is(backgroundless_style_sheets, Map(style_sheets.StyleSheet, style_sheets.StyleSheet))
 
-local function open_menu_popup(o)
-	--: is(o, MenuPopupOptions)
-	local kept, win = persistent_state.new(nil), o.window
-	local look = backgroundless_style_sheets[o.style_sheet] or create_backgroundless_style_sheet(o.style_sheet)
-	backgroundless_style_sheets[o.style_sheet] = look
-	local page = { title = o.accessible_name, style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = o.accessible_name, list_menu_items = o.list_items, children = {
+function M.open(options)
+	--: is(options, MenuPopupOptions)
+	--: returns(Optional(MenuPopup), Optional(String))
+	local kept, win = persistent_state.new(nil), options.window
+	local look = backgroundless_style_sheets[options.style_sheet] or create_backgroundless_style_sheet(options.style_sheet)
+	backgroundless_style_sheets[options.style_sheet] = look
+	local page = { title = options.accessible_name, style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", accessible_name = options.accessible_name, list_menu_items = options.list_items, children = {
 		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, page_description.Page)
-	local ui = element_tree.new({ should_focus_first_element = true, person = o.user_preferences, ui_state = kept,
-		create_root_element = window_renderer.new({ user_preferences = o.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
+	local ui = element_tree.new({ should_focus_first_element = true, person = options.user_preferences, ui_state = kept,
+		create_root_element = window_renderer.new({ user_preferences = options.user_preferences, ui_state = kept, get_page = function() return page end }), width = MEASURING_SIZE_PX, height = MEASURING_SIZE_PX, scale = win.scale })
 	ui:update()
-	local input = input_handlers.new(ui, o.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
+	local input = input_handlers.new(ui, options.now_ms, { set_text = function() end, read_text = function(_, fn) fn(nil) end })
 	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.
-	input:press_key({ key_name = "menu", text = nil, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = o.now_ms() })
+	input:press_key({ key_name = "menu", text = nil, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = options.now_ms() })
 	ui:update()
 	local menu = find_menu_node(ui.root)
 	if not menu then
@@ -78,14 +81,14 @@ local function open_menu_popup(o)
 		return nil, "there is nothing in the menu"
 	end
 	local _, _, w, h = element_tree.compute_visible_box(menu)
-	local popup, error_message = win:open_popup({ rect = o.anchor_rect, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
+	local popup, error_message = win:open_popup({ rect = options.anchor_rect, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
 		gravity = "bottom_right", constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, is_translucent = true })
 	if not popup then
 		ui:close()
 		return nil, error_message
 	end
 	ui:resize(ceil(w), ceil(h), win.scale)
-	return setmetatable({ ui = ui, input = input, popup = popup, window = win, ui_state = kept, now_ms = o.now_ms, is_closed = false }, MenuPopup)
+	return setmetatable({ ui = ui, input = input, popup = popup, window = win, ui_state = kept, now_ms = options.now_ms, is_closed = false }, MenuPopup)
 end
 
 function MenuPopup:handle_event(e)
@@ -125,6 +128,7 @@ function MenuPopup:handle_event(e)
 end
 
 function MenuPopup:draw_if_changed()
+	--: returns()
 	local popup, ui = self.popup, self.ui
 	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
@@ -134,13 +138,22 @@ function MenuPopup:draw_if_changed()
 	self.input:update_hover()
 end
 
-function MenuPopup:is_drawn() return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame()) end
+function MenuPopup:is_drawn()
+	--: returns(Boolean)
+	return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame())
+end
 
-function MenuPopup:get_ms_until_next_event() return self.ui_state:get_timer_queue():run_due_timers(self.now_ms()) end
+function MenuPopup:get_ms_until_next_event()
+	--: returns(Optional(Number))
+	return self.ui_state:get_timer_queue():run_due_timers(self.now_ms())
+end
 
 function MenuPopup:close()
+	--: returns()
 	self.ui:close()
 	self.popup:close()
 end
 
-return { open = open_menu_popup, Popped = MenuPopup }
+M.MenuPopup = MenuPopup
+
+return M

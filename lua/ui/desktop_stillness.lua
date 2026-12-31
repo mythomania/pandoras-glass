@@ -6,6 +6,8 @@ local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
 local values = require("dbus.variant_values")
 
+local M = {}
+
 local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
@@ -27,10 +29,11 @@ local function inside(value)
 	return value
 end
 
-return function(service, callback)
-	--: is(service, services.Service)
+function M.watch_reduced_motion_preference(portal_service, callback)
+	--: is(portal_service, services.Service)
 	--: is(callback, Function({ Boolean }, {}))
-	local object, is_over, was, said = service.object(PATH), false, false, {}
+	--: returns(Function({}, {}))
+	local object, is_over, was, said = portal_service.object(PATH), false, false, {}
 	--: is(said, Map(Number, Boolean))
 	local function take(index, source, value)
 		--: is(index, Number); is(source, Source); is(value, values.Value)
@@ -56,3 +59,5 @@ return function(service, callback)
 		stop()
 	end
 end
+
+return M

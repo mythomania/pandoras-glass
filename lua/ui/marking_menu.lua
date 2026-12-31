@@ -211,9 +211,13 @@ function MarkingMenu:open(x, y, is_held, slots, chosen)
 	if not is_held then open_popup(self) end
 end
 
-function MarkingMenu:is_open() return self.open_menu ~= nil end
+function MarkingMenu:is_open()
+	--: returns(Boolean)
+	return self.open_menu ~= nil
+end
 
 function MarkingMenu:close()
+	--: returns()
 	local near = self.attached_popup
 	self.attached_popup, self.open_menu = nil, nil
 	if near then near:close() end
@@ -316,6 +320,7 @@ end
 
 -- Returns nil if the menu isn't waiting to appear.
 function MarkingMenu:get_ms_until_shown()
+	--: returns(Optional(Number))
 	local shown = self.open_menu
 	if not shown or self.attached_popup or not shown.is_button_held then return nil end
 	return max(0, shown.opened_at_ms + SHOW_DELAY_MS - self.options.now_ms())
@@ -323,6 +328,7 @@ end
 
 -- Shows the menu if the delay has passed.
 function MarkingMenu:show_if_due()
+	--: returns()
 	if self:get_ms_until_shown() == 0 then open_popup(self) end
 end
 

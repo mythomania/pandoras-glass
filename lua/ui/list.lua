@@ -97,6 +97,7 @@ local function move_active_item(self, e, is_from_start, by)
 end
 
 function ListBox:request_focus()
+	--: returns()
 	self.is_focus_requested = true
 	self.list_options.list_selection.changes:record_change("active")
 end

@@ -115,6 +115,7 @@ end
 
 -- Closes the bar and moves the focus back to where it was.
 function Search:close()
+	--: returns()
 	local searched = self.searchable_content
 	if not searched then return end
 	self.searchable_content, self.restore_caret = nil, nil

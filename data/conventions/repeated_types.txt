@@ -923,7 +923,6 @@ lua/ui/atspi.lua: Values MethodReply Property
 lua/ui/input_bindings.lua: Binding Command
 lua/ui/control.lua: Box Key
 lua/ui/desktop_stillness.lua: Source
-lua/ui/window_border.lua: Of
 lua/ui/elements.lua: Element GroupElement LayoutChildren TextElement
 lua/ui/field_help.lua: Key
 lua/ui/grid_shown.lua: Colors

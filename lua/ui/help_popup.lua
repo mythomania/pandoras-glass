@@ -128,6 +128,7 @@ local function create_popup_element(o, help, popup, read)
 end
 
 function HelpPopup:close()
+	--: returns()
 	local near = self.attached_popup
 	self.attached_popup, self.shown_content, self.help = nil, nil, nil
 	if near then near:close() end
@@ -135,6 +136,7 @@ end
 
 function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, window_height)
 	--: is(focused_field, Optional(text_fields.Field)); is(text_x, Number); is(text_y, Number); is(window_width, Number); is(window_height, Number)
+	--: returns()
 	local help = focused_field and focused_field.help
 	local now, near = help and help.popup, self.attached_popup
 	if near and near.is_closed then
@@ -196,6 +198,7 @@ function HelpPopup:add_backdrop_areas(backdrop_areas)
 end
 
 function HelpPopup:is_drawn()
+	--: returns(Boolean)
 	local near = self.attached_popup
 	return not near or near:is_drawn()
 end
@@ -206,6 +209,6 @@ function HelpPopup:get_ms_until_next_event()
 	return near and near:get_ms_until_next_event()
 end
 
-M.Popup = HelpPopup
+M.HelpPopup = HelpPopup
 
 return M

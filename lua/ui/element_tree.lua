@@ -1275,9 +1275,13 @@ end
 
 -- Must be called when the UI isn't used anymore. Otherwise everything that its parts have read keeps notifying them, and keeps them in
 -- memory.
-function UI:close() remove_node(self.root) end
+function UI:close()
+	--: returns()
+	remove_node(self.root)
+end
 
 function UI:resize(width, height, scale)
+	--: is(width, Number); is(height, Number)
 	--: is(scale, Number)
 	--: returns()
 	local hub = self.tree_state
@@ -1293,6 +1297,7 @@ end
 -- Returns the messages of the errors since the last call: a part that failed and still shows its previous content, or two elements with the
 -- same name.
 function UI:take_errors()
+	--: returns(List(String))
 	local errors, none = self.tree_state.errors, {}
 	--: is(none, List(String))
 	self.tree_state.errors = none
@@ -1721,6 +1726,7 @@ local MAX_UPDATE_ROUND_COUNT = 10
 
 -- Processes the item queries (ui.item_queries) that were made while an event was handled. Must be called by code that handles events.
 function UI:process_item_queries()
+	--: returns()
 	self.tree_state.ui_state:get_item_query_queue():process_queries()
 	for _, guest in pairs(self.tree_state.nested_ui_contexts_by_path) do guest.item_query_queue:process_queries() end
 end
@@ -1762,6 +1768,7 @@ end
 
 -- Rebuilds and lays out everything that has changed.
 function UI:update()
+	--: returns()
 	local hub, root = self.tree_state, self.root
 	for _ = 1, MAX_UPDATE_ROUND_COUNT do
 		while #hub.parts_to_rebuild > 0 do
@@ -2614,6 +2621,7 @@ end
 -- Returns descriptions of everything that a part or a view should show but doesn't, because something was read or written without reporting
 -- it (object_store.change_tracking). Creates the whole content again, so it's for tests. ui.test_window calls it after each update.
 function UI:list_missed_changes()
+	--: returns(List(String))
 	local found = {}
 	--: is(found, List(String))
 	for _, node in pairs(self.tree_state.nodes_by_path) do

@@ -16,7 +16,7 @@ local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local desktop_palette = require("pdog.desktop_palette")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local opaque_regions = require("draw.opaque_region")
 local help_popups = require("ui.help_popup")
@@ -1165,7 +1165,7 @@ local function open_window(o, options, over, is_added)
 			end
 			return view.shape and view.shape()
 		end or nil, min_width = 24, min_height = 24, create_extension = with,
-		wrap_in_border = edged(function()
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = options.get_theme()
 			return view.is_paper and seen.line or nil, view.is_shaped and view.is_shaped() and 0 or seen.corner_radii_px.window
 		end), get_blur_corner_radius_px = function(can, is_free)

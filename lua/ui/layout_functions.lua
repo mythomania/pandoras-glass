@@ -222,7 +222,7 @@ local function create_key_navigation(columns)
 	--: is(columns, Function({ elements.AvailableSpace }, { Number }))
 	--: returns(Function({ String, elements.AvailableSpace, Number, Number, Number }, { Optional(Number) }))
 	return function(key, room, seen, index, count)
-		return key_navigation_steps(key, columns(room), room.is_right_to_left, seen, index, count)
+		return key_navigation_steps.find_item_delta(key, columns(room), room.is_right_to_left, seen, index, count)
 	end
 end
 
@@ -447,6 +447,7 @@ function M.create_placement_at_point(x, y)
 end
 
 function M.place_centered(child, _, space)
+	--: is(_, controls.Box)
 	--: is(child, elements.LayoutChild)
 	--: is(space, elements.AvailableSpace)
 	--: returns()

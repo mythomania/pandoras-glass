@@ -8,7 +8,7 @@
 -- Wayland has one input region for the pointer and for drags, so a surface that takes drops takes clicks as well: those on empty space no longer reach what the desktop shows there. Nor is a program told that a drag has
 -- begun elsewhere, so that it could take them only then.
 local changes = require("object_store.change_tracking")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local places = require("window.window_role")
@@ -38,7 +38,7 @@ function M.new(o)
 		--: is(name, String)
 		--: returns()
 		local is_over, noted = false, changes.new()
-		local line = edged(function()
+		local line = window_borders.create_border_wrapper(function()
 			noted:read("over")
 			return is_over and o.seen().line or nil, 0
 		end)

@@ -33,6 +33,7 @@ function M.new(o)
 end
 
 function Select:is_open()
+	--: returns(Boolean)
 	self.changes:read("open")
 	return self.is_list_open
 end
@@ -62,6 +63,7 @@ local function open_list(self)
 end
 
 function Select:close()
+	--: returns()
 	if not self.is_list_open then return end
 	self.is_list_open = false
 	self.changes:record_change("open")

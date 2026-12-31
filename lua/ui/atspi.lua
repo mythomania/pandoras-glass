@@ -1189,6 +1189,7 @@ end
 
 -- Must be called after anything in the windows may have changed. Sends events for the changes if a client is registered for any.
 function AtspiServer:report_changes()
+	--: returns()
 	if self.listener_count == 0 or self.connection.dead then return end
 	for _, window in ipairs(self.windows) do
 		local active = window.element_tree.tree_state.is_window_active
@@ -1295,10 +1296,11 @@ function AtspiServer:remove_window(element_tree)
 end
 
 function AtspiServer:close()
+	--: returns()
 	self.connection:watch(nil)
 	self.connection:close()
 end
 
-M.Reader = AtspiServer
+M.AtspiServer = AtspiServer
 
 return M

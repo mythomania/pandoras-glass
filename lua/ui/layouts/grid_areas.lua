@@ -6,6 +6,8 @@
 -- https://www.w3.org/TR/css-grid-2/#algo-track-sizing).
 local layout_interface = require("ui.layouts.layout_interface")
 
+local M = {}
+
 local huge, max, min = math.huge, math.max, math.min
 
 -- area_names_by_row: the names of style rules. "." is an empty cell. should_align_to_end: if there is more height than needed, put it above
@@ -167,14 +169,15 @@ local function compute_track_sizes(tracks, gap, requirements)
 	return base_sizes, growth_limits
 end
 
-return function(o)
-	--: is(o, GridAreasStyle)
-	local gap, lines, count, shares = o.gap_rem or 0, o.area_names_by_row, #o.columns, 0
+function M.create_layout(style)
+	--: is(style, GridAreasStyle)
+	--: returns(layout_interface.Layout)
+	local gap, lines, count, shares = style.gap_rem or 0, style.area_names_by_row, #style.columns, 0
 	local spans, columns, rows = {}, {}, {}
 	--: is(spans, Map(String, GridArea))
 	--: is(columns, List(Track))
 	--: is(rows, List(Track))
-	for c, column in ipairs(o.columns) do
+	for c, column in ipairs(style.columns) do
 		local share = column.discriminator == "share" and column.flex_factor or 0
 		columns[c], shares = { fixed_size = column.discriminator == "fixed" and column.size_rem or nil, flex_factor = share }, shares + share
 	end
@@ -187,7 +190,7 @@ return function(o)
 			end
 		end
 	end
-	for name, under in pairs(o.area_by_overlay_name or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
+	for name, under in pairs(style.area_by_overlay_name or {}) do spans[name] = spans[under] or error("the arrangement has no place " .. under .. " for " .. name .. " to lie over", 0) end
 
 	local function span_of(kids, i)
 		--: is(kids, layout_interface.LayoutChildren)
@@ -306,7 +309,7 @@ return function(o)
 			local height = max(0, #lines - 1) * gap
 			for l = 1, #lines do height = height + (highs[l] or 0) end
 			local more, ys, y = max(0, (room.height or 0) - height) / max(1, #lines), {}, 0
-			if o.should_align_to_end then more, y = 0, max(0, (room.height or 0) - height) end
+			if style.should_align_to_end then more, y = 0, max(0, (room.height or 0) - height) end
 			--: is(ys, List(Number))
 			for l = 1, #lines do
 				local h = (highs[l] or 0) + more
@@ -317,14 +320,14 @@ return function(o)
 				local top = ys[s.first_row] or 0
 				kids.place_child(i, xs[s.first_column] or 0, top + ((ys[s.last_row] or 0) + (highs[s.last_row] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
 			end
-			return o.should_align_to_end and max(height, room.height or 0) or height + more * #lines
+			return style.should_align_to_end and max(height, room.height or 0) or height + more * #lines
 		end,
 		create_css_declarations = function()
 			local names, tracks = {}, {}
 			--: is(names, List(String))
 			--: is(tracks, List(String))
 			for l, line in ipairs(lines) do names[l] = '"' .. table.concat(line, " ") .. '"' end
-			for _, column in ipairs(o.columns) do
+			for _, column in ipairs(style.columns) do
 				if column.discriminator == "fixed" then tracks[#tracks + 1] = layout_interface.format_rem(column.size_rem)
 				elseif column.discriminator == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
 				else tracks[#tracks + 1] = layout_interface.format_number(column.flex_factor) .. "fr" end
@@ -332,7 +335,7 @@ return function(o)
 			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),
 				"align-items: center" }
 			--: is(css, List(String))
-			if o.should_align_to_end then css[#css + 1] = "align-content: end" end
+			if style.should_align_to_end then css[#css + 1] = "align-content: end" end
 			if gap > 0 then css[#css + 1] = "gap: " .. layout_interface.format_rem(gap) end
 			return css
 		end,
@@ -340,3 +343,5 @@ return function(o)
 	--: is(arrangement, layout_interface.Layout)
 	return arrangement
 end
+
+return M

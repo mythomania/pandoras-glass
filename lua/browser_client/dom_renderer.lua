@@ -26,7 +26,7 @@ local place_shown = require("browser_client.fragment_visibility")
 local planes = require("browser_client.planes")
 local ports = require("browser_client.viewport")
 local rows = require("browser_client.table_rows")
-local steps = require("ui.key_navigation_steps")
+local key_navigation_steps = require("ui.key_navigation_steps")
 local texts = require("unicode.text_operations")
 local things = require("ui.page_description")
 local tiles = require("browser_client.image_tiles")
@@ -654,7 +654,7 @@ function M.new(browser, native, o)
 		if not own or not list or not MOVES[name] then return nil end
 		local active, index = list:get_grid_control().active_item_key, 0
 		if active then index = el.item_source.find_index_of(active) or 0 end
-		return steps(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.item_source.count_items())
+		return key_navigation_steps.find_item_delta(name, own.rows:across(), is_rtl, own.rows:seen(), index, el.item_source.count_items())
 	end
 	-- Whether it was taken here; and if not, whether nothing around it is asked any more, either.
 	local function press_on(node, thing, before, key)

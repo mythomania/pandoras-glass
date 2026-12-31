@@ -23,21 +23,30 @@ local function start_comparison(self)
 	field:compare_with(base.edited_text.content, self.difference_options, self.create_highlighting_session(base))
 	local comparison = field.comparison
 	if not comparison then return end
-	comparison.swap = function() self:swap_sides() end
+	local function swap()
+		--: returns()
+		self:swap_sides()
+	end
+	comparison.swap = swap
 	-- The base can change without being visible, for example when its file changes.
 	self.stop_following_base = base.edited_text:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
+end
+
+local function do_nothing()
+	--: returns()
 end
 
 function M.new(edited_field, base_field, difference_options, create_highlighting_session, on_sides_swapped)
 	--: is(edited_field, text_fields.Field); is(base_field, text_fields.Field); is(difference_options, difference.DifferenceOptions); is(create_highlighting_session, CreateHighlightingSessionFunction)
 	--: is(on_sides_swapped, Function({}, {}))
 	--: returns(FieldComparison)
-	local self = setmetatable({ edited_field = edited_field, base_field = base_field, difference_options = difference_options, create_highlighting_session = create_highlighting_session, on_sides_swapped = on_sides_swapped, stop_following_base = function() end }, FieldComparison)
+	local self = setmetatable({ edited_field = edited_field, base_field = base_field, difference_options = difference_options, create_highlighting_session = create_highlighting_session, on_sides_swapped = on_sides_swapped, stop_following_base = do_nothing }, FieldComparison)
 	start_comparison(self)
 	return self
 end
 
 function FieldComparison:swap_sides()
+	--: returns()
 	local field, base = self.edited_field, self.base_field
 	local comparison = field.comparison
 	if comparison then
@@ -53,10 +62,11 @@ function FieldComparison:swap_sides()
 end
 
 function FieldComparison:close()
+	--: returns()
 	self.stop_following_base()
 	self.edited_field:compare_with(nil, nil, nil)
 end
 
-M.Compared = FieldComparison
+M.FieldComparison = FieldComparison
 
 return M

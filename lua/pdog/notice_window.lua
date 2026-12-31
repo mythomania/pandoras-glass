@@ -2,7 +2,7 @@
 --
 --   notice.open(options, text, clicked) -> close, or nil and why no window could be opened. clicked: nil: the notice is about something in progress, and stays until close() is called
 local bindings = require("ui.input_bindings")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local seens = require("pdog.theme")
@@ -37,7 +37,7 @@ function M.open(o, text, clicked)
 	if lines > 1 then lines = lines + 1 end
 	local kept = keeping.new(nil)
 	local window, why = o.windows:open_window({ title = "Pandora's Glass", person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_width = 120, min_height = 32,
-		wrap_in_border = edged(function()
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
 		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = function()

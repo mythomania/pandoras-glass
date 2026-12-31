@@ -160,6 +160,7 @@ end
 
 -- Shows the text of the active row if another row has become active.
 function EditReview:preview_active_row()
+	--: returns()
 	local reader, choice, active = self.change_reader, self.list_selection, nil --: is(active, Optional(String))
 	if not reader then return end
 	change_tracking.track_reads(reader, function()
@@ -235,6 +236,7 @@ end
 
 -- Returns the entries that would be applied. At first, these are all.
 function EditReview:get_selected_entries()
+	--: returns(edit_sets.SelectedEntryIndices)
 	self.changes:read("chosen")
 	return self.selected_entries
 end
@@ -348,6 +350,7 @@ end
 
 -- Must be called when the replacements or labels of existing entries have changed. Other changes of the edit set aren't supported.
 function EditReview:refresh()
+	--: returns()
 	self:update_preview(nil)
 	self.changes:record_change("rows")
 	self.changes:record_change("chosen")
@@ -377,6 +380,7 @@ end
 
 -- Returns a text such as "3 of 5 changes in 2 files".
 function EditReview:get_status_text()
+	--: returns(String)
 	self.changes:read("chosen")
 	self.changes:read("rows")
 	self.changes:read("proposes")
@@ -396,6 +400,7 @@ end
 
 -- Returns why the selected entries can't be applied, or nil.
 function EditReview:find_error_message()
+	--: returns(Optional(String))
 	self.changes:read("shown")
 	return self.error_message
 end
@@ -423,6 +428,7 @@ end
 
 -- Releases what the preview uses. select_row() creates it again.
 function EditReview:close()
+	--: returns()
 	local field = self.preview_field
 	if field then
 		field:compare_with(nil, nil, nil)

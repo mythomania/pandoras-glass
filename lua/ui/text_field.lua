@@ -109,6 +109,7 @@ end
 
 -- Separates the text from that of linked fields. Must be called when a linked field isn't displayed anymore.
 function Field:detach()
+	--: returns()
 	self.edited_text:detach()
 	for i, field in ipairs(self.linked_fields) do if field == self then table.remove(self.linked_fields, i) break end end
 	local alone = {} --: is(alone, List(Field))
@@ -130,9 +131,18 @@ function Field:find_scroll_position()
 	return self.initial_scroll_position
 end
 
-function Field:get_text() return self.edited_text:text() end
-function Field:get_byte_count() return self.edited_text.content.bytes end
-function Field:is_multiline() return self.edited_text.multiline end
+function Field:get_text()
+	--: returns(String)
+	return self.edited_text:text()
+end
+function Field:get_byte_count()
+	--: returns(Number)
+	return self.edited_text.content.bytes
+end
+function Field:is_multiline()
+	--: returns(Boolean)
+	return self.edited_text.multiline
+end
 
 local function is_continuation_byte_at(text, byte_offset)
 	--: is(text, String)
@@ -251,6 +261,7 @@ function Field:update_options(options)
 end
 
 function Field:is_editable()
+	--: returns(Boolean)
 	self.changes:read("")
 	return self.edited_text.can_change
 end
@@ -374,6 +385,7 @@ end
 
 -- Moves the caret to the first difference of the comparison.
 function Field:select_first_change()
+	--: returns()
 	local comparison = self.comparison
 	local first = comparison and comparison.regions[1]
 	if not first then return end
@@ -494,6 +506,7 @@ end
 
 -- Must be called after `edited_text` or the selection was changed directly. Also updates linked fields.
 function Field:record_change()
+	--: returns()
 	record_field_change(self)
 	local others = {} --: is(others, List(Field))
 	for _, field in ipairs(self.linked_fields) do if field ~= self and field.edited_text.content ~= field.last_recorded_content then others[#others + 1] = field end end
@@ -524,23 +537,27 @@ end
 
 -- Returns a number that changes when only the highlighting has changed.
 function Field:get_highlight_revision()
+	--: returns(Number)
 	self.changes:read("")
 	return self.highlight_revision
 end
 
 -- Must be called when what is drawn with the text has changed, but not the text itself. Doesn't scroll to the caret.
 function Field:record_highlight_change()
+	--: returns()
 	self.highlight_revision = self.highlight_revision + 1
 	self.changes:record_change("")
 end
 
 -- Returns a number that changes with each edit.
 function Field:get_edit_revision()
+	--: returns(Number)
 	self.changes:read("")
 	return self.edit_revision
 end
 
 function Field:request_focus()
+	--: returns()
 	self.is_focus_requested = true
 	self:record_change()
 end

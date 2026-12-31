@@ -981,6 +981,7 @@ function Windows:run_at_next_use(callback)
 end
 
 function Windows:clear_clipboard()
+	--: returns()
 	local win = self.last_used_window
 	if not win then return end
 	-- Only the owner of the clipboard can clear it.
@@ -990,12 +991,14 @@ end
 
 -- Reports the position of each window again. Must be called before the program saves the positions for the last time.
 function Windows:report_window_placements()
+	--: returns()
 	for _, one in ipairs(self.window_contents) do one.window:report_placement_change() end
 end
 
 -- Closes all windows as if the user did. No window can be opened after this, because something that is still loading could otherwise keep
 -- the program running.
 function Windows:close_all()
+	--: returns()
 	self.are_all_closed = true
 	for _, one in ipairs(self.window_contents) do one.close() end
 end
@@ -1044,10 +1047,14 @@ function Windows:has_open_windows()
 end
 
 -- Frees memory before the next wait. Must be called when something large isn't needed anymore.
-function Windows:request_memory_release() self.has_freed = true end
+function Windows:request_memory_release()
+	--: returns()
+	self.has_freed = true
+end
 
 -- Handles events until the last window is closed.
 function Windows:run()
+	--: returns()
 	-- used_ms: the time of the last event. clean_ms: when memory was last freed. is_clean: whether memory was freed since the last event.
 	-- again_ms: when to free memory a second time. The work that a closed window has started only ends at its next step and keeps its data
 	-- until then.

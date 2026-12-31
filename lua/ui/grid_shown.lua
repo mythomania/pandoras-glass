@@ -1278,6 +1278,6 @@ function GridView:create_element(key, should_fit_content)
 	return elements.create_part(key, own)
 end
 
-M.Shown = GridView
+M.GridView = GridView
 
 return M

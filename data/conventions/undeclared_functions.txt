@@ -446,39 +446,6 @@ lua/text/language.lua: M.maximize M.minimize M.canonical M.script M.covers
 lua/text/layout.lua: break_end Para.offset Para.unchanged Para.cp_index Para.reused_glyphs Para.add_item Para.add_items Para.after_tab Para.reuses Para.shape_piece Para.piece Para.piece_width Para.line_width Para.break_word Para.line_end Para.reused_line Para.intrinsic_width Para.min_width Para.segments Layout.assemble Layout.align_lines Layout.replace Layout.intrinsic_width Layout.min_width Layout.line_direction M.metrics Layout.caret_rect Layout.selection_rects Layout.move_logical Layout.move_visual Layout.line_bounds
 lua/text/system_fonts.lua: return
 lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction Long.caret_rect Long.hit_line Long.hit_test Long.line_bounds Long.word_at
-lua/ui/adjacent_controls.lua: AdjacentControls.hide AdjacentControls.hide_until_pointer_moves AdjacentControls.show_without_pointer AdjacentControls.cancel_press AdjacentControls.close_all_popups AdjacentControls.update AdjacentControls.show_popups AdjacentControls.is_drawn AdjacentControls.close
-lua/ui/atspi.lua: AtspiServer.report_changes AtspiServer.close
-lua/ui/attached_popup.lua: AttachedPopup.handle_key AttachedPopup.draw_if_changed AttachedPopup.is_drawn AttachedPopup.get_ms_until_next_event AttachedPopup.close
-lua/ui/compared.lua: comparison.swap FieldComparison.stop_following_base FieldComparison.swap_sides FieldComparison.close
-lua/ui/desktop_shade.lua: return
-lua/ui/desktop_stillness.lua: return
-lua/ui/edit_review.lua: EditReview.preview_active_row EditReview.get_selected_entries EditReview.refresh EditReview.get_status_text EditReview.find_error_message EditReview.close
-lua/ui/element_tree.lua: UI.close UI.resize UI.take_errors UI.process_item_queries UI.update UI.list_missed_changes
-lua/ui/field_help.lua: do_nothing Help.prepare_for_editing Help.close_popup Help.show_explanation Help.show_fixes Help.go_to_definition Help.list_uses Help.show_completions Help.handle_field_change Help.close
-lua/ui/grid.lua: Grid.update_column_offsets
-lua/ui/help_popup.lua: HelpPopup.close HelpPopup.update_popup HelpPopup.is_drawn
-lua/ui/input.lua: Input.update_hover Input.move_pointer Input.release_button Input.cancel_gesture Input.leave_window Input.scroll_wheel Input.end_drag_over Input.hide_focus_indicator Input.get_focused_text_field
-lua/ui/key_navigation_steps.lua: return
-lua/ui/layout_functions.lua: M.place_centered
-lua/ui/layouts/column.lua: return
-lua/ui/layouts/grid_areas.lua: return
-lua/ui/layouts/tile_grid.lua: return
-lua/ui/layouts/wrapping_row.lua: return
-lua/ui/list.lua: ListBox.request_focus
-lua/ui/marking_menu.lua: MarkingMenu.is_open MarkingMenu.close MarkingMenu.get_ms_until_shown MarkingMenu.show_if_due
-lua/ui/meaning.lua: AccessibilityTree.get_focused_id AccessibilityTree.scroll_into_view
-lua/ui/menu.lua: Menu.get_open_state Menu.close
-lua/ui/menu_popup.lua: open_menu_popup MenuPopup.draw_if_changed MenuPopup.is_drawn MenuPopup.get_ms_until_next_event MenuPopup.close
-lua/ui/offset_drawing.lua: return
-lua/ui/search.lua: Search.close
-lua/ui/select.lua: Select.is_open Select.close
-lua/ui/test_window.lua: TestWindow.process_pending_changes TestWindow.get_node
-lua/ui/text_field.lua: Field.detach Field.get_text Field.get_byte_count Field.is_multiline Field.is_editable Field.select_first_change Field.record_change Field.get_highlight_revision Field.record_highlight_change Field.get_edit_revision Field.request_focus
-lua/ui/title_bar.lua: return
-lua/ui/window.lua: Windows.clear_clipboard Windows.report_window_placements Windows.close_all Windows.request_memory_release Windows.run
-lua/ui/window_border.lua: return
-lua/ui/window_fade.lua: M.new
-lua/ui/zoomable_plane.lua: PlaneView.create_saved_state PlaneView.get_scale PlaneView.process_pending_zoom PlaneView.reset_zoom PlaneView.request_focus PlaneView.cancel_focus_request PlaneView.accept_area_selection PlaneView.cancel_area_selection PlaneView.cancel_drag PlaneView.is_selecting_area
 lua/unicode/bidi.lua: M.paragraph M.get_level_runs M.line_levels M.get_visual_runs M.visual_order
 lua/unicode/encoding_guess.lua: return
 lua/unicode/folding.lua: return

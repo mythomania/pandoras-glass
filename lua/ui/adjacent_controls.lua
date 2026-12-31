@@ -211,16 +211,23 @@ function AdjacentControls:set_pointer_over_content(is_over)
 end
 
 -- Hides the controls until the pointer enters the content again.
-function AdjacentControls:hide() self.is_hidden, self.is_shown_by_request, self.are_controls_visible = true, false, false end
+function AdjacentControls:hide()
+	--: returns()
+	self.is_hidden, self.is_shown_by_request, self.are_controls_visible = true, false, false
+end
 
 function AdjacentControls:hide_until_pointer_moves()
+	--: returns()
 	if self.is_hidden then return end
 	self:hide()
 	self.is_hidden_until_pointer_moves = true
 end
 
 -- Shows the controls for users who don't use the pointer.
-function AdjacentControls:show_without_pointer() self.is_hidden, self.is_shown_by_request, self.are_controls_visible = false, true, true end
+function AdjacentControls:show_without_pointer()
+	--: returns()
+	self.is_hidden, self.is_shown_by_request, self.are_controls_visible = false, true, true
+end
 
 function AdjacentControls:find_attached_popup(key)
 	--: is(key, String)
@@ -273,6 +280,7 @@ end
 
 -- Must be called when the system takes over the drag.
 function AdjacentControls:cancel_press()
+	--: returns()
 	self.pressed_control, self.hovered_control_key = nil, nil
 	release_row(self)
 end
@@ -301,12 +309,14 @@ end
 
 -- Must be called when the size of the window has changed. update() opens them again.
 function AdjacentControls:close_all_popups()
+	--: returns()
 	for _, one in pairs(self.popups_by_key) do one.popup:close() end
 	self.popups_by_key, self.frozen_row, self.row_boxes, self.undrawn_rows = {}, nil, {}, {}
 end
 
 -- Opens, moves and closes controls as needed.
 function AdjacentControls:update()
+	--: returns()
 	-- Something that was opened from a control was just closed. From now on, visibility depends on the pointer again.
 	local is_open = self.options.has_open_popup()
 	if self.had_open_popup and not is_open then self.pointer_changed_at_ms = self.options.now_ms() end
@@ -468,6 +478,7 @@ function AdjacentControls:update()
 end
 
 function AdjacentControls:show_popups()
+	--: returns()
 	self:update()
 	for _, one in pairs(self.popups_by_key) do
 		if one.is_position_final then
@@ -478,6 +489,7 @@ function AdjacentControls:show_popups()
 end
 
 function AdjacentControls:is_drawn()
+	--: returns(Boolean)
 	for _, one in pairs(self.popups_by_key) do if one.is_position_final and not one.popup:is_drawn() then return false end end
 	return true
 end
@@ -499,7 +511,10 @@ function AdjacentControls:get_ms_until_next_event()
 	return least
 end
 
-function AdjacentControls:close() self:close_all_popups() end
+function AdjacentControls:close()
+	--: returns()
+	self:close_all_popups()
+end
 
 M.AdjacentControls = AdjacentControls
 

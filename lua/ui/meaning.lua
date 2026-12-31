@@ -300,6 +300,7 @@ end
 
 -- Returns the object with the focus. In a view, this is the active item.
 function AccessibilityTree:get_focused_id()
+	--: returns(Optional(String))
 	local path = self.ui.tree_state.focused_path
 	local node = path and self.ui.tree_state.nodes_by_path[path]
 	local is = node and node.element.control
@@ -398,6 +399,7 @@ end
 
 function AccessibilityTree:scroll_into_view(id)
 	--: is(id, String)
+	--: returns(Boolean)
 	return self.ui:scroll_into_view(id)
 end
 
@@ -412,6 +414,6 @@ function AccessibilityTree:set_focus(id)
 	return true
 end
 
-M.Meaning = AccessibilityTree
+M.AccessibilityTree = AccessibilityTree
 
 return M

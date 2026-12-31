@@ -166,6 +166,7 @@ end
 -- Returns whether the content handled the key.
 function AttachedPopup:handle_key(e)
 	--: is(e, controls.Key)
+	--: returns(Boolean)
 	return self.input:press_key(e)
 end
 
@@ -238,6 +239,7 @@ function AttachedPopup:set_trailing_space(by)
 end
 
 function AttachedPopup:draw_if_changed()
+	--: returns()
 	local popup, ui = self.popup, self.ui
 	if self.is_closed or not popup:can_draw_frame() then return end
 	ui:update()
@@ -259,11 +261,18 @@ function AttachedPopup:draw_if_changed()
 	if self.is_pointer_inside then update_cursor(self) end
 end
 
-function AttachedPopup:is_drawn() return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame()) end
+function AttachedPopup:is_drawn()
+	--: returns(Boolean)
+	return self.is_closed or not (self.ui.tree_state.is_redraw_needed and self.popup:can_draw_frame())
+end
 
-function AttachedPopup:get_ms_until_next_event() return self.ui:run_due_timers(self.options.now_ms()) end
+function AttachedPopup:get_ms_until_next_event()
+	--: returns(Optional(Number))
+	return self.ui:run_due_timers(self.options.now_ms())
+end
 
 function AttachedPopup:close()
+	--: returns()
 	self.is_closed = true
 	self.ui:close()
 	self.popup:close()

@@ -150,6 +150,7 @@ function M.new(saved)
 end
 
 function PlaneView:create_saved_state()
+	--: returns(SavedPlaneView)
 	local out = { fit_mode = self.fit_mode, scale = self.scale }
 	--: is(out, SavedPlaneView)
 	return out
@@ -157,6 +158,7 @@ end
 
 -- Returns how many logical pixels a unit of the plane is.
 function PlaneView:get_scale()
+	--: returns(Number)
 	self.changes:read("")
 	return self.displayed_scale or self.scale
 end
@@ -267,6 +269,7 @@ end
 
 -- Carries out the zoom that was requested while the plane was waiting for the window.
 function PlaneView:process_pending_zoom()
+	--: returns()
 	local frame = self.resizable_window
 	if frame and self.pending_zoom and not self.requested_view and not self.is_resize_pending then self:zoom_window(frame) end
 end
@@ -296,6 +299,7 @@ end
 
 -- Shows the plane at its original size, or as large as possible if there isn't enough space for that.
 function PlaneView:reset_zoom()
+	--: returns()
 	if not self.resizable_window or self.area_selection or not self.displayed_scale then return self:set_fit_mode(self.default_fit_mode) end
 	local new = { factor = 1, x = nil, y = nil, should_fit_whole_plane = true } --: is(new, PendingZoom)
 	self:request_zoom(new)
@@ -343,6 +347,7 @@ function PlaneView:scroll_into_view(area)
 end
 
 function PlaneView:request_focus()
+	--: returns()
 	self.is_focus_requested = true
 	self.changes:record_change("wanted")
 	self.changes:record_change("asks")
@@ -351,6 +356,7 @@ end
 -- Takes back a focus request that is still pending, because the plane already had the focus. It would otherwise take the focus from the
 -- next element that gets it.
 function PlaneView:cancel_focus_request()
+	--: returns()
 	if not self.is_focus_requested then return end
 	self.is_focus_requested = false
 	self.changes:record_change("asks")
@@ -433,12 +439,14 @@ end
 
 -- Finishes the selection, like Enter.
 function PlaneView:accept_area_selection()
+	--: returns()
 	local giving = self.area_selection
 	if giving and giving.area then finish_area_selection(self, giving.area) end
 end
 
 -- Ends the selection without an area, like Escape.
 function PlaneView:cancel_area_selection()
+	--: returns()
 	if self.area_selection then finish_area_selection(self, nil) end
 end
 
@@ -461,6 +469,7 @@ end
 
 -- Restores the area at the start of the drag. Must be called when the system cancels a drag.
 function PlaneView:cancel_drag()
+	--: returns()
 	local hand = self.tool
 	if hand and self.is_tool_active then
 		self.is_tool_active = false
@@ -473,6 +482,7 @@ function PlaneView:cancel_drag()
 end
 
 function PlaneView:is_selecting_area()
+	--: returns(Boolean)
 	self.changes:read("area")
 	return self.area_selection ~= nil
 end

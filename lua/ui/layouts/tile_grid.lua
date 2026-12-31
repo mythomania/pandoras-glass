@@ -2,13 +2,16 @@
 -- ui.layout_functions.create_scrolling_grid_layout() does the same with only the visible rows.
 local layout_interface = require("ui.layouts.layout_interface")
 
+local M = {}
+
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: TileGridStyle = { discriminator = "tiles", gap_rem = Optional(Number), min_column_width_rem = Number }
 
-return function(o)
-	--: is(o, TileGridStyle)
-	local gap, least = o.gap_rem or 0, o.min_column_width_rem
+function M.create_layout(style)
+	--: is(style, TileGridStyle)
+	--: returns(layout_interface.Layout)
+	local gap, least = style.gap_rem or 0, style.min_column_width_rem
 	local arrangement = {
 		compute_intrinsic_widths = function(kids, limits)
 			--: is(kids, layout_interface.LayoutChildren)
@@ -60,3 +63,5 @@ return function(o)
 	--: is(arrangement, layout_interface.Layout)
 	return arrangement
 end
+
+return M

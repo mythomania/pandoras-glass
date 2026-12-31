@@ -289,6 +289,7 @@ end
 
 -- Must be called after drawing, because a different element may be under the pointer. Returns whether that is the case.
 function Input:update_hover()
+	--: returns(Boolean)
 	local gesture, hub = self.gesture, self.ui.tree_state
 	local hovered, pressed, over, held = nil, nil, nil, nil
 	--: is(over, Optional(String))
@@ -828,6 +829,7 @@ end
 function Input:move_pointer(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
+	--: returns()
 	self.x, self.y = x, y
 	local gesture, pointing, panned = self.gesture, self.raw_pointer_press, self.pan_gesture
 	if panned then
@@ -882,7 +884,8 @@ function Input:move_pointer(x, y)
 	local painting = gesture.paint_gesture
 	if painting then
 		continue_stroke(self, gesture, painting, x, y)
-		return self:update_hover()
+		self:update_hover()
+		return
 	end
 	if gesture.dragging_path then
 		send_drag_event(find_node(self, gesture.dragging_path), x, y, false, gesture.modifiers)
@@ -910,24 +913,28 @@ function Input:release_button(x, y, button)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(button, Optional(String))
+	--: returns()
 	process_pending_updates(self)
 	if self.pan_gesture and (button or "left") == "left" then
 		self.pan_gesture = nil
-		return self:update_hover()
+		self:update_hover()
+		return
 	end
 	local pointing = self.raw_pointer_press
 	if pointing then
 		if (button or "left") ~= pointing.button then return end
 		self.raw_pointer_press = nil
 		press_node_at(find_node(self, pointing.path), create_pointer_input("release", x, y, pointing.button, pointing.modifiers, 0, 0, 0))
-		return self:update_hover()
+		self:update_hover()
+		return
 	end
 	if button and button ~= "left" then return end
 	local gesture = self.gesture
 	self.gesture = nil
 	if gesture and gesture.selection_frame_gesture then
 		end_frame(self, gesture.selection_frame_gesture)
-		return self:update_hover()
+		self:update_hover()
+		return
 	end
 	if gesture and gesture.paint_gesture then end_stroke(self, gesture) end
 	if gesture and gesture.dragging_path and not gesture.is_finished then send_drag_event(find_node(self, gesture.dragging_path), x, y, false, gesture.modifiers, true) end
@@ -953,6 +960,7 @@ end
 
 -- Ends the gesture without an effect, because the system canceled it.
 function Input:cancel_gesture()
+	--: returns()
 	local pointing, gesture = self.raw_pointer_press, self.gesture
 	if gesture and gesture.selection_frame_gesture then end_frame(self, gesture.selection_frame_gesture) end
 	if gesture and gesture.paint_gesture then end_stroke(self, gesture) end
@@ -979,6 +987,7 @@ end
 
 -- Must be called when the pointer leaves the window.
 function Input:leave_window()
+	--: returns()
 	self.is_pointer_inside = false
 	self:update_hover()
 end
@@ -1002,6 +1011,7 @@ function Input:scroll_wheel(x, y, dy, dx, is_ctrl_pressed)
 	--: is(dy, Number)
 	--: is(dx, Optional(Number))
 	--: is(is_ctrl_pressed, Optional(Boolean))
+	--: returns(Boolean)
 	process_pending_updates(self)
 	if is_ctrl_pressed then
 		for _, node in ipairs(self:list_nodes_at(x, y)) do
@@ -1156,6 +1166,7 @@ end
 
 -- Must be called when nothing is dragged over the UI anymore.
 function Input:end_drag_over()
+	--: returns()
 	local before = find_node(self, self.drop_target_path)
 	if before then element_tree.set_drop_position(before, nil) end
 	self.drop_target_path = nil
@@ -1348,6 +1359,7 @@ end
 
 -- Hides the focus indicator until the user uses the keyboard again. Must be called for each button press anywhere in the window.
 function Input:hide_focus_indicator()
+	--: returns()
 	local hub = self.ui.tree_state
 	if hub.focused_path and hub.is_focused_by_keyboard then self.ui:set_focus(hub.focused_path, false) end
 end
@@ -1366,6 +1378,7 @@ end
 
 -- Returns the text field with the focus and the position of its text on the screen, or nil.
 function Input:get_focused_text_field()
+	--: returns(Optional(text_fields.Field), Number, Number)
 	local node = find_node(self, self.ui.tree_state.focused_path)
 	local is = get_control(node)
 	if node and is and is.text_field then

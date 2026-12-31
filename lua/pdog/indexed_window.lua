@@ -3,7 +3,7 @@
 --   indexed_window.open(options, pending) -> nil, or why there's no window. pending: a folder that is to be indexed, which somebody has to agree to first; nil: none
 --     folders: pdog.indexed_folders'. shown(path): as people read it. bytes(count): as people read it. open_settings(): the file with the settings
 local bindings = require("ui.input_bindings")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local indexed_folders = require("pdog.indexed_folders")
 local keeping = require("ui.persistent_state")
@@ -83,7 +83,7 @@ function M.open(o, pending)
 		is_over = true
 	end
 	local window, why = o.windows:open_window({ title = "Indexed folders", person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 320, min_height = 240,
-		wrap_in_border = edged(function()
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
 		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = page }),

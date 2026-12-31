@@ -3,7 +3,7 @@
 --   desktop_palette({ windows, person, bindings, blurs, log }) -> pdog.presentation's open_palette
 local bindings = require("ui.input_bindings")
 local controls = require("ui.control")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local effects = require("backdrop.effects")
 local elements = require("ui.elements")
 local presentations = require("pdog.presentation")
@@ -24,7 +24,7 @@ local function desktop_palette(tools)
 		--: is(o, presentations.PaletteOptions)
 		local commands = o.commands
 		return tools.windows:open_window({ title = o.title, person = tools.person, ui_state = o.ui_state, receives_keys_before_focus = true, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 240, min_height = 160,
-			wrap_in_border = edged(function()
+			wrap_in_border = window_borders.create_border_wrapper(function()
 				local seen = o.get_theme()
 				return seen.line, seen.corner_radii_px.window
 			end), get_blur_corner_radius_px = function(can, is_free)

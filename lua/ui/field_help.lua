@@ -79,7 +79,9 @@ M.convert_markdown_to_text, M.format_popup_text, M.MAX_EXPLANATION_BYTES = conve
 local Help = {}
 Help.__index = Help
 
-local function do_nothing() end
+local function do_nothing()
+	--: returns()
+end
 
 function M.new(options)
 	--: is(options, FieldHelpOptions)
@@ -130,7 +132,10 @@ function Help:request_problems_again(assistant)
 end
 
 -- Must be called when a read-only text becomes editable.
-function Help:prepare_for_editing() self.assisted_text:need() end
+function Help:prepare_for_editing()
+	--: returns()
+	self.assisted_text:need()
+end
 
 -- Returns the changes with names that are independent of the assistant: document_name for this text, and paths for other files.
 local function rename_text_changes(self, all, by)
@@ -176,6 +181,7 @@ local function set_popup(self, popup)
 end
 
 function Help:close_popup()
+	--: returns()
 	self.cancel_request()
 	self.cancel_request, self.is_popup_hovered = do_nothing, false
 	set_popup(self, nil)
@@ -311,9 +317,13 @@ function Help:select_adjacent_problem(direction)
 	end)
 end
 
-function Help:show_explanation() show_information(self, self.edited_text.caret, false, true) end
+function Help:show_explanation()
+	--: returns()
+	show_information(self, self.edited_text.caret, false, true)
+end
 
 function Help:show_fixes()
+	--: returns()
 	self:close_popup()
 	local at, on = self.edited_text.caret, self.edited_text
 	self.cancel_request = find_fixes(self, at, function(located_problems, items)
@@ -378,6 +388,7 @@ local function find_locations(self, title, none, find)
 end
 
 function Help:go_to_definition()
+	--: returns()
 	find_locations(self, "Definitions", "No definition found", function(text, at, callback)
 		local find = text.find_definitions
 		return find and find(at, callback)
@@ -385,6 +396,7 @@ function Help:go_to_definition()
 end
 
 function Help:list_uses()
+	--: returns()
 	find_locations(self, "Uses", "No uses found", function(text, at, callback)
 		local find = text.find_uses
 		return find and find(at, callback)
@@ -438,6 +450,7 @@ local function has_single_caret(self)
 end
 
 function Help:show_completions()
+	--: returns()
 	self:close_popup()
 	if has_single_caret(self) then request_completions(self, true) end
 end
@@ -462,6 +475,7 @@ end
 
 -- Must be called after each change of the text or the selection.
 function Help:handle_field_change()
+	--: returns()
 	local popup, on, was_edited = self.popup, self.edited_text, self.has_unhandled_edit
 	self.has_unhandled_edit = false
 	if not popup or popup.was_opened_by_pointer and not was_edited then return end
@@ -592,6 +606,7 @@ function Help:set_popup_hovered(is_hovered)
 end
 
 function Help:close()
+	--: returns()
 	self.cancel_request()
 	self.hover_change_count, self.popup = self.hover_change_count + 1, nil
 	self.stop_following_edits()

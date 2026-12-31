@@ -53,6 +53,7 @@ local WindowFade = {}
 WindowFade.__index = WindowFade
 
 function M.new()
+	--: returns(WindowFade)
 	local known, gone = {}, {} --: is(known, List(FadedArea)); is(gone, List(FadedArea))
 	return setmetatable({ faded_areas = known, previous_faded_areas = gone, areas_signature = "", has_changed = false }, WindowFade)
 end
@@ -99,6 +100,6 @@ function WindowFade:apply_to_display_list(display_list, changed_rects, width, he
 	return new, out
 end
 
-M.Faded = WindowFade
+M.WindowFade = WindowFade
 
 return M

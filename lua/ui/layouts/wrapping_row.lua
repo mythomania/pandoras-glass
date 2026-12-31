@@ -2,15 +2,18 @@
 -- Children that don't fit start a new line.
 local layout_interface = require("ui.layouts.layout_interface")
 
+local M = {}
+
 local max, min = math.max, math.min
 
 --: WrappingRowStyle = { discriminator = "across", gap_rem = Optional(Number) }
 -- The children on one line.
 --: RowLine = { first_index = Number, last_index = Number, height = Number }
 
-return function(o)
-	--: is(o, WrappingRowStyle)
-	local gap = o.gap_rem or 0
+function M.create_layout(style)
+	--: is(style, WrappingRowStyle)
+	--: returns(layout_interface.Layout)
+	local gap = style.gap_rem or 0
 	local arrangement = {
 		compute_intrinsic_widths = function(kids)
 			--: is(kids, layout_interface.LayoutChildren)
@@ -62,3 +65,5 @@ return function(o)
 	--: is(arrangement, layout_interface.Layout)
 	return arrangement
 end
+
+return M

@@ -282,6 +282,7 @@ end
 
 -- Computes the column positions again. Must be called after a column width or the compute_line_height function has changed.
 function Grid:update_column_offsets()
+	--: returns()
 	local columns, shape, offsets, most = self.table.columns, self.shape, { 0 }, self.grid_options.is_small and MAX_THUMBNAIL_COLUMN_WIDTH or huge
 	--: is(offsets, List(Number))
 	local at = 0

@@ -72,6 +72,7 @@ local function show(self)
 end
 
 function TestWindow:process_pending_changes()
+	--: returns()
 	show(self)
 	while self.came and self.came() do show(self) end
 end
@@ -120,6 +121,7 @@ end
 function TestWindow:get_node(role, name)
 	--: is(role, String)
 	--: is(name, String)
+	--: returns(element_tree.Node)
 	local seen = {}
 	--: is(seen, List(String))
 	return search(self.ui.root, role, name, seen)

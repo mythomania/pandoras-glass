@@ -7,6 +7,8 @@ local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
 local values = require("dbus.variant_values")
 
+local M = {}
+
 local PATH, NAMESPACE, KEY, DARK = "/org/freedesktop/portal/desktop", "org.freedesktop.appearance", "color-scheme", 1
 local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
@@ -18,10 +20,11 @@ local function number_in(value)
 	return values.as_number(value)
 end
 
-return function(service, callback)
-	--: is(service, services.Service)
+function M.watch_dark_color_preference(portal_service, callback)
+	--: is(portal_service, services.Service)
 	--: is(callback, Function({ Boolean }, {}))
-	local object, is_over = service.object(PATH), false
+	--: returns(Function({}, {}))
+	local object, is_over = portal_service.object(PATH), false
 	local function tell(value)
 		--: is(value, values.Value)
 		--: returns()
@@ -37,3 +40,5 @@ return function(service, callback)
 		stop()
 	end
 end
+
+return M

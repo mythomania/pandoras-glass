@@ -41,6 +41,7 @@ M.new = create_menu
 -- Returns whether the menu is open, and the position relative to the button if it was opened at a point. The part that creates the open
 -- menu must call this.
 function Menu:get_open_state()
+	--: returns(Boolean, Optional(Number), Optional(Number))
 	self.changes:read("open")
 	return self.is_menu_open, self.open_x, self.open_y
 end
@@ -68,6 +69,7 @@ local function set_active_item(self, key)
 end
 
 function Menu:close()
+	--: returns()
 	if not self.is_menu_open then return end
 	cancel_timer(self)
 	for _, sub in pairs(self.submenus) do sub:close() end

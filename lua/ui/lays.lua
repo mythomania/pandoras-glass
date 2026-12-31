@@ -19,13 +19,13 @@ local layouts_by_style = {}
 local function create_layout(layout_style)
 	--: is(layout_style, LayoutStyle)
 	--: returns(layout_interface.Layout)
-	if layout_style.discriminator == "down" then return column(layout_style)
-	elseif layout_style.discriminator == "across" then return wrapping_row(layout_style)
-	elseif layout_style.discriminator == "places" then return grid_areas(layout_style)
-	else return tile_grid(layout_style) end
+	if layout_style.discriminator == "down" then return column.create_layout(layout_style)
+	elseif layout_style.discriminator == "across" then return wrapping_row.create_layout(layout_style)
+	elseif layout_style.discriminator == "places" then return grid_areas.create_layout(layout_style)
+	else return tile_grid.create_layout(layout_style) end
 end
 
-M.DEFAULT_LAYOUT = column({ discriminator = "down" })
+M.DEFAULT_LAYOUT = column.create_layout({ discriminator = "down" })
 
 function M.get_layout(layout_style)
 	--: is(layout_style, LayoutStyle)

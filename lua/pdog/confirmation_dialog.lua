@@ -6,7 +6,7 @@
 --     other: a third button for another way to go on: its text, run() when it was pressed, and is_destructive as for "yes"; nil: there are two
 --     about: a text, or a function that is called again when something it reads changes. is_ready(): nil or false: "yes" can't be pressed yet, likewise. closed(): the window is gone, after run() if that was called
 local bindings = require("ui.input_bindings")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local keeping = require("ui.persistent_state")
 local seens = require("pdog.theme")
@@ -53,7 +53,7 @@ function M.open(o, asked)
 		over(true)
 	end
 	local window, why = o.windows:open_window({ title = asked.question, person = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 280, min_height = 120,
-		wrap_in_border = edged(function()
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
 		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = function()

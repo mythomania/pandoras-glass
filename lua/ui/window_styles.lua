@@ -12,7 +12,7 @@ local style_sheets = require("ui.style_sheets")
 local paints = require("draw.paint")
 local pixel_images = require("draw.pixel_image")
 local shapes = require("draw.shape")
-local draw_with_offset = require("ui.offset_drawing")
+local offset_drawing = require("ui.offset_drawing")
 local interaction_states = require("ui.interaction_state")
 local layout_interface = require("ui.layouts.layout_interface")
 
@@ -944,7 +944,7 @@ function M.new(options)
 				for _, layer in ipairs(front) do
 					draw_layer(inside, layer, { x = 0, y = 0, width = inner_w, height = inner_h, corner_radius = round }, inner_w, inner_h, em, ink, pictures)
 				end
-				if border > 0 then draw_with_offset(list, inside, border, border) end
+				if border > 0 then offset_drawing.draw_with_offset(list, inside, border, border) end
 			end
 		end
 		--: is(draw_over, elements.DrawFunction)
