@@ -124,16 +124,25 @@ end
 
 tests.years_that_no_line_says = with(function(world)
 	local own = file(world, plain, false, false)
-	local now = ZONE.date(world.tools.unix_time())
-	own.own.write("made.log", "Mar  3 00:00:01 made-up a: older\nFeb 29 10:00:00 made-up a: leap\nDec 31 23:59:59 made-up a: old\nJan  1 00:00:00 made-up a: new\n and more of it\n\nkernel line\n")
+	-- Writes made.log as if that had last happened at this time in ZONE.
+	local function write_at(year, month, day, hour, content)
+		own.own.write("made.log", content)
+		local at = ZONE.seconds({ year = year, month = month, day = day, hour = hour, minute = 0, second = 0 })
+		assert(support.run(60, "touch", "-d", "@" .. at, own.own.path .. "/made.log"))
+	end
+	write_at(2023, 1, 1, 1, "Mar  3 00:00:01 made-up a: older\nFeb 29 10:00:00 made-up a: leap\nDec 31 23:59:59 made-up a: old\nJan  1 00:00:00 made-up a: new\n and more of it\n\nkernel line\n")
 	local found = find(world, own, {})
 	support.eq(#found, 4)
 	support.eq(found[1].text, "new\n and more of it\n\nkernel line")
-	support.eq(ZONE.date(found[1].at_unix_seconds).year, now.year)
-	support.eq(ZONE.date(found[2].at_unix_seconds).year, now.year - 1)
-	local leap = ZONE.date(found[3].at_unix_seconds)
-	support.eq(leap.year % 4 .. " " .. leap.month .. " " .. leap.day, "0 2 29")
-	support.eq(ZONE.date(found[4].at_unix_seconds).year, leap.year - 1)
+	support.eq(shown(found[1].at_unix_seconds, "%d-%d-%d"), "2023-1-1")
+	support.eq(shown(found[2].at_unix_seconds, "%d-%d-%d"), "2022-12-31")
+	support.eq(shown(found[3].at_unix_seconds, "%d-%d-%d"), "2020-2-29")
+	support.eq(shown(found[4].at_unix_seconds, "%d-%d-%d"), "2019-3-3")
+	-- From a computer whose time zone is ahead
+	write_at(2022, 12, 31, 19, "Dec 31 18:59:59 made-up a: here\nJan  1 05:00:00 elsewhere a: ahead\n")
+	found = find(world, own, {})
+	support.eq(shown(found[1].at_unix_seconds, "%d-%d-%d"), "2023-1-1")
+	support.eq(shown(found[2].at_unix_seconds, "%d-%d-%d"), "2022-12-31")
 end)
 
 tests.what_rfc_5424_says_besides = with(function(world)
