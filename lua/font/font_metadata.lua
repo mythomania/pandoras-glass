@@ -30,7 +30,7 @@ local function number(name, value)
 	return entries.create_json_entry(name, json.serialize(value))
 end
 
-function M.list_metadata_sections(face, face_names, character_names)
+local function list_metadata_sections(face, face_names, character_names)
 	--: is(face, faces.FaceDescription); is(face_names, List(String)); is(character_names, names.CharacterNames)
 	--: returns(List(Entry))
 	local name_entries, measure_entries, axes, styles, features, blocks = {}, { number("Glyphs", face.glyph_count), number("Characters", face.character_count), number("Units per em", face.units_per_em), number("Ascender", face.ascender), number("Descender", face.descender) }, {}, {}, {}, {}
@@ -84,7 +84,7 @@ function M.create_font_metadata_reader(options)
 					--: is(face_names, List(String))
 					--: returns()
 					opened_font.close_font()
-					callback(M.list_metadata_sections(face, face_names, options.get_character_names()), nil)
+					callback(list_metadata_sections(face, face_names, options.get_character_names()), nil)
 				end
 				if opened_font.face_count > 1 then opened_font.read_face_names(finish) else finish({}) end
 			end)

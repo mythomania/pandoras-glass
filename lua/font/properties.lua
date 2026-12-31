@@ -87,7 +87,7 @@ local function from_utf16(bytes)
 end
 
 -- Returns the families and styles in a name table. Their language is "en", "" if unknown, or "x" for any other.
-function M.parse_name_table(bytes)
+local function parse_name_table(bytes)
 	--: is(bytes, String)
 	--: returns(List(font_names.NameRecord))
 	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.NameRecord))
@@ -155,7 +155,7 @@ function M.create_property_reader(options, others)
 			read_part(table_position.at, table_position.packed or table_position.size, function(bytes)
 				local name_table = table_position.packed and inflater.decompress(bytes, table_position.size) or bytes
 				if not name_table or #name_table ~= table_position.size then return callback(nothing) end
-				local name_records = M.parse_name_table(name_table)
+				local name_records = parse_name_table(name_table)
 				local families, style = font_names.read_names(setmetatable({ all = name_records }, Named), nil)
 				local found_properties, family = {}, families[1] --: is(found_properties, List(property.Property))
 				if family then found_properties[#found_properties + 1] = { discriminator = "text", name = "font_family", text = family } end

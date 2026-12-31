@@ -543,7 +543,7 @@ function M.get_first_matching_piece(all, measure, is_past)
 end
 
 -- Has the number of code points.
-M.code_point_measure = M.create_measure(function(text, from, to)
+local code_point_measure = M.create_measure(function(text, from, to)
 	local count = 0
 	for i = from + 1, to do
 		local b = byte(text, i) or 0
@@ -557,7 +557,7 @@ function M.count_code_points_before(all, at)
 	--: is(all, PieceTree); is(at, Number)
 	--: returns(Number)
 	at = max(0, min(at, all.byte_count))
-	return (M.get_measured_values_before(all, at, M.code_point_measure)[1] or 0) - (is_middle(all, at) and 1 or 0)
+	return (M.get_measured_values_before(all, at, code_point_measure)[1] or 0) - (is_middle(all, at) and 1 or 0)
 end
 
 -- Returns the offset of the code point with this index, from 0, or the length of the text if there is none.
@@ -565,8 +565,8 @@ function M.get_code_point_start(all, index)
 	--: is(all, PieceTree); is(index, Number)
 	--: returns(Number)
 	if index <= 0 then return 0 end
-	if index >= (M.get_measured_values(all, M.code_point_measure)[1] or 0) then return all.byte_count end
-	local piece, start, before = M.get_first_matching_piece(all, M.code_point_measure, function(sums) return (sums[1] or 0) > index end)
+	if index >= (M.get_measured_values(all, code_point_measure)[1] or 0) then return all.byte_count end
+	local piece, start, before = M.get_first_matching_piece(all, code_point_measure, function(sums) return (sums[1] or 0) > index end)
 	local left = index - (before[1] or 0)
 	for i = 1, #piece do
 		local b = byte(piece, i) or 0

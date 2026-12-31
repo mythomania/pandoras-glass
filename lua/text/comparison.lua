@@ -25,14 +25,6 @@ local MAX_COMPARED_BYTES_PER_EDIT = 65536
 local Comparison = {}
 Comparison.__index = Comparison
 
-function M.new(edited_text, base, options, on_display_changed)
-	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {}))
-	--: returns(Comparison)
-	local search = difference.new(base, edited_text.content, options)
-	while not search:run_next_step(1e9) do end
-	return M.create_from_regions(edited_text, base, options, on_display_changed, edited_text.content, search.regions)
-end
-
 -- compared_content: The text that the regions are for.
 --
 -- Can be set on the result:
@@ -40,7 +32,7 @@ end
 --   on_closed(): Is called by close().
 --   swap_texts(): Continues with the base as the edited text. nil if that isn't possible. ui.compared sets it.
 -- revision changes with every change of the comparison.
-function M.create_from_regions(edited_text, base, options, on_display_changed, compared_content, regions)
+local function create_from_regions(edited_text, base, options, on_display_changed, compared_content, regions)
 	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {})); is(compared_content, pieces.PieceTree); is(regions, List(difference.Region))
 	--: returns(Comparison)
 	local coloring, max_compared_bytes = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(max_compared_bytes, Optional(Number))
@@ -51,6 +43,14 @@ function M.create_from_regions(edited_text, base, options, on_display_changed, c
 	local self = setmetatable({ on_closed = on_closed, max_compared_bytes = max_compared_bytes, is_rough = false, edited_text = edited_text, coloring = coloring, swap_texts = swap, base = base, compared_content = compared_content, difference_options = options, on_display_changed = on_display_changed, regions = regions, words_by_region = words_by_region, shown_run_starts = shown_run_starts, revision = 0, unsubscribe = unsubscribe }, Comparison)
 	self.unsubscribe = edited_text:subscribe_to_changes(function(from, to, text) self:update_after_edit(from, to, text) end)
 	return self
+end
+
+function M.new(edited_text, base, options, on_display_changed)
+	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {}))
+	--: returns(Comparison)
+	local search = difference.new(base, edited_text.content, options)
+	while not search:run_next_step(1e9) do end
+	return create_from_regions(edited_text, base, options, on_display_changed, edited_text.content, search.regions)
 end
 
 --: MissedChange = { start_byte = Number, end_byte = Number, inserted_text = String }
@@ -70,7 +70,7 @@ function M.compare_in_steps(edited_text, base, options, on_display_changed, run_
 		if not search:run_next_step(LINES_PER_STEP) then return run_later(run_step) end
 		is_over = true
 		unsubscribe()
-		local comparison = M.create_from_regions(edited_text, base, options, on_display_changed, compared_content, search.regions)
+		local comparison = create_from_regions(edited_text, base, options, on_display_changed, compared_content, search.regions)
 		comparison.max_compared_bytes = MAX_COMPARED_BYTES_PER_EDIT
 		for _, one in ipairs(missed_changes) do comparison:update_after_edit(one.start_byte, one.end_byte, one.inserted_text) end
 		on_ready(comparison)
