@@ -1,835 +1,835 @@
--- What an SVG file shows, with all references followed: groups, shapes, pictures. svg.scene_painter draws it, at any size.
---
---   scene.read(root, shaped, images) -> a Scene. root: of svg.markup
---     shaped: texts as outlines, by their key (scene.key), and images: how large the pictures in it are, by their address. What it needs and doesn't have yet is in `texts` and `pictures` of the Scene, and isn't shown
---   scene.key(families, weight, is_italic, language, text): scene.unkey(key) -> the same five
---
--- Not in it: animations, scripts, fonts in SVG, and everything outside of the file. `lacks` says which of that the file has.
+-- Converts an SVG document to a scene: groups, shapes and images with computed styles, in which all references are resolved.
+-- Animations, scripts, SVG fonts and external resources aren't supported.
 local affine = require("draw.affine")
+local bounding_box_indexes = require("draw.bounding_box_index")
 local harfbuzz = require("text.harfbuzz")
 local paths = require("svg.paths")
-local style = require("svg.css_cascade")
-local texts = require("svg.text_layout")
+local css_cascade = require("svg.css_cascade")
+local text_layout = require("svg.text_layout")
 local tree = require("pages.dom_tree")
 
 local M = {}
 
 --: local Affine = harfbuzz.Affine
 --: local Element = tree.Element
---: local Path = paths.Path
---: local Style = style.Style
---: local Box = texts.Box
---: Stop = { at = Number, r = Number, g = Number, b = Number, a = Number }
--- is_box: its numbers are parts of the box of what is painted. Linear: from x1, y1 to x2, y2. Radial: around x2, y2 with radius r, from fx, fy with radius fr
---: Gradient = { is_radial = Boolean, is_box = Boolean, transform = Affine, spread = String, stops = List(Stop), x1 = Number, y1 = Number, x2 = Number, y2 = Number, r = Number, fx = Number, fy = Number, fr = Number }
--- view: the viewBox and preserveAspectRatio. is_content_box: also what is in it is in parts of the box
---: Pattern = { is_box = Boolean, is_content_box = Boolean, transform = Affine, x = Number, y = Number, w = Number, h = Number, view = Optional(View), nodes = List(Node), is_clipped = Boolean }
---: View = { x = Number, y = Number, w = Number, h = Number, keep = String }
---: Paint = { r = Number, g = Number, b = Number, a = Number, gradient = Optional(Gradient), pattern = Optional(Pattern) }
--- is_fixed: as wide on the screen whatever the transforms are
---: Stroke = { paint = Paint, width = Number, cap = String, join = String, limit = Number, dashes = List(Number), offset = Number, is_fixed = Boolean }
--- box: of what `objectBoundingBox` means, which is the whole text for a part of one
---: Shape = { discriminator = "shape", path = Path, box = Box, ink = Box, fill = Optional(Paint), is_even_odd = Boolean, stroke = Optional(Stroke), is_stroke_first = Boolean }
---: Image = { discriminator = "image", address = String, x = Number, y = Number, w = Number, h = Number, box = Box, ink = Box, is_sharp = Boolean }
---: Clip = { is_box = Boolean, transform = Affine, nodes = List(Node), clip = Optional(Clip) }
---: Mask = { is_box = Boolean, is_content_box = Boolean, is_alpha = Boolean, x = Number, y = Number, w = Number, h = Number, nodes = List(Node), clip = Optional(Clip), mask = Optional(Mask) }
--- One step of a filter: its name, its attributes, what says the color, and the elements in it
---: Primitive = { name = String, attributes = Map(String, String), style = Style, parts = List({ name = String, attributes = Map(String, String) }) }
---: Filter = { is_box = Boolean, is_content_box = Boolean, x = Number, y = Number, w = Number, h = Number, steps = List(Primitive) }
--- box, ink: in its own units, before `transform`. frame: what is outside of it isn't shown
---: Group = { discriminator = "group", transform = Affine, nodes = List(Node), opacity = Number, blend = String, is_isolated = Boolean, clip = Optional(Clip), mask = Optional(Mask), filters = List(Filter), frame = Optional(Box), box = Optional(Box), ink = Optional(Box) }
---: Node = OneOf(Group, Shape, Image)
--- view: takes its units to pixels
---: Scene = { width = Number, height = Number, group = Group, texts = List(String), pictures = List(String), lacks = List(String) }
---: local Size = texts.Size
+--: local Path = paths.SvgPath
+--: local Style = css_cascade.SvgStyle
+--: local BoundingBox = bounding_box_indexes.BoundingBox
+--: GradientStop = { stop_offset = Number, red = Number, green = Number, blue = Number, alpha = Number }
+-- uses_bounding_box_units, here and below: Coordinates are fractions of the bounding box (objectBoundingBox) instead of user units.
+-- A radial gradient has the end circle gradient_end_x, gradient_end_y, end_radius and the focal circle focal_x, focal_y, start_radius.
+--: SvgGradient = { is_radial = Boolean, uses_bounding_box_units = Boolean, transform = Affine, spread_method = String, stops = List(GradientStop), gradient_start_x = Number, gradient_start_y = Number, gradient_end_x = Number, gradient_end_y = Number, end_radius = Number, focal_x = Number, focal_y = Number, start_radius = Number }
+--: SvgPattern = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, transform = Affine, x = Number, y = Number, width = Number, height = Number, view_box = Optional(ViewBox), content_nodes = List(SceneNode), clips_overflow = Boolean }
+--: ViewBox = { x = Number, y = Number, width = Number, height = Number, preserve_aspect_ratio = String }
+--: SvgPaint = { red = Number, green = Number, blue = Number, alpha = Number, gradient = Optional(SvgGradient), pattern = Optional(SvgPattern) }
+-- is_non_scaling: Transforms don't change the width (vector-effect: non-scaling-stroke).
+--: ShapeStroke = { paint = SvgPaint, stroke_width = Number, line_cap = String, line_join = String, miter_limit = Number, dash_lengths = List(Number), dash_offset = Number, is_non_scaling = Boolean }
+-- bounding_box: What objectBoundingBox refers to. For a part of a text, it is that of the whole text. ink_box: What can be painted, with
+-- the stroke.
+--: SceneShape = { discriminator = "shape", path = Path, bounding_box = BoundingBox, ink_box = BoundingBox, fill = Optional(SvgPaint), is_even_odd = Boolean, stroke = Optional(ShapeStroke), paints_stroke_first = Boolean }
+--: SceneImage = { discriminator = "image", data_url = String, x = Number, y = Number, width = Number, height = Number, bounding_box = BoundingBox, ink_box = BoundingBox, is_pixelated = Boolean }
+--: ClipPath = { uses_bounding_box_units = Boolean, transform = Affine, content_nodes = List(SceneNode), clip_path = Optional(ClipPath) }
+--: SceneMask = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, is_alpha_mask = Boolean, x = Number, y = Number, width = Number, height = Number, content_nodes = List(SceneNode), clip_path = Optional(ClipPath), mask = Optional(SceneMask) }
+--: FilterPrimitive = { element_name = String, attributes = Map(String, String), primitive_style = Style, child_elements = List({ child_element_name = String, attributes = Map(String, String) }) }
+-- x, y, width, height: The filter region. ink_outset: Set if the output isn't cut off at a region, as for CSS filter functions: how far the
+-- filter extends the ink in every direction.
+--: SvgFilter = { uses_bounding_box_units = Boolean, content_uses_bounding_box_units = Boolean, x = Number, y = Number, width = Number, height = Number, ink_outset = Optional(Number), filter_primitives = List(FilterPrimitive) }
+-- bounding_box, ink_box, overflow_clip_box: In the coordinates of the contents, without `transform`. overflow_clip_box: The viewport at
+-- which the contents are cut off.
+--: SceneGroup = { discriminator = "group", transform = Affine, content_nodes = List(SceneNode), opacity = Number, blend_mode = String, is_isolated = Boolean, clip_path = Optional(ClipPath), mask = Optional(SceneMask), filters = List(SvgFilter), overflow_clip_box = Optional(BoundingBox), bounding_box = Optional(BoundingBox), ink_box = Optional(BoundingBox) }
+--: SceneNode = OneOf(SceneGroup, SceneShape, SceneImage)
+-- width, height: The size in pixels that the file states. missing_shaping_requests, missing_image_urls: What create_scene needs and didn't
+-- get. It isn't in the scene. unsupported_features: Texts for the user.
+--: SvgScene = { width = Number, height = Number, group = SceneGroup, missing_shaping_requests = List(String), missing_image_urls = List(String), unsupported_features = List(String) }
+--: local Size = text_layout.UserSpaceSize
 
--- With what <use> repeats, as a few of them can stand for billions.
-local MOST_NODES, DEEPEST = 200000, 60
--- The longest side of a picture (pixels): what is larger is shown smaller.
-local LONGEST = 2 ^ 15
+-- MAX_NODES: Includes the elements that <use> repeats, because a few of them can create billions.
+local MAX_NODES, MAX_REFERENCE_DEPTH = 200000, 60
+-- Larger images are reduced to this size.
+local MAX_SIDE_PIXELS = 2 ^ 15
 
 local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, math.sqrt
-local SAME = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } --: is(SAME, Affine)
-local EVERYWHERE = 1e15
--- The steps of filters that svg.filters does.
-M.FILTERS = { feGaussianBlur = true, feOffset = true, feFlood = true, feColorMatrix = true, feMerge = true, feComposite = true, feBlend = true, feDropShadow = true, feComponentTransfer = true, feMorphology = true, feTile = true } --: is(M.FILTERS, Set(String))
+local IDENTITY = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } --: is(IDENTITY, Affine)
+local UNBOUNDED_DISTANCE = 1e15
+-- Those that svg.filters implements.
+local SUPPORTED_FILTER_PRIMITIVES = { feGaussianBlur = true, feOffset = true, feFlood = true, feColorMatrix = true, feMerge = true, feComposite = true, feBlend = true, feDropShadow = true, feComponentTransfer = true, feMorphology = true, feTile = true } --: is(SUPPORTED_FILTER_PRIMITIVES, Set(String))
 
-M.key, M.unkey = texts.key, texts.unkey
 
-local function joined(a, b)
-	--: is(a, Optional(Box)); is(b, Optional(Box))
-	--: returns(Optional(Box))
-	if not a or not b then return a or b end
-	return { x0 = min(a.x0, b.x0), y0 = min(a.y0, b.y0), x1 = max(a.x1, b.x1), y1 = max(a.y1, b.y1) }
+local function unite_boxes(box, other_box)
+	--: is(box, Optional(BoundingBox)); is(other_box, Optional(BoundingBox))
+	--: returns(Optional(BoundingBox))
+	if not box or not other_box then return box or other_box end
+	return { x0 = min(box.x0, other_box.x0), y0 = min(box.y0, other_box.y0), x1 = max(box.x1, other_box.x1), y1 = max(box.y1, other_box.y1) }
 end
 
-local function mapped(by, box)
-	--: is(by, Affine); is(box, Optional(Box))
-	--: returns(Optional(Box))
+local function transform_box(transform, box)
+	--: is(transform, Affine); is(box, Optional(BoundingBox))
+	--: returns(Optional(BoundingBox))
 	if not box then return nil end
-	local x0, y0, x1, y1 = affine.transform_bounds(by, box.x0, box.y0, box.x1, box.y1)
+	local x0, y0, x1, y1 = affine.transform_bounds(transform, box.x0, box.y0, box.x1, box.y1)
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 end
-M.mapped = mapped
+M.transform_box = transform_box
 
-local function elements_of(element)
+local function list_child_elements(element)
 	--: is(element, Element)
 	--: returns(List(Element))
-	local out = {} --: is(out, List(Element))
+	local child_elements = {} --: is(child_elements, List(Element))
 	for _, node in ipairs(element.nodes) do
-		if node.discriminator == "element" then out[#out + 1] = node else end
+		if node.discriminator == "element" then child_elements[#child_elements + 1] = node else end
 	end
-	return out
+	return child_elements
 end
 
-local function view_of(element)
+local function parse_view_box(element)
 	--: is(element, Element)
-	--: returns(Optional(View))
-	local n = paths.numbers(element.attributes.viewBox or "")
-	local x, y, w, h = n[1], n[2], n[3], n[4]
-	if not x or not y or not w or not h or not (w > 0 and h > 0) then return nil end
-	return { x = x, y = y, w = w, h = h, keep = element.attributes.preserveAspectRatio or "" }
+	--: returns(Optional(ViewBox))
+	local numbers = paths.parse_numbers(element.attributes.viewBox or "")
+	local x, y, width, height = numbers[1], numbers[2], numbers[3], numbers[4]
+	if not x or not y or not width or not height or not (width > 0 and height > 0) then return nil end
+	return { x = x, y = y, width = width, height = height, preserve_aspect_ratio = element.attributes.preserveAspectRatio or "" }
 end
 
--- What takes a viewBox into w by h. The second: whether something of it can be outside.
-local function fitted(view, w, h)
-	--: is(view, View); is(w, Number); is(h, Number)
+-- Returns the transform from a viewBox to a viewport of this size, and whether the viewBox can extend beyond the viewport.
+local function create_view_box_transform(view_box, width, height)
+	--: is(view_box, ViewBox); is(width, Number); is(height, Number)
 	--: returns(Affine, Boolean)
-	local sx, sy, keep = w / view.w, h / view.h, view.keep:gsub("^%s*defer%s+", "")
-	if keep:find("^%s*none") then return { a = sx, b = 0, c = 0, d = sy, e = -view.x * sx, f = -view.y * sy }, false end
-	local is_slice = keep:find("slice", 1, true) ~= nil
-	local by = is_slice and max(sx, sy) or min(sx, sy)
-	local x = keep:find("xMin", 1, true) and 0 or keep:find("xMax", 1, true) and 1 or 0.5
-	local y = keep:find("YMin", 1, true) and 0 or keep:find("YMax", 1, true) and 1 or 0.5
-	return { a = by, b = 0, c = 0, d = by, e = (w - view.w * by) * x - view.x * by, f = (h - view.h * by) * y - view.y * by }, true
+	local scale_x, scale_y, preserve_aspect_ratio = width / view_box.width, height / view_box.height, view_box.preserve_aspect_ratio:gsub("^%s*defer%s+", "")
+	if preserve_aspect_ratio:find("^%s*none") then return { a = scale_x, b = 0, c = 0, d = scale_y, e = -view_box.x * scale_x, f = -view_box.y * scale_y }, false end
+	local is_slice = preserve_aspect_ratio:find("slice", 1, true) ~= nil
+	local scale = is_slice and max(scale_x, scale_y) or min(scale_x, scale_y)
+	local align_x = preserve_aspect_ratio:find("xMin", 1, true) and 0 or preserve_aspect_ratio:find("xMax", 1, true) and 1 or 0.5
+	local align_y = preserve_aspect_ratio:find("YMin", 1, true) and 0 or preserve_aspect_ratio:find("YMax", 1, true) and 1 or 0.5
+	return { a = scale, b = 0, c = 0, d = scale, e = (width - view_box.width * scale) * align_x - view_box.x * scale, f = (height - view_box.height * scale) * align_y - view_box.y * scale }, true
 end
-M.fitted = fitted
+M.create_view_box_transform = create_view_box_transform
 
-local SHAPES = { path = true, rect = true, circle = true, ellipse = true, line = true, polyline = true, polygon = true } --: is(SHAPES, Set(String))
-local MOVES = { animate = true, animateTransform = true, animateMotion = true, set = true, animateColor = true } --: is(MOVES, Set(String))
+local SHAPE_ELEMENTS = { path = true, rect = true, circle = true, ellipse = true, line = true, polyline = true, polygon = true } --: is(SHAPE_ELEMENTS, Set(String))
+local ANIMATION_ELEMENTS = { animate = true, animateTransform = true, animateMotion = true, set = true, animateColor = true } --: is(ANIMATION_ELEMENTS, Set(String))
 
--- Where markers are: each point of the path, and the directions from which it comes and to which it goes.
---: Corner = { x = Number, y = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number }
-local function corners_of(path)
+-- A point at which a marker can be, with the directions of the path before and after it. They aren't normalized, and 0, 0 if there is none.
+--: MarkerVertex = { x = Number, y = Number, incoming_x = Number, incoming_y = Number, outgoing_x = Number, outgoing_y = Number }
+local function list_marker_vertices(path)
 	--: is(path, Path)
-	--: returns(List(Corner))
-	local all, at, x, y, start = {}, 1, 0, 0, 1 --: is(all, List(Corner))
-	local function add(px, py, dx, dy, ex, ey)
-		--: is(px, Number); is(py, Number); is(dx, Number); is(dy, Number); is(ex, Number); is(ey, Number)
+	--: returns(List(MarkerVertex))
+	local vertices, index, x, y, subpath_start = {}, 1, 0, 0, 1 --: is(vertices, List(MarkerVertex))
+	local function add_vertex(vertex_x, vertex_y, start_dx, start_dy, end_dx, end_dy)
+		--: is(vertex_x, Number); is(vertex_y, Number); is(start_dx, Number); is(start_dy, Number); is(end_dx, Number); is(end_dy, Number)
 		--: returns()
-		local last = all[#all]
-		if last and last.to_x == 0 and last.to_y == 0 then last.to_x, last.to_y = dx, dy end
-		all[#all + 1] = { x = px, y = py, from_x = ex, from_y = ey, to_x = 0, to_y = 0 }
+		local previous_vertex = vertices[#vertices]
+		if previous_vertex and previous_vertex.outgoing_x == 0 and previous_vertex.outgoing_y == 0 then previous_vertex.outgoing_x, previous_vertex.outgoing_y = start_dx, start_dy end
+		vertices[#vertices + 1] = { x = vertex_x, y = vertex_y, incoming_x = end_dx, incoming_y = end_dy, outgoing_x = 0, outgoing_y = 0 }
 	end
-	while at <= #path do
-		local kind = path[at] or paths.CLOSE
-		local count = paths.COUNTS[kind] or 0
-		if kind == paths.CLOSE then
-			local first = all[start]
-			if first then
-				local dx, dy = first.x - x, first.y - y
-				add(first.x, first.y, dx, dy, dx, dy)
-				local last = all[#all]
-				if last then last.to_x, last.to_y = first.to_x, first.to_y end
-				first.from_x, first.from_y = dx, dy
-				x, y = first.x, first.y
+	while index <= #path do
+		local command = path[index] or paths.CLOSE_PATH
+		local coordinate_count = paths.COORDINATE_COUNTS[command] or 0
+		if command == paths.CLOSE_PATH then
+			local first_vertex = vertices[subpath_start]
+			if first_vertex then
+				local dx, dy = first_vertex.x - x, first_vertex.y - y
+				add_vertex(first_vertex.x, first_vertex.y, dx, dy, dx, dy)
+				local last_vertex = vertices[#vertices]
+				if last_vertex then last_vertex.outgoing_x, last_vertex.outgoing_y = first_vertex.outgoing_x, first_vertex.outgoing_y end
+				first_vertex.incoming_x, first_vertex.incoming_y = dx, dy
+				x, y = first_vertex.x, first_vertex.y
 			end
 		else
-			local to_x, to_y = path[at + count - 1] or 0, path[at + count] or 0
-			if kind == paths.MOVE then
-				all[#all + 1] = { x = to_x, y = to_y, from_x = 0, from_y = 0, to_x = 0, to_y = 0 }
-				start = #all
-			elseif kind == paths.CURVE then
-				local ax, ay, bx, by = path[at + 1] or 0, path[at + 2] or 0, path[at + 3] or 0, path[at + 4] or 0
-				local dx, dy, ex, ey = ax - x, ay - y, to_x - bx, to_y - by
-				if dx == 0 and dy == 0 then dx, dy = bx - x, by - y end
-				if ex == 0 and ey == 0 then ex, ey = to_x - ax, to_y - ay end
-				add(to_x, to_y, dx, dy, ex, ey)
-			else add(to_x, to_y, to_x - x, to_y - y, to_x - x, to_y - y) end
-			x, y = to_x, to_y
+			local end_x, end_y = path[index + coordinate_count - 1] or 0, path[index + coordinate_count] or 0
+			if command == paths.MOVE_TO then
+				vertices[#vertices + 1] = { x = end_x, y = end_y, incoming_x = 0, incoming_y = 0, outgoing_x = 0, outgoing_y = 0 }
+				subpath_start = #vertices
+			elseif command == paths.CURVE_TO then
+				local control_x1, control_y1, control_x2, control_y2 = path[index + 1] or 0, path[index + 2] or 0, path[index + 3] or 0, path[index + 4] or 0
+				local start_dx, start_dy, end_dx, end_dy = control_x1 - x, control_y1 - y, end_x - control_x2, end_y - control_y2
+				if start_dx == 0 and start_dy == 0 then start_dx, start_dy = control_x2 - x, control_y2 - y end
+				if end_dx == 0 and end_dy == 0 then end_dx, end_dy = end_x - control_x1, end_y - control_y1 end
+				add_vertex(end_x, end_y, start_dx, start_dy, end_dx, end_dy)
+			else add_vertex(end_x, end_y, end_x - x, end_y - y, end_x - x, end_y - y) end
+			x, y = end_x, end_y
 		end
-		at = at + 1 + count
+		index = index + 1 + coordinate_count
 	end
-	return all
+	return vertices
 end
 
-function M.read(root, shaped, images)
-	--: is(root, Element); is(shaped, Map(String, texts.Shaped)); is(images, Map(String, Size))
-	--: returns(Scene)
-	local sheets, by_id, lacking, lacks = style.sheets(root), {}, {}, {} --: is(by_id, Map(String, Element)); is(lacking, Set(String)); is(lacks, List(String))
-	local wanted_texts, wanted_pictures, has_asked, count = {}, {}, {}, 0 --: is(wanted_texts, List(String)); is(wanted_pictures, List(String)); is(has_asked, Set(String))
-	local styles = {} --: is(styles, Map(Element, Style))
-	-- What is being read, so that nothing is in itself.
-	local reading, depth = {}, 0 --: is(reading, Set(Element))
+function M.create_scene(svg_element, shaped_texts, image_sizes)
+	--: is(svg_element, Element); is(shaped_texts, Map(String, text_layout.ShapedSvgText)); is(image_sizes, Map(String, Size))
+	--: returns(SvgScene)
+	local style_rules, elements_by_id, reported_features, unsupported_features = css_cascade.collect_style_rules(svg_element), {}, {}, {} --: is(elements_by_id, Map(String, Element)); is(reported_features, Set(String)); is(unsupported_features, List(String))
+	local missing_shaping_requests, missing_image_urls, reported_resources, node_count = {}, {}, {}, 0 --: is(missing_shaping_requests, List(String)); is(missing_image_urls, List(String)); is(reported_resources, Set(String))
+	local styles_by_element = {} --: is(styles_by_element, Map(Element, Style))
+	-- Detects circular references.
+	local elements_in_progress, reference_depth = {}, 0 --: is(elements_in_progress, Set(Element))
 
-	local function lack(what)
-		--: is(what, String)
+	local function add_unsupported_feature(feature)
+		--: is(feature, String)
 		--: returns()
-		if not lacking[what] then lacking[what], lacks[#lacks + 1] = true, what end
+		if not reported_features[feature] then reported_features[feature], unsupported_features[#unsupported_features + 1] = true, feature end
 	end
-	for _, one in ipairs(tree.list_elements_by_name(root)) do
-		local id = one.attributes.id
-		if id and not by_id[id] then by_id[id] = one end
-		if MOVES[one.name] then lack("animations") elseif one.name == "script" then lack("scripts") end
+	for _, element in ipairs(tree.list_elements_by_name(svg_element)) do
+		local id = element.attributes.id
+		if id and not elements_by_id[id] then elements_by_id[id] = element end
+		if ANIMATION_ELEMENTS[element.name] then add_unsupported_feature("animations") elseif element.name == "script" then add_unsupported_feature("scripts") end
 	end
-	if root.attributes.id then by_id[root.attributes.id] = by_id[root.attributes.id] or root end
+	if svg_element.attributes.id then elements_by_id[svg_element.attributes.id] = elements_by_id[svg_element.attributes.id] or svg_element end
 
-	local function new_node()
-		count = count + 1
-		if count > MOST_NODES then error("it has more than " .. MOST_NODES .. " elements, including those that <use> repeats", 0) end
+	local function count_node()
+		node_count = node_count + 1
+		if node_count > MAX_NODES then error("it has more than " .. MAX_NODES .. " elements, including those that <use> repeats", 0) end
 	end
-	-- As it's in the file, for what is only referred to.
-	local function style_of(element)
+	-- Returns the style by the position in the document, which applies to referenced elements such as gradients.
+	local function get_document_style(element)
 		--: is(element, Element)
 		--: returns(Style)
-		local own = styles[element]
-		if own then return own end
+		local element_style = styles_by_element[element]
+		if element_style then return element_style end
 		local parent = element.parent
-		own = style.compute_style(sheets, element, parent and parent.name ~= "" and style_of(parent) or nil)
-		styles[element] = own
-		return own
+		element_style = css_cascade.compute_style(style_rules, element, parent and parent.name ~= "" and get_document_style(parent) or nil)
+		styles_by_element[element] = element_style
+		return element_style
 	end
-	local function referred(text)
+	local function find_referenced_element(text)
 		--: is(text, Optional(String))
 		--: returns(Optional(Element))
 		local id = (text or ""):match("^%s*url%(%s*[\"']?#([^\"')]+)[\"']?%s*%)") or (text or ""):match("^%s*#(.+)$")
-		return id and by_id[id] or nil
+		return id and elements_by_id[id] or nil
 	end
-	local function font_px(own)
-		--: is(own, Style)
+	local function get_font_size_px(style)
+		--: is(style, Style)
 		--: returns(Number)
-		return tonumber(own["font-size"]) or 16
+		return tonumber(style["font-size"]) or 16
 	end
 
-	-- view: how large 100 % is.
-	--: Around = { view = Size, fill = Optional(Paint), stroke = Optional(Paint), is_clip = Boolean }
-	local nodes_of
-	local add_node
-	local paint_of
-	local clip_of
-	local mask_of
+	-- viewport_size: What percentages refer to. context_fill, context_stroke: Those of the element that a marker belongs to.
+	--: ContentContext = { viewport_size = Size, context_fill = Optional(SvgPaint), context_stroke = Optional(SvgPaint), is_clip_path = Boolean }
+	local create_child_nodes
+	local add_element
+	local create_paint
+	local create_clip_path
+	local create_mask
 
-	local function around_of(view, fill, stroke, is_clip)
-		--: is(view, Size); is(fill, Optional(Paint)); is(stroke, Optional(Paint)); is(is_clip, Boolean)
-		--: returns(Around)
-		return { view = view, fill = fill, stroke = stroke, is_clip = is_clip }
+	local function create_context(viewport_size, context_fill, context_stroke, is_clip_path)
+		--: is(viewport_size, Size); is(context_fill, Optional(SvgPaint)); is(context_stroke, Optional(SvgPaint)); is(is_clip_path, Boolean)
+		--: returns(ContentContext)
+		return { viewport_size = viewport_size, context_fill = context_fill, context_stroke = context_stroke, is_clip_path = is_clip_path }
 	end
-	local function painted(r, g, b, a, gradient, pattern)
-		--: is(r, Number); is(g, Number); is(b, Number); is(a, Number); is(gradient, Optional(Gradient)); is(pattern, Optional(Pattern))
-		--: returns(Paint)
-		return { r = r, g = g, b = b, a = a, gradient = gradient, pattern = pattern }
+	local function create_svg_paint(red, green, blue, alpha, gradient, pattern)
+		--: is(red, Number); is(green, Number); is(blue, Number); is(alpha, Number); is(gradient, Optional(SvgGradient)); is(pattern, Optional(SvgPattern))
+		--: returns(SvgPaint)
+		return { red = red, green = green, blue = blue, alpha = alpha, gradient = gradient, pattern = pattern }
 	end
 
-	local function inside(element, read)
-		--: is(element, Element); is(read, Function({}, {}))
+	local function visit_reference(element, visit)
+		--: is(element, Element); is(visit, Function({}, {}))
 		--: returns()
-		if reading[element] or depth >= DEEPEST then return end
-		reading[element], depth = true, depth + 1
-		read()
-		reading[element], depth = nil, depth - 1
+		if elements_in_progress[element] or reference_depth >= MAX_REFERENCE_DEPTH then return end
+		elements_in_progress[element], reference_depth = true, reference_depth + 1
+		visit()
+		elements_in_progress[element], reference_depth = nil, reference_depth - 1
 	end
 
-	-- Gradients and patterns take what they don't say from the one that they refer to.
-	local function chain(element)
+	-- Returns the gradient or pattern and those from which it inherits missing attributes through href.
+	local function list_template_chain(element)
 		--: is(element, Element)
 		--: returns(List(Element))
-		local all, one = {}, element --: is(all, List(Element)); is(one, Optional(Element))
-		while one and #all < 16 do
-			all[#all + 1] = one
-			one = referred(one.attributes.href)
+		local chain, current_element = {}, element --: is(chain, List(Element)); is(current_element, Optional(Element))
+		while current_element and #chain < 16 do
+			chain[#chain + 1] = current_element
+			current_element = find_referenced_element(current_element.attributes.href)
 		end
-		return all
+		return chain
 	end
-	local function said(all, name)
-		--: is(all, List(Element)); is(name, String)
+	local function find_inherited_attribute(chain, name)
+		--: is(chain, List(Element)); is(name, String)
 		--: returns(Optional(String))
-		for _, one in ipairs(all) do if one.attributes[name] then return one.attributes[name] end end
+		for _, element in ipairs(chain) do if element.attributes[name] then return element.attributes[name] end end
 		return nil
 	end
 
-	local gradients = {} --: is(gradients, Map(Element, Gradient))
-	local function gradient_of(element, around)
-		--: is(element, Element); is(around, Around)
-		--: returns(Gradient)
-		local all, stops = chain(element), {} --: is(stops, List(Stop))
-		local known = gradients[element]
-		if known then return known end
-		for _, one in ipairs(all) do
+	local cached_gradients = {} --: is(cached_gradients, Map(Element, SvgGradient))
+	local function create_gradient(element, context)
+		--: is(element, Element); is(context, ContentContext)
+		--: returns(SvgGradient)
+		local chain, stops = list_template_chain(element), {} --: is(stops, List(GradientStop))
+		local cached_gradient = cached_gradients[element]
+		if cached_gradient then return cached_gradient end
+		for _, template in ipairs(chain) do
 			if #stops == 0 then
-				local last = 0
-				for _, node in ipairs(elements_of(one)) do
+				local previous_offset = 0
+				for _, node in ipairs(list_child_elements(template)) do
 					if node.name == "stop" then
-						local own = style_of(node)
-						local r, g, b, a = style.color(own["stop-color"] or "black", own)
-						last = max(last, min(1, max(0, style.number(node.attributes.offset, 0))))
-						stops[#stops + 1] = { at = last, r = r or 0, g = g or 0, b = b or 0, a = (a or 1) * max(0, min(1, style.number(own["stop-opacity"], 1))) }
+						local stop_style = get_document_style(node)
+						local red, green, blue, alpha = css_cascade.parse_color(stop_style["stop-color"] or "black", stop_style)
+						previous_offset = max(previous_offset, min(1, max(0, css_cascade.parse_number_or_percentage(node.attributes.offset, 0))))
+						stops[#stops + 1] = { stop_offset = previous_offset, red = red or 0, green = green or 0, blue = blue or 0, alpha = (alpha or 1) * max(0, min(1, css_cascade.parse_number_or_percentage(stop_style["stop-opacity"], 1))) }
 					end
 				end
 			end
 		end
-		local is_box, is_radial = said(all, "gradientUnits") ~= "userSpaceOnUse", element.name == "radialGradient"
-		local w, h = is_box and 1 or around.view.w, is_box and 1 or around.view.h
-		local px = font_px(style_of(element))
-		local function length(name, usual, base)
-			--: is(name, String); is(usual, String); is(base, Number)
+		local uses_bounding_box_units, is_radial = find_inherited_attribute(chain, "gradientUnits") ~= "userSpaceOnUse", element.name == "radialGradient"
+		local reference_width, reference_height = uses_bounding_box_units and 1 or context.viewport_size.width, uses_bounding_box_units and 1 or context.viewport_size.height
+		local font_size_px = get_font_size_px(get_document_style(element))
+		local function parse_gradient_length(name, default_text, percentage_base)
+			--: is(name, String); is(default_text, String); is(percentage_base, Number)
 			--: returns(Number)
-			return style.length(said(all, name) or usual, base, px) or 0
+			return css_cascade.parse_length(find_inherited_attribute(chain, name) or default_text, percentage_base, font_size_px) or 0
 		end
-		local out = { is_radial = is_radial, is_box = is_box, transform = style.transform(said(all, "gradientTransform") or style_of(element).transform), spread = said(all, "spreadMethod") or "pad", stops = stops, x1 = 0, y1 = 0, x2 = 0, y2 = 0, r = 0, fx = 0, fy = 0, fr = 0 } --: is(out, Gradient)
+		local gradient = { is_radial = is_radial, uses_bounding_box_units = uses_bounding_box_units, transform = css_cascade.parse_transform(find_inherited_attribute(chain, "gradientTransform") or get_document_style(element).transform), spread_method = find_inherited_attribute(chain, "spreadMethod") or "pad", stops = stops, gradient_start_x = 0, gradient_start_y = 0, gradient_end_x = 0, gradient_end_y = 0, end_radius = 0, focal_x = 0, focal_y = 0, start_radius = 0 } --: is(gradient, SvgGradient)
 		if is_radial then
-			out.x2, out.y2, out.r = length("cx", "50%", w), length("cy", "50%", h), length("r", "50%", sqrt((w * w + h * h) / 2))
-			out.fx, out.fy, out.fr = length("fx", said(all, "cx") or "50%", w), length("fy", said(all, "cy") or "50%", h), length("fr", "0", sqrt((w * w + h * h) / 2))
-		else out.x1, out.y1, out.x2, out.y2 = length("x1", "0", w), length("y1", "0", h), length("x2", "100%", w), length("y2", "0", h) end
-		if is_box or not (said(all, "x1") or said(all, "cx") or "0"):find("%%") then gradients[element] = out end
-		return out
+			gradient.gradient_end_x, gradient.gradient_end_y, gradient.end_radius = parse_gradient_length("cx", "50%", reference_width), parse_gradient_length("cy", "50%", reference_height), parse_gradient_length("r", "50%", sqrt((reference_width * reference_width + reference_height * reference_height) / 2))
+			gradient.focal_x, gradient.focal_y, gradient.start_radius = parse_gradient_length("fx", find_inherited_attribute(chain, "cx") or "50%", reference_width), parse_gradient_length("fy", find_inherited_attribute(chain, "cy") or "50%", reference_height), parse_gradient_length("fr", "0", sqrt((reference_width * reference_width + reference_height * reference_height) / 2))
+		else gradient.gradient_start_x, gradient.gradient_start_y, gradient.gradient_end_x, gradient.gradient_end_y = parse_gradient_length("x1", "0", reference_width), parse_gradient_length("y1", "0", reference_height), parse_gradient_length("x2", "100%", reference_width), parse_gradient_length("y2", "0", reference_height) end
+		if uses_bounding_box_units or not (find_inherited_attribute(chain, "x1") or find_inherited_attribute(chain, "cx") or "0"):find("%%") then cached_gradients[element] = gradient end
+		return gradient
 	end
 
-	local patterns = {} --: is(patterns, Map(Element, Pattern))
-	local function pattern_of(element, around)
-		--: is(element, Element); is(around, Around)
-		--: returns(Optional(Pattern))
-		local known = patterns[element]
-		if known then return known end
-		local all, with = chain(element), nil --: is(with, Optional(Element))
-		for _, one in ipairs(all) do
-			if not with and elements_of(one)[1] then with = one end
+	local cached_patterns = {} --: is(cached_patterns, Map(Element, SvgPattern))
+	local function create_pattern(element, context)
+		--: is(element, Element); is(context, ContentContext)
+		--: returns(Optional(SvgPattern))
+		local cached_pattern = cached_patterns[element]
+		if cached_pattern then return cached_pattern end
+		local chain, content_element = list_template_chain(element), nil --: is(content_element, Optional(Element))
+		for _, template in ipairs(chain) do
+			if not content_element and list_child_elements(template)[1] then content_element = template end
 		end
-		if not with then return nil end
-		local own, view = style_of(with), nil --: is(view, Optional(View))
-		for _, one in ipairs(all) do view = view or view_of(one) end
-		local is_box, px = said(all, "patternUnits") ~= "userSpaceOnUse", font_px(own)
-		local w, h = is_box and 1 or around.view.w, is_box and 1 or around.view.h
-		local out = { is_box = is_box, is_content_box = not view and said(all, "patternContentUnits") == "objectBoundingBox", transform = style.transform(said(all, "patternTransform") or style_of(element).transform),
-			x = style.length(said(all, "x"), w, px) or 0, y = style.length(said(all, "y"), h, px) or 0, w = style.length(said(all, "width"), w, px) or 0, h = style.length(said(all, "height"), h, px) or 0,
-			view = view, nodes = {}, is_clipped = own.overflow ~= "visible" } --: is(out, Pattern)
-		if not (out.w > 0 and out.h > 0) then return nil end
-		local source, is_read = with, false --: is(source, Element)
-		inside(element, function() inside(source, function() end) out.nodes, is_read = nodes_of(source, own, around_of(view and { w = view.w, h = view.h } or around.view, nil, nil, false)), true end)
-		if not is_read then return nil end
-		patterns[element] = out
-		return out
+		if not content_element then return nil end
+		local content_style, view_box = get_document_style(content_element), nil --: is(view_box, Optional(ViewBox))
+		for _, template in ipairs(chain) do view_box = view_box or parse_view_box(template) end
+		local uses_bounding_box_units, font_size_px = find_inherited_attribute(chain, "patternUnits") ~= "userSpaceOnUse", get_font_size_px(content_style)
+		local reference_width, reference_height = uses_bounding_box_units and 1 or context.viewport_size.width, uses_bounding_box_units and 1 or context.viewport_size.height
+		local pattern = { uses_bounding_box_units = uses_bounding_box_units, content_uses_bounding_box_units = not view_box and find_inherited_attribute(chain, "patternContentUnits") == "objectBoundingBox", transform = css_cascade.parse_transform(find_inherited_attribute(chain, "patternTransform") or get_document_style(element).transform),
+			x = css_cascade.parse_length(find_inherited_attribute(chain, "x"), reference_width, font_size_px) or 0, y = css_cascade.parse_length(find_inherited_attribute(chain, "y"), reference_height, font_size_px) or 0, width = css_cascade.parse_length(find_inherited_attribute(chain, "width"), reference_width, font_size_px) or 0, height = css_cascade.parse_length(find_inherited_attribute(chain, "height"), reference_height, font_size_px) or 0,
+			view_box = view_box, content_nodes = {}, clips_overflow = content_style.overflow ~= "visible" } --: is(pattern, SvgPattern)
+		if not (pattern.width > 0 and pattern.height > 0) then return nil end
+		local pattern_element, has_content = content_element, false --: is(pattern_element, Element)
+		visit_reference(element, function() visit_reference(pattern_element, function() end) pattern.content_nodes, has_content = create_child_nodes(pattern_element, content_style, create_context(view_box and { width = view_box.width, height = view_box.height } or context.viewport_size, nil, nil, false)), true end)
+		if not has_content then return nil end
+		cached_patterns[element] = pattern
+		return pattern
 	end
 
-	function paint_of(text, own, alpha, around)
-		--: is(text, Optional(String)); is(own, Style); is(alpha, Number); is(around, Around)
-		--: returns(Optional(Paint))
+	function create_paint(text, style, alpha, context)
+		--: is(text, Optional(String)); is(style, Style); is(alpha, Number); is(context, ContentContext)
+		--: returns(Optional(SvgPaint))
 		if not text or text == "none" or alpha <= 0 then return nil end
 		if text == "context-fill" or text == "context-stroke" then
-			local other = around.stroke
-			if text == "context-fill" then other = around.fill end
-			return other and painted(other.r, other.g, other.b, other.a * alpha, other.gradient, other.pattern) or nil
+			local context_paint = context.context_stroke
+			if text == "context-fill" then context_paint = context.context_fill end
+			return context_paint and create_svg_paint(context_paint.red, context_paint.green, context_paint.blue, context_paint.alpha * alpha, context_paint.gradient, context_paint.pattern) or nil
 		end
 		if text:find("^%s*url") then
-			local element, rest = referred(text), text:match("%)%s*(.-)%s*$") or ""
+			local element, fallback_text = find_referenced_element(text), text:match("%)%s*(.-)%s*$") or ""
 			if element and (element.name == "linearGradient" or element.name == "radialGradient") then
-				local gradient = gradient_of(element, around)
-				local first = gradient.stops[1]
-				if not first then return nil end
-				if #gradient.stops == 1 then return painted(first.r, first.g, first.b, first.a * alpha, nil, nil) end
-				return painted(0, 0, 0, alpha, gradient, nil)
+				local gradient = create_gradient(element, context)
+				local first_stop = gradient.stops[1]
+				if not first_stop then return nil end
+				if #gradient.stops == 1 then return create_svg_paint(first_stop.red, first_stop.green, first_stop.blue, first_stop.alpha * alpha, nil, nil) end
+				return create_svg_paint(0, 0, 0, alpha, gradient, nil)
 			elseif element and element.name == "pattern" then
-				local pattern = pattern_of(element, around)
-				return pattern and painted(0, 0, 0, alpha, nil, pattern) or nil
+				local pattern = create_pattern(element, context)
+				return pattern and create_svg_paint(0, 0, 0, alpha, nil, pattern) or nil
 			end
-			if rest == "" or rest == "none" then return nil end
-			text = rest
+			if fallback_text == "" or fallback_text == "none" then return nil end
+			text = fallback_text
 		end
-		local r, g, b, a = style.color(text, own)
-		if not r or not g or not b or not a or a * alpha <= 0 then return nil end
-		return painted(r, g, b, a * alpha, nil, nil)
+		local red, green, blue, color_alpha = css_cascade.parse_color(text, style)
+		if not red or not green or not blue or not color_alpha or color_alpha * alpha <= 0 then return nil end
+		return create_svg_paint(red, green, blue, color_alpha * alpha, nil, nil)
 	end
 
-	local clips = {} --: is(clips, Map(Element, Clip))
-	function clip_of(text, around)
-		--: is(text, Optional(String)); is(around, Around)
-		--: returns(Optional(Clip))
+	local cached_clip_paths = {} --: is(cached_clip_paths, Map(Element, ClipPath))
+	function create_clip_path(text, context)
+		--: is(text, Optional(String)); is(context, ContentContext)
+		--: returns(Optional(ClipPath))
 		if not text or text == "none" then return nil end
-		local element = referred(text)
+		local element = find_referenced_element(text)
 		if not element or element.name ~= "clipPath" then return nil end
-		local known = clips[element]
-		if known then return known end
-		local own = style_of(element)
-		local out = { is_box = element.attributes.clipPathUnits == "objectBoundingBox", transform = style.transform(own.transform), nodes = {}, clip = nil } --: is(out, Clip)
-		local source = element
-		inside(source, function()
-			out.nodes = nodes_of(source, own, around_of(around.view, nil, nil, true))
-			out.clip = clip_of(own["clip-path"], around)
-			clips[source] = out
+		local cached_clip_path = cached_clip_paths[element]
+		if cached_clip_path then return cached_clip_path end
+		local clip_style = get_document_style(element)
+		local clip_path = { uses_bounding_box_units = element.attributes.clipPathUnits == "objectBoundingBox", transform = css_cascade.parse_transform(clip_style.transform), content_nodes = {}, clip_path = nil } --: is(clip_path, ClipPath)
+		local clip_element = element
+		visit_reference(clip_element, function()
+			clip_path.content_nodes = create_child_nodes(clip_element, clip_style, create_context(context.viewport_size, nil, nil, true))
+			clip_path.clip_path = create_clip_path(clip_style["clip-path"], context)
+			cached_clip_paths[clip_element] = clip_path
 		end)
-		return out
+		return clip_path
 	end
 
-	local masks = {} --: is(masks, Map(Element, Mask))
-	function mask_of(text, around)
-		--: is(text, Optional(String)); is(around, Around)
-		--: returns(Optional(Mask))
+	local cached_masks = {} --: is(cached_masks, Map(Element, SceneMask))
+	function create_mask(text, context)
+		--: is(text, Optional(String)); is(context, ContentContext)
+		--: returns(Optional(SceneMask))
 		if not text or text == "none" then return nil end
-		local element = referred(text)
+		local element = find_referenced_element(text)
 		if not element or element.name ~= "mask" then return nil end
-		local known = masks[element]
-		if known then return known end
-		local own, at = style_of(element), element.attributes
-		local is_box = at.maskUnits ~= "userSpaceOnUse"
-		local w, h, px = is_box and 1 or around.view.w, is_box and 1 or around.view.h, font_px(own)
-		local out = { is_box = is_box, is_content_box = at.maskContentUnits == "objectBoundingBox", is_alpha = own["mask-type"] == "alpha", x = style.length(at.x or "-10%", w, px) or 0, y = style.length(at.y or "-10%", h, px) or 0,
-			w = style.length(at.width or "120%", w, px) or 0, h = style.length(at.height or "120%", h, px) or 0, nodes = {}, clip = nil, mask = nil } --: is(out, Mask)
-		local source = element
-		inside(source, function()
-			out.nodes = nodes_of(source, own, around_of(around.view, nil, nil, false))
-			out.clip, out.mask = clip_of(own["clip-path"], around), mask_of(own.mask, around)
-			masks[source] = out
+		local cached_mask = cached_masks[element]
+		if cached_mask then return cached_mask end
+		local mask_style, attributes = get_document_style(element), element.attributes
+		local uses_bounding_box_units = attributes.maskUnits ~= "userSpaceOnUse"
+		local reference_width, reference_height, font_size_px = uses_bounding_box_units and 1 or context.viewport_size.width, uses_bounding_box_units and 1 or context.viewport_size.height, get_font_size_px(mask_style)
+		local mask = { uses_bounding_box_units = uses_bounding_box_units, content_uses_bounding_box_units = attributes.maskContentUnits == "objectBoundingBox", is_alpha_mask = mask_style["mask-type"] == "alpha", x = css_cascade.parse_length(attributes.x or "-10%", reference_width, font_size_px) or 0, y = css_cascade.parse_length(attributes.y or "-10%", reference_height, font_size_px) or 0,
+			width = css_cascade.parse_length(attributes.width or "120%", reference_width, font_size_px) or 0, height = css_cascade.parse_length(attributes.height or "120%", reference_height, font_size_px) or 0, content_nodes = {}, clip_path = nil, mask = nil } --: is(mask, SceneMask)
+		local mask_element = element
+		visit_reference(mask_element, function()
+			mask.content_nodes = create_child_nodes(mask_element, mask_style, create_context(context.viewport_size, nil, nil, false))
+			mask.clip_path, mask.mask = create_clip_path(mask_style["clip-path"], context), create_mask(mask_style.mask, context)
+			cached_masks[mask_element] = mask
 		end)
-		return out
+		return mask
 	end
 
-	-- CSS's functions as the steps that they stand for (Filter Effects, 6.1).
-	local function primitive(name, attributes, own)
-		--: is(name, String); is(attributes, Map(String, String)); is(own, Style)
-		--: returns(Primitive)
-		local out = { name = name, attributes = attributes, style = own, parts = {} } --: is(out, Primitive)
-		return out
+	-- CSS filter functions are converted to the equivalent primitives (Filter Effects, 6.1).
+	local function create_filter_primitive(name, attributes, primitive_style)
+		--: is(name, String); is(attributes, Map(String, String)); is(primitive_style, Style)
+		--: returns(FilterPrimitive)
+		local filter_primitive = { element_name = name, attributes = attributes, primitive_style = primitive_style, child_elements = {} } --: is(filter_primitive, FilterPrimitive)
+		return filter_primitive
 	end
-	local function filters_of(text, own, around)
-		--: is(text, Optional(String)); is(own, Style); is(around, Around)
-		--: returns(List(Filter))
-		local out = {} --: is(out, List(Filter))
-		if not text or text == "none" then return out end
-		local px = font_px(own)
-		for name, bracketed in text:gmatch("([%a-]+)(%b())") do
-			local content = bracketed:sub(2, -2)
-			if name == "url" then
-				local element = referred("url(" .. content .. ")")
-				-- One that isn't there hides what refers to it, by the standard. Browsers show it.
+	local function create_filters(text, style, context)
+		--: is(text, Optional(String)); is(style, Style); is(context, ContentContext)
+		--: returns(List(SvgFilter))
+		local filters = {} --: is(filters, List(SvgFilter))
+		if not text or text == "none" then return filters end
+		local font_size_px = get_font_size_px(style)
+		for function_name, bracketed_arguments in text:gmatch("([%a-]+)(%b())") do
+			local arguments_text = bracketed_arguments:sub(2, -2)
+			if function_name == "url" then
+				local element = find_referenced_element("url(" .. arguments_text .. ")")
+				-- By the specification, a missing filter hides the element. Browsers ignore the filter instead.
 				if element and element.name == "filter" then
-					local at, steps = element.attributes, {} --: is(steps, List(Primitive))
-					local is_box, its = at.filterUnits ~= "userSpaceOnUse", style_of(element)
-					for _, node in ipairs(elements_of(element)) do
+					local attributes, primitives = element.attributes, {} --: is(primitives, List(FilterPrimitive))
+					local uses_bounding_box_units, filter_style = attributes.filterUnits ~= "userSpaceOnUse", get_document_style(element)
+					for _, node in ipairs(list_child_elements(element)) do
 						if node.name:sub(1, 2) == "fe" then
-							local step = primitive(node.name, node.attributes, style_of(node))
-							for _, part in ipairs(elements_of(node)) do step.parts[#step.parts + 1] = { name = part.name, attributes = part.attributes } end
-							steps[#steps + 1] = step
-							if not M.FILTERS[step.name] then lack("some filters") end
+							local primitive = create_filter_primitive(node.name, node.attributes, get_document_style(node))
+							for _, child in ipairs(list_child_elements(node)) do primitive.child_elements[#primitive.child_elements + 1] = { child_element_name = child.name, attributes = child.attributes } end
+							primitives[#primitives + 1] = primitive
+							if not SUPPORTED_FILTER_PRIMITIVES[primitive.element_name] then add_unsupported_feature("some filters") end
 						end
 					end
-					local w, h = is_box and 1 or around.view.w, is_box and 1 or around.view.h
-					out[#out + 1] = { is_box = is_box, is_content_box = at.primitiveUnits == "objectBoundingBox", x = style.length(at.x or "-10%", w, px) or 0, y = style.length(at.y or "-10%", h, px) or 0, w = style.length(at.width or "120%", w, px) or 0, h = style.length(at.height or "120%", h, px) or 0, steps = steps }
+					local reference_width, reference_height = uses_bounding_box_units and 1 or context.viewport_size.width, uses_bounding_box_units and 1 or context.viewport_size.height
+					local region_width, region_height = css_cascade.parse_length(attributes.width or "120%", reference_width, font_size_px) or 0, css_cascade.parse_length(attributes.height or "120%", reference_height, font_size_px) or 0
+					-- A negative width is an error whose effect SVG 1.1 (15.5) leaves open. The output isn't cut off then.
+					local ink_outset = region_width < 0 and region_height or nil
+					filters[#filters + 1] = { uses_bounding_box_units = uses_bounding_box_units, content_uses_bounding_box_units = attributes.primitiveUnits == "objectBoundingBox", x = css_cascade.parse_length(attributes.x or "-10%", reference_width, font_size_px) or 0, y = css_cascade.parse_length(attributes.y or "-10%", reference_height, font_size_px) or 0, width = region_width, height = region_height, ink_outset = ink_outset, filter_primitives = primitives }
 				end
 			else
-				local step, far = nil, 0 --: is(step, Optional(Primitive))
-				local srgb = { ["color-interpolation-filters"] = "sRGB", color = own.color } --: is(srgb, Style)
-				if name == "blur" then
-					local by = style.length(content, 0, px) or 0
-					step, far = primitive("feGaussianBlur", { stdDeviation = tostring(by) }, srgb), 3 * by
-				elseif name == "drop-shadow" then
-					local n, color = {}, content --: is(n, List(Number))
-					for word in content:gmatch("%f[%w.+-][+-]?[%d.]+%a*%f[%s%z]") do
-						if #n < 3 then
-							n[#n + 1] = style.length(word, 0, px) or 0
-							color = color:gsub(word:gsub("%p", "%%%0"), " ", 1)
+				local primitive, ink_outset = nil, 0 --: is(primitive, Optional(FilterPrimitive))
+				local srgb_style = { ["color-interpolation-filters"] = "sRGB", color = style.color } --: is(srgb_style, Style)
+				if function_name == "blur" then
+					local standard_deviation = css_cascade.parse_length(arguments_text, 0, font_size_px) or 0
+					primitive, ink_outset = create_filter_primitive("feGaussianBlur", { stdDeviation = tostring(standard_deviation) }, srgb_style), 3 * standard_deviation
+				elseif function_name == "drop-shadow" then
+					local lengths, color_text = {}, arguments_text --: is(lengths, List(Number))
+					for length_text in arguments_text:gmatch("%f[%w.+-][+-]?[%d.]+%a*%f[%s%z]") do
+						if #lengths < 3 then
+							lengths[#lengths + 1] = css_cascade.parse_length(length_text, 0, font_size_px) or 0
+							color_text = color_text:gsub(length_text:gsub("%p", "%%%0"), " ", 1)
 						end
 					end
-					srgb["flood-color"] = color:match("%S") and color:match("^%s*(.-)%s*$") or "currentcolor"
-					step = primitive("feDropShadow", { dx = tostring(n[1] or 0), dy = tostring(n[2] or 0), stdDeviation = tostring(n[3] or 0) }, srgb)
-					far = 3 * (n[3] or 0) + abs(n[1] or 0) + abs(n[2] or 0)
-				elseif name == "grayscale" or name == "saturate" or name == "sepia" or name == "hue-rotate" then
-					local by = style.number(content, 1)
-					if name == "saturate" then step = primitive("feColorMatrix", { type = "saturate", values = tostring(by) }, srgb)
-					elseif name == "grayscale" then step = primitive("feColorMatrix", { type = "saturate", values = tostring(1 - min(1, by)) }, srgb)
-					elseif name == "hue-rotate" then step = primitive("feColorMatrix", { type = "hueRotate", values = content:match("[+-]?[%d.]+") or "0" }, srgb)
+					srgb_style["flood-color"] = color_text:match("%S") and color_text:match("^%s*(.-)%s*$") or "currentcolor"
+					primitive = create_filter_primitive("feDropShadow", { dx = tostring(lengths[1] or 0), dy = tostring(lengths[2] or 0), stdDeviation = tostring(lengths[3] or 0) }, srgb_style)
+					ink_outset = 3 * (lengths[3] or 0) + abs(lengths[1] or 0) + abs(lengths[2] or 0)
+				elseif function_name == "grayscale" or function_name == "saturate" or function_name == "sepia" or function_name == "hue-rotate" then
+					local amount = css_cascade.parse_number_or_percentage(arguments_text, 1)
+					if function_name == "saturate" then primitive = create_filter_primitive("feColorMatrix", { type = "saturate", values = tostring(amount) }, srgb_style)
+					elseif function_name == "grayscale" then primitive = create_filter_primitive("feColorMatrix", { type = "saturate", values = tostring(1 - min(1, amount)) }, srgb_style)
+					elseif function_name == "hue-rotate" then primitive = create_filter_primitive("feColorMatrix", { type = "hueRotate", values = arguments_text:match("[+-]?[%d.]+") or "0" }, srgb_style)
 					else
-						local s = 1 - min(1, by)
-						step = primitive("feColorMatrix", { values = ("%f %f %f 0 0 %f %f %f 0 0 %f %f %f 0 0 0 0 0 1 0"):format(0.393 + 0.607 * s, 0.769 - 0.769 * s, 0.189 - 0.189 * s, 0.349 - 0.349 * s, 0.686 + 0.314 * s, 0.168 - 0.168 * s, 0.272 - 0.272 * s, 0.534 - 0.534 * s, 0.131 + 0.869 * s) }, srgb)
+						local remaining_saturation = 1 - min(1, amount)
+						primitive = create_filter_primitive("feColorMatrix", { values = ("%f %f %f 0 0 %f %f %f 0 0 %f %f %f 0 0 0 0 0 1 0"):format(0.393 + 0.607 * remaining_saturation, 0.769 - 0.769 * remaining_saturation, 0.189 - 0.189 * remaining_saturation, 0.349 - 0.349 * remaining_saturation, 0.686 + 0.314 * remaining_saturation, 0.168 - 0.168 * remaining_saturation, 0.272 - 0.272 * remaining_saturation, 0.534 - 0.534 * remaining_saturation, 0.131 + 0.869 * remaining_saturation) }, srgb_style)
 					end
-				elseif name == "brightness" or name == "contrast" or name == "invert" or name == "opacity" then
-					local by = style.number(content, 1)
-					local slope, over, a = by, 0, 1
-					if name == "contrast" then over = 0.5 - 0.5 * by elseif name == "invert" then slope, over = 1 - 2 * by, by elseif name == "opacity" then slope, a = 1, by end
-					step = primitive("feColorMatrix", { values = ("%f 0 0 0 %f 0 %f 0 0 %f 0 0 %f 0 %f 0 0 0 %f 0"):format(slope, over, slope, over, slope, over, a) }, srgb)
+				elseif function_name == "brightness" or function_name == "contrast" or function_name == "invert" or function_name == "opacity" then
+					local amount = css_cascade.parse_number_or_percentage(arguments_text, 1)
+					local slope, intercept, alpha_slope = amount, 0, 1
+					if function_name == "contrast" then intercept = 0.5 - 0.5 * amount elseif function_name == "invert" then slope, intercept = 1 - 2 * amount, amount elseif function_name == "opacity" then slope, alpha_slope = 1, amount end
+					primitive = create_filter_primitive("feColorMatrix", { values = ("%f 0 0 0 %f 0 %f 0 0 %f 0 0 %f 0 %f 0 0 0 %f 0"):format(slope, intercept, slope, intercept, slope, intercept, alpha_slope) }, srgb_style)
 				end
-				if step then
-					out[#out + 1] = { is_box = false, is_content_box = false, x = 0, y = 0, w = -1, h = far, steps = { step } }
+				if primitive then
+					filters[#filters + 1] = { uses_bounding_box_units = false, content_uses_bounding_box_units = false, x = 0, y = 0, width = 0, height = 0, ink_outset = ink_outset, filter_primitives = { primitive } }
 				end
 			end
 		end
-		return out
+		return filters
 	end
 
-	local function length_of(element, own, name, base, usual)
-		--: is(element, Element); is(own, Style); is(name, String); is(base, Number); is(usual, Number)
+	local function get_length(element, style, name, percentage_base, default_value)
+		--: is(element, Element); is(style, Style); is(name, String); is(percentage_base, Number); is(default_value, Number)
 		--: returns(Number)
-		return style.length(own[name] or element.attributes[name], base, font_px(own)) or usual
+		return css_cascade.parse_length(style[name] or element.attributes[name], percentage_base, get_font_size_px(style)) or default_value
 	end
 
-	local function path_of(element, own, view)
-		--: is(element, Element); is(own, Style); is(view, Size)
+	local function create_shape_path(element, style, viewport_size)
+		--: is(element, Element); is(style, Style); is(viewport_size, Size)
 		--: returns(Path)
-		local name, at = element.name, element.attributes
-		local w, h = view.w, view.h
-		local both = sqrt((w * w + h * h) / 2)
+		local name, attributes = element.name, element.attributes
+		local viewport_width, viewport_height = viewport_size.width, viewport_size.height
+		local diagonal_base = sqrt((viewport_width * viewport_width + viewport_height * viewport_height) / 2)
 		if name == "path" then
-			local css = own.d
-			return paths.read(css and (css:match("^path%(%s*[\"'](.-)[\"']%s*%)$") or css) or at.d or "")
+			local path_property = style.d
+			return paths.parse_path_data(path_property and (path_property:match("^path%(%s*[\"'](.-)[\"']%s*%)$") or path_property) or attributes.d or "")
 		elseif name == "rect" then
-			local wide, high = length_of(element, own, "width", w, 0), length_of(element, own, "height", h, 0)
-			local rx, ry = length_of(element, own, "rx", w, -1), length_of(element, own, "ry", h, -1)
-			if not (wide > 0 and high > 0) then return {} end
-			return paths.rectangle(length_of(element, own, "x", w, 0), length_of(element, own, "y", h, 0), wide, high, rx >= 0 and rx or max(0, ry), ry >= 0 and ry or max(0, rx))
+			local width, height = get_length(element, style, "width", viewport_width, 0), get_length(element, style, "height", viewport_height, 0)
+			local radius_x, radius_y = get_length(element, style, "rx", viewport_width, -1), get_length(element, style, "ry", viewport_height, -1)
+			if not (width > 0 and height > 0) then return {} end
+			return paths.create_rectangle_path(get_length(element, style, "x", viewport_width, 0), get_length(element, style, "y", viewport_height, 0), width, height, radius_x >= 0 and radius_x or max(0, radius_y), radius_y >= 0 and radius_y or max(0, radius_x))
 		elseif name == "circle" or name == "ellipse" then
-			local rx, ry = 0, 0
+			local radius_x, radius_y = 0, 0
 			if name == "circle" then
-				rx = length_of(element, own, "r", both, 0)
-				ry = rx
+				radius_x = get_length(element, style, "r", diagonal_base, 0)
+				radius_y = radius_x
 			else
-				rx, ry = length_of(element, own, "rx", w, -1), length_of(element, own, "ry", h, -1)
-				rx, ry = rx >= 0 and rx or ry, ry >= 0 and ry or rx
+				radius_x, radius_y = get_length(element, style, "rx", viewport_width, -1), get_length(element, style, "ry", viewport_height, -1)
+				radius_x, radius_y = radius_x >= 0 and radius_x or radius_y, radius_y >= 0 and radius_y or radius_x
 			end
-			if not (rx > 0 and ry > 0) then return {} end
-			return paths.ellipse(length_of(element, own, "cx", w, 0), length_of(element, own, "cy", h, 0), rx, ry)
-		elseif name == "line" then return paths.lines({ length_of(element, own, "x1", w, 0), length_of(element, own, "y1", h, 0), length_of(element, own, "x2", w, 0), length_of(element, own, "y2", h, 0) }, false) end
-		return paths.lines(paths.numbers(at.points or ""), name == "polygon")
+			if not (radius_x > 0 and radius_y > 0) then return {} end
+			return paths.create_ellipse_path(get_length(element, style, "cx", viewport_width, 0), get_length(element, style, "cy", viewport_height, 0), radius_x, radius_y)
+		elseif name == "line" then return paths.create_polyline_path({ get_length(element, style, "x1", viewport_width, 0), get_length(element, style, "y1", viewport_height, 0), get_length(element, style, "x2", viewport_width, 0), get_length(element, style, "y2", viewport_height, 0) }, false) end
+		return paths.create_polyline_path(paths.parse_numbers(attributes.points or ""), name == "polygon")
 	end
 
-	local function stroke_of(own, around)
-		--: is(own, Style); is(around, Around)
-		--: returns(Optional(Stroke))
-		if around.is_clip then return nil end
-		local paint = paint_of(own.stroke, own, max(0, min(1, style.number(own["stroke-opacity"], 1))), around)
+	local function create_stroke(style, context)
+		--: is(style, Style); is(context, ContentContext)
+		--: returns(Optional(ShapeStroke))
+		if context.is_clip_path then return nil end
+		local paint = create_paint(style.stroke, style, max(0, min(1, css_cascade.parse_number_or_percentage(style["stroke-opacity"], 1))), context)
 		if not paint then return nil end
-		local both, px = sqrt((around.view.w ^ 2 + around.view.h ^ 2) / 2), font_px(own)
-		local width = style.length(own["stroke-width"] or "1", both, px) or 1
-		if not (width > 0) then return nil end
-		local dashes, sum = {}, 0 --: is(dashes, List(Number))
-		for one in (own["stroke-dasharray"] or ""):gmatch("[^%s,]+") do
-			local length = style.length(one, both, px)
-			if not length or length < 0 or #dashes >= 1000 then
-				dashes, sum = {}, 0
+		local diagonal_base, font_size_px = sqrt((context.viewport_size.width ^ 2 + context.viewport_size.height ^ 2) / 2), get_font_size_px(style)
+		local stroke_width = css_cascade.parse_length(style["stroke-width"] or "1", diagonal_base, font_size_px) or 1
+		if not (stroke_width > 0) then return nil end
+		local dash_lengths, dash_length_sum = {}, 0 --: is(dash_lengths, List(Number))
+		for length_text in (style["stroke-dasharray"] or ""):gmatch("[^%s,]+") do
+			local length = css_cascade.parse_length(length_text, diagonal_base, font_size_px)
+			if not length or length < 0 or #dash_lengths >= 1000 then
+				dash_lengths, dash_length_sum = {}, 0
 				break
 			end
-			dashes[#dashes + 1], sum = length, sum + length
+			dash_lengths[#dash_lengths + 1], dash_length_sum = length, dash_length_sum + length
 		end
-		if not (sum > 0) then dashes = {} end
-		return { paint = paint, width = width, cap = own["stroke-linecap"] or "butt", join = own["stroke-linejoin"] or "miter", limit = max(1, style.number(own["stroke-miterlimit"], 4)), dashes = dashes,
-			offset = style.length(own["stroke-dashoffset"], both, px) or 0, is_fixed = own["vector-effect"] == "non-scaling-stroke" }
+		if not (dash_length_sum > 0) then dash_lengths = {} end
+		return { paint = paint, stroke_width = stroke_width, line_cap = style["stroke-linecap"] or "butt", line_join = style["stroke-linejoin"] or "miter", miter_limit = max(1, css_cascade.parse_number_or_percentage(style["stroke-miterlimit"], 4)), dash_lengths = dash_lengths,
+			dash_offset = css_cascade.parse_length(style["stroke-dashoffset"], diagonal_base, font_size_px) or 0, is_non_scaling = style["vector-effect"] == "non-scaling-stroke" }
 	end
 
-	local function is_stroke_first(own)
-		--: is(own, Style)
+	local function paints_stroke_first(style)
+		--: is(style, Style)
 		--: returns(Boolean)
-		local order = own["paint-order"] or "normal"
-		local fill, stroke = order:find("fill", 1, true), order:find("stroke", 1, true)
-		return stroke ~= nil and (not fill or stroke < fill)
+		local paint_order = style["paint-order"] or "normal"
+		local fill_position, stroke_position = paint_order:find("fill", 1, true), paint_order:find("stroke", 1, true)
+		return stroke_position ~= nil and (not fill_position or stroke_position < fill_position)
 	end
 
-	-- box: what a paint in parts of the box means, if it isn't its own.
-	local function shape_of(path, own, around, box)
-		--: is(path, Path); is(own, Style); is(around, Around); is(box, Optional(Box))
-		--: returns(Optional(Shape))
-		local x0, y0, x1, y1 = paths.box(path)
-		if not x0 or not y0 or not x1 or not y1 or own.visibility == "hidden" or own.visibility == "collapse" then return nil end
-		local fill, stroke = nil, stroke_of(own, around) --: is(fill, Optional(Paint))
-		if around.is_clip then fill = painted(0, 0, 0, 1, nil, nil)
-		else fill = paint_of(own.fill or "black", own, max(0, min(1, style.number(own["fill-opacity"], 1))), around) end
-		local far = 0
-		if stroke then far = stroke.is_fixed and EVERYWHERE or stroke.width / 2 * (stroke.join == "miter" and max(1.5, stroke.limit) or 1.5) end
-		local rule = own["fill-rule"]
-		if around.is_clip then rule = own["clip-rule"] end
-		new_node()
-		local out = { discriminator = "shape", path = path, box = box or { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }, ink = { x0 = x0 - far, y0 = y0 - far, x1 = x1 + far, y1 = y1 + far }, fill = fill, is_even_odd = rule == "evenodd",
-			stroke = stroke, is_stroke_first = is_stroke_first(own) } --: is(out, Shape)
-		return out
+	-- reference_box: The bounding box for objectBoundingBox if it isn't that of the path.
+	local function create_shape(path, style, context, reference_box)
+		--: is(path, Path); is(style, Style); is(context, ContentContext); is(reference_box, Optional(BoundingBox))
+		--: returns(Optional(SceneShape))
+		local x0, y0, x1, y1 = paths.calculate_bounding_box(path)
+		if not x0 or not y0 or not x1 or not y1 or style.visibility == "hidden" or style.visibility == "collapse" then return nil end
+		local fill, stroke = nil, create_stroke(style, context) --: is(fill, Optional(SvgPaint))
+		if context.is_clip_path then fill = create_svg_paint(0, 0, 0, 1, nil, nil)
+		else fill = create_paint(style.fill or "black", style, max(0, min(1, css_cascade.parse_number_or_percentage(style["fill-opacity"], 1))), context) end
+		local ink_outset = 0
+		if stroke then ink_outset = stroke.is_non_scaling and UNBOUNDED_DISTANCE or stroke.stroke_width / 2 * (stroke.line_join == "miter" and max(1.5, stroke.miter_limit) or 1.5) end
+		local fill_rule = style["fill-rule"]
+		if context.is_clip_path then fill_rule = style["clip-rule"] end
+		count_node()
+		local shape = { discriminator = "shape", path = path, bounding_box = reference_box or { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }, ink_box = { x0 = x0 - ink_outset, y0 = y0 - ink_outset, x1 = x1 + ink_outset, y1 = y1 + ink_outset }, fill = fill, is_even_odd = fill_rule == "evenodd",
+			stroke = stroke, paints_stroke_first = paints_stroke_first(style) } --: is(shape, SceneShape)
+		return shape
 	end
 
-	local function group_of(nodes, transform)
-		--: is(nodes, List(Node)); is(transform, Affine)
-		--: returns(Group)
-		local box, ink = nil, nil --: is(box, Optional(Box)); is(ink, Optional(Box))
-		for _, node in ipairs(nodes) do
+	local function create_group(content_nodes, transform)
+		--: is(content_nodes, List(SceneNode)); is(transform, Affine)
+		--: returns(SceneGroup)
+		local bounding_box, ink_box = nil, nil --: is(bounding_box, Optional(BoundingBox)); is(ink_box, Optional(BoundingBox))
+		for _, node in ipairs(content_nodes) do
 			if node.discriminator == "group" then
-				local its_box, its_ink = mapped(node.transform, node.box), mapped(node.transform, node.ink)
-				box, ink = joined(box, its_box), joined(ink, its_ink)
-			else box, ink = joined(box, node.box), joined(ink, node.ink) end
+				local child_bounding_box, child_ink_box = transform_box(node.transform, node.bounding_box), transform_box(node.transform, node.ink_box)
+				bounding_box, ink_box = unite_boxes(bounding_box, child_bounding_box), unite_boxes(ink_box, child_ink_box)
+			else bounding_box, ink_box = unite_boxes(bounding_box, node.bounding_box), unite_boxes(ink_box, node.ink_box) end
 		end
-		local out = { discriminator = "group", transform = transform, nodes = nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = box, ink = ink } --: is(out, Group)
-		return out
+		local group = { discriminator = "group", transform = transform, content_nodes = content_nodes, opacity = 1, blend_mode = "normal", is_isolated = false, clip_path = nil, mask = nil, filters = {}, overflow_clip_box = nil, bounding_box = bounding_box, ink_box = ink_box } --: is(group, SceneGroup)
+		return group
 	end
-	local function add_group(out, group)
-		--: is(out, List(Node)); is(group, Group)
+	local function add_group_node(destination, group)
+		--: is(destination, List(SceneNode)); is(group, SceneGroup)
 		--: returns()
-		out[#out + 1] = group
+		destination[#destination + 1] = group
 	end
 
-	local function markers_of(out, element, path, own, around, shape)
-		--: is(out, List(Node)); is(element, Element); is(path, Path); is(own, Style); is(around, Around); is(shape, Optional(Shape))
+	local function add_markers(destination, element, path, style, context, shape)
+		--: is(destination, List(SceneNode)); is(element, Element); is(path, Path); is(style, Style); is(context, ContentContext); is(shape, Optional(SceneShape))
 		--: returns()
-		local first, middle, last = referred(own["marker-start"]), referred(own["marker-mid"]), referred(own["marker-end"])
-		if not first and not middle and not last then return end
-		local corners = corners_of(path)
-		local width = style.length(own["stroke-width"] or "1", sqrt((around.view.w ^ 2 + around.view.h ^ 2) / 2), font_px(own)) or 1
-		local fill, stroke = nil, nil --: is(fill, Optional(Paint)); is(stroke, Optional(Paint))
+		local start_marker, mid_marker, end_marker = find_referenced_element(style["marker-start"]), find_referenced_element(style["marker-mid"]), find_referenced_element(style["marker-end"])
+		if not start_marker and not mid_marker and not end_marker then return end
+		local vertices = list_marker_vertices(path)
+		local stroke_width = css_cascade.parse_length(style["stroke-width"] or "1", sqrt((context.viewport_size.width ^ 2 + context.viewport_size.height ^ 2) / 2), get_font_size_px(style)) or 1
+		local fill, stroke = nil, nil --: is(fill, Optional(SvgPaint)); is(stroke, Optional(SvgPaint))
 		if shape then
 			fill = shape.fill
-			local line = shape.stroke
-			stroke = line and line.paint
+			local shape_stroke = shape.stroke
+			stroke = shape_stroke and shape_stroke.paint
 		end
-		local function put(marker, corner, is_start)
-			--: is(marker, Element); is(corner, Corner); is(is_start, Boolean)
+		local function add_marker(marker, vertex, is_start)
+			--: is(marker, Element); is(vertex, MarkerVertex); is(is_start, Boolean)
 			--: returns()
-			inside(marker, function()
-				local its, at = style_of(marker), marker.attributes
-				local view, px = view_of(marker), font_px(its)
-				local w, h = style.length(at.markerWidth or "3", around.view.w, px) or 0, style.length(at.markerHeight or "3", around.view.h, px) or 0
-				if not (w > 0 and h > 0) then return end
-				local orient = at.orient or "0"
+			visit_reference(marker, function()
+				local marker_style, attributes = get_document_style(marker), marker.attributes
+				local view_box, font_size_px = parse_view_box(marker), get_font_size_px(marker_style)
+				local marker_width, marker_height = css_cascade.parse_length(attributes.markerWidth or "3", context.viewport_size.width, font_size_px) or 0, css_cascade.parse_length(attributes.markerHeight or "3", context.viewport_size.height, font_size_px) or 0
+				if not (marker_width > 0 and marker_height > 0) then return end
+				local orient = attributes.orient or "0"
 				local angle = math.rad(tonumber(orient:match("^[+-]?[%d.]+")) or 0)
 				if orient:find("^auto") then
-					local function unit(x, y)
+					local function normalize(x, y)
 						--: is(x, Number); is(y, Number)
 						--: returns(Number, Number)
-						local size = sqrt(x * x + y * y)
-						if size == 0 then return 0, 0 end
-						return x / size, y / size
+						local length = sqrt(x * x + y * y)
+						if length == 0 then return 0, 0 end
+						return x / length, y / length
 					end
-					local ax, ay = unit(corner.from_x, corner.from_y)
-					local bx, by = unit(corner.to_x, corner.to_y)
-					local x, y = ax + bx, ay + by
-					if abs(x) + abs(y) < 1e-9 then x, y = -by, bx end
+					local incoming_x, incoming_y = normalize(vertex.incoming_x, vertex.incoming_y)
+					local outgoing_x, outgoing_y = normalize(vertex.outgoing_x, vertex.outgoing_y)
+					local x, y = incoming_x + outgoing_x, incoming_y + outgoing_y
+					if abs(x) + abs(y) < 1e-9 then x, y = -outgoing_y, outgoing_x end
 					angle = math.atan2(y, x)
 					if is_start and orient == "auto-start-reverse" then angle = angle + math.pi end
 				end
-				local size = at.markerUnits == "userSpaceOnUse" and 1 or width
-				local co, si = math.cos(angle) * size, math.sin(angle) * size
-				local place = { a = co, b = si, c = -si, d = co, e = corner.x, f = corner.y } --: is(place, Affine)
-				local fits = SAME
-				if view then fits = fitted(view, w, h) end
-				local rx, ry = style.length(at.refX or "0", view and view.w or w, px) or 0, style.length(at.refY or "0", view and view.h or h, px) or 0
-				local move = { a = 1, b = 0, c = 0, d = 1, e = -(fits.a * rx + fits.e), f = -(fits.d * ry + fits.f) } --: is(move, Affine)
-				local group = group_of(nodes_of(marker, its, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, fill, stroke, false)), affine.multiply(place, affine.multiply(move, fits)))
-				if its.overflow ~= "visible" and its.overflow ~= "auto" then
-					local back = paths.inverse(fits)
-					if back then group.frame = mapped(back, { x0 = 0, y0 = 0, x1 = w, y1 = h }) end
+				local marker_scale = attributes.markerUnits == "userSpaceOnUse" and 1 or stroke_width
+				local scaled_cosine, scaled_sine = math.cos(angle) * marker_scale, math.sin(angle) * marker_scale
+				local vertex_transform = { a = scaled_cosine, b = scaled_sine, c = -scaled_sine, d = scaled_cosine, e = vertex.x, f = vertex.y } --: is(vertex_transform, Affine)
+				local view_box_transform = IDENTITY
+				if view_box then view_box_transform = create_view_box_transform(view_box, marker_width, marker_height) end
+				local reference_x, reference_y = css_cascade.parse_length(attributes.refX or "0", view_box and view_box.width or marker_width, font_size_px) or 0, css_cascade.parse_length(attributes.refY or "0", view_box and view_box.height or marker_height, font_size_px) or 0
+				local reference_transform = { a = 1, b = 0, c = 0, d = 1, e = -(view_box_transform.a * reference_x + view_box_transform.e), f = -(view_box_transform.d * reference_y + view_box_transform.f) } --: is(reference_transform, Affine)
+				local group = create_group(create_child_nodes(marker, marker_style, create_context(view_box and { width = view_box.width, height = view_box.height } or { width = marker_width, height = marker_height }, fill, stroke, false)), affine.multiply(vertex_transform, affine.multiply(reference_transform, view_box_transform)))
+				if marker_style.overflow ~= "visible" and marker_style.overflow ~= "auto" then
+					local inverse_transform = paths.invert_with_relative_tolerance(view_box_transform)
+					if inverse_transform then group.overflow_clip_box = transform_box(inverse_transform, { x0 = 0, y0 = 0, x1 = marker_width, y1 = marker_height }) end
 				end
-				add_group(out, group)
+				add_group_node(destination, group)
 			end)
 		end
-		for i, corner in ipairs(corners) do
-			local marker = i == 1 and first or i == #corners and last or i > 1 and i < #corners and middle or nil
-			if i == 1 and not first or i == #corners and i > 1 and not last then marker = nil end
-			if marker then put(marker, corner, i == 1) end
-			if #corners == 1 and last then put(last, corner, false) end
+		for i, vertex in ipairs(vertices) do
+			local marker = i == 1 and start_marker or i == #vertices and end_marker or i > 1 and i < #vertices and mid_marker or nil
+			if i == 1 and not start_marker or i == #vertices and i > 1 and not end_marker then marker = nil end
+			if marker then add_marker(marker, vertex, i == 1) end
+			if #vertices == 1 and end_marker then add_marker(end_marker, vertex, false) end
 		end
 	end
 
-	local function add_picture(out, element, own, around)
-		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
+	local function add_image(destination, element, style, context)
+		--: is(destination, List(SceneNode)); is(element, Element); is(style, Style); is(context, ContentContext)
 		--: returns()
-		local address = element.attributes.href or ""
-		if around.is_clip or own.visibility == "hidden" then return end
-		if not address:find("^%s*data:") then
-			if address ~= "" then lack("linked images") end
+		local data_url = element.attributes.href or ""
+		if context.is_clip_path or style.visibility == "hidden" then return end
+		if not data_url:find("^%s*data:") then
+			if data_url ~= "" then add_unsupported_feature("linked images") end
 			return
 		end
-		local size = images[address]
-		if not size then
-			if not has_asked[address] then has_asked[address], wanted_pictures[#wanted_pictures + 1] = true, address end
+		local image_size = image_sizes[data_url]
+		if not image_size then
+			if not reported_resources[data_url] then reported_resources[data_url], missing_image_urls[#missing_image_urls + 1] = true, data_url end
 			return
 		end
-		if not (size.w > 0 and size.h > 0) then return end
-		local x, y = length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0)
-		local w, h = length_of(element, own, "width", around.view.w, -1), length_of(element, own, "height", around.view.h, -1)
-		if w < 0 then w = h < 0 and size.w or h * size.w / size.h end
-		if h < 0 then h = w * size.h / size.w end
-		if not (w > 0 and h > 0) then return end
-		local by, can_leave = fitted({ x = 0, y = 0, w = size.w, h = size.h, keep = element.attributes.preserveAspectRatio or "" }, w, h)
-		local box = { x0 = 0, y0 = 0, x1 = size.w, y1 = size.h } --: is(box, Box)
-		new_node()
-		local image = { discriminator = "image", address = address, x = 0, y = 0, w = size.w, h = size.h, box = box, ink = box, is_sharp = own["image-rendering"] == "pixelated" or own["image-rendering"] == "crisp-edges" } --: is(image, Image)
-		local group = group_of({ image }, affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, by))
-		if can_leave then
-			local back = paths.inverse(by)
-			if back then group.frame = mapped(back, { x0 = 0, y0 = 0, x1 = w, y1 = h }) end
+		if not (image_size.width > 0 and image_size.height > 0) then return end
+		local x, y = get_length(element, style, "x", context.viewport_size.width, 0), get_length(element, style, "y", context.viewport_size.height, 0)
+		local width, height = get_length(element, style, "width", context.viewport_size.width, -1), get_length(element, style, "height", context.viewport_size.height, -1)
+		if width < 0 then width = height < 0 and image_size.width or height * image_size.width / image_size.height end
+		if height < 0 then height = width * image_size.height / image_size.width end
+		if not (width > 0 and height > 0) then return end
+		local image_transform, can_overflow = create_view_box_transform({ x = 0, y = 0, width = image_size.width, height = image_size.height, preserve_aspect_ratio = element.attributes.preserveAspectRatio or "" }, width, height)
+		local image_box = { x0 = 0, y0 = 0, x1 = image_size.width, y1 = image_size.height } --: is(image_box, BoundingBox)
+		count_node()
+		local image = { discriminator = "image", data_url = data_url, x = 0, y = 0, width = image_size.width, height = image_size.height, bounding_box = image_box, ink_box = image_box, is_pixelated = style["image-rendering"] == "pixelated" or style["image-rendering"] == "crisp-edges" } --: is(image, SceneImage)
+		local group = create_group({ image }, affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, image_transform))
+		if can_overflow then
+			local inverse_transform = paths.invert_with_relative_tolerance(image_transform)
+			if inverse_transform then group.overflow_clip_box = transform_box(inverse_transform, { x0 = 0, y0 = 0, x1 = width, y1 = height }) end
 		end
-		add_group(out, group)
+		add_group_node(destination, group)
 	end
 
-	local function add_text(out, element, own, around)
-		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
+	local function add_text_shapes(destination, element, style, context)
+		--: is(destination, List(SceneNode)); is(element, Element); is(style, Style); is(context, ContentContext)
 		--: returns()
-		local place = { view = around.view, font_px = font_px, style = function(one, parent) return style.compute_style(sheets, one, parent) end, language = root.attributes["xml:lang"] or root.attributes.lang or "",
-			find = function(key)
-				local found = shaped[key]
-				if not found and not has_asked[key] then has_asked[key], wanted_texts[#wanted_texts + 1] = true, key end
-				return found
+		local layout_context = { viewport_size = context.viewport_size, get_font_size_px = get_font_size_px, compute_child_style = function(child, parent) return css_cascade.compute_style(style_rules, child, parent) end, default_language = svg_element.attributes["xml:lang"] or svg_element.attributes.lang or "",
+			find_shaped_text = function(shaping_request)
+				local shaped_text = shaped_texts[shaping_request]
+				if not shaped_text and not reported_resources[shaping_request] then reported_resources[shaping_request], missing_shaping_requests[#missing_shaping_requests + 1] = true, shaping_request end
+				return shaped_text
 			end,
-			path = function(href)
-				local target = referred(href)
-				if not target or not SHAPES[target.name] then return nil end
-				return paths.transform_path(path_of(target, style_of(target), around.view), style.transform(style_of(target).transform))
-			end } --: is(place, texts.Place)
-		local pieces = {} --: is(pieces, List(texts.Piece))
+			find_text_path = function(href)
+				local target = find_referenced_element(href)
+				if not target or not SHAPE_ELEMENTS[target.name] then return nil end
+				return paths.transform_path(create_shape_path(target, get_document_style(target), context.viewport_size), css_cascade.parse_transform(get_document_style(target).transform))
+			end } --: is(layout_context, text_layout.TextLayoutContext)
+		local styled_outlines = {} --: is(styled_outlines, List(text_layout.StyledOutline))
 		if element.name == "foreignObject" then
-			local w, h = length_of(element, own, "width", around.view.w, 0), length_of(element, own, "height", around.view.h, 0)
-			pieces = texts.boxed(element, own, length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0), w, h, place)
-		else pieces = texts.layout_text(element, own, place) end
-		-- Parts of its box are parts of the whole text.
-		local box = nil --: is(box, Optional(Box))
-		for _, piece in ipairs(pieces) do box = joined(box, piece.box) end
-		for _, piece in ipairs(pieces) do
-			local shape = shape_of(piece.path, piece.style, around, box)
-			if shape then out[#out + 1] = shape end
+			local width, height = get_length(element, style, "width", context.viewport_size.width, 0), get_length(element, style, "height", context.viewport_size.height, 0)
+			styled_outlines = text_layout.layout_html_text(element, style, get_length(element, style, "x", context.viewport_size.width, 0), get_length(element, style, "y", context.viewport_size.height, 0), width, height, layout_context)
+		else styled_outlines = text_layout.layout_text(element, style, layout_context) end
+		local text_bounding_box = nil --: is(text_bounding_box, Optional(BoundingBox))
+		for _, styled_outline in ipairs(styled_outlines) do text_bounding_box = unite_boxes(text_bounding_box, styled_outline.bounding_box) end
+		for _, styled_outline in ipairs(styled_outlines) do
+			local shape = create_shape(styled_outline.path, styled_outline.style, context, text_bounding_box)
+			if shape then destination[#destination + 1] = shape end
 		end
 	end
 
-	local function add_use(out, element, own, around)
-		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
+	local function add_use_content(destination, element, style, context)
+		--: is(destination, List(SceneNode)); is(element, Element); is(style, Style); is(context, ContentContext)
 		--: returns()
-		local target = referred(element.attributes.href)
+		local target = find_referenced_element(element.attributes.href)
 		if not target then
-			local address = element.attributes.href or ""
-			if address ~= "" and address:sub(1, 1) ~= "#" then lack("linked images") end
+			local url = element.attributes.href or ""
+			if url ~= "" and url:sub(1, 1) ~= "#" then add_unsupported_feature("linked images") end
 			return
 		end
-		local x, y = length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0)
-		local shown, found = target, {} --: is(shown, Element); is(found, List(Node))
-		inside(shown, function()
-			if shown.name == "symbol" or shown.name == "svg" then
-				local its = style.compute_style(sheets, shown, own)
-				if its.display == "none" and shown.name == "svg" then return end
-				local w = length_of(element, own, "width", around.view.w, length_of(shown, its, "width", around.view.w, around.view.w))
-				local h = length_of(element, own, "height", around.view.h, length_of(shown, its, "height", around.view.h, around.view.h))
-				if not (w > 0 and h > 0) then return end
-				local view, by = view_of(shown), SAME
-				if view then by = fitted(view, w, h) end
-				local group = group_of(nodes_of(shown, its, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, around.fill, around.stroke, around.is_clip)), affine.multiply(style.transform(its.transform), by))
-				local back = paths.inverse(by)
-				if back and its.overflow ~= "visible" then group.frame = mapped(back, { x0 = 0, y0 = 0, x1 = w, y1 = h }) end
-				add_group(found, group)
-			else add_node(found, shown, own, around) end
+		local x, y = get_length(element, style, "x", context.viewport_size.width, 0), get_length(element, style, "y", context.viewport_size.height, 0)
+		local target_element, target_nodes = target, {} --: is(target_element, Element); is(target_nodes, List(SceneNode))
+		visit_reference(target_element, function()
+			if target_element.name == "symbol" or target_element.name == "svg" then
+				local target_style = css_cascade.compute_style(style_rules, target_element, style)
+				if target_style.display == "none" and target_element.name == "svg" then return end
+				local width = get_length(element, style, "width", context.viewport_size.width, get_length(target_element, target_style, "width", context.viewport_size.width, context.viewport_size.width))
+				local height = get_length(element, style, "height", context.viewport_size.height, get_length(target_element, target_style, "height", context.viewport_size.height, context.viewport_size.height))
+				if not (width > 0 and height > 0) then return end
+				local view_box, content_transform = parse_view_box(target_element), IDENTITY
+				if view_box then content_transform = create_view_box_transform(view_box, width, height) end
+				local group = create_group(create_child_nodes(target_element, target_style, create_context(view_box and { width = view_box.width, height = view_box.height } or { width = width, height = height }, context.context_fill, context.context_stroke, context.is_clip_path)), affine.multiply(css_cascade.parse_transform(target_style.transform), content_transform))
+				local inverse_transform = paths.invert_with_relative_tolerance(content_transform)
+				if inverse_transform and target_style.overflow ~= "visible" then group.overflow_clip_box = transform_box(inverse_transform, { x0 = 0, y0 = 0, x1 = width, y1 = height }) end
+				add_group_node(target_nodes, group)
+			else add_element(target_nodes, target_element, style, context) end
 		end)
-		if #found == 0 then return end
-		if x == 0 and y == 0 then for _, one in ipairs(found) do out[#out + 1] = one end
-		else add_group(out, group_of(found, { a = 1, b = 0, c = 0, d = 1, e = x, f = y })) end
+		if #target_nodes == 0 then return end
+		if x == 0 and y == 0 then for _, node in ipairs(target_nodes) do destination[#destination + 1] = node end
+		else add_group_node(destination, create_group(target_nodes, { a = 1, b = 0, c = 0, d = 1, e = x, f = y })) end
 	end
 
-	-- element in what is around it, whose style is `parent`.
-	function add_node(out, element, parent, around)
-		--: is(out, List(Node)); is(element, Element); is(parent, Style); is(around, Around)
+	function add_element(destination, element, parent_style, context)
+		--: is(destination, List(SceneNode)); is(element, Element); is(parent_style, Style); is(context, ContentContext)
 		--: returns()
 		local name = element.name
-		if not (SHAPES[name] or name == "g" or name == "use" or name == "svg" or name == "text" or name == "image" or name == "a" or name == "switch" or name == "foreignObject") then return end
-		if around.is_clip and (name == "g" or name == "svg" or name == "switch" or name == "foreignObject") then return end
-		local own = style.compute_style(sheets, element, parent)
-		if own.display == "none" then return end
-		depth = depth + 1
-		if depth > 4 * DEEPEST then error("its elements are too deep in one another", 0) end
-		local found, frame, inner = {}, nil, SAME --: is(found, List(Node)); is(frame, Optional(Box))
-		if SHAPES[name] then
-			local path = path_of(element, own, around.view)
-			local shape = shape_of(path, own, around, nil)
-			if shape then found[1] = shape end
-			if not around.is_clip and (own["marker-start"] or own["marker-mid"] or own["marker-end"]) and (name == "path" or name == "line" or name == "polyline" or name == "polygon") and own.visibility ~= "hidden" then markers_of(found, element, path, own, around, shape) end
-		elseif name == "use" then add_use(found, element, own, around)
-		elseif name == "image" then add_picture(found, element, own, around)
-		elseif name == "text" or name == "foreignObject" then add_text(found, element, own, around)
+		if not (SHAPE_ELEMENTS[name] or name == "g" or name == "use" or name == "svg" or name == "text" or name == "image" or name == "a" or name == "switch" or name == "foreignObject") then return end
+		if context.is_clip_path and (name == "g" or name == "svg" or name == "switch" or name == "foreignObject") then return end
+		local style = css_cascade.compute_style(style_rules, element, parent_style)
+		if style.display == "none" then return end
+		reference_depth = reference_depth + 1
+		if reference_depth > 4 * MAX_REFERENCE_DEPTH then error("its elements are too deep in one another", 0) end
+		local content_nodes, overflow_clip_box, content_transform = {}, nil, IDENTITY --: is(content_nodes, List(SceneNode)); is(overflow_clip_box, Optional(BoundingBox))
+		if SHAPE_ELEMENTS[name] then
+			local path = create_shape_path(element, style, context.viewport_size)
+			local shape = create_shape(path, style, context, nil)
+			if shape then content_nodes[1] = shape end
+			if not context.is_clip_path and (style["marker-start"] or style["marker-mid"] or style["marker-end"]) and (name == "path" or name == "line" or name == "polyline" or name == "polygon") and style.visibility ~= "hidden" then add_markers(content_nodes, element, path, style, context, shape) end
+		elseif name == "use" then add_use_content(content_nodes, element, style, context)
+		elseif name == "image" then add_image(content_nodes, element, style, context)
+		elseif name == "text" or name == "foreignObject" then add_text_shapes(content_nodes, element, style, context)
 		elseif name == "svg" then
-			local w, h = length_of(element, own, "width", around.view.w, around.view.w), length_of(element, own, "height", around.view.h, around.view.h)
-			local x, y, view = length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0), view_of(element)
-			if w > 0 and h > 0 then
-				if view then inner = fitted(view, w, h) end
-				inner = affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, inner)
-				local back = paths.inverse(inner)
-				if back and own.overflow ~= "visible" then frame = mapped(back, { x0 = x, y0 = y, x1 = x + w, y1 = y + h }) end
-				found = nodes_of(element, own, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, around.fill, around.stroke, false))
+			local width, height = get_length(element, style, "width", context.viewport_size.width, context.viewport_size.width), get_length(element, style, "height", context.viewport_size.height, context.viewport_size.height)
+			local x, y, view_box = get_length(element, style, "x", context.viewport_size.width, 0), get_length(element, style, "y", context.viewport_size.height, 0), parse_view_box(element)
+			if width > 0 and height > 0 then
+				if view_box then content_transform = create_view_box_transform(view_box, width, height) end
+				content_transform = affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, content_transform)
+				local inverse_transform = paths.invert_with_relative_tolerance(content_transform)
+				if inverse_transform and style.overflow ~= "visible" then overflow_clip_box = transform_box(inverse_transform, { x0 = x, y0 = y, x1 = x + width, y1 = y + height }) end
+				content_nodes = create_child_nodes(element, style, create_context(view_box and { width = view_box.width, height = view_box.height } or { width = width, height = height }, context.context_fill, context.context_stroke, false))
 			end
 		elseif name == "switch" then
-			local chosen, has_other = nil, false --: is(chosen, Optional(Element))
-			for _, node in ipairs(elements_of(element)) do if node.name ~= "foreignObject" and node.name ~= "a" then has_other = true end end
+			local chosen_child, has_svg_child = nil, false --: is(chosen_child, Optional(Element))
+			for _, node in ipairs(list_child_elements(element)) do if node.name ~= "foreignObject" and node.name ~= "a" then has_svg_child = true end end
 			local language = "en"
-			for _, node in ipairs(elements_of(element)) do
-				-- What draw.io writes for programs that don't know HTML is more like what it means than its text alone.
-				if not chosen and not (node.name == "foreignObject" and has_other) then
-					local wants = node.attributes.systemLanguage
-					if not wants or wants:lower():find(language, 1, true) then chosen = node end
+			for _, node in ipairs(list_child_elements(element)) do
+				-- The fallback that draw.io writes for programs without HTML support looks better than the bare text of its <foreignObject>.
+				if not chosen_child and not (node.name == "foreignObject" and has_svg_child) then
+					local system_language = node.attributes.systemLanguage
+					if not system_language or system_language:lower():find(language, 1, true) then chosen_child = node end
 				end
 			end
-			if chosen then add_node(found, chosen, own, around) end
-		else found = nodes_of(element, own, around) end
-		depth = depth - 1
-		if #found == 0 then return end
+			if chosen_child then add_element(content_nodes, chosen_child, style, context) end
+		else content_nodes = create_child_nodes(element, style, context) end
+		reference_depth = reference_depth - 1
+		if #content_nodes == 0 then return end
 
-		local transform = style.transform(own.transform)
-		local origin = own["transform-origin"]
+		local transform = css_cascade.parse_transform(style.transform)
+		local origin = style["transform-origin"]
 		if origin then
-			-- Only as lengths, or as words about the box, with transform-box: fill-box not known.
-			local a, b = origin:match("^%s*(%S+)%s*(%S*)")
-			local ox, oy = style.length(a, around.view.w, font_px(own)) or a == "center" and around.view.w / 2 or 0, style.length(b, around.view.h, font_px(own)) or (b == "" or b == "center") and around.view.h / 2 or 0
-			transform = affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = ox, f = oy }, affine.multiply(transform, { a = 1, b = 0, c = 0, d = 1, e = -ox, f = -oy }))
+			-- transform-box: fill-box isn't supported.
+			local origin_x_text, origin_y_text = origin:match("^%s*(%S+)%s*(%S*)")
+			local origin_x, origin_y = css_cascade.parse_length(origin_x_text, context.viewport_size.width, get_font_size_px(style)) or origin_x_text == "center" and context.viewport_size.width / 2 or 0, css_cascade.parse_length(origin_y_text, context.viewport_size.height, get_font_size_px(style)) or (origin_y_text == "" or origin_y_text == "center") and context.viewport_size.height / 2 or 0
+			transform = affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = origin_x, f = origin_y }, affine.multiply(transform, { a = 1, b = 0, c = 0, d = 1, e = -origin_x, f = -origin_y }))
 		end
-		local opacity, blend = around.is_clip and 1 or max(0, min(1, style.number(own.opacity, 1))), own["mix-blend-mode"] or "normal"
-		local clip, mask, filters = clip_of(own["clip-path"], around), nil, {} --: is(mask, Optional(Mask)); is(filters, List(Filter))
-		if not around.is_clip then mask, filters = mask_of(own.mask, around), filters_of(own.filter, own, around) end
+		local opacity, blend_mode = context.is_clip_path and 1 or max(0, min(1, css_cascade.parse_number_or_percentage(style.opacity, 1))), style["mix-blend-mode"] or "normal"
+		local clip_path, mask, filters = create_clip_path(style["clip-path"], context), nil, {} --: is(mask, Optional(SceneMask)); is(filters, List(SvgFilter))
+		if not context.is_clip_path then mask, filters = create_mask(style.mask, context), create_filters(style.filter, style, context) end
 		if opacity <= 0 then return end
-		local is_plain = opacity == 1 and blend == "normal" and not clip and not mask and #filters == 0 and own.isolation ~= "isolate"
-		local is_same = transform.a == 1 and transform.b == 0 and transform.c == 0 and transform.d == 1 and transform.e == 0 and transform.f == 0
-		if is_plain and is_same and not frame and inner == SAME then
-			for _, one in ipairs(found) do out[#out + 1] = one end
+		local has_no_effects = opacity == 1 and blend_mode == "normal" and not clip_path and not mask and #filters == 0 and style.isolation ~= "isolate"
+		local is_identity = transform.a == 1 and transform.b == 0 and transform.c == 0 and transform.d == 1 and transform.e == 0 and transform.f == 0
+		if has_no_effects and is_identity and not overflow_clip_box and content_transform == IDENTITY then
+			for _, node in ipairs(content_nodes) do destination[#destination + 1] = node end
 			return
 		end
-		new_node()
-		local group = group_of(found, transform)
-		if frame or inner ~= SAME then
-			local content = group_of(found, inner)
-			content.frame = frame
-			group = group_of({ content }, transform)
+		count_node()
+		local group = create_group(content_nodes, transform)
+		if overflow_clip_box or content_transform ~= IDENTITY then
+			local content = create_group(content_nodes, content_transform)
+			content.overflow_clip_box = overflow_clip_box
+			group = create_group({ content }, transform)
 		end
-		group.opacity, group.blend, group.clip, group.mask, group.filters, group.is_isolated = opacity, blend, clip, mask, filters, own.isolation == "isolate"
-		-- What a filter makes can go further than what it's made of.
-		local box, ink = group.box, group.ink --: is(ink, Optional(Box))
+		group.opacity, group.blend_mode, group.clip_path, group.mask, group.filters, group.is_isolated = opacity, blend_mode, clip_path, mask, filters, style.isolation == "isolate"
+		local bounding_box, ink_box = group.bounding_box, group.ink_box --: is(ink_box, Optional(BoundingBox))
 		for _, filter in ipairs(filters) do
-			if filter.w < 0 then if ink then ink = { x0 = ink.x0 - filter.h, y0 = ink.y0 - filter.h, x1 = ink.x1 + filter.h, y1 = ink.y1 + filter.h } end
-			elseif filter.is_box then
-				if box then
-					local w, h = box.x1 - box.x0, box.y1 - box.y0
-					ink = { x0 = box.x0 + filter.x * w, y0 = box.y0 + filter.y * h, x1 = box.x0 + (filter.x + filter.w) * w, y1 = box.y0 + (filter.y + filter.h) * h }
+			local ink_outset = filter.ink_outset
+			if ink_outset then if ink_box then ink_box = { x0 = ink_box.x0 - ink_outset, y0 = ink_box.y0 - ink_outset, x1 = ink_box.x1 + ink_outset, y1 = ink_box.y1 + ink_outset } end
+			elseif filter.uses_bounding_box_units then
+				if bounding_box then
+					local box_width, box_height = bounding_box.x1 - bounding_box.x0, bounding_box.y1 - bounding_box.y0
+					ink_box = { x0 = bounding_box.x0 + filter.x * box_width, y0 = bounding_box.y0 + filter.y * box_height, x1 = bounding_box.x0 + (filter.x + filter.width) * box_width, y1 = bounding_box.y0 + (filter.y + filter.height) * box_height }
 				end
-			else ink = { x0 = filter.x, y0 = filter.y, x1 = filter.x + filter.w, y1 = filter.y + filter.h } end
+			else ink_box = { x0 = filter.x, y0 = filter.y, x1 = filter.x + filter.width, y1 = filter.y + filter.height } end
 		end
-		group.ink = ink
-		add_group(out, group)
+		group.ink_box = ink_box
+		add_group_node(destination, group)
 	end
 
-	function nodes_of(element, own, around)
-		--: is(element, Element); is(own, Style); is(around, Around)
-		--: returns(List(Node))
-		local out = {} --: is(out, List(Node))
-		for _, node in ipairs(elements_of(element)) do add_node(out, node, own, around) end
-		return out
+	function create_child_nodes(element, style, context)
+		--: is(element, Element); is(style, Style); is(context, ContentContext)
+		--: returns(List(SceneNode))
+		local child_nodes = {} --: is(child_nodes, List(SceneNode))
+		for _, node in ipairs(list_child_elements(element)) do add_element(child_nodes, node, style, context) end
+		return child_nodes
 	end
 
-	local own, at, view = style_of(root), root.attributes, view_of(root)
-	local px = font_px(own)
-	local function side(name)
+	local root_style, root_attributes, root_view_box = get_document_style(svg_element), svg_element.attributes, parse_view_box(svg_element)
+	local root_font_size_px = get_font_size_px(root_style)
+	local function parse_absolute_length(name)
 		--: is(name, String)
 		--: returns(Optional(Number))
-		local text = own[name] or at[name]
+		local text = root_style[name] or root_attributes[name]
 		if not text or text:find("%%") then return nil end
-		local length = style.length(text, 0, px)
+		local length = css_cascade.parse_length(text, 0, root_font_size_px)
 		return length and length > 0 and length or nil
 	end
-	local w, h = side("width"), side("height")
-	if view then
-		w, h = w or h and h * view.w / view.h or view.w, h or w and w * view.h / view.w or view.h
+	local requested_width, requested_height = parse_absolute_length("width"), parse_absolute_length("height")
+	if root_view_box then
+		requested_width, requested_height = requested_width or requested_height and requested_height * root_view_box.width / root_view_box.height or root_view_box.width, requested_height or requested_width and requested_width * root_view_box.height / root_view_box.width or root_view_box.height
 	end
-	local wide, high = w or 300, h or 150
-	local by = min(1, LONGEST / max(wide, high))
-	local width, height = max(1, floor(wide * by + 0.5)), max(1, floor(high * by + 0.5))
-	local transform = SAME
-	if view then transform = fitted(view, wide, high) end
-	transform = affine.multiply({ a = width / wide, b = 0, c = 0, d = height / high, e = 0, f = 0 }, transform)
-	local nodes = nodes_of(root, own, around_of(view and { w = view.w, h = view.h } or { w = wide, h = high }, nil, nil, false))
-	local group = group_of(nodes, transform)
-	local opacity = max(0, min(1, style.number(own.opacity, 1)))
-	group.opacity = opacity
-	return { width = width, height = height, group = group, texts = wanted_texts, pictures = wanted_pictures, lacks = lacks }
+	local unscaled_width, unscaled_height = requested_width or 300, requested_height or 150
+	local scale = min(1, MAX_SIDE_PIXELS / max(unscaled_width, unscaled_height))
+	local width, height = max(1, floor(unscaled_width * scale + 0.5)), max(1, floor(unscaled_height * scale + 0.5))
+	local transform = IDENTITY
+	if root_view_box then transform = create_view_box_transform(root_view_box, unscaled_width, unscaled_height) end
+	transform = affine.multiply({ a = width / unscaled_width, b = 0, c = 0, d = height / unscaled_height, e = 0, f = 0 }, transform)
+	local root_nodes = create_child_nodes(svg_element, root_style, create_context(root_view_box and { width = root_view_box.width, height = root_view_box.height } or { width = unscaled_width, height = unscaled_height }, nil, nil, false))
+	local root_group = create_group(root_nodes, transform)
+	local opacity = max(0, min(1, css_cascade.parse_number_or_percentage(root_style.opacity, 1)))
+	root_group.opacity = opacity
+	return { width = width, height = height, group = root_group, missing_shaping_requests = missing_shaping_requests, missing_image_urls = missing_image_urls, unsupported_features = unsupported_features }
 end
 
 return M
