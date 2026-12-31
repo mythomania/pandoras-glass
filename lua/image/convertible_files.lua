@@ -279,7 +279,7 @@ function M.new(o, cropping, png_chunk)
 				if not new then return fail(because("Can't be converted", reason_), false) end
 				local name, unwritten, is_place = write(found, part, new.bytes)
 				if not name then return fail(unwritten, is_place) end
-				local lost, problem = new.data_loss_message, picture.problem
+				local lost, problem = new.data_loss_message, picture.display_warning
 				if problem then lost = problem:sub(1, 1):upper() .. problem:sub(2) .. "." .. (lost and "\n" .. lost or "") end
 				finish({ written_name = name, copy_byte_count = #new.bytes, copy_lacks = lost, failed_why = nil, is_folder_closed = false })
 			end)

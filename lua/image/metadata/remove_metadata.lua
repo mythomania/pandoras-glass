@@ -70,7 +70,7 @@ return function(o)
 		if read.found.is_animated then return callback(nil, false, FAILED .. "it's also in the pixels of an animated image.") end
 		o.open({ bytes = bytes }, function(picture, error_message)
 			if not picture then return callback(nil, false, FAILED .. (error_message or "")) end
-			local wanted = { crop_rectangle = part, is_stored = true } --: is(wanted, pictures.ImageReadOptions)
+			local wanted = { crop_rectangle = part, should_keep_stored_colors = true } --: is(wanted, pictures.ImageReadOptions)
 			picture:read(wanted, function(image, trouble)
 				local way = picture.exif_orientation or 1
 				picture:close()

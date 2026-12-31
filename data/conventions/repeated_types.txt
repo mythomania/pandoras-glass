@@ -794,7 +794,7 @@ lua/image/metadata/remove_metadata.lua: Told Options
 lua/image/metadata/stealth_pnginfo.lua: Way
 lua/image/metadata/tiff.lua: Tag Range
 lua/image/metadata/xmp.lua: Property
-lua/image/image.lua: Taken Size ImageRectangle Image Job
+lua/image/image.lua: ImageRectangle Image Job
 lua/image/tiled_image.lua: Held Room Source Options Who Kept Wants Piece Seen
 lua/image/mipmap_tiles.lua: Tile Box ImageRectangle
 lua/image/thumbnails.lua: Options Own

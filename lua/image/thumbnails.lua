@@ -270,7 +270,7 @@ function M.new(o)
 			local w, h, count, alpha = (says[OF_PICTURE] or ""):match("^(%d+) (%d+) (%d+) ([01])$")
 			local width, height, pictures_count = tonumber(w), tonumber(h), tonumber(count)
 			known_of = nil
-			if width and height and pictures_count and width > 0 and height > 0 and pictures_count > 0 then known_of = { width = width, height = height, count = pictures_count, has_alpha = alpha == "1" } end
+			if width and height and pictures_count and width > 0 and height > 0 and pictures_count > 0 then known_of = { width = width, height = height, frame_count = pictures_count, has_alpha = alpha == "1" } end
 			return bytes
 		end
 		local bytes = nil --: is(bytes, Optional(String))
@@ -289,7 +289,7 @@ function M.new(o)
 				put(failed_in, name, write(nothing, nil, texts), path)
 				return kept(nil)
 			end
-			if known then texts[#texts + 1] = ("%s\0%d %d %d %d"):format(OF_PICTURE, known.width, known.height, known.count, known.has_alpha and 1 or 0) end
+			if known then texts[#texts + 1] = ("%s\0%d %d %d %d"):format(OF_PICTURE, known.width, known.height, known.frame_count, known.has_alpha and 1 or 0) end
 			local bytes_of = ""
 			local go_on = create_step_function(function(pause) bytes_of = write(image, pause, texts) end)
 			local function some()

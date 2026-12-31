@@ -136,9 +136,9 @@ function M.new(o)
 		--: is(size, Number)
 		--: returns(Boolean)
 		-- Of an image inside another file, a browser would get that file.
-		if not SHOWN[opened.format] or opened.is_packed then return false end
+		if not SHOWN[opened.format] or opened.is_extracted then return false end
 		-- A browser plays what moves, and a tile of each of its pictures would be far more.
-		return opened.count > 1 or size <= steps.SMALL and (opened.finest < 0 or opened.width * opened.height <= SMALL_PIXELS)
+		return opened.frame_count > 1 or size <= steps.SMALL and (opened.finest_mipmap_level < 0 or opened.width * opened.height <= SMALL_PIXELS)
 	end
 
 	local function look(file, callback)
@@ -146,8 +146,8 @@ function M.new(o)
 		--: is(callback, results.ResultCallback(tiles.TiledImageInfo))
 		--: returns(results.Operation)
 		return with(file, callback, function(opened, content, _, tell)
-			local problem = opened.problem
-			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = opened.shows_preview }
+			local problem = opened.display_warning
+			local seen = { width = opened.width, height = opened.height, frame_count = opened.frame_count, has_alpha = opened.has_alpha, should_display_file = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest_mipmap_level = opened.finest_mipmap_level, display_warning = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = opened.shows_preview }
 			--: is(seen, tiles.TiledImageInfo)
 			tell(results.success(seen))
 		end)
@@ -164,25 +164,25 @@ function M.new(o)
 		if there then return results.deliver_later(o.event_loop, callback, results.success(there)) end
 		return with(file, callback, function(opened, content, operation_sequence, tell)
 			local w, h = opened.width, opened.height
-			local all_of_it = { mipmap_level = steps.get_coarsest_level(w, h), column = 0, row = 0, number = 0 } --: is(all_of_it, tiles.Tile)
+			local all_of_it = { mipmap_level = steps.get_coarsest_level(w, h), column = 0, row = 0, frame_number = 0 } --: is(all_of_it, tiles.Tile)
 			-- Without pixels, it's as sharp in a list as that needs.
-			while all_of_it.mipmap_level > opened.finest and steps.size(math.max(w, h), all_of_it.mipmap_level - 1) <= steps.TILE do all_of_it.mipmap_level = all_of_it.mipmap_level - 1 end
+			while all_of_it.mipmap_level > opened.finest_mipmap_level and steps.size(math.max(w, h), all_of_it.mipmap_level - 1) <= steps.TILE do all_of_it.mipmap_level = all_of_it.mipmap_level - 1 end
 			local one = tile or all_of_it
 			local step = one.mipmap_level
-			local is_there = step >= opened.finest and step <= steps.get_coarsest_level(w, h) and step % 1 == 0 and one.number >= 0 and one.number < opened.count and one.number % 1 == 0
+			local is_there = step >= opened.finest_mipmap_level and step <= steps.get_coarsest_level(w, h) and step % 1 == 0 and one.frame_number >= 0 and one.frame_number < opened.frame_count and one.frame_number % 1 == 0
 				and one.column >= 0 and one.row >= 0 and one.column % 1 == 0 and one.row % 1 == 0
 				and one.column * steps.TILE < steps.size(w, step) and one.row * steps.TILE < steps.size(h, step)
 			if not is_there then return tell(results.failed("This tile doesn't exist.")) end
 			local at, is_over = steps.get_tile_placement(w, h, one), false
-			local request = opened:read({ number = one.number, crop_rectangle = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
-				size = { width = at.tile_width_px, height = at.tile_height_px }, should_average_pixels = true }, function(image, error_message)
+			local request = opened:read({ frame_number = one.frame_number, crop_rectangle = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
+				output_size = { width = at.tile_width_px, height = at.tile_height_px }, should_average_pixels = true }, function(image, error_message)
 				if is_over then return end
 				is_over = true
 				if not image then return tell(results.failed(error_message or "The image can't be read.")) end
 				operation_sequence.set_current_operation(written.write(image, function(made)
 					if made.discriminator == "done" then
 						local bytes = made.value
-						if not tile and SHOWN[opened.format] and not opened.is_packed and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
+						if not tile and SHOWN[opened.format] and not opened.is_extracted and opened.finest_mipmap_level == 0 and opened.frame_count == 1 and #bytes >= CLEARLY * #content then bytes = content end
 						written.store_bytes(file, keeps, bytes)
 						return tell(results.success(bytes))
 					end

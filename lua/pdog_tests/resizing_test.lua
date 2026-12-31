@@ -120,7 +120,7 @@ local function resized(bytes, dimensions, format, more)
 	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
 	picture:close()
 	local again = assert(wait(function(done) its.open({ bytes = new.bytes }, done) end))
-	local image = assert(wait(function(done) again:read({ is_stored = true }, done) end))
+	local image = assert(wait(function(done) again:read({ should_keep_stored_colors = true }, done) end))
 	return image, new, again
 end
 local function near(image, x, y, wanted, most)

@@ -112,9 +112,9 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 local Asked = {}
 Asked.__index = Asked
 function Asked:cancel()
-	if self.is_cancelled then return end
-	self.is_cancelled = true
-	local ends = self.ends
+	if self.is_canceled then return end
+	self.is_canceled = true
+	local ends = self.on_cancel
 	if ends then ends() end
 end
 --: extends(Asked, larges.Request)
@@ -325,7 +325,7 @@ function M.new(o)
 			local key = scale .. " " .. colors .. (peaks and " " .. peaks.count .. " " .. peaks.per or "")
 			local known = sources[key]
 			if known then return known end
-			local source = setmetatable({ width = width, height = ROWS, count = 1, has_alpha = false, finest = -deep, strip = strip_of, scale = scale, colors = spectrogram.colors(colors),
+			local source = setmetatable({ width = width, height = ROWS, frame_count = 1, has_alpha = false, finest_mipmap_level = -deep, strip = strip_of, scale = scale, colors = spectrogram.colors(colors),
 				per = per_column, rate = rate, memory = o.memory, work = work, now_ms = o.now_ms, peaks = peaks }, Tiled)
 			--: is(source.peaks, Optional(films.Peaks))
 			sources[key] = source
@@ -352,18 +352,18 @@ function Tiled:read(wanted, shown)
 	--: is(wanted, pictures.ImageReadOptions); is(shown, pictures.ImageReadCallback)
 	--: returns(Asked)
 	local part = wanted.crop_rectangle or { x = 0, y = 0, width = self.width, height = self.height }
-	local size = wanted.size or { width = ceil(part.width), height = ceil(part.height) }
+	local size = wanted.output_size or { width = ceil(part.width), height = ceil(part.height) }
 	-- How many of the picture's pixels one of the tile's is. The picture's height is a whole number of tiles in every step, so this is exact, which the width of the
 	-- last tile in a row isn't.
 	local by = part.height / size.height
 	local across, down, per = size.width, size.height, self.per * by
-	local request = setmetatable({ is_cancelled = false, ends = nil }, Asked)
-	--: is(request.ends, Optional(Function({}, {})))
+	local request = setmetatable({ is_canceled = false, on_cancel = nil }, Asked)
+	--: is(request.on_cancel, Optional(Function({}, {})))
 	local first = floor(part.x * self.per + 0.5)
 	local heard = function(strip, why)
 		--: is(strip, Optional(spectrogram.Strip)); is(why, Optional(String))
-		request.ends = nil
-		if request.is_cancelled then return end
+		request.on_cancel = nil
+		if request.is_canceled then return end
 		if not strip then return shown(nil, why) end
 		local rows = spectrogram.rows(self.scale, self.rate, self.height / by, part.y / by, down)
 		local px, at, ticks = self.memory.UInt32s(across * down), 0, part.y == 0 and TICKS or 0
@@ -381,13 +381,13 @@ function Tiled:read(wanted, shown)
 			also = marked
 		end
 		self.work(function(until_)
-			while at < down and not request.is_cancelled do
+			while at < down and not request.is_canceled do
 				if self.now_ms() >= until_ then return false end
 				spectrogram.paint(strip, rows, self.colors, px, at, min(down, at + LOOK) - 1, ticks, also)
 				at = at + LOOK
 			end
-			if not request.is_cancelled then
-				local image = { px = px, w = across, h = down, number = 0, length = nil, lengths = nil, width = self.width, height = self.height, image_info = nil, rgba16_pixels = nil } --: is(image, pictures.Image)
+			if not request.is_canceled then
+				local image = { px = px, w = across, h = down, frame_number = 0, frame_duration_seconds = nil, frame_durations_seconds = nil, full_width = self.width, full_height = self.height, image_info = nil, rgba16_pixels = nil } --: is(image, pictures.Image)
 				shown(image, nil)
 			end
 			return true
@@ -396,7 +396,7 @@ function Tiled:read(wanted, shown)
 	--: is(heard, Heard)
 	local hearing = {} --: is(hearing, List(Heard))
 	local columns = { key = ("%d %d %d"):format(per, first, across), first = first, per = per, columns = across, hearing = hearing } --: is(columns, Wanted)
-	request.ends = self.strip(columns, heard)
+	request.on_cancel = self.strip(columns, heard)
 	return request
 end
 --: extends(Tiled, larges.Source)

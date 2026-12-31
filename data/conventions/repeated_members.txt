@@ -3268,7 +3268,7 @@ lua/image/crop_file.lua Quality: quality_preset most_bytes number
 lua/image/crop_file.lua Wanted: picture bytes jpeg crop_rectangle is_png is_jpeg format quality render_overlay
 lua/image/crop_file.lua New: bytes is_png format data_loss_message
 lua/image/crop_file.lua Cropping: grid is_jpeg formats crop
-lua/image/background_pixels.lua Source: width height count read
+lua/image/background_pixels.lua Source: width height frame_count read
 lua/image/background_pixels.lua Wanted: memory crop_rectangle render_overlay mode is_named_nine timers
 lua/image/background_pixels.lua BackgroundImage: changes image width height insets error_message release
 lua/image/flattened.lua Format: name label endings full small about read_facts
@@ -3291,9 +3291,9 @@ lua/image/jpeg_writing.lua Component: id across down
 lua/image/jpeg_writing.lua What: width height bits components quantizers density head colors
 lua/image/jpeg_writing.lua From: bytes segments
 lua/image/jpeg_writing.lua Writing: file blocks kept
-lua/image/jpeg_writing.lua Codes: counts symbols lengths codes
+lua/image/jpeg_writing.lua Codes: counts symbols codes
 lua/image/large_image.lua Request: cancel
-lua/image/large_image.lua Source: width height count has_alpha finest read
+lua/image/large_image.lua Source: width height frame_count has_alpha finest_mipmap_level read
 lua/image/large_image.lua Within: of part
 lua/image/large_image.lua Shared: of shown first
 lua/image/libraries.lua Build: sha256 size
@@ -3339,19 +3339,18 @@ lua/image/metadata/tiff.lua Range: from to
 lua/image/metadata/xmp.lua Property: prefix name entry text
 lua/image/metadata/xmp.lua Xmp: properties
 lua/image/image.lua ImageReaderOptions: files memory root socket start now_ms libraries containers
-lua/image/image.lua Taken: note width height
-lua/image/image.lua Containers: begins take
-lua/image/image.lua Drawings: limits prepare
-lua/image/image.lua Size: width height
-lua/image/image.lua ImageReadOptions: number crop_rectangle size fit is_stored is_deep
-lua/image/image.lua ImageInfo: width height count has_alpha finest
-lua/image/image.lua Image: number length lengths width height image_info
+lua/image/image.lua ExtractedImageInfo: note width height
+lua/image/image.lua VectorImageRenderer: limits prepare
+lua/image/image.lua ImageSize: width height
+lua/image/image.lua ImageReadOptions: frame_number crop_rectangle
+lua/image/image.lua ImageInfo: width height frame_count has_alpha finest_mipmap_level
+lua/image/image.lua Image: frame_number image_info
 lua/image/image.lua Job: request fit run failed
 lua/image/image.lua Pool: waiting
 lua/image/tiled_image.lua Held: used is_wanted forget
 lua/image/tiled_image.lua Room: most taken clock all
-lua/image/tiled_image.lua Source: width height count has_alpha finest bytes
-lua/image/tiled_image.lua TiledImage: width height finest count has_alpha tile want changes release
+lua/image/tiled_image.lua Source: width height frame_count has_alpha finest_mipmap_level bytes
+lua/image/tiled_image.lua TiledImage: width height finest_mipmap_level frame_count has_alpha tile want changes release
 lua/image/tiled_image.lua Options: source room
 lua/image/tiled_image.lua Kept: image held
 lua/image/tiled_image.lua Wants: who tiles later
@@ -3359,14 +3358,14 @@ lua/image/tiled_image.lua Getting: name stop is_over
 lua/image/tiled_image.lua Piece: tile image at box
 lua/image/tiled_image.lua TiledImageView: release
 lua/image/tiled_image.lua Seen: share
-lua/image/mipmap_tiles.lua Tile: column row number
+lua/image/mipmap_tiles.lua Tile: column row frame_number
 lua/image/mipmap_tiles.lua Box: x y w h
 lua/image/mipmap_tiles.lua ImageRectangle: x y width height
 lua/image/mipmap_tiles.lua TilePlacement: x y w h
 lua/image/mipmap_tiles.lua -: tile far
 lua/image/thumbnails.lua Options: files memory event_loop now_unix_seconds get_storage_properties root name most_bytes log
 lua/image/thumbnails.lua Own: bytes seen_at disk
-lua/image/tiles.lua TiledImageInfo: width height count has_alpha is_small media_type finest problem shows_preview
+lua/image/tiles.lua TiledImageInfo: width height frame_count has_alpha media_type finest_mipmap_level shows_preview
 lua/image/tiles.lua TileRequest: file tile
 lua/image/tiles.lua Tiles: read_info
 lua/image/orientation.lua Area: x y width height
@@ -3376,7 +3375,7 @@ lua/image/sandboxed_image_decoder.lua Tiles: streams x y w h background colors p
 lua/image/sandboxed_image_decoder.lua Source: track tiles properties
 lua/image/sandboxed_image_decoder.lua Found: source alpha w h format
 lua/image/sandboxed_image_decoder.lua Pending: stream context
-lua/image/sandboxed_image_decoder.lua Piece: number x y w h is_stored is_deep
+lua/image/sandboxed_image_decoder.lua Piece: number x y w h
 lua/image/sandboxed_image_encoder.lua Libraries: write
 lua/image/image_encoder.lua Options: files memory root start library
 lua/image/image_encoder.lua What: format width height quality effort exif
@@ -4378,7 +4377,7 @@ lua/ui/field_help.lua Item: label about changes
 lua/ui/field_help.lua Popup: kind at texts items active caret to
 lua/ui/field_help.lua Key: key shift ctrl alt super
 lua/ui/object_fit_css.lua Picture: address w h
-lua/ui/grid.lua Options: event_loop table copy open is_small show_message saved_state
+lua/ui/grid.lua Options: event_loop table copy open show_message saved_state
 lua/ui/grid.lua Line: row first fixed
 lua/ui/grid.lua Place: key at number column
 lua/ui/grid.lua Area: from to

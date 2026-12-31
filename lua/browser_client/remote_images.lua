@@ -136,7 +136,7 @@ function M.new(o)
 	local function read_tile(file, tile, told)
 		--: is(file, File); is(tile, Tile); is(told, Function({ Optional(String), Optional(String) }, {}))
 		--: returns(Stop)
-		local wanted = { file = file, tile = { mipmap_level = tile.mipmap_level, column = tile.column, row = tile.row, number = tile.number } } --: is(wanted, tiles_of.TileRequest)
+		local wanted = { file = file, tile = { mipmap_level = tile.mipmap_level, column = tile.column, row = tile.row, frame_number = tile.frame_number } } --: is(wanted, tiles_of.TileRequest)
 		return patiently(function(hear) return tiles.read_tile(wanted, hear) end, told)
 	end
 
@@ -167,18 +167,18 @@ function M.new(o)
 		stop = patiently(function(hear) return tiles.read_info(file, hear) end, function(look, why)
 			--: is(look, Optional(tiles_of.TiledImageInfo))
 			if not look then return told(nil, why) end
-			local width, height, count, has_alpha = look.width, look.height, look.count, look.has_alpha
-			if look.is_small then
+			local width, height, count, has_alpha = look.width, look.height, look.frame_count, look.has_alpha
+			if look.should_display_file then
 				stop = whole(file, look, function(address, trouble)
 					if not address then return told(nil, trouble) end
-					told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, address = address, tiles = nil, close = function() end, problem = look.problem, shows_preview = look.shows_preview }, nil)
+					told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest_mipmap_level, address = address, tiles = nil, close = function() end, problem = look.display_warning, shows_preview = look.shows_preview }, nil)
 				end)
 				return
 			end
 			local last = steps.get_coarsest_level(width, height)
-			local of = stepped.new({ room = room, max_concurrent_fetches = AT_ONCE, source = { width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, fetch_tile = function(tile, done)
+			local of = stepped.new({ room = room, max_concurrent_fetches = AT_ONCE, source = { width = width, height = height, frame_count = count, has_alpha = has_alpha, finest_mipmap_level = look.finest_mipmap_level, fetch_tile = function(tile, done)
 				-- The one that lists have, too.
-				if tile.mipmap_level == last and tile.number == 0 then return small(file, done) end
+				if tile.mipmap_level == last and tile.frame_number == 0 then return small(file, done) end
 				return read_tile(file, tile, function(content, trouble)
 					if content then done(address_of(content), nil) else done(nil, trouble) end
 				end)
@@ -186,7 +186,7 @@ function M.new(o)
 				local at = steps.get_tile_placement(width, height, tile)
 				return at.tile_width_px * at.tile_height_px * 4
 			end } }) --: is(of, stepped.TiledImage(String))
-			told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, address = nil, tiles = of, close = function() of.release() end, problem = look.problem, shows_preview = look.shows_preview }, nil)
+			told({ width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest_mipmap_level, address = nil, tiles = of, close = function() of.release() end, problem = look.display_warning, shows_preview = look.shows_preview }, nil)
 		end)
 		return function() stop() end
 	end, fitting = function(file, wide, told)
@@ -195,7 +195,7 @@ function M.new(o)
 			--: is(look, Optional(tiles_of.TiledImageInfo))
 			if not look then return told(nil, why) end
 			local width, height = look.width, look.height
-			if look.is_small then return told({ address = address_at(file, look), width = width }, nil) end
+			if look.should_display_file then return told({ address = address_at(file, look), width = width }, nil) end
 			local last = steps.get_coarsest_level(width, height)
 			local step = steps.enough(last, math.min(1, wide / width), 1)
 			while step < last and steps.size(width, step) * steps.size(height, step) > MOST_PIXELS do step = step + 1 end

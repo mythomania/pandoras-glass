@@ -79,7 +79,7 @@ return function(o)
 			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.Source)
 			local large = larges.new(source, timers)
 			local solid, own, opening = nil, nil, nil --: is(solid, Optional(solids.Solid)); is(own, Optional(pictures.Picture)); is(opening, Optional(pictures.Request))
-			local has_solid = picture.has_alpha and picture.count > 1
+			local has_solid = picture.has_alpha and picture.frame_count > 1
 			local function close()
 				local one = own
 				own = nil
@@ -125,14 +125,14 @@ return function(o)
 			local x, y = o.cropping.grid(picture, jpeg)
 			grid = { x = x, y = y }
 		end
-		local problem = picture.problem
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = picture.shows_preview, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, start_display = show, fill = function(part, shapes, mode, is_named_nine, timers)
+		local problem = picture.display_warning
+		local new = { width = picture.width, height = picture.height, count = picture.frame_count, has_alpha = picture.has_alpha, finest = picture.finest_mipmap_level, content = bytes, is_png = is_png, grid = grid, problem = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." or nil, shows_preview = picture.shows_preview, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, start_display = show, fill = function(part, shapes, mode, is_named_nine, timers)
 			return filled.new(picture, { memory = o.memory, crop_rectangle = part, render_overlay = over_of(shapes, 1), mode = mode, is_named_nine = is_named_nine, timers = timers })
 		end, reload = again, crop = function(part, as, shapes, by, give)
 			local function run(of, its, after)
 				--: is(of, pictures.Picture); is(its, pictures.ImageRectangle); is(after, Function({}, {}))
 				--: returns()
-				o.cropping.crop({ picture = of, bytes = bytes, jpeg = jpeg, crop_rectangle = its, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { quality_preset = as.quality_preset, most_bytes = as.most_bytes, number = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlarged) }, function(made, why)
+				o.cropping.crop({ picture = of, bytes = bytes, jpeg = jpeg, crop_rectangle = its, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { quality_preset = as.quality_preset, most_bytes = as.most_bytes, number = as.number }, should_remove_hidden_data = false, render_overlay = over_of(shapes, of.enlargement_factor) }, function(made, why)
 					after()
 					give(made and { content = made.bytes, is_png = made.is_png, format = made.format, data_loss_message = made.data_loss_message }, why)
 				end)
@@ -140,7 +140,7 @@ return function(o)
 			if by <= 1 then return run(picture, part, function() end) end
 			o.open({ bytes = bytes, enlarged = by }, function(new, why)
 				if not new then return give(nil, why) end
-				local its = steps.enlarged(part, new.enlarged, new.width, new.height)
+				local its = steps.enlarged(part, new.enlargement_factor, new.width, new.height)
 				run(new, { x = its.x, y = its.y, width = its.width, height = its.height }, function() new:close() end)
 			end)
 		end, create_copy_without_metadata = function(part, shapes, give) without(bytes, part, over_of(shapes, 1), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
@@ -177,7 +177,7 @@ return function(o)
 		if not recognized.is(begins, "picture") then return told(nil) end
 		read(function(content)
 			if content.discriminator ~= "done" or content.value == "" then return told(nil) end
-			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)
+			o.read({ bytes = content.value }, { max_output_size = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)
 		end)
 	end
 	-- One for all windows, as it can be large, and without its animation.

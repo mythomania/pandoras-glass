@@ -99,7 +99,7 @@ function M.new(o)
 		local steps = results.create_operation_sequence()
 		open(file, nil, steps, function(result) told(result) end, function(picture, bytes)
 			local jpeg = cropping.parse_jpeg(bytes)
-			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.ImageFormatInfo)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.frame_count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { exif_orientation = picture.exif_orientation, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.ImageFormatInfo)
 			picture:close()
 			told(results.success(out))
 		end)
@@ -161,7 +161,7 @@ function M.new(o)
 			return steps.operation
 		end
 		open(file, by > 1 and by or nil, steps, function(result) told(result) end, function(picture, bytes)
-			local wide, high = floor(picture.width / picture.enlarged + 0.5), floor(picture.height / picture.enlarged + 0.5)
+			local wide, high = floor(picture.width / picture.enlargement_factor + 0.5), floor(picture.height / picture.enlargement_factor + 0.5)
 			local x, y, w, h = part and part.x or 0, part and part.y or 0, part and part.width or wide, part and part.height or high
 			-- It comes from another device.
 			local is_inside = x >= 0 and y >= 0 and w >= 1 and h >= 1 and x + w <= wide and y + h <= high
@@ -169,9 +169,9 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The image has changed."))
 			end
-			local own_part = steps_of.enlarged({ x = x, y = y, width = w, height = h }, picture.enlarged, picture.width, picture.height)
+			local own_part = steps_of.enlarged({ x = x, y = y, width = w, height = h }, picture.enlargement_factor, picture.width, picture.height)
 			-- Rounding can add a row and a column.
-			if picture.enlarged > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MOST_ENLARGED then
+			if picture.enlargement_factor > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MOST_ENLARGED then
 				picture:close()
 				return told(results.failed("The image would be too large."))
 			end

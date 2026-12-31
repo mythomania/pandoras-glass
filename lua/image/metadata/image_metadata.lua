@@ -76,7 +76,7 @@ function M.new(o)
 		--: is(s, String); is(callback, Function({ Read }, {}))
 		--: returns()
 		local packed = o.flattened
-		if packed and packed.begins(s:sub(1, 4096)) then
+		if packed and packed.can_extract_from(s:sub(1, 4096)) then
 			packed.read_facts_of(s, function(read_, error_message)
 				local found, sections = interpret_packed(read_, error_message, #s)
 				callback({ container = nil, found = found, hidden = nil, sections = sections, contents = {} })
@@ -128,7 +128,7 @@ function M.new(o)
 			if part.discriminator == "failed" then return callback(results.success(nil)) end
 			if part.discriminator ~= "done" then return callback(part) end
 			local s = part.value
-			if s and packed and packed.begins(s:sub(1, 4096)) then return steps.set_current_operation(read_packed(packed)) end
+			if s and packed and packed.can_extract_from(s:sub(1, 4096)) then return steps.set_current_operation(read_packed(packed)) end
 			if not s then return callback(results.success(nil)) end
 			local worked, all = pcall(function()
 				local _, found = found_in(s)

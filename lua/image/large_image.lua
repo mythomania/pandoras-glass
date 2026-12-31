@@ -36,7 +36,7 @@ local LOST = 1000
 -- What a Source's `read` gives back: cancel() makes that nobody hears of it any more. For a Source that isn't a file's picture, such as a spectrogram.
 --: Request = { cancel = Method({}, {}) }
 --: extends(pictures.Request, Request)
---: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { Request }) }
+--: Source = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { Request }) }
 --: extends(pictures.Picture, Source)
 --: extends(controls.Box, steps.Box)
 --: Begin = Function({ Function({ Optional(pictures.Image) }, {}) }, {})
@@ -75,13 +75,13 @@ local function share_of(picture)
 	local known = shares[picture]
 	if known then return known end
 	local shown = {} --: is(shown, List(Large))
-	local source = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest, release_image = function() end,
+	local source = { width = picture.width, height = picture.height, frame_count = picture.frame_count, has_alpha = picture.has_alpha, finest_mipmap_level = picture.finest_mipmap_level, release_image = function() end,
 		bytes = function(tile)
 			local at = steps.get_tile_placement(picture.width, picture.height, tile)
 			return at.tile_width_px * at.tile_height_px * 4
 		end, fetch_tile = function(tile, done)
 			local at = steps.get_tile_placement(picture.width, picture.height, tile)
-			local wanted = { number = tile.number, should_average_pixels = true, size = { width = at.tile_width_px, height = at.tile_height_px },
+			local wanted = { frame_number = tile.frame_number, should_average_pixels = true, output_size = { width = at.tile_width_px, height = at.tile_height_px },
 				crop_rectangle = { x = at.x, y = at.y, width = min(at.w, picture.width - at.x), height = min(at.h, picture.height - at.y) } }
 			--: is(wanted, pictures.ImageReadOptions)
 			local request = picture:read(wanted, function(image, error_message)
@@ -116,17 +116,17 @@ function M.new(picture, all)
 	if inside then whole, part = inside.of, inside.part end
 	local shared = share_of(whole)
 	local large = setmetatable({ part = part, whole = whole, timers = all, viewer = steppeds.viewer({ tiled_image = shared.of, share = function() return 1 end, is_remote = false }),
-		shared = shared, timer = nil, number = 0, ends = nil, lengths = nil, bytes = 0, error_message = nil, scaling = nil, changes = shared.of.changes, steps = nil }, Large)
+		shared = shared, timer = nil, frame_number = 0, frame_end_ms = nil, frame_durations_seconds = nil, bytes = 0, error_message = nil, scaling = nil, changes = shared.of.changes, steps = nil }, Large)
 	--: is(large.timer, Optional(timers.Timer))
 	-- ends: when the time of the picture is over, on the clock of the timers; nil: nothing has played yet. bytes: of what is seen of one picture
-	--: is(large.ends, Optional(Number))
-	--: is(large.lengths, Optional(List(Number)))
+	--: is(large.frame_end_ms, Optional(Number))
+	--: is(large.frame_durations_seconds, Optional(List(Number)))
 	--: is(large.error_message, Optional(String))
 	--: is(large.scaling, Optional(scalings.Scaling))
 	--: is(large.steps, Optional(scaled.ImagePyramid))
 	local of = shared.of
 	-- What draws it asks here, so it's also known then whether the next of several can come.
-	local as = { is_animated = whole.count > 1, width = of.width, height = of.height, last_level = of.coarsest_level, changes = of.changes, tile = of.tile, request_visible_tiles = function(visible_box, scale, number, is_moving)
+	local as = { is_animated = whole.frame_count > 1, width = of.width, height = of.height, last_level = of.coarsest_mipmap_level, changes = of.changes, tile = of.tile, request_visible_tiles = function(visible_box, scale, number, is_moving)
 		local pieces, is_all = large.viewer.select_tiles(visible_box, scale, number, is_moving, large:ahead())
 		local parts = {}
 		--: is(parts, List(scaled.TileImage))
@@ -136,7 +136,7 @@ function M.new(picture, all)
 			parts[index] = { tile = piece.tile, image = piece.image, tile_placement = piece.at, box = piece.box }
 		end
 		local first = pieces[1]
-		if first then large.lengths = first.image.lengths end
+		if first then large.frame_durations_seconds = first.image.frame_durations_seconds end
 		if is_all then large:go_on() end
 		return parts, is_all
 	end }
@@ -163,7 +163,7 @@ function Large:draw(list, w, h, visible_box, scale)
 	local before = self.shared.first
 	if before then list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = before, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down }) end
 	--: is(box, steps.Box)
-	list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "steps", image_pyramid = of, number = self.number, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down,
+	list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "steps", image_pyramid = of, number = self.frame_number, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down,
 		visible_source_box = box, scaling = self.scaling })
 end
 
@@ -171,7 +171,7 @@ end
 function Large:length(number)
 	--: is(number, Number)
 	--: returns(Number)
-	local lengths = self.lengths
+	local lengths = self.frame_durations_seconds
 	local ms = (lengths and lengths[number + 1] or 0) * 1000
 	return ms <= TOO_SHORT and INSTEAD or ms
 end
@@ -180,10 +180,10 @@ end
 function Large:ahead()
 	--: returns(Number)
 	local count, ms = 0, 0
-	if not self.lengths or self.bytes == 0 then return 0 end
-	while count < self.whole.count - 1 and (count == 0 or ms < AHEAD and (count + 1) * self.bytes <= MOST_AHEAD) do
+	if not self.frame_durations_seconds or self.bytes == 0 then return 0 end
+	while count < self.whole.frame_count - 1 and (count == 0 or ms < AHEAD and (count + 1) * self.bytes <= MOST_AHEAD) do
 		count = count + 1
-		ms = ms + self:length((self.number + count) % self.whole.count)
+		ms = ms + self:length((self.frame_number + count) % self.whole.frame_count)
 	end
 	return count
 end
@@ -194,22 +194,22 @@ local function advance(large)
 	--: is(large, Large)
 	--: returns()
 	local now = large.timers.last_run_at_ms
-	local ends = large.ends or now
+	local ends = large.frame_end_ms or now
 	if now - ends > LOST then ends = now end
 	repeat
-		large.number = (large.number + 1) % large.whole.count
-		ends = ends + large:length(large.number)
+		large.frame_number = (large.frame_number + 1) % large.whole.frame_count
+		ends = ends + large:length(large.frame_number)
 	until ends > now
-	large.timer, large.ends = nil, ends
+	large.timer, large.frame_end_ms = nil, ends
 	large.changes:record_change("")
 end
 
 -- Called when all of the current picture is drawn, so nothing goes on while the window can't be seen.
 function Large:go_on()
-	if self.whole.count < 2 or self.timer or not self.lengths then return end
-	local ends = self.ends
+	if self.whole.frame_count < 2 or self.timer or not self.frame_durations_seconds then return end
+	local ends = self.frame_end_ms
 	local function run() advance(self) end
-	self.timer = ends and self.timers:schedule_at(ends, run) or self.timers:schedule_after(self:length(self.number), run)
+	self.timer = ends and self.timers:schedule_at(ends, run) or self.timers:schedule_after(self:length(self.frame_number), run)
 end
 
 function Large:release()

@@ -21,7 +21,7 @@ local MOST = 2 ^ 24
 -- As in image.large_image, in ms.
 local TOO_SHORT, INSTEAD = 10, 100
 
---: Source = { width = Number, height = Number, count = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
+--: Source = { width = Number, height = Number, frame_count = Number, read = Method({ pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
 --: extends(pictures.Picture, Source)
 --: extends(pictures.Image, paints.Image)
 --: RenderOverlay = Function({ pictures.ImageRectangle }, { memories.UInt32s })
@@ -89,7 +89,7 @@ function M.new(picture, wanted)
 		if waits and all then all:cancel_timer(waits) end
 	end
 	local function read()
-		local options = { number = number, crop_rectangle = part, size = { width = max(1, floor(part.width * by + 0.5)), height = max(1, floor(part.height * by + 0.5)) }, should_average_pixels = true } --: is(options, pictures.ImageReadOptions)
+		local options = { frame_number = number, crop_rectangle = part, output_size = { width = max(1, floor(part.width * by + 0.5)), height = max(1, floor(part.height * by + 0.5)) }, should_average_pixels = true } --: is(options, pictures.ImageReadOptions)
 		request = picture:read(options, function(got, error_message)
 			request = nil
 			if is_over then return end
@@ -116,13 +116,13 @@ function M.new(picture, wanted)
 			end
 			if is_mirrored then now = mirrored(memory, now) end
 			image = now
-			local all, ms = wanted.timers, (got.length or 0) * 1000
-			if all and picture.count > 1 then go_on = function()
+			local all, ms = wanted.timers, (got.frame_duration_seconds or 0) * 1000
+			if all and picture.frame_count > 1 then go_on = function()
 				-- What comes late doesn't delay all after it, unless it wasn't seen meanwhile.
 				local next_at = max(all.last_run_at_ms, (ends or all.last_run_at_ms) + (ms <= TOO_SHORT and INSTEAD or ms))
 				ends = next_at
 				timer = all:schedule_at(next_at, function()
-					timer, number = nil, (number + 1) % picture.count
+					timer, number = nil, (number + 1) % picture.frame_count
 					read()
 				end)
 			end end

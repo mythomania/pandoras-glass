@@ -59,10 +59,10 @@ return function(options)
 	local function given_picture(own)
 		--: is(own, picture_library.Picture)
 		--: returns(pictures.Picture)
-		local seconds, starts, lengths = nil, { 0 }, own.lengths
+		local seconds, starts, lengths = nil, { 0 }, own.frame_durations_seconds
 		--: is(seconds, Optional(Number))
 		--: is(starts, List(Number))
-		if lengths and own.count > 1 then
+		if lengths and own.frame_count > 1 then
 			local sum = 0
 			for i, length in ipairs(lengths) do
 				sum = sum + length
@@ -72,13 +72,13 @@ return function(options)
 		end
 		return { discriminator = "given", source = { width_px = own.width, height_px = own.height, seconds = seconds, read = function(at, told)
 			local number = 0
-			for i = 2, own.count do if at >= (starts[i] or math.huge) then number = i - 1 end end
+			for i = 2, own.frame_count do if at >= (starts[i] or math.huge) then number = i - 1 end end
 			return asked(told, function(answer)
 				if own.is_closed then
 					tools.schedule(function() answer(nil, GONE) end, tools.now_ms())
 					return function() end
 				end
-				local request = own:read({ number = number }, function(image, why) answer(image and images.of_screen(memory, image, 0, 0) or nil, why) end)
+				local request = own:read({ frame_number = number }, function(image, why) answer(image and images.of_screen(memory, image, 0, 0) or nil, why) end)
 				return function() request:cancel() end
 			end)
 		end } }
@@ -95,8 +95,8 @@ return function(options)
 				if result.discriminator ~= "done" then return told(result) end
 				local own, losses = result.value, {}
 				--: is(losses, List(results.DataLoss))
-				if own.problem then losses[#losses + 1] = { lost_item_description = "a part of the picture, or of its colors", reason = own.problem } end
-				local opened = { picture = given_picture(own), icc_profile = own.profile, exif = nil, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
+				if own.display_warning then losses[#losses + 1] = { lost_item_description = "a part of the picture, or of its colors", reason = own.display_warning } end
+				local opened = { picture = given_picture(own), icc_profile = own.icc_profile_bytes, exif = nil, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
 				told(results.success_with_data_losses(opened, losses))
 			end, function(answer)
 				local is_stopped = false

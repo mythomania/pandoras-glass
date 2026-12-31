@@ -69,21 +69,21 @@ local MOST_TEXT = 2 ^ 25
 -- Of a drawing. With it, a tile of image.mipmap_tiles is made of whole pixels.
 local FINEST = -9
 
---: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, socket = event_loops.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(Drawings), containers = Optional(Containers) }
+--: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, socket = event_loops.WaitableEventLoop, start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(VectorImageRenderer), containers = Optional(EmbeddedImageExtractor) }
 -- begins: whether a file that begins with these bytes holds an image. take(file, fit, done): done(bytes, why, taken): the file of that image. fit: of a Picture that is read once: a small one is enough for this
---: Taken = { note = Optional(String), width = Optional(Number), height = Optional(Number) }
---: Containers = { begins = Function({ String }, { Boolean }), take = Function({ files.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}) }
+--: ExtractedImageInfo = { note = Optional(String), width = Optional(Number), height = Optional(Number) }
+--: EmbeddedImageExtractor = { can_extract_from = Function({ String }, { Boolean }), extract_image = Function({ files.File, Optional(ImageSize), Function({ Optional(String), Optional(String), Optional(ExtractedImageInfo) }, {}) }, {}) }
 -- begins: whether a file that begins with these bytes is one. prepare: its process has said what it lacks: puts it together with the file, for another process. read: for pictures in it, or nil if it is itself
 -- in another one, as that could go on without end
---: ReadEmbeddedImage = Function({ String, Size, Function({ Optional(Image) }, {}) }, {})
---: Drawings = { module = String, limits = processes.SandboxLimits, step_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
---: Size = { width = Number, height = Number }
+--: ReadEmbeddedImage = Function({ String, ImageSize, Function({ Optional(Image) }, {}) }, {})
+--: VectorImageRenderer = { module = String, limits = processes.SandboxLimits, step_ms = Number, matches_first_bytes = Function({ String }, { Boolean }), prepare = Function({ String, String, Optional(ReadEmbeddedImage), Function({ String }, {}) }, {}) }
+--: ImageSize = { width = Number, height = Number }
 --: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
 --: extends(ImageRectangle, turned.Area)
 --: local Limits = processes.SandboxLimits
---: ImageReadOptions = { number = Optional(Number), crop_rectangle = Optional(ImageRectangle), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), should_average_pixels = Optional(Boolean), is_deep = Optional(Boolean) }
---: ImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number) }
---: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, image_info = Optional(ImageInfo) }
+--: ImageReadOptions = { frame_number = Optional(Number), crop_rectangle = Optional(ImageRectangle), output_size = Optional(ImageSize), max_output_size = Optional(ImageSize), should_keep_stored_colors = Optional(Boolean), should_average_pixels = Optional(Boolean), should_read_16_bit_channels = Optional(Boolean) }
+--: ImageInfo = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, finest_mipmap_level = Optional(Number) }
+--: Image = { rgba16_pixels = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, frame_number = Number, frame_duration_seconds = Optional(Number), frame_durations_seconds = Optional(List(Number)), full_width = Number, full_height = Number, image_info = Optional(ImageInfo) }
 --: extends(Image, raster.Image)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
@@ -92,12 +92,12 @@ Request.__index = Request
 
 local function new_request()
 	--: returns(Request)
-	return setmetatable({ is_cancelled = false, ends = nil }, Request)
+	return setmetatable({ is_canceled = false, on_cancel = nil }, Request)
 end
 function Request:cancel()
-	if self.is_cancelled then return end
-	self.is_cancelled = true
-	local ends = self.ends
+	if self.is_canceled then return end
+	self.is_canceled = true
+	local ends = self.on_cancel
 	if ends then ends() end
 end
 
@@ -107,7 +107,7 @@ Picture.__index = Picture
 --: ImageReadCallback = Function({ Optional(Image), Optional(String) }, {})
 -- run: does it, with a process that knows the picture, and calls the function when it's done, whatever came of it. failed: gets why
 -- it couldn't begin.
---: Job = { request = Request, fit = Optional(Size), run = Function({ processes.SandboxedProcess, Function({}, {}) }, {}), failed = Function({ Optional(String) }, {}) }
+--: Job = { request = Request, fit = Optional(ImageSize), run = Function({ processes.SandboxedProcess, Function({}, {}) }, {}), failed = Function({ Optional(String) }, {}) }
 -- All pictures of a program. waiting: those that have jobs, in the order of these. working: how many processes there are.
 --: Pool = { opts = ImageReaderOptions, waiting = List(Picture), working = List(Picture) }
 
@@ -153,20 +153,20 @@ local function read_about(self, all, profile)
 		local seconds = tonumber(length)
 		lengths[#lengths + 1] = seconds and seconds >= 0 and seconds < 2 ^ 32 and seconds or 0
 	end
-	local known = self.known
+	local known = self.expected_image_info
 	local width, height = way > 4 and h or w, way > 4 and w or h
-	if known and (known.width ~= width or known.height ~= height or known.count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("the file now contains a different image", 0) end
-	self.stored_w, self.stored_h, self.exif_orientation = w, h, way
+	if known and (known.width ~= width or known.height ~= height or known.frame_count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("the file now contains a different image", 0) end
+	self.stored_width, self.stored_height, self.exif_orientation = w, h, way
 	self.width, self.height = width, height
-	self.has_alpha, self.alpha_apart, self.format = list[4] == "1", list[5] == "1", list[6] or ""
-	self.count, self.lengths = max(1, #lengths), #lengths > 1 and lengths or nil
-	self.problem, self.profile = list[7] ~= "" and list[7] or nil, profile
-	self.bits, self.is_gray, self.numbers = tonumber(list[9]) or 8, list[10] == "1", not profile and (list[11] or ""):match("^%d+ %d+$") or nil
-	self.change = nil
+	self.has_alpha, self.has_separate_alpha, self.format = list[4] == "1", list[5] == "1", list[6] or ""
+	self.frame_count, self.frame_durations_seconds = max(1, #lengths), #lengths > 1 and lengths or nil
+	self.display_warning, self.icc_profile_bytes = list[7] ~= "" and list[7] or nil, profile
+	self.bits_per_channel, self.is_grayscale, self.cicp_color_codes = tonumber(list[9]) or 8, list[10] == "1", not profile and (list[11] or ""):match("^%d+ %d+$") or nil
+	self.color_conversion = nil
 	if profile then
 		local change, error_message = colors.colors(profile, self.pool.opts.memory)
-		self.change = change
-		if error_message then self.problem = self.problem or "its colors may be inaccurate: " .. error_message end
+		self.color_conversion = change
+		if error_message then self.display_warning = self.display_warning or "its colors may be inaccurate: " .. error_message end
 	end
 end
 
@@ -174,7 +174,7 @@ end
 local function look(self, process, fit, done)
 	--: is(self, Picture)
 	--: is(process, processes.SandboxedProcess)
-	--: is(fit, Optional(Size))
+	--: is(fit, Optional(ImageSize))
 	--: is(done, Function({ Optional(String), Number, Optional(String) }, {}))
 	--: returns()
 	local drawings = self.is_drawn and self.pool.opts.drawings or nil
@@ -196,15 +196,15 @@ local function look(self, process, fit, done)
 		if ok and by and finest < 0 then
 			local across, down = floor(self.width * by + 0.5), floor(self.height * by + 0.5)
 			if not (by >= 1 and across <= 2 ^ 24 and down <= 2 ^ 24 and across * down <= 2 ^ 40) then return done("the image would be too large", 0) end
-			self.enlarged, finest = by, 0
+			self.enlargement_factor, finest = by, 0
 			local is_turned = self.exif_orientation > 4
-			self.width, self.height, self.stored_w, self.stored_h = across, down, is_turned and down or across, is_turned and across or down
-			self.finest = finest
-			return process:send_request({ self.stored_w, self.stored_h }, "enlarge", self.step_ms, function(heard, trouble)
+			self.width, self.height, self.stored_width, self.stored_height = across, down, is_turned and down or across, is_turned and across or down
+			self.finest_mipmap_level = finest
+			return process:send_request({ self.stored_width, self.stored_height }, "enlarge", self.step_ms, function(heard, trouble)
 				done(not heard and (trouble or "it can't be read") or nil, 0, heard and wants > 0 and room:text(size + more, wants) or nil)
 			end)
 		end
-		self.finest = finest
+		self.finest_mipmap_level = finest
 		done(not ok and (wrong or "") or nil, 0, ok and wants > 0 and room:text(size + more, wants) or nil)
 	end)
 end
@@ -219,7 +219,7 @@ local function begin(self)
 	local function finish()
 		if is_ended then return end
 		is_ended = true
-		self.is_busy, self.running, job.request.ends = false, nil, nil
+		self.is_busy, self.running, job.request.on_cancel = false, nil, nil
 		if self.is_once then self:close() end
 		pool.opts.socket.schedule(function() go_on(pool) end, 0)
 	end
@@ -229,12 +229,12 @@ local function begin(self)
 		if is_ended then return end
 		-- The next one gets a new one.
 		stop(self)
-		if not job.request.is_cancelled then job.failed(error_message) end
+		if not job.request.is_canceled then job.failed(error_message) end
 		finish()
 	end
 	-- What nobody else wants needn't come to its end.
 	if self.is_once then
-		job.request.ends = function()
+		job.request.on_cancel = function()
 			stop(self)
 			finish()
 		end
@@ -251,7 +251,7 @@ local function begin(self)
 	local its_file = file
 	--: is(its_file, files.File)
 	local drawings, containers = pool.opts.drawings, pool.opts.containers
-	local first = (drawings and not self.is_drawn or containers and not self.is_packed) and file:bytes(0, 4096)
+	local first = (drawings and not self.is_drawn or containers and not self.is_extracted) and file:bytes(0, 4096)
 	local begins = first and first:text(0, first:size()) or ""
 	if drawings and not self.is_drawn and drawings.matches_first_bytes(begins) then self.is_drawn = true end
 	local libraries = pool.opts.libraries
@@ -270,9 +270,9 @@ local function begin(self)
 		if not all or not of then return fail("it can't be read") end
 		stop(self)
 		self.is_prepared = true
-		of.prepare(all:text(0, all:size()), wants, not self.is_inside and self.read_inside or nil, function(bytes)
+		of.prepare(all:text(0, all:size()), wants, not self.is_embedded and self.read_embedded_image or nil, function(bytes)
 			if is_ended then return end
-			if self.is_closed or job.request.is_cancelled then return finish() end
+			if self.is_closed or job.request.is_canceled then return finish() end
 			local new, error_message = pool.opts.files.in_memory("film", bytes)
 			if not new then return fail(error_message) end
 			its_file:close()
@@ -295,7 +295,7 @@ local function begin(self)
 		pool.working[#pool.working + 1] = self
 		look(self, new, job.fit, function(problem, lacks, wants)
 			--: is(problem, Optional(String)); is(lacks, Number); is(wants, Optional(String))
-			if lacks > 0 and not is_ended and not job.request.is_cancelled then
+			if lacks > 0 and not is_ended and not job.request.is_canceled then
 				local full, missing = full_one()
 				if full then
 					stop(self)
@@ -305,9 +305,9 @@ local function begin(self)
 				if lacks == 2 then problem = missing end
 			end
 			if problem then return fail(problem) end
-			self.problem = self.note or self.problem
-			if wants and not self.is_prepared and not is_ended and not job.request.is_cancelled then return prepare(wants) end
-			if job.request.is_cancelled then return finish() end
+			self.display_warning = self.note or self.display_warning
+			if wants and not self.is_prepared and not is_ended and not job.request.is_canceled then return prepare(wants) end
+			if job.request.is_canceled then return finish() end
 			job.run(new, finish)
 		end)
 	end
@@ -319,20 +319,20 @@ local function begin(self)
 		if not library then return fail(missing) end
 		start_with(library)
 	end
-	if not containers or self.is_packed or not containers.begins(begins) then return start() end
+	if not containers or self.is_extracted or not containers.can_extract_from(begins) then return start() end
 	-- From here on the file is the image that was in it.
-	containers.take(its_file, self.is_once and job.fit or nil, function(bytes, error_message, taken)
-		--: is(taken, Optional(Taken))
+	containers.extract_image(its_file, self.is_once and job.fit or nil, function(bytes, error_message, taken)
+		--: is(taken, Optional(ExtractedImageInfo))
 		if is_ended then return end
-		if self.is_closed or job.request.is_cancelled then return finish() end
+		if self.is_closed or job.request.is_canceled then return finish() end
 		local new, trouble = nil, error_message --: is(new, Optional(files.File))
 		if bytes then new, trouble = pool.opts.files.in_memory("film", bytes) end
 		if not new then return fail(trouble) end
 		its_file:close()
-		its_file, self.file, self.is_packed = new, new, true
+		its_file, self.file, self.is_extracted = new, new, true
 		local width, height = taken and taken.width, taken and taken.height
-		local outer = width and height and { width = width, height = height } or nil --: is(outer, Optional(Size))
-		self.note, self.outer = taken and taken.note, outer
+		local outer = width and height and { width = width, height = height } or nil --: is(outer, Optional(ImageSize))
+		self.note, self.full_size = taken and taken.note, outer
 		self.shows_preview = self.note ~= nil
 		start()
 	end)
@@ -347,7 +347,7 @@ function go_on(pool)
 		local picture = waiting[i]
 		if not picture then return end
 		local job = picture.jobs[1]
-		while job and job.request.is_cancelled do
+		while job and job.request.is_canceled do
 			table.remove(picture.jobs, 1)
 			job = picture.jobs[1]
 		end
@@ -364,7 +364,7 @@ function go_on(pool)
 				local idle, moving = nil, nil --: is(idle, Optional(Picture)); is(moving, Optional(Picture))
 				for _, other_picture in ipairs(pool.working) do
 					if not other_picture.is_busy then
-						if other_picture.count > 1 then moving = moving or other_picture else idle = idle or other_picture end
+						if other_picture.frame_count > 1 then moving = moving or other_picture else idle = idle or other_picture end
 					end
 				end
 				if not idle and #pool.working >= MOST_MOVING then idle = moving end
@@ -409,17 +409,17 @@ local function wanted(self, options)
 	--: is(self, Picture)
 	--: is(options, ImageReadOptions)
 	--: returns(ImageRectangle, Number, Number)
-	whole(options.number or 0, 0, self.count - 1, "the number of a picture")
+	whole(options.frame_number or 0, 0, self.frame_count - 1, "the number of a picture")
 	local all = { x = 0, y = 0, width = self.width, height = self.height }
 	--: is(all, ImageRectangle)
 	local part = options.crop_rectangle or all
 	whole(part.x, 0, self.width - 1, "the left of a part") whole(part.y, 0, self.height - 1, "the top of a part")
 	whole(part.width, 1, self.width - part.x, "the width of a part") whole(part.height, 1, self.height - part.y, "the height of a part")
-	local w, h, fit = part.width, part.height, options.fit
-	if options.size then
-		w, h = options.size.width, options.size.height
+	local w, h, fit = part.width, part.height, options.max_output_size
+	if options.output_size then
+		w, h = options.output_size.width, options.output_size.height
 	elseif fit then
-		local by = min(2 ^ -self.finest, fit.width / w, fit.height / h)
+		local by = min(2 ^ -self.finest_mipmap_level, fit.width / w, fit.height / h)
 		if not (by > 0) then error("a picture can't fit in " .. fit.width .. "x" .. fit.height, 0) end
 		w, h = max(1, floor(w * by + 0.5)), max(1, floor(h * by + 0.5))
 	end
@@ -443,7 +443,7 @@ local function get_deep(self, process, from, count, width, deep, first, right, d
 				deep:set(to, values:get(offset)) deep:set(to + 1, values:get(offset + 1)) deep:set(to + 2, values:get(offset + 2)) deep:set(to + 3, values:get(offset + 3))
 			end
 		end
-		if not self.alpha_apart then return done(nil) end
+		if not self.has_separate_alpha then return done(nil) end
 		process:send_request({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
 			local alpha = memory.UInt16s(width * count)
 			if not its then return done(trouble or "the image can't be read") end
@@ -470,7 +470,7 @@ local function get_rows(self, process, from, count, width, done)
 		if not answer then return done(nil, nil, error_message) end
 		local px = memory.UInt32s(width * count)
 		if not process:read_from_shared_memory(0, px:bytes()) then return done(nil, nil, "the image can't be read") end
-		if not self.alpha_apart then return done(px, nil, nil) end
+		if not self.has_separate_alpha then return done(px, nil, nil) end
 		process:send_request({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
 			local alpha = memory.Bytes(width * count)
 			if not its then return done(nil, nil, trouble) end
@@ -491,19 +491,19 @@ function read_with(self, process, options, request, done)
 	local opts = self.pool.opts
 	local memory, now_ms, wake = opts.memory, opts.now_ms, opts.socket.schedule
 	local part, w, h = wanted(self, options)
-	local way, change, is_deep = self.exif_orientation, not options.is_stored and self.change or nil, options.is_deep == true
+	local way, change, is_deep = self.exif_orientation, not options.should_keep_stored_colors and self.color_conversion or nil, options.should_read_16_bit_channels == true
 	if is_deep and (w ~= part.width or h ~= part.height) then error("an image with 16 bits per color can't have a different size", 0) end
 	local deep = is_deep and memory.UInt16s(w * h * 4) or nil
 	-- From here on as it's stored: turned the other way.
 	local to_w, to_h, part_w, part_h = w, h, part.width, part.height
 	if way > 4 then to_w, to_h, part_w, part_h = h, w, part_h, part_w end
-	local place = turned.as_stored(way, self.stored_w, self.stored_h, part)
+	local place = turned.as_stored(way, self.stored_width, self.stored_height, part)
 	local first, right, down = turned.spread(way, to_w, to_h)
 
 	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
 	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
 	local gets_smaller = not self.is_drawn and self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
-	local reduces = gets_smaller and (self.is_mixed or self.alpha_apart or not options.should_average_pixels)
+	local reduces = gets_smaller and (self.has_partly_transparent_pixels or self.has_separate_alpha or not options.should_average_pixels)
 	local is_tried = gets_smaller and not reduces
 	local ask_w, ask_h = reduces and part_w or to_w, reduces and part_h or to_h
 	local px = memory.UInt32s(is_deep and 0 or w * h)
@@ -511,9 +511,9 @@ function read_with(self, process, options, request, done)
 	local band = max(1, floor(BAND / ask_w))
 
 	local function finish_all()
-		local number, lengths, outer = options.number or 0, self.lengths, self.outer
-		done({ rgba16_pixels = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = outer and outer.width or self.width, height = outer and outer.height or self.height,
-			image_info = not outer and { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha, finest = self.finest } or nil })
+		local number, lengths, outer = options.frame_number or 0, self.frame_durations_seconds, self.full_size
+		done({ rgba16_pixels = deep, px = px, w = w, h = h, frame_number = number, frame_duration_seconds = lengths and lengths[number + 1] or nil, frame_durations_seconds = lengths, full_width = outer and outer.width or self.width, full_height = outer and outer.height or self.height,
+			image_info = not outer and { width = self.width, height = self.height, frame_count = self.frame_count, has_alpha = self.has_alpha, finest_mipmap_level = self.finest_mipmap_level } or nil })
 	end
 	-- Goes through count rows, a few at a time.
 	local function rows(count, row, width, after)
@@ -524,7 +524,7 @@ function read_with(self, process, options, request, done)
 		--: returns()
 		local y, look_after = 0, max(1, floor(LOOK / width))
 		local function some()
-			if request.is_cancelled then return after() end
+			if request.is_canceled then return after() end
 			local until_ = now_ms() + SLICE
 			while y < count do
 				row(y)
@@ -538,10 +538,10 @@ function read_with(self, process, options, request, done)
 	local function get(from)
 		--: is(from, Number)
 		--: returns()
-		if request.is_cancelled then return done(nil) end
+		if request.is_canceled then return done(nil) end
 		if from >= ask_h then
 			if not reducer then return finish_all() end
-			return rows(to_h, function(y) finishing.finish(reducer.px:subarray(y * to_w, to_w), nil, to_w, change, px, first + y * down, right, options.is_stored) end, to_w, finish_all)
+			return rows(to_h, function(y) finishing.finish(reducer.px:subarray(y * to_w, to_w), nil, to_w, change, px, first + y * down, right, options.should_keep_stored_colors) end, to_w, finish_all)
 		end
 		local count = min(band, ask_h - from)
 		if deep then
@@ -553,7 +553,7 @@ function read_with(self, process, options, request, done)
 		get_rows(self, process, from, count, ask_w, function(pixels, alpha, error_message)
 			if not pixels then return done(nil, error_message) end
 			if is_tried and finishing.is_mixed(pixels, count * ask_w) then
-				self.is_mixed = true
+				self.has_partly_transparent_pixels = true
 				return read_with(self, process, options, request, done)
 			end
 			rows(count, function(y)
@@ -561,12 +561,12 @@ function read_with(self, process, options, request, done)
 				if reducer then
 					reducer:row(row, its_alpha)
 				else
-					finishing.finish(row, its_alpha, ask_w, change, px, first + (from + y) * down, right, options.is_stored)
+					finishing.finish(row, its_alpha, ask_w, change, px, first + (from + y) * down, right, options.should_keep_stored_colors)
 				end
 			end, ask_w, function() get(from + count) end)
 		end)
 	end
-	process:send_request({ options.number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.is_stored or is_deep) and 1 or 0) + (options.should_average_pixels and 2 or 0) + (is_deep and 4 or 0) }, "piece", self.step_ms,
+	process:send_request({ options.frame_number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.should_keep_stored_colors or is_deep) and 1 or 0) + (options.should_average_pixels and 2 or 0) + (is_deep and 4 or 0) }, "piece", self.step_ms,
 		function(answer, error_message)
 			if not answer then return done(nil, error_message) end
 			get(0)
@@ -579,9 +579,9 @@ local function read(self, options, done)
 	--: is(done, ImageReadCallback)
 	--: returns(Request)
 	local request = new_request()
-	local part, size = options.crop_rectangle, options.size
+	local part, size = options.crop_rectangle, options.output_size
 	-- Only for a whole picture is it known now how small it may be decoded.
-	local fit = not part and (size or options.fit) or nil
+	local fit = not part and (size or options.max_output_size) or nil
 	add(self, { request = request, fit = fit or { width = 2 ^ 30, height = 2 ^ 30 }, failed = function(error_message) done(nil, error_message) end, run = function(process, finish)
 		--: is(process, processes.SandboxedProcess)
 		--: is(finish, Function({}, {}))
@@ -590,12 +590,12 @@ local function read(self, options, done)
 				--: is(image, Optional(Image))
 				--: is(why, Optional(String))
 				finish()
-				if not request.is_cancelled then done(image, why) end
+				if not request.is_canceled then done(image, why) end
 			end)
 		end)
 		if ok then return end
 		finish()
-		if not request.is_cancelled then done(nil, error_message) end
+		if not request.is_canceled then done(nil, error_message) end
 	end })
 	return request
 end
@@ -611,7 +611,7 @@ function Picture:close()
 	if self.is_closed then return end
 	self.is_closed, self.jobs = true, {}
 	local running = self.running
-	if running then running.is_cancelled = true end
+	if running then running.is_canceled = true end
 	stop(self)
 	remove(self.pool.waiting, self)
 	local file = self.file
@@ -638,11 +638,11 @@ local function new(pool, from, is_once, is_inside)
 	local jobs = {}
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
-		width = 0, height = 0, stored_w = 0, stored_h = 0, exif_orientation = 1, format = "", count = 1, lengths = nil, has_alpha = false, bits = 8, is_gray = false, numbers = nil,
-		alpha_apart = false, finest = 0, enlarged = 1, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil, is_packed = false, shows_preview = false, note = nil, outer = nil }, Picture)
-	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.SandboxedProcess)); is(self.lengths, Optional(List(Number)))
-	--: is(self.numbers, Optional(String)); is(self.read_inside, Optional(ReadEmbeddedImage)); is(self.note, Optional(String)); is(self.outer, Optional(Size))
-	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(ImageInfo))
+		width = 0, height = 0, stored_width = 0, stored_height = 0, exif_orientation = 1, format = "", frame_count = 1, frame_durations_seconds = nil, has_alpha = false, bits_per_channel = 8, is_grayscale = false, cicp_color_codes = nil,
+		has_separate_alpha = false, finest_mipmap_level = 0, enlargement_factor = 1, is_drawn = false, is_prepared = false, is_embedded = is_inside, read_embedded_image = nil, step_ms = STEP_MS, has_partly_transparent_pixels = false, icc_profile_bytes = nil, color_conversion = nil, display_warning = nil, expected_image_info = nil, is_extracted = false, shows_preview = false, note = nil, full_size = nil }, Picture)
+	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.SandboxedProcess)); is(self.frame_durations_seconds, Optional(List(Number)))
+	--: is(self.cicp_color_codes, Optional(String)); is(self.read_embedded_image, Optional(ReadEmbeddedImage)); is(self.note, Optional(String)); is(self.full_size, Optional(ImageSize))
+	--: is(self.icc_profile_bytes, Optional(String)); is(self.color_conversion, Optional(colors.Change)); is(self.display_warning, Optional(String)); is(self.expected_image_info, Optional(ImageInfo))
 	return self
 end
 
@@ -651,7 +651,7 @@ return function(opts)
 	local pool = { opts = opts, waiting = {}, working = {} }
 	--: is(pool, Pool)
 	local function read_inside(bytes, fit, done)
-		read(new(pool, { bytes = bytes }, true, true), { fit = fit, should_average_pixels = true }, function(image) done(image) end)
+		read(new(pool, { bytes = bytes }, true, true), { max_output_size = fit, should_average_pixels = true }, function(image) done(image) end)
 	end
 	--: is(read_inside, ReadEmbeddedImage)
 	local function open(from, done, known)
@@ -660,11 +660,11 @@ return function(opts)
 		--: is(known, Optional(ImageInfo))
 		--: returns(Request)
 		local self, request = new(pool, from, false, false), new_request()
-		self.read_inside = read_inside
-		request.ends = function() self:close() end
+		self.read_embedded_image = read_inside
+		request.on_cancel = function() self:close() end
 		if known then
-			self.known, self.width, self.height, self.count, self.has_alpha, self.finest = known, known.width, known.height, known.count, known.has_alpha, known.finest or 0
-			opts.socket.schedule(function() if not request.is_cancelled then done(self) end end, 0)
+			self.expected_image_info, self.width, self.height, self.frame_count, self.has_alpha, self.finest_mipmap_level = known, known.width, known.height, known.frame_count, known.has_alpha, known.finest_mipmap_level or 0
+			opts.socket.schedule(function() if not request.is_canceled then done(self) end end, 0)
 			return request
 		end
 		add(self, { request = request, fit = nil, failed = function(error_message)
@@ -682,7 +682,7 @@ return function(opts)
 		--: is(done, ImageReadCallback)
 		--: returns(Request)
 		local self = new(pool, from, true, false)
-		self.read_inside = read_inside
+		self.read_embedded_image = read_inside
 		return read(self, options, done)
 	end
 	return { open = open, read = read_once }

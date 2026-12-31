@@ -132,7 +132,7 @@ function Scaler:with_edges(of, part, edge)
 	for index = 0, 8 do
 		local column, row = tile.column + index % 3 - 1, tile.row + floor(index / 3) - 1
 		if index ~= 4 and column >= 0 and row >= 0 then
-			local one = of.tile({ mipmap_level = tile.mipmap_level, column = column, row = row, number = tile.number })
+			local one = of.tile({ mipmap_level = tile.mipmap_level, column = column, row = row, frame_number = tile.frame_number })
 			if one then around[index], has = one, bor(has, lshift(1, index)) end
 		end
 	end

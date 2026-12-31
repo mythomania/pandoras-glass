@@ -101,7 +101,7 @@ function M.first(looks, path, read_picture, callback)
 	looks.find(path, ASKED, function(found)
 		local bytes = found.bytes
 		if not bytes then return callback(nil, nil) end
-		read_picture({ bytes = bytes }, { fit = { width = MOST, height = MOST } }, function(image) callback(image, image and found.known) end)
+		read_picture({ bytes = bytes }, { max_output_size = { width = MOST, height = MOST } }, function(image) callback(image, image and found.known) end)
 	end)
 end
 

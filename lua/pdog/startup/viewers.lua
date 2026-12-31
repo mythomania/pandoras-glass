@@ -47,7 +47,7 @@ local vrm = require("model_3d.vrm")
 local weights = require("model_weights.model_weights")
 local web_loading = require("pdog.web_loading")
 
---: extends(drawn_document.Fit, pictures.Size)
+--: extends(drawn_document.Fit, pictures.ImageSize)
 
 --: Spectrograms = { tiles = sound_spectrograms.Service, look = Function({}, { String, String }) }
 --: Ways = {
@@ -256,8 +256,8 @@ return function(o)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = sys.files.status(path)
 			if not about or about.file_type ~= "file" then return done(nil, "No file at this path.") end
-			sys.read_image({ path = path }, { fit = fit }, function(image, why) done(image, why) end)
-		end, picture_of = function(bytes, fit, done) sys.read_image({ bytes = bytes }, { fit = fit }, function(image, why) done(image, why) end) end })
+			sys.read_image({ path = path }, { max_output_size = fit }, function(image, why) done(image, why) end)
+		end, picture_of = function(bytes, fit, done) sys.read_image({ bytes = bytes }, { max_output_size = fit }, function(image, why) done(image, why) end) end })
 	local data_way = require("pdog.viewers.data")({ now_ms = sys.now_ms, schedule = sys.schedule }, coloring, view_of, data_schemas, font_families, document_drawing)
 	local text_way = require("pdog.viewers.text")(coloring, o.text_help, require("pdog.caret_description"))
 	local document_way = require("pdog.viewers.document").new({ text = text_way, find_default_view = view_of, web = loading and loading.way or nil, drawing = document_drawing })
@@ -266,14 +266,14 @@ return function(o)
 	local weights_ways = require("pdog.viewers.file_header")({ id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.read_json_view } })
 	-- The largest icon of a Windows program, decoded where images are.
 	local executable_ways = require("pdog.viewers.file_header")({ id = "executable", data = data_way, reading = { is_named = executables.is_named, matches = executables.matches, show = executables.read_json_view, icon = executables.icon }, picture_of = function(bytes, side, told)
-		sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+		sys.read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	-- A VRM avatar: what it says about itself, and the thumbnail that it carries, decoded where images are.
 	local avatars = { is_named = vrm.is_named, matches = vrm.matches, show = vrm.read_metadata_json, icon = vrm.icon } --: is(avatars, facts.Reading)
 	-- A .glb can be an avatar too. Only the file of a window is looked at for that, once, as it's read while the window waits; one that isn't on a disk isn't.
 	local is_avatar, avatars_known = {}, 0 --: is(is_avatar, Map(String, Boolean))
 	local avatar_ways = require("pdog.viewers.file_header")({ id = "avatar", data = data_way, reading = avatars, picture_of = function(bytes, side, told)
-		sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+		sys.read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end, also_fits = function(name, at)
 		if not name:lower():find("%.glb$") then return false end
 		local known = is_avatar[at]
@@ -319,7 +319,7 @@ return function(o)
 	end
 	local font_folder = sys.user_font_folder_path
 	local sound_packs = require("pdog.viewers.sound_pack").new({ sound_output = sys.sound_output_device, pack_sound_decoder = { open_sound_file = sys.open_video, allocate_floats = sys.memory.Floats }, generate_random_bytes = sys.random_bytes, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
-		sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+		sys.read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	local extension_views = extension_ways.new(o.shown_extensions, document_way, require("pdog.startup.extensions").AT)
 	local ways = {
@@ -331,7 +331,7 @@ return function(o)
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("pdog.viewers.font").new(require("pdog.opening_fonts")({ reader = sys.font_reader, path_of = on_disk.path_of, names = o.character_names }), font_folder and require("pdog.installing_fonts").new({ files = sys.files, home = home, folder = font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
 		also.new(require("pdog.viewers.video")({ shared = spectrograms.plays, peaks = sound_peaks.wave, peaks_of = sound_peaks.of, wave_color = o.wave_color, stage = stage, display = sound_display, show = show_sound, open = sys.open_video, play = sys.play_video, memory = sys.memory, takes_planes = sys.gpu_selector and sys.gpu_selector.is_gpu_rendering, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
-			sys.read_image(from, { fit = { width = side, height = side } }, function(image) told(image) end)
+			sys.read_image(from, { max_output_size = { width = side, height = side } }, function(image) told(image) end)
 		end }), { alternative_views = { spectrograms.other }, return_action_id = "as_player" }),
 		require("pdog.viewers.table")({ tools = { now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
@@ -370,7 +370,7 @@ return function(o)
 		require("pdog.viewers.list_row")({ id = "history_step", shows = "pdog.history_rows.Row", kind = require("pdog.list_types").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "software.software_rows.Listing", row = "software.software_rows.Row", kind = require("pdog.list_types").software, labels = shipped.list_labels.software or {} }),
 		require("pdog.viewers.software")({ id = "software_row", shows = "software.software_rows.Row", kind = require("pdog.list_types").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
-			read_icon = function(path, side, told) sys.read_image({ path = path }, { fit = { width = side, height = side } }, function(image) told(image) end) end }),
+			read_icon = function(path, side, told) sys.read_image({ path = path }, { max_output_size = { width = side, height = side } }, function(image) told(image) end) end }),
 		require("pdog.viewers.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
 		-- A row of that list is opened as its folder (pdog.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
 		require("pdog.viewers.list_row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("pdog.list_types").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
@@ -392,7 +392,7 @@ return function(o)
 		random_bytes = sys.random_bytes, palette = shipped.palette,
 		readers = opening_boards.readers({ now_ms = sys.now_ms, schedule = sys.schedule, now_unix_seconds = sys.now_unix_seconds, random_bytes = sys.random_bytes }),
 		font = letters, kind = function(path) return sys.files.find_file_type(path) end, read_file = function(path) return (sys.files.read_file(path)) end,
-		read_picture = function(bytes, side, done) sys.read_image({ bytes = bytes }, { fit = { width = side, height = side } }, function(image, why) done(image, why) end) end,
+		read_picture = function(bytes, side, done) sys.read_image({ bytes = bytes }, { max_output_size = { width = side, height = side } }, function(image, why) done(image, why) end) end,
 		picture_of = o.picture_of, things = o.things,
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.

@@ -133,7 +133,7 @@ local function in_tiles(browser, of, part, source, share)
 		local waits, names, has_names = source.has_alpha and not is_all, {}, false --: is(names, Set(String))
 		if not waits or next(all) == nil then
 			for _, piece in ipairs(pieces) do
-				if not waits or piece.tile.mipmap_level == source.coarsest_level then names[steps.name(piece.tile)], has_names = true, true end
+				if not waits or piece.tile.mipmap_level == source.coarsest_mipmap_level then names[steps.name(piece.tile)], has_names = true, true end
 			end
 			for _, piece in ipairs(pieces) do if names[steps.name(piece.tile)] then add(inside, piece.tile, piece.image, function() clear(names) end) end end
 		end

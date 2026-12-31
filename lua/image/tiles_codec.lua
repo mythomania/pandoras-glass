@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "e6f168fa"
+local TYPES_HASH = "7e63dbd5"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Tiles_by_registered_object = weak_maps.create() --: is(Tiles_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, tiles.Tiles))
@@ -20,13 +20,13 @@ function M.TiledImageInfo(_)
 		--: is(value, tiles.TiledImageInfo)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")), codec.serialize_field("count", codec.number.write(value.count, path .. "/count")), codec.serialize_field("has_alpha", codec.boolean.write(value.has_alpha, path .. "/has_alpha")), codec.serialize_field("is_small", codec.boolean.write(value.is_small, path .. "/is_small")), codec.serialize_field("media_type", codec.text.write(value.media_type, path .. "/media_type")), codec.serialize_field("finest", codec.number.write(value.finest, path .. "/finest")), codec.serialize_field("problem", codec.optional(codec.text).write(value.problem, path .. "/problem")), codec.serialize_field("shows_preview", codec.boolean.write(value.shows_preview, path .. "/shows_preview")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")), codec.serialize_field("frame_count", codec.number.write(value.frame_count, path .. "/frame_count")), codec.serialize_field("has_alpha", codec.boolean.write(value.has_alpha, path .. "/has_alpha")), codec.serialize_field("should_display_file", codec.boolean.write(value.should_display_file, path .. "/should_display_file")), codec.serialize_field("media_type", codec.text.write(value.media_type, path .. "/media_type")), codec.serialize_field("finest_mipmap_level", codec.number.write(value.finest_mipmap_level, path .. "/finest_mipmap_level")), codec.serialize_field("display_warning", codec.optional(codec.text).write(value.display_warning, path .. "/display_warning")), codec.serialize_field("shows_preview", codec.boolean.write(value.shows_preview, path .. "/shows_preview")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(tiles.TiledImageInfo)
 		local fields = json_validation.expect_fields(value)
-		return { width = codec.number.read(fields.width), height = codec.number.read(fields.height), count = codec.number.read(fields.count), has_alpha = codec.boolean.read(fields.has_alpha), is_small = codec.boolean.read(fields.is_small), media_type = codec.text.read(fields.media_type), finest = codec.number.read(fields.finest), problem = codec.optional(codec.text).read(fields.problem), shows_preview = codec.boolean.read(fields.shows_preview) }
+		return { width = codec.number.read(fields.width), height = codec.number.read(fields.height), frame_count = codec.number.read(fields.frame_count), has_alpha = codec.boolean.read(fields.has_alpha), should_display_file = codec.boolean.read(fields.should_display_file), media_type = codec.text.read(fields.media_type), finest_mipmap_level = codec.number.read(fields.finest_mipmap_level), display_warning = codec.optional(codec.text).read(fields.display_warning), shows_preview = codec.boolean.read(fields.shows_preview) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))
@@ -42,13 +42,13 @@ function M.Tile(_)
 		--: is(value, tiles.Tile)
 		--: is(path, String)
 		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("mipmap_level", codec.number.write(value.mipmap_level, path .. "/mipmap_level")), codec.serialize_field("column", codec.number.write(value.column, path .. "/column")), codec.serialize_field("row", codec.number.write(value.row, path .. "/row")), codec.serialize_field("number", codec.number.write(value.number, path .. "/number")) }) .. "}"
+		return "{" .. codec.join_fields({ codec.serialize_field("mipmap_level", codec.number.write(value.mipmap_level, path .. "/mipmap_level")), codec.serialize_field("column", codec.number.write(value.column, path .. "/column")), codec.serialize_field("row", codec.number.write(value.row, path .. "/row")), codec.serialize_field("frame_number", codec.number.write(value.frame_number, path .. "/frame_number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(tiles.Tile)
 		local fields = json_validation.expect_fields(value)
-		return { mipmap_level = codec.number.read(fields.mipmap_level), column = codec.number.read(fields.column), row = codec.number.read(fields.row), number = codec.number.read(fields.number) }
+		return { mipmap_level = codec.number.read(fields.mipmap_level), column = codec.number.read(fields.column), row = codec.number.read(fields.row), frame_number = codec.number.read(fields.frame_number) }
 	end
 	local function key_from_value()
 		--: returns(Optional(String))

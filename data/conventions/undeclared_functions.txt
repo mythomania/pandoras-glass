@@ -152,7 +152,7 @@ lua/gpu/vulkan_device.lua: return Room_.bytes Nothing_.wait Card.allocate Card.f
 lua/graphs/drawing.lua: Shown.draw
 lua/image/cropped_reader.lua: Cropped.read
 lua/image/heif.lua: return
-lua/image/image.lua: Request.cancel job.request.ends Picture.close return
+lua/image/image.lua: Request.cancel job.request.on_cancel Picture.close return
 lua/image/jpeg_again.lua: return
 lua/image/jpeg_blocks.lua: return
 lua/image/jpeg_crop.lua: return

@@ -148,7 +148,7 @@ function M.new(o)
 			if y >= part.height then return callback(nil) end
 			local high = min(rows, part.height - y)
 			local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.ImageRectangle)
-			local wanted = { crop_rectangle = its, size = { width = part.width, height = high }, is_stored = true, is_deep = is_deep } --: is(wanted, pictures.ImageReadOptions)
+			local wanted = { crop_rectangle = its, output_size = { width = part.width, height = high }, should_keep_stored_colors = true, should_read_16_bit_channels = is_deep } --: is(wanted, pictures.ImageReadOptions)
 			read_from(source, wanted, function(image, error_message)
 				if not image then return callback(error_message or "the image can't be read") end
 				run(function(pause) each(image, pause) end, function(trouble)
@@ -177,11 +177,11 @@ function M.new(o)
 		--: is(wanted, Wanted)
 		--: returns(List(png_file.Chunk), List(String), Boolean)
 		local picture, chunks, lost = wanted.picture, {}, {} --: is(chunks, List(png_file.Chunk)); is(lost, List(String))
-		if picture.count > 1 then lost[1] = "Only the first frame of the animation is kept." end
+		if picture.frame_count > 1 then lost[1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
-		if picture.bits > 16 then lost[#lost + 1] = "Color depth is reduced to 16 bits per channel." end
-		if wanted.bytes:sub(1, 8) == in_png.BEGINS then return in_png.list_color_and_density_chunks(wanted.bytes), lost, picture.is_gray end
-		local profile, numbers = picture.profile, picture.numbers
+		if picture.bits_per_channel > 16 then lost[#lost + 1] = "Color depth is reduced to 16 bits per channel." end
+		if wanted.bytes:sub(1, 8) == in_png.BEGINS then return in_png.list_color_and_density_chunks(wanted.bytes), lost, picture.is_grayscale end
+		local profile, numbers = picture.icc_profile_bytes, picture.cicp_color_codes
 		local space = profile and icc.space(profile) or ""
 		if profile and (space == "RGB" or space == "GRAY") then chunks[1] = icc.chunk(profile)
 
@@ -191,13 +191,13 @@ function M.new(o)
 			chunks[1] = { chunk_type = "cICP", data = string.char((tonumber(primaries) or 1) % 256, (tonumber(curve) or 13) % 256, 0, 1) }
 		end
 		-- A profile for gray is only valid for a picture that has nothing else, and one for colors only for those.
-		return chunks, lost, space == "GRAY" or picture.is_gray and space ~= "RGB"
+		return chunks, lost, space == "GRAY" or picture.is_grayscale and space ~= "RGB"
 	end
 
 	local function doubt_of(picture)
 		--: is(picture, pictures.Picture)
 		--: returns(Optional(String))
-		if not picture.numbers or picture.numbers == "1 13" or picture.profile then return nil end
+		if not picture.cicp_color_codes or picture.cicp_color_codes == "1 13" or picture.icc_profile_bytes then return nil end
 		return "Drawn colors can look different: the image's color space isn't sRGB."
 	end
 
@@ -206,8 +206,8 @@ function M.new(o)
 		--: returns()
 		local picture, part = wanted.picture, wanted.crop_rectangle
 		local chunks, lost, is_gray = colors_of(wanted)
-		local is_deep, has_color, over = picture.bits > 8, false, wanted.render_overlay
-		local profile = picture.profile
+		local is_deep, has_color, over = picture.bits_per_channel > 8, false, wanted.render_overlay
+		local profile = picture.icc_profile_bytes
 		local map = over and profile and colors.colors(profile, o.memory) or nil
 		if over then
 			-- What is drawn can have any color, and a profile for gray is only valid for a picture that has none.
@@ -299,8 +299,8 @@ function M.new(o)
 		local seen_width, seen_height = resized and resized.resize_plan.result_width or picture.width, resized and resized.resize_plan.result_height or picture.height
 		local header = jpeg or not resized and jpegs.describe(wanted.bytes) or nil
 		local w, h = header and header.width or way > 4 and seen_height or seen_width, header and header.height or way > 4 and seen_width or seen_height
-		local area, count = turned.as_stored(way, w, h, wanted.crop_rectangle), header and #header.components or picture.is_gray and 1 or 3
-		local profile, lost, head = picture.profile, {}, "" --: is(lost, List(String))
+		local area, count = turned.as_stored(way, w, h, wanted.crop_rectangle), header and #header.components or picture.is_grayscale and 1 or 3
+		local profile, lost, head = picture.icc_profile_bytes, {}, "" --: is(lost, List(String))
 		local space = profile and icc.space(profile) or ""
 		-- What is drawn can have any color, and only one or three components can.
 		local has_new_colors = over ~= nil and count == 1
@@ -308,9 +308,9 @@ function M.new(o)
 		local has_alpha, is_clear = picture.has_alpha and not header, false
 		if over then lost[1] = doubt_of(picture) end
 		if not header then
-			if picture.count > 1 then lost[#lost + 1] = "Only the first frame of the animation is kept." end
-			if picture.bits > 8 then lost[#lost + 1] = "Color depth is reduced to 8 bits per channel." end
-			if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
+			if picture.frame_count > 1 then lost[#lost + 1] = "Only the first frame of the animation is kept." end
+			if picture.bits_per_channel > 8 then lost[#lost + 1] = "Color depth is reduced to 8 bits per channel." end
+			if picture.cicp_color_codes and picture.cicp_color_codes ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
 		end
 		if read then
 			local parts, said = cropping.filter_for_cropped_image(read, area.width, area.height, way)
@@ -323,7 +323,7 @@ function M.new(o)
 		local function encode(form, is_wanted, out, to, each, done)
 			--: is(form, jpeg_agains.Form); is(is_wanted, Function({ Number, Number, Boolean }, { Boolean })); is(out, Function({}, { memories.Int16s })); is(to, Function({}, { Number })); is(each, Function({ Number, Number }, {})); is(done, Function({ Optional(String) }, {}))
 			--: returns()
-			local step_x, step_y, is_deep = form.step_x, form.step_y, picture.bits > 8
+			local step_x, step_y, is_deep = form.step_x, form.step_y, picture.bits_per_channel > 8
 			local across, rows = ceil(area.width / step_x), max(1, floor(BAND / area.width / step_y)) * step_y
 			local function band(top)
 				--: is(top, Number)
@@ -351,7 +351,7 @@ function M.new(o)
 				end, function(error_message)
 					if error_message then return done(error_message) end
 					if #list == 0 then return band(top + high) end
-					local request = { crop_rectangle = its, size = { width = its.width, height = its.height }, is_stored = true, is_deep = is_deep } --: is(request, pictures.ImageReadOptions)
+					local request = { crop_rectangle = its, output_size = { width = its.width, height = its.height }, should_keep_stored_colors = true, should_read_16_bit_channels = is_deep } --: is(request, pictures.ImageReadOptions)
 					read_from(wanted, request, function(image, why)
 						if not image then return done(why or "the image can't be read") end
 						local deep, px = image.rgba16_pixels, image.px
@@ -402,7 +402,7 @@ function M.new(o)
 		local function all_again()
 			local keeps_profile = profile ~= nil and (count == 1 and not has_new_colors or count == 3 and space ~= "GRAY")
 			if count == 4 then lost[#lost + 1] = "CMYK colors are converted to RGB." elseif has_new_colors and profile then lost[#lost + 1] = "The grayscale color profile is removed." end
-			local form = agains.like(header, { is_gray = picture.is_gray, has_new_colors = has_new_colors, quality = number or o.quality() })
+			local form = agains.like(header, { is_gray = picture.is_grayscale, has_new_colors = has_new_colors, quality = number or o.quality() })
 			local components, step_x, step_y, values, sink, replay = form.components, form.step_x, form.step_y, o.memory.Int16s(form.size), written.recorder()
 			local add = written.blocks(sink, form.bits)
 			encode(form, function() return true end, function() return values end, function() return 0 end, function(x, y)
@@ -476,7 +476,7 @@ function M.new(o)
 		if not over and not clears then return some_again(nil, function() return false end) end
 		local last_x, last_y = ceil(area.width / jpeg.step_x) - 1, ceil(area.height / jpeg.step_y) - 1
 		-- Blocks that also have hidden pixels are made of what is seen of them.
-		some_again(agains.like(jpeg, { is_gray = picture.is_gray, has_new_colors = false, quality = nil }), function(x, y, has_drawn) return has_drawn or clears and (x == last_x or y == last_y) end)
+		some_again(agains.like(jpeg, { is_gray = picture.is_grayscale, has_new_colors = false, quality = nil }), function(x, y, has_drawn) return has_drawn or clears and (x == last_x or y == last_y) end)
 	end
 
 	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
@@ -486,13 +486,13 @@ function M.new(o)
 		local picture, part, over, write, format = wanted.picture, wanted.crop_rectangle, wanted.render_overlay, o.write, wanted.format or ""
 		local other = OTHERS[format]
 		if not write or not other then return callback(nil, "this format can't be written here") end
-		local lost, profile, exif, xmp = {}, picture.profile, nil, nil --: is(lost, List(String)); is(exif, Optional(String)); is(xmp, Optional(String))
-		local count = other.is_moving and picture.count or 1
-		if picture.count > count then lost[#lost + 1] = "Only the first frame of the animation is kept." end
+		local lost, profile, exif, xmp = {}, picture.icc_profile_bytes, nil, nil --: is(lost, List(String)); is(exif, Optional(String)); is(xmp, Optional(String))
+		local count = other.is_moving and picture.frame_count or 1
+		if picture.frame_count > count then lost[#lost + 1] = "Only the first frame of the animation is kept." end
 		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
-		if picture.bits > 8 then lost[#lost + 1] = "Color depth is reduced to 8 bits per channel." end
+		if picture.bits_per_channel > 8 then lost[#lost + 1] = "Color depth is reduced to 8 bits per channel." end
 		if format == "gif" then lost[#lost + 1] = "GIF frames have at most 256 colors and no partial transparency." end
-		if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
+		if picture.cicp_color_codes and picture.cicp_color_codes ~= "1 13" then lost[#lost + 1] = "Colors can look different: the color space isn't sRGB and has no profile to embed." end
 		if profile and not other.keeps then
 			lost[#lost + 1] = "Colors can look different: " .. other.name .. " can't store the color profile."
 			profile = nil
@@ -513,7 +513,7 @@ function M.new(o)
 		end
 		local job, error_message = write.begin({ format = format, width = part.width, height = part.height, quality = number or other.usual, effort = EFFORT, loops = 0, icc = profile, exif = exif, xmp = xmp })
 		if not job then return callback(nil, error_message) end
-		local paint, lengths = painter(over and profile and colors.colors(profile, o.memory) or nil), picture.lengths
+		local paint, lengths = painter(over and profile and colors.colors(profile, o.memory) or nil), picture.frame_durations_seconds
 		local pixels, rows = o.memory.Bytes(part.width * part.height * 4), max(1, floor(BAND / part.width))
 		local function fail(trouble)
 			--: is(trouble, Optional(String))
@@ -541,7 +541,7 @@ function M.new(o)
 				end
 				local high = min(rows, part.height - y)
 				local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.ImageRectangle)
-				local request = { number = number_, crop_rectangle = its, size = { width = part.width, height = high }, is_stored = true } --: is(request, pictures.ImageReadOptions)
+				local request = { frame_number = number_, crop_rectangle = its, output_size = { width = part.width, height = high }, should_keep_stored_colors = true } --: is(request, pictures.ImageReadOptions)
 				read_from(wanted, request, function(got, trouble)
 					if not got then return fail(trouble) end
 					local px, drawn, offset = got.px, over and over(its) or nil, y * part.width * 4

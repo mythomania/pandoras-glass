@@ -28,7 +28,7 @@ M.MOST_ENLARGED = 2 ^ 26
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Tile = { mipmap_level = Number, column = Number, row = Number, number = Number }
+--: Tile = { mipmap_level = Number, column = Number, row = Number, frame_number = Number }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: ImageRectangle = { x = Number, y = Number, width = Number, height = Number }
 --: TilePlacement = { x = Number, y = Number, w = Number, h = Number, tile_width_px = Number, tile_height_px = Number }
@@ -84,7 +84,7 @@ function M.in_sight(width, height, step, visible_box, number)
 	local middle_x, middle_y = (x0 + x1) / 2 / side - 0.5, (y0 + y1) / 2 / side - 0.5
 	for row = floor(y0 / side), ceil(y1 / side) - 1 do
 		for column = floor(x0 / side), ceil(x1 / side) - 1 do
-			all[#all + 1] = { tile = { mipmap_level = step, column = column, row = row, number = number }, far = (column - middle_x) ^ 2 + (row - middle_y) ^ 2 + (row * 4096 + column) * 1e-9 }
+			all[#all + 1] = { tile = { mipmap_level = step, column = column, row = row, frame_number = number }, far = (column - middle_x) ^ 2 + (row - middle_y) ^ 2 + (row * 4096 + column) * 1e-9 }
 		end
 	end
 	table.sort(all, function(a, b) return a.far < b.far end)
@@ -112,7 +112,7 @@ end
 function M.name(tile)
 	--: is(tile, Tile)
 	--: returns(String)
-	return ("%d %d %d %d"):format(tile.number, tile.mipmap_level, tile.column, tile.row)
+	return ("%d %d %d %d"):format(tile.frame_number, tile.mipmap_level, tile.column, tile.row)
 end
 
 return M

@@ -147,7 +147,7 @@ function M.get_viewer_options(sys)
 	local options = { icon = function(names, told)
 		local path = icons_now().find_icon_path(names)
 		if not path then return told(nil) end
-		sys.read_image({ path = path }, { fit = { width = ICON, height = ICON } }, function(image) told(image) end)
+		sys.read_image({ path = path }, { max_output_size = { width = ICON, height = ICON } }, function(image) told(image) end)
 	end, windows = sys.list_desktop_windows or function(told) told(nil) end, called = function(names) return icons_now().entry_name(names.ids) end } --: is(options, view.Options)
 	saids[sys] = options
 	return options

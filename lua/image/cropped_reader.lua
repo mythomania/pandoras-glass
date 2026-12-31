@@ -13,7 +13,7 @@ function M.new(picture, part)
 	--: is(picture, larges.Source)
 	--: is(part, pictures.ImageRectangle)
 	--: returns(Cropped)
-	local cropped = setmetatable({ of = picture, part = part, width = part.width, height = part.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest }, Cropped)
+	local cropped = setmetatable({ of = picture, part = part, width = part.width, height = part.height, frame_count = picture.frame_count, has_alpha = picture.has_alpha, finest_mipmap_level = picture.finest_mipmap_level }, Cropped)
 	larges.say_part(cropped, picture, part)
 	return cropped
 end
@@ -22,7 +22,7 @@ function Cropped:read(wanted, done)
 	--: is(wanted, pictures.ImageReadOptions)
 	--: is(done, pictures.ImageReadCallback)
 	local part, of = self.part, wanted.crop_rectangle
-	local all = { number = wanted.number, size = wanted.size, fit = wanted.fit, is_stored = wanted.is_stored, should_average_pixels = wanted.should_average_pixels,
+	local all = { frame_number = wanted.frame_number, output_size = wanted.output_size, max_output_size = wanted.max_output_size, should_keep_stored_colors = wanted.should_keep_stored_colors, should_average_pixels = wanted.should_average_pixels,
 		crop_rectangle = { x = part.x + (of and of.x or 0), y = part.y + (of and of.y or 0), width = of and of.width or part.width, height = of and of.height or part.height } }
 	--: is(all, pictures.ImageReadOptions)
 	return self.of:read(all, done)

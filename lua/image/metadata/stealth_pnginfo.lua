@@ -77,7 +77,7 @@ function M.read(picture, inflate, callback)
 		--: is(columns, Number); is(done, Function({ pictures.Image }, {}))
 		--: returns()
 		local part = part_of(picture, columns)
-		local wanted = { crop_rectangle = part, size = { width = part.width, height = part.height }, is_stored = true } --: is(wanted, pictures.ImageReadOptions)
+		local wanted = { crop_rectangle = part, output_size = { width = part.width, height = part.height }, should_keep_stored_colors = true } --: is(wanted, pictures.ImageReadOptions)
 		picture:read(wanted, function(image, error_message)
 			if image then done(image) else callback(nil, error_message or "the image can't be decoded") end
 		end)

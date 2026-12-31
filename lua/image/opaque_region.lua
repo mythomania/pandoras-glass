@@ -35,7 +35,7 @@ function M.new(picture, callback)
 	--: is(self.cells, Set(Number))
 	--: is(self.request, Optional(larges.Request))
 	local step = max(1, max(picture.width, picture.height) / SIDE)
-	local size = { width = max(1, floor(picture.width / step + 0.5)), height = max(1, floor(picture.height / step + 0.5)) } --: is(size, pictures.Size)
+	local size = { width = max(1, floor(picture.width / step + 0.5)), height = max(1, floor(picture.height / step + 0.5)) } --: is(size, pictures.ImageSize)
 	self.across, self.down = ceil(size.width / CELL), ceil(size.height / CELL)
 	local function add(image)
 		--: is(image, pictures.Image)
@@ -54,13 +54,13 @@ function M.new(picture, callback)
 	local function read(number)
 		--: is(number, Number)
 		--: returns()
-		local wanted = { size = size, number = number, should_average_pixels = true } --: is(wanted, pictures.ImageReadOptions)
+		local wanted = { output_size = size, frame_number = number, should_average_pixels = true } --: is(wanted, pictures.ImageReadOptions)
 		self.request = picture:read(wanted, function(image)
 			self.request = nil
 			if self.is_over then return end
 			if image then
 				add(image)
-				if number + 1 < picture.count then return read(number + 1) end
+				if number + 1 < picture.frame_count then return read(number + 1) end
 			end
 			self.is_known = image ~= nil
 			callback()

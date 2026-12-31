@@ -25,7 +25,7 @@ function M.new(o)
 		local before = known[file]
 		if before == "reading" then return end
 		known[file] = "reading"
-		o.read({ path = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file }, { fit = { width = SIDE, height = SIDE } }, function(image, why)
+		o.read({ path = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file }, { max_output_size = { width = SIDE, height = SIDE } }, function(image, why)
 			known[file] = image and "read" or "told"
 			if not image and before ~= "told" then o.told("Can't read the background image “" .. file .. "”.", why or "") end
 		end)

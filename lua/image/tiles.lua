@@ -13,8 +13,8 @@ local steps = require("image.mipmap_tiles")
 
 --: local File = files.File
 --: local Running = results.Operation
---: TiledImageInfo = { width = Number, height = Number, count = Number, has_alpha = Boolean, is_small = Boolean, media_type = String, finest = Number, problem = Optional(String), shows_preview = Boolean }
---: Tile = { mipmap_level = Number, column = Number, row = Number, number = Number }
+--: TiledImageInfo = { width = Number, height = Number, frame_count = Number, has_alpha = Boolean, should_display_file = Boolean, media_type = String, finest_mipmap_level = Number, display_warning = Optional(String), shows_preview = Boolean }
+--: Tile = { mipmap_level = Number, column = Number, row = Number, frame_number = Number }
 --: extends(Tile, steps.Tile)
 --: TileRequest = { file = File, tile = Tile }
 --: Tiles = { read_info = results.ImmutableResult(Function({ File, results.ResultCallback(TiledImageInfo) }, { Running })), read_small = results.ImmutableResult(Function({ File, results.ResultCallback(results.Content(String)) }, { Running })), read_tile = results.ImmutableResult(Function({ TileRequest, results.ResultCallback(results.Content(String)) }, { Running })) }

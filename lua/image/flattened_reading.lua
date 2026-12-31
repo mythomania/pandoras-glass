@@ -21,16 +21,16 @@ local zips = require("files.formats.zip")
 
 local M = {}
 
---: local Size = pictures.Size
---: local Taken = pictures.Taken
+--: local Size = pictures.ImageSize
+--: local Taken = pictures.ExtractedImageInfo
 --: Found = { format = flattened.Format, facts = krita.Facts }
 --: Reading = {
---:   begins = Function({ String }, { Boolean }),
---:   take = Function({ on_disk.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
+--:   can_extract_from = Function({ String }, { Boolean }),
+--:   extract_image = Function({ on_disk.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
 --:   read_facts = Function({ files.File, Function({ Optional(Found), Optional(String) }, {}) }, { results.Operation }),
 --:   read_facts_of = Function({ String, Function({ Optional(Found), Optional(String) }, {}) }, { results.Operation }),
 --: }
---: extends(Reading, pictures.Containers)
+--: extends(Reading, pictures.EmbeddedImageExtractor)
 
 -- Bytes, unpacked: of a small preview, of all entries that say something about the file, and of the entry `mimetype`.
 local MOST_SMALL, MOST_ABOUT, MOST_NAME = 2 ^ 24, 2 ^ 25, 256
@@ -166,7 +166,7 @@ function M.new(tools)
 		return steps.operation
 	end
 
-	local new = { begins = function(first) return flattened.recognize(first) ~= nil end, take = take, read_facts = read_facts, read_facts_of = function(bytes, callback)
+	local new = { can_extract_from = function(first) return flattened.recognize(first) ~= nil end, extract_image = take, read_facts = read_facts, read_facts_of = function(bytes, callback)
 		local file = { is_same_as = function() return true end, size_bytes = #bytes, changed_at_unix_seconds = nil, is_program = nil, data_losses_on_change = {}, read = function(heard) return results.deliver_later(tools, heard, results.success(bytes)) end,
 			read_part = function(range, heard) return results.deliver_later(tools, heard, results.success(bytes:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) end } --: is(file, files.File)
 		return read_facts(file, callback)

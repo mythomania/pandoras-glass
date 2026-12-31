@@ -37,7 +37,7 @@ return function(o)
 			read(one, { width = SIDE, height = SIDE }, function(image)
 				if image then
 					taken = taken + 4 * image.w * image.h
-					there[i] = { w = image.width, h = image.height, across = image.w, down = image.h, px = image.px:bytes():text(0, 4 * image.w * image.h) }
+					there[i] = { w = image.full_width, h = image.full_height, across = image.w, down = image.h, px = image.px:bytes():text(0, 4 * image.w * image.h) }
 				end
 				look(i + 1)
 			end)
@@ -57,6 +57,6 @@ return function(o)
 		o.schedule(some, 0)
 	end
 
-	local own = { module = "svg/sandboxed_svg_renderer", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.Drawings)
+	local own = { module = "svg/sandboxed_svg_renderer", limits = LIMITS, step_ms = STEP_MS, matches_first_bytes = function(bytes) return recognizing.picture(bytes) == "SVG" end, prepare = prepare } --: is(own, pictures.VectorImageRenderer)
 	return own
 end
