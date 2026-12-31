@@ -1,6 +1,6 @@
 -- Notes in our own store (object_store.store, docs/store.md): each is a thing, and so is each property, tag and file, so that all else that is in the store can lead to them and say something about them.
 --
---   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Its keeper has to be worked by somebody else (object_store.open_store)
+--   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Somebody else has to call its manager's process_pending_work (object_store.open_store)
 --   own.TEXTS: how a text there is written, for others who keep the same: parts and own signs of documents.markdown, and take_tag
 --
 -- A note: kind "note", title, text; day: "2026-12-26" for the note of a day, which has the same id wherever it's made. The text is Markdown, with these beside what documents.markdown knows:
@@ -20,6 +20,7 @@ local noted = require("notes.markdown")
 local obsidian = require("notes.obsidian")
 local property = require("search.property")
 local results = require("results")
+local record_encoding = require("object_store.record_encoding")
 local stores = require("object_store.store")
 
 local M = {}
@@ -92,7 +93,7 @@ function M.open(options)
 		--: returns()
 		local said, body_from = header.read(content)
 		local function set(field, value)
-			--: is(field, String); is(value, Optional(stores.Plain))
+			--: is(field, String); is(value, Optional(record_encoding.PlainPropertyValue))
 			--: returns()
 			if thing.text(field) ~= value then thing.set(field, value) end
 		end
@@ -263,7 +264,7 @@ function M.open(options)
 		--: is(keys, List(String)); is(seen, Set(String))
 		if newest - change > MOST_CHANGES then return nil end
 		for _, entry in ipairs(store.log(nil, MOST_CHANGES)) do
-			if entry.change <= change then break end
+			if entry.change_number <= change then break end
 			for _, id in ipairs(entry.list_changed_object_ids()) do
 				local thing = store.find_object(id)
 				local kind = thing and thing.text("kind")
@@ -309,8 +310,8 @@ function M.open(options)
 			--: returns()
 			if is_over then return end
 			local now = store.log(nil, 1)[1]
-			if (now and now.change) ~= (last and last.change) then
-				local keys = now and last and changed_since(last.change, now.change) or nil
+			if (now and now.change_number) ~= (last and last.change_number) then
+				local keys = now and last and changed_since(last.change_number, now.change_number) or nil
 				last = now
 				if keys then for _, key in ipairs(keys) do tell(key) end else tell(nil) end
 			end

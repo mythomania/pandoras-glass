@@ -1,7 +1,7 @@
 -- Files in our own store (object_store.store, docs/store.md): each is a thing of one kind with a content, and its properties are fields.
 --
 --   in_store({ tools, store, kind, content_field, tag_field, tag_kind, fields }) -> a collection.Collection
---     store: what the files are in. It's the store of one author, whom the changes are by. Its keeper has to be worked by somebody else (object_store.open_store)
+--     store: what the files are in. It's the store of one author, whom the changes are by. Somebody else has to call its manager's process_pending_work (object_store.open_store)
 --     tag_field: links to the tags of a file, which are things of their own, of the kind tag_kind, with the tag as their title
 --     fields: what the other properties are called, and what each is: a store can't say which fields a thing has, so what isn't here isn't a property
 --
@@ -11,6 +11,7 @@ local files = require("files.file")
 local named_texts = require("files.text_properties")
 local property = require("search.property")
 local results = require("results")
+local record_encoding = require("object_store.record_encoding")
 local stores = require("object_store.store")
 local things_found = require("object_store.query_results")
 
@@ -70,7 +71,7 @@ return function(options)
 	-- What a field has to say for a property that is no tag, or nil and why it can't.
 	local function plain_of(this_property)
 		--: is(this_property, property.Property)
-		--: returns(Optional(stores.Plain), Optional(String))
+		--: returns(Optional(record_encoding.PlainPropertyValue), Optional(String))
 		local kind = fields[this_property.name]
 		if not kind then return nil, "files there can't have the property " .. this_property.name end
 		if this_property.discriminator ~= kind then return nil, this_property.name .. " is a " .. kind .. " there, not a " .. this_property.discriminator end

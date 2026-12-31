@@ -89,7 +89,7 @@ local function write(directory, mistake)
 			end
 		end
 		local is_large, is_ended, trouble = n % LARGE == 0, false, nil
-		stores.AMOUNTS.change_ms = is_large and 0 or math.huge
+		stores.WORK_LIMITS.max_change_run_ms = is_large and 0 or math.huge
 		local is_done = store.change({ "change " .. n .. ": ", thing.describe_value_after("title") }, function()
 			thing.set("title", "Title " .. n)
 			thing.set("kind", "thing")
@@ -274,7 +274,7 @@ local function cuts(directory, count, seed)
 			for i = 1, large > 0 and CROWD or 0 do assert(store.get_named_object("crowd " .. i).number("count") == large, "half a large change") end
 			local earlier = math.random(0, n)
 			assert(book.at(earlier).text("text") == texts[earlier], "the past is another")
-			if n > 0 then assert(store.log(nil, 1)[1].says == "change " .. n .. ": Title " .. n, "half a change: the words") end
+			if n > 0 then assert(store.log(nil, 1)[1].description == "change " .. n .. ": Title " .. n, "half a change: the words") end
 			-- And it goes on.
 			store.change({ "x" }, function() book.set("text", "after it") end)
 			assert(store.find_last_change_until(math.huge) == n + 1)

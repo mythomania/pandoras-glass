@@ -854,7 +854,7 @@ lua/text/piece_tree.lua: Measured Base
 lua/text/source_edits.lua: Edit Piece
 lua/text/system_fonts.lua: Record Directory Files Options Fresh
 lua/object_store/fragment_selectors.lua: Area
-lua/object_store/store.lua: Author Plain Content Store
+lua/object_store/store.lua: Author Content Store
 lua/ui/item_queries.lua: Step All Next Among Answers Asked Question Now
 lua/ui/atspi.lua: States Known Typed Chosen Window Object Values Answered Shown Property
 lua/ui/adjacent_controls.lua: Box Control Told Open Options One Pressed

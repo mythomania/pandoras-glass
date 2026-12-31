@@ -146,7 +146,7 @@ local function random_steps(seed, count, is_slow)
 			table.sort(sorted)
 			eq(words(sorted), words(model:find(query, root, at)))
 		end
-		local function same_past(ids, numbers) for i, entry in ipairs(ids) do ids[i] = entry.change end eq(words(ids), words(numbers)) end
+		local function same_past(ids, numbers) for i, entry in ipairs(ids) do ids[i] = entry.change_number end eq(words(ids), words(numbers)) end
 
 		local function compare(k)
 			local all, last = scopes(k), #model.changes
@@ -165,7 +165,7 @@ local function random_steps(seed, count, is_slow)
 					for _, n in ipairs(numbers) do if n < before and #some < 3 then some[#some + 1] = n end end
 					same_past(thing.log(before, 3), some)
 					local all_said, theirs = {}, {}
-					for i, one in ipairs(thing.list_past_values("text", nil, 1000)) do all_said[i] = one.change .. " " .. (one.ended or "") .. one.author.program end
+					for i, one in ipairs(thing.list_past_values("text", nil, 1000)) do all_said[i] = one.change_number .. " " .. (one.superseded_by_change or "") .. one.author.program end
 					for _, list in pairs(model.said) do
 						if list.id == id and list.field == "text" and list.item == "" then
 							for _, one in ipairs(list) do theirs[#theirs + 1] = one.made .. " " .. (one.ended or "") .. list.program end
@@ -178,7 +178,7 @@ local function random_steps(seed, count, is_slow)
 						for _, list in pairs(model.said) do
 							if list.id == id and list.field == "text" and list.item == "" and list.program == one.author.program then
 								for _, other in ipairs(list) do
-									if other.made == one.change then found = other.value == told(one.value(), one.link()) and other.ended == one.ended end
+									if other.made == one.change_number then found = other.value == told(one.read_value(), one.read_linked_object_id()) and other.ended == one.superseded_by_change end
 								end
 							end
 						end
@@ -321,10 +321,10 @@ local function random_steps(seed, count, is_slow)
 					local ok, back = until_over(k, function(ended) return scope.store.get_undo_history(doing)[forth and "redo_last_change" or "undo_last_change"](ended) end)
 					eq(ok, true, back)
 					local changed, left, change = model:step(scope.program, key_of_doing, forth, opened.time, scope.root)
-					table.sort(back.changed)
+					table.sort(back.changed_object_ids)
 					local reasons = {}
-					for _, one in ipairs(back.left) do reasons[one.id .. " " .. one.field .. " " .. one.unreverted_reason] = true end
-					eq(words(back.changed), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.change, change)
+					for _, one in ipairs(back.unreverted_fields) do reasons[one.id .. " " .. one.field .. " " .. one.unreverted_reason] = true end
+					eq(words(back.changed_object_ids), key(changed), "taken back") eq(key(reasons), key(left), "left") eq(back.undo_change_number, change)
 				elseif #things > 0 and #model.changes > 0 then
 					local at, id, only = random(#model.changes) - 1, one_of(things), random(3) == 1 and one_of(FIELDS) or nil
 					local thing = scope.store.find_object(id)

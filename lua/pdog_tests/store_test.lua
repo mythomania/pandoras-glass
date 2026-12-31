@@ -113,10 +113,10 @@ function T.what_is_handed_out_leads_no_further()
 		-- What is found, listed and looked up is only from in here.
 		eq(ocr.find_objects({}).count(), 2) eq(ocr.at(1).find_objects({}).count(), 2) eq(ocr.find_objects({ conditions = text_has("secret") }).count(), 0)
 		for _, entry in ipairs(ocr.log()) do
-			eq(entry.says, nil, "words of others")
+			eq(entry.description, nil, "words of others")
 			for _, id in ipairs(entry.list_changed_object_ids()) do assert(id == page.id or id == mark.id) end
 		end
-		eq(#page.log(), 1) eq(page.log()[1].says, "begin")
+		eq(#page.log(), 1) eq(page.log()[1].description, "begin")
 	end)
 end
 
@@ -160,7 +160,7 @@ function T.nobody_speaks_as_somebody_else()
 		eq(page.text("title"), "Chapter 3")
 		-- Its undo is its own, whatever it calls it.
 		store.get_undo_history("page").change({ "rename" }, function() page.set("title", "Chapter 4") end)
-		eq(ocr.get_undo_history("page").says(), nil) eq(#ocr.get_undo_history("page").undo_last_change().changed, 0) eq(#ocr.find_object(page.id).get_undo_history("page").undo_last_change().changed, 0)
+		eq(ocr.get_undo_history("page").describe_next_steps(), nil) eq(#ocr.get_undo_history("page").undo_last_change().changed_object_ids, 0) eq(#ocr.find_object(page.id).get_undo_history("page").undo_last_change().changed_object_ids, 0)
 		eq(page.text("title"), "Chapter 4")
 	end)
 end
@@ -194,11 +194,11 @@ function T.what_was_not_handed_out_opens_nothing()
 		eq(title_only.id, sword.id)
 		refused("of another store", only.change, { "x" }, function() only.set_link("next", title_only) end)
 		-- Words.
-		refused("words come from", only.change, { { thing = diary.id, field = "text", after = true } }, function() only.set("a", 1) end)
+		refused("words come from", only.change, { { object_id = diary.id, referenced_field = "text", is_after_change = true } }, function() only.set("a", 1) end)
 		local word = only.describe_value_after("a")
 		word.thing, word.field = diary.id, "text"
 		only.change({ "this: ", word }, function() only.set("a", 2) end)
-		eq(only.log()[1].says, "this: 2")
+		eq(only.log()[1].description, "this: 2")
 	end)
 end
 
@@ -221,7 +221,7 @@ function T.lists_and_words_say_nothing_about_what_is_outside()
 		local word = ocr.find_object(mark.id).link("next").describe_value_after("text")
 		store.change({ "x" }, function() later.set("text", "hidden") end)
 		pcall(ocr.change, { "it says ", word }, function() ocr.find_object(page.id).set("a", 1) end)
-		for _, entry in ipairs(ocr.log()) do assert(not (entry.says or ""):find("hidden", 1, true), entry.says) end
+		for _, entry in ipairs(ocr.log()) do assert(not (entry.description or ""):find("hidden", 1, true), entry.description) end
 	end)
 end
 
@@ -250,7 +250,7 @@ function T.nothing_leaves_or_enters_a_smaller_store()
 		eq(ocr.find_object(mine.id), nil)
 		refused("only the title", mine.text, "text")
 		local back = doing.undo_last_change()
-		eq(#back.changed, 0) eq(back.left[1].id, mine.id) eq(back.left[1].unreverted_reason, "moved_out") eq(store.find_object(mine.id).text("text"), "y")
+		eq(#back.changed_object_ids, 0) eq(back.unreverted_fields[1].id, mine.id) eq(back.unreverted_fields[1].unreverted_reason, "moved_out") eq(store.find_object(mine.id).text("text"), "y")
 		eq(sword.text("text"), "about the sword")
 	end)
 end
@@ -280,22 +280,22 @@ function T.undo_leaves_what_others_wrote_since()
 		local page = manga(keeper)
 		local doing = store.get_undo_history("page")
 		doing.change({ "rename “", page.describe_value_before("title"), "” to “", page.describe_value_after("title"), "”" }, function() page.set("title", "Mine") page.set("number", 8) end)
-		eq(doing.says(), "rename “Chapter 3” to “Mine”")
+		eq(doing.describe_next_steps(), "rename “Chapter 3” to “Mine”")
 		local ocr = keeper.create_program_store(OCR, page)
 		ocr.change({ "x" }, function() ocr.find_object(page.id).set("title", "Its own") end)
 		store.change({ "elsewhere" }, function() page.set("title", "Theirs") end)
 		local back = doing.undo_last_change()
-		eq(words(back.changed), page.id) eq(#back.left, 1) eq(back.left[1].id, page.id) eq(back.left[1].field, "title") eq(back.left[1].unreverted_reason, "changed")
+		eq(words(back.changed_object_ids), page.id) eq(#back.unreverted_fields, 1) eq(back.unreverted_fields[1].id, page.id) eq(back.unreverted_fields[1].field, "title") eq(back.unreverted_fields[1].unreverted_reason, "changed")
 		eq(page.text("title"), "Theirs") eq(page.number("number"), 7) eq(#page.list_field_statements("title"), 2)
-		eq(doing.says(), nil) eq(select(2, doing.says()), "rename “Chapter 3” to “Mine”")
-		eq(page.log()[1].says, "take back: rename “Chapter 3” to “Mine”")
+		eq(doing.describe_next_steps(), nil) eq(select(2, doing.describe_next_steps()), "rename “Chapter 3” to “Mine”")
+		eq(page.log()[1].description, "take back: rename “Chapter 3” to “Mine”")
 		doing.redo_last_change()
 		eq(page.number("number"), 8) eq(page.text("title"), "Theirs")
 		doing.undo_last_change()
 		-- Something else done after going back: there's no way forth any more.
 		doing.change({ "number" }, function() page.set("number", 9) end)
-		eq(doing.says(), "number") eq(select(2, doing.says()), nil)
-		eq(#doing.redo_last_change().changed, 0) eq(page.number("number"), 9)
+		eq(doing.describe_next_steps(), "number") eq(select(2, doing.describe_next_steps()), nil)
+		eq(#doing.redo_last_change().changed_object_ids, 0) eq(page.number("number"), 9)
 	end)
 end
 
@@ -308,21 +308,21 @@ function T.undo_takes_back_only_ones_own_word()
 		local function delete() song.delete() end
 		one.change({ "delete" }, delete) other.change({ "delete" }, delete)
 		local back = one.undo_last_change()
-		eq(#back.changed, 0) eq(#back.left, 2) eq(back.left[1].unreverted_reason, "deleted") eq(back.left[1].field, "gone") eq(back.change, nil)
+		eq(#back.changed_object_ids, 0) eq(#back.unreverted_fields, 2) eq(back.unreverted_fields[1].unreverted_reason, "deleted") eq(back.unreverted_fields[1].field, "gone") eq(back.undo_change_number, nil)
 		eq(song.is_deleted(), true)
 		-- Nobody else stands behind it now.
 		back = other.undo_last_change()
-		eq(#store.log(), 4) eq(back.change, 4)
-		eq(#back.changed, 0) eq(back.left[1].unreverted_reason, "same_value_by_others") eq(song.is_deleted(), true)
+		eq(#store.log(), 4) eq(back.undo_change_number, 4)
+		eq(#back.changed_object_ids, 0) eq(back.unreverted_fields[1].unreverted_reason, "same_value_by_others") eq(song.is_deleted(), true)
 
 		-- The other way round: whoever comes back to what somebody else said leaves it to them.
 		song.change({ "x" }, function() song.restore() end)
 		eq(song.is_deleted(), false) eq(part.is_deleted(), false)
 		one.change({ "delete" }, delete) other.change({ "delete" }, delete)
-		eq(other.undo_last_change().left[1].unreverted_reason, "same_value_by_others") eq(#one.undo_last_change().changed, 2) eq(song.is_deleted(), false) eq(part.is_deleted(), false)
+		eq(other.undo_last_change().unreverted_fields[1].unreverted_reason, "same_value_by_others") eq(#one.undo_last_change().changed_object_ids, 2) eq(song.is_deleted(), false) eq(part.is_deleted(), false)
 		-- And again, in the order in which it was done.
-		eq(#one.redo_last_change().changed, 2) eq(song.is_deleted(), true)
-		eq(#other.redo_last_change().changed, 0) eq(#one.undo_last_change().changed, 0) eq(song.is_deleted(), true)
+		eq(#one.redo_last_change().changed_object_ids, 2) eq(song.is_deleted(), true)
+		eq(#other.redo_last_change().changed_object_ids, 0) eq(#one.undo_last_change().changed_object_ids, 0) eq(song.is_deleted(), true)
 		-- What went at once comes back at once, however often it was said.
 		song.change({ "x" }, function() song.restore() end)
 		eq(song.is_deleted(), false) eq(part.is_deleted(), false)
@@ -337,12 +337,12 @@ function T.undo_that_takes_back_nothing_is_no_change()
 		store.change({ "delete" }, function() song.delete() end)
 		local before = #store.log()
 		local back = doing.undo_last_change()
-		eq(#back.changed, 0) eq(#back.left, 1) eq(back.left[1].id, song.id) eq(back.left[1].field, "title") eq(back.left[1].unreverted_reason, "deleted") eq(back.change, nil)
+		eq(#back.changed_object_ids, 0) eq(#back.unreverted_fields, 1) eq(back.unreverted_fields[1].id, song.id) eq(back.unreverted_fields[1].field, "title") eq(back.unreverted_fields[1].unreverted_reason, "deleted") eq(back.undo_change_number, nil)
 		eq(#store.log(), before) eq(song.text("title"), "Two")
 		-- There's nothing to do again, and the next step is about what was done before that.
-		local says, again = doing.says()
+		local says, again = doing.describe_next_steps()
 		eq(says, "bring in") eq(again, nil)
-		eq(#doing.redo_last_change().changed, 0) eq(#store.log(), before)
+		eq(#doing.redo_last_change().changed_object_ids, 0) eq(#store.log(), before)
 		store.change({ "x" }, function() song.restore() end)
 		eq(song.text("title"), "Two") eq(song.is_deleted(), false)
 
@@ -350,10 +350,10 @@ function T.undo_that_takes_back_nothing_is_no_change()
 		doing.change({ "rename" }, function() song.set("title", "Three") end)
 		store.change({ "x" }, function() song.set("title", "Two") end)
 		back = doing.undo_last_change()
-		eq(back.left[1].unreverted_reason, "already_reverted") eq(back.change, nil)
+		eq(back.unreverted_fields[1].unreverted_reason, "already_reverted") eq(back.undo_change_number, nil)
 		-- Nothing at all was done.
 		back = store.get_undo_history("nobody").undo_last_change()
-		eq(#back.changed + #back.left, 0) eq(back.change, nil)
+		eq(#back.changed_object_ids + #back.unreverted_fields, 0) eq(back.undo_change_number, nil)
 	end)
 end
 
@@ -368,23 +368,23 @@ function T.undo_of_a_page_takes_what_programs_put_on_it_along()
 		local all = store.find_objects({})
 		eq(all.count(), 4)
 		local back = doing.undo_last_change()
-		eq(#back.changed, 4) eq(#back.left, 0) eq(all.count(), 0) eq(page.is_deleted(), true) eq(store.find_object(note.id).is_deleted(), true)
+		eq(#back.changed_object_ids, 4) eq(#back.unreverted_fields, 0) eq(all.count(), 0) eq(page.is_deleted(), true) eq(store.find_object(note.id).is_deleted(), true)
 		refused("is deleted", ocr.change, { "x" }, function() ocr.create_object().set("text", "late") end)
-		eq(#doing.redo_last_change().changed, 4) eq(all.count(), 4) eq(#page.list_child_objects(), 2) eq(page.text("title"), "One")
+		eq(#doing.redo_last_change().changed_object_ids, 4) eq(all.count(), 4) eq(#page.list_child_objects(), 2) eq(page.text("title"), "One")
 
 		-- A person has written on it since: then it's no longer only this change that it's there for.
 		store.change({ "correct" }, function() store.find_object(line.id).set("text", "a better line") end)
 		back = doing.undo_last_change()
-		eq(#back.changed, 0) eq(back.left[1].unreverted_reason, "changed") eq(back.change, nil) eq(all.count(), 4)
+		eq(#back.changed_object_ids, 0) eq(back.unreverted_fields[1].unreverted_reason, "changed") eq(back.undo_change_number, nil) eq(all.count(), 4)
 
 		-- With nothing else on it, nothing of it stays, and nothing can be put there from then on.
 		local other = store.create_object()
 		doing.change({ "new page" }, function() other.set("title", "Two") end)
 		local late = keeper.create_program_store(OCR, other)
-		eq(#doing.undo_last_change().changed, 1) eq(other.is_deleted(), false) eq(all.count(), 4)
+		eq(#doing.undo_last_change().changed_object_ids, 1) eq(other.is_deleted(), false) eq(all.count(), 4)
 		refused("is deleted", late.change, { "x" }, function() late.create_object().set("text", "late") end)
 		refused("is deleted", store.change, { "x" }, function() mark.set_link("of", other) end)
-		eq(#doing.redo_last_change().changed, 1) eq(other.text("title"), "Two")
+		eq(#doing.redo_last_change().changed_object_ids, 1) eq(other.text("title"), "Two")
 	end)
 end
 
@@ -395,16 +395,16 @@ function T.undo_puts_nothing_on_what_is_deleted()
 		store.change({ "x" }, function() page.set("title", "One") line.set("text", "a line") line.set_link("of", page) end)
 		doing.change({ "delete" }, function() line.delete() end)
 		store.change({ "x" }, function() page.delete() end)
-		eq(doing.undo_last_change().left[1].unreverted_reason, "deleted") eq(line.is_deleted(), true)
+		eq(doing.undo_last_change().unreverted_fields[1].unreverted_reason, "deleted") eq(line.is_deleted(), true)
 		store.change({ "x" }, function() page.restore() line.restore() end)
 		eq(line.is_deleted(), false)
 		local other = store.create_object()
 		doing.change({ "move" }, function() other.set("title", "Two") line.set_link("of", other) end)
 		store.change({ "x" }, function() page.delete() end)
 		local back = doing.undo_last_change()
-		eq(line.link("of").id, other.id) eq(#back.changed, 0) eq(other.is_deleted(), false)
+		eq(line.link("of").id, other.id) eq(#back.changed_object_ids, 0) eq(other.is_deleted(), false)
 		-- The line can't go back, so what it's on can't go either.
-		eq(back.left[1].field .. " " .. back.left[1].unreverted_reason, "title changed") eq(back.left[2].field .. " " .. back.left[2].unreverted_reason, "of deleted")
+		eq(back.unreverted_fields[1].field .. " " .. back.unreverted_fields[1].unreverted_reason, "title changed") eq(back.unreverted_fields[2].field .. " " .. back.unreverted_fields[2].unreverted_reason, "of deleted")
 	end)
 end
 
@@ -450,14 +450,14 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 			end, ended("all")), false)
 			-- What is done meanwhile comes after it, and finds what it left.
 			eq(store.change({ "rename" }, function() songs[1].set("title", songs[1].is_deleted() and "deleted" or "there") end, ended("rename")), false)
-			eq(doing.undo_last_change(function(why, back) order[#order + 1] = why or "back " .. #back.changed end), nil)
+			eq(doing.undo_last_change(function(why, back) order[#order + 1] = why or "back " .. #back.changed_object_ids end), nil)
 			local last = 0
 			for _ = 1, 20 do
 				keeper.process_pending_work(0)
 				local waiting, wrote = keeper.get_pending_change_count()
 				eq(waiting, 3) assert(wrote and wrote >= last, "it doesn't say how far it is")
 				last = wrote
-				eq(list.count(), 40) eq(songs[1].is_deleted(), false) eq(#store.log(), 1) eq(doing.says(), nil)
+				eq(list.count(), 40) eq(songs[1].is_deleted(), false) eq(#store.log(), 1) eq(doing.describe_next_steps(), nil)
 				second.detect_external_changes() eq(theirs.count(), 40)
 				eq(keeper.sync(function() end), false)
 			end
@@ -476,7 +476,7 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 		end)
 		keeper.detect_external_changes()
 		eq(list.count(), 40) eq(songs[1].text("title"), "deleted") eq(songs[2].text("title"), "Theirs")
-		eq(#store.log(), 5) eq(store.log()[4].says, "delete all") eq(select(2, doing.says()), "delete all")
+		eq(#store.log(), 5) eq(store.log()[4].description, "delete all") eq(select(2, doing.describe_next_steps()), "delete all")
 		second.close()
 	end)
 end
@@ -563,7 +563,7 @@ function T.undo_is_there_after_opening_again()
 		keeper.close()
 		keeper = open(path)
 		local doing = keeper.user_store.get_undo_history("page")
-		eq(doing.says(), "change 2") eq(select(2, doing.says()), "change 3")
+		eq(doing.describe_next_steps(), "change 2") eq(select(2, doing.describe_next_steps()), "change 3")
 		page = assert(keeper.user_store.find_object(page.id))
 		doing.undo_last_change() eq(page.number("number"), 1) doing.undo_last_change() eq(page.number("number"), 7)
 		for _ = 1, 3 do doing.redo_last_change() end
@@ -583,8 +583,8 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		store.change({ "something new" }, function() later.set("kind", "page") later.set("title", "Later") end)
 		-- A field: what it was, who said so and when.
 		local was = page.list_past_values("title")
-		eq(#was, 2) eq(was[1].value(), "Other") eq(was[2].value(), "Chapter 3") eq(was[2].ended, was[1].change) eq(was[1].ended, nil)
-		eq(was[1].says, "change all") eq(was[2].author.program, "") assert(was[1].time > was[2].time)
+		eq(#was, 2) eq(was[1].read_value(), "Other") eq(was[2].read_value(), "Chapter 3") eq(was[2].superseded_by_change, was[1].change_number) eq(was[1].superseded_by_change, nil)
+		eq(was[1].description, "change all") eq(was[2].author.program, "") assert(was[1].changed_at_unix_seconds > was[2].changed_at_unix_seconds)
 		eq(#page.list_past_values("title", 3), 1) eq(#page.list_past_values("title", nil, 1), 1) eq(page.list_past_values("language")[2].author.program, "ocr")
 		-- A thing.
 		eq(page.at(2).text("title"), "Chapter 3") eq(page.at(2).text("language"), "ja") eq(page.at(1).text("language"), nil) eq(page.at(0).text("title"), nil)
@@ -592,8 +592,8 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		-- Everything.
 		eq(store.at(2).find_objects({ object_type = "page" }).count(), 1) eq(store.at(2).find_object(store.at(2).find_objects({ object_type = "page" }).key_at(1)).text("title"), "Chapter 3")
 		eq(store.at(2).find_objects({ object_type = "entry" }).count(), 1) eq(store.at(3).find_objects({ object_type = "entry" }).count(), 0) eq(store.at(0).find_objects({}).count(), 0)
-		eq(store.find_last_change_until(was[2].time), 1) eq(store.find_last_change_until(0), 0) eq(store.find_last_change_until(math.huge), 5)
-		eq(#store.log(), 5) eq(store.log(4, 2)[1].change, 3) eq(#store.log(4, 2), 2) eq(words(store.log()[1].list_changed_object_ids()), later.id)
+		eq(store.find_last_change_until(was[2].changed_at_unix_seconds), 1) eq(store.find_last_change_until(0), 0) eq(store.find_last_change_until(math.huge), 5)
+		eq(#store.log(), 5) eq(store.log(4, 2)[1].change_number, 3) eq(#store.log(4, 2), 2) eq(words(store.log()[1].list_changed_object_ids()), later.id)
 		-- Back: one field, all of it, and that taken back again.
 		local doing = store.get_undo_history("back")
 		doing.change({ "the title as it was" }, function() page.restore_state(2, "title") end)
@@ -658,7 +658,7 @@ function T.a_long_text_costs_little_and_every_state_of_it_is_there()
 		for n = 1, 2300, 77 do assert(book.at(n).text("text") == all[n], n) end
 		local was = book.list_past_values("text", nil, 5000)
 		eq(#was, 2300)
-		for _, one in ipairs({ 1, 2, 1000, 2300 }) do assert(was[one].value() == all[2301 - one], one) end
+		for _, one in ipairs({ 1, 2, 1000, 2300 }) do assert(was[one].read_value() == all[2301 - one], one) end
 		local size = support.files.stat(path).size + support.files.stat(path .. "-wal").size
 		-- Whole, it would be 250 MB. The log alone may have 4 MB.
 		assert(size < 12e6, "it takes " .. size)
@@ -709,11 +709,11 @@ function T.a_change_waits_its_turn_while_another_process_writes()
 		while keeper.get_pending_change_count() > 0 do keeper.process_pending_work(1) end
 		eq(table.concat(ended, " "), "two size no") eq(page.text("title"), "Two") eq(page.number("size"), 13)
 		eq(#opened.logged, 1) assert(opened.logged[1]:find("nobody waits for this", 1, true))
-		eq(store.log()[1].says, "size") eq(#store.log(), 3)
+		eq(store.log()[1].description, "size") eq(#store.log(), 3)
 		other:run_transaction(function() eq(store.get_undo_history("d").undo_last_change(function(why, what) back = why or what end), nil) end)
 		-- What is done next goes after it, though nobody is in the way any more.
 		eq(store.change({ "three" }, function() page.set("title", "Three") end), true)
-		eq(back.changed[1], page.id) eq(page.number("size"), 1) eq(page.text("title"), "Three")
+		eq(back.changed_object_ids[1], page.id) eq(page.number("size"), 1) eq(page.text("title"), "Three")
 		other:run_transaction(function() store.change({ "last" }, function() page.set("title", "Last") end) end)
 		eq(keeper.close(), 0)
 		other:close()

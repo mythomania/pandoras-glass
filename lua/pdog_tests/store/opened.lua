@@ -46,10 +46,10 @@ local function finish(keeper)
 end
 
 local function with_file(f)
-	local directory, usual = support.directory(), stores.AMOUNTS.change_ms
-	stores.AMOUNTS.change_ms = change_ms
+	local directory, usual = support.directory(), stores.WORK_LIMITS.max_change_run_ms
+	stores.WORK_LIMITS.max_change_run_ms = change_ms
 	local ok, why = xpcall(function() f(directory.path .. "/things", directory) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
-	stores.AMOUNTS.change_ms = usual
+	stores.WORK_LIMITS.max_change_run_ms = usual
 	directory.remove()
 	if not ok then error(why, 0) end
 end
@@ -94,10 +94,10 @@ end
 
 -- Inside of f, each change stands still at every value that it writes.
 local function standing_still(f)
-	local usual = stores.AMOUNTS.change_ms
-	change_ms, stores.AMOUNTS.change_ms = 0, 0
+	local usual = stores.WORK_LIMITS.max_change_run_ms
+	change_ms, stores.WORK_LIMITS.max_change_run_ms = 0, 0
 	local ok, why = pcall(f)
-	change_ms, stores.AMOUNTS.change_ms = math.huge, usual
+	change_ms, stores.WORK_LIMITS.max_change_run_ms = math.huge, usual
 	if not ok then error(why, 0) end
 end
 

@@ -229,7 +229,7 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 		end
 		eq(sweep(0.5), 4) eq(sweep(2), 2)
 		tables:close()
-		eq(whole(page.list_past_values("image")[2].content()) == PICTURE, true)
+		eq(whole(page.list_past_values("image")[2].read_content()) == PICTURE, true)
 		refused("no longer exists", store.change, { "x" }, function() page.set_content("image", unused) end)
 	end)
 end

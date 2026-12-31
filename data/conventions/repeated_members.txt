@@ -4131,22 +4131,16 @@ lua/object_store/sqlite_database.lua SqliteValue: discriminator bytes
 lua/object_store/sqlite_database.lua ColumnValue: discriminator digits
 lua/object_store/text_sorted_keys.lua TextFilter: is_stale
 lua/object_store/store.lua Author: program version
-lua/object_store/store.lua DescriptionPart: thing field after
-lua/object_store/store.lua AccessScope: kept shared author root at
+lua/object_store/store.lua AccessScope: database author
 lua/object_store/store.lua IssuedObject: scope id
-lua/object_store/store.lua IssuedDescriptionPart: thing field after
-lua/object_store/store.lua IssuedRecords: things words contents
 lua/object_store/store.lua Content: hash size read
 lua/object_store/store.lua ContentReference: hash size
 lua/object_store/store.lua IncomingContent: write finish cancel
 lua/object_store/store.lua ObjectSnapshot: id text number flag content link links list_child_objects is_deleted
-lua/object_store/store.lua FieldStatement: value link content author
-lua/object_store/store.lua PastValue: value link content author change time says ended
-lua/object_store/store.lua ChangeEntry: change time author says
+lua/object_store/store.lua FieldStatement: value content author
+lua/object_store/store.lua RecordedChange: change_number changed_at_unix_seconds author description
 lua/object_store/store.lua UnrevertedField: id field
-lua/object_store/store.lua UndoResult: changed left change
 lua/object_store/store.lua UndoHistory: change
-lua/object_store/store.lua CombinedUndoHistory: says
 lua/object_store/store.lua StoredObject: id text number flag link links content list_child_objects is_deleted set delete restore change get_undo_history at log
 lua/object_store/store.lua Query: links conditions order
 lua/object_store/store.lua PastStore: find_object find_objects
@@ -4154,9 +4148,8 @@ lua/object_store/store.lua Store: find_object change get_undo_history find_objec
 lua/object_store/store.lua StoreManager: sync close
 lua/object_store/store.lua StoreOptions: library memory path random_bytes now_unix_seconds now_ms log schedule_processing
 lua/object_store/store.lua StoreWorker: sync is_running close
-lua/object_store/store.lua QueuedChange: run ended
-lua/object_store/store.lua SharedState: kept now_ms lists queue later tidy log contents take
-lua/object_store/store.lua UndoTarget: value when wanted
+lua/object_store/store.lua QueuedChange: run
+lua/object_store/store.lua SharedState: now_ms schedule_processing log
 lua/object_store/store.lua -: step done
 lua/times/days.lua Day: year month day
 lua/times/recurrence.lua RecurrenceWeekday: weekday nth

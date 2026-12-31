@@ -250,7 +250,7 @@ and back after a restart; its rows are the things themselves; removing it goes t
   opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`),
   whatever they are: a file or folder is a row by its path, anything else (a bookmark's web address, a row of a list) by its address, shown as what is there now
   (lists.md, "Things kept by their address"; until then only files and folders of a disk were rows).
-- **Live.** While a window shows it, a change is searched for by itself. Whoever changes kept properties is heard with the things that it changed (the store's keeper tells,
+- **Live.** While a window shows it, a change is searched for by itself. Whoever changes kept properties is heard with the things that it changed (the store's manager tells,
   `settable_in_store.follow`, so an action, Undo, Redo, an import and a move are all heard without having to say so), and a folder tells the name of what changed in it (a
   searched folder itself, and a folder that has something found, the first 64; an extended attribute set by another program is such a change). The search is then only about
   these things and what is in them (`pdog.open_folder_search`'s fifth parameter): the folders on the way to them are listed, they are read, and the list keeps its other rows
@@ -301,7 +301,7 @@ Seven faults that the coordinator named, fixed by one agent; for each, the rule 
 | Fault | The rule that was wrong | Now |
 |---|---|---|
 | A bookmark that can't be opened says nothing | `program.open` knew no web addresses, so a caller had a way of its own to open one, with a failure of its own (logged) | `program.open` opens web addresses where links open and says a failure in the window; nobody opens an address by itself |
-| An import doesn't tell saved searches | whoever changed kept properties had to remember to tell | the store's keeper tells of every change through it, with the keys |
+| An import doesn't tell saved searches | whoever changed kept properties had to remember to tell | the store's manager tells of every change through it, with the keys |
 | Kept properties stay behind at a rename | they were kept under an address, which is no identity: a thing has several, and another after a move; and their keeper wasn't among those that hear `moved` | one key for each thing; `moved` carries them, also back |
 | A saved property search reads everything again at every change | a change was told without saying what changed, so everyone who heard read everything | changes come with their keys, folders with the name; a search can be about given things only; a folder's columns read only the changed things again |
 | Ranges don't work on files from the search window | what a kept text means was decided where it's read, so every reader would have to know the kinds | a reader gives what a text is written as; the kind decides what the search asks for |
