@@ -28,7 +28,7 @@ local mail_observer = require("mail.mail_observer")
 --: Visitor = { Invited = Optional(Function({ Invited }, {})), EventCancellation = Optional(Function({ EventCancellation }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_observer.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_observer.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Invited_originals = weak_map() --: is(Invited_originals, Map(invitations.Invited, invitations.Invited))
 local EventCancellation_originals = weak_map() --: is(EventCancellation_originals, Map(invitations.EventCancellation, invitations.EventCancellation))
 local Answered_originals = weak_map() --: is(Answered_originals, Map(invitations.Answered, invitations.Answered))
@@ -619,6 +619,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

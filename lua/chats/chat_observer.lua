@@ -31,7 +31,7 @@ local call_observer = require("call_observer")
 --: Visitor = { SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ Message }, {})), Chat = Optional(Function({ chat.Chat }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local SentFile_originals = weak_map() --: is(SentFile_originals, Map(chat.SentFile, chat.SentFile))
 local Reaction_originals = weak_map() --: is(Reaction_originals, Map(chat.Reaction, chat.Reaction))
 local Message_originals = weak_map() --: is(Message_originals, Map(chat.Message, chat.Message))
@@ -705,6 +705,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

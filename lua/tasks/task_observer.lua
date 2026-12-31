@@ -30,7 +30,7 @@ local days_observer = require("times.days_observer")
 --: Visitor = { Task = Optional(Function({ Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Task_originals = weak_map() --: is(Task_originals, Map(task.Task, task.Task))
 local TaskList_originals = weak_map() --: is(TaskList_originals, Map(task.TaskList, task.TaskList))
 local TaskAccount_originals = weak_map() --: is(TaskAccount_originals, Map(task.TaskAccount, task.TaskAccount))
@@ -600,6 +600,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

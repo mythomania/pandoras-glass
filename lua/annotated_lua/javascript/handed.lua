@@ -1,19 +1,26 @@
--- What the two sides of the line are made of for one program, from the type of what it is handed. docs/javascript.md, "The
--- line", says what may cross and how it's written.
+-- Generates the code that lets a page call functions of the program's objects over a WebSocket, from the type of these objects: a Lua
+-- module for the computer and a JavaScript module for the page. docs/javascript.md, "The line", describes which types are supported and how
+-- they are sent.
 --
 -- handed(facts_of, path, name) -> { lua, js, needs }, problems
---   name: a type that this file declares: a record of things, which are records of functions or of further things
---   lua: the source of a module things(handed) -> web.shared_object_server's SharedObjects
---   js: that of a module for the page, handed.js, whose default export gives stand-ins of the same type from a page/line.js
---   needs: { [path] = { [name] = true } }: the types that js names
---   problems: what can't cross, in the form of source_file.lua. There are no sources then
+--   facts_of(path): What the type checker knows about a file.
+--   name: A type that the file declares: a record of objects. An object is a record of functions or of further objects.
+--   lua: The source of a module that returns a function. This converts such a record to SharedObjects of web.shared_object_server.
+--   js: The source of handed.js. Its default export is a function that takes a Line of page/line.js and returns proxies of the same type.
+--   needs: { [path] = { [name] = true } }: The types that the comments of js refer to.
+--   problems: What can't be sent, in the format of lua/annotated_lua/source_file.lua. If there are any, the first result is nil.
 --
--- A type that crosses is known here by one of these, `annotation` being how an annotation writes it:
--- And type: the checker's.
---   { is = "text", only? }: only: the texts that it can be        { is = "number" }  { is = "boolean" }  { is = "nil" }
---   { is = "list", of }  { is = "set", of }  { is = "map", key, of }
---   { is = "record", fields = { name, type }[], tags = { [name] = text } }: sorted. annotation: nil if it has no name
---   { is = "one", of = types, tag? }: at most one of each kind, but any number of records, which the field `tag` tells apart
+-- Types of values that are sent are described by one of these tables:
+--   { is = "text", only? }: only: The string literals that are allowed.
+--   { is = "number" }, { is = "boolean" }, { is = "nil" }
+--   { is = "list", of }, { is = "set", of }, { is = "map", key, of }
+--   { is = "record", fields = { name, type }[], tags = { [name] = text } }: fields: Sorted by name. tags: The fields that are string
+--     literals.
+--   { is = "one", of = types, tag? }: A OneOf or Optional. It has at most one case of each kind, but any number of records. tag: The name
+--     of the field that distinguishes the records.
+-- They also have:
+--   annotation: How the type is written in an annotation. nil for the type of nil and for a record without a name.
+--   type: The type of the type checker.
 local names = require("annotated_lua.javascript.names")
 local paths = require("annotated_lua.javascript.paths")
 local shapes = require("annotated_lua.javascript.shapes")
@@ -25,7 +32,7 @@ local function quoted(text)
 	end) .. '"'
 end
 
--- A path like those of the Lua files, for what is written for the page.
+-- The path that the imports in handed.js are relative to, in the form of the paths of Lua files.
 local HERE = "lua/handed.lua"
 
 local ORDER = { ["nil"] = 1, boolean = 2, number = 3, text = 4, list = 5, set = 5, map = 5, record = 6 }
@@ -39,7 +46,7 @@ local function sorted_keys(map)
 	return list
 end
 
--- Ends the attempt to write something down, and says why; other errors are mistakes in here.
+-- Raises an error that is reported as a problem of the type. All other errors are bugs in this file.
 local refused
 local function refuse(why, help)
 	refused = { why = why, help = help }
@@ -50,7 +57,7 @@ local function own_type(entry)
 	return entry.get or entry.value or entry.set
 end
 
--- The field that is another text in each of these records.
+-- Returns the name of the field that has a different string literal in each of the records.
 local function tag_of(records)
 	for _, name in ipairs(sorted_keys(records[1].tags)) do
 		local seen, is_good = {}, true
@@ -66,7 +73,7 @@ local function tag_of(records)
 	return refuse("the records in this OneOf have no field that distinguishes them", "add a field with a different string literal to each, such as discriminator = \"here\"")
 end
 
--- What is read and written has a function of its own, whose types are written down.
+-- Refuses a record without a name. The generated functions that read and write a type name it in their annotations.
 local function named(one)
 	if one.is == "record" and not one.annotation then
 		refuse("a record type has no name of its own", "declare the record, or the OneOf that contains it, as a named type: --: Name = ...")
@@ -74,7 +81,8 @@ local function named(one)
 	return one
 end
 
--- How types are written in an annotation, and what they are. module_name(path): what a file is called there.
+-- Returns a function that returns the description of a type. module_name(path): Returns the prefix for types of this file in annotations,
+-- such as "ui__list.".
 local function new_reader(module_name)
 	local known = {}
 	local describe
@@ -87,7 +95,7 @@ local function new_reader(module_name)
 		return kind .. "(" .. table.concat(parts, ", ") .. ")"
 	end
 
-	-- What a declared type is called there.
+	-- Returns how a declared type is written in an annotation, or nil if the type isn't declared.
 	local function name_of(type)
 		if not (type.file and type.name) then
 			return nil
@@ -170,7 +178,7 @@ local function new_reader(module_name)
 			known[type], known[list[1]] = one, one
 			return one
 		end
-		-- It can contain itself.
+		-- Stored before its cases are described, because it can contain itself.
 		local result = { is = "one", annotation = name, type = type }
 		known[type] = result
 		local texts, of, records, others = nil, {}, {}, 0
@@ -227,7 +235,7 @@ local function new_reader(module_name)
 	return describe
 end
 
--- What a list of cases is without one of them.
+-- Returns the description of a OneOf without one of its cases.
 local function without(one, dropped)
 	local of, records = {}, {}
 	for _, case in ipairs(one.of) do
@@ -247,7 +255,8 @@ local function case_of(one, text)
 	end
 end
 
--- Whether it's how a change ends: OneOf({ discriminator = "done" }, { discriminator = "refused", why = String }, { discriminator = "unknown" }).
+-- Returns whether the type is the result of a change:
+-- OneOf({ discriminator = "done" }, { discriminator = "refused", why = String }, { discriminator = "unknown" })
 local function is_end(one)
 	local done, refused, unknown = case_of(one, "done"), case_of(one, "refused"), case_of(one, "unknown")
 	local why = refused and #refused.fields == 2 and refused.fields[2]
@@ -259,12 +268,14 @@ end
 
 local PLAIN = { text = "json_validation.expect_text(%s)", number = "json_validation.expect_number(%s)", boolean = "json_validation.expect_boolean(%s)" }
 
--- Functions that read and write each type, made when they are asked for. add(name, lines): keeps one.
+-- Returns two functions, read(description, expression) and write(description, expression). They return a Lua expression that converts the
+-- value of the given expression from JSON or to JSON. For types that need more than an expression, they generate a function and call it.
+-- add(lines): Receives the lines of each generated function.
 local function new_lua(add)
 	local readers, writers, count = {}, {}, 0
 	local read, write
 
-	-- An expression that reads `from`, or that writes it.
+	-- Returns the name of the generated function for a type. Generates it with body(description, name) if it doesn't exist yet.
 	local function function_for(made, prefix, one, body)
 		if not made[one] then
 			count = count + 1
@@ -380,7 +391,7 @@ local function new_lua(add)
 		lines[#lines + 1] = tabs .. "return \"{\" .. table.concat(parts, \",\") .. \"}\""
 	end
 
-	-- With each key once, in order, so that the same is written the same way: what was sent is compared with it.
+	-- Writes the keys in sorted order, so that equal values result in equal JSON. A value is only sent again if its JSON has changed.
 	local function write_keys(lines, one, key, from)
 		lines[#lines + 1] = "\tlocal keys = {}"
 		lines[#lines + 1] = "\t--: is(keys, List(" .. (key.is == "text" and "String" or "Number") .. "))"
@@ -442,7 +453,7 @@ end
 
 -- JavaScript ------------------------------------------------------------------------------------------------------------------
 
--- The same for the page. type_text(one): the type in JSDoc.
+-- The same as new_lua, for JavaScript. type_text(description): Returns the type for a JSDoc comment.
 local function new_js(add, type_text)
 	local readers, writers, count = {}, {}, 0
 	local read, write
@@ -455,7 +466,7 @@ local function new_js(add, type_text)
 		end
 		return made[one]
 	end
-	-- What a function has to be given to apply it to each: its name, or an arrow for what is written in place.
+	-- Returns a JavaScript function that converts one item, for map(): the name of a function if possible, otherwise an arrow function.
 	local function each_with(make, one)
 		local text = make(one, "one")
 		return text:match("^([%w_%.]+)%(one%)$") or "(one) => " .. text
@@ -479,7 +490,7 @@ local function new_js(add, type_text)
 
 	local TESTS = { ["nil"] = "v === undefined", boolean = 'typeof v === "boolean"', number = 'typeof v === "number"', text = 'typeof v === "string"',
 		list = "Array.isArray(v)", set = "Array.isArray(v)", map = "Array.isArray(v)" }
-	-- cases(case) -> what is returned for it.
+	-- of_case(case): Returns the expression that converts a value of this case.
 	local function union_body(lines, one, of_case, is_read)
 		for index, case in ipairs(one.of) do
 			local test = TESTS[case.is]
@@ -578,15 +589,19 @@ local function new_js(add, type_text)
 	return read, write
 end
 
--- What is handed out ------------------------------------------------------------------------------------------------------------
+-- Functions and objects -------------------------------------------------------------------------------------------------------
 
 local LETTERS = { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p" }
 
--- One function of a thing: { name, kind, takes, gives?, sent?, ends? }. gives: what a reading or question gives; sent: that
--- without `waiting`. ends: the annotation of how a change ends, if it tells that.
+-- Describes a function of an object: { name, kind, takes, gives?, sent?, ends? }
+--   kind: "read", "ask" or "change", see docs/javascript.md, "The line".
+--   takes: The descriptions of the parameters, without the callback.
+--   gives: The description of the result of a "read" or "ask".
+--   sent: For a "read", the same without the case `waiting`, which is never sent.
+--   ends: For a "change" with a callback, the annotation of the callback's parameter.
 local function function_of(name, type, describe)
 	local takes = {}
-	-- What nothing is said of, isn't there.
+	-- If a function type states no results, the type checker adds a rest that is marked as unstated.
 	local function has_more(pack)
 		return pack.rest and not pack.rest.unstated
 	end
@@ -625,10 +640,11 @@ local function function_of(name, type, describe)
 	return { name = name, kind = "read", takes = takes, gives = gives, sent = without(gives, waiting) }
 end
 
--- The things in a record of them: { path, functions }[].
+-- Returns the objects in a record, also nested ones, sorted by path: { path, functions }[]. problem(way, why, help) is called for each
+-- field that can't be sent; `way` is its path.
 local function things_of(type, describe, problem)
 	local things = {}
-	-- What run gives, or nil after a problem.
+	-- Returns the result of `run`, or nil after it has reported a problem.
 	local function trying(way, run)
 		refused = nil
 		local worked, result_or_why = pcall(run)
@@ -663,7 +679,7 @@ local function things_of(type, describe, problem)
 	return things
 end
 
--- lua/ui/list.lua -> ui.list
+-- Returns the module name of a file: "ui.list" for "lua/ui/list.lua".
 local function module_of(path)
 	return (path:gsub("^%a+/", ""):gsub("%.lua$", ""):gsub("/", "."))
 end
@@ -672,7 +688,7 @@ local function access(thing)
 	return "handed." .. thing.path
 end
 
--- What names is called with, from the letters of its arguments.
+-- Returns the parameters of a function as a list of names, followed by `more` if it isn't nil.
 local function letters(functions, more)
 	local list = { unpack(LETTERS, 1, #functions.takes) }
 	list[#list + 1] = more
@@ -748,13 +764,13 @@ local function lua_source(things_type, module_name, modules)
 	end
 end
 
--- things: as things_of gives them
+-- things: The result of things_of.
 local function js_source(things, things_type, writer, imports)
 	local made, body, readings = {}, {}, {}
 	local read, write = new_js(function(lines)
 		made[#made + 1] = table.concat(lines, "\n")
 	end, function(one) return writer.text(one.type) end)
-	-- Things in things: { [name] = text or the same again }.
+	-- The nested objects of the module: { [name] = the source of a function, or another such table }
 	local root = {}
 	for _, thing in ipairs(things) do
 		local at = root

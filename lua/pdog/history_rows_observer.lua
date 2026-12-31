@@ -18,7 +18,7 @@ local property_observer = require("search.property_observer")
 --: Visitor = { Row = Optional(Function({ Row }, {})), Listing = Optional(Function({ history_rows.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Row_originals = weak_map() --: is(Row_originals, Map(history_rows.Row, history_rows.Row))
 local Listing_originals = weak_map() --: is(Listing_originals, Map(history_rows.Listing, history_rows.Listing))
 local Row_whole = weak_map() --: is(Row_whole, Map(Row, history_rows.Row))
@@ -249,6 +249,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

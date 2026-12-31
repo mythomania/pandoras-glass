@@ -36,7 +36,7 @@ local recurrence_observer = require("times.recurrence_observer")
 --: Visitor = { Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Series_originals = weak_map() --: is(Series_originals, Map(calendar.Series, calendar.Series))
 local Event_originals = weak_map() --: is(Event_originals, Map(calendar.Event, calendar.Event))
 local Calendar_originals = weak_map() --: is(Calendar_originals, Map(calendar.Calendar, calendar.Calendar))
@@ -764,6 +764,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

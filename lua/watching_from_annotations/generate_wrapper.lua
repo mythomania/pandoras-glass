@@ -24,7 +24,8 @@
 -- anything.
 local M = {}
 
--- "results.ResultCallback" of results.ResultCallback(T), and T.
+-- Returns the name of the generic type or function type that a node uses, such as "results.ResultCallback", and the nodes of its arguments.
+-- Returns nil for other nodes. aliases: The definitions of the type names that are local to the file, by name.
 local function call_of(node, aliases)
 	if node.type ~= "Call" then return nil end
 	local callee = node.callee
@@ -33,11 +34,11 @@ local function call_of(node, aliases)
 	return callee.object.name .. "." .. callee.key.value, node.args
 end
 
--- A type with a parameter that is written out, as each use of it is a thing of its own.
+-- results.ContentWriter(T), written out. Each use of it becomes a type of its own.
 local CONTENT_WRITER = "{ write = Function({ results.Content(String), results.ResultCallback(results.NoValue) }, { results.Operation }), finish = Function({ results.ResultCallback(T) }, { results.Operation }), cancel = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }"
 
 local MARKS = { ReadOnly = true, ImmutableResult = true, Idempotent = true, Destructive = true, Key = true }
--- The same type without what results.ReadOnly and the others say, which is in `marks` of what they were around: { ReadOnly = true }
+-- Returns the type without results.ReadOnly and the other marks. They are stored in `marks` of the node that they mark: { ReadOnly = true }
 local function unmarked(node)
 	if node.type == "Table" then for _, item in ipairs(node.items) do item.value = unmarked(item.value) end
 	elseif node.type == "Call" then
@@ -55,7 +56,10 @@ local function unmarked(node)
 	return node
 end
 
--- What marks.Shelf(Thing) is, written out: the text that the other module has for Shelf(T), with Thing for T. What that calls Mark(T) has to have a name here, too.
+-- Returns an annotation that declares a type with a parameter from another module, such as marks.Shelf(Thing), written out as X: the
+-- definition of Shelf(T) in other_source, with Thing instead of T. If that uses another type with a parameter, such as Mark(T), this file
+-- has to have a name for Mark(Thing), too.
+-- names: As in `declared`. others: Receives the modules that the definition uses.
 local function written_out(parse, source, value, names, other_source, others)
 	local module, wanted, its = value.callee.object.name, value.callee.key.value, source:sub(value.args[1].from, value.args[1].to)
 	local text, parameter, aliases = nil, nil, {}
@@ -84,14 +88,15 @@ local function written_out(parse, source, value, names, other_source, others)
 	return "--: X = " .. text .. "\n"
 end
 
--- What an interface declares, and that of the interfaces it uses in `others`, by the local that has them.
+-- Returns what an interface declares, and in `others` the same for the interfaces that its types use, by the name of the local that has
+-- the module. seen: The results so far, by module name.
 local function declared(parse, name, read, seen)
 	if seen[name] then return seen[name] end
 	local source = read(name)
 	local chunk = assert(parse(source))
 	local types, aliases, order, extended, others, memories, required = {}, {}, {}, {}, {}, {}, {}
 	seen[name] = { name = name, short = name:match("[^.]*$"), source = source, types = types, aliases = aliases, order = order, extended = extended, others = others, memories = memories }
-	-- By what each type of another module with a parameter is called here: names["marks.Mark(Thing)"] = "Mark"
+	-- By type with a parameter from another module, its name in this file: names["marks.Mark(Thing)"] = "Mark"
 	local names = {}
 	for own, text in source:gmatch("%-%-: (%w+) = (%w+%.%w+%b())\n") do names[text] = own end
 	for _, annotation in ipairs(chunk.body) do
@@ -122,7 +127,8 @@ local function declared(parse, name, read, seen)
 			end
 		end
 	end
-	-- Only those whose types are in one that is declared here. What a type also counts as, and what a function of the file takes, says nothing about what is in it.
+	-- Adds the interfaces that the declared types use. Those that are only used in extends() or by the file's own functions don't matter,
+	-- because no value of the interface contains them.
 	local function look(node)
 		if node.type == "Name" then if aliases[node.name] then look(aliases[node.name]) end
 		elseif node.type == "Index" then
@@ -139,14 +145,19 @@ local function declared(parse, name, read, seen)
 end
 
 local analyzed
--- What there is to know of the types of an interface, and what can be used of others.
+-- Returns what the generators need to know about the types of an interface: the functions below, and
+--   types, declared: From `declared`.
+--   others: The analyses of the interfaces that it uses, directly or not. Each comes before those that use it.
+--   calls: The functions of the interface, as `describe` returns them, without comparisons.
+--   by_field: The same with comparisons: by_field[type name][field name].
+--   all_places: Where the interface and the others have content, sorted, such as "Message.text".
 function analyzed(own_declared)
 	if own_declared.analysis then return own_declared.analysis end
 	local types, aliases, source, name = own_declared.types, own_declared.aliases, own_declared.source, own_declared.name
 	local self = { types = types, declared = own_declared }
 	own_declared.analysis = self
 	local function fail(node, what) error(("%s: %s can't be watched yet: %s"):format(name, what, source:sub(node.from, node.to)), 0) end
-	-- Of a type of another interface: its analysis and the name it has there.
+	-- If the type is declared in another interface, returns the analysis of that and the name of the type there.
 	local function other_of(node)
 		if node.type == "Name" and aliases[node.name] then node = aliases[node.name] end
 		local other = node.type == "Index" and node.object.type == "Name" and own_declared.others[node.object.name]
@@ -155,7 +166,7 @@ function analyzed(own_declared)
 		return analyzed(other), node.key.value
 	end
 	local has_functions, places_in
-	-- Whether a type has functions in it, however deep.
+	-- Returns whether a type contains functions, at any depth. seen: The names of the types that were already checked.
 	function has_functions(node, seen)
 		local other, other_name = other_of(node)
 		if other then return other.has_functions(other.types[other_name], { [other_name] = true }) end
@@ -174,7 +185,8 @@ function analyzed(own_declared)
 		return false
 	end
 	local function named(node) return node.type == "Name" and aliases[node.name] or node end
-	-- "Content" of results.Content(String), or "Nothing" of results.NoValue, or nil; and "Floats" of results.Content(memories.Floats)
+	-- Returns the name of a type of results.lua, such as "Content" for results.Content(String) or "NoValue" for results.NoValue, or nil for
+	-- other types. For results.Content(memories.Floats), also returns "Floats".
 	local function of_results(node)
 		node = named(node)
 		if node.type == "Call" then
@@ -188,13 +200,13 @@ function analyzed(own_declared)
 		end
 		return node.type == "Index" and node.object.name == "results" and node.key.value or nil
 	end
-	-- What is in results.Unobserved(T), or in an Optional one, or nil
+	-- Returns T for results.Unobserved(T) and Optional(results.Unobserved(T)), otherwise nil.
 	local function unwatched(node)
 		if node.type ~= "Call" then return nil end
 		local called, args = call_of(node, aliases)
 		return called == "results.Unobserved" and args[1] or called == "Optional" and unwatched(args[1]) or nil
 	end
-	-- The function of a type, or of an Optional one, and whether it is that.
+	-- Returns the function type in Function(...) or Optional(Function(...)), and whether it is optional. Returns nil for other types.
 	local function function_of(node)
 		if node.type ~= "Call" then return nil end
 		local called, args = call_of(node, aliases)
@@ -202,12 +214,14 @@ function analyzed(own_declared)
 		if called == "Optional" and args[1].type == "Call" and call_of(args[1], aliases) == "Function" then return args[1], true end
 		return nil
 	end
+	-- Returns whether a type is an object, which means a table with functions.
 	local function is_thing(node)
 		if node.type ~= "Table" then return false end
 		for _, item in ipairs(node.items) do if function_of(item.value) then return true end end
 		return false
 	end
-	-- A table of functions that each take a value and return nothing: they're there to be called from inside.
+	-- Returns whether each function of an object takes one value and returns nothing. The implementation calls the functions of such an
+	-- object to report events.
 	local function is_listener(node)
 		if not is_thing(node) then return false end
 		for _, item in ipairs(node.items) do
@@ -216,7 +230,8 @@ function analyzed(own_declared)
 		end
 		return true
 	end
-	-- Where content or a password is that comes with a value, and isn't behind a function: { ["Message.text"] = true }
+	-- Adds to `found` where a value of this type contains content, such as { ["Message.text"] = true }, and "" if it contains a password.
+	-- Ignores what only a function of the value returns. where: The place of the value itself.
 	function places_in(node, where, found, seen)
 		node = named(node)
 		if unwatched(node) then return found end
@@ -231,13 +246,19 @@ function analyzed(own_declared)
 		elseif node.type == "Call" and not function_of(node) then for _, one in ipairs((select(2, call_of(node, aliases)))) do places_in(one, where, found, seen) end end
 		return found
 	end
+	-- Returns whether the watcher receives a changed value for this type, because it contains content or a password.
 	local function has_content(own) return next(places_in(types[own], own, {}, { [own] = true })) ~= nil end
 
 	self.fail, self.other_of, self.has_functions, self.named, self.of_results, self.function_of, self.is_thing, self.places_in, self.has_content, self.unwatched = fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content, unwatched
 	self.is_listener = is_listener
 	function self.call_of(node) return call_of(node, aliases) end
 	local order = own_declared.order
-	-- What a function is: { does, type, given = node, gives = node, way = "called", "listed", "followed", "answered", "begun" or "compared", takes = node }
+	-- Describes a function of a type:
+	--   way: "called": calls back with a Result. "listed": calls back with a ListPage. "followed": reports events. "answered": returns a
+	--     value. "begun": returns nothing. "compared": a comparison, which only has the field `takes`, the type of its parameter.
+	--   does: Its name in calls, such as "file.File.replace". type: The name of the type of its calls.
+	--   own, field: The names of the type and of the field. where: Both, joined with ".".
+	--   given, gives: The types of the parameter and of the result, nil if there is none.
 	local calls = {}
 	local function describe(own, field, node)
 		local _, args = call_of(node, aliases)
@@ -281,7 +302,7 @@ function analyzed(own_declared)
 		if call.gives then places_in(call.gives, call.where, places, {}) end
 	end
 	places[""] = nil
-	-- The interfaces that this one uses, and those that they use, each before those that use it.
+	-- Collect the interfaces that this one uses, directly or not, each before those that use it.
 	local seen, transitive = {}, {}
 	local direct = {}
 	for _, other in pairs(own_declared.others) do direct[#direct + 1] = analyzed(other) end
@@ -302,7 +323,7 @@ function analyzed(own_declared)
 	self.others = transitive
 	local count = #calls
 	for _, other in ipairs(transitive) do count = count + #other.calls end
-	-- A type can't only be another name for a second one.
+	-- An annotation can't declare a type as only another name for a second one, so the only type of calls is named Call itself.
 	if count == 1 and calls[1] then calls[1].type = "Call" end
 	local all_places = {}
 	for place in pairs(places) do all_places[#all_places + 1] = place end
@@ -311,7 +332,7 @@ function analyzed(own_declared)
 	return self
 end
 
--- For other modules that are made of an interface, such as those of lua/web/codecs_from_annotations.
+-- Returns the analysis of an interface, for the generators in lua/web/codecs_from_annotations. The parameters are those of M.write.
 function M.analyze(parse, name, read) return analyzed(declared(parse, name, read, {})) end
 
 function M.write(parse, name, read)
@@ -324,7 +345,7 @@ function M.write(parse, name, read)
 		own_analysis.places_in, own_analysis.has_content, own_analysis.unwatched
 	local is_listener, memory_used = own_analysis.is_listener, {}
 
-	-- A type as this module writes it, unchanged.
+	-- Returns how the generated module writes a type.
 	local function full(node)
 		if node.type == "Name" then
 			if aliases[node.name] then return full(aliases[node.name]) end
@@ -342,7 +363,7 @@ function M.write(parse, name, read)
 		for i, one in ipairs(node.args) do all[i] = full(one) end
 		return full(node.callee) .. "(" .. table.concat(all, ", ") .. ")"
 	end
-	-- And as a watcher gets it.
+	-- Returns how it writes the type of the value that the watcher receives.
 	local function noted(node)
 		local special = of_results(node)
 		if special == "Content" then return "call_observer.ObservedContent" elseif special == "Credentials" then return "call_observer.RedactedCredentials" end
@@ -359,16 +380,18 @@ function M.write(parse, name, read)
 		return full(node)
 	end
 
-	-- For each kind of type what lua/call_observer.lua has for it: `by`: "kind", "text" or "walk"
+	-- What the generated code uses for a type: a ValueWrapper ("kind"), a function that returns a text ("text"), or one that passes the
+	-- objects in a value to a visitor ("walk"). OWN is for types of the interface, GIVEN for simple types, AROUND for generic types.
 	local OWN = { kind = "kinds.%s(watcher)", text = "texts.%s", walk = "walks.%s" }
 	local GIVEN = { kind = { String = "call_observer.text_wrapper", Number = "call_observer.number_wrapper", Boolean = "call_observer.boolean_wrapper", NoValue = "call_observer.no_value_wrapper", Credentials = "call_observer.credentials_wrapper", DataLoss = "call_observer.data_loss_wrapper" },
 		text = { String = "call_observer.quote_text", Number = "call_observer.text_from_number", Boolean = "call_observer.text_from_boolean", NoValue = "call_observer.text_from_no_value", Credentials = "call_observer.text_from_credentials", Content = "call_observer.text_from_content", DataLoss = "call_observer.text_from_data_loss" }, walk = {} }
 	local AROUND = { kind = { List = "call_observer.create_list_wrapper", Map = "call_observer.create_map_wrapper", Optional = "call_observer.create_optional_wrapper", ["results.WithDataLosses"] = "call_observer.create_data_losses_wrapper" },
 		text = { List = "call_observer.create_list_formatter", Map = "call_observer.create_map_formatter", Optional = "call_observer.create_optional_formatter", ["results.WithDataLosses"] = "call_observer.create_data_losses_formatter" },
 		walk = { List = "call_observer.walk_list", Map = "call_observer.walk_map", Optional = "call_observer.walk_optional", ["results.WithDataLosses"] = "call_observer.walk_with_data_losses" } }
-	-- The locals that each module makes of another one.
+	-- For types of other interfaces. The generated module has local functions with the names of "kind" and "walk".
 	local OF_OTHERS = { kind = "kind_%s_%s(watcher)", text = "%s_observer.texts.%s", walk = "walk_%s_%s" }
-	-- where: of content. For "walk", nil if there can be no thing in it.
+	-- Returns the expression for a type. by: "kind", "text" or "walk". where: The place of its content, for keeps_content. For "walk", returns
+	-- nil if the type can't contain objects.
 	local function what_for(by, node, where)
 		if by == "walk" and not has_functions(node, {}) then return nil end
 		local special, memory_type = of_results(node)
@@ -396,7 +419,7 @@ function M.write(parse, name, read)
 		fail(node, "this type")
 	end
 
-	-- Whether a type of another interface is in one of these.
+	-- The types of other interfaces that the types of this one use, such as "file.File".
 	local used_ones = {}
 	local function find_used(node)
 		local other, other_name = other_of(node)
@@ -422,10 +445,10 @@ function M.write(parse, name, read)
 	if #all_places > 0 then
 		local quoted = {}
 		for i, place in ipairs(all_places) do quoted[i] = ("%q"):format(place) end
-		-- Only a table or a choice can have a name.
+		-- An annotation can't declare a name for a single string literal, so it is written out.
 		if #quoted > 1 then put("--: %s = OneOf(%s)", place_type, table.concat(quoted, ", ")) else place_type = quoted[1] end
 	end
-	-- What has content, as a watcher gets it.
+	-- The types with content or passwords, as the watcher receives them.
 	for _, own in ipairs(order) do
 		local node = types[own]
 		if has_content(own) then
@@ -448,7 +471,7 @@ function M.write(parse, name, read)
 		union[i] = call.type
 	end
 	for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do union[#union + 1] = other.declared.short .. "_observer." .. call.type end end
-	-- Without anything to call, it only says what is content in what the calls of others are given.
+	-- Without functions, the watcher only decides which content it receives when functions of other interfaces use these types.
 	local has_calls = #union > 0
 	if #union > 1 or has_calls and union[1] ~= "Call" then put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1]) end
 	put("--: Watcher = { %s%s }", has_calls and "began = call_observer.CallStartedCallback(Call)" .. (#all_places > 0 and ", " or "") or "", #all_places > 0 and ("keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
@@ -461,7 +484,8 @@ function M.write(parse, name, read)
 		end
 		return all
 	end
-	-- What the visitor of a module calls the things of another one: as that does, unless two have the same name.
+	-- Returns a function that returns the field of a module's Visitor for an object type of another module. It has the name of the type, or
+	-- MODULE_TYPE if two of the modules have a type with this name.
 	local function visited_as(analysis)
 		local counts, all = {}, {}
 		for _, own in ipairs(analysis.declared.order) do if analysis.is_thing(analysis.types[own]) then counts[own] = 1 end end
@@ -476,7 +500,7 @@ function M.write(parse, name, read)
 	if #things > 0 then put("--: Visitor = { %s }", table.concat(things, ", ")) end
 	put("")
 	put("local kinds, texts, walks, M = {}, {}, {}, {}")
-	put("-- What each wrapped one was, for when it's given back.")
+	put("-- By wrapper, the original object, which unwrap() returns.")
 	for _, own in ipairs(order) do
 		if is_thing(types[own]) then put("local %s_originals = weak_map() --: is(%s_originals, Map(%s.%s, %s.%s))", own, own, short, own, short, own) end
 	end
@@ -499,7 +523,7 @@ function M.write(parse, name, read)
 		for _, one in ipairs(other.others) do if has_any_calls(one) then return true end end
 		return false
 	end
-	-- What the modules of others want: watchers and visitors that know no more than theirs.
+	-- The wrapper modules of other interfaces need their own Watcher and Visitor. They only have the fields that are declared there.
 	for _, other in ipairs(others_used) do
 		local own, visited = other.declared.short, {}
 		local other_name = visited_as(other)
@@ -522,7 +546,6 @@ function M.write(parse, name, read)
 			put("end")
 		end
 		for _, name_there in ipairs(other.declared.order) do
-			-- Only those that are used here.
 			if uses(other, name_there) then
 				local noted_type = own .. (other.has_content(name_there) and "_observer." or ".") .. name_there
 				if other.has_functions(other.types[name_there], { [name_there] = true }) then
@@ -542,7 +565,7 @@ function M.write(parse, name, read)
 		end
 	end
 
-	-- The type that a case of a OneOf has, the field that tells it apart, and what is in that.
+	-- Returns the type of a case of a OneOf without Unobserved, the name of the field that distinguishes it, and the text in this field.
 	local function case_of(node)
 		local inner = unwatched(node) or node
 		for _, item in ipairs(inner.type == "Name" and types[inner.name] and types[inner.name].items or fail(node, "this type")) do
@@ -550,7 +573,7 @@ function M.write(parse, name, read)
 		end
 		fail(node, "this type")
 	end
-	-- What says of a value that a watcher is told of it, or nil if it's told of all.
+	-- Returns the source of a function that returns whether an event is reported to the watcher, or nil if all are.
 	local function watched_ones(node)
 		local own = node.type == "Name" and types[node.name]
 		if not own or own.type ~= "Call" or call_of(own, aliases) ~= "OneOf" then return nil end
@@ -564,7 +587,8 @@ function M.write(parse, name, read)
 		return all[1] and ("function(value) return %s end"):format(table.concat(all, " and ")) or nil
 	end
 
-	-- The function of the wrapper. `value`: the wrapped one; on(): the wrapper itself, as the watcher gets it
+	-- Returns the source of the function that wraps a function. In the generated code, `value` is the original object, and on() returns its
+	-- wrapper as the watcher receives it.
 	local function wrapped(call, field)
 		if call.way == "compared" then return ("call_observer.wrap_comparison(value.%s, %s)"):format(field, what_for("kind", call.takes, "")) end
 		local lines = {}
@@ -617,7 +641,7 @@ function M.write(parse, name, read)
 		put("function kinds.%s(%s)", own, (has or content) and "watcher" or "_")
 		put("\t--: is(%s, Watcher)", (has or content) and "watcher" or "_")
 		put("\t--: returns(call_observer.ValueWrapper(%s.%s, %s))", short, own, seen)
-		-- What each of the three does with a value.
+		-- Write the start of create_observed_value, wrap or unwrap.
 		local function begin(what) put("\tlocal function %s(value)", what) put("\t\t--: is(value, %s.%s)", short, own) end
 		local function returns(what) put("\t\t--: returns(%s)", what == "create_observed_value" and seen or short .. "." .. own) end
 		if node.type == "Table" then
@@ -661,7 +685,7 @@ function M.write(parse, name, read)
 					begin("unwrap")
 					returns("unwrap")
 				end
-				if is_listener(node) then -- What is given to be called is watched, too.
+				if is_listener(node) then -- The functions of a listener that a caller passes are observed, too, so its unwrap is the same as wrap.
 				elseif thing then put("\t\treturn %s_originals[value] or value", own) else put("\t\treturn { %s }", table.concat(unwraps, ", ")) end
 				if not is_listener(node) then put("\tend") end
 				begin("wrap")
@@ -677,14 +701,14 @@ function M.write(parse, name, read)
 					put("\t\t} --: is(wrapped, %s.%s)", short, own)
 					put("\t\tkept[1] = wrapped")
 					put("\t\t%s_originals[wrapped] = value", own)
-					-- It can be given back as what it extends, too.
+					-- The wrapper can also be passed where a type that this one extends is expected.
 					for _, more in ipairs(extended[own] or {}) do put("\t\t%s_originals[wrapped] = value", more) end
 					put("\t\treturn wrapped")
 				else put("\t\t}") end
 				put("\tend")
 			end
 		elseif call_of(node, aliases) ~= "OneOf" then
-			-- A list or a map with a name.
+			-- A name for a List, a Map or another generic type
 			put("\treturn %s", what_for("kind", node, own))
 			put("end")
 			put("function texts.%s(value)", own)
@@ -805,7 +829,8 @@ function M.write(parse, name, read)
 			put("end")
 		end
 	end
-	-- One branch for each function; the last is what is left.
+	-- Writes a branch for each function, with `of_other` as the line for those of other interfaces and way(call, tabs) for the others. The
+	-- last branch has no condition.
 	local function each_call(of_other, way)
 		local all = {}
 		for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do all[#all + 1] = { does = call.does, other = other } end end
@@ -853,7 +878,7 @@ function M.write(parse, name, read)
 		put("end")
 	end
 	put("")
-	put("-- For the wrappers of interfaces that have these types in them.")
+	put("-- For the wrapper modules of interfaces that use these types.")
 	put("M.kinds, M.texts, M.walks = kinds, texts, walks")
 	put("return M")
 	local memory_types = {}

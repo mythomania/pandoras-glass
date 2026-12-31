@@ -17,7 +17,7 @@ end
 --: Visitor = { SoundSource = Optional(Function({ sounds.SoundSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local SoundSource_originals = weak_map() --: is(SoundSource_originals, Map(sounds.SoundSource, sounds.SoundSource))
 
 local function keeps(watcher, place)
@@ -520,6 +520,6 @@ function M.to_text(call)
 	return texts.SoundSource(call.on) .. ": read(" .. texts.Stretch(call.given) .. ")" .. call_observer.create_result_formatter(texts.Samples)(call.result)
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -65,7 +65,7 @@ local task_observer = require("tasks.task_observer")
 --: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local AttachedFile_originals = weak_map() --: is(AttachedFile_originals, Map(notebook.AttachedFile, notebook.AttachedFile))
 local Note_originals = weak_map() --: is(Note_originals, Map(notebook.Note, notebook.Note))
 local ToNote_originals = weak_map() --: is(ToNote_originals, Map(notebook.ToNote, notebook.ToNote))
@@ -1849,6 +1849,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

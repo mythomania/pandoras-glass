@@ -1,8 +1,9 @@
--- Compression to gzip data, without a C library. RFC 1951, 1952.
+-- Compresses data to the DEFLATE and gzip formats (RFC 1951 and RFC 1952) without a C library.
 --
---   deflate(memory) -> { gzip, pack }. memory: bind.memory
---   pack(data, is_last) -> a part of what is inside of gzip and ZIP. The parts of something are put one after the other, so nobody has to wait for all of it
---   gzip(data) -> data that lua/inflate.lua and any browser decode. All of it is one block, so it's for texts and not for films
+-- deflate(memory) -> { gzip, compress_chunk }. memory: bind.memory
+-- gzip(data): Returns the data in gzip format. All of it is one block with one set of codes, so this is meant for texts and not for videos.
+-- compress_chunk(data, is_last): Returns a part of a DEFLATE stream, as gzip and ZIP files contain it. The parts for consecutive chunks can
+--   be concatenated, so not all of the data has to be in memory.
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
 
@@ -10,15 +11,16 @@ local memories = require("bind.memory")
 
 local floor, max, min = math.floor, math.max, math.min
 
--- How far back a match can reach, and how long it is (RFC 1951, section 3.2.5).
+-- The maximum distance of a match, and the limits of its length (RFC 1951, section 3.2.5).
 local WINDOW_SIZE, MIN_MATCH_LENGTH, MAX_MATCH_LENGTH = 32768, 3, 258
--- So many earlier places that may begin with the same three bytes are tried, and one that long is taken at once.
+-- MAX_CANDIDATES: How many earlier positions with the same hash are compared for each match.
+-- GOOD_MATCH_LENGTH: A match of this length is used without searching for a longer one.
 local MAX_CANDIDATES, GOOD_MATCH_LENGTH = 64, 64
--- The symbol of the end, how many there are of bytes and lengths, of distances, and of lengths of codes.
+-- The symbol for the end of a block, and the sizes of the alphabets of literals and lengths, distances, and code lengths.
 local END_OF_BLOCK, LITERAL_SYMBOL_COUNT, DISTANCE_SYMBOL_COUNT, CODE_LENGTH_SYMBOL_COUNT = 256, 286, 30, 19
--- How long a code may be: of the first two, and of the last.
+-- The maximum length of a code for literals, lengths and distances, and of one for code lengths.
 local MAX_CODE_LENGTH, MAX_CODE_LENGTH_CODE_LENGTH = 15, 7
--- The order in which a block gives the lengths of the codes for code lengths.
+-- The order in which a block stores the lengths of the codes for code lengths.
 local CODE_LENGTH_ORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
 
 --: HuffmanNode = { count = Number, symbol = Number, first_child = Optional(HuffmanNode), second_child = Optional(HuffmanNode) }
@@ -27,9 +29,9 @@ return function(memory)
 	--: is(memory, memories.Memory)
 	local new_integers, crc32 = memory.Int32s, create_inflate(memory).crc32
 
-	-- The symbol of each length and each distance, and by symbol, from where it counts and in how many bits.
+	-- length_symbols: The symbol for each match length. length_base, length_extra: By symbol, the lowest length and the number of extra bits.
 	local length_symbols, length_base, length_extra = new_integers(MAX_MATCH_LENGTH + 1), new_integers(LITERAL_SYMBOL_COUNT), new_integers(LITERAL_SYMBOL_COUNT)
-	-- Above 256, a symbol has at least 128 distances: they are looked up by 128.
+	-- The same for distances. Above 256, every symbol covers a multiple of 128 distances, so the table has one entry for 128 distances.
 	local distance_symbols, distance_base, distance_extra = new_integers(257 + WINDOW_SIZE / 128), new_integers(DISTANCE_SYMBOL_COUNT), new_integers(DISTANCE_SYMBOL_COUNT)
 	local function find_distance_symbol(distance)
 		--: is(distance, Number)
@@ -61,7 +63,7 @@ return function(memory)
 		end
 	end
 
-	-- How long the code of each symbol is, by how often it comes; 0 for one that doesn't (Huffman).
+	-- Returns the length of the Huffman code of each symbol, 0 for symbols that don't occur.
 	local function code_lengths_from_counts(counts, symbol_count, max_length)
 		--: is(counts, Int32s); is(symbol_count, Number); is(max_length, Number)
 		--: returns(Int32s)
@@ -107,12 +109,12 @@ return function(memory)
 			local root_node, only_leaf = inner_nodes[#inner_nodes], leaves[1]
 			if root_node then assign_code_lengths(root_node, 0) elseif only_leaf then code_lengths:set(only_leaf.symbol, 1) end
 			if max_depth <= max_length then return code_lengths end
-			-- Counts that are closer to each other have shorter codes, a little worse than the best.
+			-- Dividing the counts makes them more equal, so the longest codes get shorter. The result is slightly worse than the optimum.
 			scale = scale * 2
 		end
 	end
 
-	-- The codes that belong to these sizes, the first bit lowest, as they are written (section 3.2.2).
+	-- Returns the codes for these lengths (section 3.2.2), with reversed bits, because the first bit of a code is written first.
 	local function codes_from_lengths(code_lengths, symbol_count)
 		--: is(code_lengths, Int32s); is(symbol_count, Number)
 		--: returns(Int32s)
@@ -134,6 +136,7 @@ return function(memory)
 		return codes
 	end
 
+	-- Returns the number of symbols up to the last one that has a code.
 	local function count_used_symbols(code_lengths, symbol_count)
 		--: is(code_lengths, Int32s); is(symbol_count, Number)
 		--: returns(Number)
@@ -147,10 +150,12 @@ return function(memory)
 		--: is(data, String); is(is_last, Boolean)
 		--: returns(String)
 		local size = #data
-		-- What is written, one after another: the length of a match and how far back it is, or 0 and a byte.
+		-- The tokens to write. For a match, match_lengths has its length and literals_or_distances its distance. For a literal, they are 0 and
+		-- the byte.
 		local token_count, match_lengths, literals_or_distances = 0, new_integers(size + 1), new_integers(size + 1)
 		local literal_counts, distance_counts = new_integers(LITERAL_SYMBOL_COUNT), new_integers(DISTANCE_SYMBOL_COUNT)
-		-- By three bytes, the newest place where they are, from 1, and for each place the one before.
+		-- latest_positions: By a hash of three bytes, the last position where they occur, from 1, or 0.
+		-- previous_positions: By position, the previous one with the same hash.
 		local latest_positions, previous_positions = new_integers(WINDOW_SIZE), new_integers(size + 1)
 		local function increment(symbol_counts, symbol)
 			--: is(symbol_counts, Int32s); is(symbol, Number)
@@ -193,7 +198,7 @@ return function(memory)
 		local position, length, distance = 1, 0, 0
 		index_position(1)
 		while position <= size do
-			-- If the next place has a longer one, this byte is written as it is.
+			-- If a longer match starts at the next position, write this byte as a literal.
 			local next_length, next_distance = 0, 0
 			index_position(position + 1)
 			if length < GOOD_MATCH_LENGTH then next_length, next_distance = find_longest_match(position + 1) end
@@ -213,11 +218,11 @@ return function(memory)
 			token_count = token_count + 1
 		end
 		increment(literal_counts, END_OF_BLOCK)
-		-- At least one distance has to have a code.
+		-- The header of a block can't contain fewer than one distance code (section 3.2.7).
 		if count_used_symbols(distance_counts, DISTANCE_SYMBOL_COUNT) == 0 then increment(distance_counts, 0) end
 		local literal_code_lengths, distance_code_lengths = code_lengths_from_counts(literal_counts, LITERAL_SYMBOL_COUNT, MAX_CODE_LENGTH), code_lengths_from_counts(distance_counts, DISTANCE_SYMBOL_COUNT, MAX_CODE_LENGTH)
 
-		-- The sizes of all codes, one after another. Those that repeat are said once, with how often (section 3.2.7).
+		-- The lengths of all codes, with symbols for repeated lengths (section 3.2.7).
 		local all_code_lengths, run_symbols, run_extra_values, run_symbol_counts = {}, {}, {}, new_integers(CODE_LENGTH_SYMBOL_COUNT)
 		--: is(all_code_lengths, List(Number)); is(run_symbols, List(Number)); is(run_extra_values, List(Number))
 		local literal_count, distance_count = count_used_symbols(literal_code_lengths, LITERAL_SYMBOL_COUNT), count_used_symbols(distance_code_lengths, DISTANCE_SYMBOL_COUNT)
@@ -289,7 +294,7 @@ return function(memory)
 			end
 		end
 		write_bits(literal_codes:get(END_OF_BLOCK), literal_code_lengths:get(END_OF_BLOCK))
-		-- An empty block of bytes as they are begins at a whole byte, and so does what comes after it (section 3.2.4).
+		-- An empty stored block ends at a byte boundary, so the next chunk can be appended (section 3.2.4).
 		if not is_last then write_bits(0, 3) end
 		if bit_count > 0 then write_bits(0, 8 - bit_count) end
 		return table.concat(output_parts) .. (is_last and "" or "\0\0\255\255")

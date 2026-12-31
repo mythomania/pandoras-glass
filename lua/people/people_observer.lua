@@ -27,7 +27,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Person = Optional(Function({ Person }, {})), AddressBook = Optional(Function({ people.AddressBook }, {})), AddressBookAccount = Optional(Function({ people.AddressBookAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Person_originals = weak_map() --: is(Person_originals, Map(people.Person, people.Person))
 local AddressBook_originals = weak_map() --: is(AddressBook_originals, Map(people.AddressBook, people.AddressBook))
 local AddressBookAccount_originals = weak_map() --: is(AddressBookAccount_originals, Map(people.AddressBookAccount, people.AddressBookAccount))
@@ -557,6 +557,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

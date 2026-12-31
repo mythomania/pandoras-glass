@@ -1,16 +1,8 @@
--- What there is to see where something is handed out (web.server): a link for one more device, the same as a picture to scan,
--- and which devices were let in, each with a button that ends it. It is a description (ui.page_description), for a window or a dialog.
+-- The view for connecting devices to a site (web.server). Shows an invitation link, its QR code, and the connected devices with a button to
+-- disconnect each one. Consists of elements of ui.page_description, for a window or a dialog.
 --
---   connecting.new(options) -> connecting; options: { handing: web.server's, invite(): the link, instead of the handing's own; about(device): what one of web.device_registry' list can reach; gives, copy(text), timers: those of the UI, from
---     its ui.persistent_state, memory }
---     gives: what others can do then, as a sentence, such as "Whoever is connected can see and change your songs."
---   connecting:things(look) -> a list of things. look: the rules named "scan", "code", "address", "actions", "device" and "about" in
---     it are for the picture with all that belongs to it, the picture, the link, the button that copies it, a device, and what is
---     said about that. There is no picture if the link only leads a device to itself, as one to "localhost" does.
---   connecting:picture(name) -> the picture of that name, for ui.window_renderer
---
--- A link that was used or is too old is replaced by a new one, as long as somebody looks. One that nobody used stays good
--- for its few minutes also when the window is closed, as it may have been copied.
+-- A link that was used or has expired is replaced while the view is shown. An unused link stays valid until it expires even if the window
+-- is closed, because the user may have copied it.
 local changes = require("object_store.change_tracking")
 local device_registry = require("web.device_registry")
 local style_sheets = require("ui.style_sheets")
@@ -23,12 +15,15 @@ local timers = require("ui.timer")
 
 local M = {}
 
--- About how wide the picture is, in logical pixels. The cells are whole ones, so that they are sharp.
+-- Approximate, in logical pixels. Each module of the QR code has a whole number of pixels, so that its edges are sharp.
 local TARGET_IMAGE_WIDTH_PX = 264
--- The standard wants so many light cells around it.
+-- The width of the light border that the standard for QR codes requires.
 local QUIET_ZONE_MODULES = 4
 local MINUTE_MS = 60000
 
+-- create_custom_invitation_link(): Replaces HostedSite:create_invitation_link(), for example to grant access to one folder.
+-- describe_access(device): Returns what the device has access to. The text is followed by a comma and when the device was connected.
+-- access_description: A sentence about what a newly connected device can do.
 --: DeviceConnectionViewOptions = { hosted_site = web_server.HostedSite, create_custom_invitation_link = Optional(Function({}, { String })), describe_access = Optional(Function({ device_registry.DeviceInfo }, { String })), access_description = String, copy_to_clipboard = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
 
 local DeviceConnectionView = {}
@@ -40,7 +35,7 @@ function M.new(options)
 	return setmetatable({ options = options, invitation_link = "", qr_code_image = nil, copied_link = "", change_log = changes.new(), is_clock_scheduled = false, current_unix_seconds = 0 }, DeviceConnectionView)
 end
 
--- Always dark on light, also where everything else is light on dark: some cameras read only that.
+-- Always dark on light, also in a dark theme, because some cameras can't read inverted codes.
 local function create_qr_code_image(memory, link)
 	--: is(memory, memories.Memory)
 	--: is(link, String)
@@ -63,7 +58,7 @@ end
 local is_local_link = web_server.is_local_link
 M.is_local_link = is_local_link
 
--- The link that works at the moment.
+-- Returns a valid invitation link, and creates a new one if the last one was used or has expired.
 local function get_current_link(self)
 	--: is(self, DeviceConnectionView)
 	--: returns(String)
@@ -79,7 +74,8 @@ local function get_current_link(self)
 	return self.invitation_link
 end
 
--- Names that browsers give themselves, by what is in the User-Agent. The first that fits: most also name others.
+-- Parts of User-Agent headers and the names to show for them. The first match counts, because most browsers also include the names of
+-- others.
 local BROWSER_PATTERNS = { { "Edg", "Edge" }, { "OPR/", "Opera" }, { "SamsungBrowser/", "Samsung Internet" }, { "Firefox/", "Firefox" },
 	{ "FxiOS/", "Firefox" }, { "CriOS/", "Chrome" }, { "Chrome/", "Chrome" }, { "Safari/", "Safari" } }
 local SYSTEM_PATTERNS = { { "iPhone", "iPhone" }, { "iPad", "iPad" }, { "Android", "Android" }, { "CrOS", "ChromeOS" }, { "Windows", "Windows" },
@@ -96,12 +92,12 @@ local function find_name_in_user_agent(patterns, user_agent)
 	return nil
 end
 
--- It says what it wants, so this is a help for people and nothing to rely on.
+-- Only helps users to recognize a device. The header isn't trustworthy, because the device can send anything.
 local function device_name_from_user_agent(user_agent)
 	--: is(user_agent, String)
 	--: returns(String)
 	local browser, system = find_name_in_user_agent(BROWSER_PATTERNS, user_agent), find_name_in_user_agent(SYSTEM_PATTERNS, user_agent)
-	-- iPads call themselves Macs.
+	-- Safari on iPads identifies itself as Safari on a Mac.
 	if browser == "Safari" and system == "Mac" then system = "Mac or iPad" end
 	return (browser or "Unknown browser") .. (system and " on " .. system or "")
 end
@@ -118,7 +114,7 @@ local function format_elapsed_time(seconds)
 end
 M.format_elapsed_time = format_elapsed_time
 
--- The time as it is shown: it goes on once a minute, as long as somebody looks.
+-- Returns the time for the elapsed times in the view. It is updated once a minute while the view is shown.
 local function get_displayed_unix_seconds(self)
 	--: is(self, DeviceConnectionView)
 	--: returns(Number)
@@ -133,6 +129,9 @@ local function get_displayed_unix_seconds(self)
 	return self.current_unix_seconds
 end
 
+-- Returns the elements of the view. style_sheet: Its rules "scan" (the group of the QR code and everything about the link), "code" (the QR
+-- code), "address" (the link), "actions" (the group of the copy button), "device" and "about" (the details of a device) are used. There is
+-- no QR code for a link to localhost, because it would lead another device to itself.
 function DeviceConnectionView:create_elements(style_sheet)
 	--: is(style_sheet, style_sheets.Sheet)
 	--: returns(List(page_description.PageElement))
@@ -170,6 +169,7 @@ function DeviceConnectionView:create_elements(style_sheet)
 	return elements
 end
 
+-- Returns the image that an element of the view refers to by name, for ui.window_renderer.
 function DeviceConnectionView:get_image(image_name)
 	--: is(image_name, String)
 	--: returns(Optional(gradients_and_images.Image))

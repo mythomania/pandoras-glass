@@ -33,7 +33,7 @@ local videos_observer = require("media.videos_observer")
 --: Visitor = { Player = Optional(Function({ playing.Player }, {})), PictureSource = Optional(Function({ images.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ videos.GivenTexts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Player_originals = weak_map() --: is(Player_originals, Map(playing.Player, playing.Player))
 
 local function keeps(watcher, place)
@@ -326,6 +326,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

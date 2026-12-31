@@ -44,7 +44,7 @@ local call_observer = require("call_observer")
 --: Visitor = { History = Optional(Function({ terminal.History }, {})), Terminal = Optional(Function({ terminal.Terminal }, {})), Terminals = Optional(Function({ terminal.Terminals }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local History_originals = weak_map() --: is(History_originals, Map(terminal.History, terminal.History))
 local Terminal_originals = weak_map() --: is(Terminal_originals, Map(terminal.Terminal, terminal.Terminal))
 local Terminals_originals = weak_map() --: is(Terminals_originals, Map(terminal.Terminals, terminal.Terminals))
@@ -1013,6 +1013,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

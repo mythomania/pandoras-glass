@@ -17,7 +17,7 @@ local change_plan_observer = require("change_plans.change_plan_observer")
 --: Visitor = { Installed = Optional(Function({ package_source.Installed }, {})), Available = Optional(Function({ package_source.Available }, {})), ProgramSource = Optional(Function({ package_source.ProgramSource }, {})), ChangePlan = Optional(Function({ change_plan.ChangePlan }, {})), RestorableState = Optional(Function({ change_plan.RestorableState }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Installed_originals = weak_map() --: is(Installed_originals, Map(package_source.Installed, package_source.Installed))
 local Available_originals = weak_map() --: is(Available_originals, Map(package_source.Available, package_source.Available))
 local ProgramSource_originals = weak_map() --: is(ProgramSource_originals, Map(package_source.ProgramSource, package_source.ProgramSource))
@@ -283,6 +283,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

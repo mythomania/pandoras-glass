@@ -16,7 +16,7 @@ local days_observer = require("times.days_observer")
 --: Visitor = { Account = Optional(Function({ accounts.Account }, {})), Accounts = Optional(Function({ accounts.Accounts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Account_originals = weak_map() --: is(Account_originals, Map(accounts.Account, accounts.Account))
 local Accounts_originals = weak_map() --: is(Accounts_originals, Map(accounts.Accounts, accounts.Accounts))
 
@@ -211,6 +211,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -20,7 +20,7 @@ local call_observer = require("call_observer")
 --: Visitor = { Secret = Optional(Function({ secrets.Secret }, {})), OpenSecrets = Optional(Function({ secrets.OpenSecrets }, {})), NeedsPassword = Optional(Function({ secrets.NeedsPassword }, {})), Secrets = Optional(Function({ secrets.Secrets }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Secret_originals = weak_map() --: is(Secret_originals, Map(secrets.Secret, secrets.Secret))
 local OpenSecrets_originals = weak_map() --: is(OpenSecrets_originals, Map(secrets.OpenSecrets, secrets.OpenSecrets))
 local NeedsPassword_originals = weak_map() --: is(NeedsPassword_originals, Map(secrets.NeedsPassword, secrets.NeedsPassword))
@@ -420,6 +420,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

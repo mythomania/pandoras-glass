@@ -1,18 +1,6 @@
--- Which devices are let in (docs/web.md, "Authorization"). A word that works once and for a few minutes gets a device a key of its
--- own, and a path that the key belongs to: a browser sends the key to each port of our name, but only if it's asked for that path.
--- So both are secrets. Only hashes are kept, so whoever reads what is saved can't get in with it.
---
---   devices.new({ random(count) -> bytes, now_ms(), unix_time() -> seconds since 1970, saved, keep(list) }) -> devices. saved: what keep was
---     given last. keep: called at once when one comes or goes, with all that are let in; words aren't in it
---   devices:invite(gives) -> a word. gives: what the device that uses it may reach, for whoever hands things out; it's kept with the device
---   devices:gives(id) -> that, or nil
---   devices:enter(word, says, is_private) -> a path and a key, or nil: 32 and 64 hex digits. says: what the device tells of itself. is_private: nobody on the way between can read what is sent
---   devices:is_private(id) -> what was said of it then
---   devices:of(path, key) -> the device's id, or nil
---   devices:list() -> { id, since (seconds since 1970), says, gives, is_private }, the first first
---   devices:finish(id): its key counts no more
---   devices:close(): no word that was given out works any more
---   devices.changes: "list" is written when one comes or goes
+-- Stores which devices are connected to a site (docs/web.md, "Authorization"). An invitation token, which works once and for a few minutes,
+-- gives a device a path and a key. Both are secret: browsers send the key to every port of the host, but only in requests for this path.
+-- Only hashes are stored, so reading the saved data doesn't give access.
 local changes = require("object_store.change_tracking")
 local hash = require("web.hash")
 local json = require("web.json")
@@ -20,12 +8,20 @@ local json = require("web.json")
 local M = {}
 
 local INVITATION_LIFETIME_MS = 5 * 60 * 1000
--- What a device says of itself is only for a person to recognize it by.
+-- Longer names are discarded. The User-Agent header only helps users to recognize a device.
 local MAX_USER_AGENT_BYTES = 400
 
+-- user_agent: "" if it was too long or invalid.
+-- credentials_hash: The hash of the path and the key.
+-- granted_access: The access_to_grant of the invitation.
+-- is_connection_private: Whether nobody between the device and the computer can read what is sent.
 --: Device = { id = String, connected_at_unix_seconds = Number, user_agent = String, credentials_hash = String, granted_access = Optional(String), is_connection_private = Optional(Boolean) }
 --: DeviceInvitation = { valid_until_ms = Number, access_to_grant = Optional(String) }
 --: SavedDevices = List(Device)
+-- random(count): Returns random bytes that can't be predicted.
+-- unix_time(): Returns seconds since 1970.
+-- initial_devices: What on_devices_changed received last.
+-- on_devices_changed(devices): Called immediately with all devices when one was added or removed. Invitations aren't included.
 --: DeviceRegistryOptions = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), initial_devices = Optional(SavedDevices), on_devices_changed = Optional(Function({ SavedDevices }, {})) }
 
 local DeviceRegistry = {}
@@ -44,7 +40,6 @@ function M.new(options)
 	--: is(devices, List(Device))
 	--: is(invitations_by_token_hash, Map(String, DeviceInvitation))
 	for index, device in ipairs(options.initial_devices or {}) do devices[index] = { id = device.id, connected_at_unix_seconds = device.connected_at_unix_seconds, user_agent = device.user_agent, credentials_hash = device.credentials_hash, granted_access = device.granted_access, is_connection_private = device.is_connection_private } end
-	-- words: by their hashes. ends: until when it works.
 	return setmetatable({ devices = devices, invitations_by_token_hash = invitations_by_token_hash, on_devices_changed = options.on_devices_changed, random = options.random, now_ms = options.now_ms, unix_time = options.unix_time, changes = changes.new() }, DeviceRegistry)
 end
 
@@ -58,6 +53,8 @@ local function notify_devices_changed(self)
 	self.changes:record_change("list")
 end
 
+-- Returns a token that connects one device. access_to_grant: Describes what the device will have access to. It is stored with the device;
+-- its meaning is up to the caller.
 function DeviceRegistry:create_invitation_token(access_to_grant)
 	--: is(access_to_grant, Optional(String))
 	--: returns(String)
@@ -70,7 +67,7 @@ function DeviceRegistry:create_invitation_token(access_to_grant)
 	return token
 end
 
--- How long a word still works (ms), or nil if it doesn't.
+-- Returns how long a token remains valid, or nil if it was used, has expired or is unknown.
 function DeviceRegistry:get_remaining_token_ms(token)
 	--: is(token, String)
 	--: returns(Optional(Number))
@@ -79,6 +76,8 @@ function DeviceRegistry:get_remaining_token_ms(token)
 	return invitation and invitation.valid_until_ms > now_ms and invitation.valid_until_ms - now_ms or nil
 end
 
+-- Adds a device and returns its path (32 hexadecimal digits) and its key (64), or nil if the token isn't valid. The token can't be used
+-- again.
 function DeviceRegistry:register_device(token, user_agent, is_connection_private)
 	--: is(token, String)
 	--: is(user_agent, String)
@@ -102,7 +101,7 @@ function DeviceRegistry:find_device_id(path, secret_key)
 	--: is(path, String)
 	--: is(secret_key, String)
 	--: returns(Optional(String))
-	-- By their hashes, so how long it takes says nothing about them.
+	-- Compares hashes, so the time this takes reveals nothing about the path and the key.
 	local credentials_hash = hash_secret(path .. "/" .. secret_key)
 	for _, device in ipairs(self.devices) do
 		if device.credentials_hash == credentials_hash then return device.id end
@@ -125,6 +124,7 @@ function DeviceRegistry:is_connection_private(device_id)
 end
 
 --: DeviceInfo = { id = String, connected_since_unix_seconds = Number, reported_user_agent = String, granted_access = Optional(String), is_connection_private = Boolean }
+-- Returns the devices, the one that was connected first at the start. Readers of `changes` are notified when the list changes.
 function DeviceRegistry:list_devices()
 	self.changes:read("list")
 	local devices = {}
@@ -133,6 +133,7 @@ function DeviceRegistry:list_devices()
 	return devices
 end
 
+-- Removes a device. Its path and key are no longer accepted.
 function DeviceRegistry:remove_device(device_id)
 	--: is(device_id, String)
 	--: returns()
@@ -144,6 +145,7 @@ function DeviceRegistry:remove_device(device_id)
 	end
 end
 
+-- Invalidates all tokens that weren't used.
 function DeviceRegistry:revoke_invitations() self.invitations_by_token_hash = {} end
 
 M.DeviceRegistry = DeviceRegistry

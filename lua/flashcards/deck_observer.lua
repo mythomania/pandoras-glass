@@ -31,7 +31,7 @@ local notebook_observer = require("notes.notebook_observer")
 --: Visitor = { Card = Optional(Function({ Card }, {})), Deck = Optional(Function({ deck.Deck }, {})), Document = Optional(Function({ document_observer.Document }, {})), DocumentReader = Optional(Function({ document.DocumentReader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_observer.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})), AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ notebook_observer.Note }, {})), ToNote = Optional(Function({ notebook_observer.ToNote }, {})), Changed = Optional(Function({ notebook_observer.Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
--- What each wrapped one was, for when it's given back.
+-- By wrapper, the original object, which unwrap() returns.
 local Card_originals = weak_map() --: is(Card_originals, Map(deck.Card, deck.Card))
 local Deck_originals = weak_map() --: is(Deck_originals, Map(deck.Deck, deck.Deck))
 local Card_whole = weak_map() --: is(Card_whole, Map(Card, deck.Card))
@@ -495,6 +495,6 @@ function M.to_text(call)
 	end
 end
 
--- For the wrappers of interfaces that have these types in them.
+-- For the wrapper modules of interfaces that use these types.
 M.kinds, M.texts, M.walks = kinds, texts, walks
 return M
