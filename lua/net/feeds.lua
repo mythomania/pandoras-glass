@@ -17,7 +17,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local Type = types.DataType
---: FeedFormats = { document_elements = List(rnc.DocumentElement), problems = List(String) }
+--: FeedFormats = { document_elements = List(rnc.RootElement), problems = List(String) }
 --: FeedOptions = { headers = List(http.HeaderField), poll_interval_ms = Number }
 
 local NO_NAMED_TYPES, NO_FIELDS = {}, {}
@@ -59,7 +59,7 @@ function M.formats_from_schemas(schemas)
 	--: is(schemas, List(String))
 	--: returns(FeedFormats)
 	local document_elements, problems = {}, {}
-	--: is(document_elements, List(rnc.DocumentElement)); is(problems, List(String))
+	--: is(document_elements, List(rnc.RootElement)); is(problems, List(String))
 	for _, schema_text in ipairs(schemas) do
 		local schema_elements, schema_problems = rnc.parse_schema(schema_text)
 		for _, document_element in ipairs(schema_elements) do document_elements[#document_elements + 1] = document_element end

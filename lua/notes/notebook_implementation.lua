@@ -134,10 +134,10 @@ local function written(writes)
 	--: is(writes, List(Write))
 	--: returns(String)
 	local all = {}
-	--: is(all, Map(OneOf(String, Number), plain.PlainValue))
+	--: is(all, Map(OneOf(String, Number), plain.SerializableValue))
 	for i, one in ipairs(writes) do
 		local own = {}
-		--: is(own, Map(OneOf(String, Number), plain.PlainValue))
+		--: is(own, Map(OneOf(String, Number), plain.SerializableValue))
 		local key, before, after, new_key = one.key, one.before, one.after, one.new_key
 		if key then own.key = key end
 		if before then own.before = before end
@@ -154,7 +154,7 @@ local function read_writes(text)
 	--: is(all, List(Write))
 	if type(value) ~= "table" then return nil end
 	local function text_of(own)
-		--: is(own, Optional(plain.PlainValue))
+		--: is(own, Optional(plain.SerializableValue))
 		--: returns(Optional(String))
 		return type(own) == "string" and own or nil
 	end

@@ -3,7 +3,7 @@
 --   indexed_window.open(options, pending) -> nil, or why there's no window. pending: a folder that is to be indexed, which somebody has to agree to first; nil: none
 --     folders: pdog.indexed_folders'. shown(path): as people read it. bytes(count): as people read it. open_settings(): the file with the settings
 local bindings = require("ui.input_bindings")
-local edged = require("ui.window_border")
+local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local indexed_folders = require("pdog.indexed_folders")
 local keeping = require("ui.persistent_state")
@@ -14,7 +14,7 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { folders = indexed_folders.IndexedFolders, shown = Function({ String }, { String }), bytes = Function({ Number }, { String }), open_settings = Function({}, {}), seen = Function({}, { seens.Theme }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Options = { folders = indexed_folders.IndexedFolders, shown = Function({ String }, { String }), bytes = Function({ Number }, { String }), open_settings = Function({}, {}), seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, log = Function({ String }, {}) }
 
 local WIDE, HIGH = 560, 480
 
@@ -51,11 +51,11 @@ function M.open(o, pending)
 			} }
 		end
 		local problem = trouble or folders.problem()
-		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live = "alert" } end
+		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live_region_politeness = "alert" } end
 		local all = folders.list()
 		for _, one in ipairs(all) do
 			local path = one.path
-			local own = { { discriminator = "text", key = "name", text = o.shown(path) }, { discriminator = "text", key = "state", style_rule = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live = "status" } } --: is(own, List(things.PageElement))
+			local own = { { discriminator = "text", key = "name", text = o.shown(path) }, { discriminator = "text", key = "state", style_rule = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live_region_politeness = "status" } } --: is(own, List(things.PageElement))
 			if one.private > 0 then
 				own[#own + 1] = { discriminator = "text", key = "private", style_rule = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't indexed. It's read on each search." or one.private .. " files that may contain passwords or keys aren't indexed. They're read on each search." }
 			end
@@ -73,26 +73,26 @@ function M.open(o, pending)
 			children[#children + 1] = { discriminator = "group", key = "folder " .. path, style_rule = look.device, children = own }
 		end
 		if #all == 0 and not offer then children[#children + 1] = { discriminator = "text", key = "none", text = "No indexed folders. To add one, open it and choose “Index this folder”." } end
-		children[#children + 1] = { discriminator = "check", key = "automatic", text = "Index a folder after the first search in its files", checked_state = folders.is_automatic() and "true" or "false", set = folders.set_automatic }
+		children[#children + 1] = { discriminator = "check", key = "automatic", text = "Index a folder after the first search in its files", checked_state = folders.is_automatic() and "true" or "false", set_checked = folders.set_automatic }
 		children[#children + 1] = { discriminator = "group", key = "more", style_rule = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
-		return { title = "Indexed folders", style_sheet = look, top = {}, main = { discriminator = "group", key = "all", style_rule = look.everything, children = children } }
+		return { title = "Indexed folders", style_sheet = look, header_elements = {}, main_element = { discriminator = "group", key = "all", style_rule = look.everything, children = children } }
 	end
 	local function finish()
 		--: returns()
 		if opened and not is_over then opened.close() end
 		is_over = true
 	end
-	local window, why = o.windows:open({ title = "Indexed folders", person = o.person, ui_state = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 320, min_h = 240,
-		wrap_in_border = edged(function()
+	local window, why = o.windows:open_window({ title = "Indexed folders", user_preferences = o.person, ui_state = kept, is_undecorated = true, prefers_floating = true, compute_size = function() return WIDE, HIGH end, min_width = 320, min_height = 240,
+		wrap_in_border = window_borders.create_border_wrapper(function()
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
-		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page }),
+		end), wrap_in_frame = function(root) return root end, on_focus_lost = function() end, log = o.log, create_root_element = shown.new({ user_preferences = o.person, ui_state = kept, get_page = page }),
 		create_extension = function()
-			return { event = function(e)
+			return { handle_event = function(e)
 				if e.discriminator ~= "key" then return false end
-				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time_ms })
-				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
-			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
+				local pressed = bindings.input_from_key_event({ key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms })
+				return pressed ~= nil and bindings.run_bound_command(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil })
+			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, get_ms_until_next_event = function() return nil end, close = function() end, get_focused_text_field = function() return nil, 0, 0, nil end }
 		end, on_closed = function() is_over = true end })
 	if not window then return why or "there is no window" end
 	opened = window

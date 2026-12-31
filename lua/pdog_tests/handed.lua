@@ -30,13 +30,13 @@ local windows = require("window.window")
 --:     directory = Function({}, { Directory }), run = Function({ Number, Rest(String) }, { Boolean, String }),
 --:     program = Function({ String, Rest(String) }, { String }), setting = Function({ String, Number }, { Number }),
 --:     eq = Function({ Optional(ComparedValue), Optional(ComparedValue), Optional(String) }, {}), traceback = Function({ String }, { String }),
---:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.PngDecoder, glyphs = Function({ Optional(Number) }, { glyphs.M }),
+--:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.PngDecoder, glyphs = Function({ Optional(Number) }, { glyphs.GlyphImages }),
 --:     style = Function({ Optional(Number) }, { layouts.TextStyle }),
---:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.UiStateSnapshot }, { keeping.UiStateSnapshot }),
+--:     weighing = Function({ Number }, { layouts.LayoutFonts }), through_text = Function({ keeping.SavedUiState }, { keeping.SavedUiState }),
 --:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),
 --:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,
---:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.M,
---:     fonts = Function({ Optional(String), Optional(fonts.System) }, { fonts.Fonts }) }
+--:     remove = Function({ Rest(String) }, {}), sqlite = c_sqlite.Library, harfbuzz = c_harfbuzz.Library, hb = harfbuzz.HarfBuzz,
+--:     fonts = Function({ Optional(String), Optional(fonts.SystemFonts) }, { fonts.Fonts }) }
 
 return {}

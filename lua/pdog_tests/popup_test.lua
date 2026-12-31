@@ -1,6 +1,7 @@
 -- Popups (window.popup), on the compositor of lua/pdog_tests/compositor.lua, which
 -- refuses what the text of xdg-shell calls an error.
 local list = require("draw.display_list")
+local placed = require("window.saved_position")
 local support = ...
 local wire = require("wayland.wire_format")
 
@@ -332,6 +333,78 @@ function T.an_input_method_of_its_own()
 	comp:event(comp:id("wl_keyboard"), 1, u32(5) .. u32(comp.popups[1].surface) .. u32(0))
 	win:poll(0)
 	eq(states[#states].rect.x, 3) eq(states[#states].rect.y, 40)
+end
+
+-- The window is 100 x 80. Returns what the compositor is asked for: the adjustments, and the offset from the window's corner.
+local function place_on(work_areas, placement)
+	local comp, win = shown()
+	win.popups:set_surroundings({ work_areas = work_areas, is_attaching = false })
+	assert(win:open_popup(placement))
+	local p = comp.popups[1]
+	return ints(p.placed[5]) .. ": " .. ints(p.placed[6])
+end
+
+local function above(o)
+	return { rect = { x = 0, y = 0, w = 100, h = 80 }, w = o.w, h = 20, dx = o.dx, dy = -5, reserved_right_px = o.reserved, anchor = "top_left", gravity = "top_right",
+		constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = not o.is_on_one }
+end
+
+function T.across_several_monitors()
+	local left, right = { x = -200, y = -100, w = 250, h = 300 }, { x = 50, y = -100, w = 250, h = 300 }
+	eq(place_on({ left }, above({ w = 60 })), "0: -10 -25", "on a single monitor, it ends at its edge")
+	eq(place_on({ left }, above({ w = 60, is_on_one = true })), "3: 0 -5", "the compositor fits a menu there")
+	eq(place_on({ left, right }, above({ w = 60 })), "0: 0 -25", "across the border")
+	eq(place_on({ left, right }, above({ w = 60, dx = 270 })), "0: 240 -25", "it stops at the outer edge")
+	eq(place_on({ left, right }, above({ w = 200, dx = 150, reserved = 140 })), "0: 100 -25", "with the space that is reserved for what follows")
+	eq(place_on({ left, right }, above({ w = 60, is_on_one = true })), "0: -10 -25", "a menu stays on the monitor of its anchor")
+	eq(place_on({ left, right }, above({ w = 60, dx = 55, is_on_one = true })), "0: 55 -25")
+	-- What the compositor would have done itself, on the right monitor.
+	local menu = { rect = { x = 60, y = 10, w = 1, h = 1 }, w = 50, h = 30, anchor = "top_left", gravity = "bottom_left", constraint_adjustments = { "flip_x", "slide_x" }, grab = true }
+	eq(place_on({ left, right }, menu), "0: 61 10", "it flips at the border")
+end
+
+function T.monitors_with_a_gap_or_a_step()
+	local left = { x = -200, y = -100, w = 250, h = 300 }
+	local beyond_gap = { x = 80, y = -100, w = 250, h = 300 }
+	eq(place_on({ left, beyond_gap }, above({ w = 40, dx = 30 })), "0: 80 -25", "a row goes on beyond the gap")
+	eq(place_on({ left, beyond_gap }, above({ w = 40, dx = 300 })), "0: 290 -25")
+	-- The left one ends just above the window, the right one is higher.
+	left.y = -10
+	eq(place_on({ left, { x = 50, y = -100, w = 250, h = 300 } }, above({ w = 60 })), "0: 0 -10", "the lower edge counts for what lies on both")
+	eq(place_on({ left, { x = 50, y = -100, w = 250, h = 300 } }, above({ w = 40, dx = 60 })), "0: 60 -25", "and not for what lies on the higher one")
+	-- One above the other, and the lower one is narrower.
+	local upper, lower = { x = -50, y = -200, w = 400, h = 240 }, { x = -50, y = 40, w = 100, h = 300 }
+	eq(place_on({ upper, lower }, above({ w = 60, dx = 40 })), "0: 40 -25")
+end
+
+function T.moved_across_a_border()
+	local comp, win = shown()
+	local one = { work_areas = { { x = -200, y = -100, w = 250, h = 300 } }, is_attaching = false }
+	win.popups:set_surroundings(one)
+	local popup = assert(win:open_popup(above({ w = 60 })))
+	win:poll(-1)
+	draw(popup)
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "0: -10 -25", "it ends at the border")
+	eq((popup:predict_position(above({ w = 40 }))), 0) eq((popup:predict_position(above({ w = 40, is_on_one = true }))), nil)
+	win.popups:set_surroundings({ work_areas = { one.work_areas[1], { x = 50, y = -100, w = 250, h = 300 } }, is_attaching = false })
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "0: 0 -25")
+	eq(win:get_available_popup_size(true), 500) eq((win:get_available_popup_size(false)), nil)
+	win.popups:set_surroundings(one)
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "0: -10 -25", "on one again")
+	win.popups:set_surroundings(nil)
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "3: 0 -5", "the compositor fits it if the position isn't known")
+end
+
+function T.the_monitors_that_a_window_lies_on()
+	local function screen(name, x, y, w, h) return { name = name, monitor_description = "", x = x, y = y, w = w, h = h, work_area = { x = x, y = y + 30, w = w, h = h - 30 }, is_active = false } end
+	local screens = { screen("a", 0, 0, 1000, 800), screen("b", 1000, 0, 1000, 800), screen("c", 2000, 0, 1000, 800) }
+	local function list(x, w, own)
+		local out = {}
+		for i, area in ipairs(placed.list_covered_work_areas({ x = x, y = 100, w = w, h = 100 }, screens, own)) do out[i] = area.x .. " " .. area.y end
+		return table.concat(out, ", ")
+	end
+	eq(list(900, 100), "-900 -70", "it only touches the border") eq(list(900, 101), "-900 -70, 100 -70") eq(list(900, 1200), "-900 -70, 100 -70, 1100 -70")
+	eq(list(5000, 100), "") eq(list(5000, 100, screens[3]), "-3000 -70", "the one that it's assigned to")
 end
 
 -- Ids, buffers and callbacks of what is closed are used again.

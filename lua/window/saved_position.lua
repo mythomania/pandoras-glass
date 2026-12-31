@@ -33,6 +33,22 @@ local function compute_visible_fraction(box, screens)
 	return min(1, area / max(1, box.w * box.h))
 end
 
+-- Returns the work areas of the screens that the window lies on, relative to its top left corner.
+-- own_screen: The one that the desktop assigns the window to. Its work area is included in any case.
+function M.list_covered_work_areas(box, screens, own_screen)
+	--: is(box, WindowBox); is(screens, List(MonitorGeometry)); is(own_screen, Optional(MonitorGeometry))
+	--: returns(List(WindowBox))
+	local work_areas = {} --: is(work_areas, List(WindowBox))
+	for _, screen in ipairs(screens) do
+		local is_covered = box.x < screen.x + screen.w and screen.x < box.x + box.w and box.y < screen.y + screen.h and screen.y < box.y + box.h
+		if is_covered or screen == own_screen then
+			local work_area = screen.work_area
+			work_areas[#work_areas + 1] = { x = work_area.x - box.x, y = work_area.y - box.y, w = work_area.w, h = work_area.h }
+		end
+	end
+	return work_areas
+end
+
 -- screen: The one that the window belongs to.
 function M.placement_from_box(box, screens, screen, desktop_state)
 	--: is(box, WindowBox); is(screens, List(MonitorGeometry)); is(screen, MonitorGeometry); is(desktop_state, WindowDesktopState)

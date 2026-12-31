@@ -52,7 +52,7 @@ This was tried by searching the bytes of the files for 3,477 erased words, with 
 
 `store.find_objects({ object_type = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/search/property_index.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
 
-Text is found anywhere, also inside words. `lua/unicode/folding.lua` defines which characters count as equal: case, accents, width, styled forms, Hiragana and Katakana. か/が, っ/つ and й/и stay distinct. Lists are sorted by the same rules.
+Text is found anywhere, also inside words. `lua/unicode/search_folding.lua` defines which characters count as equal: case, accents, width, styled forms, Hiragana and Katakana. か/が, っ/つ and й/и stay distinct. Lists are sorted by the same rules.
 
 A limited store searches only its own things and never uses the index, so that neither results nor timing reveal anything about the rest.
 

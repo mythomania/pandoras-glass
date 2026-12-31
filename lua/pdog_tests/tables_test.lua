@@ -426,30 +426,30 @@ function CHECKS.in_the_control(world, own, eq)
 	local function idle()
 		local quiet = 0
 		world.run(function()
-			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
+			quiet = grid.pending_change_count == 0 and not grid.is_command_running and #grid.command_queue == 0 and quiet + 1 or 0
 			if quiet > 2 then return true end
 			world.tools.schedule(function() end, world.tools.now_ms() + 1)
 			return false
 		end)
 	end
-	local function key(name, held) grid:key({ key = name, text = #name == 1 and name or nil, shift = held == "shift", ctrl = held == "ctrl", alt = false, super = false, is_repeat = false, time = 0 }) idle() end
+	local function key(name, held) grid:handle_key({ key_name = name, text = #name == 1 and name or nil, is_shift_pressed = held == "shift", is_ctrl_pressed = held == "ctrl", is_alt_pressed = false, is_super_pressed = false, is_repeat = false, time_ms = 0 }) idle() end
 	local function now()
 		local out = {}
 		for i, row in ipairs(rows_of(world, changed.table)) do out[i] = shown(row.values) end
 		return table.concat(out, "\n")
 	end
 	local function go_to(name) grid:activate_cell(row_with(rows_of(world, changed.table), name).key, 2) idle() end
-	grid:room(10, 80)
+	grid:set_view_size(10, 80)
 	idle()
 	go_to("Plum")
 	local first = now()
 	key("7") key("delete") grid:paste("x") idle()
 	eq(now() .. tostring(grid.edited_cell) .. changed:count(), first .. "nil0", "nothing changes while one only looks")
 	assert(grid.hint:find("View only"), "it says how")
-	grid:let_change(true)
+	grid:set_editable(true)
 	key("7")
 	eq(grid.edited_cell.text, "7", "it begins with what was typed")
-	grid:finish("75", "down") idle()
+	grid:finish_cell_edit("75", "down") idle()
 	eq(shown(row_with(rows_of(world, changed.table), "Plum").values), shown(held(own, { "Plum", 75, "" })), "typed")
 	go_to("Plum") key("f2")
 	eq(grid.edited_cell.text, "75", "what is in it")
@@ -466,7 +466,7 @@ function CHECKS.in_the_control(world, own, eq)
 	eq(#changed.done, 3, "one step")
 	-- Copied here and pasted here it's what it was.
 	go_to("two") key("home") key("end", "shift")
-	local text = grid:copied()
+	local text = grid:copy_selection()
 	eq(text, 'two\t2\t"c\nd ""e"""\r\n', "copied")
 	key("insert")
 	grid:paste(text) idle()
@@ -480,7 +480,7 @@ function CHECKS.in_the_control(world, own, eq)
 	eq(world.ask(function(told) return changed:save(told) end).discriminator, "done", "saved")
 	idle()
 	eq(now(), (function() local out = {} for i, row in ipairs(rows_of(world, table_of(world, own))) do out[i] = shown(row.values) end return table.concat(out, "\n") end)(), "it's in the file")
-	assert(grid.active, "one stays where one was")
+	assert(grid.active_cell, "one stays where one was")
 end
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
@@ -611,14 +611,14 @@ tests.the_beginning_and_a_window_that_is_too_low = with_world(function(world, eq
 	local rows = rows_of(world, first)
 	eq(first.columns[2].name .. #rows .. " " .. #rows[1].values[1] .. rows[2].values[1], "count14 120row 2", "in memory, and only its beginning")
 	local grid = require("ui.grid").new({ event_loop = world.tools, table = first })
-	grid:room(0.2, 80)
+	grid:set_view_size(0.2, 80)
 	local is_ready = false
-	grid:when_ready(function() is_ready = true end)
+	grid:run_when_ready(function() is_ready = true end)
 	world.run(function() return is_ready end)
-	grid:start()
-	eq(grid.active and grid.active.column, 1, "a cell is active")
+	grid:activate_first_visible_cell()
+	eq(grid.active_cell and grid.active_cell.column, 1, "a cell is active")
 	local version = grid.changes.version
-	grid:room(0.2, 80)
+	grid:set_view_size(0.2, 80)
 	eq(grid.changes.version, version, "less room than a row is no change each time")
 end)
 tests.null_nested_and_columns_that_move = with_world(function(world, eq)
@@ -638,36 +638,36 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 			return results.deliver_later(world.tools, told, results.success({ rows = out, start_fraction = 0, end_fraction = 1, is_first = true, is_last = true }))
 		end }
 	end
-	grid = require("ui.grid").new({ event_loop = world.tools, table = made(), open = function(key, column) opened = key .. column end, table_writer = { set = function(_, puts) last_put = puts return true end, insert_rows = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, find_current_key = function(key) return names[key] or key end } })
+	grid = require("ui.grid").new({ event_loop = world.tools, table = made(), open_cell = function(key, column) opened = key .. column end, table_writer = { set = function(_, puts) last_put = puts return true end, insert_rows = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, find_current_key = function(key) return names[key] or key end } })
 	local function idle()
 		local quiet = 0
 		world.run(function()
-			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
+			quiet = grid.pending_change_count == 0 and not grid.is_command_running and #grid.command_queue == 0 and quiet + 1 or 0
 			world.tools.schedule(function() end, world.tools.now_ms() + 1)
 			return quiet > 2
 		end)
 	end
-	grid:room(10, 80) idle()
-	grid:let_change(true)
+	grid:set_view_size(10, 80) idle()
+	grid:set_editable(true)
 	grid:activate_cell("/1", 2) idle()
 	grid:begin_cell_edit(nil) idle()
 	eq(grid.edited_cell.text, "1.0", "as it's written there")
-	grid:finish("1.50", "away")
+	grid:finish_cell_edit("1.50", "away")
 	eq(last_put[1].value .. last_put[1].text, "1.51.50", "and as it was typed")
 	grid:activate_cell("/1", 3) idle()
 	grid:begin_cell_edit(nil) idle()
 	eq(grid.edited_cell.text, "null", "null isn't nothing")
-	grid:finish("", "away")
+	grid:finish_cell_edit("", "away")
 	eq(last_put[1].value.discriminator, "nothing", "emptied")
 	grid:activate_cell("/2", 2) idle()
 	grid:begin_cell_edit("n") idle()
-	grid:finish("null", "away")
+	grid:finish_cell_edit("null", "away")
 	eq(last_put[1].value.discriminator, "null", "typed")
 	last_put = nil
 	grid:activate_cell("/2", 3) idle()
 	grid:begin_cell_edit(nil) idle()
 	eq(tostring(grid.edited_cell) .. opened, "nil/23", "a nested one is opened")
-	grid:empty("clear cells") idle()
+	grid:clear_selected_cells("clear cells") idle()
 	eq(last_put, nil, "and isn't cleared")
 	assert(grid.hint:find("nested"), grid.hint)
 	local copied = require("tables.clipboard_cells")
@@ -676,7 +676,7 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	grid:set_column_width(3, 33)
 	names, rows, columns = { ["/2"] = "/1" }, { { key = "/1", values = { 7, "Fig", NOTHING, { discriminator = "nested", text = "{…}" } } } }, tables.columns({ "id", "name", "n", "more" }, false)
 	grid:handle_table_change("table") idle()
-	eq(grid.active.key .. grid.active.column .. " " .. grid.by_hand[4], "/14 33", "where one was")
+	eq(grid.active_cell.key .. grid.active_cell.column .. " " .. grid.chosen_widths[4], "/14 33", "where one was")
 end)
 tests.cells_from_a_page = with_world(function(_, eq)
 	local page = require("tables.html_cells")

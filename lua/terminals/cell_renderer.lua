@@ -30,9 +30,9 @@ local band, bor, floor, lshift, max, min = bit.band, bit.bor, math.floor, bit.ls
 -- found: what is marked
 --: Span = { from = Number, to = Number }
 --: Shown = { found = List(Span), columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
---: extends(layouts.Layout, display.RecordableTextLayout)
+--: extends(layouts.TextLayout, display.RecordableTextLayout)
 -- place: of its first cell from the left. by: how much narrower or wider it is drawn, to be as wide as its cells. shift: from there, logical pixels
---: Piece = { layout = layouts.Layout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
+--: Piece = { layout = layouts.TextLayout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
 --: Stripe = { place = Number, cells = Number, look = Look }
 -- places: by column, columns: by place; nil where they are the same
 --: Laid = { pieces = List(Piece), stripes = List(Stripe), places = Optional(List(Number)), columns = Optional(List(Number)) }
@@ -50,10 +50,10 @@ function M.new(style, colors)
 	--: is(colors, Colors)
 	--: returns(Drawn)
 	local plain = style(400)
-	local ascent, descent = layouts.metrics(plain.fonts, plain.size)
+	local ascent, descent = layouts.get_line_metrics(plain.fonts, plain.size)
 	local laid = weak_map()
 	--: is(laid, Map(Row, Laid))
-	return setmetatable({ style = style, colors = colors, laid = laid, ascent = math.ceil(ascent), cell_width = layouts.new(("0"):rep(100), plain).width / 100,
+	return setmetatable({ style = style, colors = colors, laid = laid, ascent = math.ceil(ascent), cell_width = layouts.create_layout(("0"):rep(100), plain).width / 100,
 		cell_height = math.ceil(ascent) + math.ceil(descent) }, Drawn)
 end
 
@@ -107,12 +107,12 @@ local function colors_of(self, changed, look)
 end
 
 local function add(self, pieces, text, place, cells, look, direction)
-	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, String)
+	--: is(self, Drawn); is(pieces, List(Piece)); is(text, String); is(place, Number); is(cells, Number); is(look, Look); is(direction, bidi.BaseDirection)
 	--: returns(Boolean)
 	local plain = self.style(look.is_bold and 700 or 400)
 	local style = { fonts = plain.fonts, size = plain.size, direction = direction, language = plain.language }
 	--: is(style, layouts.TextStyle)
-	local layout, wide = layouts.new(text, style), cells * self.cell_width
+	local layout, wide = layouts.create_layout(text, style), cells * self.cell_width
 	local line, own = layout.lines[1], layout.width
 	if not line then return true end
 	local is_as_wide = math.abs(own - wide) <= NEAR
@@ -164,7 +164,7 @@ local function lay(self, row)
 			end
 			for _, one in ipairs(own) do
 				all[#all + 1] = one
-				codes[#codes + 1] = utf8.decode(one.text)[1] or 32
+				codes[#codes + 1] = utf8.decode_lossy(one.text)[1] or 32
 			end
 			till = column + #own * stretch.cells_per_character
 		else add_all(self, laid.pieces, own, stretch.text, column, #own * stretch.cells_per_character) end
@@ -173,10 +173,10 @@ local function lay(self, row)
 	if not turns then return laid end
 	local places, columns, place = {}, {}, 1
 	--: is(places, List(Number)); is(columns, List(Number))
-	for _, run in ipairs(bidi.get_visual_runs(bidi.paragraph(codes, "ltr"), 1, #codes)) do
-		local is_back = run.level % 2 == 1
-		local from, to, by = run.first, run.last, 1
-		if is_back then from, to, by = run.last, run.first, -1 end
+	for _, run in ipairs(bidi.list_visual_runs_of_line(bidi.resolve_paragraph(codes, "ltr"), 1, #codes)) do
+		local is_back = run.embedding_level % 2 == 1
+		local from, to, by = run.first_code_point_index, run.last_code_point_index, 1
+		if is_back then from, to, by = run.last_code_point_index, run.first_code_point_index, -1 end
 		local group, text, begin, cells = {}, "", place, 0
 		--: is(group, List(Character))
 		local function finish()

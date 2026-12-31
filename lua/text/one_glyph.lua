@@ -1,224 +1,217 @@
--- The outline or bitmap of one glyph as tables of a font that has no other.
--- The tables that hold all glyphs make up nearly all of a large font (29 of
--- 31 MB in Noto Sans CJK), and a text needs few of them.
+-- Creates the tables of a font that contains only one glyph of another font. The tables with all glyphs are almost all of a large font (29
+-- of 31 MB in Noto Sans CJK), and a text needs few of them. HarfBuzz reads the new tables like those of any font, with all of its checks.
 --
---   one_glyph(tables) -> glyph, or nil when this font has to be read whole;
---     tables: of a face (text.font_file)
---   glyph(gid) -> tables, { [tag] = bytes }, of a font whose glyph 0 is gid;
---     nil when that glyph needs more than is read here
+-- Returns a function for the tables of a face (text.font_file), or nil if the font has to be read as a whole. The function takes a glyph
+-- ID, and returns tables by tag in which this glyph has the ID 0. It returns nil if the glyph needs something that isn't supported here.
 --
--- HarfBuzz then reads these tables like those of any font, with all of its
--- checks. The formats: OpenType's glyf, loca, gvar, CBLC and CBDT chapters,
--- CFF2 (OpenType) and CFF (Adobe Technical Note #5176).
+-- The formats are specified in the chapters glyf, loca, gvar, CBLC, CBDT and CFF2 of OpenType, and in Adobe Technical Note #5176 (CFF).
 local font_file = require("text.font_file")
 
 local floor = math.floor
 local char, concat = string.char, table.concat
-local number = font_file.number
+local read_big_endian_number = font_file.read_big_endian_number
 
---: local Table = font_file.Table
---: local Tables = font_file.Tables
---: Bytes = Map(String, String)
--- Adds a glyph's tables to out. False when it can't.
---: Reader = Function({ Number, Bytes }, { Boolean })
+--: local Table = font_file.FontTable
+--: local Tables = font_file.FontTablesByTag
+--: TableBytesByTag = Map(String, String)
+-- Adds the tables for the glyph. Returns false if that isn't possible.
+--: GlyphTableWriter = Function({ Number, TableBytesByTag }, { Boolean })
 
-local function u16(v) return char(floor(v / 256) % 256, v % 256) end
-local function u32(v) return u16(floor(v / 65536)) .. u16(v % 65536) end
+local function serialize_uint16(value) return char(floor(value / 256) % 256, value % 256) end
+local function serialize_uint32(value) return serialize_uint16(floor(value / 65536)) .. serialize_uint16(value % 65536) end
 
--- The number of `size` bytes at offset o of a table.
-local function read(t, o, size)
-	--: is(t, Table)
+-- Returns nil if the table ends before.
+local function read_table_number(font_table, offset, byte_count)
+	--: is(font_table, Table)
 	--: returns(Optional(Number))
-	local bytes = t:part(o, size)
-	return bytes and number(bytes, 0, size)
+	local bytes = font_table:read_range(offset, byte_count)
+	return bytes and read_big_endian_number(bytes, 0, byte_count)
 end
 
--- Two numbers of `size` bytes that follow each other.
-local function read_pair(t, o, size)
-	--: is(t, Table)
-	local bytes = t:part(o, 2 * size)
+-- Returns two consecutive numbers of byte_count bytes each, or nil if the table ends before.
+local function read_number_pair(font_table, offset, byte_count)
+	--: is(font_table, Table)
+	local bytes = font_table:read_range(offset, 2 * byte_count)
 	if not bytes then return nil end
-	return number(bytes, 0, size), number(bytes, size, size)
+	return read_big_endian_number(bytes, 0, byte_count), read_big_endian_number(bytes, byte_count, byte_count)
 end
 
-local function text(t, from, count)
-	--: is(t, Table)
+local function read_table_bytes(font_table, offset, byte_count)
+	--: is(font_table, Table)
 	--: returns(Optional(String))
-	local bytes = t:part(from, count)
-	return bytes and bytes:text(0, count)
+	local bytes = font_table:read_range(offset, byte_count)
+	return bytes and bytes:text(0, byte_count)
 end
 
 -- glyf ------------------------------------------------------------------------
 
--- Bits of a component's flags.
-local WORDS, SCALE, MORE, TWO_SCALES, MATRIX = 0x1, 0x8, 0x20, 0x40, 0x80
--- Glyphs that one may be made of.
-local MOST_PARTS = 64
+-- The flags of a component.
+local ARGUMENTS_ARE_WORDS, HAS_SCALE, HAS_MORE_COMPONENTS, HAS_X_AND_Y_SCALE, HAS_TWO_BY_TWO = 0x1, 0x8, 0x20, 0x40, 0x80
+-- How many glyphs a composite glyph can consist of, with those of its components.
+local MAX_COMPOSITE_GLYPHS = 64
 
-local function has(flags, bit) return floor(flags / bit) % 2 == 1 end
+local function has_flag(flags, flag) return floor(flags / flag) % 2 == 1 end
 
--- An outline whose components are renumbered with id_of(gid), or nil when it
--- ends early.
-local function renumbered(outline, id_of)
+-- Returns the outline with new glyph IDs for its components, or nil if it ends early.
+local function renumber_components(outline, get_new_glyph_id)
 	--: is(outline, String)
-	--: is(id_of, Function({ Number }, { Number }))
+	--: is(get_new_glyph_id, Function({ Number }, { Number }))
 	--: returns(Optional(String))
-	local high = outline:byte(1)
-	if not high or high < 128 then return outline end -- not a composite
-	local parts, at, done = {}, 11, 1
+	local first_byte = outline:byte(1)
+	if not first_byte or first_byte < 128 then return outline end -- not a composite
+	local parts, position, copied_position = {}, 11, 1
 	while true do
-		local f1, f2, g1, g2 = outline:byte(at, at + 3)
+		local f1, f2, g1, g2 = outline:byte(position, position + 3)
 		if not (f1 and f2 and g1 and g2) then return nil end
 		local flags = f1 * 256 + f2
-		parts[#parts + 1] = outline:sub(done, at + 1) .. u16(id_of(g1 * 256 + g2))
-		done = at + 4
-		if not has(flags, MORE) then break end
-		at = done + (has(flags, WORDS) and 4 or 2)
-			+ (has(flags, SCALE) and 2 or has(flags, TWO_SCALES) and 4 or has(flags, MATRIX) and 8 or 0)
+		parts[#parts + 1] = outline:sub(copied_position, position + 1) .. serialize_uint16(get_new_glyph_id(g1 * 256 + g2))
+		copied_position = position + 4
+		if not has_flag(flags, HAS_MORE_COMPONENTS) then break end
+		position = copied_position + (has_flag(flags, ARGUMENTS_ARE_WORDS) and 4 or 2)
+			+ (has_flag(flags, HAS_SCALE) and 2 or has_flag(flags, HAS_X_AND_Y_SCALE) and 4 or has_flag(flags, HAS_TWO_BY_TWO) and 8 or 0)
 	end
-	parts[#parts + 1] = outline:sub(done)
+	parts[#parts + 1] = outline:sub(copied_position)
 	return concat(parts)
 end
 
--- Items that follow each other, and their offsets, one more than there are items.
-local function packed(items)
+-- Returns the concatenated items, and their offsets, with one more for the end.
+local function pack_items(items)
 	--: is(items, List(String))
 	--: returns(String, String)
-	local offsets, at = { u32(0) }, 0
+	local offsets, total_bytes = { serialize_uint32(0) }, 0
 	for _, item in ipairs(items) do
-		at = at + #item
-		offsets[#offsets + 1] = u32(at)
+		total_bytes = total_bytes + #item
+		offsets[#offsets + 1] = serialize_uint32(total_bytes)
 	end
 	return concat(items), concat(offsets)
 end
 
-local function glyf_reader(tables, count)
+local function create_glyf_writer(tables, glyph_count)
 	--: is(tables, Tables)
-	--: is(count, Number)
-	--: returns(Optional(Reader))
+	--: is(glyph_count, Number)
+	--: returns(Optional(GlyphTableWriter))
 	local glyf, loca, head, hhea, hmtx = tables.glyf, tables.loca, tables.head, tables.hhea, tables.hmtx
 	if not (glyf and loca and head and hhea and hmtx) then return nil end
-	local head_bytes, hhea_bytes = text(head, 0, 54), text(hhea, 0, 36)
-	local format, metrics = read(head, 50, 2), read(hhea, 34, 2)
-	if not (head_bytes and hhea_bytes and format and metrics) or metrics == 0 then return nil end
-	local size = format == 0 and 2 or 4
-	if loca.size < (count + 1) * size then return nil end
+	local head_bytes, hhea_bytes = read_table_bytes(head, 0, 54), read_table_bytes(hhea, 0, 36)
+	local loca_format, metric_count = read_table_number(head, 50, 2), read_table_number(hhea, 34, 2)
+	if not (head_bytes and hhea_bytes and loca_format and metric_count) or metric_count == 0 then return nil end
+	local loca_entry_bytes = loca_format == 0 and 2 or 4
+	if loca.size < (glyph_count + 1) * loca_entry_bytes then return nil end
 
-	-- The deltas of its points.
+	-- gvar contains the deltas of the points.
 	local gvar = tables.gvar
-	local axes, shared, shared_count, long, first = 0, "", 0, false, 0
+	local axis_count, shared_tuples, shared_tuple_count, has_long_offsets, data_offset = 0, "", 0, false, 0
 	if gvar then
-		local gvar_head = gvar:part(0, 20)
-		if not gvar_head then return nil end
-		axes, shared_count = number(gvar_head, 4, 2) or 0, number(gvar_head, 6, 2) or 0
-		local tuples = text(gvar, number(gvar_head, 8, 4) or 0, shared_count * axes * 2)
-		if number(gvar_head, 0, 2) ~= 1 or number(gvar_head, 12, 2) ~= count or not tuples then return nil end
-		shared, long, first = tuples, has(number(gvar_head, 14, 2) or 0, 1), number(gvar_head, 16, 4) or 0
+		local gvar_header = gvar:read_range(0, 20)
+		if not gvar_header then return nil end
+		axis_count, shared_tuple_count = read_big_endian_number(gvar_header, 4, 2) or 0, read_big_endian_number(gvar_header, 6, 2) or 0
+		local tuple_bytes = read_table_bytes(gvar, read_big_endian_number(gvar_header, 8, 4) or 0, shared_tuple_count * axis_count * 2)
+		if read_big_endian_number(gvar_header, 0, 2) ~= 1 or read_big_endian_number(gvar_header, 12, 2) ~= glyph_count or not tuple_bytes then return nil end
+		shared_tuples, has_long_offsets, data_offset = tuple_bytes, has_flag(read_big_endian_number(gvar_header, 14, 2) or 0, 1), read_big_endian_number(gvar_header, 16, 4) or 0
 	end
 
-	-- What lies between two offsets of a table; "" where there's nothing.
-	local function item(t, from, to, base)
-		--: is(t, Table)
+	-- Returns "" if the range is empty or not within the table.
+	local function read_item(font_table, start_offset, end_offset, base_offset)
+		--: is(font_table, Table)
 		--: returns(Optional(String))
-		if from >= to or base + to > t.size then return "" end
-		return text(t, base + from, to - from)
+		if start_offset >= end_offset or base_offset + end_offset > font_table.size then return "" end
+		return read_table_bytes(font_table, base_offset + start_offset, end_offset - start_offset)
 	end
 
-	return function(gid, out)
-		--: is(out, Bytes)
-		if gid >= count then return false end
-		-- Glyph i of the new font is ids[i + 1] of this one.
-		local ids, index = { gid }, { [gid] = 0 }
-		local function id_of(part)
-			local id = index[part]
-			if not id then
-				id = #ids
-				ids[id + 1], index[part] = part, id
+	return function(glyph_id, table_bytes_by_tag)
+		--: is(table_bytes_by_tag, TableBytesByTag)
+		if glyph_id >= glyph_count then return false end
+		-- Glyph i of the new font is old_glyph_ids[i + 1] in the old one.
+		local old_glyph_ids, new_glyph_id_by_old = { glyph_id }, { [glyph_id] = 0 }
+		local function get_new_glyph_id(old_glyph_id)
+			local new_glyph_id = new_glyph_id_by_old[old_glyph_id]
+			if not new_glyph_id then
+				new_glyph_id = #old_glyph_ids
+				old_glyph_ids[new_glyph_id + 1], new_glyph_id_by_old[old_glyph_id] = old_glyph_id, new_glyph_id
 			end
-			return id
+			return new_glyph_id
 		end
-		local outlines, widths, deltas = {}, {}, {}
-		local i = 1
+		local outlines, metric_records, variation_records = {}, {}, {}
+		local record_index = 1
 		while true do
-			local id = ids[i]
-			if not id then break end
-			if i > MOST_PARTS or id >= count then return false end
-			local from, to = read_pair(loca, id * size, size)
-			if not from or not to then return false end
-			local scale = size == 2 and 2 or 1
-			local whole = item(glyf, from * scale, to * scale, 0)
-			local outline = whole and renumbered(whole, id_of)
+			local old_glyph_id = old_glyph_ids[record_index]
+			if not old_glyph_id then break end
+			if record_index > MAX_COMPOSITE_GLYPHS or old_glyph_id >= glyph_count then return false end
+			local start_offset, end_offset = read_number_pair(loca, old_glyph_id * loca_entry_bytes, loca_entry_bytes)
+			if not start_offset or not end_offset then return false end
+			local offset_unit = loca_entry_bytes == 2 and 2 or 1
+			local original_outline = read_item(glyf, start_offset * offset_unit, end_offset * offset_unit, 0)
+			local outline = original_outline and renumber_components(original_outline, get_new_glyph_id)
 			if not outline then return false end
-			outlines[i] = outline
-			-- A glyph after the last width has that, and a side bearing of its own.
-			local width = text(hmtx, 4 * math.min(id, metrics - 1), 4)
-			if width and id >= metrics then
-				local bearing = text(hmtx, 4 * metrics + 2 * (id - metrics), 2)
-				width = bearing and width:sub(1, 2) .. bearing
+			outlines[record_index] = outline
+			-- Glyphs without a width of their own have the last width, but a side bearing of their own.
+			local metric_record = read_table_bytes(hmtx, 4 * math.min(old_glyph_id, metric_count - 1), 4)
+			if metric_record and old_glyph_id >= metric_count then
+				local bearing = read_table_bytes(hmtx, 4 * metric_count + 2 * (old_glyph_id - metric_count), 2)
+				metric_record = bearing and metric_record:sub(1, 2) .. bearing
 			end
-			if not width then return false end
-			widths[i] = width
+			if not metric_record then return false end
+			metric_records[record_index] = metric_record
 			if gvar then
-				local bytes = long and 4 or 2
-				local start, stop = read_pair(gvar, 20 + id * bytes, bytes)
-				if not start or not stop then return false end
-				local delta = item(gvar, start * (long and 1 or 2), stop * (long and 1 or 2), first)
-				if not delta then return false end
-				deltas[i] = delta
+				local offset_bytes = has_long_offsets and 4 or 2
+				local first_stored_offset, end_stored_offset = read_number_pair(gvar, 20 + old_glyph_id * offset_bytes, offset_bytes)
+				if not first_stored_offset or not end_stored_offset then return false end
+				local variation_record = read_item(gvar, first_stored_offset * (has_long_offsets and 1 or 2), end_stored_offset * (has_long_offsets and 1 or 2), data_offset)
+				if not variation_record then return false end
+				variation_records[record_index] = variation_record
 			end
-			i = i + 1
+			record_index = record_index + 1
 		end
-		out.glyf, out.loca = packed(outlines)
-		-- HarfBuzz takes an empty table for a missing one.
-		if out.glyf == "" then out.glyf = "\0" end
-		out.head = head_bytes:sub(1, 50) .. u16(1) .. head_bytes:sub(53)
-		out.hhea = hhea_bytes:sub(1, 34) .. u16(#ids)
-		out.hmtx = concat(widths)
+		table_bytes_by_tag.glyf, table_bytes_by_tag.loca = pack_items(outlines)
+		-- HarfBuzz treats an empty table as a missing one.
+		if table_bytes_by_tag.glyf == "" then table_bytes_by_tag.glyf = "\0" end
+		table_bytes_by_tag.head = head_bytes:sub(1, 50) .. serialize_uint16(1) .. head_bytes:sub(53)
+		table_bytes_by_tag.hhea = hhea_bytes:sub(1, 34) .. serialize_uint16(#old_glyph_ids)
+		table_bytes_by_tag.hmtx = concat(metric_records)
 		if gvar then
-			local data, offsets = packed(deltas)
-			local after = 20 + #offsets
-			out.gvar = concat({ u16(1), u16(0), u16(axes), u16(shared_count), u32(after), u16(#ids), u16(1),
-				u32(after + #shared), offsets, shared, data })
+			local data, offsets = pack_items(variation_records)
+			local shared_tuples_offset = 20 + #offsets
+			table_bytes_by_tag.gvar = concat({ serialize_uint16(1), serialize_uint16(0), serialize_uint16(axis_count), serialize_uint16(shared_tuple_count), serialize_uint32(shared_tuples_offset), serialize_uint16(#old_glyph_ids), serialize_uint16(1),
+				serialize_uint32(shared_tuples_offset + #shared_tuples), offsets, shared_tuples, data })
 		end
-		out.maxp = u16(#ids)
+		table_bytes_by_tag.maxp = serialize_uint16(#old_glyph_ids)
 		return true
 	end
 end
 
 -- CFF and CFF2 ----------------------------------------------------------------
 
--- Operators of dictionaries: those of two bytes are 256 + the second.
-local CHARSTRINGS, PRIVATE, SUBRS, VSINDEX, BLEND, VSTORE = 17, 18, 19, 22, 23, 24
-local CHARSTRING_TYPE, FD_ARRAY, FD_SELECT = 256 + 6, 256 + 36, 256 + 37
+-- Operators in dictionaries. Those of two bytes are 256 plus the second byte.
+local CHAR_STRINGS_OPERATOR, PRIVATE_OPERATOR, SUBRS_OPERATOR, VSINDEX_OPERATOR, BLEND_OPERATOR, VSTORE_OPERATOR = 17, 18, 19, 22, 23, 24
+local CHARSTRING_TYPE_OPERATOR, FD_ARRAY_OPERATOR, FD_SELECT_OPERATOR = 256 + 6, 256 + 36, 256 + 37
 
--- The numbers before each operator of a dictionary, or nil when it isn't one.
--- Real numbers and what is blended from masters are nil in the list.
-local function dictionary(bytes)
+-- Returns the operands of each operator, or nil if this isn't a dictionary. Real numbers and blended values are missing from the operands.
+local function parse_dictionary(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(Map(Number, Map(Number, Number))))
-	local found, list, count = {}, {}, 0
-	--: is(found, Map(Number, Map(Number, Number)))
-	--: is(list, Map(Number, Number))
-	local at = 1
-	while at <= #bytes do
-		local b, b1, b2, b3, b4 = bytes:byte(at, at + 4)
+	local operands_by_operator, operands, operand_count = {}, {}, 0
+	--: is(operands_by_operator, Map(Number, Map(Number, Number)))
+	--: is(operands, Map(Number, Number))
+	local position = 1
+	while position <= #bytes do
+		local b, b1, b2, b3, b4 = bytes:byte(position, position + 4)
 		if not b then return nil end
-		if b == BLEND then
-			list, count = {}, 0
-			at = at + 1
+		if b == BLEND_OPERATOR then
+			operands, operand_count = {}, 0
+			position = position + 1
 		elseif b <= 27 then
 			if b == 12 then
 				if not b1 then return nil end
-				b, at = 256 + b1, at + 1
+				b, position = 256 + b1, position + 1
 			end
-			found[b] = list
-			list, count = {}, 0
-			at = at + 1
+			operands_by_operator[b] = operands
+			operands, operand_count = {}, 0
+			position = position + 1
 		elseif b == 30 then
-			-- Digits of four bits each, up to one of 15.
-			local last = bytes:find("[\15\31\47\63\79\95\111\127\143\159\175\191\207\223\239\240-\255]", at + 1)
-			if not last then return nil end
-			count, at = count + 1, last + 1
+			-- Digits of four bits each. The value 15 ends them.
+			local last_position = bytes:find("[\15\31\47\63\79\95\111\127\143\159\175\191\207\223\239\240-\255]", position + 1)
+			if not last_position then return nil end
+			operand_count, position = operand_count + 1, last_position + 1
 		else
 			local value, length
 			if b == 28 and b1 and b2 then
@@ -236,245 +229,245 @@ local function dictionary(bytes)
 			else
 				return nil
 			end
-			count = count + 1
-			list[count] = value
-			at = at + length
+			operand_count = operand_count + 1
+			operands[operand_count] = value
+			position = position + length
 		end
 	end
-	return found
+	return operands_by_operator
 end
 
--- A number of a dictionary, always in five bytes.
-local function integer(value) return char(29) .. u32(value) end
+-- Always takes five bytes, so that the size of a dictionary doesn't depend on its values.
+local function serialize_dictionary_integer(value) return char(29) .. serialize_uint32(value) end
 
--- An INDEX: a list of items of bytes. count_size: 2 in CFF, 4 in CFF2.
---: Index = { at = Number, count = Number, offset_size = Number, offsets = Number, data = Number, finish = Number }
-local function read_index(t, at, count_size)
-	--: is(t, Table)
-	--: is(at, Number); is(count_size, Number)
-	--: returns(Optional(Index))
-	local count = read(t, at, count_size)
-	if not count then return nil end
-	local offsets = at + count_size + 1
-	if count == 0 then
-		return { at = at, count = 0, offset_size = 1, offsets = offsets, data = offsets, finish = at + count_size }
+-- An INDEX, which is a list of byte strings. offsets_offset: Where its list of offsets is. data_offset: What these offsets are relative to.
+--: CFFIndex = { start_offset = Number, item_count = Number, offset_byte_count = Number, offsets_offset = Number, data_offset = Number, end_offset = Number }
+-- count_bytes: How many bytes the item count has: 2 in CFF, 4 in CFF2.
+local function read_index(font_table, start_offset, count_bytes)
+	--: is(font_table, Table)
+	--: is(start_offset, Number); is(count_bytes, Number)
+	--: returns(Optional(CFFIndex))
+	local item_count = read_table_number(font_table, start_offset, count_bytes)
+	if not item_count then return nil end
+	local offsets_offset = start_offset + count_bytes + 1
+	if item_count == 0 then
+		return { start_offset = start_offset, item_count = 0, offset_byte_count = 1, offsets_offset = offsets_offset, data_offset = offsets_offset, end_offset = start_offset + count_bytes }
 	end
-	local size = read(t, at + count_size, 1)
-	if not size or size < 1 or size > 4 then return nil end
-	-- Offsets count from the byte before the items.
-	local data = offsets + (count + 1) * size - 1
-	local last = read(t, offsets + count * size, size)
-	if not last then return nil end
-	return { at = at, count = count, offset_size = size, offsets = offsets, data = data, finish = data + last }
+	local offset_byte_count = read_table_number(font_table, start_offset + count_bytes, 1)
+	if not offset_byte_count or offset_byte_count < 1 or offset_byte_count > 4 then return nil end
+	-- Offsets are relative to the byte before the items.
+	local data_offset = offsets_offset + (item_count + 1) * offset_byte_count - 1
+	local data_byte_count = read_table_number(font_table, offsets_offset + item_count * offset_byte_count, offset_byte_count)
+	if not data_byte_count then return nil end
+	return { start_offset = start_offset, item_count = item_count, offset_byte_count = offset_byte_count, offsets_offset = offsets_offset, data_offset = data_offset, end_offset = data_offset + data_byte_count }
 end
 
-local function index_item(t, index, i)
-	--: is(t, Table)
-	--: is(index, Index)
+local function read_index_item(font_table, cff_index, item_index)
+	--: is(font_table, Table)
+	--: is(cff_index, CFFIndex)
 	--: returns(Optional(String))
-	if i >= index.count then return nil end
-	local from, to = read_pair(t, index.offsets + i * index.offset_size, index.offset_size)
-	if not from or not to or from < 1 or from > to then return nil end
-	return text(t, index.data + from, to - from)
+	if item_index >= cff_index.item_count then return nil end
+	local item_start, item_end = read_number_pair(font_table, cff_index.offsets_offset + item_index * cff_index.offset_byte_count, cff_index.offset_byte_count)
+	if not item_start or not item_end or item_start < 1 or item_start > item_end then return nil end
+	return read_table_bytes(font_table, cff_index.data_offset + item_start, item_end - item_start)
 end
 
--- An INDEX of one item.
-local function index_of(item, count_size)
+-- Returns an INDEX with a single item.
+local function serialize_single_item_index(item, count_bytes)
 	--: is(item, String)
 	--: returns(String)
-	return (count_size == 4 and u32(1) or u16(1)) .. char(4) .. u32(1) .. u32(#item + 1) .. item
+	return (count_bytes == 4 and serialize_uint32(1) or serialize_uint16(1)) .. char(4) .. serialize_uint32(1) .. serialize_uint32(#item + 1) .. item
 end
 
--- fd(gid) -> which font dictionary has the subroutines of a glyph.
-local function fd_select(t, at, count)
-	--: is(t, Table)
-	--: is(at, Number); is(count, Number)
+-- Returns a function that returns the number of the font dictionary that a glyph uses, or nil if the format isn't supported.
+local function create_font_dictionary_selector(font_table, offset, glyph_count)
+	--: is(font_table, Table)
+	--: is(offset, Number); is(glyph_count, Number)
 	--: returns(Optional(Function({ Number }, { Optional(Number) })))
-	local format = read(t, at, 1)
+	local format = read_table_number(font_table, offset, 1)
 	if format == 0 then
-		return function(gid) return read(t, at + 1 + gid, 1) end
+		return function(glyph_id) return read_table_number(font_table, offset + 1 + glyph_id, 1) end
 	elseif format ~= 3 then
 		return nil
 	end
-	local ranges = read(t, at + 1, 2)
-	local bytes = ranges and ranges > 0 and t:part(at + 3, 3 * ranges + 2)
-	if not ranges or not bytes or number(bytes, 0, 2) ~= 0 or number(bytes, 3 * ranges, 2) ~= count then return nil end
-	return function(gid)
-		local lo, hi = 0, ranges - 1
-		while lo < hi do
-			local middle = floor((lo + hi + 1) / 2)
-			if (number(bytes, 3 * middle, 2) or 0) <= gid then lo = middle else hi = middle - 1 end
+	local range_count = read_table_number(font_table, offset + 1, 2)
+	local bytes = range_count and range_count > 0 and font_table:read_range(offset + 3, 3 * range_count + 2)
+	if not range_count or not bytes or read_big_endian_number(bytes, 0, 2) ~= 0 or read_big_endian_number(bytes, 3 * range_count, 2) ~= glyph_count then return nil end
+	return function(glyph_id)
+		local low, high = 0, range_count - 1
+		while low < high do
+			local middle = floor((low + high + 1) / 2)
+			if (read_big_endian_number(bytes, 3 * middle, 2) or 0) <= glyph_id then low = middle else high = middle - 1 end
 		end
-		return number(bytes, 3 * lo + 2, 1)
+		return read_big_endian_number(bytes, 3 * low + 2, 1)
 	end
 end
 
--- The private dictionary that font dictionary `font` names, with its
--- subroutines after it, as they are found from there.
-local function private_of(t, font, count_size)
-	--: is(t, Table)
-	--: is(font, Map(Number, Map(Number, Number)))
-	local place = font[PRIVATE]
-	local size, at = place and place[1], place and place[2]
-	if not size or not at then return nil end
-	local bytes = text(t, at, size)
-	local private = bytes and dictionary(bytes)
-	if not private then return nil end
-	local out = ""
-	local vsindex, subrs = private[VSINDEX], private[SUBRS]
-	if vsindex then
-		local which = vsindex[1]
-		if not which then return nil end
-		out = integer(which) .. char(VSINDEX)
+-- Returns the private dictionary of a font dictionary and its local subroutines, which have to be placed directly after it. Returns nil if
+-- they can't be read.
+local function read_private_dictionary(font_table, font_dictionary, count_bytes)
+	--: is(font_table, Table)
+	--: is(font_dictionary, Map(Number, Map(Number, Number)))
+	local size_and_offset = font_dictionary[PRIVATE_OPERATOR]
+	local size, dictionary_offset = size_and_offset and size_and_offset[1], size_and_offset and size_and_offset[2]
+	if not size or not dictionary_offset then return nil end
+	local bytes = read_table_bytes(font_table, dictionary_offset, size)
+	local private_dictionary = bytes and parse_dictionary(bytes)
+	if not private_dictionary then return nil end
+	local serialized_dictionary = ""
+	local vsindex_operands, subrs_operands = private_dictionary[VSINDEX_OPERATOR], private_dictionary[SUBRS_OPERATOR]
+	if vsindex_operands then
+		local variation_data_index = vsindex_operands[1]
+		if not variation_data_index then return nil end
+		serialized_dictionary = serialize_dictionary_integer(variation_data_index) .. char(VSINDEX_OPERATOR)
 	end
-	if not subrs then return out, "" end
-	local offset = subrs[1]
-	local index = offset and read_index(t, at + offset, count_size)
-	local routines = index and text(t, index.at, index.finish - index.at)
-	if not routines then return nil end
-	return out .. integer(#out + 6) .. char(SUBRS), routines
+	if not subrs_operands then return serialized_dictionary, "" end
+	local offset = subrs_operands[1]
+	local subroutine_index = offset and read_index(font_table, dictionary_offset + offset, count_bytes)
+	local subroutines = subroutine_index and read_table_bytes(font_table, subroutine_index.start_offset, subroutine_index.end_offset - subroutine_index.start_offset)
+	if not subroutines then return nil end
+	return serialized_dictionary .. serialize_dictionary_integer(#serialized_dictionary + 6) .. char(SUBRS_OPERATOR), subroutines
 end
 
--- More bytes of subroutines than this aren't worth copying for each glyph.
-local MOST_ROUTINES = 65536
+-- With more bytes of subroutines than this, copying them for each glyph isn't worthwhile.
+local MAX_SUBROUTINE_BYTES = 65536
 
--- Font dictionaries hold little but their subroutines, so what comes before
--- the glyph is made once for each.
-local function cff_reader(t, count, is_2)
-	--: is(t, Table)
-	--: is(is_2, Boolean)
-	--: is(count, Number)
-	--: returns(Optional(Reader))
-	local count_size = is_2 and 4 or 2
-	local header = read(t, 2, 1)
-	if not header or read(t, 0, 1) ~= (is_2 and 2 or 1) then return nil end
-	local top_bytes, globals_at
-	if is_2 then
-		local size = read(t, 3, 2)
-		if not size then return nil end
-		top_bytes, globals_at = text(t, header, size), header + size
+-- Font dictionaries contain almost only subroutines, so everything before the glyph is created once for each of them.
+local function create_cff_writer(font_table, glyph_count, is_cff2)
+	--: is(font_table, Table)
+	--: is(is_cff2, Boolean)
+	--: is(glyph_count, Number)
+	--: returns(Optional(GlyphTableWriter))
+	local count_bytes = is_cff2 and 4 or 2
+	local header_size = read_table_number(font_table, 2, 1)
+	if not header_size or read_table_number(font_table, 0, 1) ~= (is_cff2 and 2 or 1) then return nil end
+	local top_bytes, global_subroutines_offset
+	if is_cff2 then
+		local top_size = read_table_number(font_table, 3, 2)
+		if not top_size then return nil end
+		top_bytes, global_subroutines_offset = read_table_bytes(font_table, header_size, top_size), header_size + top_size
 	else
-		local names = read_index(t, header, 2)
-		local tops = names and read_index(t, names.finish, 2)
-		local strings = tops and read_index(t, tops.finish, 2)
-		if not tops or not strings then return nil end
-		top_bytes, globals_at = index_item(t, tops, 0), strings.finish
+		local name_index = read_index(font_table, header_size, 2)
+		local top_dictionary_index = name_index and read_index(font_table, name_index.end_offset, 2)
+		local string_index = top_dictionary_index and read_index(font_table, top_dictionary_index.end_offset, 2)
+		if not top_dictionary_index or not string_index then return nil end
+		top_bytes, global_subroutines_offset = read_index_item(font_table, top_dictionary_index, 0), string_index.end_offset
 	end
-	local top = top_bytes and dictionary(top_bytes)
-	local globals_index = read_index(t, globals_at, count_size)
-	local globals = globals_index and text(t, globals_index.at, globals_index.finish - globals_index.at)
-	if not top or not globals or #globals > MOST_ROUTINES then return nil end
-	local strings_at = top[CHARSTRINGS]
-	local glyphs = strings_at and strings_at[1] and read_index(t, strings_at[1], count_size)
-	if not glyphs or glyphs.count ~= count or top[CHARSTRING_TYPE] then return nil end
+	local top_dictionary = top_bytes and parse_dictionary(top_bytes)
+	local global_subroutine_index = read_index(font_table, global_subroutines_offset, count_bytes)
+	local global_subroutines = global_subroutine_index and read_table_bytes(font_table, global_subroutine_index.start_offset, global_subroutine_index.end_offset - global_subroutine_index.start_offset)
+	if not top_dictionary or not global_subroutines or #global_subroutines > MAX_SUBROUTINE_BYTES then return nil end
+	local char_strings_operands = top_dictionary[CHAR_STRINGS_OPERATOR]
+	local char_strings_index = char_strings_operands and char_strings_operands[1] and read_index(font_table, char_strings_operands[1], count_bytes)
+	if not char_strings_index or char_strings_index.item_count ~= glyph_count or top_dictionary[CHARSTRING_TYPE_OPERATOR] then return nil end
 
-	local variations = ""
-	local store = top[VSTORE]
-	if store then
-		local at = store[1]
-		local size = at and read(t, at, 2)
-		local bytes = at and size and text(t, at, size + 2)
+	local variation_store = ""
+	local vstore_operands = top_dictionary[VSTORE_OPERATOR]
+	if vstore_operands then
+		local store_offset = vstore_operands[1]
+		local size = store_offset and read_table_number(font_table, store_offset, 2)
+		local bytes = store_offset and size and read_table_bytes(font_table, store_offset, size + 2)
 		if not bytes then return nil end
-		variations = bytes
+		variation_store = bytes
 	end
 
-	local array, select = top[FD_ARRAY], top[FD_SELECT]
-	local fonts = array and array[1] and read_index(t, array[1], count_size)
-	local fd = select and select[1] and fd_select(t, select[1], count)
-	if (array and not fonts) or (select and not fd) or (is_2 and not fonts) then return nil end
+	local fd_array_operands, fd_select_operands = top_dictionary[FD_ARRAY_OPERATOR], top_dictionary[FD_SELECT_OPERATOR]
+	local font_dictionary_index = fd_array_operands and fd_array_operands[1] and read_index(font_table, fd_array_operands[1], count_bytes)
+	local get_font_dictionary_number = fd_select_operands and fd_select_operands[1] and create_font_dictionary_selector(font_table, fd_select_operands[1], glyph_count)
+	if (fd_array_operands and not font_dictionary_index) or (fd_select_operands and not get_font_dictionary_number) or (is_cff2 and not font_dictionary_index) then return nil end
 
-	local function make_start(which)
-		--: is(which, Number)
+	local function serialize_tables_before_glyph(font_dictionary_number)
+		--: is(font_dictionary_number, Number)
 		--: returns(Optional(String))
-		local font = top
-		if fonts then
-			local bytes = index_item(t, fonts, which)
-			local own = bytes and dictionary(bytes)
-			if not own then return nil end
-			font = own
+		local font_dictionary = top_dictionary
+		if font_dictionary_index then
+			local bytes = read_index_item(font_table, font_dictionary_index, font_dictionary_number)
+			local parsed_dictionary = bytes and parse_dictionary(bytes)
+			if not parsed_dictionary then return nil end
+			font_dictionary = parsed_dictionary
 		end
-		local private, routines = private_of(t, font, count_size)
-		if not private or not routines or #routines > MOST_ROUTINES then return nil end
-		if is_2 then
-			-- Header, top dictionary, global subroutines, variation store, font dictionary, private one, its subroutines.
-			local top_size = 6 + 7 + (store and 6 or 0)
-			local store_at = 5 + top_size + #globals
-			local fonts_at = store_at + #variations
-			local private_at = fonts_at + #index_of(integer(0) .. integer(0) .. char(PRIVATE), 4)
-			local glyphs_at = private_at + #private + #routines
-			return concat({ char(2, 0, 5), u16(top_size), integer(glyphs_at), char(CHARSTRINGS),
-				integer(fonts_at), char(12, FD_ARRAY - 256), store and integer(store_at) .. char(VSTORE) or "", globals, variations,
-				index_of(integer(#private) .. integer(private_at) .. char(PRIVATE), 4), private, routines })
+		local private_dictionary, subroutines = read_private_dictionary(font_table, font_dictionary, count_bytes)
+		if not private_dictionary or not subroutines or #subroutines > MAX_SUBROUTINE_BYTES then return nil end
+		if is_cff2 then
+			-- Header, top dictionary, global subroutines, variation store, font dictionary, private dictionary, and its subroutines.
+			local top_size = 6 + 7 + (vstore_operands and 6 or 0)
+			local store_offset = 5 + top_size + #global_subroutines
+			local font_dictionaries_offset = store_offset + #variation_store
+			local private_offset = font_dictionaries_offset + #serialize_single_item_index(serialize_dictionary_integer(0) .. serialize_dictionary_integer(0) .. char(PRIVATE_OPERATOR), 4)
+			local char_strings_offset = private_offset + #private_dictionary + #subroutines
+			return concat({ char(2, 0, 5), serialize_uint16(top_size), serialize_dictionary_integer(char_strings_offset), char(CHAR_STRINGS_OPERATOR),
+				serialize_dictionary_integer(font_dictionaries_offset), char(12, FD_ARRAY_OPERATOR - 256), vstore_operands and serialize_dictionary_integer(store_offset) .. char(VSTORE_OPERATOR) or "", global_subroutines, variation_store,
+				serialize_single_item_index(serialize_dictionary_integer(#private_dictionary) .. serialize_dictionary_integer(private_offset) .. char(PRIVATE_OPERATOR), 4), private_dictionary, subroutines })
 		end
-		-- Header, names, top dictionary, strings, global subroutines, private dictionary, its subroutines. One without
-		-- font dictionaries of its own, whichever it was.
-		local names, no_strings = index_of("A", 2), u16(0)
-		local private_at = 4 + #names + #index_of(integer(0) .. integer(0) .. integer(0) .. char(0, 0), 2) + #no_strings + #globals
-		local glyphs_at = private_at + #private + #routines
-		return concat({ char(1, 0, 4, 4), names,
-			index_of(integer(glyphs_at) .. char(CHARSTRINGS) .. integer(#private) .. integer(private_at) .. char(PRIVATE), 2),
-			no_strings, globals, private, routines })
+		-- Header, names, top dictionary, strings, global subroutines, private dictionary, and its subroutines. The new font has no font
+		-- dictionaries, even if the old one has.
+		local serialized_names, empty_string_index = serialize_single_item_index("A", 2), serialize_uint16(0)
+		local private_offset = 4 + #serialized_names + #serialize_single_item_index(serialize_dictionary_integer(0) .. serialize_dictionary_integer(0) .. serialize_dictionary_integer(0) .. char(0, 0), 2) + #empty_string_index + #global_subroutines
+		local char_strings_offset = private_offset + #private_dictionary + #subroutines
+		return concat({ char(1, 0, 4, 4), serialized_names,
+			serialize_single_item_index(serialize_dictionary_integer(char_strings_offset) .. char(CHAR_STRINGS_OPERATOR) .. serialize_dictionary_integer(#private_dictionary) .. serialize_dictionary_integer(private_offset) .. char(PRIVATE_OPERATOR), 2),
+			empty_string_index, global_subroutines, private_dictionary, subroutines })
 	end
 
-	local starts = {}
-	--: is(starts, Map(Number, String))
-	return function(gid, out)
-		--: is(out, Bytes)
-		local which = 0
-		if fd then
-			local found = fd(gid)
-			if not found then return false end
-			which = found
+	local start_by_font_dictionary = {}
+	--: is(start_by_font_dictionary, Map(Number, String))
+	return function(glyph_id, table_bytes_by_tag)
+		--: is(table_bytes_by_tag, TableBytesByTag)
+		local font_dictionary_number = 0
+		if get_font_dictionary_number then
+			local selected_number = get_font_dictionary_number(glyph_id)
+			if not selected_number then return false end
+			font_dictionary_number = selected_number
 		end
-		local glyph = index_item(t, glyphs, gid)
-		local start = starts[which] or make_start(which)
-		if not glyph or not start then return false end
-		starts[which] = start
-		out[is_2 and "CFF2" or "CFF "] = start .. index_of(glyph, count_size)
-		out.maxp = u16(1)
+		local char_string = read_index_item(font_table, char_strings_index, glyph_id)
+		local start = start_by_font_dictionary[font_dictionary_number] or serialize_tables_before_glyph(font_dictionary_number)
+		if not char_string or not start then return false end
+		start_by_font_dictionary[font_dictionary_number] = start
+		table_bytes_by_tag[is_cff2 and "CFF2" or "CFF "] = start .. serialize_single_item_index(char_string, count_bytes)
+		table_bytes_by_tag.maxp = serialize_uint16(1)
 		return true
 	end
 end
 
 -- CBLC and CBDT ----------------------------------------------------------------
 
--- Bytes that describe a size of the bitmaps.
-local STRIKE = 48
+-- The size of a BitmapSize record.
+local BITMAP_SIZE_RECORD_BYTES = 48
 
-local function bitmap_reader(cblc, cbdt)
+local function create_bitmap_writer(cblc, cbdt)
 	--: is(cblc, Table)
 	--: is(cbdt, Table)
-	--: returns(Optional(Reader))
-	local index = cblc:read_all_bytes()
-	local head = text(cbdt, 0, 4)
-	local strikes = index and number(index, 4, 4)
-	if not index or not head or not strikes or 8 + strikes * STRIKE > index:size() then return nil end
+	--: returns(Optional(GlyphTableWriter))
+	local cblc_bytes = cblc:read_all_bytes()
+	local cbdt_header = read_table_bytes(cbdt, 0, 4)
+	local strike_count = cblc_bytes and read_big_endian_number(cblc_bytes, 4, 4)
+	if not cblc_bytes or not cbdt_header or not strike_count or 8 + strike_count * BITMAP_SIZE_RECORD_BYTES > cblc_bytes:size() then return nil end
 
-	-- What CBLC says of a glyph in the strike at `at`: { format of the index, of the image, place, size, metrics }
-	-- or nil when the strike doesn't have it.
-	--: Place = { format = Number, image = Number, at = Number, size = Number, metrics = String }
-	local function find(at, gid)
-		--: is(at, Number); is(gid, Number)
-		--: returns(Optional(Place), Optional(Boolean))
-		local array, count = number(index, at, 4) or 0, number(index, at + 8, 4) or 0
-		for i = 0, count - 1 do
-			local first, last = number(index, array + 8 * i, 2), number(index, array + 8 * i + 2, 2)
-			local offset = number(index, array + 8 * i + 4, 4)
-			if not (first and last and offset) then return nil, true end
-			if gid >= first and gid <= last then
-				local sub = array + offset
-				local format, image, base = number(index, sub, 2), number(index, sub + 2, 2), number(index, sub + 4, 4)
-				if not (format and image and base) then return nil, true end
-				local k = gid - first
-				if format == 1 or format == 3 then
-					local size = format == 1 and 4 or 2
-					local from, to = number(index, sub + 8 + k * size, size), number(index, sub + 8 + (k + 1) * size, size)
-					if not (from and to) then return nil, true end
-					if to <= from then return nil end
-					return { format = 1, image = image, at = base + from, size = to - from, metrics = "" }
-				elseif format == 2 and sub + 20 <= index:size() then
-					local size = number(index, sub + 8, 4) or 0
-					return { format = 2, image = image, at = base + k * size, size = size, metrics = index:text(sub + 12, 8) }
+	-- Finds a glyph in the strike whose record is at record_offset. Returns nil if the strike doesn't contain it. The second result is true
+	-- if the format isn't supported.
+	--: BitmapLocation = { index_format = Number, image_format = Number, image_offset = Number, byte_count = Number, glyph_metrics = String }
+	local function find_bitmap(record_offset, glyph_id)
+		--: is(record_offset, Number); is(glyph_id, Number)
+		--: returns(Optional(BitmapLocation), Optional(Boolean))
+		local subtable_array_offset, subtable_count = read_big_endian_number(cblc_bytes, record_offset, 4) or 0, read_big_endian_number(cblc_bytes, record_offset + 8, 4) or 0
+		for subtable_index = 0, subtable_count - 1 do
+			local first_glyph_id, last_glyph_id = read_big_endian_number(cblc_bytes, subtable_array_offset + 8 * subtable_index, 2), read_big_endian_number(cblc_bytes, subtable_array_offset + 8 * subtable_index + 2, 2)
+			local subtable_relative_offset = read_big_endian_number(cblc_bytes, subtable_array_offset + 8 * subtable_index + 4, 4)
+			if not (first_glyph_id and last_glyph_id and subtable_relative_offset) then return nil, true end
+			if glyph_id >= first_glyph_id and glyph_id <= last_glyph_id then
+				local subtable_offset = subtable_array_offset + subtable_relative_offset
+				local index_format, image_format, image_data_offset = read_big_endian_number(cblc_bytes, subtable_offset, 2), read_big_endian_number(cblc_bytes, subtable_offset + 2, 2), read_big_endian_number(cblc_bytes, subtable_offset + 4, 4)
+				if not (index_format and image_format and image_data_offset) then return nil, true end
+				local glyph_index = glyph_id - first_glyph_id
+				if index_format == 1 or index_format == 3 then
+					local offset_byte_count = index_format == 1 and 4 or 2
+					local start_offset, end_offset = read_big_endian_number(cblc_bytes, subtable_offset + 8 + glyph_index * offset_byte_count, offset_byte_count), read_big_endian_number(cblc_bytes, subtable_offset + 8 + (glyph_index + 1) * offset_byte_count, offset_byte_count)
+					if not (start_offset and end_offset) then return nil, true end
+					if end_offset <= start_offset then return nil end
+					return { index_format = 1, image_format = image_format, image_offset = image_data_offset + start_offset, byte_count = end_offset - start_offset, glyph_metrics = "" }
+				elseif index_format == 2 and subtable_offset + 20 <= cblc_bytes:size() then
+					local image_byte_count = read_big_endian_number(cblc_bytes, subtable_offset + 8, 4) or 0
+					return { index_format = 2, image_format = image_format, image_offset = image_data_offset + glyph_index * image_byte_count, byte_count = image_byte_count, glyph_metrics = cblc_bytes:text(subtable_offset + 12, 8) }
 				end
 				return nil, true
 			end
@@ -482,81 +475,81 @@ local function bitmap_reader(cblc, cbdt)
 		return nil
 	end
 
-	return function(gid, out)
-		--: is(out, Bytes)
-		local records, places, images = {}, {}, { head }
-		local at, image_at = 8 + strikes * STRIKE, #head
-		for i = 0, strikes - 1 do
-			local record = 8 + i * STRIKE
-			local place, is_odd = find(record, gid)
-			if is_odd then return false end
-			local sub = ""
-			if place then
-				local image = text(cbdt, place.at, place.size)
+	return function(glyph_id, table_bytes_by_tag)
+		--: is(table_bytes_by_tag, TableBytesByTag)
+		local size_records, index_subtables, images = {}, {}, { cbdt_header }
+		local subtable_offset, image_offset = 8 + strike_count * BITMAP_SIZE_RECORD_BYTES, #cbdt_header
+		for strike_index = 0, strike_count - 1 do
+			local record_offset = 8 + strike_index * BITMAP_SIZE_RECORD_BYTES
+			local location, is_unsupported = find_bitmap(record_offset, glyph_id)
+			if is_unsupported then return false end
+			local index_subtable = ""
+			if location then
+				local image = read_table_bytes(cbdt, location.image_offset, location.byte_count)
 				if not image then return false end
-				sub = u16(0) .. u16(0) .. u32(8) .. u16(place.format) .. u16(place.image) .. u32(image_at)
-					.. (place.format == 1 and u32(0) .. u32(place.size) or u32(place.size) .. place.metrics)
+				index_subtable = serialize_uint16(0) .. serialize_uint16(0) .. serialize_uint32(8) .. serialize_uint16(location.index_format) .. serialize_uint16(location.image_format) .. serialize_uint32(image_offset)
+					.. (location.index_format == 1 and serialize_uint32(0) .. serialize_uint32(location.byte_count) or serialize_uint32(location.byte_count) .. location.glyph_metrics)
 				images[#images + 1] = image
-				image_at = image_at + #image
+				image_offset = image_offset + #image
 			end
-			records[#records + 1] = u32(at) .. u32(#sub) .. u32(place and 1 or 0) .. index:text(record + 12, 28) .. u32(0)
-				.. index:text(record + 44, 4)
-			places[#places + 1] = sub
-			at = at + #sub
+			size_records[#size_records + 1] = serialize_uint32(subtable_offset) .. serialize_uint32(#index_subtable) .. serialize_uint32(location and 1 or 0) .. cblc_bytes:text(record_offset + 12, 28) .. serialize_uint32(0)
+				.. cblc_bytes:text(record_offset + 44, 4)
+			index_subtables[#index_subtables + 1] = index_subtable
+			subtable_offset = subtable_offset + #index_subtable
 		end
-		out.CBLC = index:text(0, 8) .. concat(records) .. concat(places)
-		out.CBDT = concat(images)
-		out.maxp = out.maxp or u16(1)
+		table_bytes_by_tag.CBLC = cblc_bytes:text(0, 8) .. concat(size_records) .. concat(index_subtables)
+		table_bytes_by_tag.CBDT = concat(images)
+		table_bytes_by_tag.maxp = table_bytes_by_tag.maxp or serialize_uint16(1)
 		return true
 	end
 end
 
 -- A face ------------------------------------------------------------------------
 
-local function one_glyph(tables)
+local function create_glyph_table_builder(tables)
 	--: is(tables, Tables)
-	--: returns(Optional(Function({ Number }, { Optional(Bytes) })))
-	local count = tables.maxp and read(tables.maxp, 4, 2)
-	local version = tables.maxp and text(tables.maxp, 0, 4)
-	if not count or not version then return nil end
-	-- Layers of a color glyph are glyphs. sbix isn't read here, nor are the tables for more than 65,535 glyphs.
+	--: returns(Optional(Function({ Number }, { Optional(TableBytesByTag) })))
+	local glyph_count = tables.maxp and read_table_number(tables.maxp, 4, 2)
+	local version = tables.maxp and read_table_bytes(tables.maxp, 0, 4)
+	if not glyph_count or not version then return nil end
+	-- The layers of a color glyph are glyphs. sbix and the tables for more than 65,535 glyphs aren't supported here.
 	if tables.COLR or tables.sbix or tables.VARC or tables.GLYF or tables.LOCA then return nil end
-	-- Without HVAR, HarfBuzz asks gvar for the width of each glyph.
+	-- Without HVAR, HarfBuzz reads the width of each glyph from gvar.
 	if tables.gvar and not tables.HVAR then return nil end
 	local glyf, cff, cff2 = tables.glyf, tables["CFF "], tables.CFF2
 	if (glyf and 1 or 0) + (cff and 1 or 0) + (cff2 and 1 or 0) > 1 then return nil end
 
-	local readers = {}
-	--: is(readers, List(Reader))
+	local table_writers = {}
+	--: is(table_writers, List(GlyphTableWriter))
 	if glyf then
-		readers[#readers + 1] = glyf_reader(tables, count)
+		table_writers[#table_writers + 1] = create_glyf_writer(tables, glyph_count)
 	elseif cff then
-		readers[#readers + 1] = cff_reader(cff, count, false)
+		table_writers[#table_writers + 1] = create_cff_writer(cff, glyph_count, false)
 	elseif cff2 then
-		readers[#readers + 1] = cff_reader(cff2, count, true)
+		table_writers[#table_writers + 1] = create_cff_writer(cff2, glyph_count, true)
 	end
 	if glyf or cff or cff2 then
-		if #readers == 0 then return nil end
+		if #table_writers == 0 then return nil end
 	end
 	local cblc, cbdt = tables.CBLC, tables.CBDT
 	if cblc and cbdt then
-		local bitmaps = bitmap_reader(cblc, cbdt)
-		if not bitmaps then return nil end
-		readers[#readers + 1] = bitmaps
+		local write_bitmap_tables = create_bitmap_writer(cblc, cbdt)
+		if not write_bitmap_tables then return nil end
+		table_writers[#table_writers + 1] = write_bitmap_tables
 	end
-	if #readers == 0 then return nil end
+	if #table_writers == 0 then return nil end
 
-	return function(gid)
-		if gid >= count then return nil end
-		local out = {}
-		--: is(out, Bytes)
-		for _, reader in ipairs(readers) do
-			if not reader(gid, out) then return nil end
+	return function(glyph_id)
+		if glyph_id >= glyph_count then return nil end
+		local table_bytes_by_tag = {}
+		--: is(table_bytes_by_tag, TableBytesByTag)
+		for _, write_tables in ipairs(table_writers) do
+			if not write_tables(glyph_id, table_bytes_by_tag) then return nil end
 		end
-		-- Version 0.5 has nothing but the number of glyphs, which HarfBuzz takes for any outlines.
-		out.maxp = "\0\0\80\0" .. (out.maxp or u16(1))
-		return out
+		-- Version 0.5 contains only the number of glyphs. HarfBuzz accepts it for all kinds of outlines.
+		table_bytes_by_tag.maxp = "\0\0\80\0" .. (table_bytes_by_tag.maxp or serialize_uint16(1))
+		return table_bytes_by_tag
 	end
 end
 
-return one_glyph
+return create_glyph_table_builder

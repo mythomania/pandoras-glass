@@ -26,13 +26,13 @@ local way = require("pdog.viewer")
 local M = {}
 
 --: local Json = json.Json
---: FontPreview = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
+--: FontPreview = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
 --: extends(FontPreview, shown.DocumentView)
 --: Hears = { set_axis = Function({ String, Number }, {}) }
 --: Opened = {
 --:   faces = Number,
 --:   names = Function({ Function({ List(String) }, {}) }, {}),
---:   face = Function({ Number, Function({ Optional(faces.Face), Optional(String) }, {}) }, {}),
+--:   face = Function({ Number, Function({ Optional(faces.FaceDescription), Optional(String) }, {}) }, {}),
 --:   font_preview = FontPreview,
 --:   close = Function({}, {}),
 --: }
@@ -50,7 +50,7 @@ local function brief(text)
 	--: is(text, String)
 	--: returns(String)
 	local line = text:match("^%s*([^\r\n]*)") or ""
-	local short = texts.first_characters(line, LONGEST)
+	local short = texts.first_code_points(line, LONGEST)
 	return short == line and line or short .. "…"
 end
 
@@ -89,7 +89,7 @@ function M.new(opener, installing)
 		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, Json))
 		-- axes, features: what differs from the defaults of the face.
 		local opened, face, index, names, axes, features = nil, nil, 1, {}, numbers_of(before.axes), numbers_of(before.features)
-		--: is(opened, Optional(Opened)); is(face, Optional(faces.Face)); is(index, Number); is(names, List(String)); is(axes, Map(String, Number)); is(features, Map(String, Number))
+		--: is(opened, Optional(Opened)); is(face, Optional(faces.FaceDescription)); is(index, Number); is(names, List(String)); is(axes, Map(String, Number)); is(features, Map(String, Number))
 		local first = before.face
 		if type(first) == "number" and first >= 1 and first % 1 == 0 then index = first end
 
@@ -106,12 +106,12 @@ function M.new(opener, installing)
 			local new = {} --: is(new, Map(String, Number))
 			for one, there in pairs(axes) do new[one] = there end
 			new[tag] = value
-			for _, axis in ipairs(face and face.axes or {}) do if axis.tag == tag and axis.default == value then new[tag] = nil end end
+			for _, axis in ipairs(face and face.variation_axes or {}) do if axis.axis_tag == tag and axis.default_axis_value == value then new[tag] = nil end end
 			axes = new
 			changed()
 		end
 
-		local field = around.kept:field("sample", { now_ms = around.now_ms, on_text_changed = function(read)
+		local field = around.kept:get_text_field("sample", { now_ms = around.now_ms, on_text_changed = function(read)
 			local now = opened
 			if now then now.font_preview:set_text(read()) end
 		end })
@@ -120,20 +120,20 @@ function M.new(opener, installing)
 		local function look_installed()
 			--: returns()
 			local own, path = face, installing and installing.path_of(around.get_address())
-			installed = installing and own and path and installing.find(path, own.family, own.style) or nil
+			installed = installing and own and path and installing.find(path, own.family_name, own.style_name) or nil
 			noted:record_change("")
 		end
 		-- The text that the font brought along, which another face replaces as long as nobody has changed it.
 		local offered = "" --: is(offered, String)
 		local function show(new)
-			--: is(new, faces.Face)
+			--: is(new, faces.FaceDescription)
 			--: returns()
 			local own = face
 			face = new
-			if field:text() == "" or own and field:text() == offered then field:replace_with(new.sample) end
-			offered = new.sample
+			if field:get_text() == "" or own and field:get_text() == offered then field:update_text(new.sample_text) end
+			offered = new.sample_text
 			local now = opened
-			if now then now.font_preview:set_text(field:text()) end
+			if now then now.font_preview:set_text(field:get_text()) end
 			look_installed()
 			changed()
 		end
@@ -150,18 +150,18 @@ function M.new(opener, installing)
 		end
 
 		local function name_of(own)
-			--: is(own, faces.Face)
+			--: is(own, faces.FaceDescription)
 			--: returns(String)
-			local name = own.family ~= "" and own.family or around.resource.name
-			return own.style ~= "" and name .. " " .. own.style or name
+			local name = own.family_name ~= "" and own.family_name or around.resource.name
+			return own.style_name ~= "" and name .. " " .. own.style_name or name
 		end
 		-- The named style that the axes are at.
 		local function style_now(own)
-			--: is(own, faces.Face)
+			--: is(own, faces.FaceDescription)
 			--: returns(Optional(Number))
-			for number, style in ipairs(own.styles) do
+			for number, style in ipairs(own.named_instances) do
 				local is_it = true
-				for _, axis in ipairs(own.axes) do is_it = is_it and (style.axes[axis.tag] or axis.default) == (axes[axis.tag] or axis.default) end
+				for _, axis in ipairs(own.variation_axes) do is_it = is_it and (style.value_by_axis_tag[axis.axis_tag] or axis.default_axis_value) == (axes[axis.axis_tag] or axis.default_axis_value) end
 				if is_it then return number end
 			end
 			return nil
@@ -171,34 +171,34 @@ function M.new(opener, installing)
 		local face_chooser = { id = "font_face", label = around.label("font_face"), get_value_text = function()
 			noted:record_read("")
 			return names[index] or ("%d of %d"):format(index, opened and opened.faces or 1)
-		end, is_kept = never, clear = nil, field = nil, groups = function()
+		end, is_always_visible = never, clear_value = nil, text_field = nil, list_groups = function()
 			noted:record_read("")
-			local choices = {} --: is(choices, List(choosers.Choice))
+			local choices = {} --: is(choices, List(choosers.ChooserChoice))
 			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_checked = i == index } end
 			return { { label = "", discriminator = "one", choices = choices } }
-		end, pick = function(id) 
+		end, select_choice = function(id) 
 			for i = 1, opened and opened.faces or 0 do if id == ("%d"):format(i) then return pick_face(i) end end
 		end } --: is(face_chooser, choosers.Chooser)
 		local style_chooser = { id = "font_style", label = around.label("font_style"), get_value_text = function()
 			noted:record_read("")
 			local own = face
-			local style = own and own.styles[style_now(own) or 0]
-			return style and style.name or nil
-		end, is_kept = never, clear = nil, field = nil, groups = function()
+			local style = own and own.named_instances[style_now(own) or 0]
+			return style and style.instance_name or nil
+		end, is_always_visible = never, clear_value = nil, text_field = nil, list_groups = function()
 			noted:record_read("")
-			local choices, own = {}, face --: is(choices, List(choosers.Choice))
+			local choices, own = {}, face --: is(choices, List(choosers.ChooserChoice))
 			local now = own and style_now(own)
-			for i, style in ipairs(own and own.styles or {}) do choices[i] = { id = ("%d"):format(i), label = style.name, is_checked = i == now } end
+			for i, style in ipairs(own and own.named_instances or {}) do choices[i] = { id = ("%d"):format(i), label = style.instance_name, is_checked = i == now } end
 			return { { label = "", discriminator = "one", choices = choices } }
-		end, pick = function(id)
+		end, select_choice = function(id)
 			local own = face
-			local style = nil --: is(style, Optional(faces.Style))
-			for i, one in ipairs(own and own.styles or {}) do if id == ("%d"):format(i) then style = one end end
+			local style = nil --: is(style, Optional(faces.NamedInstance))
+			for i, one in ipairs(own and own.named_instances or {}) do if id == ("%d"):format(i) then style = one end end
 			if not own or not style then return end
 			axes = {}
-			for _, axis in ipairs(own.axes) do
-				local value = style.axes[axis.tag]
-				if value and value ~= axis.default then axes[axis.tag] = math.max(axis.min, math.min(axis.max, value)) end
+			for _, axis in ipairs(own.variation_axes) do
+				local value = style.value_by_axis_tag[axis.axis_tag]
+				if value and value ~= axis.default_axis_value then axes[axis.axis_tag] = math.max(axis.min_axis_value, math.min(axis.max_axis_value, value)) end
 			end
 			changed()
 		end } --: is(style_chooser, choosers.Chooser)
@@ -212,19 +212,19 @@ function M.new(opener, installing)
 			local count = 0
 			for _ in pairs(features) do count = count + 1 end
 			return count > 0 and ("%d changed"):format(count) or nil
-		end, is_kept = never, clear = usual_features, field = nil, groups = function()
+		end, is_always_visible = never, clear_value = usual_features, text_field = nil, list_groups = function()
 			noted:record_read("")
-			local choices = {} --: is(choices, List(choosers.Choice))
-			for _, one in ipairs(features_of.list_selectable_features(face and face.features or {})) do
-				local value = features[one.tag]
-				choices[#choices + 1] = { id = one.tag, label = one.label, secondary_text = one.tag, is_checked = value == nil and one.is_usual or value == 1 }
+			local choices = {} --: is(choices, List(choosers.ChooserChoice))
+			for _, one in ipairs(features_of.list_selectable_features(face and face.font_features or {})) do
+				local value = features[one.selectable_feature_tag]
+				choices[#choices + 1] = { id = one.selectable_feature_tag, label = one.feature_label, secondary_text = one.selectable_feature_tag, is_checked = value == nil and one.is_on_by_default or value == 1 }
 			end
 			return { { label = "", discriminator = "any", choices = choices } }
-		end, pick = function(id)
+		end, select_choice = function(id)
 			local new = {} --: is(new, Map(String, Number))
 			for tag, value in pairs(features) do new[tag] = value end
-			for _, one in ipairs(features_of.list_selectable_features(face and face.features or {})) do
-				if one.tag == id then new[id] = new[id] == nil and (one.is_usual and 0 or 1) or nil end
+			for _, one in ipairs(features_of.list_selectable_features(face and face.font_features or {})) do
+				if one.selectable_feature_tag == id then new[id] = new[id] == nil and (one.is_on_by_default and 0 or 1) or nil end
 			end
 			features = new
 			changed()
@@ -292,7 +292,7 @@ function M.new(opener, installing)
 		end
 
 		local function about(own)
-			--: is(own, faces.Face)
+			--: is(own, faces.FaceDescription)
 			--: returns(String)
 			local out = {} --: is(out, List(String))
 			local function add(text)
@@ -301,8 +301,8 @@ function M.new(opener, installing)
 				if text ~= "" then out[#out + 1] = text end
 			end
 			add(brief(own.version))
-			add(counted(own.characters, "character", "characters"))
-			add(counted(own.glyphs, "glyph", "glyphs"))
+			add(counted(own.character_count, "character", "characters"))
+			add(counted(own.glyph_count, "glyph", "glyphs"))
 			return table.concat(out, " · ")
 		end
 
@@ -331,9 +331,9 @@ function M.new(opener, installing)
 						if can_install() then top[#top + 1] = { discriminator = "group", key = "buttons", style_rule = sheet.buttons, children = { { discriminator = "button", key = "install", text = "Install…", style_rule = sheet.choice, press = install } } }
 						elseif can_uninstall() then top[#top + 1] = { discriminator = "group", key = "buttons", style_rule = sheet.buttons, children = { { discriminator = "button", key = "uninstall", text = "Uninstall…", style_rule = sheet.choice, press = uninstall } } } end
 					end
-					top[#top + 1] = { discriminator = "field", key = "sample", label = "Sample text", field = field }
+					top[#top + 1] = { discriminator = "field", key = "sample", accessible_name = "Sample text", text_field = field }
 				end
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "font", document = "font", label = own and name_of(own) or around.resource.name } }
+				return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "font", document_name = "font", accessible_name = own and name_of(own) or around.resource.name } }
 			end, documents = function() return new.font_preview end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, get_status_message = function()
 				local trouble = new.font_preview:get_error_message() or face and face.is_incomplete and "the file is incomplete" or nil
 				return trouble and "Can't show all of this font: " .. trouble .. "." or nil
@@ -341,8 +341,8 @@ function M.new(opener, installing)
 				noted:record_read("")
 				local out, own = {}, face --: is(out, List(choosers.Chooser))
 				if new.faces > 1 then out[#out + 1] = face_chooser end
-				if own and #own.styles > 1 then out[#out + 1] = style_chooser end
-				if own and #features_of.list_selectable_features(own.features) > 0 then out[#out + 1] = feature_chooser end
+				if own and #own.named_instances > 1 then out[#out + 1] = style_chooser end
+				if own and #features_of.list_selectable_features(own.font_features) > 0 then out[#out + 1] = feature_chooser end
 				return out
 			end, serialize_state = function() return { discriminator = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
 				noted:record_read("")

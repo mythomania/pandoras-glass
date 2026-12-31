@@ -32,7 +32,7 @@ local MOST_SMALL = 64 * 1024 * 1024
 
 local Document = {}
 Document.__index = Document
-function Document:element(key)
+function Document:create_element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
 	return self.make(key)
@@ -60,7 +60,7 @@ return function(o)
 		local path = o.path_of(around.get_address()) or around.get_address()
 		o.opening.open(file_of(around.resource_client, around.types, around.get_address(), around.viewed_part), false, function(model, why)
 			if not model then return told(nil, why or "Can't read this model.") end
-			local frames, frame, noted, timers = {}, 0, changes.create_change_log(), around.kept:timers() --: is(frames, List(pixel_images.PixelImage))
+			local frames, frame, noted, timers = {}, 0, changes.create_change_log(), around.kept:get_timer_queue() --: is(frames, List(pixel_images.PixelImage))
 			local function show(done)
 				--: is(done, Function({ Optional(model_way.ModelRenderer), Optional(String) }, {}))
 				--: returns()
@@ -87,7 +87,7 @@ return function(o)
 				local wanted_w, wanted_h = 0, 0
 				local draw = function(list, w, h, _, status)
 					noted:record_read("frame")
-					local scale = status.scale or 1
+					local scale = status.pixels_per_unit or 1
 					local device_w, device_h = min(LARGEST, max(1, floor(w * scale + 0.5))), min(LARGEST, max(1, floor(h * scale + 0.5)))
 					if device_w ~= wanted_w or device_h ~= wanted_h then
 						wanted_w, wanted_h = device_w, device_h
@@ -104,10 +104,10 @@ return function(o)
 						list:group(smaller, { transform = { a = device_w / last.width, b = 0, c = 0, d = device_h / last.height, e = 0, f = 0 } })
 					end
 				end
-				--: is(draw, elements.Draw)
-				local document = setmetatable({ bar = bars.new(), has_fixed_size = true, searched = nil, make = function(key)
+				--: is(draw, elements.DrawFunction)
+				local document = setmetatable({ scroll_bar_state = bars.new(), has_fixed_size = true, searchable_content = nil, make = function(key)
 					noted:record_read("frame")
-					local one = { discriminator = "drawing", key = key, draw = draw, args = { frame }, w = 0, h = 0, is = is() }
+					local one = { discriminator = "drawing", key = key, draw = draw, draw_arguments = { frame }, width = 0, height = 0, control = is() }
 					--: is(one, elements.Element)
 					return one
 				end }, Document)

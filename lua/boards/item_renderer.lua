@@ -98,8 +98,8 @@ function M.color(text, colors)
 	if #digits ~= 6 and #digits ~= 8 then return nil end
 	local rgb = "" --: is(rgb, String)
 	for i, one in ipairs(digits) do if i <= 6 then rgb = rgb .. one end end
-	local alpha = #digits == 8 and looks.of_hex((digits[7] or "") .. (digits[8] or "")) % 256 or 255
-	local out = looks.of_hex(rgb) % 2 ^ 24 + alpha * 2 ^ 24
+	local alpha = #digits == 8 and looks.parse_hex_digits((digits[7] or "") .. (digits[8] or "")) % 256 or 255
+	local out = looks.parse_hex_digits(rgb) % 2 ^ 24 + alpha * 2 ^ 24
 	-- The names are made for both.
 	return colors.is_dark and not named and turned_around(out) or out
 end

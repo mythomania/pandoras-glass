@@ -92,7 +92,7 @@ local function parse_string(text, position, allows_escaped_bytes)
 				if low_surrogate < 0xDC00 or low_surrogate >= 0xE000 then error("half of a pair", 0) end
 				code_point, part_position = 0x10000 + (code_point - 0xD800) * 0x400 + (low_surrogate - 0xDC00), part_position + 6
 			end
-			if code_point >= 0 then parts[#parts + 1] = utf8.char(code_point) end
+			if code_point >= 0 then parts[#parts + 1] = utf8.encode_code_point(code_point) end
 		else
 			parts[#parts + 1], part_position = CHARACTERS_BY_ESCAPE[escape_character] or error("an unknown escape", 0), special_position + 2
 		end

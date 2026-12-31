@@ -10,7 +10,7 @@ local raster = require("draw.raster")
 local resampled_images = require("draw.resampled_image")
 local shape_coverages = require("draw.shape_coverage")
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Painter = painters.Painter
 
 local M = {}
@@ -81,9 +81,9 @@ function CpuPainter:stroke(points, line_width, color)
 end
 
 function CpuPainter:mask(glyph_image, x, y, color)
-	--: is(glyph_image, glyph_rasterizers.Image); is(x, Number); is(y, Number); is(color, Number)
+	--: is(glyph_image, glyph_rasterizers.GlyphBitmap); is(x, Number); is(y, Number); is(color, Number)
 	--: returns()
-	if glyph_image.alpha then raster.draw_mask(self.surface, glyph_image.alpha, glyph_image.w, glyph_image.h, x, y, color) end
+	if glyph_image.alpha then raster.draw_mask(self.surface, glyph_image.alpha, glyph_image.width, glyph_image.height, x, y, color) end
 end
 
 function CpuPainter:image(pixels, width, height, x, y, is_opaque)

@@ -65,7 +65,7 @@ local M = {}
 --: }
 -- A result of the source whose name is still to be asked for.
 --: Unnamed = {
---:   item = palettes.Item,
+--:   item = palettes.PaletteItem,
 --:   at = String,
 --: }
 --: Kept = {
@@ -388,7 +388,7 @@ function M.new(o)
 						for _, one in ipairs(property_kind.with_values_parsed_from_texts(held.properties)) do known[#known + 1] = one end
 						if title and where ~= at then said[#said + 1] = at end
 						if #out < MOST_FOUND and property.matches_conditions(known, conditions) == true then
-							local item = { key = "set " .. at, label = name, secondary_text = table.concat(said, " · "), run = function() end } --: is(item, palettes.Item)
+							local item = { key = "set " .. at, label = name, secondary_text = table.concat(said, " · "), run = function() end } --: is(item, palettes.PaletteItem)
 							item.run = function() open(at, item.label) end
 							out[#out + 1] = { item = item, fit = 5, opens = at }
 							if not title and not o.path_of(at) then unnamed[#unnamed + 1] = { item = item, at = at } end

@@ -344,8 +344,8 @@ function M.new(here, document, list_at)
 						end
 						if #buttons > 0 then top[#top + 1] = { discriminator = "group", key = "extension buttons", style_rule = sheet.both, children = buttons } end
 					end
-					for _, one in ipairs(own.top) do top[#top + 1] = one end
-					return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
+					for _, one in ipairs(own.header_elements) do top[#top + 1] = one end
+					return { title = own.title, style_sheet = own.style_sheet, header_elements = top, main_element = own.main_element }
 				end
 				view.actions = function()
 					local out = own_actions()

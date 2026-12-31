@@ -354,7 +354,7 @@ local function work(disk, memory, random, now_ms)
 				local name = one.name
 				if name:sub(1, 1) == "." then continue end
 				count = count + 1
-				local fold, at = texts.fold(name), #first + 1
+				local fold, at = texts.lowercase_ascii(name), #first + 1
 				while at > 1 do
 					local before, before_name = folds[at - 1] or "", first[at - 1] or ""
 					if before < fold or before == fold and before_name < name then break end

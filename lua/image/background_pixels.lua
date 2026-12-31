@@ -25,7 +25,7 @@ local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
 -- object_fit: A mode of ui.object_fit.
 -- is_nine_patch_file: The outermost pixels are marks (image.nine_patch).
 -- animation_timers: nil shows only the first frame.
---: BackgroundImageOptions = { memory = memories.Memory, crop_rectangle = Optional(image_orientation.ImageRectangle), render_overlay = Optional(image_reader.RenderOverlay), object_fit = String, is_nine_patch_file = Boolean, animation_timers = Optional(timers.Timers) }
+--: BackgroundImageOptions = { memory = memories.Memory, crop_rectangle = Optional(image_orientation.ImageRectangle), render_overlay = Optional(image_reader.RenderOverlay), object_fit = String, is_nine_patch_file = Boolean, animation_timers = Optional(timers.TimerQueue) }
 -- changes: Records "" for a new image or an error.
 -- get_image(): Returns nil until the image is loaded.
 -- width, height: The natural size, which can be larger than the pixels of the image.

@@ -75,13 +75,13 @@ function M.new(o)
 
 	local own = { folder = folder, path_of = o.path_of, can = function(name)
 		local ending = name:match("%.([^.]+)$")
-		return ending ~= nil and INSTALLED[texts.fold(ending)] == true
+		return ending ~= nil and INSTALLED[texts.lowercase_ascii(ending)] == true
 	end, find = function(from, family, style)
 		local stat = files.stat(from)
 		local found = { own = stat and find_own(from, stat.size) or nil, other = nil, is_other_same = false } --: is(found, Found)
 		local real = files.realpath(from)
 		for _, one in ipairs(o.files_of(family, style)) do
-			if one ~= found.own and not texts.starts(one, folder .. "/") and files.find_file_type(one) == "file" then
+			if one ~= found.own and not texts.starts_with(one, folder .. "/") and files.find_file_type(one) == "file" then
 				local same = files.realpath(one) == real or stat ~= nil and is_same(from, one, stat.size)
 				if same or not found.other then found.other, found.is_other_same = one, same end
 				if same then break end
@@ -102,7 +102,7 @@ function M.new(o)
 		local ok, why = files.make_private(folder)
 		return not ok and (why or "the folder can't be created") or nil
 	end, shown = function(one)
-		if texts.starts(one, o.home .. "/") then return "~" .. one:sub(#o.home + 1) end
+		if texts.starts_with(one, o.home .. "/") then return "~" .. one:sub(#o.home + 1) end
 		return files.native_path_from_path(one)
 	end } --: is(own, Installing)
 	return own

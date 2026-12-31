@@ -45,10 +45,10 @@ local M = {}
 --: }
 --: Options = {
 --:   areas = Areas,
---:   plane = planes.Plane,
---:   choice = choices.Choice,
+--:   plane = planes.PlaneView,
+--:   choice = choices.ListSelection,
 --:   list = lists.ListBox,
---:   rule = Function({ String }, { looks.Rule }),
+--:   rule = Function({ String }, { looks.StyleRule }),
 --:   label = String,
 --:   written = Function({ Number }, { String }),
 --:   letter = Number,
@@ -150,14 +150,14 @@ function M.new(o)
 	local function is_below(key, above)
 		--: is(key, String); is(above, String)
 		--: returns(Boolean)
-		return key ~= above and (above == "" or texts.starts(key, above .. "/"))
+		return key ~= above and (above == "" or texts.starts_with(key, above .. "/"))
 	end
 	-- What is written in a rectangle this wide: the name and the size, or the name alone where both have no room. How wide a text is is a guess from o.letter.
 	local function fitted(name, size, wide)
 		--: is(name, String); is(size, String); is(wide, Number)
 		--: returns(String)
 		local both = size ~= "" and name .. " · " .. size or name
-		return texts.size(both) * o.letter <= wide - 2 * EDGE and both or name
+		return texts.utf8_byte_count(both) * o.letter <= wide - 2 * EDGE and both or name
 	end
 	local function lay(key, x, y, w, h)
 		--: is(key, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
@@ -224,8 +224,8 @@ function M.new(o)
 	-- The room: as the plane was shown last, so that a unit of it is a logical pixel.
 	local function room()
 		--: returns(Number, Number)
-		local now = plane.room
-		if now.w >= 1 and now.h >= 1 then return floor(now.w), floor(now.h) end
+		local now = plane.view_size
+		if now.width >= 1 and now.height >= 1 then return floor(now.width), floor(now.height) end
 		local w, h = o.size()
 		return max(1, floor(w)), max(1, floor(h))
 	end
@@ -239,7 +239,7 @@ function M.new(o)
 		while root ~= "" and not areas.area(root) do root = areas.parent(root) or "" end
 		local w, h = room()
 		local sign = root .. "\0" .. w .. " " .. h .. "\0" .. areas.version()
-		if made == sign or made and is_still and texts.starts(made, root .. "\0" .. w .. " " .. h .. "\0") then return w, h end
+		if made == sign or made and is_still and texts.starts_with(made, root .. "\0" .. w .. " " .. h .. "\0") then return w, h end
 		made, shown = sign, {}
 		local area = areas.area(root)
 		if area then
@@ -252,10 +252,10 @@ function M.new(o)
 	end
 	local function target()
 		--: returns(Optional(String))
-		local active = choice.active
+		local active = choice.active_key
 		if active and choice:is_key_selected(active) and is_below(active, root) then return active end
 		local first = nil --: is(first, Optional(String))
-		for key in pairs(choice:get_selected_keys()) do if is_below(key, root) and (not first or key < first) then first = key end end
+		for key in pairs(choice:get_selected_key_set()) do if is_below(key, root) and (not first or key < first) then first = key end end
 		if first then return first end
 		local held, at = pin, pointer
 		if held then return held.key end
@@ -269,9 +269,9 @@ function M.new(o)
 		--: is(at, planes.PlanePointerEvent)
 		--: returns()
 		local held, was = pin, over
-		pointer = { x = at.x, y = at.y, unit = at.unit }
+		pointer = { x = at.x, y = at.y, unit = at.units_per_pixel }
 		look_under()
-		local is_moved = held ~= nil and (at.x / at.unit - held.x) ^ 2 + (at.y / at.unit - held.y) ^ 2 >= REST * REST
+		local is_moved = held ~= nil and (at.x / at.units_per_pixel - held.x) ^ 2 + (at.y / at.units_per_pixel - held.y) ^ 2 >= REST * REST
 		if is_moved then pin = nil end
 		if is_moved or was ~= over and not pin then o.changed() end
 	end
@@ -284,16 +284,16 @@ function M.new(o)
 		if at.button ~= "left" then return end
 		local key = over
 		if not key or key == root then
-			choice:choose({})
-		elseif at.ctrl then
-			choice:toggle(key)
+			choice:set_selected_keys({})
+		elseif at.is_ctrl_pressed then
+			choice:toggle_key(key)
 		else
-			choice:select_only({ key })
-			choice:activate(key)
-			if at.count == 2 then o.open(key) end
+			choice:set_selected_keys_and_activate_first({ key })
+			choice:set_active_key(key)
+			if at.press_count == 2 then o.open(key) end
 		end
 		o.changed()
-	end, move = point, on_pointer_up = function() end, cancel = function() return false end, cursor = function(at)
+	end, on_pointer_move = point, on_pointer_up = function() end, cancel_stroke = function() return false end, get_cursor_shape = function(at)
 		if at then point(at) end
 		return nil
 	end } --: is(hand, planes.PlaneTool)
@@ -301,16 +301,16 @@ function M.new(o)
 	local own = { thing = function()
 		-- Asked so that this is made again once the plane has another room.
 		plane:get_scale()
-		if plane.hand ~= hand then
+		if plane.tool ~= hand then
 			plane:set_tool(hand)
-			plane:fit("all")
+			plane:set_fit_mode("all")
 		end
 		local w, h = make()
 		local marks, lit = {}, pin and pin.key or over --: is(marks, List(planes.PlaneMark))
 		for i, one in ipairs(shown) do
-			marks[i] = { key = one.key, style_rule = o.rule(one.look), states = lit ~= nil and one.key == lit and lit ~= root and TARGET or nil, x = one.x, y = one.y, w = one.w, h = one.h, text = one.text }
+			marks[i] = { key = one.key, style_rule = o.rule(one.look), state_names = lit ~= nil and one.key == lit and lit ~= root and TARGET or nil, x = one.x, y = one.y, width = one.w, height = one.h, text = one.text }
 		end
-		local thing = { discriminator = "plane", key = "squares", style_rule = o.rule("squares"), label = o.label, w = w, h = h, plane = plane, marks = marks, list = o.list } --: is(thing, things.PageElement)
+		local thing = { discriminator = "plane", key = "squares", style_rule = o.rule("squares"), accessible_name = o.label, content_width = w, content_height = h, plane_view = plane, marks = marks, list_box = o.list } --: is(thing, things.PageElement)
 		return thing
 	end, go_into = function()
 		local to = target()
@@ -347,7 +347,7 @@ function M.new(o)
 		for _, one in ipairs(shown) do if one.key == part then return one.of end end
 		return part
 	end, leave = function()
-		if plane.hand == hand then plane:set_tool(nil) end
+		if plane.tool == hand then plane:set_tool(nil) end
 		pin, pointer, over, made = nil, nil, nil, nil
 	end } --: is(own, Squares)
 	return own

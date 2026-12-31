@@ -15,7 +15,7 @@ function T.processes_with_the_same_store_see_what_the_others_did()
 		local keeper = open(path)
 		local store = keeper.user_store
 		local counter, all = store.get_named_object("counter"), store.find_objects({})
-		eq(all.count(), 0)
+		eq(all.count_items(), 0)
 		-- Started in the background; each leaves how it ended in a file.
 		assert(support.run(10, "sh", "-c", [[for name in one other; do
 			("$1" "$2" other "$3" $name 300 >"$3/$name.txt" 2>&1; echo $? >"$3/$name.part"; mv "$3/$name.part" "$3/$name.done") >/dev/null 2>&1 &
@@ -44,7 +44,7 @@ function T.processes_with_the_same_store_see_what_the_others_did()
 		eq(done, mine) eq(keeper.get_pending_change_count(), 0)
 		eq(counter.number("count"), mine + 600) assert(mine > 0 and seen > 0, "never at the same time")
 		-- A list from before they began, and the numbers of their changes.
-		eq(all.count(), 3) eq(store.get_named_object("one").text("title"), "one")
+		eq(all.count_items(), 3) eq(store.get_named_object("one").text("title"), "one")
 		eq(#store.log(nil, 1e6), mine + 600)
 		keeper.close()
 	end)

@@ -29,7 +29,7 @@ local shapes = require("draw.shape")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 --: local Bytes = memories.Bytes
 --: local Floats = memories.Floats
 --: local Pixels = memories.UInt32s
@@ -835,10 +835,10 @@ function RenderTarget:stroke(points, line_width, color)
 end
 
 function RenderTarget:mask(image, x, y, color)
-	--: is(image, glyph_rasterizers.Image)
+	--: is(image, glyph_rasterizers.GlyphBitmap)
 	--: is(x, Number); is(y, Number); is(color, Number)
 	--: returns()
-	local coverage, width, height = image.alpha, image.w, image.h
+	local coverage, width, height = image.alpha, image.width, image.height
 	if not coverage or width == 0 or height == 0 then return end
 	local placement = self.gpu_painter:put_mask(coverage, width, height, true)
 	self:add_item(x, y, x + width, y + height, self.gpu_painter:write_mask_record(placement, x, y), NO_COVERAGE, false, PLAIN_COLOR, color, 1, placement.page.id, 0, 0)

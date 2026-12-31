@@ -253,6 +253,7 @@ Search and indexes:
 | `matches_conditions` | whether properties match a list of conditions |
 | `property_type` | the type of a property, not its "kind" |
 | `case_fold_…` | convert texts for a comparison that ignores case, as in Unicode |
+| `fold_for_search` | converts a text to a form in which texts are equal that a search treats as the same: also without accents, and with Hiragana for Katakana |
 | `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
 
 Commands and processes:
@@ -341,6 +342,27 @@ Drawing, images and screens:
 | `<unit>_per_<unit>` | a ratio of sizes: `source_pixels_per_pixel`, `pixels_per_unit` |
 | `backdrop` | what is behind something that is drawn |
 
+Text and fonts, with the terms of Unicode, OpenType and HarfBuzz where they exist:
+
+| Term | Meaning |
+|---|---|
+| `code_point`, grapheme cluster | a number of Unicode; what a user sees as one character (UAX #29) |
+| `byte_offset`, `start_byte`, `end_byte` | a place in a text in UTF-8, from 0; the byte at `end_byte` isn't part of the range any more |
+| `caret`, `anchor`, `selection` | the end of a selection that moves; the one that stays; what is between them |
+| `affinity` | at which of two places a caret position is displayed, for example at a wrapped line: "down" or "up" |
+| `preedit` | the text that an input method is composing |
+| `embedding_level`, `base_direction` | as in the bidirectional algorithm (UAX #9) |
+| `break opportunity`, `mandatory break` | where a line can or has to end (UAX #14) |
+| `script_tag`, `language` | an ISO 15924 code; a BCP 47 tag |
+| `face`, `font_file` | one font with chosen axis values and features; the file, which can contain several |
+| `font_list` | faces in the order in which they are asked for a character. `itemize` divides a text into runs with one face each |
+| `glyph_id`, `advance`, `units_per_em` | as in OpenType |
+| `shape` a text | choose and position its glyphs, as HarfBuzz does |
+| `ink_box` | the smallest rectangle around what is drawn, as opposed to the advance and the line height |
+| `viewport_layout` | the part of a long text that is laid out, near what is visible |
+| `edit`, `replacement` | one undo step; what it replaces at one place |
+| `base`, `region` | the version that a text is compared with; whole lines that differ |
+
 Images:
 
 | Term | Meaning |
@@ -358,6 +380,23 @@ Images:
 | MCU, `mcu` | minimum coded unit: the smallest group of blocks in a JPEG that can be copied by itself (ITU-T T.81) |
 | `croppable_jpeg` | a JPEG whose blocks can be copied without decoding them |
 | `data_loss_message` | what a new image file lacks compared to the original, for the user |
+
+The user interface:
+
+| Term | Meaning |
+|---|---|
+| element, `PageElement` | the smallest part of a UI (`ui.elements`); a part of a page that is described by its meaning (`ui.page_description`) |
+| control, `ControlProperties` | what an element means to the user, and the input that it accepts |
+| node | the element tree's record of an element while it exists |
+| layout manager, layout style | measures and places the children of an element; the property of a style sheet from which one is made |
+| `item_source`, item | the entries of a list by their keys. An item is a list's, a row a table's, a mark a plane's |
+| active item, selected items | where the keyboard continues; what commands apply to |
+| embedded UI, `NestedUiContext` | a UI inside a part of another one, with its own state |
+| attached popup, adjacent control | a popup beside or above a window, possibly outside of its bounds; a control in one, next to the window |
+| key input, pointer input | a key or button with its modifiers as text, such as "ctrl+z". `binding`: the command that it runs |
+| stroke | a press that is dragged on and gives several controls the same value |
+| preferred width, minimum width | the two widths that `measure_intrinsic_widths` returns, the minimum first |
+| `_px`, `_rem` | logical pixels; multiples of the size of the user's text |
 
 Sound, video and media:
 
@@ -417,7 +456,7 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `looks`, `look`, `dress`, `styles` | `styles`, `appearance`, `style_resolver`, `css` |
 | `ways` | `viewers` |
 | `smalls` | `thumbnails` |
-| `lays` | `layouts` |
+| `lays` | `layout_styles`, and `layouts` for the folder |
 | `signs` | `icons` |
 | `visits`, `travel` | `navigation_history`, `navigation` |
 | `doing` | `file_operations`, `undoable_actions` |
@@ -431,8 +470,8 @@ A module is named for what it provides: a noun, singular or plural, or `<noun>_<
 | `squares` | `treemap` |
 | `person` | `user_preferences` |
 | `meaning` | `accessibility_tree` |
-| `near`, `popped`, `beside` | `popup`, `window_menu_popup`, `side_controls` |
-| `faded`, `edged`, `shifted` | `fade_mask`, `window_border`, `display_list_offset` |
+| `near`, `popped`, `beside` | `attached_popup`, `menu_popup`, `adjacent_controls` |
+| `faded`, `edged`, `shifted` | `window_fade`, `window_border`, `offset_drawing` |
 | `weak` | `weak_map` |
 
 ## Phrases in comments, docs and texts

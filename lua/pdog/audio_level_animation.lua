@@ -30,7 +30,7 @@ local floor, max = math.floor, math.max
 --:   hold_ms = Number,
 --: }
 --: Options = {
---:   timers = timers.Timers,
+--:   timers = timers.TimerQueue,
 --:   now_ms = Function({}, { Number }),
 --:   display = Function({}, { Display }),
 --:   read_audio_analysis = Function({}, { Optional(AudioAnalysis) }),

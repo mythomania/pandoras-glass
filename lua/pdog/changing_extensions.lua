@@ -114,7 +114,7 @@ function M.new(o)
 	local function drop(path)
 		--: is(path, String)
 		--: returns()
-		if texts.starts(path, folder .. "/") and disk.find_file_type(path) == "file" then disk.remove(path) end
+		if texts.starts_with(path, folder .. "/") and disk.find_file_type(path) == "file" then disk.remove(path) end
 	end
 	local function make_room(needed)
 		--: is(needed, Set(String))

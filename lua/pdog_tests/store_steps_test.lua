@@ -283,7 +283,7 @@ local function random_steps(seed, count, is_slow)
 					local query = { object_type = one_of({ "song", "page", false }) or nil, order = one_of(FIELDS) }
 					eq(writer:run_transaction(function()
 						local list = keepers[k].user_store.find_objects(query)
-						list.count()
+						list.count_items()
 						for _ = 1, random(3) do keepers[k].process_pending_work(1) end
 						carried[k][#carried[k] + 1] = { list = list, query = query }
 					end), true)
@@ -356,7 +356,7 @@ local function random_steps(seed, count, is_slow)
 			finish(keepers[k])
 			for _, one in ipairs(carried[k]) do
 				-- What it had is made anew after a change, and then sorted.
-				one.list.count()
+				one.list.count_items()
 				finish(keepers[k])
 				eq(one.list.is_complete(), true, "never done")
 				same_list(list_of(one.list), one.query, one.root, one.at)

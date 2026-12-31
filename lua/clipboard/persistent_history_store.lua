@@ -43,7 +43,7 @@ local function new(o)
 		--: is(result, found.QueryResult); is(enough, Optional(Number)); is(told, Function({}, {}))
 		--: returns()
 		local function look()
-			if result.is_complete() or enough and result.count() >= enough then return told() end
+			if result.is_complete() or enough and result.count_items() >= enough then return told() end
 			o.schedule(look, o.now_ms() + AGAIN_MS)
 		end
 		look()
@@ -122,7 +122,7 @@ local function new(o)
 			--: returns()
 			local wanted = shelves.numbered(name, number)
 			local others = by_name(wanted)
-			wait_for(others, 1, function() if others.count() == 0 then told(wanted) else try(number + 1) end end)
+			wait_for(others, 1, function() if others.count_items() == 0 then told(wanted) else try(number + 1) end end)
 		end
 		try(1)
 	end
@@ -216,8 +216,8 @@ local function new(o)
 		local result = person.find_objects({ object_type = KIND, order = "order", conditions = property.conditions_from_search_text(words) })
 		wait_for(result, shelves.MOST, function()
 			local out = {} --: is(out, List(Copy))
-			for i = 1, math.min(shelves.MOST, result.count()) do
-				local thing = person.find_object(result.key_at(i) or "")
+			for i = 1, math.min(shelves.MOST, result.count_items()) do
+				local thing = person.find_object(result.find_key_at(i) or "")
 				out[#out + 1] = thing and copy_of(thing)
 			end
 			told(out)
@@ -225,7 +225,7 @@ local function new(o)
 	end, one = function(name, told)
 		local result = by_name(name)
 		wait_for(result, 1, function()
-			local thing = person.find_object(result.key_at(1) or "")
+			local thing = person.find_object(result.find_key_at(1) or "")
 			told(thing and thing.text("kind") == KIND and copy_of(thing) or nil)
 		end)
 	end, hide = function(copies, is_hidden, told)

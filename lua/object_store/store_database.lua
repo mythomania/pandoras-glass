@@ -17,7 +17,7 @@ local memories = require("bind.memory")
 local record_encoding = require("object_store.record_encoding")
 local property = require("search.property")
 local sqlite_database = require("object_store.sqlite_database")
-local case_fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local hash = require("web.hash")
 
 local M = {}
@@ -795,7 +795,7 @@ function StoreDatabase:get_sort_key(object_number, field, at_change)
 	local value = self:get_effective_value(object_number, field, 0, at_change)
 	local plain_value = value and record_encoding.decode_plain_value(value)
 	if type(plain_value) == "number" then return plain_value end
-	if type(plain_value) == "string" then return case_fold(truncate_text(plain_value, MAX_SORT_KEY_BYTES)) end
+	if type(plain_value) == "string" then return search_folding.fold_for_search(truncate_text(plain_value, MAX_SORT_KEY_BYTES)) end
 	return sqlite_database.blob_from_bytes("")
 end
 

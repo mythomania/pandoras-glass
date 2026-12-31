@@ -57,7 +57,7 @@ local kinds = require("files.file_categories")
 --:   show = Optional(Function({ String }, {})),
 --:   peaks_of = Optional(Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean })),
 --:   wave_color = Optional(Function({}, { Number })),
---:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
+--:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) })),
 --:   shared = Optional(Function({ way.ViewerContext, spectrograms.Playing }, {})),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
@@ -121,7 +121,7 @@ end
 local function name_of(one)
 	--: is(one, Named)
 	--: returns(Optional(String))
-	local language, title = languages.name(one.language), one.title
+	local language, title = languages.get_english_name(one.language), one.title
 	if not language or title:lower():find(language:lower(), 1, true) then return title ~= "" and title or language end
 	return title ~= "" and language .. " – " .. title or language
 end
@@ -160,7 +160,7 @@ return function(o)
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
 			if begins.discriminator ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
-			local noted, all, now_ms, last_kept = changes.create_change_log(), around.kept:timers(), around.now_ms, kept_of(around.saved_state)
+			local noted, all, now_ms, last_kept = changes.create_change_log(), around.kept:get_timer_queue(), around.now_ms, kept_of(around.saved_state)
 			-- Without it, the user has just opened the film, and it plays.
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
@@ -373,7 +373,7 @@ return function(o)
 				--: is(w, Number); is(h, Number); is(seen, controls.Box); is(scale, Number)
 				--: returns()
 				local to_w, to_h = max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5))
-				local is_part = seen.w < w - 1 or seen.h < h - 1
+				local is_part = seen.width < w - 1 or seen.height < h - 1
 				if to_w * to_h > (is_part and wide * high or MOST) then to_w, to_h = wide, high end
 				local own = film and film.video_track
 				if own and own.rotation_degrees_clockwise % 180 ~= 0 then to_w, to_h = to_h, to_w end
@@ -415,10 +415,10 @@ return function(o)
 				if moving and display and own and not own.video_track and display().visualization_type ~= "none" then
 					local colors, top = around.get_theme("film", around.resource).opaque, one and h * (1 - OVER_COVER) or 0
 					-- Also without a cover: alone in its window it would be the ink on whatever is behind the window, which can't be seen on something as dark.
-					list:fill(0, top, w, h - top, colors.fill)
-					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().visualization_type, colors.ink, colors.line, moving.values(), 0)
+					list:fill(0, top, w, h - top, colors.background_color)
+					toolbars.draw_sound_levels(list, 8, top + 8, w - 16, h - top - 16, display().visualization_type, colors.text_color, colors.border_color, moving.values(), 0)
 				end
-				if #lines > 0 then lines_drawn.draw_subtitles(list, lines, { x = max(0, seen.x), y = max(0, seen.y), width = min(w, seen.w), height = min(h, seen.h), get_text_style = function(letters) return around.person.style(letters) end }) end
+				if #lines > 0 then lines_drawn.draw_subtitles(list, lines, { x = max(0, seen.x), y = max(0, seen.y), width = min(w, seen.width), height = min(h, seen.height), get_text_style = function(letters) return around.person.get_text_style(letters) end }) end
 			end
 			--: is(paint, Paint)
 			local large = setmetatable({ changes = seen_changes, paint = paint }, Large)
@@ -575,10 +575,10 @@ return function(o)
 			end
 			local function tip(value)
 				--: is(value, Number)
-				--: returns(toolbars.Tip)
+				--: returns(toolbars.SliderTip)
 				noted:record_read("tip")
 				local at = value * length()
-				if is_dragging or not film or not film.video_track then return { text = clock(at), picture = nil } end
+				if is_dragging or not film or not film.video_track then return { text = clock(at), image = nil } end
 				local waiting = tip_timer
 				if waiting then all:cancel_timer(waiting) end
 				tip_timer = nil
@@ -586,7 +586,7 @@ return function(o)
 					tip_at = at
 					ask_tip()
 				end
-				return { text = clock(at), picture = tip_image }
+				return { text = clock(at), image = tip_image }
 			end
 			local function leave_tip()
 				tip_at, tip_image = nil, nil
@@ -615,8 +615,8 @@ return function(o)
 			end
 			local function button(id, sign, least)
 				--: is(id, String); is(sign, String); is(least, Optional(Number))
-				--: returns(toolbars.Button)
-				local new = { discriminator = "button", id = id, sign = sign, label = sign_label(id, label(id) or around.label(id)), min_toolbar_width_px = least } --: is(new, toolbars.Button)
+				--: returns(toolbars.ToolbarButton)
+				local new = { discriminator = "button", id = id, icon_name = sign, label = sign_label(id, label(id) or around.label(id)), min_toolbar_width_px = least } --: is(new, toolbars.ToolbarButton)
 				return new
 			end
 			-- As pdog.inline_playback's share_now.
@@ -630,21 +630,21 @@ return function(o)
 				if now and now.is_playing and not is_dragging then next_frame(whole * 1000 / FINEST) end
 				return min(1, position() / whole)
 			end
-			local timeline = { discriminator = "slider", id = "timeline", label = "Position", live = share_now, value = function() return length() > 0 and min(1, position() / length()) or 0 end, text = function() return clock(position()) end,
-				set = function(value, is_dragged)
+			local timeline = { discriminator = "slider", id = "timeline", label = "Position", get_live_value = share_now, get_value = function() return length() > 0 and min(1, position() / length()) or 0 end, get_value_text = function() return clock(position()) end,
+				set_value = function(value, is_dragged)
 					local now = player
 					if not now or length() <= 0 then return end
 					is_dragging = is_dragged
 					if is_dragged then now:scrub_to(value * length()) else now:seek(value * length()) end
 					noted:record_change("position")
 					if is_dragged then hear() else changed() end
-				end, tip = tip, on_pointer_leave = leave_tip, peaks = function()
+				end, get_tip = tip, on_pointer_leave = leave_tip, get_waveform = function()
 					-- Of an audio file: a video's timeline shows its frames.
 					local path = o.peaks and film and not film.video_track and o.path_of(around.get_address())
 					return path and o.peaks and o.peaks(path, length(), nil) or nil
-				end } --: is(timeline, toolbars.Slider)
-			local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, value = function() return state.is_muted and 0 or state.volume end, text = function() return percent(state.is_muted and 0 or state.volume) end,
-				set = function(value, is_dragged) set_volume(value, not is_dragged) end, tip = function(value) return { text = percent(value), picture = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.Slider)
+				end } --: is(timeline, toolbars.ToolbarSlider)
+			local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, get_value = function() return state.is_muted and 0 or state.volume end, get_value_text = function() return percent(state.is_muted and 0 or state.volume) end,
+				set_value = function(value, is_dragged) set_volume(value, not is_dragged) end, get_tip = function(value) return { text = percent(value), image = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.ToolbarSlider)
 			local bar = { id = "player", label = "Player", is_idle_hidden = function() return player ~= nil and player.is_playing and film ~= nil and film.video_track ~= nil end, list_items = function()
 				noted:record_read("now")
 				local now, own = player, film
@@ -653,7 +653,7 @@ return function(o)
 				if own.video_track then out[2], out[3] = button("previous_picture", "step_back", 440), button("next_picture", "step_forward", 440) end
 				out[#out + 1] = timeline
 				local whole = clock(length())
-				out[#out + 1] = { discriminator = "text", id = "time", text = clock(position()) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") }
+				out[#out + 1] = { discriminator = "text", id = "time", text = clock(position()) .. " / " .. whole, widest_text = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") }
 				if own.sound_tracks[1] then
 					out[#out + 1] = button("mute", (state.is_muted or state.volume == 0) and "no_sound" or "sound")
 					out[#out + 1] = volume
@@ -663,9 +663,9 @@ return function(o)
 				return out
 			end } --: is(bar, toolbars.Toolbar)
 			local function chooser(id, says, choices, pick)
-				--: is(id, String); is(says, Optional(String)); is(choices, List(choosers.Choice)); is(pick, Function({ String }, {}))
+				--: is(id, String); is(says, Optional(String)); is(choices, List(choosers.ChooserChoice)); is(pick, Function({ String }, {}))
 				--: returns(choosers.Chooser)
-				local new = { id = id, label = around.label(id), get_value_text = function() return says end, is_kept = function() return false end, clear = nil, field = nil, groups = function() return { { label = "", discriminator = "one", choices = choices } } end, pick = pick } --: is(new, choosers.Chooser)
+				local new = { id = id, label = around.label(id), get_value_text = function() return says end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function() return { { label = "", discriminator = "one", choices = choices } } end, select_choice = pick } --: is(new, choosers.Chooser)
 				return new
 			end
 			local function settings()
@@ -674,17 +674,17 @@ return function(o)
 				noted:record_read("now")
 				local own, out = film, {} --: is(out, List(choosers.Chooser))
 				if not own or not player then return out end
-				local speeds = {} --: is(speeds, List(choosers.Choice))
+				local speeds = {} --: is(speeds, List(choosers.ChooserChoice))
 				for _, one in ipairs(SPEEDS) do speeds[#speeds + 1] = { id = tostring(one), label = speed_text(one), is_checked = one == state.speed } end
 				out[1] = chooser("speed", state.speed ~= 1 and speed_text(state.speed) or nil, speeds, function(id) set_speed(tonumber(id) or 1) end)
 				if #own.sound_tracks > 1 then
-					local tracks = {} --: is(tracks, List(choosers.Choice))
+					local tracks = {} --: is(tracks, List(choosers.ChooserChoice))
 					for i in ipairs(own.sound_tracks) do tracks[i] = { id = tostring(i - 1), label = sound_label(i - 1), is_checked = i - 1 == state.sound } end
 					out[#out + 1] = chooser("sound_track", sound_label(state.sound), tracks, function(id) set_sound(tonumber(id) or 0) end)
 				end
 				if texts[1] then
 					local current = state.text or ""
-					local offered = { { id = "", label = "Off", is_checked = current == "" } } --: is(offered, List(choosers.Choice))
+					local offered = { { id = "", label = "Off", is_checked = current == "" } } --: is(offered, List(choosers.ChooserChoice))
 					for _, one in ipairs(texts) do offered[#offered + 1] = { id = one.id, label = one.label, is_checked = one.id == current } end
 					out[#out + 1] = chooser("subtitles", current ~= "" and text_label(current) or nil, offered, set_text)
 				end
@@ -799,7 +799,7 @@ return function(o)
 						end
 						local path = o.path_of(around.get_address())
 						for _, one in ipairs(path and o.beside(path) or {}) do
-							local language = languages.name(one.tag)
+							local language = languages.get_english_name(one.tag)
 							local text = { id = "file " .. one.name, label = language and language .. " (separate file)" or one.name, n = 1, path = one.path } --: is(text, Text)
 							texts[#texts + 1] = text
 							if state.text == nil then state.text = "file " .. one.name end
@@ -856,7 +856,7 @@ return function(o)
 				local view = { page = function()
 					noted:record_read("")
 					if has_picture() then return placed.page(wide, high, "nothing", nil) end
-					return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { discriminator = "text", key = "name", text = around.resource.name } }
+					return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, header_elements = {}, main_element = { discriminator = "text", key = "name", text = around.resource.name } }
 				end, size = function(w, h)
 					noted:record_read("")
 					if not has_picture() then return PLAIN_W, PLAIN_H end

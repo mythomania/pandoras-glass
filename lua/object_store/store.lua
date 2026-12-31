@@ -16,7 +16,7 @@
 local c_sqlite = require("c.sqlite")
 local content_files = require("object_store.content_files")
 local query_results = require("object_store.query_results")
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local hash = require("web.hash")
 local store_database = require("object_store.store_database")
 local memories = require("bind.memory")
@@ -1272,7 +1272,7 @@ local function create_object_query(scope, query)
 		if includes_parts and needs_whole_tree(condition) then whole_tree_conditions[#whole_tree_conditions + 1], has_unindexed_conditions = condition, true else
 			conditions[#conditions + 1] = condition
 			-- Creating cursors already queries the index of the whole store. For a smaller store, even the time would reveal something.
-			if not root_id and database.property_index:create_condition_cursors(condition)[1] then indexed_conditions[#indexed_conditions + 1] = { condition = condition, condition_number = #conditions } else has_unindexed_conditions = true end
+			if not root_id and database.property_index:create_condition_cursors(condition)[1] then indexed_conditions[#indexed_conditions + 1] = { condition = condition, position_in_query = #conditions } else has_unindexed_conditions = true end
 		end
 	end
 	-- Whether an object by itself meets a requirement: one of the links, or after them, one of the conditions.

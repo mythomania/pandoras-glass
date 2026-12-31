@@ -21,13 +21,13 @@ local M = {}
 -- because its position or name would reveal its sort key.
 -- is_complete(): Returns whether the list is complete and in the requested order. Readers are notified when it is, and when it grows.
 -- ids(): Returns the ids of all objects that count() counts, in order. Much faster than calling key_at for each.
---: QueryResult = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), letters = Optional(Function({ String }, { Optional(String) })), is_complete = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
---: extends(QueryResult, controls.Source)
+--: QueryResult = { count_items = Function({}, { Number }), find_key_at = Function({ Number }, { Optional(String) }), find_index_of = Function({ String }, { Optional(Number), Boolean }), get_name = Function({ String }, { String }), get_font_family = Optional(Function({ String }, { Optional(String) })), is_complete = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_partially_loaded = Optional(Boolean), find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })) }
+--: extends(QueryResult, controls.ItemSource)
 -- Called with the most parts to read. Returns whether the object matches, or nil if more parts have to be read to know.
 --: MatchStepFunction = Function({ Number }, { Optional(Boolean) })
 --: LinkCondition = { field = String, id = String }
--- A case-folded condition that the property index has candidates for. condition_number: Its position among all conditions of the query.
---: IndexedCondition = { condition = property.Condition, condition_number = Number }
+-- A case-folded condition that the property index has candidates for. position_in_query: Its position among all conditions of the query.
+--: IndexedCondition = { condition = property.Condition, position_in_query = Number }
 -- object_type_name: nil for all types. sort_field: nil for the title. No object has to use these names yet.
 -- links: The object has to have all of them.
 -- includes_parts: The parts of an object, and their parts, count as its own. Each link and condition can be met by another one.
@@ -411,7 +411,7 @@ local function create_filter_job(self, base_list, sort_field_number)
 	for i = 1, #query.links do requirement_numbers[i] = i end
 	for _, indexed_condition in ipairs(query.indexed_conditions) do
 		for _, condition_cursor in ipairs(database.property_index:create_condition_cursors(indexed_condition.condition)) do
-			requirement_numbers[#requirement_numbers + 1] = #query.links + indexed_condition.condition_number
+			requirement_numbers[#requirement_numbers + 1] = #query.links + indexed_condition.position_in_query
 			-- 1: matches. 3: may match.
 			add_set(function(_, object_set)
 				local candidates, is_end, are_certain = condition_cursor.read_next_candidates(WORK_LIMITS.rows_per_step)
@@ -555,7 +555,7 @@ local function create_index_job(self, base_list, sort_field_number)
 			candidate_sources[#candidate_sources + 1] = { read_next = function(count)
 				local candidates, is_end = condition_cursor.read_next_candidates(count)
 				return candidates, is_end
-			end, candidates = {}, requirement_number = #query.links + indexed_condition.condition_number }
+			end, candidates = {}, requirement_number = #query.links + indexed_condition.position_in_query }
 		end
 	end
 	local source_index, lookup_count, is_any_left, last_unindexed_number, are_unindexed_known, chosen_source, run_merge_step, match_step = 0, INITIAL_LOOKUP_COUNT, false, 0, #query.indexed_conditions == 0, nil, nil, nil
@@ -1097,14 +1097,14 @@ local function create_query_result(self)
 		--: returns(sqlite_database.SqliteValue)
 		return database:get_sort_key(object_number, self.sort_field_number, self.at_change)
 	end
-	local list = { count = function()
+	local list = { count_items = function()
 			refresh_for_reading()
 			return self.visible_objects.count
-		end, key_at = function(i)
+		end, find_key_at = function(i)
 			refresh_for_reading()
 			if i < 1 or i > self.visible_objects.count then return nil end
 			return database:get_object_id(self.visible_objects.object_numbers:get(i - 1))
-		end, index_of = function(id)
+		end, find_index_of = function(id)
 			refresh_for_reading()
 			local object_number = database:find_object_number(id)
 			local can_reach = object_number ~= nil and self.query.is_object_accessible(object_number)
@@ -1114,7 +1114,7 @@ local function create_query_result(self)
 			if self.is_partial then return nil, false end
 			if not object_number or not can_reach then return 1, false end
 			return insertion_index_of(self.visible_objects, { object_number = object_number, sort_key = get_sort_key(object_number) }, get_sort_key) + 1, false
-		end, name = function(id)
+		end, get_name = function(id)
 			refresh_for_reading()
 			local object_number = database:find_object_number(id)
 			if not object_number or not self.query.is_object_accessible(object_number) then return "" end

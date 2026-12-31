@@ -253,14 +253,14 @@ end
 local function letter(name, text, variant)
 	--: is(name, String); is(text, String); is(variant, Optional(String))
 	--: returns(Element)
-	local cps, out = utf8.decode(text), {}
+	local cps, out = utf8.decode_lossy(text), {}
 	--: is(out, List(String))
 	local first = 0
 	for i, cp in ipairs(cps) do
 		local to = variant and letters.styled(cp, variant) or cp
 		-- Digits aren't slanted, but are bold.
 		if to == cp and variant and variant:find("bold", 1, true) then to = letters.styled(cp, "bold") end
-		out[i] = utf8.char(to)
+		out[i] = utf8.encode_code_point(to)
 		if i == 1 then first = to end
 	end
 	local is_changed = name == "mi" and #cps == 1 and letters.styled(first, "italic") ~= first
@@ -384,7 +384,7 @@ local function character(p, state, text)
 		if class == "bar" then return operator(p, "ord", "|", "prefix") end
 		return sign(p, state, class, text == "-" and "−" or text == "*" and "∗" or text)
 	end
-	local cp = utf8.decode(text)[1] or 0
+	local cp = utf8.decode_lossy(text)[1] or 0
 	if is_letter(cp) then
 		return sign(p, state, cp >= 0x391 and cp <= 0x3A9 and "upright" or "letter", text)
 	end
@@ -422,7 +422,7 @@ local function text_until(p, state, style, variant, out)
 		if variant then
 			local shown = {}
 			--: is(shown, List(String))
-			for i, cp in ipairs(utf8.decode(text)) do shown[i] = utf8.char(letters.styled(cp, variant)) end
+			for i, cp in ipairs(utf8.decode_lossy(text)) do shown[i] = utf8.encode_code_point(letters.styled(cp, variant)) end
 			text = table.concat(shown)
 		end
 		out[#out + 1] = token("mtext", text, style ~= "" and { style = style } or nil)
@@ -826,7 +826,7 @@ function COMMANDS.operatorname(p)
 	text = text:gsub("\\[,:; ]", "\226\128\137"):gsub("\\!", ""):gsub("%s+", ""):gsub("\\mathrm{([^{}]*)}", "%1"):gsub("\\text{([^{}]*)}", "%1"):gsub("[{}]", "")
 	local odd = text:match("\\%a+") or text:match("\\.")
 	if odd then fail(p, odd) end
-	if not has_limits then return new_atom("op", token("mi", text, #utf8.decode(text) == 1 and { mathvariant = "normal" } or nil), nil, nil) end
+	if not has_limits then return new_atom("op", token("mi", text, #utf8.decode_lossy(text) == 1 and { mathvariant = "normal" } or nil), nil, nil) end
 	local atom = operator(p, "op", text, nil)
 	atom.limits = "movable"
 	return atom
@@ -1049,7 +1049,7 @@ local function said(p, root)
 			if wanted.left ~= own.left then attributes.lspace = wanted.left == 0 and "0" or em(wanted.left / 18) end
 			if wanted.right ~= own.right then attributes.rspace = wanted.right == 0 and "0" or em(wanted.right / 18) end
 			if wanted.is_stretchy ~= own.is_stretchy then attributes.stretchy = tostring(wanted.is_stretchy) end
-			if wanted.is_stretchy and not own.is_symmetric and not operators.is_horizontally_stretchy(utf8.decode(text)[1] or 0) then attributes.symmetric = "true" end
+			if wanted.is_stretchy and not own.is_symmetric and not operators.is_horizontally_stretchy(utf8.decode_lossy(text)[1] or 0) then attributes.symmetric = "true" end
 			local has_limits = parent.name == "munder" or parent.name == "mover" or parent.name == "munderover"
 			if wanted.is_movable ~= own.has_movable_limits and (has_limits or wanted.is_movable) then attributes.movablelimits = tostring(wanted.is_movable) end
 		end

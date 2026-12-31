@@ -101,7 +101,6 @@ lua/files/save_queue.lua: return
 lua/files/save_worker.lua: return
 lua/files/save_worker_tasks.lua: return
 lua/files/temporary_files.lua: M.new
-lua/font/view.lua: View.close
 lua/games/built_in_games.lua: return
 lua/games/game_launcher.lua: return
 lua/games/itch.lua: return
@@ -377,71 +376,7 @@ lua/terminals/protocol.lua: From.is_at_end
 lua/terminals/screen.lua: Screen.is_alternate Screen.is_drawing Screen.end_drawing Screen.touch Screen.index Screen.wrap Screen.line_feed Screen.keep_all Screen.is_inside Screen.rectangle Screen.save Screen.restore Screen.soft_reset Screen.reset Screen.clear_other Screen.tell_size Screen.place Screen.let_go
 lua/terminals/server.lua: return
 lua/terminals/terminal_element.lua: Part.ask Part.close
-lua/text/color_glyphs.lua: return
-lua/text/comparison.lua: Comparison.close
-lua/text/edit.lua: Text.twin Text.detach Text.length Text.get_text_range Text.text Text.state Text.create_saved_state Text.selection Text.selected_text Text.select_all Text.type_text Text.paste Text.compose Text.set_text Text.undo Text.redo
-lua/text/editor.lua: named M.new Editor.follow_marks parts.emphasis Editor.set_visible_range Editor.height Editor.shown_text Editor.sees_caret Editor.visible Editor.caret_rect Editor.position_at Editor.press Editor.drag Editor.move_left Editor.move_right Editor.move_word_left Editor.move_word_right Editor.move_lines Editor.move_line_start Editor.move_line_end Editor.move_start Editor.move_end Editor.add_caret Editor.select_same Editor.select_all_same Editor.delete Editor.drop_preedit Editor.ime
-lua/text/folding.lua: Folding.follow_carets Folding.close
-lua/text/font_file.lua: number Table.part Table.read_all_bytes
-lua/text/fontconfig.lua: Config.accept_filename M.load
-lua/text/fonts.lua: FontList.itemize return declared no_system no_preference FontList.emphasis FontList.preferred
-lua/text/glyph_rasterizer.lua: return
-lua/text/glyphs.lua: return
-lua/text/harfbuzz.lua: return Face.table Face.unicodes Face.names Face.axes Face.meta Font.extents Font.glyph_extents Font.glyph Font.style Font.shape Font.outline Font.color_kind Font.paint
-lua/text/language.lua: M.maximize M.minimize M.canonical M.script M.covers
-lua/text/layout.lua: break_end Para.offset Para.unchanged Para.cp_index Para.reused_glyphs Para.add_item Para.add_items Para.after_tab Para.reuses Para.shape_piece Para.piece Para.piece_width Para.line_width Para.break_word Para.line_end Para.reused_line Para.intrinsic_width Para.min_width Para.segments Layout.assemble Layout.align_lines Layout.replace Layout.intrinsic_width Layout.min_width Layout.line_direction M.metrics Layout.caret_rect Layout.selection_rects Layout.move_logical Layout.move_visual Layout.line_bounds
-lua/text/system_fonts.lua: return
-lua/text/virtualized_layout.lua: Long.height Long.emphasize Long.line_direction Long.caret_rect Long.hit_line Long.hit_test Long.line_bounds Long.word_at
-lua/ui/adjacent_controls.lua: Beside.hide Beside.hide_until_pointer_moves Beside.call Beside.cancel_press Beside.close_all_popups Beside.run Beside.show_popups Beside.is_drawn Beside.close
-lua/ui/atspi.lua: Reader.sync Reader.close
-lua/ui/attached_popup.lua: Near.key Near.draw_if_changed Near.is_drawn Near.next_ms Near.close
-lua/ui/bar.lua: M.new Bar.shows
-lua/ui/choice.lua: Choice.out Choice.some Choice.the_active Choice.get_selected_keys
-lua/ui/compared.lua: comparison.swap Compared.unfollow Compared.swap Compared.close
-lua/ui/desktop_shade.lua: return
-lua/ui/desktop_stillness.lua: return
-lua/ui/edit_review.lua: Review.follow Review.get_selected_entries Review.refresh Review.status Review.find_error_message Review.close
-lua/ui/element_tree.lua: UI.close UI.resize UI.take_errors UI.answer UI.update UI.missed
-lua/ui/field_help.lua: nothing Help.edits Help.close_popup Help.explain Help.fix Help.go_to_definition Help.list_uses Help.complete Help.touched Help.close
-lua/ui/grid.lua: Grid.measure
-lua/ui/help_popup.lua: Popup.close Popup.update_popup Popup.is_drawn
-lua/ui/input.lua: Input.hover Input.down Input.move Input.up Input.cancel Input.leave Input.wheel Input.let_go Input.by_pointer Input.field
-lua/ui/interaction_state.lua: M.new
-lua/ui/item_height_estimates.lua: M.new Heights.whole Heights.index_at
-lua/ui/item_queries.lua: M.new Asking.is_busy Asking.let_go
-lua/ui/key_navigation_steps.lua: return
-lua/ui/layout_functions.lua: M.middle
-lua/ui/layouts/column.lua: return
-lua/ui/layouts/grid_areas.lua: return
-lua/ui/layouts/tile_grid.lua: return
-lua/ui/layouts/wrapping_row.lua: return
-lua/ui/list.lua: ListBox.ask
-lua/ui/marking_menu.lua: Menu.is_open Menu.close Menu.next_ms Menu.wait
-lua/ui/meaning.lua: Meaning.focus Meaning.show
-lua/ui/menu.lua: Menu.opened Menu.hide
-lua/ui/menu_popup.lua: open Popped.show Popped.is_drawn Popped.next_ms Popped.close
-lua/ui/offset_drawing.lua: return
-lua/ui/persistent_state.lua: Kept.state Kept.get_item_queries Kept.timers Kept.focus
-lua/ui/radios.lua: M.new
-lua/ui/scroll_position.lua: Place.get_scroll_anchor Place.at_start
-lua/ui/search.lua: Search.close
-lua/ui/select.lua: Select.opened Select.hide
-lua/ui/test_window.lua: Trial.settle Trial.need
-lua/ui/text_field.lua: Field.detach Field.text Field.size Field.has_lines Field.can_change Field.go_to_change Field.touched Field.colored Field.recolored Field.get_edit_revision Field.ask
-lua/ui/timer.lua: M.new
-lua/ui/title_bar.lua: return
-lua/ui/type_ahead.lua: M.new
-lua/ui/window.lua: Windows.clear_clipboard Windows.tell_places Windows.close_all Windows.request_memory_release Windows.run
-lua/ui/window_border.lua: return
-lua/ui/window_fade.lua: M.new
-lua/ui/window_styles.lua: M.new
-lua/ui/zoomable_plane.lua: Plane.out Plane.get_scale Plane.zoom_again Plane.be_original Plane.ask Plane.yield Plane.keep Plane.cancel_area_selection Plane.cancel_drag Plane.is_selecting_area
-lua/unicode/bidi.lua: M.paragraph M.get_level_runs M.line_levels M.get_visual_runs M.visual_order
-lua/unicode/encoding_guess.lua: return
-lua/unicode/folding.lua: return
-lua/unicode/linebreak.lua: M.class
-lua/unicode/script.lua: M.get_script M.split_into_runs
-lua/unicode/utf8.lua: M.char M.decode
+lua/text/harfbuzz.lua: return
 lua/wayland/background_blur.lua: Blur.leave
 lua/wayland/buffers.lua: Pool.available Pool.add Pool.take Pool.draw_here Pool.draw_on_card Pool.begin_later Pool.has_later Pool.is_made Pool.leave_card Pool.draw Pool.close return
 lua/wayland/connection.lua: Connection.adopt Connection.forget Connection.destroy Connection.send Connection.dispatch Connection.await Connection.roundtrip Connection.bind Connection.global Connection.each_global Connection.registry_event Connection.display_event Connection.serve Connection.close return

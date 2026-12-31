@@ -85,7 +85,7 @@ local function update_sort_text(self, key)
 	--: is(key, String)
 	--: returns(Optional(String), Optional(String))
 	local previous_sort_text, new_text = self.sort_texts[key], self.get_text(key)
-	local new_sort_text = new_text and texts.fold(new_text)
+	local new_sort_text = new_text and texts.lowercase_ascii(new_text)
 	self.sort_texts[key] = new_sort_text
 	if new_sort_text then self.removed_sort_texts[key] = nil elseif previous_sort_text then self.removed_sort_texts[key] = previous_sort_text end
 	for _, filter in pairs(self.filters) do
@@ -109,7 +109,7 @@ local function move_key(self, key)
 	--: returns()
 	-- The key has to be found by its previous sort text, so it is removed from the lists before that is replaced.
 	local previous_sort_text, new_text = self.sort_texts[key], self.get_text(key)
-	if previous_sort_text and new_text and texts.fold(new_text) == previous_sort_text then return end
+	if previous_sort_text and new_text and texts.lowercase_ascii(new_text) == previous_sort_text then return end
 	if previous_sort_text then
 		remove_from_list(self.sort_texts, self.all_keys, key, previous_sort_text)
 		for _, filter in pairs(self.filters) do
@@ -233,7 +233,7 @@ local function get_filter(self, text)
 	--: returns(TextFilter)
 	self.changes:record_read("order")
 	catch_up(self)
-	local filter_text = texts.fold(text)
+	local filter_text = texts.lowercase_ascii(text)
 	self.use_count = self.use_count + 1
 	local existing_filter = self.filters[filter_text]
 	if existing_filter and not existing_filter.is_stale then

@@ -69,7 +69,7 @@ end
 
 local function list_of(source)
 	local ids = {}
-	for i = 1, source.count() do ids[i] = source.key_at(i) end
+	for i = 1, source.count_items() do ids[i] = source.find_key_at(i) end
 	return ids
 end
 
@@ -135,8 +135,8 @@ end
 
 local function titles(store, list)
 	local all, seen = {}, {}
-	for i = 1, list.count() do
-		local id = list.key_at(i)
+	for i = 1, list.count_items() do
+		local id = list.find_key_at(i)
 		assert(not seen[id], "twice")
 		seen[id] = true
 		all[i] = store.find_object(id).text("title")

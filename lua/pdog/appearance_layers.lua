@@ -43,8 +43,8 @@ end
 
 function M.choice_of(font)
 	--: is(font, declared_settings.Font)
-	--: returns(choices.Choice)
-	return { family = font.family.explicit_value, fallback = font.fallback_families.explicit_value, size = font.size_scale.explicit_value, weight = font.weight.explicit_value, features = font.opentype_features.value, axes = font.variation_axes.value }
+	--: returns(choices.FontChoice)
+	return { family = font.family.explicit_value, fallback_families = font.fallback_families.explicit_value, size_scale = font.size_scale.explicit_value, weight = font.weight.explicit_value, features = font.opentype_features.value, axes = font.variation_axes.value }
 end
 
 function M.new(first)

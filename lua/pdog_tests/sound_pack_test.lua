@@ -49,14 +49,14 @@ local function page_texts(view)
 		for _, child in ipairs(element.children or {}) do visit(child) end
 	end
 	local page = view.page()
-	for _, element in ipairs(page.top) do visit(element) end
+	for _, element in ipairs(page.header_elements) do visit(element) end
 	return table.concat(texts, "\n"), page
 end
 
 function T.shows_the_pack_and_its_errors()
 	local texts, page = page_texts(open({ ["config.json"] = CONFIG, ["a.wav"] = "sound" }))
 	eq(texts, "Clicks\nBy Me\nMechvibes sound pack, format 2\nPress or click a key to play its sound.\nKeyQQ: unknown key name.\nRandom pitch isn't supported.\nShow files")
-	eq(page.main.marks[1].key, "Escape")
+	eq(page.main_element.marks[1].key, "Escape")
 end
 
 function T.shows_decoding_and_output_errors()
@@ -80,9 +80,9 @@ function T.plays_on_press_and_on_release()
 	view.key_moved(31, true) eq(events.played, 2)
 	local page = view.page()
 	local bounds
-	for _, mark in ipairs(page.main.marks) do if mark.key == "KeyA" then bounds = mark end end
-	page.main.plane.hand.on_pointer_down({ x = bounds.x + 1, y = bounds.y + 1 }) eq(events.played, 3)
-	page.main.plane.hand.on_pointer_up() eq(events.played, 4)
+	for _, mark in ipairs(page.main_element.marks) do if mark.key == "KeyA" then bounds = mark end end
+	page.main_element.plane_view.tool.on_pointer_down({ x = bounds.x + 1, y = bounds.y + 1 }) eq(events.played, 3)
+	page.main_element.plane_view.tool.on_pointer_up() eq(events.played, 4)
 end
 
 return T

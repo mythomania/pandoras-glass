@@ -1,50 +1,51 @@
--- Which fonts the user wants for a text. docs/fonts.md has the rules.
+-- Which fonts the user has chosen for a kind of text. See docs/fonts.md for the rules.
 --
---   choice.none(), choice.is_none(choice). choice.over(under, over) -> both, where `over` counts more. nil: nothing is chosen
---   choice.key(choice) -> a text that is the same for choices that lead to the same fonts; the size isn't in it
--- family and those of fallback: the name of an installed family, or a font file's path from / or ~/, where "#2" at the end means the second font in it. size: a factor. features: by four letters, 0: off. axes: by four letters
---: Choice = { family = Optional(String), fallback = Optional(List(String)), size = Optional(Number), weight = Optional(Number), features = Map(String, Number), axes = Map(String, Number) }
+-- family, fallback_families: Names of installed families, or paths of font files that begin with / or ~/, where "#2" at the end stands for
+-- the second font in the file. size_scale: Relative to the usual size. features, axes: By OpenType tag. The value 0 turns a feature off.
+--: FontChoice = { family = Optional(String), fallback_families = Optional(List(String)), size_scale = Optional(Number), weight = Optional(Number), features = Map(String, Number), axes = Map(String, Number) }
 
 local M = {}
 
-function M.none()
-	--: returns(Choice)
-	return { family = nil, fallback = nil, size = nil, weight = nil, features = {}, axes = {} }
+function M.create_empty()
+	--: returns(FontChoice)
+	return { family = nil, fallback_families = nil, size_scale = nil, weight = nil, features = {}, axes = {} }
 end
 
-function M.is_none(one)
-	--: is(one, Choice)
+function M.is_empty(font_choice)
+	--: is(font_choice, FontChoice)
 	--: returns(Boolean)
-	return not (one.family or one.fallback or one.size or one.weight or next(one.features) or next(one.axes))
+	return not (font_choice.family or font_choice.fallback_families or font_choice.size_scale or font_choice.weight or next(font_choice.features) or next(font_choice.axes))
 end
 
-function M.over(under, over)
-	--: is(under, Optional(Choice)); is(over, Optional(Choice))
-	--: returns(Optional(Choice))
-	if not under or not over then return over or under end
-	local out = { family = over.family or under.family, fallback = over.fallback or under.fallback, size = over.size or under.size, weight = over.weight or under.weight, features = {}, axes = {} } --: is(out, Choice)
-	-- What is said of another font doesn't fit this one.
-	for _, one in ipairs(over.family and { over } or { under, over }) do
-		for tag, value in pairs(one.features) do out.features[tag] = value end
-		for tag, value in pairs(one.axes) do out.axes[tag] = value end
+-- Returns a choice with what overriding_choice contains, and base_choice for the rest. nil stands for a choice without any content.
+function M.override(base_choice, overriding_choice)
+	--: is(base_choice, Optional(FontChoice)); is(overriding_choice, Optional(FontChoice))
+	--: returns(Optional(FontChoice))
+	if not base_choice or not overriding_choice then return overriding_choice or base_choice end
+	local merged_choice = { family = overriding_choice.family or base_choice.family, fallback_families = overriding_choice.fallback_families or base_choice.fallback_families, size_scale = overriding_choice.size_scale or base_choice.size_scale, weight = overriding_choice.weight or base_choice.weight, features = {}, axes = {} } --: is(merged_choice, FontChoice)
+	-- Features and axes are chosen for one font, so they don't apply to another family.
+	for _, applied_choice in ipairs(overriding_choice.family and { overriding_choice } or { base_choice, overriding_choice }) do
+		for tag, value in pairs(applied_choice.features) do merged_choice.features[tag] = value end
+		for tag, value in pairs(applied_choice.axes) do merged_choice.axes[tag] = value end
 	end
-	return out
+	return merged_choice
 end
 
--- The values of a map as text, in the order of their names.
-function M.serialize_tag_values(all)
-	--: is(all, Map(String, Number))
+-- Returns text like "wdth=87.5,wght=700", ordered by tag.
+function M.serialize_tag_values(value_by_tag)
+	--: is(value_by_tag, Map(String, Number))
 	--: returns(String)
-	local out = {} --: is(out, List(String))
-	for tag, value in pairs(all) do out[#out + 1] = tag .. "=" .. tostring(value) end
-	table.sort(out)
-	return table.concat(out, ",")
+	local serialized_values = {} --: is(serialized_values, List(String))
+	for tag, value in pairs(value_by_tag) do serialized_values[#serialized_values + 1] = tag .. "=" .. tostring(value) end
+	table.sort(serialized_values)
+	return table.concat(serialized_values, ",")
 end
 
-function M.key(one)
-	--: is(one, Choice)
+-- Returns the same text for choices that lead to the same fonts. size_scale isn't part of it.
+function M.get_cache_key(font_choice)
+	--: is(font_choice, FontChoice)
 	--: returns(String)
-	return table.concat({ one.family or "", table.concat(one.fallback or {}, "\1"), tostring(one.weight or ""), M.serialize_tag_values(one.features), M.serialize_tag_values(one.axes) }, "\0")
+	return table.concat({ font_choice.family or "", table.concat(font_choice.fallback_families or {}, "\1"), tostring(font_choice.weight or ""), M.serialize_tag_values(font_choice.features), M.serialize_tag_values(font_choice.axes) }, "\0")
 end
 
 return M

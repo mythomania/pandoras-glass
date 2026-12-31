@@ -100,7 +100,7 @@ return function(o)
 				if film then film:close() end
 				return told(nil)
 			end
-			local all = around.kept:timers()
+			local all = around.kept:get_timer_queue()
 			local of = o.tiles.of(film, track, ceil(seconds * sound.samples_per_second), all)
 			local width, height = of.width, of.height
 			local seen = changes.create_change_log()
@@ -128,14 +128,14 @@ return function(o)
 			local look, inner, timer, is_closed = "", nil, nil, false --: is(inner, Optional(larges.LargeImageView)); is(timer, Optional(timers.Timer))
 			local follower = changes.create_change_reader(function() seen:record_change("") end)
 			local is_followed = false
-			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.Layout))
+			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.TextLayout))
 			local function laid(text)
 				--: is(text, String)
-				--: returns(layouts.Layout)
+				--: returns(layouts.TextLayout)
 				local known = texts[text]
 				if known then return known end
 				if kept_texts >= MOST_TEXTS then texts, kept_texts = {}, 0 end
-				local new = layouts.new(text, around.person.style(TEXT))
+				local new = layouts.create_layout(text, around.person.get_text_style(TEXT))
 				texts[text], kept_texts = new, kept_texts + 1
 				return new
 			end
@@ -149,7 +149,7 @@ return function(o)
 			local function label(list, rows, w, h, part)
 				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
 				--: returns()
-				local rate, right, bottom = of.rate, part.x + part.w, part.y + part.h
+				local rate, right, bottom = of.rate, part.x + part.width, part.y + part.height
 				local low = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - bottom / h)))
 				local high = scales.frequency_from_height(rows, rate, max(0, min(1, 1 - part.y / h)))
 				local function place(hz)
@@ -163,7 +163,7 @@ return function(o)
 					-- The highest ones leave the corner to the times.
 					if y >= part.y + BELOW + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
 						local text = laid(scales.format_frequency(hz))
-						local ink = text:ink()
+						local ink = text:get_ink_box()
 						mark(list, part.x, y - 0.5, MARK, 1)
 						list:text(text, part.x + MARK + 3, y - (ink.y0 + ink.y1) / 2, LINE, nil, HALO)
 					end
@@ -173,7 +173,7 @@ return function(o)
 				for _, time in ipairs(scales.list_multiples(scales.TIME_STEPS_SECONDS, part.x * seconds, last, APART_TIME * seconds)) do
 					local x = time / seconds
 					local text = laid(scales.format_time(time, APART_TIME * seconds <= 0.5))
-					local ink = text:ink()
+					local ink = text:get_ink_box()
 					if x + 3 + ink.x1 <= right then
 						mark(list, x - 0.5, part.y + BELOW, 1, MARK)
 						list:text(text, x + 3, part.y + BELOW + 3 - ink.y0, LINE, nil, HALO)

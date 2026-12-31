@@ -38,11 +38,11 @@ local function in_utf8(text)
 	--: is(text, String)
 	--: returns(String)
 	if text:sub(1, 3) == "\239\187\191" then return text:sub(4) end
-	if text:sub(1, 2) == "\255\254" then return (encodings.decoded(text:sub(3), "utf-16le")) end
-	if text:sub(1, 2) == "\254\255" then return (encodings.decoded(text:sub(3), "utf-16be")) end
+	if text:sub(1, 2) == "\255\254" then return (encodings.decode_reversibly(text:sub(3), "utf-16le")) end
+	if text:sub(1, 2) == "\254\255" then return (encodings.decode_reversibly(text:sub(3), "utf-16be")) end
 	local named = text:match("^<%?xml[^>]-encoding%s*=%s*[\"']([%w_.:-]+)[\"']")
 	local small = named and named:lower()
-	if small == "iso-8859-1" or small == "windows-1252" then return (encodings.decoded(text, "windows-1252")) end
+	if small == "iso-8859-1" or small == "windows-1252" then return (encodings.decode_reversibly(text, "windows-1252")) end
 	return text
 end
 

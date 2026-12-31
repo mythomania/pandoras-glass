@@ -1,13 +1,13 @@
 -- An in-memory substring index: each text is indexed by all sequences of three bytes in it, and a search only checks the texts that contain
 -- the rarest sequence of the search.
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 
 local TRIGRAM_LENGTH = 3
 
 local M = {}
 
 -- find(parts): Returns the items for which each part occurs in one of their texts, in the order they were added. Ignores case, as
---   unicode.folding does. Parts of one or two bytes can't use the index: if there are only such parts, all texts are checked.
+--   unicode.search_folding does. Parts of one or two bytes can't use the index: if there are only such parts, all texts are checked.
 --: function TrigramIndex(T) return { index_item = Function({ T, List(String) }, {}), find_items_containing_all = Function({ List(String) }, { List(T) }) } end
 
 function M.create_trigram_index()
@@ -25,7 +25,7 @@ function M.create_trigram_index()
 		local item_number, folded_texts, seen = #items + 1, {}, {}
 		--: is(folded_texts, List(String)); is(seen, Set(String))
 		for i, text in ipairs(texts) do
-			local folded_text = fold(text)
+			local folded_text = search_folding.fold_for_search(text)
 			folded_texts[i] = folded_text
 			for position = 1, #folded_text - TRIGRAM_LENGTH + 1 do
 				local trigram = folded_text:sub(position, position + TRIGRAM_LENGTH - 1)
@@ -41,7 +41,7 @@ function M.create_trigram_index()
 		local folded_parts, rarest_item_numbers, found_items = {}, nil, {}
 		--: is(folded_parts, List(String)); is(rarest_item_numbers, Optional(List(Number))); is(found_items, List(T))
 		for i, part in ipairs(parts) do
-			local folded_part = fold(part)
+			local folded_part = search_folding.fold_for_search(part)
 			folded_parts[i] = folded_part
 			for position = 1, #folded_part - TRIGRAM_LENGTH + 1 do
 				local item_numbers = numbers_by_trigram[folded_part:sub(position, position + TRIGRAM_LENGTH - 1)]

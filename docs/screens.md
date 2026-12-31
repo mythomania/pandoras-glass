@@ -556,7 +556,7 @@ one wait. The rest follows from the protocol:
 - **The rectangle has to lie inside the parent, and not be empty**, else the connection ends. GTK cuts it, and so does the
   window, against the size the compositor last saw. What lies outside altogether becomes the nearest pixel inside.
 - **With `grab`, a press on another program closes it.** Presses on the program's own window still arrive there, and it
-  decides itself. That's what `away` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
+  decides itself. That's what `on_outside_press` in `ui.md` needs. Mutter gives the grab only for the latest press of a button or finger, or for the
   latest event of a key; so that's what the window names. Refused, the popup is closed at once, by the same event.
 - **Closed from outside, it's gone when the event `popup_done` arrives**, with all popups in it, the innermost first. `popup:close()` also
   closes those in it. Closing the outer one first would end the connection in Mutter and wlroots.
@@ -594,7 +594,7 @@ so that it is behind whatever the window is behind. The popup is the same object
 - **Only without a grab and without a margin:** menus stay popups, as only a popup can have a grab.
 - **The window fits them to the screen**, as no compositor does that for parts of a window: it asks the desktop where the window is
   (`around` of the placer), and applies the place's flips and slides itself, to the room that panels leave. It asks when the window is
-  shown and after the events that a move causes, and once a second while one of them isn't where its place asks.
+  shown, after the events that a move causes and several times after each, and once a second as long as there is one.
   Whether the window floats is the desktop's answer, too; until the first one, and after a change, what is open is closed and comes again
   in the other kind.
 - **The window says its extent** (`xdg_surface.set_window_geometry`), else sway takes the parts for the window and resizes it to them.
@@ -602,6 +602,34 @@ so that it is behind whatever the window is behind. The popup is the same object
   windows are (untried anywhere but sway).
 
 **Tried** in a hidden sway 1.12 and Hyprland 0.57.2 (program.md, "Controls next to the thing").
+
+### Across several monitors
+
+**If a window lies on several monitors, its bars go across the border as it does,** and stop only where no monitor that it lies on continues.
+
+- **Compositors can't do this.** xdg-shell leaves it to them what a popup is fitted to, and each takes one monitor: Hyprland 0.57.2 the one with the window's top left corner, without
+  what panels reserve and 4 pixels less on each side (`CPopup::reposition`, `CXDGPositionerRules::getPosition`), sway 1.12 the one of the window's workspace
+  (`popup_unconstrain`), KWin 6.3 the one that the window belongs to, Mutter 48 the one of the anchor rectangle. But they only move what may be moved: without `constraint_adjustment`, a
+  popup is where its positioner says, also on another monitor.
+- **So the window fits its popups itself** (`fitted_to_monitors` in `wayland/popup.lua`): it asks the desktop where it is, and sends a position without
+  adjustments. On a single monitor it only does so for what can span monitors; the compositor fits the rest, as it knows best where the window is at the moment. Parts of the window (above) follow the same rules.
+- **Bars, and the marking menu,** may lie across monitors (`can_span_monitors`). Bars belong along the window; the marking menu's entries are in directions from the
+  pointer, so it has to stay there. They go where all of them can be seen: at a step between monitors of different heights, a row that crosses it keeps to the
+  lower edge, and at a gap, a row goes on beyond it, as each control is a popup of its own. A row is pulled in as a whole at an outer edge.
+- **Tips, menus, panels and previews** stay on one monitor, that of their anchor: the button, the pointer or the caret. They are read as a whole, and nothing is lost by moving them a little.
+- **Bars can be as wide as these monitors together** (`get_available_popup_size`), as a row of buttons is as wide as its window.
+- **Which monitors:** sway, KWin and Mutter tell a surface of all that it's on, so the window only asks for its position if there are several. Hyprland tells it only of the one it
+  belongs to, and places popups again neither when a window moves nor when its animation ends, so there it always asks. While the window moves, or may, it asks every 120 ms; otherwise once a second as long as a popup is open.
+- **A control returns when there is space for it** (`predict_line` in `ui/adjacent_controls.lua`): at an edge, one that would cover others starts a new line or goes to the other side of the row between it and the
+  window. That is decided again from where it would be now (`predict_position`), not kept from before. Where only the desktop can tell (one that doesn't report positions, and KDE and GNOME with the window on
+  one monitor), it's only tried again when the row in between moves, so there a control can stay in the other line until the controls are hidden.
+- **A window that is only near a border** isn't on the other monitor, so its bars stay on its own.
+- **Not possible** where the desktop doesn't report the positions of windows (GNOME without the extension, other compositors): there, one monitor counts as before. Tiled windows
+  don't lie across monitors. On Windows, popups are fitted to one monitor.
+- **The scale** of a popup is what the compositor says for it; the other monitor shows it enlarged or reduced, as with the window.
+
+**Tried** in a hidden sway 1.12, as itself and with a stand-in for Hyprland's sockets: monitors side by side, above each other, three in a row, with a step, a gap and different scales,
+and a window that is moved across a border. What Hyprland, KWin and Mutter do is only known from their source.
 
 ### Pinned to the screen
 
@@ -1159,4 +1187,4 @@ A magnifier is a group with a map. The others distort, for which a list has `dis
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 
-A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_stillness`). Lenses only move when they're dragged, so it changes nothing for them.
+`prefers_reduced_motion` (`UserPreferences` in `ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_reduced_motion`). Lenses only move when they're dragged, so it changes nothing for them.

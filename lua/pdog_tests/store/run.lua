@@ -264,13 +264,13 @@ local function cuts(directory, count, seed)
 			end
 			local book = store.get_named_object("book")
 			assert(book.text("text") == texts[n], "half a change: the text")
-			assert(store.find_objects({ object_type = "thing" }).count() == math.min(n, THINGS), "half a change: the list")
+			assert(store.find_objects({ object_type = "thing" }).count_items() == math.min(n, THINGS), "half a change: the list")
 			for i = PICTURES, n, PICTURES do
 				local content = assert(book.at(i).content("image"), "half a change: a picture")
 				assert(content.read(0, 2 ^ 21) == picture(i), "a picture is damaged or missing")
 			end
 			local large = n - n % LARGE
-			assert(store.find_objects({ object_type = "crowd" }).count() == (large > 0 and CROWD or 0), "half a large change: the list")
+			assert(store.find_objects({ object_type = "crowd" }).count_items() == (large > 0 and CROWD or 0), "half a large change: the list")
 			for i = 1, large > 0 and CROWD or 0 do assert(store.get_named_object("crowd " .. i).number("count") == large, "half a large change") end
 			local earlier = math.random(0, n)
 			assert(book.at(earlier).text("text") == texts[earlier], "the past is another")

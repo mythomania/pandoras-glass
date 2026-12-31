@@ -248,14 +248,14 @@ local MAP = { pixels = support.memory.UInt32s(12 * 18), width = 12, height = 18 
 --: is(MAP, pixel_images.PixelImage)
 for i = 0, 12 * 18 - 1 do MAP.pixels:set(i, 0xff000000 + i * 0x010307) end
 
---: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.Plane, kept = keeping.Kept, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
+--: Used = { area = Function({}, { String }), trial = trials.TestWindow, plane = planes.PlaneView, kept = keeping.UiState, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
 local function start(rtl, saved)
 	--: is(rtl, Boolean)
-	--: is(saved, Optional(keeping.UiStateSnapshot))
+	--: is(saved, Optional(keeping.SavedUiState))
 	--: returns(Used)
-	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now = 0 }, changes.create_change_log(), 0
-	--: is(clock, trials.Clock)
-	local plane = kept:plane("map")
+	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now_ms = 0 }, changes.create_change_log(), 0
+	--: is(clock, trials.TestClock)
+	local plane = kept:get_plane_view("map")
 	local list = plane_page.list(kept)
 	local area, give = plane_page.areas(plane, noted)
 	local model = { area = area, give = give, list = list, plane = plane, w = 1200, h = 1800, turned = function()
@@ -266,12 +266,12 @@ local function start(rtl, saved)
 		noted:record_change("turned")
 	end }
 	--: is(model, plane_page.Model)
-	local root = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return MAP end })
+	local root = shown.new({ user_preferences = person, ui_state = kept, get_page = function() return plane_page.page(model) end, find_picture = function() return MAP end })
 	local used = { area = area, plane = plane, kept = kept, rtl = rtl, last = function()
 		local chosen = table.concat(list:list_selected_keys(), " ")
 		return ("turned %d, %s"):format(turned, chosen == "" and "none" or chosen)
 	end, percent = function() return model.plane:get_scale() * 100 end,
-		trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root, w = W, h = H, clock = clock }) }
+		trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = root, width = W, height = H, clock = clock }) }
 	--: is(used, Used)
 	return used
 end
@@ -285,14 +285,14 @@ local function state(used)
 	--: is(used, Used)
 	--: returns(State)
 	local t = used.trial
-	local view = t:need("group", "Map")
-	local all, focus = view.nodes[1] or error("there is nothing on it", 0), "nobody"
+	local view = t:get_node("group", "Map")
+	local all, focus = view.children[1] or error("there is nothing on it", 0), "nobody"
 	for _, name in ipairs(NAMES) do
-		if t:need("button", name).path == t.ui.hub.focus then focus = name end
+		if t:get_node("button", name).path == t.ui.tree_state.focused_path then focus = name end
 	end
-	if t:need("grid", "Marks").path == t.ui.hub.focus then focus = "Marks" end
-	if view.path == t.ui.hub.focus or (t.ui.hub.focus or ""):find("map", 1, true) then focus = "Map" end
-	local out = { area = used.area(), text = used.last(), percent = used.percent(), numbers = { view.w, view.h, all.x, all.y, all.w, all.h }, focus = focus }
+	if t:get_node("grid", "Marks").path == t.ui.tree_state.focused_path then focus = "Marks" end
+	if view.path == t.ui.tree_state.focused_path or (t.ui.tree_state.focused_path or ""):find("map", 1, true) then focus = "Map" end
+	local out = { area = used.area(), text = used.last(), percent = used.percent(), numbers = { view.width, view.height, all.x, all.y, all.width, all.height }, focus = focus }
 	--: is(out, State)
 	return out
 end
@@ -304,32 +304,32 @@ local function step(used, line)
 	local t, does, rest, n = used.trial, line:match("^%S+") or "", line:match(" (.*)") or "", {}
 	--: is(n, List(Number))
 	for one in rest:gmatch("%-?%d+") do n[#n + 1] = tonumber(one) or 0 end
-	local view = t:need("group", "Map")
-	local x, y = view.sx + (n[1] or 0), view.sy + (n[2] or 0)
-	if does == "again" then return start(used.rtl, support.through_text(used.kept:create_snapshot()))
+	local view = t:get_node("group", "Map")
+	local x, y = view.drawn_x + (n[1] or 0), view.drawn_y + (n[2] or 0)
+	if does == "again" then return start(used.rtl, support.through_text(used.kept:create_saved_state()))
 	elseif does == "size" then
 		t.ui:resize(n[1] or W, n[2] or H, 1)
-		t:settle()
+		t:process_pending_changes()
 	elseif does == "key" then
-		if #rest == 1 then t:type(rest) else t:key(rest:match("[^+]+$") or "", rest:match("^(.*)%+")) end
+		if #rest == 1 then t:type_text(rest) else t:press_key(rest:match("[^+]+$") or "", rest:match("^(.*)%+")) end
 	elseif does == "wheel" then
-		t.clock.now = t.clock.now + 1000
-		t:wheel(x, y, n[4] or 0, n[3], rest:find("ctrl", 1, true) and "ctrl" or nil)
+		t.clock.now_ms = t.clock.now_ms + 1000
+		t:scroll_wheel(x, y, n[4] or 0, n[3], rest:find("ctrl", 1, true) and "ctrl" or nil)
 	elseif does == "pinch" then
 		-- In four moves, each of which goes to the edge at most.
 		local from, to = n[3] or 1, n[4] or 1
 		for i = 1, 4 do
 			used.plane:zoom_by((from + (to - from) * i / 4) / (from + (to - from) * (i - 1) / 4), n[1], n[2])
-			t:settle()
+			t:process_pending_changes()
 		end
 	elseif does == "row" then
-		t.clock.now = t.clock.now + 1000
-		t:press("row", rest)
-	elseif does == "press" then t:press("button", rest)
+		t.clock.now_ms = t.clock.now_ms + 1000
+		t:press_element("row", rest)
+	elseif does == "press" then t:press_element("button", rest)
 	elseif does == "click" then
-		t.clock.now = t.clock.now + 1000
+		t.clock.now_ms = t.clock.now_ms + 1000
 		t:press_at(x, y)
-	elseif does == "drag" or does == "finger" then t:drag(x, y, view.sx + (n[3] or 0), view.sy + (n[4] or 0))
+	elseif does == "drag" or does == "finger" then t:drag(x, y, view.drawn_x + (n[3] or 0), view.drawn_y + (n[4] or 0))
 	else error("nobody knows " .. does, 0) end
 	return used
 end
@@ -342,8 +342,8 @@ local function off_edges(used, line)
 	local x, y = line:match("^click (%d+) (%d+)$")
 	local at_x, at_y = tonumber(x or ""), tonumber(y or "")
 	if not at_x or not at_y then return line end
-	local all = used.trial:need("group", "Map").nodes[1] or error("there is nothing on it", 0)
-	local scale = all.w / 1200
+	local all = used.trial:get_node("group", "Map").children[1] or error("there is nothing on it", 0)
+	local scale = all.width / 1200
 	local function is_near(at, from, start, long)
 		--: is(at, Number)
 		--: is(from, Number)
@@ -355,7 +355,7 @@ local function off_edges(used, line)
 	for _ = 1, 20 do
 		local near_x, near_y = false, false
 		for _, mark in ipairs(plane_page.MARKS) do
-			near_x, near_y = near_x or is_near(at_x, all.x, mark.x, mark.w), near_y or is_near(at_y, all.y, mark.y, mark.h)
+			near_x, near_y = near_x or is_near(at_x, all.x, mark.x, mark.width), near_y or is_near(at_y, all.y, mark.y, mark.height)
 		end
 		if not near_x and not near_y then break end
 		at_x, at_y = at_x + (near_x and 3 or 0), at_y + (near_y and 3 or 0)
@@ -394,16 +394,16 @@ local DOT = "BM" .. "\58\0\0\0" .. "\0\0\0\0" .. "\54\0\0\0" .. "\40\0\0\0" .. "
 local function write_page(directory)
 	--: is(directory, handed.Directory)
 	--: returns()
-	directory.write("base.css", pages.BASE)
+	directory.write("base.css", pages.BASE_CSS)
 	directory.write("letters.ttf", assert(support.read(support.BUNDLED)))
 	directory.write("map.bmp", DOT)
 	directory.write("same.css", ('@font-face { font-family: Same; src: url(letters.ttf); } html { font-family: Same; line-height: 1.485; } figure::-webkit-scrollbar { width: %dpx; height: %dpx; }'):format(BAR, BAR))
 	for name, rtl in pairs({ plane = false, plane_rtl = true }) do
 		local kept = keeping.new(nil)
-		local page = plane_page.page({ plane = kept:plane("map"), w = 1200, h = 1800, turned = function() return 0 end, turn = function() end, list = plane_page.list(kept), area = function() return "" end, give = function() end })
-		directory.write("plane.css", pages.css(page))
-		directory.write(name .. ".html", pages.html(page, { language = "en", rtl = rtl, rows = 1, styles = { "base.css", "plane.css", "same.css" }, scripts = { "plane_program.js" },
-			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
+		local page = plane_page.page({ plane = kept:get_plane_view("map"), w = 1200, h = 1800, turned = function() return 0 end, turn = function() end, list = plane_page.list(kept), area = function() return "" end, give = function() end })
+		directory.write("plane.css", pages.create_css(page))
+		directory.write(name .. ".html", pages.create_html(page, { language = "en", is_right_to_left = rtl, max_table_rows = 1, style_sheet_urls = { "base.css", "plane.css", "same.css" }, script_urls = { "plane_program.js" },
+			get_picture_resource = function() return { url = "map.bmp", width = 12, height = 18 } end }))
 	end
 	directory.write("plane_program.js", assert(support.read(support.root .. "/data/tests/page/plane_program.js")))
 	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/browser_client/dom_renderer.lua")
@@ -577,31 +577,31 @@ end
 -- As a picture's is only known when it was opened.
 function M.a_plane_that_gets_another_size()
 	local person, kept, noted, w, h = persons.new(support.style(16).fonts, 1, false), keeping.new(nil), changes.create_change_log(), 210, 297
-	local plane = kept:plane("map")
+	local plane = kept:get_plane_view("map")
 	local list, area, give = plane_page.list(kept), plane_page.areas(plane, noted)
-	local root = shown.new({ person = person, ui_state = kept, page = function()
+	local root = shown.new({ user_preferences = person, ui_state = kept, get_page = function()
 		noted:record_read("size")
 		return plane_page.page({ area = area, give = give, list = list, plane = plane, w = w, h = h, turned = function() return 0 end, turn = function() end })
-	end, pictures = function() return MAP end })
-	local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root, w = W, h = H, clock = { now = 0 } })
+	end, find_picture = function() return MAP end })
+	local t = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, ui_state = kept, create_root_element = root, width = W, height = H, clock = { now_ms = 0 } })
 	-- Which bars there are, and that they are only there if they are needed.
 	local function bars()
-		local view = t:need("group", "Map")
-		local around, all = view.parent or error("nothing is around it", 0), view.nodes[1] or error("there is nothing on it", 0)
-		local down, across = around.w - view.w, around.h - view.h
-		if (all.h > view.h + 0.01) ~= (down > 0) or (all.w > view.w + 0.01) ~= (across > 0) then
-			error(("%g by %g, seen in %g by %g of %g by %g"):format(all.w, all.h, view.w, view.h, around.w, around.h), 0)
+		local view = t:get_node("group", "Map")
+		local around, all = view.parent or error("nothing is around it", 0), view.children[1] or error("there is nothing on it", 0)
+		local down, across = around.width - view.width, around.height - view.height
+		if (all.height > view.height + 0.01) ~= (down > 0) or (all.width > view.width + 0.01) ~= (across > 0) then
+			error(("%g by %g, seen in %g by %g of %g by %g"):format(all.width, all.height, view.width, view.height, around.width, around.height), 0)
 		end
 		return (down > 0 and "down" or "") .. (across > 0 and " across" or "")
 	end
 	local said = {}
 	--: is(said, List(String))
 	for _, name in ipairs({ "Whole", "Wide", "Larger", "Whole" }) do
-		t:press("button", name)
+		t:press_element("button", name)
 		if name == "Whole" then
 			w, h = 900, 300
 			noted:record_change("size")
-			t:settle()
+			t:process_pending_changes()
 		end
 		said[#said + 1] = name .. ": " .. bars()
 	end

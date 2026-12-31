@@ -15,7 +15,7 @@ local M = {}
 
 --: local Json = json.Json
 --: local Type = types.DataType
---: Node = OneOf({ discriminator = "row", nodes = List(Node) }, { discriminator = "one of", nodes = List(Node) }, { discriminator = "again", node = Node, min_count = Number, max_count = Number }, { discriminator = "rule", name = String },
+--: Node = OneOf({ discriminator = "row", nodes = List(Node) }, { discriminator = "one of", nodes = List(Node) }, { discriminator = "again", node = Node, min_repetitions = Number, max_repetitions = Number }, { discriminator = "rule", name = String },
 --: 	{ discriminator = "text", text = String, is_exact = Boolean }, { discriminator = "range", from = Number, to = Number }, { discriminator = "but", node = Node, others = List(Node) }, { discriminator = "prose", text = String })
 -- written_names: The rule names as the grammar writes them, by their lowercase form.
 --: AbnfGrammar = { rules = Map(String, Node), written_names = Map(String, String), rule_names = List(String) }
@@ -87,12 +87,12 @@ local function create_choice_node(nodes)
 	if #nodes == 1 then return nodes[1] or error("a node is missing", 0) end
 	return { discriminator = "one of", nodes = nodes }
 end
-local function create_repetition_node(node, min_count, max_count)
+local function create_repetition_node(node, min_repetitions, max_repetitions)
 	--: is(node, Node)
-	--: is(min_count, Number)
-	--: is(max_count, Number)
+	--: is(min_repetitions, Number)
+	--: is(max_repetitions, Number)
 	--: returns(Node)
-	return { discriminator = "again", node = node, min_count = min_count, max_count = max_count }
+	return { discriminator = "again", node = node, min_repetitions = min_repetitions, max_repetitions = max_repetitions }
 end
 
 -- Reads prose such as "<any CHAR except "(" and SP>", which some specifications use instead of a rule.
@@ -188,12 +188,12 @@ local function parse_definition(text)
 		if operator then
 			position = end_position or position
 			local repeated = parse_element()
-			local min_count, max_count = tonumber(min_digits or "") or 0, tonumber(max_digits or "") or UNLIMITED
-			if operator == "*" then return create_repetition_node(repeated, min_count, max_count) end
+			local min_repetitions, max_repetitions = tonumber(min_digits or "") or 0, tonumber(max_digits or "") or UNLIMITED
+			if operator == "*" then return create_repetition_node(repeated, min_repetitions, max_repetitions) end
 			-- RFC 9110, section 5.6.1: a list separated by commas.
 			local comma = create_row_node({ create_repetition_node(create_rule_node("wsp"), 0, UNLIMITED), create_text_node(",", true), create_repetition_node(create_rule_node("wsp"), 0, UNLIMITED), repeated })
-			local comma_list = create_row_node({ repeated, create_repetition_node(comma, math.max(min_count - 1, 0), max_count - 1) })
-			return min_count == 0 and create_repetition_node(comma_list, 0, 1) or comma_list
+			local comma_list = create_row_node({ repeated, create_repetition_node(comma, math.max(min_repetitions - 1, 0), max_repetitions - 1) })
+			return min_repetitions == 0 and create_repetition_node(comma_list, 0, 1) or comma_list
 		end
 		local count_digits, past = text:match("^(%d+)()", position)
 		if count_digits then
@@ -476,7 +476,7 @@ function M.create_codec(grammar, options)
 				return false
 			end
 		elseif node.discriminator == "again" then
-			local min_count, max_count = node.min_count, node.max_count
+			local min_repetitions, max_repetitions = node.min_repetitions, node.max_repetitions
 			local repeated_set = get_byte_set(node.node)
 			if repeated_set then
 				return function(text, position, match_rest)
@@ -484,13 +484,13 @@ function M.create_codec(grammar, options)
 					--: is(position, Number)
 					--: is(match_rest, MatchContinuation)
 					local to = position
-					while to - position < max_count do
+					while to - position < max_repetitions do
 						local byte = text:byte(to)
 						if not byte or not repeated_set[byte] then break end
 						to = to + 1
 					end
 					if to > furthest_position then furthest_position = to end
-					for end_position = to, position + min_count, -1 do
+					for end_position = to, position + min_repetitions, -1 do
 						if match_rest(end_position, { from = position, to = end_position, alternative_index = 1, children = NO_CHILDREN }) then return true end
 					end
 					return false
@@ -507,7 +507,7 @@ function M.create_codec(grammar, options)
 					--: is(count, Number)
 					--: is(from, Number)
 					--: returns(Boolean)
-					if count < max_count then
+					if count < max_repetitions then
 						local is_match = matcher(text, from, function(to, tree)
 							--: is(to, Number)
 							--: is(tree, MatchTree)
@@ -517,7 +517,7 @@ function M.create_codec(grammar, options)
 						end)
 						if is_match then return true end
 					end
-					if count < min_count then return false end
+					if count < min_repetitions then return false end
 					local children = {}
 					--: is(children, List(MatchTree))
 					for j = 1, count do children[j] = trees[j] end
@@ -756,7 +756,7 @@ function M.create_codec(grammar, options)
 			return parts
 		elseif node.discriminator == "again" then
 			for _, part in ipairs(get_parts(node.node)) do
-				add_part(parts, { name = part.name, type = part.type, is_repeated = part.is_repeated or node.max_count > 1, is_optional = part.is_optional or node.min_count == 0, is_named_by_rule = part.is_named_by_rule })
+				add_part(parts, { name = part.name, type = part.type, is_repeated = part.is_repeated or node.max_repetitions > 1, is_optional = part.is_optional or node.min_repetitions == 0, is_named_by_rule = part.is_named_by_rule })
 			end
 			return parts
 		elseif node.discriminator == "one of" then
@@ -787,7 +787,7 @@ function M.create_codec(grammar, options)
 			for _, inner_node in ipairs(node.nodes) do if not is_digits(inner_node) then return false end end
 			return true
 		end
-		local is_repeated = node.discriminator == "again" and node.max_count > 1
+		local is_repeated = node.discriminator == "again" and node.max_repetitions > 1
 		if node.discriminator == "again" then repeated_node = node.node else repeated_node = node end
 		if repeated_node.discriminator == "rule" then
 			local definition = rules[repeated_node.name]
@@ -1065,9 +1065,9 @@ function M.create_codec(grammar, options)
 				return node.name == "crlf" and "\r\n" or node.name == "dquote" and '"' or definition and definition.discriminator == "text" and definition.text or " ", cursor
 			end
 			if node.discriminator == "again" then
-				if node.min_count == 0 then return "", cursor end
+				if node.min_repetitions == 0 then return "", cursor end
 				local repeated_text = format_node(node.node, cursor, many)
-				return repeated_text and repeated_text:rep(node.min_count), cursor
+				return repeated_text and repeated_text:rep(node.min_repetitions), cursor
 			end
 			if node.discriminator == "row" then
 				local parts = {}
@@ -1115,13 +1115,13 @@ function M.create_codec(grammar, options)
 		elseif node.discriminator == "again" then
 			local parts, current_cursor, count = {}, cursor, 0
 			--: is(parts, List(String))
-			while count < node.max_count do
+			while count < node.max_repetitions do
 				local text, next_cursor = format_node(node.node, current_cursor, many)
 				-- A repetition that uses no value is only written as often as the grammar requires.
 				if not text or not next_cursor or next_cursor.remaining_count == current_cursor.remaining_count then break end
 				parts[#parts + 1], current_cursor, count = text, next_cursor, count + 1
 			end
-			while count < node.min_count do
+			while count < node.min_repetitions do
 				local text, next_cursor = format_node(node.node, current_cursor, many)
 				if not text or not next_cursor then return nil, nil end
 				parts[#parts + 1], current_cursor, count = text, next_cursor, count + 1

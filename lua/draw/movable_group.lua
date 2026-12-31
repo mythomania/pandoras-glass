@@ -2,7 +2,7 @@
 local affines = require("draw.affine")
 local harfbuzz = require("text.harfbuzz")
 
---: local Affine = harfbuzz.Affine
+--: local Affine = harfbuzz.AffineTransform
 
 local M = {}
 

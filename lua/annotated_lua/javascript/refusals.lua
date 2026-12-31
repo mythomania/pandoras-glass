@@ -10,9 +10,9 @@ function refusals.text_length()
 		"to test for an empty string, compare with \"\", " .. ON_COMPUTER
 end
 local TEXT = {
-	sub = "to test how a string starts, use texts.starts(text, beginning)",
-	lower = "to ignore the case of A to Z, use texts.fold(text) on both sides",
-	upper = "to ignore the case of A to Z, use texts.fold(text) on both sides; it returns lowercase",
+	sub = "to test how a string starts, use texts.starts_with(text, beginning)",
+	lower = "to ignore the case of A to Z, use texts.lowercase_ascii(text) on both sides",
+	upper = "to ignore the case of A to Z, use texts.lowercase_ascii(text) on both sides; it returns lowercase",
 	rep = "to test whether a string is a repeated part, use texts.repeats(text, part); a constant count also works",
 }
 function refusals.text_function(name)

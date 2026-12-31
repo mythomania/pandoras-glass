@@ -23,7 +23,7 @@ local function new(marked)
 		elseif mark == "]" then all[#all + 1] = { anchor = from, caret = #text } end
 	end
 	local on = edits.new({ text = text, multiline = true, now_ms = function() return 0 end })
-	on:select_several(all)
+	on:select_ranges(all)
 	return on
 end
 
@@ -35,7 +35,7 @@ local function shown(on)
 		out[#out + 1] = on:get_text_range(at, place) .. mark
 		at = place
 	end
-	for _, one in ipairs(on:in_order()) do
+	for _, one in ipairs(on:list_selections_in_order()) do
 		if one.anchor == one.caret then upto(one.caret, "|")
 		else
 			upto(math.min(one.anchor, one.caret), "[")
@@ -63,10 +63,10 @@ function T.typing_at_several_places()
 	does(function(on) on:paste("1\n2") end, "a|b|c|", "a1\n2|b1\n2|c1\n2|")
 	local on = new("[ab] c [d]")
 	eq(on:selected_text(), "ab\nd")
-	local ed = editor.new(on, style)
-	ed:delete(-1, "char") eq(shown(on), "| c |")
-	ed:delete(-1, "char") eq(shown(on), "| c|")
-	ed:delete(-1, "char") eq(shown(on), "| |")
+	local ed = editor.create_editor(on, style)
+	ed:delete_text(-1, "char") eq(shown(on), "| c |")
+	ed:delete_text(-1, "char") eq(shown(on), "| c|")
+	ed:delete_text(-1, "char") eq(shown(on), "| |")
 	ed:move_right() eq(shown(on), " |")
 	eq(#on.selected, 1)
 end
@@ -74,32 +74,32 @@ end
 function T.overlapping_selections_become_one()
 	eq(shown(new("[ab]cd")), "[ab]cd")
 	local on = new("abcdef")
-	on:select_several({ { anchor = 0, caret = 3 }, { anchor = 5, caret = 5 }, { anchor = 4, caret = 2 } })
+	on:select_ranges({ { anchor = 0, caret = 3 }, { anchor = 5, caret = 5 }, { anchor = 4, caret = 2 } })
 	eq(shown(on), "[abcd]e|f") eq(on.anchor, 4) eq(on.caret, 0)
-	on:select_several({ { anchor = 0, caret = 2 }, { anchor = 2, caret = 4 }, { anchor = 4, caret = 4 } })
+	on:select_ranges({ { anchor = 0, caret = 2 }, { anchor = 2, caret = 4 }, { anchor = 4, caret = 4 } })
 	eq(shown(on), "[ab][cd]ef")
 end
 
 function T.adding_carets()
 	local on = new("a wo|rd\nwo\nword words\n")
-	local ed = editor.new(on, style)
+	local ed = editor.create_editor(on, style)
 	ed:add_caret(1) ed:add_caret(1) eq(shown(on), "a wo|rd\nwo|\nword| words\n")
 	ed:move_lines(-1) eq(shown(on), "|a wo|rd\nwo|\nword words\n")
 	on = new("a wo|rd\nwo\nword words\n")
-	ed = editor.new(on, style)
-	ed:select_same() eq(shown(on), "a [word]\nwo\nword words\n")
-	ed:select_same() eq(shown(on), "a [word]\nwo\n[word] words\n")
+	ed = editor.create_editor(on, style)
+	ed:add_next_occurrence() eq(shown(on), "a [word]\nwo\nword words\n")
+	ed:add_next_occurrence() eq(shown(on), "a [word]\nwo\n[word] words\n")
 	-- From a caret on, only whole words are the same.
-	ed:select_same() eq(shown(on), "a [word]\nwo\n[word] words\n")
+	ed:add_next_occurrence() eq(shown(on), "a [word]\nwo\n[word] words\n")
 	on:select(2, 6)
-	ed:select_same() ed:select_same() eq(shown(on), "a [word]\nwo\n[word] [word]s\n")
-	on:select(2, 2) ed:select_all_same() eq(shown(on), "a [word]\nwo\n[word] words\n")
-	on:select(7, 9) ed:select_all_same() eq(shown(on), "a [wo]rd\n[wo]\n[wo]rd [wo]rds\n")
+	ed:add_next_occurrence() ed:add_next_occurrence() eq(shown(on), "a [word]\nwo\n[word] [word]s\n")
+	on:select(2, 2) ed:select_all_occurrences() eq(shown(on), "a [word]\nwo\n[word] words\n")
+	on:select(7, 9) ed:select_all_occurrences() eq(shown(on), "a [wo]rd\n[wo]\n[wo]rd [wo]rds\n")
 end
 
 function T.new_lines_in_blocks()
-	local code = { unit = "\t", line = "--", blocks = { block_opening_words = { "then", "do", "else", "repeat" }, block_head_words = { "function" }, block_closing_words = { "end", "else", "elseif", "until" } } } --: is(code, line_edits.CodeLines)
-	local function breaks(before, after) does(function(on) line_edits.break_line(on, code) end, before, after) end
+	local code = { indentation_unit = "\t", line_comment_marker = "--", block_words = { block_opening_words = { "then", "do", "else", "repeat" }, block_head_words = { "function" }, block_closing_words = { "end", "else", "elseif", "until" } } } --: is(code, line_edits.CodeLines)
+	local function breaks(before, after) does(function(on) line_edits.insert_line_break(on, code) end, before, after) end
 	breaks("if a then|", "if a then\n\t|")
 	breaks("\tx = f({|", "\tx = f({\n\t\t|")
 	breaks("local f = function(a)|", "local f = function(a)\n\t|")
@@ -112,14 +112,14 @@ function T.new_lines_in_blocks()
 	-- Already where it belongs.
 	breaks("do\n\tif a then\n\t\tb()\n\tend|", "do\n\tif a then\n\t\tb()\n\tend\n\t|")
 	breaks("if a then\n\tb()\n\tendpoint()|", "if a then\n\tb()\n\tendpoint()\n\t|")
-	local function closes(before, after) does(function(on) line_edits.type_closing(on, code) end, before, after) end
+	local function closes(before, after) does(function(on) line_edits.outdent_closing_line(on, code) end, before, after) end
 	closes("a = {\n\tb,\n\t}|", "a = {\n\tb,\n}|")
 	closes("a = {\n\tb }|", "a = {\n\tb }|")
 end
 
 function T.moving_lines()
-	local function up(on) line_edits.move(on, -1) end
-	local function down(on) line_edits.move(on, 1) end
+	local function up(on) line_edits.move_lines(on, -1) end
+	local function down(on) line_edits.move_lines(on, 1) end
 	does(up, "a\nb|b\nc", "b|b\na\nc")
 	does(up, "a\n[b\nc]", "[b\nc]\na")
 	does(up, "a\nb\n|", "a\n|\nb")
@@ -132,22 +132,22 @@ function T.moving_lines()
 end
 
 function T.changing_lines()
-	does(line_edits.duplicate, "a|b\nc", "ab\na|b\nc")
-	does(line_edits.duplicate, "a\n[b]", "a\nb\n[b]")
-	does(line_edits.remove, "a\nb|b\nc", "a\n|c")
-	does(line_edits.remove, "a\nb|", "a|")
-	does(line_edits.remove, "[a\nb]\nc|\nd", "|d")
-	does(line_edits.join, "a|\n\t b\nc", "a| b\nc")
-	does(line_edits.join, "[a\nb\nc]\nd", "[a b c]\nd")
-	does(line_edits.break_line, "\ta|b", "\ta\n\t|b")
-	does(function(on) line_edits.indent(on, "\t") end, "[a\n\nb\n]c", "[\ta\n\n\tb\n]c")
-	does(function(on) line_edits.outdent(on, 4) end, "\t|a\n      [b\n c]", "|a\n  [b\nc]")
+	does(line_edits.duplicate_lines, "a|b\nc", "ab\na|b\nc")
+	does(line_edits.duplicate_lines, "a\n[b]", "a\nb\n[b]")
+	does(line_edits.delete_lines, "a\nb|b\nc", "a\n|c")
+	does(line_edits.delete_lines, "a\nb|", "a|")
+	does(line_edits.delete_lines, "[a\nb]\nc|\nd", "|d")
+	does(line_edits.join_lines, "a|\n\t b\nc", "a| b\nc")
+	does(line_edits.join_lines, "[a\nb\nc]\nd", "[a b c]\nd")
+	does(line_edits.insert_line_break, "\ta|b", "\ta\n\t|b")
+	does(function(on) line_edits.indent_lines(on, "\t") end, "[a\n\nb\n]c", "[\ta\n\n\tb\n]c")
+	does(function(on) line_edits.outdent_lines(on, 4) end, "\t|a\n      [b\n c]", "|a\n  [b\nc]")
 	does(function(on) line_edits.insert_tab(on, "    ") end, "é|b", "é   |b")
 end
 
 function T.commenting()
-	local function line(on) line_edits.comment(on, { line = "--" }) end
-	local function around(on) line_edits.comment(on, { block_comment_markers = { "/*", "*/" } }) end
+	local function line(on) line_edits.toggle_comment(on, { line_comment_marker = "--" }) end
+	local function around(on) line_edits.toggle_comment(on, { block_comment_markers = { "/*", "*/" } }) end
 	does(line, "\ta|\n", "\t-- a|\n")
 	does(line, "\t-- a|\n", "\ta|\n")
 	does(line, "[  a\n\n    b]", "[  -- a\n\n  --   b]")
@@ -161,22 +161,22 @@ function T.many_lines_at_once()
 	local text = ("  a\n"):rep(5000)
 	local on = edits.new({ text = text, multiline = true, now_ms = function() return 0 end })
 	on:select_all()
-	line_edits.comment(on, { line = "#" })
+	line_edits.toggle_comment(on, { line_comment_marker = "#" })
 	eq(on:text(), ("  # a\n"):rep(5000)) eq(on:selected_text(), on:text())
 	on:undo() eq(on:text(), text)
 end
 
 function T.indentation_of_a_text()
-	local function of(text) return line_edits.indentation(pieces.from_text(text)) end
+	local function of(text) return line_edits.detect_indentation_unit(pieces.from_text(text)) end
 	eq(of("a\n\tb\n"), "\t") eq(of("a\n  b\n    c\n  d\n"), "  ") eq(of("a\n    b\nc"), "    ") eq(of("a\nb"), nil)
 end
 
 function T.brackets_that_belong_together()
-	local function other(text, at) return brackets.partner(pieces.from_text(text), at, nil, 1000000) end
+	local function other(text, at) return brackets.find_partner(pieces.from_text(text), at, nil, 1000000) end
 	eq(other("(a(b)c)", 0), 6) eq(other("(a(b)c)", 6), 0) eq(other("(a(b)c)", 2), 4) eq(other("(a", 0), nil) eq(other("([)]", 1), 3)
 	local long = "{" .. ("(x)"):rep(20000) .. "}"
 	eq(other(long, 0), #long - 1) eq(other(long, #long - 1), 0)
-	eq(brackets.find_adjacent(pieces.from_text("a)"), 2), 1) eq(brackets.find_adjacent(pieces.from_text("a)"), 0), nil)
+	eq(brackets.find_adjacent_bracket(pieces.from_text("a)"), 2), 1) eq(brackets.find_adjacent_bracket(pieces.from_text("a)"), 0), nil)
 end
 
 return T

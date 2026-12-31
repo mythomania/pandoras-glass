@@ -149,14 +149,14 @@ local function color_of(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
 	--: returns(Optional(Number))
 	local digits = type(value) == "string" and value:match("^#(%x%x%x%x%x%x)$")
-	if digits then return looks.of_hex(digits) end
+	if digits then return looks.parse_hex_digits(digits) end
 	wrong("must be a color such as #1d2127")
 	return nil
 end
 local function color_text(value)
 	--: is(value, Number)
 	--: returns(Json)
-	return looks.hex(value % 2 ^ 24 + 0xff000000)
+	return looks.format_hex_color(value % 2 ^ 24 + 0xff000000)
 end
 -- The pattern is data.description's SIX_DIGITS.
 M.COLOR = { data_type = { discriminator = "text", format = "color", pattern = "^#[0-9a-fA-F]{6}$" }, read = color_of, write = color_text } --: is(M.COLOR, ValueType(Number))

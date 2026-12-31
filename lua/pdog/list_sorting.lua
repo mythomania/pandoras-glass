@@ -293,12 +293,12 @@ local function natural(text)
 	--: is(text, String)
 	--: returns(String)
 	-- The count of digits before them makes longer numbers larger. The zero keeps them where digits are among other characters.
-	text = texts.fold(text)
+	text = texts.lowercase_ascii(text)
 	if not text:find("%d") then return text end
 	local out = {} --: is(out, List(String))
 	for before, digits in text:gmatch("(%D*)(%d+)") do
 		local number = digits:gsub("^0+", "")
-		out[#out + 1] = before .. "0" .. tostring(1000 + texts.size(number)) .. number
+		out[#out + 1] = before .. "0" .. tostring(1000 + texts.utf8_byte_count(number)) .. number
 	end
 	out[#out + 1] = text:match("%d(%D+)$") or ""
 	return table.concat(out)
@@ -389,7 +389,7 @@ function M.supply(all, read)
 		if part ~= "type" then
 			-- A text from inside a file is sorted as it's searched: "bold" beside "Bold".
 			local own = value(key, part)
-			return one and type(own) == "string" and texts.fold(own) or own
+			return one and type(own) == "string" and texts.lowercase_ascii(own) or own
 		end
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.file_extension_from_name(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)

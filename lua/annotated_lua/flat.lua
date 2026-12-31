@@ -1,12 +1,12 @@
 -- The tree of syntax.lua as lists of numbers, for lua/formatting, which has types and is handed this.
 --
--- grammar -> { tokens, node_kinds, fields, comments, keywords }: names by the numbers that stand for them below. fields go on after tokens, so that one number is
+-- grammar -> { token_names, node_kind_names, field_names, keywords }: names by the numbers that stand for them below. field_names go on after token_names, so that one number is
 --   either a token or a child of a node. keywords: { [name] = true }: what can't be the name of a field after a "."
 -- read(source, with_said?) -> a program or nil, and then the mistake of syntax.parse
--- program: { source, kinds, ends, node_kind, node_from, node_to, node_parent, node_field, node_operator, node_said }
---   kinds, ends: the tokens, as in syntax.lua. The nodes, each before those in it, in the order of the source; the first is the Chunk, whose parent and field are 0
+-- program: { source, token_kind, token_end, node_kind, node_start, node_end, node_parent, node_field, node_operator, node_content }
+--   token_kind, token_end: the tokens, as `kinds` and `ends` in syntax.lua. The nodes, each before those in it, in the order of the source; the first is the Chunk, whose parent and field are 0
 --   node_operator: the kind of the token that is its `op`, the same for each way to write it, or 0
---   node_said: only with with_said: what a node says besides its children, as a text that is the same exactly if that is
+--   node_content: only with with_said: what a node says besides its children, as a text that is the same exactly if that is
 local syntax = require("annotated_lua.syntax")
 local children, written, spelled = syntax.children, syntax.written, syntax.spelled
 
@@ -43,7 +43,7 @@ local operator_number = {}
 for kind, name in ipairs(tokens) do
 	operator_number[name] = kind
 end
-local grammar = { tokens = tokens, node_kinds = node_kinds, fields = fields, keywords = keywords }
+local grammar = { token_names = tokens, node_kind_names = node_kinds, field_names = fields, keywords = keywords }
 
 -- A 64-bit integer has more digits than `value` can hold, so its text says which it is.
 local function said_by(node, source)
@@ -70,18 +70,18 @@ local function read(source, with_said)
 	if not chunk then
 		return nil, mistake
 	end
-	local node_kind, node_from, node_to, node_parent, node_field, node_operator, node_said = {}, {}, {}, {}, {}, {}, {}
+	local node_kind, node_start, node_end, node_parent, node_field, node_operator, node_content = {}, {}, {}, {}, {}, {}, {}
 	-- What is still to be visited, the next last. A run of operators or calls can be deeper than any stack of calls.
 	local waiting, parents, own_fields, left, count = { chunk }, { 0 }, { 0 }, 1, 0
 	while left > 0 do
 		local node, kind = waiting[left], nil
 		kind = node.type
 		count = count + 1
-		node_kind[count], node_from[count], node_to[count] = number_of[kind], node.from, node.to
+		node_kind[count], node_start[count], node_end[count] = number_of[kind], node.from, node.to
 		node_parent[count], node_field[count] = parents[left], own_fields[left]
 		node_operator[count] = node.op and operator_number[node.op] or 0
 		if with_said then
-			node_said[count] = said_by(node, source)
+			node_content[count] = said_by(node, source)
 		end
 		left = left - 1
 		local names, numbers = fields_of[kind], numbers_of[kind]
@@ -101,8 +101,8 @@ local function read(source, with_said)
 		end
 	end
 	return {
-		source = source, kinds = chunk.kinds, ends = chunk.ends, node_kind = node_kind, node_from = node_from, node_to = node_to,
-		node_parent = node_parent, node_field = node_field, node_operator = node_operator, node_said = node_said,
+		source = source, token_kind = chunk.kinds, token_end = chunk.ends, node_kind = node_kind, node_start = node_start, node_end = node_end,
+		node_parent = node_parent, node_field = node_field, node_operator = node_operator, node_content = node_content,
 	}
 end
 

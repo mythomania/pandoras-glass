@@ -19,7 +19,7 @@ local M = {}
 --: Grammar = { file = String, symbol = String, queries = List(String), first_wins = Boolean, inner = String, within = List(String), is_shipped = Boolean, short_strings = Optional(String), outline = Optional(String) }
 -- name: what the program knows it by; label: for people. endings: of names of files, without the dot; files: whole names; programs: after "#!"; also: what else texts call it.
 -- blocks: how they are written, nil: only with brackets. line: what makes the rest of a line a comment; around: what a comment is between. is_hidden: only for parts of others. is_template: a text in it is mostly one in another language
---: Language = { name = String, label = String, endings = List(String), files = List(String), programs = List(String), also = List(String), line = Optional(String), block_comment_markers = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, blocks = Optional(line_edits.Blocks) }
+--: Language = { name = String, label = String, endings = List(String), files = List(String), programs = List(String), also = List(String), line = Optional(String), block_comment_markers = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, blocks = Optional(line_edits.BlockWords) }
 
 
 local function words(text)
@@ -60,7 +60,7 @@ local function by_name(list, name)
 	-- The longest ending that somebody knows: "d.ts" before "ts".
 	local before, after = name:match("^([^.]*)%.(.*)$")
 	while before and after do
-		local ending = texts.fold(after)
+		local ending = texts.lowercase_ascii(after)
 		for _, one in ipairs(list) do if has(one.endings, ending) then return one, before end end
 		local more, rest = after:match("^([^.]*)%.(.*)$")
 		before, after = more and before .. "." .. more, rest
@@ -89,7 +89,7 @@ end
 function M.find_by_name(list, name)
 	--: is(list, List(Language)); is(name, String)
 	--: returns(Optional(Language))
-	name = texts.fold(name)
+	name = texts.lowercase_ascii(name)
 	for _, one in ipairs(list) do if one.name == name then return one end end
 	for _, one in ipairs(list) do if has(one.also, name) then return one end end
 	return nil

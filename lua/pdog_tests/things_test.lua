@@ -129,7 +129,7 @@ function T.plain_data_as_text_and_back()
 	--: returns()
 	local value = { text = "a \"quote\", \\ and\nline\r\0001 “ü”", list = { 1, 2.5, -1e300, 0.1 }, ["end"] = true, empty = {},
 		inner = { ["not a word"] = false, [7] = "seven" } }
-	--: is(value, plain.PlainValue)
+	--: is(value, plain.SerializableValue)
 	local text = plain.serialize_value(value)
 	local back = plain.parse_value(text)
 	assert(back ~= nil)

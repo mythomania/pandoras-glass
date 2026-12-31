@@ -18,7 +18,7 @@ local files = require("files.file")
 local first_of = require("tables.table_preview")
 local grid_actions = require("pdog.grid_actions")
 local grid_choosers = require("pdog.grid_choosers")
-local grid_shown = require("ui.grid_shown")
+local grid_shown = require("ui.grid_view")
 local grids = require("ui.grid")
 local invoking = require("actions.action")
 local places = require("actions.new_item_location")
@@ -39,10 +39,10 @@ local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
 
 --: Options = { tools = zips.ZipFormatDependencies, open_database = Optional(Function({ String }, { sqlite.DatabaseClient })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
---: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
+--: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.GridView, choosers = Function({}, { List(choosers.Chooser) }) }
 -- How the user wants a table to be read, where the file doesn't specify it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }
---: extends(grid_shown.Shown, shown.DocumentView)
+--: extends(grid_shown.GridView, shown.DocumentView)
 --: extends(file_at.Look, csv.GetCurrentFile)
 
 local WORKBOOKS = { xlsx = true, xlsm = true, xltx = true, xltm = true } --: is(WORKBOOKS, Set(String))
@@ -246,7 +246,7 @@ return function(o)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })
 			if kind == "csv" then file.look = in_utf8.look end
-			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:field("draft", { text = "", multiline = true, can_change = false, now_ms = tools.now_ms }) })
+			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:get_text_field("draft", { text = "", is_multiline = true, is_editable = false, now_ms = tools.now_ms }) })
 			local look = kind == "csv" and drafts.look or file.look
 			local inner = tables_of(kind, around.resource.name, look, around.get_address)
 			if not inner then return told(nil) end
@@ -255,7 +255,7 @@ return function(o)
 			local all = with_choices(tools, inner, choices)
 			-- by_name: the open tables. kept: saved state of tables that haven't been opened yet. current: the visible table; nil: the list is visible
 			local by_name, kept, listing, current, list_shown, list_grid = {}, {}, { tables = {}, active_table_name = nil }, nil, nil, nil
-			--: is(by_name, Map(String, One)); is(kept, Map(String, json.Json)); is(listing, tables.Listing); is(current, Optional(One)); is(list_shown, Optional(grid_shown.Shown)); is(list_grid, Optional(grids.Grid))
+			--: is(by_name, Map(String, One)); is(kept, Map(String, json.Json)); is(listing, tables.Listing); is(current, Optional(One)); is(list_shown, Optional(grid_shown.GridView)); is(list_grid, Optional(grids.Grid))
 			for name, one in pairs(fields_in(own.tables)) do kept[name] = one end
 			-- sign: identifies the displayed version of the file. trouble: why saving or reading failed
 			local sign, trouble, can_write, is_editing, is_saving, looks_again, token, is_closed = "", nil, true, false, false, false, 0, false
@@ -320,8 +320,8 @@ return function(o)
 
 			local function draw(grid, name)
 				--: is(grid, grids.Grid); is(name, String)
-				--: returns(grid_shown.Shown)
-				return grid_shown.new(grid, { person = around.person, ui_state = around.kept, name = name, size = LETTERS * scale, colors = function() return around.get_theme("table", around.resource).cells end })
+				--: returns(grid_shown.GridView)
+				return grid_shown.new(grid, { user_preferences = around.person, ui_state = around.kept, accessible_name = name, text_size_px = LETTERS * scale, get_colors = function() return around.get_theme("table", around.resource).cells end })
 			end
 			-- Calls next_ when the first rows are loaded, or after WAIT_MS.
 			local function when_there(grid, next_)
@@ -334,9 +334,9 @@ return function(o)
 					is_told = true
 					next_()
 				end
-				grid:room(MOST_HIGH / 20, MOST_WIDE / 8)
-				grid:when_ready(function()
-					grid:start()
+				grid:set_view_size(MOST_HIGH / 20, MOST_WIDE / 8)
+				grid:run_when_ready(function()
+					grid:activate_first_visible_cell()
 					go()
 				end)
 				tools.schedule(go, tools.now_ms() + WAIT_MS)
@@ -360,10 +360,10 @@ return function(o)
 					end })
 					local key = around.key("edit")
 					local grid = grids.new({ event_loop = tools, table = changed.table, table_writer = can_write and changed:create_table_editor() or nil, saved_state = was.grid, show_message = around.show_message,
-						view_only = "View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit.") })
+						read_only_message = "View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit.") })
 					local new = { name = name, changed = changed, grid = grid, shown = draw(grid, name), choosers = grid_choosers.new(grid, around) } --: is(new, One)
 					one, by_name[name], kept[name] = new, new, nil
-					grid:let_change(is_editing)
+					grid:set_editable(is_editing)
 					local function ready()
 						--: returns()
 						when_there(grid, function() next_(new, "") end)
@@ -378,7 +378,7 @@ return function(o)
 			local function show_list(next_)
 				--: is(next_, Function({}, {}))
 				--: returns()
-				local grid = grids.new({ event_loop = tools, table = listed.table(tools, listing, around.resource.name), open = function(key) go_to(key) end })
+				local grid = grids.new({ event_loop = tools, table = listed.table(tools, listing, around.resource.name), open_cell = function(key) go_to(key) end })
 				grid.is_focus_requested = true
 				list_grid, list_shown = grid, draw(grid, around.resource.name)
 				when_there(grid, function()
@@ -393,7 +393,7 @@ return function(o)
 				--: returns()
 				token = token + 1
 				local mine, before = token, current
-				if before and not before.shown:end_typing() then return end
+				if before and not before.shown:finish_cell_edit() then return end
 				open_table(name, function(one, why)
 					if mine ~= token or is_closed then return end
 					if not one then return wrong("Can't open “" .. name .. "”: " .. why) end
@@ -423,7 +423,7 @@ return function(o)
 			local function is_typing()
 				--: returns(Boolean)
 				local is_so = false
-				each(function(one) is_so = is_so or one.grid.edited_cell ~= nil or one.grid.changing > 0 end)
+				each(function(one) is_so = is_so or one.grid.edited_cell ~= nil or one.grid.pending_change_count > 0 end)
 				return is_so
 			end
 			local function read_again(next_)
@@ -560,7 +560,7 @@ return function(o)
 				--: returns()
 				if is_saving then return end
 				local is_ready = true
-				each(function(one) is_ready = one.shown:end_typing() and is_ready end)
+				each(function(one) is_ready = one.shown:finish_cell_edit() and is_ready end)
 				if not is_ready then return end
 				is_saving = true
 				local function write()
@@ -674,12 +674,12 @@ return function(o)
 			end
 			local tool = { id = "cells", is_active_after_undo = true, usage_hint = "Enter: edit cell · Insert: add row · Delete: clear", activate = function()
 				is_editing = true
-				each(function(one) one.grid:let_change(true) end)
+				each(function(one) one.grid:set_editable(true) end)
 			end, finish = function()
 				is_editing = false
 				each(function(one)
-					one.shown:end_typing()
-					one.grid:let_change(false)
+					one.shown:finish_cell_edit()
+					one.grid:set_editable(false)
 				end)
 			end, cancel_current_operation = function()
 				local one = current
@@ -722,7 +722,7 @@ return function(o)
 				local now, own_text = view, text
 				is_text, is_switching, chosen = so, false, so and "text" or "table"
 				if now then if so then now.tools = own_text and own_text.tools else now.tools = can_write and { tool } or nil end end
-				if so and own_text then own_text.field:ask() end
+				if so and own_text then own_text.field:request_focus() end
 				local one = current
 				if not so and one then
 					one.grid.is_focus_requested = true
@@ -745,7 +745,7 @@ return function(o)
 			local function to_text()
 				if is_switching or is_saving then return end
 				local is_ready = true
-				each(function(one) is_ready = one.shown:end_typing() and is_ready end)
+				each(function(one) is_ready = one.shown:finish_cell_edit() and is_ready end)
 				if not is_ready then return end
 				if is_typing() then return around.show_message("Wait until the cells are pasted.") end
 				if is_blocked() then return around.show_message("Choose “Keep my version” or “Load the version on disk” first.") end
@@ -828,9 +828,9 @@ return function(o)
 				local one = current
 				if not one then return nil end
 				local about, table_ = one.grid:get_status(), one.changed.table
-				local name = "“" .. about.column .. "”"
+				local name = "“" .. about.column_label .. "”"
 				if id == "first_row_names" and table_.is_first_row_names then return "Use first row as data" end
-				if one.grid.active then if id == "column_number" then return "Treat " .. name .. " as numbers" elseif id == "column_text" then return "Treat " .. name .. " as text" end end
+				if one.grid.active_cell then if id == "column_number" then return "Treat " .. name .. " as numbers" elseif id == "column_text" then return "Treat " .. name .. " as text" end end
 				return grid_actions.label(id, one.grid)
 			end
 			local function top_of()
@@ -838,16 +838,16 @@ return function(o)
 				--: is(out, List(things.PageElement))
 				local names, at = names_now()
 				if one and #names > 1 then
-					local source = { count = function() return #names end, key_at = function(i) return names[i] end, index_of = function(key)
+					local source = { count_items = function() return #names end, find_key_at = function(i) return names[i] end, find_index_of = function(key)
 						for i, name in ipairs(names) do if name == key then return i, true end end
 						return 1, false
-					end, name = function(key) return key end } --: is(source, controls.Source)
-					out[1] = { discriminator = "one_of", key = "table", label = "Table", source = source, value = names[at], set = go_to }
+					end, get_name = function(key) return key end } --: is(source, controls.ItemSource)
+					out[1] = { discriminator = "one_of", key = "table", accessible_name = "Table", item_source = source, selected_key = names[at], set_selected_key = go_to }
 				end
 				if kind == "csv" then for _, each_ in ipairs(encoding.top(sheet.note)) do out[#out + 1] = each_ end end
 				local unsaved, others = count()
 				local why = others > 0 and (others == 1 and "Another app changed 1 of the rows you changed." or "Another app changed " .. others .. " of the rows you changed.") or is_behind and "Another app changed this file. Your changes aren't saved." or trouble
-				if why then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = why, live = "alert" } end
+				if why then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = why, live_region_politeness = "alert" } end
 				if others > 0 or is_behind then
 					local choices_ = {}
 					--: is(choices_, List(things.PageElement))
@@ -875,7 +875,7 @@ return function(o)
 				local one = current
 				if one then one.grid.changes:record_read("about") end
 				local top, sheet = top_of()
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "cells", document = one and "table " .. one.name or "list", label = one and one.name or around.resource.name } }
+				return { title = around.resource.name, style_sheet = sheet, header_elements = top, main_element = { discriminator = "document", key = "cells", document_name = one and "table " .. one.name or "list", accessible_name = one and one.name or around.resource.name } }
 			end
 
 			-- Actions ----------------------------------------------------------------------------------
@@ -931,11 +931,11 @@ return function(o)
 					-- there, and then one key would do two different things within one file.
 					add("next_table", function() go_to(names[at % #names + 1] or "") end)
 					add("previous_table", function() go_to(names[(math.max(at, 1) - 2) % #names + 1] or "") end)
-					if one then add("show_tables", function() if one.shown:end_typing() then show_list(way.do_nothing) end end) end
+					if one then add("show_tables", function() if one.shown:finish_cell_edit() then show_list(way.do_nothing) end end) end
 				end
 				if not one then return out end
 				local grid, table_ = one.grid, one.changed.table
-				local active = grid.active
+				local active = grid.active_cell
 				local column = active and table_.columns[active.column]
 				grid_actions.add_grid_actions(out, grid, one.shown, around)
 				-- Reads the table again with a different choice.
@@ -1012,7 +1012,7 @@ return function(o)
 					if wide == 0 then
 						local now, has_more = current and current.shown or list_shown, #listing.tables > 1
 						local w, h = 0, 0
-						if now then w, h = now:natural() end
+						if now then w, h = now:compute_content_size() end
 						wide = math.floor(math.max(has_more and USUAL_WIDE or LEAST_WIDE, math.min(MOST_WIDE, w + 2 * AROUND)))
 						high = math.floor(math.max(has_more and USUAL_HIGH or LEAST_HIGH, math.min(MOST_HIGH, h + 2 * AROUND + (#top_of() > 0 and TOP or 0) + (#encoding.top(nil) > 0 and TOP_ENCODING or 0))))
 					end
@@ -1025,9 +1025,9 @@ return function(o)
 					return now
 				end, point = function(box_of, x, y)
 					local now, box = current and current.shown or list_shown, box_of(function(path) return path:find("/grid$") ~= nil end)
-					if not now or not box or x < box.x or y < box.y or x >= box.x + box.w or y >= box.y + box.h then return end
-					now:end_typing()
-					now:point_at(x - box.x, y - box.y)
+					if not now or not box or x < box.x or y < box.y or x >= box.x + box.width or y >= box.y + box.height then return end
+					now:finish_cell_edit()
+					now:select_cell_at_point(x - box.x, y - box.y)
 				end, close = function(tell)
 					local own_text = text
 					is_closed = true
@@ -1062,8 +1062,8 @@ return function(o)
 					return is_text and own_text and own_text.field or nil
 				end, label = label, tools = is_text and text and text.tools or not is_text and can_write and { tool } or nil, history = history, zoom = function(by)
 					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
-					each(function(one) one.shown:resize(LETTERS * scale) end)
-					if list_shown then list_shown:resize(LETTERS * scale) end
+					each(function(one) one.shown:set_text_size(LETTERS * scale) end)
+					if list_shown then list_shown:set_text_size(LETTERS * scale) end
 					noted:record_change("page")
 					around.on_state_changed()
 				end, places = function()
@@ -1108,7 +1108,7 @@ return function(o)
 					local own_text = text
 					if not is_there or not own_text then return told(nil) end
 					is_text = true
-					own_text.field:ask()
+					own_text.field:request_focus()
 					begin()
 				end)
 			end

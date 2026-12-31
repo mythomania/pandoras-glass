@@ -1,319 +1,326 @@
--- All commands for editing text, except typing itself. ui.text_field_renderer runs them by their shortcuts, and programs offer those with a label in menus and the command palette (typing.actions).
---
---   text_commands.list: Command:
---     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.input_bindings
---     changes: only for editable texts. moves: only moves the caret, so with several lines also only for editable ones: elsewhere no caret is seen, and the key scrolls lines: only for texts with several lines. code: only for texts with a ui.text_field Code. compares: only while the text is compared with another version
---     swaps: only if that other version can be edited too (ui.compared)
---     helps: only where the field's help can do this now (ui.field_help's can)
---     run(ed, field, e): returns whether it did something; if not, the key is passed to the elements around the text. e: the event, nil if it wasn't run by a key
---   text_commands.bindings: the shortcuts, for bindings.bind, with the scope "text"
-local bindings = require("ui.input_bindings")
+-- All commands for editing text except typing. ui.text_field_renderer runs them for their keys. Programs also show those with a label in
+-- menus and the command palette (typing.actions).
+local input_bindings = require("ui.input_bindings")
 local brackets = require("text.brackets")
 local controls = require("ui.control")
 local editor = require("text.editor")
-local field = require("ui.text_field")
+local text_fields = require("ui.text_field")
 local field_help = require("ui.field_help")
-local foldings = require("text.folding")
+local text_folding = require("text.folding")
 local line_edits = require("text.line_edits")
 
 local M = {}
 
---: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
---: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, moves = Optional(Boolean), lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, helps = Optional(String), run = Run }
---: Needs = { changes = Optional(Boolean), moves = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean), helps = Optional(String) }
+-- Returns whether it had an effect. If not, the elements around the text field receive the key. The last argument is the key event, nil if
+-- the command wasn't run by a key.
+--: RunCommandFunction = Function({ editor.TextEditor, text_fields.Field, Optional(controls.Key) }, { Boolean })
+-- label: nil if the command is only useful with a key. default_key_inputs: as in ui.input_bindings.
+-- requires_editable_text, requires_multiline_text: only for such texts. requires_code: only for fields with CodeOptions.
+-- requires_comparison: only while the text is compared with another version. requires_swappable_comparison: only if that version can be
+-- edited too (ui.field_comparison). required_help_feature: only if the help of the field supports this at the moment.
+-- only_moves_caret: the command only moves the caret. In a multiline text, it's only available if the text is editable. Otherwise, the
+-- caret isn't visible, and the key scrolls.
+--: Command = {
+--:   id = String, label = Optional(String), default_key_inputs = List(String), requires_editable_text = Boolean, only_moves_caret = Optional(Boolean), requires_multiline_text = Boolean,
+--:   requires_code = Boolean, requires_comparison = Boolean, requires_swappable_comparison = Boolean, required_help_feature = Optional(field_help.HelpFeature), run = RunCommandFunction,
+--: }
+--: CommandRequirements = {
+--:   requires_editable_text = Optional(Boolean), only_moves_caret = Optional(Boolean), requires_multiline_text = Optional(Boolean), requires_code = Optional(Boolean),
+--:   requires_comparison = Optional(Boolean), requires_swappable_comparison = Optional(Boolean), required_help_feature = Optional(field_help.HelpFeature),
+--: }
 
-local list, keys_of = {}, {}
---: is(list, List(Command))
---: is(keys_of, List(bindings.Binding))
+local commands, key_bindings = {}, {}
+--: is(commands, List(Command))
+--: is(key_bindings, List(input_bindings.Binding))
 
-local function add(id, label, keys, needs, run)
-	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
+local function add_command(command_id, label, default_key_inputs, requirements, run)
+	--: is(command_id, String); is(label, Optional(String)); is(default_key_inputs, List(String)); is(requirements, CommandRequirements); is(run, RunCommandFunction)
 	--: returns()
-	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, moves = needs.moves == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, helps = needs.helps, run = run }
-	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
+	commands[#commands + 1] = { id = command_id, label = label, default_key_inputs = default_key_inputs, requires_editable_text = requirements.requires_editable_text == true, only_moves_caret = requirements.only_moves_caret == true, requires_multiline_text = requirements.requires_multiline_text == true, requires_code = requirements.requires_code == true, requires_comparison = requirements.requires_comparison == true, requires_swappable_comparison = requirements.requires_swappable_comparison == true, required_help_feature = requirements.required_help_feature, run = run }
+	key_bindings[#key_bindings + 1] = { id = command_id, scope = "text", key_inputs = default_key_inputs, pointer_inputs = nil, applies_in_text = true }
 end
 
 -- Moving the carets --------------------------------------------------------------------------
 
---: Move = Function({ editor.Editor, Boolean, Optional(controls.Key) }, { Boolean })
--- in_all: also where no caret is seen.
-local function moves(name, key, move, in_all)
-	--: is(in_all, Optional(Boolean))
-	--: is(name, String); is(key, String); is(move, Move)
+--: MoveCaretFunction = Function({ editor.TextEditor, Boolean, Optional(controls.Key) }, { Boolean })
+-- works_in_read_only_text: available even if the caret isn't visible.
+local function add_caret_command(movement_name, key_input, move_caret, works_in_read_only_text)
+	--: is(works_in_read_only_text, Optional(Boolean))
+	--: is(movement_name, String); is(key_input, String); is(move_caret, MoveCaretFunction)
 	--: returns()
-	local extended = key:gsub("([^+]+)$", "shift+%1")
-	add("move_" .. name, nil, { key }, { moves = not in_all }, function(ed, _, e) return move(ed, false, e) end)
-	add("select_" .. name, nil, { extended }, {}, function(ed, _, e) return move(ed, true, e) end)
+	local extended = key_input:gsub("([^+]+)$", "shift+%1")
+	add_command("move_" .. movement_name, nil, { key_input }, { only_moves_caret = not works_in_read_only_text }, function(text_editor, _, key_event) return move_caret(text_editor, false, key_event) end)
+	add_command("select_" .. movement_name, nil, { extended }, {}, function(text_editor, _, key_event) return move_caret(text_editor, true, key_event) end)
 end
 
-local function always(run)
-	--: is(run, Function({ editor.Editor, Boolean }, {}))
-	--: returns(Move)
-	return function(ed, extend)
-		run(ed, extend)
+local function run_and_handle(run)
+	--: is(run, Function({ editor.TextEditor, Boolean }, {}))
+	--: returns(MoveCaretFunction)
+	return function(text_editor, extend)
+		run(text_editor, extend)
 		return true
 	end
 end
 
-moves("left", "left", always(function(ed, extend) ed:move_left(extend) end))
-moves("right", "right", always(function(ed, extend) ed:move_right(extend) end))
-moves("word_left", "ctrl+left", always(function(ed, extend) ed:move_word_left(extend) end))
-moves("word_right", "ctrl+right", always(function(ed, extend) ed:move_word_right(extend) end))
--- Without a caret, Home and End go to the ends of the text, as in documents.
-local function is_read(ed, extend)
-	--: is(ed, editor.Editor); is(extend, Boolean)
+add_caret_command("left", "left", run_and_handle(function(text_editor, extend) text_editor:move_left(extend) end))
+add_caret_command("right", "right", run_and_handle(function(text_editor, extend) text_editor:move_right(extend) end))
+add_caret_command("word_left", "ctrl+left", run_and_handle(function(text_editor, extend) text_editor:move_word_left(extend) end))
+add_caret_command("word_right", "ctrl+right", run_and_handle(function(text_editor, extend) text_editor:move_word_right(extend) end))
+-- Without a visible caret, Home and End move to the ends of the text, as in documents.
+local function is_read_only_move(text_editor, should_extend)
+	--: is(text_editor, editor.TextEditor); is(should_extend, Boolean)
 	--: returns(Boolean)
-	return ed.edited_text.multiline and not ed.edited_text.can_change and not extend
+	return text_editor.edited_text.multiline and not text_editor.edited_text.can_change and not should_extend
 end
-moves("line_start", "home", always(function(ed, extend) if is_read(ed, extend) then ed:move_start(false) else ed:move_line_start(extend) end end), true)
-moves("line_end", "end", always(function(ed, extend) if is_read(ed, extend) then ed:move_end(false) else ed:move_line_end(extend) end end), true)
-moves("start", "ctrl+home", always(function(ed, extend) ed:move_start(extend) end), true)
-moves("end", "ctrl+end", always(function(ed, extend) ed:move_end(extend) end), true)
--- e.by: the number of lines for page up and down, which only the view around it knows.
-local function by_lines(ed, extend, e)
-	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
-	local by = e and e.item_delta
-	if not by or not ed.edited_text.multiline then return false end
-	ed:move_lines(by, extend)
+add_caret_command("line_start", "home", run_and_handle(function(text_editor, extend) if is_read_only_move(text_editor, extend) then text_editor:move_text_start(false) else text_editor:move_line_start(extend) end end), true)
+add_caret_command("line_end", "end", run_and_handle(function(text_editor, extend) if is_read_only_move(text_editor, extend) then text_editor:move_text_end(false) else text_editor:move_line_end(extend) end end), true)
+add_caret_command("start", "ctrl+home", run_and_handle(function(text_editor, extend) text_editor:move_text_start(extend) end), true)
+add_caret_command("end", "ctrl+end", run_and_handle(function(text_editor, extend) text_editor:move_text_end(extend) end), true)
+-- e.item_delta: the number of lines for Page Up and Page Down, which only the enclosing view knows.
+local function move_by_lines(text_editor, extend, key_event)
+	--: is(text_editor, editor.TextEditor); is(extend, Boolean); is(key_event, Optional(controls.Key))
+	local item_delta = key_event and key_event.item_delta
+	if not item_delta or not text_editor.edited_text.multiline then return false end
+	text_editor:move_lines(item_delta, extend)
 	return true
 end
---: is(by_lines, Move)
-for _, one in ipairs({ "up", "down", "page_up", "page_down" }) do moves(one, one, by_lines) end
+--: is(move_by_lines, MoveCaretFunction)
+for _, movement_name in ipairs({ "up", "down", "page_up", "page_down" }) do add_caret_command(movement_name, movement_name, move_by_lines) end
 
 -- Selecting ----------------------------------------------------------------------------------
 
-add("select_text", nil, { "ctrl+a" }, {}, function(ed)
-	ed.edited_text:select_all()
+add_command("select_text", nil, { "ctrl+a" }, {}, function(text_editor)
+	text_editor.edited_text:select_all()
 	return true
 end)
-add("select_match", "Select next match", { "ctrl+d" }, { lines = true }, function(ed)
-	ed:select_same()
+add_command("select_match", "Select next match", { "ctrl+d" }, { requires_multiline_text = true }, function(text_editor)
+	text_editor:add_next_occurrence()
 	return true
 end)
-add("select_matches", "Select all matches", { "ctrl+shift+l" }, { lines = true }, function(ed)
-	ed:select_all_same()
+add_command("select_matches", "Select all matches", { "ctrl+shift+l" }, { requires_multiline_text = true }, function(text_editor)
+	text_editor:select_all_occurrences()
 	return true
 end)
-add("cursor_above", "Add cursor above", { "ctrl+alt+up" }, { lines = true }, function(ed)
-	ed:add_caret(-1)
+add_command("cursor_above", "Add cursor above", { "ctrl+alt+up" }, { requires_multiline_text = true }, function(text_editor)
+	text_editor:add_caret(-1)
 	return true
 end)
-add("cursor_below", "Add cursor below", { "ctrl+alt+down" }, { lines = true, moves = true }, function(ed)
-	ed:add_caret(1)
+add_command("cursor_below", "Add cursor below", { "ctrl+alt+down" }, { requires_multiline_text = true, only_moves_caret = true }, function(text_editor)
+	text_editor:add_caret(1)
 	return true
 end)
-add("one_cursor", nil, { "escape" }, { lines = true }, function(ed)
-	local on = ed.edited_text
-	if #on.selected < 2 then return false end
-	on:select(on.anchor, on.caret, on.affinity)
+add_command("one_cursor", nil, { "escape" }, { requires_multiline_text = true }, function(text_editor)
+	local edited_text = text_editor.edited_text
+	if #edited_text.selected < 2 then return false end
+	edited_text:select(edited_text.anchor, edited_text.caret, edited_text.affinity)
 	return true
 end)
 
 -- Searching ----------------------------------------------------------------------------------
 
-local function finds(id, label, key, how, changes)
-	--: is(id, String); is(label, String); is(key, String); is(how, String); is(changes, Boolean)
+local function add_search_command(id, label, key, mode, requires_editable_text)
+	--: is(id, String); is(label, String); is(key, String); is(mode, text_fields.SearchMode); is(requires_editable_text, Boolean)
 	--: returns()
-	add(id, label, { key }, { lines = true, changes = changes }, function(_, one)
-		local open = one.finds
-		if not open then return false end
-		open(how)
+	add_command(id, label, { key }, { requires_multiline_text = true, requires_editable_text = requires_editable_text }, function(_, text_field)
+		local open_search = text_field.open_search
+		if not open_search then return false end
+		open_search(mode)
 		return true
 	end)
 end
-finds("find_text", "Find…", "ctrl+f", "find", false)
-finds("replace_text", "Replace…", "ctrl+h", "replace", true)
-finds("go_to_line", "Go to line…", "ctrl+g", "line", false)
+add_search_command("find_text", "Find…", "ctrl+f", "find", false)
+add_search_command("replace_text", "Replace…", "ctrl+h", "replace", true)
+add_search_command("go_to_line", "Go to line…", "ctrl+g", "line", false)
 
--- The maximum distance at which a matching bracket is searched.
-local FAR = 4194304
-add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = true }, function(ed, one)
-	local content, caret = ed.edited_text.content, ed.edited_text.caret
-	local at = brackets.find_adjacent(content, caret)
-	local other = at and brackets.partner(content, at, one.coloring, FAR)
-	-- On the same side of the bracket, so that running it twice returns to the start.
-	if at and other then ed.edited_text:select(other + caret - at, other + caret - at) end
+-- The maximum distance at which a matching bracket is found.
+local MAX_BRACKET_DISTANCE_BYTES = 4194304
+add_command("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { requires_code = true }, function(text_editor, field)
+	local content, caret = text_editor.edited_text.content, text_editor.edited_text.caret
+	local bracket_offset = brackets.find_adjacent_bracket(content, caret)
+	local matching_offset = bracket_offset and brackets.find_partner(content, bracket_offset, field.live_highlighting, MAX_BRACKET_DISTANCE_BYTES)
+	-- Stay on the same side of the bracket, so that running the command twice returns to the start.
+	if bracket_offset and matching_offset then text_editor.edited_text:select(matching_offset + caret - bracket_offset, matching_offset + caret - bracket_offset) end
 	return true
 end)
 
 -- Folding ------------------------------------------------------------------------------------
 
-local function folds(id, label, key, run)
-	--: is(id, String); is(label, String); is(key, String); is(run, Function({ foldings.Folding, Number }, { Boolean }))
+local function add_folding_command(id, label, key, run)
+	--: is(id, String); is(label, String); is(key, String); is(run, Function({ text_folding.Folding, Number }, { Boolean }))
 	--: returns()
-	add(id, label, { key }, { code = true, lines = true }, function(ed, one)
-		local folding = one.folding
-		-- While it's compared, what is folded are the unchanged lines.
-		if folding and not one.comparison then run(folding, ed.edited_text.caret) end
+	add_command(id, label, { key }, { requires_code = true, requires_multiline_text = true }, function(text_editor, field)
+		local folding = field.folding
+		-- During a comparison, unchanged lines are folded instead.
+		if folding and not field.comparison then run(folding, text_editor.edited_text.caret) end
 		return true
 	end)
 end
-folds("fold", "Fold", "ctrl+shift+[", function(folding, at) return folding:fold(at) end)
-folds("unfold", "Unfold", "ctrl+shift+]", function(folding, at) return folding:unfold(at) end)
-folds("fold_all", "Fold all", "ctrl+alt+[", function(folding) return folding:fold_all() end)
-folds("unfold_all", "Unfold all", "ctrl+alt+]", function(folding) return folding:unfold_all() end)
+add_folding_command("fold", "Fold", "ctrl+shift+[", function(folding, byte_offset) return folding:fold(byte_offset) end)
+add_folding_command("unfold", "Unfold", "ctrl+shift+]", function(folding, byte_offset) return folding:unfold(byte_offset) end)
+add_folding_command("fold_all", "Fold all", "ctrl+alt+[", function(folding) return folding:fold_all() end)
+add_folding_command("unfold_all", "Unfold all", "ctrl+alt+]", function(folding) return folding:unfold_all() end)
 
 -- Help ---------------------------------------------------------------------------------------
 
 --: local Help = field_help.Help
-local function helps(id, label, key, what, run)
-	--: is(id, String); is(label, String); is(key, String); is(what, String); is(run, Function({ Help }, {}))
+local function add_help_command(id, label, key, help_feature, run)
+	--: is(id, String); is(label, String); is(key, String); is(help_feature, field_help.HelpFeature); is(run, Function({ Help }, {}))
 	--: returns()
-	add(id, label, { key }, { helps = what, changes = what == "complete" or what == "fix" }, function(_, one)
-		local help = one.help
+	add_command(id, label, { key }, { required_help_feature = help_feature, requires_editable_text = help_feature == "complete" or help_feature == "fix" }, function(_, text_field)
+		local help = text_field.help
 		if help then run(help) end
 		return help ~= nil
 	end)
 end
-helps("next_problem", "Next error", "f8", "problems", function(help) help:next_problem(1) end)
-helps("previous_problem", "Previous error", "shift+f8", "problems", function(help) help:next_problem(-1) end)
-helps("complete", "Show suggestions", "ctrl+space", "complete", function(help) help:complete() end)
-helps("fix", "Show fixes", "ctrl+.", "fix", function(help) help:fix() end)
-helps("explain", "Explain", "ctrl+shift+space", "explain", function(help) help:explain() end)
-helps("go_to_definition", "Go to definition", "f12", "definitions", function(help) help:go_to_definition() end)
-helps("find_uses", "Find uses", "shift+f12", "uses", function(help) help:list_uses() end)
+add_help_command("next_problem", "Next error", "f8", "problems", function(help) help:select_adjacent_problem(1) end)
+add_help_command("previous_problem", "Previous error", "shift+f8", "problems", function(help) help:select_adjacent_problem(-1) end)
+add_help_command("complete", "Show suggestions", "ctrl+space", "complete", function(help) help:show_completions() end)
+add_help_command("fix", "Show fixes", "ctrl+.", "fix", function(help) help:show_fixes() end)
+add_help_command("explain", "Explain", "ctrl+shift+space", "explain", function(help) help:show_explanation() end)
+add_help_command("go_to_definition", "Go to definition", "f12", "definitions", function(help) help:go_to_definition() end)
+add_help_command("find_uses", "Find uses", "shift+f12", "uses", function(help) help:list_uses() end)
 
 -- Comparing ----------------------------------------------------------------------------------
 
-local function to_change(ed, one, dir)
-	--: is(ed, editor.Editor); is(one, field.Field); is(dir, Number)
+local function select_adjacent_change(text_editor, text_field, direction)
+	--: is(text_editor, editor.TextEditor); is(text_field, text_fields.Field); is(direction, Number)
 	--: returns()
-	local comparison, on = one.comparison, ed.edited_text
+	local comparison, edited_text = text_field.comparison, text_editor.edited_text
 	-- Wraps around at both ends.
-	local found = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
-	if found then on:select(found.from_after, found.from_after) end
+	local region = comparison and (comparison:get_adjacent_region(edited_text.caret, direction) or comparison:get_adjacent_region(direction > 0 and -1 or edited_text:length() + 1, direction))
+	if region then edited_text:select(region.after_start_byte, region.after_start_byte) end
 end
 
-add("next_change", "Next change", { "f7" }, { compares = true }, function(ed, one)
-	to_change(ed, one, 1)
+add_command("next_change", "Next change", { "f7" }, { requires_comparison = true }, function(text_editor, field)
+	select_adjacent_change(text_editor, field, 1)
 	return true
 end)
-add("previous_change", "Previous change", { "shift+f7" }, { compares = true }, function(ed, one)
-	to_change(ed, one, -1)
+add_command("previous_change", "Previous change", { "shift+f7" }, { requires_comparison = true }, function(text_editor, field)
+	select_adjacent_change(text_editor, field, -1)
 	return true
 end)
-add("whitespace_changes", "Show or hide whitespace changes", {}, { compares = true }, function(_, one)
-	local comparison = one.comparison
-	if comparison then comparison:set_how({ ignores_space = not comparison.difference_options.ignores_space }) end
+add_command("whitespace_changes", "Show or hide whitespace changes", {}, { requires_comparison = true }, function(_, field)
+	local comparison = field.comparison
+	if comparison then comparison:set_difference_options({ ignores_space = not comparison.difference_options.ignores_space }) end
 	return comparison ~= nil
 end)
 
-add("swap_sides", "Swap sides", {}, { compares = true, swaps = true }, function(_, one)
-	local comparison = one.comparison
-	local swap = comparison and comparison.swap
+add_command("swap_sides", "Swap sides", {}, { requires_comparison = true, requires_swappable_comparison = true }, function(_, field)
+	local comparison = field.comparison
+	local swap = comparison and comparison.swap_texts
 	if swap then swap() end
 	return swap ~= nil
 end)
 
-add("revert_change", "Revert change", { "ctrl+alt+z" }, { compares = true, changes = true }, function(ed, one)
-	local comparison, at = one.comparison, ed.edited_text.caret
-	local region = comparison and comparison.regions[comparison:get_first_region_index(at)]
-	if comparison and region and region.from_after <= at then comparison:revert(region) end
+add_command("revert_change", "Revert change", { "ctrl+alt+z" }, { requires_comparison = true, requires_editable_text = true }, function(text_editor, field)
+	local comparison, caret = field.comparison, text_editor.edited_text.caret
+	local region = comparison and comparison.regions[comparison:get_first_region_index(caret)]
+	if comparison and region and region.after_start_byte <= caret then comparison:revert_region(region) end
 	return true
 end)
 
 -- Changing -----------------------------------------------------------------------------------
 
-add("undo_edit", nil, { "ctrl+z" }, { changes = true }, function(ed)
-	-- In an empty text, the key applies to what is around the field.
-	if #ed.edited_text.undo_stack == 0 then return false end
-	ed.edited_text:undo()
+add_command("undo_edit", nil, { "ctrl+z" }, { requires_editable_text = true }, function(text_editor)
+	-- In an empty text, the key is for the elements around the field.
+	if #text_editor.edited_text.undo_stack == 0 then return false end
+	text_editor.edited_text:undo()
 	return true
 end)
-add("redo_edit", nil, { "ctrl+shift+z", "ctrl+y" }, { changes = true }, function(ed)
-	if #ed.edited_text.redo_stack == 0 then return false end
-	ed.edited_text:redo()
+add_command("redo_edit", nil, { "ctrl+shift+z", "ctrl+y" }, { requires_editable_text = true }, function(text_editor)
+	if #text_editor.edited_text.redo_stack == 0 then return false end
+	text_editor.edited_text:redo()
 	return true
 end)
-local function deletes(id, keys, direction, unit)
+local function add_delete_command(id, keys, direction, unit)
 	--: is(id, String); is(keys, List(String)); is(direction, Number); is(unit, String)
 	--: returns()
-	add(id, nil, keys, { changes = true }, function(ed)
-		ed:delete(direction, unit)
+	add_command(id, nil, keys, { requires_editable_text = true }, function(text_editor)
+		text_editor:delete_text(direction, unit)
 		return true
 	end)
 end
-deletes("delete_before", { "backspace", "shift+backspace" }, -1, "char")
-deletes("delete_after", { "delete" }, 1, "char")
-deletes("delete_word_before", { "ctrl+backspace" }, -1, "word")
-deletes("delete_word_after", { "ctrl+delete" }, 1, "word")
+add_delete_command("delete_before", { "backspace", "shift+backspace" }, -1, "char")
+add_delete_command("delete_after", { "delete" }, 1, "char")
+add_delete_command("delete_word_before", { "ctrl+backspace" }, -1, "word")
+add_delete_command("delete_word_after", { "ctrl+delete" }, 1, "word")
 
--- One level of indentation: detected from the text, or else the default for its language.
-local function unit_of(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
+-- Returns one level of indentation as found in the text, or the default of its language.
+local function get_indentation(text_editor, text_field)
+	--: is(text_editor, editor.TextEditor); is(text_field, text_fields.Field)
 	--: returns(String)
-	local code = one.code
-	return line_edits.indentation(ed.edited_text.content) or code and code.indent or "\t"
+	local code = text_field.code_options
+	return line_edits.detect_indentation_unit(text_editor.edited_text.content) or code and code.default_indentation or "\t"
 end
 
-local function code_of(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
+local function find_code_lines(text_editor, text_field)
+	--: is(text_editor, editor.TextEditor); is(text_field, text_fields.Field)
 	--: returns(Optional(line_edits.CodeLines))
-	local code = one.code
-	return code and { unit = unit_of(ed, one), line = code.line, blocks = code.blocks } or nil
+	local code = text_field.code_options
+	return code and { indentation_unit = get_indentation(text_editor, text_field), line_comment_marker = code.line_comment_marker, block_words = code.block_words } or nil
 end
 
--- After a letter was typed.
-function M.format_on_type(ed, one, text)
-	--: is(ed, editor.Editor); is(one, field.Field); is(text, String)
+-- Must be called after the user has typed something. If it was a closing bracket at the start of a line, corrects the indentation.
+function M.format_on_type(text_editor, text_field, typed_text)
+	--: is(text_editor, editor.TextEditor); is(text_field, text_fields.Field); is(typed_text, String)
 	--: returns()
-	if not text:find("^[%]%)}]$") then return end
-	local code = code_of(ed, one)
-	if code then line_edits.type_closing(ed.edited_text, code) end
+	if not typed_text:find("^[%]%)}]$") then return end
+	local code = find_code_lines(text_editor, text_field)
+	if code then line_edits.outdent_closing_line(text_editor.edited_text, code) end
 end
 
-add("new_line", nil, { "enter", "shift+enter" }, { changes = true, lines = true }, function(ed, one)
-	if one.code then line_edits.break_line(ed.edited_text, code_of(ed, one)) else ed.edited_text:type_text("\n") end
+add_command("new_line", nil, { "enter", "shift+enter" }, { requires_editable_text = true, requires_multiline_text = true }, function(text_editor, field)
+	if field.code_options then line_edits.insert_line_break(text_editor.edited_text, find_code_lines(text_editor, field)) else text_editor.edited_text:type_text("\n") end
 	return true
 end)
 
-local function on_lines(id, label, keys, needs, run)
-	--: is(id, String); is(label, String); is(keys, List(String)); is(needs, Needs); is(run, Function({ editor.Editor, field.Field }, {}))
+local function add_line_command(id, label, keys, requirements, run)
+	--: is(id, String); is(label, String); is(keys, List(String)); is(requirements, CommandRequirements); is(run, Function({ editor.TextEditor, text_fields.Field }, {}))
 	--: returns()
-	needs.changes, needs.lines = true, true
-	add(id, label, keys, needs, function(ed, one)
-		ed:drop_preedit()
-		run(ed, one)
+	requirements.requires_editable_text, requirements.requires_multiline_text = true, true
+	add_command(id, label, keys, requirements, function(text_editor, field)
+		text_editor:drop_preedit()
+		run(text_editor, field)
 		return true
 	end)
 end
 
-on_lines("move_lines_up", "Move lines up", { "alt+up" }, {}, function(ed) line_edits.move(ed.edited_text, -1) end)
-on_lines("move_lines_down", "Move lines down", { "alt+down" }, {}, function(ed) line_edits.move(ed.edited_text, 1) end)
-on_lines("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, function(ed) line_edits.duplicate(ed.edited_text) end)
-on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.remove(ed.edited_text) end)
-on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join(ed.edited_text) end)
+add_line_command("move_lines_up", "Move lines up", { "alt+up" }, {}, function(text_editor) line_edits.move_lines(text_editor.edited_text, -1) end)
+add_line_command("move_lines_down", "Move lines down", { "alt+down" }, {}, function(text_editor) line_edits.move_lines(text_editor.edited_text, 1) end)
+add_line_command("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, function(text_editor) line_edits.duplicate_lines(text_editor.edited_text) end)
+add_line_command("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(text_editor) line_edits.delete_lines(text_editor.edited_text) end)
+add_line_command("join_lines", "Join lines", { "ctrl+j" }, {}, function(text_editor) line_edits.join_lines(text_editor.edited_text) end)
 
-local function outdent(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
+local function outdent(text_editor, field)
+	--: is(text_editor, editor.TextEditor); is(field, text_fields.Field)
 	--: returns()
-	local unit = unit_of(ed, one)
-	line_edits.outdent(ed.edited_text, unit == "\t" and 4 or #unit)
+	local unit = get_indentation(text_editor, field)
+	line_edits.outdent_lines(text_editor.edited_text, unit == "\t" and 4 or #unit)
 end
 
-on_lines("indent", "Indent", { "ctrl+]" }, {}, function(ed, one) line_edits.indent(ed.edited_text, unit_of(ed, one)) end)
-on_lines("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
+add_line_command("indent", "Indent", { "ctrl+]" }, {}, function(text_editor, field) line_edits.indent_lines(text_editor.edited_text, get_indentation(text_editor, field)) end)
+add_line_command("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
 -- In texts that aren't code, Tab moves to the next control.
-add("insert_tab", nil, { "tab" }, { changes = true, lines = true, code = true }, function(ed, one)
-	local on, unit = ed.edited_text, unit_of(ed, one)
-	for _, selection in ipairs(on.selected) do
+add_command("insert_tab", nil, { "tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(text_editor, field)
+	local edited_text, unit = text_editor.edited_text, get_indentation(text_editor, field)
+	for _, selection in ipairs(edited_text.selected) do
 		if selection.anchor ~= selection.caret then
-			line_edits.indent(on, unit)
+			line_edits.indent_lines(edited_text, unit)
 			return true
 		end
 	end
-	line_edits.insert_tab(on, unit)
+	line_edits.insert_tab(edited_text, unit)
 	return true
 end)
-add("remove_tab", nil, { "shift+tab" }, { changes = true, lines = true, code = true }, function(ed, one)
-	outdent(ed, one)
+add_command("remove_tab", nil, { "shift+tab" }, { requires_editable_text = true, requires_multiline_text = true, requires_code = true }, function(text_editor, field)
+	outdent(text_editor, field)
 	return true
 end)
-on_lines("toggle_comment", "Toggle comment", { "ctrl+/" }, { code = true }, function(ed, one)
-	local code = one.code
-	if code then line_edits.comment(ed.edited_text, { line = code.line, block_comment_markers = code.block_comment_markers }) end
+add_line_command("toggle_comment", "Toggle comment", { "ctrl+/" }, { requires_code = true }, function(text_editor, field)
+	local code = field.code_options
+	if code then line_edits.toggle_comment(text_editor.edited_text, { line_comment_marker = code.line_comment_marker, block_comment_markers = code.block_comment_markers }) end
 end)
 
-M.list, M.bindings = list, keys_of
+M.commands, M.key_bindings = commands, key_bindings
 
 return M

@@ -65,17 +65,17 @@ export const native = {
 			tokened.close();
 		});
 		return (/** @type {{ node: HTMLElement, thing: PageElement }[]} */ all) => {
-			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.discriminator === "field" && thing.display_options ? [{ node, field: thing.field, shows: thing.display_options, numbers: thing.numbers === true }] : []));
+			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.discriminator === "field" && thing.display_options ? [{ node, field: thing.text_field, shows: thing.display_options, numbers: thing.has_line_numbers === true }] : []));
 			colored.update(all.flatMap(({ node, thing }) => {
-				const coloring = node instanceof HTMLInputElement ? undefined : thing.discriminator === "field" ? thing.field.coloring : thing.discriminator === "text" ? thing.coloring : undefined;
+				const coloring = node instanceof HTMLInputElement ? undefined : thing.discriminator === "field" ? thing.text_field.live_highlighting : thing.discriminator === "text" ? thing.live_highlighting : undefined;
 				return coloring ? [{ node, coloring }] : [];
 			}));
 			tokened.update(all.flatMap(({ node, thing }) => {
-				const tokens = thing.discriminator === "field" ? thing.field.tokens : undefined;
+				const tokens = thing.discriminator === "field" ? thing.text_field.token_provider : undefined;
 				return tokens && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) ? [{ node, tokens }] : [];
 			}));
 			helped.update(all.flatMap(({ node, thing }) => {
-				const helping = node instanceof HTMLTextAreaElement && thing.discriminator === "field" ? thing.field.help : undefined;
+				const helping = node instanceof HTMLTextAreaElement && thing.discriminator === "field" ? thing.text_field.help : undefined;
 				return helping ? [{ node: /** @type {HTMLTextAreaElement} */ (node), helping }] : [];
 			}));
 		};
@@ -89,6 +89,6 @@ export const native = {
 	},
 	typed(/** @type {Text} */ node, /** @type {Field} */ field) {
 		field.edited_text.text = node.value;
-		field.touched();
+		field.record_change();
 	},
 };

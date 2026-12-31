@@ -53,7 +53,7 @@ local function fits_properties(row, folded)
 	for _, one in ipairs(row.properties) do
 		if one.discriminator == "text" then said[#said + 1] = one.text elseif one.discriminator == "number" then numbers[tostring(one.number)] = true else continue end
 	end
-	local own = texts.fold(table.concat(said, "\n"))
+	local own = texts.lowercase_ascii(table.concat(said, "\n"))
 	for _, word in ipairs(folded) do if not own:find(word, 1, true) and not numbers[word] then return false end end
 	return true
 end
@@ -82,7 +82,7 @@ function M.new(o)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 			local folded = {} --: is(folded, List(String))
-			for word in texts.fold(words):gmatch("%S+") do folded[#folded + 1] = word end
+			for word in texts.lowercase_ascii(words):gmatch("%S+") do folded[#folded + 1] = word end
 			if #folded == 0 then
 				ended()
 				return nil
@@ -113,7 +113,7 @@ function M.new(o)
 					if not found then break end
 					local row = found.row
 					local at, name = o.at_of(row.key), row.name
-					local item = { key = at, label = name, secondary_text = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.Item)
+					local item = { key = at, label = name, secondary_text = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.PaletteItem)
 					out[i] = { item = item, fit = found.fit, opens = at }
 				end
 				add(out)

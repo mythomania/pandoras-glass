@@ -2,7 +2,7 @@
 local M = {}
 
 -- Numbers have to be finite. A table must not contain itself; one that it contains twice becomes two tables.
---: PlainValue = OneOf(String, Number, Boolean, Map(OneOf(String, Number), PlainValue))
+--: SerializableValue = OneOf(String, Number, Boolean, Map(OneOf(String, Number), SerializableValue))
 
 local function format_number(value)
 	--: is(value, Number)
@@ -20,7 +20,7 @@ local function write_key(key)
 end
 
 function write(value, indent, output)
-	--: is(value, PlainValue)
+	--: is(value, SerializableValue)
 	--: is(indent, String)
 	--: is(output, List(String))
 	--: returns()
@@ -61,7 +61,7 @@ function write(value, indent, output)
 end
 
 function M.serialize_value(value)
-	--: is(value, PlainValue)
+	--: is(value, SerializableValue)
 	--: returns(String)
 	local output = {}
 	--: is(output, List(String))
@@ -107,9 +107,9 @@ end
 local function read_table(text, position)
 	--: is(text, String)
 	--: is(position, Number)
-	--: returns(Map(OneOf(String, Number), PlainValue), Number)
+	--: returns(Map(OneOf(String, Number), SerializableValue), Number)
 	local parsed_table, next_index = {}, 1
-	--: is(parsed_table, Map(OneOf(String, Number), PlainValue))
+	--: is(parsed_table, Map(OneOf(String, Number), SerializableValue))
 	position = skip_whitespace(text, position + 1)
 	while text:sub(position, position) ~= "}" do
 		local key = nil
@@ -135,7 +135,7 @@ end
 function read_value(text, position)
 	--: is(text, String)
 	--: is(position, Number)
-	--: returns(PlainValue, Number)
+	--: returns(SerializableValue, Number)
 	position = skip_whitespace(text, position)
 	local first = text:sub(position, position)
 	if first == "{" then return read_table(text, position) end
@@ -149,7 +149,7 @@ end
 -- Returns nil and an error message if the text isn't valid. Doesn't execute anything in the text.
 function M.parse_value(text)
 	--: is(text, String)
-	--: returns(Optional(PlainValue), Optional(String))
+	--: returns(Optional(SerializableValue), Optional(String))
 	local is_valid, value_or_error = pcall(function()
 		local value, value_end = read_value(text, 1)
 		if skip_whitespace(text, value_end) <= #text then error("more after the value", 0) end

@@ -106,9 +106,9 @@ function pen_on(into, halo) {
 			});
 			into.append(is_cut ? element("svg", { x: at(box.x), y: at(box.y), width: at(box.w), height: at(box.h), viewBox: [box.x, box.y, box.w, box.h].map(at).join(" ") }, [node]) : node);
 		},
-		picture(/** @type {{ address: string, w: number, h: number }} */ { address, w, h }, /** @type {Box} */ box, /** @type {painting.Part} */ part, /** @type {boolean} */ is_across, /** @type {boolean} */ is_down) {
+		picture(/** @type {{ url: string, width: number, height: number }} */ { url, width: w, height: h }, /** @type {Box} */ box, /** @type {painting.Part} */ part, /** @type {boolean} */ is_across, /** @type {boolean} */ is_down) {
 			const own = element("svg", { x: at(box.x), y: at(box.y), width: at(box.w), height: at(box.h), viewBox: [part.x * w, part.y * h, part.w * w, part.h * h].map(at).join(" "), preserveAspectRatio: "none" },
-				[element("image", { width: at(w), height: at(h), preserveAspectRatio: "none", href: address })]);
+				[element("image", { width: at(w), height: at(h), preserveAspectRatio: "none", href: url })]);
 			if (!is_across && !is_down) return into.append(own);
 			into.append(element("g", { transform: `matrix(${is_across ? -1 : 1} 0 0 ${is_down ? -1 : 1} ${at(is_across ? 2 * box.x + box.w : 0)} ${at(is_down ? 2 * box.y + box.h : 0)})` }, [own]));
 		},

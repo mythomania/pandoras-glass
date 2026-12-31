@@ -344,7 +344,9 @@ might as well think carefully about it".
   which updates there are, which needs a marketplace to be asked; other programs, GNOME Shell being the next that fits.
 - **Who gets which version:** "phased rollouts should just be compositions", and "same with perhaps a/b testing, feature flags etc". Picking computers, waiting,
   and what counts as better are functions ("we can run arbitrary code so").
-- **Settings of every program,** as in ~/git/rhizone/settings: described by data or by Lua, one interface, and written once on top of that. Schemas that
+- **Settings of every program:** ~/git/rhizone/settings becomes part of the app, "folding their entire domain in": finding, reading, writing, merging, versioning and syncing the
+  settings of every program on every system. Ours are those of one more program. It needs a settings UI generated from the descriptions, for people who never see a
+  settings file; "Settings…" today opens our file as a tree. Described by data or by Lua, one interface, and written once on top of that. Schemas that
   exist are read: GSettings, JSON Schema, NixOS options first, then others. Installing, updating and removing software is "yes, big gap".
 - **Which interfaces a program has** is said in one place for each protocol (HTTP, MCP, D-Bus, a command line), and an interface is named by a URL "like
   xmlns", which is only compared. Optional additions keep the URL, anything else gets a new one.
@@ -411,7 +413,26 @@ might as well think carefully about it".
   or copy. An eyedropper takes the place of "Pick from screen", and "Other…" goes: in a window it only asks for a code. What is selected changes while dragging. The user
   tries it before it's final. To fix along with it, both in the tools for drawing over a picture: after a color or fill is chosen with the keyboard, the first stroke
   draws nothing; and clicking elsewhere throws away text typed with the text tool, which only Enter keeps.
-- **A website,** "which we do want". Nothing about it has been discussed yet.
+- **The readme,** for the public repository (`mythomania/pandoras-glass`), which has none. A draft is on the branch `readme`: "not shit as a starting point but not what i want",
+  "wrong register", "its empty and not full of the right content". What the user said about it:
+  - "this readme is targeted towards users. we can show some neat features/trivia for programmers but they're not the primary audience".
+  - On top: the icon, centered, and "pandora's glass" in lowercase with "- unlock your computer -" below. "i dont want it to sound like aislop".
+  - A list of what it can do "misrepresents it", and "no number of examples can depict that accurately".
+  - What it can't do yet is "poisoning": "for linux and windows", "needs wayland for now". Shortcuts and the path of the settings file are "worrying", and `git clone` is
+    "too difficult". The license is a "nothingburger". The screenshot of a made-up garden project got an "ew?".
+  - "readme is ux design". The assistant's, not answered: two buttons, "Try it" and "Download" (both below), and what is for programmers at the very end.
+- **A website,** "which we do want". The assistant's: it could be "Try it".
+- **A download** that somebody who isn't a programmer can start. There is none: `lua/windows/packaged/package.lua` makes a zip for Windows that isn't published, and Linux has nothing.
+- **X11 and Arcan** as implementations of the window interfaces, beside Wayland and Windows. On X11 the app doesn't start today: "no Wayland compositor". docs/screens.md has an
+  estimate of 2,500 to 4,000 lines for X11, which nobody has tried; for Arcan nothing was looked into except its readme. Asked and not answered: whether X11 and the download come
+  before screenshots and the pencil.
+- **The app in a browser, without a computer behind it:** "i like the concept but how". It is the app itself and no demo. The UI already runs there, compiled to JavaScript; what it
+  asks for is answered by `lua/web/resource_server.lua` on the computer, which needs only plain Lua modules and could run in the page (not tried). The assistant's: files in
+  the browser's own storage, in Chromium also a folder that is picked; Web Audio, `getUserMedia`, `getDisplayMedia`, WebGPU; our native libraries as WebAssembly. In the
+  way: much of the app reads a file or waits for the next event and stands still meanwhile, which a page mostly may not. After `Computer` is split up.
+- **Splitting up `Computer`:** one record with about 80 fields. Many files in `lua/pdog/startup` take all of it and use little; each system has to answer for every field;
+  some belong to one system only (`connect_dbus`), and some to none (`start_page_builder`). The assistant's: each part names the interfaces it needs, each system offers
+  the ones it has, and what needs a missing one isn't offered. Most of these interfaces exist. Needs a design; what checks today that no system forgets a field needs a successor.
 - **From a file to its folder:** "how show in folder". A file's window has no way to it: "Go to parent folder" (Alt+Up) is only offered where a folder is shown, and "Show path"
   only shows text. The user's example was "ctrl+clicking an arbitrary path segment in the filename", and "we should support EVERY natural way". The list is the
   assistant's, and the user agreed that this is the idea; it isn't complete: Alt+Up; the right-click menu; the search, by any words for it ("show in folder", "reveal",
@@ -423,6 +444,15 @@ might as well think carefully about it".
 - **Where a window opens that a command opened** (`bin/pdog PATH`): "why doesnt it open on the workspace the cursor is on/under the cursor". Hyprland places it, probably by
   the `HL_INITIAL_WORKSPACE_TOKEN` that the command inherited. The assistant's proposal, not answered yet: what is newly opened appears at the cursor where the desktop
   allows it, and restored windows go back to their places.
+- **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands".
+  It is manual: `lua/pdog/startup/single_instance.lua` matches each option by hand, `pdog do` only has actions that need no window, and opening a file that is open says
+  nothing of only bringing its window to the front. Not even a second window of the same file can be opened from there. It should be "intuitive for llms".
+  - The assistant's: commands, options, help and errors come from the descriptions that `lua/web/resource_server.lua` already gives the page (addresses, functions, their
+    parameters and results). An answer says what happened and which command does the other likely thing (`--new-window`). Missing: what an action can be done to is
+    decided in an open window's code, and actions have no results.
+  - **What a caller may do:** "we cant travel up parent processes? obviously still can be manipulated but still". The process at the other end of the connection and all its
+    parents, with their command lines, say who calls, such as `backup.py` started by Claude Code. That it can be faked is no reason against it. The assistant's: pdog asks the first
+    time, with that chain in the question, and the person chooses how far the answer reaches; a caller whose chain is broken counts as unknown.
 
 ## LuaJIT
 

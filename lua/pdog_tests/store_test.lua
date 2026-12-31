@@ -43,14 +43,14 @@ function T.after_an_error_nothing_of_a_change_is_there()
 		local one = store.create_object()
 		store.change({ "begin" }, function() one.set("title", "Before") end)
 		local songs = store.find_objects({ object_type = "song" })
-		eq(songs.count(), 0)
+		eq(songs.count_items(), 0)
 		refused("no more", store.change, { "x" }, function()
 			one.set("title", "After") one.set("kind", "song") one.set("new field", 1)
 			store.create_object().set("title", "Another")
-			eq(songs.count(), 1, "in the middle of it")
+			eq(songs.count_items(), 1, "in the middle of it")
 			error("no more", 0)
 		end)
-		eq(one.text("title"), "Before") eq(songs.count(), 0) eq(#store.log(), 1) eq(#one.list_past_values("new field"), 0)
+		eq(one.text("title"), "Before") eq(songs.count_items(), 0) eq(#store.log(), 1) eq(#one.list_past_values("new field"), 0)
 		refused("outside of a change", one.set, "title", "x")
 		refused("a change inside of a change", store.change, { "x" }, function() store.change({ "y" }, function() end) end)
 		refused("isn't UTF-8", store.change, { "x" }, function() one.set("title", "\255") end)
@@ -111,7 +111,7 @@ function T.what_is_handed_out_leads_no_further()
 		assert(ocr.get_named_object("song/1").id ~= song.id)
 		eq(ocr.get_named_object("song/1").text("title"), nil)
 		-- What is found, listed and looked up is only from in here.
-		eq(ocr.find_objects({}).count(), 2) eq(ocr.at(1).find_objects({}).count(), 2) eq(ocr.find_objects({ conditions = text_has("secret") }).count(), 0)
+		eq(ocr.find_objects({}).count_items(), 2) eq(ocr.at(1).find_objects({}).count_items(), 2) eq(ocr.find_objects({ conditions = text_has("secret") }).count_items(), 0)
 		for _, entry in ipairs(ocr.log()) do
 			eq(entry.description, nil, "words of others")
 			for _, id in ipairs(entry.list_changed_object_ids()) do assert(id == page.id or id == mark.id) end
@@ -208,13 +208,13 @@ function T.lists_and_words_say_nothing_about_what_is_outside()
 		local ocr = keeper.create_program_store(OCR, page)
 		-- What a link leads to is known by its id.
 		local by_text = ocr.find_objects({ order = "text" })
-		eq(by_text.name(sword.id), "") eq(select(2, by_text.index_of(sword.id)), false)
+		eq(by_text.get_name(sword.id), "") eq(select(2, by_text.find_index_of(sword.id)), false)
 		-- Where it would be in the list would tell what it says.
 		ocr.change({ "x" }, function() for _, text in ipairs({ "a", "b" }) do ocr.create_object().set("text", text) end end)
-		local place = by_text.index_of(sword.id)
+		local place = by_text.find_index_of(sword.id)
 		store.change({ "x" }, function() sword.set("text", "zzz") end)
-		eq(by_text.index_of(sword.id), place)
-		eq(ocr.find_objects({ links = { shows = sword.id } }).count(), 1, "its own mark")
+		eq(by_text.find_index_of(sword.id), place)
+		eq(ocr.find_objects({ links = { shows = sword.id } }).count_items(), 1, "its own mark")
 		-- A word from before there was anything to hide.
 		local later = store.create_object()
 		store.change({ "x" }, function() mark.set_link("next", later) end)
@@ -263,13 +263,13 @@ function T.things_on_each_other_in_a_circle_end_nowhere()
 		ocr.change({ "x" }, function() one.set("text", "one") other.set("text", "other") other.set_link("of", one) end)
 		ocr.change({ "x" }, function() one.set_link("of", other) end)
 		-- They are on no page any more, and nothing waits for an end.
-		eq(ocr.find_object(one.id), nil) eq(ocr.find_objects({}).count(), 2) eq(#page.list_child_objects(), 1) eq(#ocr.log(), 1)
-		eq(store.find_object(one.id).list_child_objects()[1].id, other.id) eq(store.find_objects({}).count(), 6)
+		eq(ocr.find_object(one.id), nil) eq(ocr.find_objects({}).count_items(), 2) eq(#page.list_child_objects(), 1) eq(#ocr.log(), 1)
+		eq(store.find_object(one.id).list_child_objects()[1].id, other.id) eq(store.find_objects({}).count_items(), 6)
 		store.change({ "x" }, function() store.find_object(one.id).set_link("of", page) end)
-		eq(ocr.find_object(other.id).text("text"), "other") eq(ocr.find_objects({}).count(), 4)
+		eq(ocr.find_object(other.id).text("text"), "other") eq(ocr.find_objects({}).count_items(), 4)
 		-- The page itself in a circle with its part.
 		store.change({ "x" }, function() page.set_link("of", store.find_object(other.id)) end)
-		eq(ocr.find_objects({}).count(), 4) eq(ocr.find_object(page.id).text("title"), "Chapter 3")
+		eq(ocr.find_objects({}).count_items(), 4) eq(ocr.find_object(page.id).text("title"), "Chapter 3")
 	end)
 end
 
@@ -366,22 +366,22 @@ function T.undo_of_a_page_takes_what_programs_put_on_it_along()
 		local line, note = ocr.create_object(), ocr.create_object()
 		ocr.change({ "read" }, function() line.set("text", "a line") note.set("text", "on the mark") note.set_link("of", ocr.find_object(mark.id)) end)
 		local all = store.find_objects({})
-		eq(all.count(), 4)
+		eq(all.count_items(), 4)
 		local back = doing.undo_last_change()
-		eq(#back.changed_object_ids, 4) eq(#back.unreverted_fields, 0) eq(all.count(), 0) eq(page.is_deleted(), true) eq(store.find_object(note.id).is_deleted(), true)
+		eq(#back.changed_object_ids, 4) eq(#back.unreverted_fields, 0) eq(all.count_items(), 0) eq(page.is_deleted(), true) eq(store.find_object(note.id).is_deleted(), true)
 		refused("is deleted", ocr.change, { "x" }, function() ocr.create_object().set("text", "late") end)
-		eq(#doing.redo_last_change().changed_object_ids, 4) eq(all.count(), 4) eq(#page.list_child_objects(), 2) eq(page.text("title"), "One")
+		eq(#doing.redo_last_change().changed_object_ids, 4) eq(all.count_items(), 4) eq(#page.list_child_objects(), 2) eq(page.text("title"), "One")
 
 		-- A person has written on it since: then it's no longer only this change that it's there for.
 		store.change({ "correct" }, function() store.find_object(line.id).set("text", "a better line") end)
 		back = doing.undo_last_change()
-		eq(#back.changed_object_ids, 0) eq(back.unreverted_fields[1].unreverted_reason, "changed") eq(back.undo_change_number, nil) eq(all.count(), 4)
+		eq(#back.changed_object_ids, 0) eq(back.unreverted_fields[1].unreverted_reason, "changed") eq(back.undo_change_number, nil) eq(all.count_items(), 4)
 
 		-- With nothing else on it, nothing of it stays, and nothing can be put there from then on.
 		local other = store.create_object()
 		doing.change({ "new page" }, function() other.set("title", "Two") end)
 		local late = keeper.create_program_store(OCR, other)
-		eq(#doing.undo_last_change().changed_object_ids, 1) eq(other.is_deleted(), false) eq(all.count(), 4)
+		eq(#doing.undo_last_change().changed_object_ids, 1) eq(other.is_deleted(), false) eq(all.count_items(), 4)
 		refused("is deleted", late.change, { "x" }, function() late.create_object().set("text", "late") end)
 		refused("is deleted", store.change, { "x" }, function() mark.set_link("of", other) end)
 		eq(#doing.redo_last_change().changed_object_ids, 1) eq(other.text("title"), "Two")
@@ -420,8 +420,8 @@ function T.a_list_gives_all_its_ids_at_once()
 		for _, query in ipairs({ { object_type = "song" }, { object_type = "rare" }, { conditions = text_has("song 1") }, { conditions = text_has("nothing") }, {} }) do
 			local list = store.find_objects(query)
 			local ids = list.ids()
-			eq(#ids, list.count())
-			for i, id in ipairs(ids) do eq(id, list.key_at(i)) end
+			eq(#ids, list.count_items())
+			for i, id in ipairs(ids) do eq(id, list.find_key_at(i)) end
 		end
 	end)
 end
@@ -436,7 +436,7 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 		finish(keeper)
 		local list, theirs, doing = store.find_objects({ object_type = "song" }), second.user_store.find_objects({ object_type = "song" }), store.get_undo_history("a window")
 		second.detect_external_changes()
-		eq(list.count(), 40) eq(theirs.count(), 40)
+		eq(list.count_items(), 40) eq(theirs.count_items(), 40)
 		standing_still(function()
 			local order, count = {}, nil
 			local function ended(name) return function(why) order[#order + 1] = why or name end end
@@ -444,9 +444,9 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 				-- Whoever writes sees what they wrote, in a list that others look at as well.
 				for i, song in ipairs(songs) do
 					song.delete()
-					if i == 2 then eq(list.count(), 38) end
+					if i == 2 then eq(list.count_items(), 38) end
 				end
-				count = list.count()
+				count = list.count_items()
 			end, ended("all")), false)
 			-- What is done meanwhile comes after it, and finds what it left.
 			eq(store.change({ "rename" }, function() songs[1].set("title", songs[1].is_deleted() and "deleted" or "there") end, ended("rename")), false)
@@ -457,8 +457,8 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 				local waiting, wrote = keeper.get_pending_change_count()
 				eq(waiting, 3) assert(wrote and wrote >= last, "it doesn't say how far it is")
 				last = wrote
-				eq(list.count(), 40) eq(songs[1].is_deleted(), false) eq(#store.log(), 1) eq(doing.describe_next_steps(), nil)
-				second.detect_external_changes() eq(theirs.count(), 40)
+				eq(list.count_items(), 40) eq(songs[1].is_deleted(), false) eq(#store.log(), 1) eq(doing.describe_next_steps(), nil)
+				second.detect_external_changes() eq(theirs.count_items(), 40)
 				eq(keeper.sync(function() end), false)
 			end
 			assert(last > 5)
@@ -467,7 +467,7 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 			local is_seen, of = false, nil
 			while keeper.get_pending_change_count() > 0 do
 				keeper.process_pending_work(0)
-				if order[1] and not order[2] then is_seen = is_seen or list.count() == 0 end
+				if order[1] and not order[2] then is_seen = is_seen or list.count_items() == 0 end
 				if order[2] then of = select(3, keeper.get_pending_change_count()) or of end
 			end
 			eq(count, 0) eq(is_seen, true) eq(of, 40)
@@ -475,7 +475,7 @@ function T.a_change_that_takes_long_is_seen_as_a_whole()
 			eq(words(order), "all rename back 40 theirs")
 		end)
 		keeper.detect_external_changes()
-		eq(list.count(), 40) eq(songs[1].text("title"), "deleted") eq(songs[2].text("title"), "Theirs")
+		eq(list.count_items(), 40) eq(songs[1].text("title"), "deleted") eq(songs[2].text("title"), "Theirs")
 		eq(#store.log(), 5) eq(store.log()[4].description, "delete all") eq(select(2, doing.describe_next_steps()), "delete all")
 		second.close()
 	end)
@@ -507,21 +507,21 @@ function T.nothing_of_a_long_change_stays_if_it_fails_or_the_program_ends()
 				error("no more", 0)
 			end, function(reason) why = reason end), false)
 			while keeper.get_pending_change_count() > 0 do
-				eq(store.find_objects({}).count(), 1)
+				eq(store.find_objects({}).count_items(), 1)
 				keeper.process_pending_work(0)
 			end
-			eq(why, "no more") eq(song.text("title"), "One") eq(store.find_objects({}).count(), 1) eq(#store.log(), 1)
+			eq(why, "no more") eq(song.text("title"), "One") eq(store.find_objects({}).count_items(), 1) eq(#store.log(), 1)
 			-- Somebody opens it while it's under way, as if this program had ended there.
 			store.change({ "later" }, function() for i = 1, 20 do store.create_object().set("title", "New " .. i) end end)
 			for _ = 1, 10 do keeper.process_pending_work(0) end
 			assert(select(2, keeper.get_pending_change_count()) > 5)
 			local other = open(path)
-			eq(other.user_store.find_objects({}).count(), 1) eq(#other.user_store.log(), 1)
+			eq(other.user_store.find_objects({}).count_items(), 1) eq(#other.user_store.log(), 1)
 			other.close()
 			eq(keeper.close(), 0)
 		end)
 		local again = open(path)
-		eq(again.user_store.find_objects({}).count(), 21) eq(#again.user_store.log(), 2)
+		eq(again.user_store.find_objects({}).count_items(), 21) eq(#again.user_store.log(), 2)
 		again.close()
 		keeper.close = function() end
 	end)
@@ -549,7 +549,7 @@ function T.a_long_change_can_do_what_any_change_can()
 				refused("a change inside of a change", store.change, { "y" }, function() end)
 			end, function(why) trouble = why end)
 			while keeper.get_pending_change_count() > 0 do keeper.process_pending_work(0) end
-			eq(trouble, nil) eq(count, 15) eq(words_of_it[1].text("title"), "d") eq(store.find_objects({}).count(), 9)
+			eq(trouble, nil) eq(count, 15) eq(words_of_it[1].text("title"), "d") eq(store.find_objects({}).count_items(), 9)
 		end)
 	end)
 end
@@ -590,8 +590,8 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		eq(page.at(2).text("title"), "Chapter 3") eq(page.at(2).text("language"), "ja") eq(page.at(1).text("language"), nil) eq(page.at(0).text("title"), nil)
 		eq(#mark.at(2).links("shows"), 1) eq(#mark.at(3).links("shows"), 0) eq(sword.at(2).is_deleted(), false) eq(sword.at(3).is_deleted(), true)
 		-- Everything.
-		eq(store.at(2).find_objects({ object_type = "page" }).count(), 1) eq(store.at(2).find_object(store.at(2).find_objects({ object_type = "page" }).key_at(1)).text("title"), "Chapter 3")
-		eq(store.at(2).find_objects({ object_type = "entry" }).count(), 1) eq(store.at(3).find_objects({ object_type = "entry" }).count(), 0) eq(store.at(0).find_objects({}).count(), 0)
+		eq(store.at(2).find_objects({ object_type = "page" }).count_items(), 1) eq(store.at(2).find_object(store.at(2).find_objects({ object_type = "page" }).find_key_at(1)).text("title"), "Chapter 3")
+		eq(store.at(2).find_objects({ object_type = "entry" }).count_items(), 1) eq(store.at(3).find_objects({ object_type = "entry" }).count_items(), 0) eq(store.at(0).find_objects({}).count_items(), 0)
 		eq(store.find_last_change_until(was[2].changed_at_unix_seconds), 1) eq(store.find_last_change_until(0), 0) eq(store.find_last_change_until(math.huge), 5)
 		eq(#store.log(), 5) eq(store.log(4, 2)[1].change_number, 3) eq(#store.log(4, 2), 2) eq(words(store.log()[1].list_changed_object_ids()), later.id)
 		-- Back: one field, all of it, and that taken back again.
@@ -601,7 +601,7 @@ function T.any_earlier_state_can_be_seen_and_brought_back()
 		doing.change({ "as it was" }, function() store.restore_objects(2) end)
 		eq(page.text("language"), "ja", "what a program said is said by the person now") eq(page.list_field_statements("language")[1].author.program, "")
 		eq(page.list_field_statements("language")[2].value, "en") eq(sword.is_deleted(), false) eq(#mark.links("shows"), 1) eq(later.is_deleted(), true)
-		eq(store.find_objects({ object_type = "page" }).count(), 1)
+		eq(store.find_objects({ object_type = "page" }).count_items(), 1)
 		doing.undo_last_change()
 		eq(later.is_deleted(), false) eq(sword.is_deleted(), true) eq(page.text("language"), "en")
 	end)
@@ -614,10 +614,10 @@ function T.a_kind_that_a_failed_change_was_the_first_to_use_is_sorted_later()
 		local store = keeper.user_store
 		refused("no more", store.change, { "x" }, function()
 			store.create_object().set("kind", "song")
-			eq(store.find_objects({ object_type = "song" }).count(), 1)
+			eq(store.find_objects({ object_type = "song" }).count_items(), 1)
 			error("no more", 0)
 		end)
-		eq(store.find_objects({ object_type = "song", order = "size" }).count(), 0)
+		eq(store.find_objects({ object_type = "song", order = "size" }).count_items(), 0)
 		finish(keeper)
 		local thing = store.create_object()
 		store.change({ "x" }, function() thing.set("kind", "song") thing.set("title", "One") end)
@@ -771,7 +771,7 @@ function T.what_is_no_text_is_refused_wherever_it_comes_in()
 		refused("UTF-8", keeper.create_program_store, { program = "a", version = bad })
 		eq(#store.log(), 0) eq(store.find_object(one.id), nil)
 		-- Looking for it finds nothing.
-		eq(one.text(bad), nil) eq(store.find_objects({ object_type = bad }).count(), 0) eq(store.find_objects({ conditions = text_has(bad) }).count(), 0)
+		eq(one.text(bad), nil) eq(store.find_objects({ object_type = bad }).count_items(), 0) eq(store.find_objects({ conditions = text_has(bad) }).count_items(), 0)
 	end)
 end
 

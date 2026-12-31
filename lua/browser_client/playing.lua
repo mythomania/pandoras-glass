@@ -204,7 +204,7 @@ function M.new(browser, put_there, from)
 		end
 		told({ page = function()
 			local name = around.resource.name
-			return { title = name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { discriminator = "document", key = "film", document = "film", label = name } }
+			return { title = name, style_sheet = around.get_theme("unknown", around.resource).unknown, header_elements = {}, main_element = { discriminator = "document", key = "film", document_name = "film", accessible_name = name } }
 		end, documents = function() return document end, size = function(w, h)
 			local wide, high = size()
 			local by = math.min(1, (w or wide) / wide, (h or high) / high)

@@ -81,10 +81,10 @@ local thumbnails = require("image.thumbnails")
 local endings = require("linux.termination_signals")
 local trash = require("linux.trash")
 local zones = require("times.time_zones")
-local desktop_shade = require("ui.desktop_shade")
+local desktop_shade = require("ui.desktop_color_scheme")
 local portal_keys = require("keys.portal_keys")
 local result_types = require("results")
-local desktop_stillness = require("ui.desktop_stillness")
+local desktop_stillness = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
 local places = require("window.window_role")
 local tagged = require("wayland.toplevel_tag_pinning")
@@ -418,7 +418,7 @@ return function(opts)
 
 	local own_data = own_path("data")
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, event_loop = { schedule = socket.schedule, wait = socket.wait }, start_process = start, now_ms = process.now_ms },
-		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.family_face, preferred_face = fonts.preferred_face, list = function(faces, more) return fonts.list(faces, more) end }, process.unix_time)
+		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, more) return fonts.create_font_list(faces, more) end }, process.unix_time)
 
 	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
 		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
@@ -481,7 +481,7 @@ return function(opts)
 		},
 		sound_output_device = output,
 		pdf_support = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
-		font_reader = require("font.font_reader").new({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
+		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start, files = on_disk, memory = memory, program_folder_path = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
 		user_font_folder_path = path.join(base("data"), "fonts"),
 		open_video = media.open_film,
 		open_image_source = media.open_picture,
@@ -521,7 +521,7 @@ return function(opts)
 		end,
 		subscribe_to_dark_mode = function(told)
 			--: is(told, Function({ Boolean }, {}))
-			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			return desktop_shade.watch_dark_color_preference(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		create_application_list = function(folder_at)
 			--: is(folder_at, Function({ String }, { folder.Folder }))
@@ -570,7 +570,7 @@ return function(opts)
 		end,
 		subscribe_to_reduced_motion = function(told)
 			--: is(told, Function({ Boolean }, {}))
-			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+			return desktop_stillness.watch_reduced_motion_preference(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		read_time_zone_file = zone,
 		open_preview_cache = function(o)

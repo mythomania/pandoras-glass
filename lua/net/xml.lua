@@ -35,7 +35,7 @@ local function decode_references(text)
 		--: is(name, String)
 		local hexadecimal_digits = name:match("^#x(%x+)$")
 		local code_point = hexadecimal_digits and tonumber(hexadecimal_digits, 16) or tonumber(name:match("^#(%d+)$") or "")
-		if code_point then return code_point > 0 and code_point < 0x110000 and (code_point < 0xD800 or code_point > 0xDFFF) and utf8.char(code_point) or error("not a character: &" .. name .. ";", 0) end
+		if code_point then return code_point > 0 and code_point < 0x110000 and (code_point < 0xD800 or code_point > 0xDFFF) and utf8.encode_code_point(code_point) or error("not a character: &" .. name .. ";", 0) end
 		return CHARACTER_BY_ENTITY[name] or error("an unknown entity: &" .. name:sub(1, 20) .. ";", 0)
 	end))
 end
@@ -62,7 +62,7 @@ local function parse_document(text)
 		text = text:gsub("[\128-\255]", function(byte_text)
 			--: is(byte_text, String)
 			local code = byte_text:byte() or 0
-			return utf8.char(WINDOWS_1252_CODE_POINTS[code] or code)
+			return utf8.encode_code_point(WINDOWS_1252_CODE_POINTS[code] or code)
 		end)
 	end
 	local document = M.create_element("", "")

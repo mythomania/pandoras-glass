@@ -103,9 +103,9 @@ function M.run(seed, count, line)
 		if kind == 1 then
 			local beginning = text(2)
 			local whole = pick(2) == 1 and beginning .. text(3) or text(4)
-			line(step .. " starts " .. tostring(texts.starts(whole, beginning)))
+			line(step .. " starts " .. tostring(texts.starts_with(whole, beginning)))
 		elseif kind == 2 then
-			line(step .. " fold " .. texts.fold(text(8)))
+			line(step .. " fold " .. texts.lowercase_ascii(text(8)))
 		elseif kind == 3 then
 			local part = text(2)
 			line(step .. " repeats " .. tostring(texts.is_repetition_of(pick(2) == 1 and part .. part .. part or text(3), part)))

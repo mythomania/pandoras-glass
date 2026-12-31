@@ -28,7 +28,7 @@ code, pre { font-weight: var(--code-weight, 400); font-feature-settings: var(--c
 const AHEAD = "600px";
 
 /** @param {number} color 0xAARRGGBB */
-const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
+const css = (color) => `${looks.format_hex_color(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
 
 /** Sets the colors that the rules of lua/pages/from_document.lua use as variables. @param {HTMLElement} host @param {Document} document */
 function put_colors(host, document) {
@@ -298,7 +298,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		});
 		/** @type {Surface} */
 		const surface = {
-			is: () => ({ role: "document", is_focus_requested: asks, focused: () => void (asks = false) }),
+			is: () => ({ role: "document", is_focus_requested: asks, on_focus_change: () => void (asks = false) }),
 			put(one) {
 				node = one;
 				const root = one.shadowRoot ?? one.attachShadow({ mode: "open" });

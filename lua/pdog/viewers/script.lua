@@ -43,9 +43,9 @@ M.START_BYTES = 4096
 -- A terminals.terminal_element as what a page shows for a `document`.
 local Seen = {}
 Seen.__index = Seen
-function Seen:element(key, grows)
+function Seen:create_element(key, grows)
 	--: is(key, String); is(grows, Boolean)
-	return self.part:element(key, grows)
+	return self.part:create_element(key, grows)
 end
 --: extends(Seen, shown.DocumentView)
 
@@ -135,9 +135,9 @@ function M.new(o)
 				local person = around.person
 				terminal = own
 				part = parts.new(own, { style = function(weight)
-					local lettered = person.lettered
-					return lettered and lettered(LETTERS, "fixed") or person.style(LETTERS, weight)
-				end, colors = drawing.colors(person.dark == true), ui_state = around.kept, picture = nil, on_event = function(what)
+					local lettered = person.find_text_style_in_font
+					return lettered and lettered(LETTERS, "fixed") or person.get_text_style(LETTERS, weight)
+				end, colors = drawing.colors(person.prefers_dark_colors == true), ui_state = around.kept, picture = nil, on_event = function(what)
 					if what.discriminator == "ended" and terminal == own then
 						ending = what.exit_result
 						changed()
@@ -212,12 +212,12 @@ function M.new(o)
 		local view = { page = function()
 			noted:record_read("state")
 			local sheet = around.get_theme("unknown", around.resource).unknown
-			if part then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "terminal", document = "terminal", label = name } } end
-			return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
+			if part then return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "document", key = "terminal", document_name = "terminal", accessible_name = name } } end
+			return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
 		end, documents = function()
 			local now = part
 			if not now then error("nothing runs", 0) end
-			return setmetatable({ part = now, bar = now.bar, searched = now.searched, has_fixed_size = nil }, Seen)
+			return setmetatable({ part = now, scroll_bar_state = now.scroll_bar_state, searchable_content = now.searchable_content, has_fixed_size = nil }, Seen)
 		end, notes = function()
 			noted:record_read("state")
 			local ended = ending

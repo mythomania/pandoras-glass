@@ -24,7 +24,7 @@ local MINUTE_MS = 60000
 -- create_custom_invitation_link(): Replaces HostedSite:create_invitation_link(), for example to grant access to one folder.
 -- describe_access(device): Returns what the device has access to. The text is followed by a comma and when the device was connected.
 -- access_description: A sentence about what a newly connected device can do.
---: DeviceConnectionViewOptions = { hosted_site = web_server.HostedSite, create_custom_invitation_link = Optional(Function({}, { String })), describe_access = Optional(Function({ device_registry.DeviceInfo }, { String })), access_description = String, copy_to_clipboard = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
+--: DeviceConnectionViewOptions = { hosted_site = web_server.HostedSite, create_custom_invitation_link = Optional(Function({}, { String })), describe_access = Optional(Function({ device_registry.DeviceInfo }, { String })), access_description = String, copy_to_clipboard = Function({ String }, {}), timers = timers.TimerQueue, memory = memories.Memory }
 
 local DeviceConnectionView = {}
 DeviceConnectionView.__index = DeviceConnectionView
@@ -133,7 +133,7 @@ end
 -- code), "address" (the link), "actions" (the group of the copy button), "device" and "about" (the details of a device) are used. There is
 -- no QR code for a link to localhost, because it would lead another device to itself.
 function DeviceConnectionView:create_elements(style_sheet)
-	--: is(style_sheet, style_sheets.Sheet)
+	--: is(style_sheet, style_sheets.StyleSheet)
 	--: returns(List(page_description.PageElement))
 	local options, change_log = self.options, self.change_log
 	local connected_devices, invitation_link = options.hosted_site.device_registry:list_devices(), get_current_link(self)
@@ -149,7 +149,7 @@ function DeviceConnectionView:create_elements(style_sheet)
 		end } } },
 	}
 	--: is(link_elements, List(page_description.PageElement))
-	if self.qr_code_image then table.insert(link_elements, 1, { discriminator = "picture", key = "code", style_rule = style_sheet.code, picture = "code", label = "QR code of the link" }) end
+	if self.qr_code_image then table.insert(link_elements, 1, { discriminator = "picture", key = "code", style_rule = style_sheet.code, picture_name = "code", alternative_text = "QR code of the link" }) end
 	local elements = {
 		{ discriminator = "heading", key = "title", text = "Connect a device" },
 		{ discriminator = "text", key = "gives", text = options.access_description },
@@ -160,10 +160,10 @@ function DeviceConnectionView:create_elements(style_sheet)
 	for _, device in ipairs(connected_devices) do
 		local name, connected_page_count = device_name_from_user_agent(device.reported_user_agent), options.hosted_site:count_connected_pages(device.id)
 		local access_text = options.describe_access and options.describe_access(device) .. ", " or ""
-		elements[#elements + 1] = { discriminator = "group", key = device.id, style_rule = style_sheet.device, label = name, children = {
+		elements[#elements + 1] = { discriminator = "group", key = device.id, style_rule = style_sheet.device, accessible_name = name, children = {
 			{ discriminator = "text", key = "name", text = name },
 			{ discriminator = "text", key = "about", style_rule = style_sheet.about, text = access_text .. (access_text == "" and "Connected " or "connected ") .. format_elapsed_time(get_displayed_unix_seconds(self) - device.registered_since_unix_seconds) .. (connected_page_count > 0 and ", open now" or "") },
-			{ discriminator = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() options.hosted_site:remove_device(device.id) end },
+			{ discriminator = "button", key = "end", text = "Disconnect", accessible_name = "Disconnect " .. name, press = function() options.hosted_site:remove_device(device.id) end },
 		} }
 	end
 	return elements

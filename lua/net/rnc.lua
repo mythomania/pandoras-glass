@@ -8,10 +8,10 @@ local types = require("net.service_types")
 local M = {}
 
 --: local Type = types.DataType
---: DocumentElement = { xml_namespace = String, name = String, type = Type }
+--: RootElement = { xml_namespace = String, name = String, type = Type }
 --: RncToken = { discriminator = OneOf("word", "text", "mark"), text = String }
--- operator: ",", "&" or "|" for groups, "?", "*" or "+" for repetition.
---: RncPattern = { discriminator = OneOf("group", "often", "element", "attribute", "ref", "text", "words", "data", "empty"), operator = String, text = String, nodes = List(RncPattern) }
+-- pattern_operator: ",", "&" or "|" for groups, "?", "*" or "+" for repetition.
+--: RncPattern = { discriminator = OneOf("group", "often", "element", "attribute", "ref", "text", "words", "data", "empty"), pattern_operator = String, text = String, nodes = List(RncPattern) }
 --: ElementContent = { fields = List(types.Field), text_types = List(Type), allows_others = Boolean }
 
 local MAX_DEPTH = 24
@@ -38,7 +38,7 @@ end
 -- Returns the elements that a document can start with, and the problems found in the schema.
 function M.parse_schema(text)
 	--: is(text, String)
-	--: returns(List(DocumentElement), List(String))
+	--: returns(List(RootElement), List(String))
 	local tokens, position = tokenize(text), 1
 	local problems, namespace_by_prefix, definitions = {}, { xml = "http://www.w3.org/XML/1998/namespace" }, {}
 	--: is(problems, List(String)); is(namespace_by_prefix, Map(String, String)); is(definitions, Map(String, RncPattern))
@@ -72,7 +72,7 @@ function M.parse_schema(text)
 		--: returns(RncPattern)
 		if not skip_token("{") then
 			problems[#problems + 1] = "a { is missing"
-			return { discriminator = "empty", operator = "", text = "", nodes = {} }
+			return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} }
 		end
 		local inner_pattern = parse_pattern()
 		if not skip_token("}") then problems[#problems + 1] = "a } is missing" end
@@ -83,12 +83,12 @@ function M.parse_schema(text)
 		skip_annotations()
 		local token = tokens[position]
 		position = position + 1
-		if not token then return { discriminator = "empty", operator = "", text = "", nodes = {} } end
-		if token.discriminator == "text" then return { discriminator = "words", operator = "", text = token.text, nodes = {} } end
+		if not token then return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} } end
+		if token.discriminator == "text" then return { discriminator = "words", pattern_operator = "", text = token.text, nodes = {} } end
 		if token.discriminator == "mark" then
 			if token.text ~= "(" then
 				problems[#problems + 1] = "can't be read: " .. token.text
-				return { discriminator = "empty", operator = "", text = "", nodes = {} }
+				return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} }
 			end
 			local inner_pattern = parse_pattern()
 			if not skip_token(")") then problems[#problems + 1] = "a ) is missing" end
@@ -105,26 +105,26 @@ function M.parse_schema(text)
 				while tokens[position] and not is_next("{") do position = position + 1 end
 			end
 			local inner = parse_braced_pattern()
-			return { discriminator = word == "element" and "element" or "attribute", operator = "", text = name_class, nodes = { inner } }
-		elseif word == "text" or word == "string" or word == "token" then return { discriminator = "text", operator = "", text = "", nodes = {} }
-		elseif word == "empty" or word == "notAllowed" then return { discriminator = "empty", operator = "", text = "", nodes = {} }
+			return { discriminator = word == "element" and "element" or "attribute", pattern_operator = "", text = name_class, nodes = { inner } }
+		elseif word == "text" or word == "string" or word == "token" then return { discriminator = "text", pattern_operator = "", text = "", nodes = {} }
+		elseif word == "empty" or word == "notAllowed" then return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} }
 		elseif word == "mixed" or word == "list" then
 			local inner = parse_braced_pattern()
-			return { discriminator = "group", operator = ",", text = "", nodes = { { discriminator = "text", operator = "", text = "", nodes = {} }, inner } }
+			return { discriminator = "group", pattern_operator = ",", text = "", nodes = { { discriminator = "text", pattern_operator = "", text = "", nodes = {} }, inner } }
 		elseif word:find(":", 1, true) then
 			if is_next("{") then
 				while tokens[position] and not is_next("}") do position = position + 1 end
 				position = position + 1
 			end
-			return { discriminator = "data", operator = "", text = word:match(":(.*)$") or word, nodes = {} }
+			return { discriminator = "data", pattern_operator = "", text = word:match(":(.*)$") or word, nodes = {} }
 		end
-		return { discriminator = "ref", operator = "", text = word, nodes = {} }
+		return { discriminator = "ref", pattern_operator = "", text = word, nodes = {} }
 	end
 	local function parse_repeated()
 		--: returns(RncPattern)
 		local repeated = parse_primary()
 		for _, mark in ipairs({ "?", "*", "+" }) do if skip_token(mark) then
-			local repetition = { discriminator = "often", operator = mark, text = "", nodes = { repeated } }
+			local repetition = { discriminator = "often", pattern_operator = mark, text = "", nodes = { repeated } }
 			--: is(repetition, RncPattern)
 			repeated = repetition
 		end end
@@ -142,7 +142,7 @@ function M.parse_schema(text)
 			nodes[#nodes + 1] = parse_repeated()
 		end
 		if #nodes == 1 then return first end
-		return { discriminator = "group", operator = mark, text = "", nodes = nodes }
+		return { discriminator = "group", pattern_operator = mark, text = "", nodes = nodes }
 	end
 
 	while tokens[position] do
@@ -243,7 +243,7 @@ function M.parse_schema(text)
 		end
 		local first = node.nodes[1]
 		if node.discriminator == "group" then
-			if node.operator ~= "|" then
+			if node.pattern_operator ~= "|" then
 				for _, inner_node in ipairs(node.nodes) do collect_content(inner_node, content, is_required, is_many, depth + 1) end
 				return
 			end
@@ -276,7 +276,7 @@ function M.parse_schema(text)
 					if not is_seen then add(field) end
 				end
 			end
-		elseif node.discriminator == "often" and first then collect_content(first, content, is_required and node.operator == "+", is_many or node.operator ~= "?", depth + 1)
+		elseif node.discriminator == "often" and first then collect_content(first, content, is_required and node.pattern_operator == "+", is_many or node.pattern_operator ~= "?", depth + 1)
 		elseif node.discriminator == "ref" then
 			local definition = definitions[node.text]
 			if definition then collect_content(definition, content, is_required, is_many, depth + 1) else problems[#problems + 1] = "no rule " .. node.text end
@@ -320,7 +320,7 @@ function M.parse_schema(text)
 	end
 
 	local document_elements = {}
-	--: is(document_elements, List(DocumentElement))
+	--: is(document_elements, List(RootElement))
 	local function add_document_elements(node, depth)
 		--: is(node, RncPattern)
 		--: is(depth, Number)

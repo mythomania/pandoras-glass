@@ -1,7 +1,7 @@
 -- The colors of a text that is being edited: what is known of them by now, moved along with what is typed, and asked for where the text is seen.
 --
 --   coloring.new(colored, told) -> own. colored: from a writing.syntax_highlighter, opened with the text as it is now. told(): something is colored otherwise now
---   own:replaced(from, to, text): the bytes from `from` to before `to` have just become this text (text.edit's follows)
+--   own:replaced(from, to, text): the bytes from `from` to before `to` have just become this text (as text.edit's subscribe_to_changes says it)
 --   own:seen(from, to): this part is drawn now. It's asked for with some more on both sides, once for each state of the text
 --   own:between(from, to) -> the marks that have something there, as far as they are known
 --   own:close()

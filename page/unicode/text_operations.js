@@ -2,26 +2,26 @@
 
 /**
  * @param {string} text
- * @param {string} beginning
+ * @param {string} prefix
  */
-export function starts(text, beginning) {
-	return text.startsWith(beginning);
+export function starts_with(text, prefix) {
+	return text.startsWith(prefix);
 }
 
 /**
- * Returns the text after a prefix, or undefined if it doesn't start with that.
+ * Returns the text after a prefix, or undefined if the text doesn't start with it.
  * @param {string} text
- * @param {string} beginning
+ * @param {string} prefix
  */
-export function strip_prefix(text, beginning) {
-	return text.startsWith(beginning) ? text.slice(beginning.length) : undefined;
+export function strip_prefix(text, prefix) {
+	return text.startsWith(prefix) ? text.slice(prefix.length) : undefined;
 }
 
 /**
  * Converts A to Z to lowercase, and nothing else.
  * @param {string} text
  */
-export function fold(text) {
+export function lowercase_ascii(text) {
 	return text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 }
 
@@ -29,7 +29,7 @@ export function fold(text) {
  * Converts a to z to uppercase, and nothing else.
  * @param {string} text
  */
-export function capital(text) {
+export function uppercase_ascii(text) {
 	return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
 }
 
@@ -39,35 +39,35 @@ export function capital(text) {
  * @param {string} part
  */
 export function is_repetition_of(text, part) {
-	const times = text.length / part.length;
-	return part !== "" && times >= 1 && Number.isInteger(times) && text === part.repeat(times);
+	const repetition_count = text.length / part.length;
+	return part !== "" && repetition_count >= 1 && Number.isInteger(repetition_count) && text === part.repeat(repetition_count);
 }
 
 /**
- * Returns the first `count` characters (code points), or the whole text if it has fewer.
+ * Returns the first `count` code points, or the whole text if it has fewer.
  * @param {string} text
  * @param {number} count
  */
-export function first_characters(text, count) {
-	// A character has at most two UTF-16 code units.
+export function first_code_points(text, count) {
+	// A code point has at most two UTF-16 code units.
 	return Array.from(text.slice(0, 2 * count)).slice(0, count).join("");
 }
 
 /**
- * Returns the last `count` characters (code points), or the whole text if it has fewer.
+ * Returns the last `count` code points, or the whole text if it has fewer.
  * @param {string} text
  * @param {number} count
  */
-export function last_characters(text, count) {
+export function last_code_points(text, count) {
 	return count === 0 ? "" : Array.from(text.slice(-2 * count)).slice(-count).join("");
 }
 
-const utf8 = new TextEncoder();
+const utf8_encoder = new TextEncoder();
 
 /**
- * Returns the length in UTF-8 bytes.
+ * Returns the length in bytes that the text has in UTF-8.
  * @param {string} text
  */
-export function size(text) {
-	return utf8.encode(text).length;
+export function utf8_byte_count(text) {
+	return utf8_encoder.encode(text).length;
 }

@@ -5,7 +5,7 @@
 -- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts
 -- without spaces, and for words that are too long to be natural language. The table `postings` stores where units occur: an fts5 index of
 -- texts such as "12 12n3", which means that unit 12 occurs, in the property with name 3.
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local property = require("search.property")
 local sqlite_database = require("object_store.sqlite_database")
 local index_protocol = require("search.index_protocol")
@@ -228,7 +228,7 @@ function PropertyIndex:read_original_properties(item_id, requested_names)
 		if not requested_names[folded_property.name] then continue end
 		local restored_property, text = folded_property, property.list_texts({ folded_property }, folded_property.name)[1]
 		for i, original_property in ipairs(text and original_properties or {}) do
-			if not used_indexes[i] and original_property.name == folded_property.name and fold(property.list_texts({ original_property }, original_property.name)[1] or "") == text then
+			if not used_indexes[i] and original_property.name == folded_property.name and search_folding.fold_for_search(property.list_texts({ original_property }, original_property.name)[1] or "") == text then
 				used_indexes[i], restored_property = true, original_property
 				break
 			end

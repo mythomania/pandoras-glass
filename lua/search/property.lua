@@ -2,7 +2,7 @@
 --
 -- An item can have several properties with the same name. Names are free-form and case-sensitive. The name of a number includes its unit,
 -- as in "size_bytes".
-local fold = require("unicode.folding")
+local search_folding = require("unicode.search_folding")
 local results = require("results")
 
 local M = {}
@@ -16,7 +16,7 @@ local M = {}
 --: BooleanProperty = { discriminator = "yes or no", name = String, is_true = Boolean }
 --: Property = OneOf(TextProperty, NumberProperty, TimeProperty, BooleanProperty)
 -- A condition matches if any property with its name matches. If name is nil, any property counts.
--- Texts are compared ignoring case, as unicode.folding does.
+-- Texts are compared ignoring case, as unicode.search_folding does.
 --: PropertyExists = { discriminator = "has", name = String }
 --: TextContains = { discriminator = "text has", name = Optional(String), text = results.Content(String) }
 --: TextEquals = { discriminator = "text is", name = Optional(String), text = results.Content(String) }
@@ -134,7 +134,7 @@ end
 function M.matches_conditions(properties, conditions, unread)
 	--: is(properties, List(Property)); is(conditions, List(Condition)); is(unread, Optional(List(UnreadText)))
 	--: returns(Optional(Boolean), Optional(UnreadText))
-	return matches_all(properties, conditions, unread, fold)
+	return matches_all(properties, conditions, unread, search_folding.fold_for_search)
 end
 -- Like matches_conditions, but the properties have to come from case_fold_properties and the conditions from case_fold_conditions. This is
 -- faster if the same ones are compared repeatedly.
@@ -150,7 +150,7 @@ function M.case_fold_properties(properties)
 	local folded_properties = {}
 	--: is(folded_properties, List(Property))
 	for _, property in ipairs(properties) do
-		if property.discriminator == "text" then folded_properties[#folded_properties + 1] = { discriminator = "text", name = property.name, text = fold(property.text) } else folded_properties[#folded_properties + 1] = property end
+		if property.discriminator == "text" then folded_properties[#folded_properties + 1] = { discriminator = "text", name = property.name, text = search_folding.fold_for_search(property.text) } else folded_properties[#folded_properties + 1] = property end
 	end
 	return folded_properties
 end
@@ -160,8 +160,8 @@ function M.case_fold_conditions(conditions)
 	local folded_conditions = {}
 	--: is(folded_conditions, List(Condition))
 	for _, condition in ipairs(conditions) do
-		if condition.discriminator == "text has" then folded_conditions[#folded_conditions + 1] = { discriminator = "text has", name = condition.name, text = fold(condition.text) }
-		elseif condition.discriminator == "text is" then folded_conditions[#folded_conditions + 1] = { discriminator = "text is", name = condition.name, text = fold(condition.text) }
+		if condition.discriminator == "text has" then folded_conditions[#folded_conditions + 1] = { discriminator = "text has", name = condition.name, text = search_folding.fold_for_search(condition.text) }
+		elseif condition.discriminator == "text is" then folded_conditions[#folded_conditions + 1] = { discriminator = "text is", name = condition.name, text = search_folding.fold_for_search(condition.text) }
 		elseif condition.discriminator == "not" then
 			local single_condition = {} --: is(single_condition, List(Condition))
 			local inner_condition = condition.condition --: is(inner_condition, Optional(Condition))

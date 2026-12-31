@@ -116,19 +116,19 @@ function M.is_close_on_exec(fd) return M.libc.fcntl_F_GETFD(fd) == M.libc.FD_CLO
 
 -- text.fonts for a user's locale, with system's fonts or none.
 function M.fonts(locale, system)
-	return require("text.fonts")({ hb = M.hb, files = M.files, locale = locale or "C", system = system })
+	return require("text.fonts")({ harfbuzz = M.hb, files = M.files, locale = locale or "C", system_fonts = system })
 end
 function M.glyphs(budget) return require("text.glyphs")(M.outline, M.paint, budget or 2 ^ 24) end
 -- A layout style of the bundled font alone.
 function M.style(size)
 	local fonts = M.fonts()
-	return { fonts = fonts.list({ assert(fonts.face(M.BUNDLED)) }), size = size or 16 }
+	return { fonts = fonts.create_font_list({ assert(fonts.load_face(M.BUNDLED)) }), size = size or 16 }
 end
 -- The fonts for text of a weight.
 local weighing
 function M.weighing(weight)
 	weighing = weighing or M.fonts()
-	return weighing.list({ assert(weighing.face(M.WEIGHTS, 0, { wght = weight })) })
+	return weighing.create_font_list({ assert(weighing.load_face(M.WEIGHTS, 0, { wght = weight })) })
 end
 
 -- What becomes of plain data that is written down and read again.

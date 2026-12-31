@@ -338,6 +338,11 @@ function Lasting:get_available_size()
 	--: returns(Optional(Number), Optional(Number))
 	return self.inner:get_available_size()
 end
+function Lasting:get_available_popup_size(can_span_monitors)
+	--: is(can_span_monitors, Boolean)
+	--: returns(Optional(Number), Optional(Number))
+	return self.inner:get_available_popup_size(can_span_monitors)
+end
 function Lasting:get_unconstrained_size()
 	--: returns(Number, Number)
 	return self.inner:get_unconstrained_size()

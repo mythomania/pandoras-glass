@@ -6,8 +6,8 @@ local memories = require("bind.memory")
 
 local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt
 
---: local Contour = harfbuzz.Contour
---: local Affine = harfbuzz.Affine
+--: local Contour = harfbuzz.GlyphContour
+--: local Affine = harfbuzz.AffineTransform
 --: local Floats = memories.Floats
 --: local Doubles = memories.Doubles
 -- start_point_index: from 0.
