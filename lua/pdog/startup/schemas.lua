@@ -11,6 +11,8 @@ local savings = require("files.save_queue")
 local schema_settings = require("data.schema_settings")
 local web_rule = require("pdog.web_rules")
 
+local MAX_LIST_SIZE = 2 ^ 24
+
 --: Schemas = {
 --:   data = data_ways.Schemas,
 --:   settings = Function({}, { schema_settings.Settings }),
@@ -52,7 +54,7 @@ return function(o)
 	local function listed_schemas()
 		if not schema_list then
 			local packed = sys.files.read_file(root .. "/data/schemas/schemastore.txt.gz")
-			schema_list = packed and require("inflate")(sys.memory).decompress(packed)
+			schema_list = packed and require("inflate")(sys.memory).decompress(packed, MAX_LIST_SIZE)
 		end
 		return schema_list
 	end

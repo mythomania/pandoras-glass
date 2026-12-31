@@ -46,6 +46,8 @@ local SLICE_MS = 20
 local MOST_POINTS, MOST_DOUBLES, MOST_TEXT, MOST_NAME, MOST_SIDE = 2 ^ 17, 2 ^ 22, 2 ^ 14, 2 ^ 14, 1024
 -- Of a compressed file, which is read as a whole.
 local MOST_PACKED = 2 ^ 27
+-- RFC 7932, appendix A.
+local BROTLI_DICTIONARY_SIZE = 122784
 local NAME = "font"
 
 -- Names of the name table that are shown, by their ids there.
@@ -234,7 +236,7 @@ local function work(sys)
 		local packed = sys.readable_files[1]
 		if not packed then return nil end
 		local room = memory.Bytes(packed.size)
-		return packed.read(0, room) == packed.size and (inflater.decompress(room:text(0, packed.size))) or nil
+		return packed.read(0, room) == packed.size and (inflater.decompress(room:text(0, packed.size), BROTLI_DICTIONARY_SIZE)) or nil
 	end
 
 	local function load(size)

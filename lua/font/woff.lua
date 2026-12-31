@@ -26,7 +26,7 @@ function M.read(bytes, inflater)
 		if total > MOST then return nil, "it's too large" end
 		local content = bytes:text(at, packed)
 		if packed < size then
-			local whole = inflater.decompress(content)
+			local whole = inflater.decompress(content, size)
 			if not whole or #whole ~= size then return nil, "it's damaged" end
 			content = whole
 		end

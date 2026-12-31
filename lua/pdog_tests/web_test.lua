@@ -882,7 +882,7 @@ function T.what_a_browser_may_keep()
 			assert(head and body)
 			eq(head:find("\r\nContent-Encoding: gzip\r\n", 1, true) ~= nil, is_packed, more)
 			eq(tonumber(head:match("\r\nContent%-Length: (%d+)")), #body)
-			if is_packed then eq((inflate(support.memory).decompress(body)), path == "/" and ("<p>Songs"):rep(500) or program) end
+			if is_packed then eq((inflate(support.memory).decompress(body, 2 ^ 24)), path == "/" and ("<p>Songs"):rep(500) or program) end
 		end
 		eq(get("/" .. files:get_relative_url("look.css"), more):find("gzip", 1, true), nil)
 	end

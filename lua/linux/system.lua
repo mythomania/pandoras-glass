@@ -375,7 +375,7 @@ return function(opts)
 		conn:await()
 		local compose = compose_files({ locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
-			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
+			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
 			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyphs = images_of_glyphs, card = card_of_all(),

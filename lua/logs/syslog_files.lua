@@ -14,12 +14,14 @@ local times = require("services.times")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
---: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String }, { Optional(String), Optional(String) })) }
+--: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String, Number }, { Optional(String), Optional(String) })) }
 -- One of the files. read(steps, from, to, fail, next): the bytes after `from` up to `to`
 --: Source = { size = Number, read = Function({ results.OperationSequence, Number, Number, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}) }
 -- Where in it: `at` bytes after its beginning. head: how it begins, by which it's found again under another name
 --: Position = { head = String, at = Number }
 
+-- In bytes, of a compressed file once it is decompressed, as all of it is kept in memory.
+local MAX_FILE_SIZE = 2 ^ 28
 local PAGE, CHUNK, HEAD, AGAIN_MS = 200, 65536, 256, 1000
 local DAY = 86400
 -- How often a file that somebody writes to is asked for again.
@@ -147,7 +149,7 @@ return function(options)
 					all[#all + 1] = function(own_steps, failed, hear)
 						own_steps.set_current_operation(file.read(function(read)
 							if read.discriminator ~= "done" then return failed(read) end
-							local content, why = unzip(read.value)
+							local content, why = unzip(read.value, MAX_FILE_SIZE)
 							if not content then return failed(results.failed(own_name .. ": " .. (why or "it can't be read"))) end
 							local whole = content
 							hear({ size = #whole, read = function(_, from, to, _, done) done(whole:sub(from + 1, to)) end })

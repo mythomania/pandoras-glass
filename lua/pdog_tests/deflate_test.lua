@@ -22,7 +22,7 @@ local function holds(data, what)
 	--: is(data, String); is(what, String)
 	--: returns(Number)
 	local packed = deflate.gzip(data)
-	local back, why = inflate.decompress(packed)
+	local back, why = inflate.decompress(packed, 2 ^ 24)
 	if back ~= data then error(what .. ": " .. (why or "it's something else"), 0) end
 	return #packed
 end
@@ -50,7 +50,7 @@ function T.parts_make_a_whole()
 		for at = 1, #whole, size do parts[#parts + 1] = deflate.deflate_chunk(whole:sub(at, at + size - 1), at + size > #whole) end
 		-- The end is the same as when it's packed at once.
 		parts[#parts + 1] = deflate.gzip(whole):sub(-8)
-		eq(inflate.decompress(table.concat(parts)) == whole, true, size .. " at once")
+		eq(inflate.decompress(table.concat(parts), #whole) == whole, true, size .. " at once")
 	end
 end
 

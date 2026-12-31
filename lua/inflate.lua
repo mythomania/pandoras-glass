@@ -4,7 +4,7 @@
 -- decoder(): Returns a decoder for data that arrives in chunks. It detects the format. Several gzip members can follow each other.
 --   push(data, emit): Decodes the next chunk and calls emit(chunk) with the results. Returns true, or nil and an error message.
 --   finish(): Has to be called after the last chunk. Returns true, or nil and an error message if the data is incomplete.
--- decompress(data): Returns the decoded data, or nil and an error message.
+-- decompress(data, max_size): Returns the decoded data, or nil and an error message. More than max_size decoded bytes are an error.
 -- crc32(crc, data): Returns the checksum of data. To calculate it in parts, pass the checksum of the previous part, otherwise 0.
 local bit = require("bit")
 local memories = require("bind.memory")
@@ -14,6 +14,8 @@ local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift,
 
 -- The maximum distance of a match, how much is decoded before it is emitted, and the maximum length of a match.
 local WINDOW_SIZE, CHUNK_SIZE, MAX_MATCH_LENGTH = 32768, 65536, 258
+-- How much input decompress decodes before it checks the size again. A byte of input can become 1,032 bytes.
+local INPUT_CHUNK_SIZE = 4096
 -- The order in which a block stores the lengths of the codes for code lengths.
 local CODE_LENGTH_ORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
 -- Flags in the header of a gzip member.
@@ -571,21 +573,26 @@ return function(memory)
 		return true
 	end
 
-	function inflate.decompress(data)
-		--: is(data, String)
+	function inflate.decompress(data, max_size)
+		--: is(data, String); is(max_size, Number)
+		--: returns(Optional(String), Optional(String))
 		local decoder = inflate.create_decoder()
-		local parts = {}
+		local parts, size = {}, 0
 		--: is(parts, List(String))
-		local is_ok, error_message = decoder:push(data, function(chunk)
-			parts[#parts + 1] = chunk
-		end)
-		if is_ok then
-			is_ok, error_message = decoder:finish()
+		local function add(chunk)
+			--: is(chunk, String)
+			size = size + #chunk
+			if size <= max_size then parts[#parts + 1] = chunk end
 		end
-		if not is_ok then
-			return nil, error_message
+		for start_index = 1, #data, INPUT_CHUNK_SIZE do
+			local is_ok, error_message = decoder:push(data:sub(start_index, start_index + INPUT_CHUNK_SIZE - 1), add)
+			if not is_ok then return nil, error_message end
+			if size > max_size then return nil, "decompressed data is larger than " .. max_size .. " bytes" end
 		end
-		return table.concat(parts)
+		local is_complete, error_message = decoder:finish()
+		if not is_complete then return nil, error_message end
+		if size > max_size then return nil, "decompressed data is larger than " .. max_size .. " bytes" end
+		return table.concat(parts), nil
 	end
 
 	return inflate

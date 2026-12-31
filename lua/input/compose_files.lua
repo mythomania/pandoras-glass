@@ -13,13 +13,16 @@
 --     opts:
 --       getenv(name), read_file(path) -> text or nil
 --       locale: a POSIX locale name
---       decompress(data) -> text, or nil (gzip)
+--       decompress(data, max_size) -> text, or nil (gzip)
 --       copy: the directory of the copy (made by lua/input/from_libx11.lua):
 --         compose.dir.gz, locale.alias.gz, each distinct Compose file once as
 --         <n>.gz, and index ("<dir> <n>" lines)
 local compose = require("input.compose")
 
---: Options = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }), locale = String, decompress = Function({ String }, { Optional(String) }), copy = String }
+-- The largest file that libX11 ships has less than 1 MB.
+local MAX_FILE_SIZE = 2 ^ 24
+
+--: Options = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }), locale = String, decompress = Function({ String, Number }, { Optional(String) }), copy = String }
 
 return function(opts)
 	--: is(opts, Options)
@@ -63,7 +66,7 @@ return function(opts)
 				local file = name
 				if dir then file = index[dir] end
 				local data = file and read_file(opts.copy .. "/" .. file .. ".gz")
-				return data and (opts.decompress(data))
+				return data and (opts.decompress(data, MAX_FILE_SIZE))
 			end,
 		}
 	end
