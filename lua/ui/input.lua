@@ -12,6 +12,7 @@ local element_tree = require("ui.element_tree")
 local timers = require("ui.timer")
 local text_field_renderer = require("ui.text_field_renderer")
 local data_exchange = require("window.data_exchange")
+local windows = require("window.window")
 
 local abs, floor, max, min, huge = math.abs, math.floor, math.max, math.min, math.huge
 
@@ -22,11 +23,11 @@ local DRAG_THRESHOLDS_PX = { mouse = 4, pen = 6, touch = 10 }
 --: is(DRAG_THRESHOLDS_PX, Map(String, Number))
 local MULTI_PRESS_INTERVAL_MS, WHEEL_TARGET_HOLD_MS = 400, 150
 
--- The first parameter of each function is "clipboard" or "primary", the selection that a middle click pastes.
+--: local SelectionName = data_exchange.SelectionName
 --: ClipboardAccess = {
---:   set_text = Function({ String, String }, {}), read_text = Function({ String, Function({ Optional(String) }, {}) }, {}),
---:   set_data_source = Optional(Function({ String, data_exchange.DataSource }, {})),
---:   get_data_offer = Optional(Function({ String }, { Optional(data_exchange.DataOffer) })),
+--:   set_text = Function({ SelectionName, String }, {}), read_text = Function({ SelectionName, Function({ Optional(String) }, {}) }, {}),
+--:   set_data_source = Optional(Function({ SelectionName, data_exchange.DataSource }, {})),
+--:   get_data_offer = Optional(Function({ SelectionName }, { Optional(data_exchange.DataOffer) })),
 --: }
 -- time_ms: as for keys.
 --: PointerModifiers = { device = String, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Optional(Boolean), time_ms = Number }
@@ -973,7 +974,7 @@ end
 -- Returns the shape of the pointer: that of the innermost element that can be pressed there. During a gesture, such as selecting text, the
 -- shape of its element is kept.
 function Input:get_cursor_shape()
-	--: returns(String)
+	--: returns(windows.MouseCursorShape)
 	if self.pan_gesture then return "grabbing" elseif self.panning_mode then return "grab" end
 	local node = find_node(self, self.ui.tree_state.hovered_path)
 	local control = get_control(node)
@@ -1123,7 +1124,7 @@ function Input:paste_data_offer(data_offer)
 		if paste_data_offer then
 			paste_data_offer(data_offer)
 			return true
-		elseif take and data_exchange.find_text_type(data_offer.types) then
+		elseif take and data_exchange.find_text_type(data_offer.media_types) then
 			data_exchange.read_text(data_offer, function(text) if text then take(text) end end)
 			return true
 		end
@@ -1153,7 +1154,7 @@ end
 function Input:drag_over(x, y, data_offer)
 	--: is(x, Number); is(y, Number); is(data_offer, data_exchange.DataOffer)
 	--: returns(Optional(String))
-	local media_type = data_exchange.find_text_type(data_offer.types)
+	local media_type = data_exchange.find_text_type(data_offer.media_types)
 	local node, _, byte_offset = nil, nil, 0 --: is(node, Optional(element_tree.Node))
 	if media_type then node, _, byte_offset = find_text_drop_target(self, x, y) end
 	local previous_node = find_node(self, self.drop_target_path)

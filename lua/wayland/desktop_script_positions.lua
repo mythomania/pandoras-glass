@@ -5,6 +5,7 @@
 -- { "problem" }
 -- For set_hidden: { "do": "hide" } minimizes the program's windows that aren't minimized, and answers { "hidden" }: which ones, and the one used last, in a form of the script's own.
 -- { "do": "show", "hidden" } takes that back and gives the one used last the keyboard, if it's on the workspace that is shown.
+local display_lists = require("draw.display_list")
 local json = require("web.json")
 local placed = require("window.saved_position")
 local placing = require("wayland.window_positions")
@@ -19,9 +20,9 @@ local M = {}
 
 local function box_of(value)
 	--: is(value, Optional(Json))
-	--: returns(placed.WindowBox)
+	--: returns(display_lists.LogicalRect)
 	local f = values.expect_fields(value)
-	return { x = values.expect_number(f.x), y = values.expect_number(f.y), w = values.expect_number(f.w), h = values.expect_number(f.h) }
+	return { x = values.expect_number(f.x), y = values.expect_number(f.y), width = values.expect_number(f.w), height = values.expect_number(f.h) }
 end
 local function text_or_nil(value)
 	--: is(value, Optional(Json))
@@ -36,12 +37,12 @@ local function seen_of(answer)
 	local out = { screens = {}, on = nil, visible = {}, windows = {} } --: is(out, Seen)
 	for _, each in ipairs(values.expect_items(f.screens)) do
 		local s, box = values.expect_fields(each), box_of(each)
-		out.screens[#out.screens + 1] = { name = values.expect_text(s.name), monitor_description = values.expect_text(s.about), x = box.x, y = box.y, w = box.w, h = box.h, work_area = box_of(s.work), is_active = s.is_active == true }
+		out.screens[#out.screens + 1] = { name = values.expect_text(s.name), monitor_description = values.expect_text(s.about), x = box.x, y = box.y, width = box.width, height = box.height, work_area = box_of(s.work), is_active = s.is_active == true }
 	end
 	for _, name in ipairs(values.expect_items(f.visible)) do out.visible[values.expect_text(name)] = true end
 	for _, each in ipairs(values.expect_items(f.windows)) do
 		local w, box = values.expect_fields(each), box_of(each)
-		local new = { id = values.expect_text(w.id), title = values.expect_text(w.title), tag = text_or_nil(w.tag), is_own = w.is_own == true, is_visible = w.is_visible == true, x = box.x, y = box.y, w = box.w, h = box.h, at = text_or_nil(w.at), workspace = text_or_nil(w.workspace), floats = w.floats == true,
+		local new = { id = values.expect_text(w.id), title = values.expect_text(w.title), tag = text_or_nil(w.tag), is_own = w.is_own == true, is_visible = w.is_visible == true, x = box.x, y = box.y, width = box.width, height = box.height, at = text_or_nil(w.at), workspace = text_or_nil(w.workspace), floats = w.floats == true,
 			is_sticky = w.is_sticky == true, is_full = w.is_full == true } --: is(new, placing.Shown)
 		out.windows[#out.windows + 1] = new
 	end
@@ -101,7 +102,7 @@ function M.new(o)
 	end, put = function(own, to, done)
 		local box, on = to.box, to.on
 		local fields = { workspace = to.workspace, floats = to.floats, is_sticky = to.is_sticky, on = on and on.name } --: is(fields, Map(String, Json))
-		if box then fields.box = { discriminator = "object", fields = { x = box.x, y = box.y, w = box.w, h = box.h } } end
+		if box then fields.box = { discriminator = "object", fields = { x = box.x, y = box.y, w = box.width, h = box.height } } end
 		ask("put", { id = own.id, to = { discriminator = "object", fields = fields } }, function() done() end)
 	end, focus = function(id) ask("focus", { id = id }, function() end) end, in_front = o.tells_front and function(told)
 		ask("front", {}, function(answer) told(text_or_nil(values.expect_fields(answer).program)) end)

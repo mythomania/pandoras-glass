@@ -10,6 +10,7 @@ local desks = require("windows.window_events")
 local formats_of = require("windows.formats")
 local memories = require("bind.memory")
 local selections = require("window.data_exchange")
+local windows = require("window.window")
 local win = require("c.win")
 
 --: local Offered = selections.DataSource
@@ -17,10 +18,10 @@ local win = require("c.win")
 --: local Event = desks.Event
 --: local Out = formats_of.Out
 --: Later = Function({ Function({}, {}) }, {})
---: M = { heard = Function({ Event }, {}), offer = Function({ String, Optional(Offered) }, {}), given = Function({ String, Later }, { Optional(Given) }), over = Function({ Event, Later }, { Optional(String), Optional(Given) }), drag = Function({ Offered, Optional(win.win_window), Function({ Boolean }, {}) }, { Boolean }), leave = Function({}, {}) }
+--: M = { heard = Function({ Event }, {}), offer = Function({ String, Optional(Offered) }, {}), given = Function({ String, Later }, { Optional(Given) }), over = Function({ Event, Later }, { Optional(windows.DragPhase), Optional(Given) }), drag = Function({ Offered, Optional(win.win_window), Function({ Boolean }, {}) }, { Boolean }), leave = Function({}, {}) }
 --: Offer = { offered = Offered, formats = List(Out) }
 
-local WHATS = { [0] = "enter", "move", "leave", "drop" } --: is(WHATS, Map(Number, String))
+local WHATS = { [0] = "enter", "move", "leave", "drop" } --: is(WHATS, Map(Number, windows.DragPhase))
 local function nothing() end
 
 return function(c, memory, log)
@@ -65,11 +66,11 @@ return function(c, memory, log)
 		--: returns(Given)
 		local types = {}
 		--: is(types, Map(String, Boolean))
-		for _, mime in ipairs(offered.types) do types[mime] = true end
-		return { types = types, read = function(mime, fn)
+		for _, mime in ipairs(offered.media_types) do types[mime] = true end
+		return { media_types = types, read = function(mime, fn)
 			if not types[mime] then return later(function() fn(nil) end) end
 			offered.provide_data(mime, function(bytes) later(function() fn(bytes) end) end)
-		end, accept_type = nothing, finish_reading = nothing }
+		end, set_accepted_type = nothing, finish_reading = nothing }
 	end
 
 	local function given_of(numbers, is_dragged, later)
@@ -78,12 +79,12 @@ return function(c, memory, log)
 		local by_type, types = formats.given(numbers), {}
 		--: is(types, Map(String, Boolean))
 		for mime in pairs(by_type) do types[mime] = true end
-		return { types = types, read = function(mime, fn)
+		return { media_types = types, read = function(mime, fn)
 			local known = by_type[mime]
 			local ask = known and c.win_ask(known.format, is_dragged and 1 or 0)
 			if not known or not ask then return later(function() fn(nil) end) end
 			reads[ask] = function(bytes) later(function() fn(bytes and known.from(bytes)) end) end
-		end, accept_type = nothing, finish_reading = nothing }
+		end, set_accepted_type = nothing, finish_reading = nothing }
 	end
 
 	local function heard(event)
@@ -111,7 +112,7 @@ return function(c, memory, log)
 			dragged, drag_ended = nil, nothing
 			ended(numbers[1] == 1)
 			local tell = offer and offer.offered.on_offer_ended
-			if tell then tell(numbers[1] == 1, false) end
+			if tell then tell(numbers[1] == 1 and "accepted" or "canceled") end
 		end
 	end
 
@@ -122,7 +123,7 @@ return function(c, memory, log)
 			if which ~= "clipboard" or not offered and not ours then return end
 			local offer = nil
 			--: is(offer, Optional(Offer))
-			if offered then offer = { offered = offered, formats = formats.offered(offered.types) } end
+			if offered then offer = { offered = offered, formats = formats.offered(offered.media_types) } end
 			local ok = c.win_offer(numbers_of(offer and offer.formats or {}))
 			if ok then ours = offer else log("another program holds on to the clipboard") end
 		end,
@@ -153,7 +154,7 @@ return function(c, memory, log)
 				for number in event.text:gmatch("%d+") do numbers[#numbers + 1] = tonumber(number) end
 				local offer = dragged
 				local given = offer and event.numbers[4] == 1 and own_given(offer.offered, later) or given_of(numbers, true, later)
-				given.accept_type = function(mime) c.win_drag_take(mime and 1 or 0) end
+				given.set_accepted_type = function(mime) c.win_drag_take(mime and 1 or 0) end
 				given.finish_reading = function() c.win_drag_done() end
 				over = given
 			end
@@ -164,7 +165,7 @@ return function(c, memory, log)
 		end,
 		drag = function(offered, along, ended)
 			--: is(offered, Offered); is(along, Optional(win.win_window)); is(ended, Function({ Boolean }, {}))
-			local offer = { offered = offered, formats = formats.offered(offered.types) } --: is(offer, Offer)
+			local offer = { offered = offered, formats = formats.offered(offered.media_types) } --: is(offer, Offer)
 			if dragged or #offer.formats == 0 or not c.win_drag(numbers_of(offer.formats), along) then return false end
 			dragged, drag_ended = offer, ended
 			return true

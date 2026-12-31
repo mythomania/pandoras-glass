@@ -1,10 +1,10 @@
 -- Finds the approximate opaque region of a transparent image over all frames of its animation, for a window that lets the pointer through
 -- elsewhere. For still images, draw.opaque_region is exact.
+local display_lists = require("draw.display_list")
 local memories = require("bind.memory")
 local opaque_regions = require("draw.opaque_region")
 local large_image = require("image.large_image")
 local image_reader = require("image.image_reader")
-local popups = require("window.popup")
 
 local M = {}
 
@@ -19,7 +19,7 @@ local MIN_VISIBLE_ALPHA = 64
 -- Limit for the input region of a window.
 local MAX_RECTANGLES = 1000
 
---: local Rect = popups.Rect
+--: local Rect = display_lists.LogicalRect
 
 local OpaqueRegion = {}
 OpaqueRegion.__index = OpaqueRegion
@@ -92,8 +92,8 @@ function OpaqueRegion:list_opaque_rectangles(x, y, scale, margin, w, h)
 					-- Extend the rectangle above if it has the same columns.
 					local key = ("%d %d"):format(left, right)
 					local rectangle = rectangles_above[key]
-					if rectangle then rectangle.h = bottom - rectangle.y else
-						local new_rectangle = { x = left, y = top, w = right - left, h = bottom - top } --: is(new_rectangle, Rect)
+					if rectangle then rectangle.height = bottom - rectangle.y else
+						local new_rectangle = { x = left, y = top, width = right - left, height = bottom - top } --: is(new_rectangle, Rect)
 						rectangle, rectangles[#rectangles + 1] = new_rectangle, new_rectangle
 					end
 					rectangles_in_row[key] = rectangle
@@ -123,8 +123,8 @@ function OpaqueRegion:list_mapped_opaque_rectangles(memory, image_x_from_x, imag
 	local is_cell_opaque = memory.Bytes(column_count * row_count)
 	for i = 0, column_count * row_count - 1 do if self.opaque_cells[i] then is_cell_opaque:set(i, 1) end end
 	for _, rectangle in ipairs(opaque_rectangles) do
-		for row = get_cell_index(rectangle.y, self.height, row_count), get_cell_index(rectangle.y + rectangle.h, self.height, row_count) do
-			for column = get_cell_index(rectangle.x, self.width, column_count), get_cell_index(rectangle.x + rectangle.w, self.width, column_count) do is_cell_opaque:set(row * column_count + column, 1) end
+		for row = get_cell_index(rectangle.y, self.height, row_count), get_cell_index(rectangle.y + rectangle.height, self.height, row_count) do
+			for column = get_cell_index(rectangle.x, self.width, column_count), get_cell_index(rectangle.x + rectangle.width, self.width, column_count) do is_cell_opaque:set(row * column_count + column, 1) end
 		end
 	end
 	local px, columns_by_x = memory.UInt32s(w * h), memory.Int32s(w)

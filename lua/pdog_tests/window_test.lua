@@ -18,12 +18,12 @@ local T = {}
 function T.opens_at_the_size_asked_for_or_given()
 	local comp = compositor.new()
 	local win = comp:open({ width = 300, height = 200 })
-	eq(win.w, 300) eq(win.h, 200) eq(win.scale, 1)
+	eq(win.device_width, 300) eq(win.device_height, 200) eq(win.scale, 1)
 	eq(win.uses_client_side_decorations, true, "without a decoration protocol the program draws its own")
 	local e = pick(win:poll(0), "resize")
-	eq(e.w, 300) eq(e.h, 200)
+	eq(e.device_width, 300) eq(e.device_height, 200)
 	win = compositor.new({ width = 640, height = 480, states = { 1 } }):open()
-	eq(win.w, 640) eq(win.h, 480)
+	eq(win.device_width, 640) eq(win.device_height, 480)
 	eq(win:resize(100, 100), false, "a maximized window keeps its size")
 end
 
@@ -55,7 +55,7 @@ function T.a_buffer_shows_the_picture()
 			comp:release()
 			win:poll(0)
 		end
-		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.w, win.h) end
+		if i == 1 or i == 40 then list, s = lists.new(), raster.create_surface(support.memory, win.device_width, win.device_height) end
 		local before, rects = comp:shown(), {}
 		local was = before and before:bytes():text(0, before:size() * 4)
 		for r = 1, i % 40 == 1 and 1 or pick_one(3) + 1 do
@@ -173,7 +173,7 @@ function T.a_fractional_scale()
 	comp:event(comp:id("wl_surface"), 2, u32(2)) -- preferred_buffer_scale, which doesn't apply then
 	local events = win:poll(-1)
 	eq(pick(events, "scale").scale, 1.5)
-	eq(win.w, 152, "101 x 1.5 = 151.5, rounded up") eq(win.h, 90)
+	eq(win.device_width, 152, "101 x 1.5 = 151.5, rounded up") eq(win.device_height, 90)
 	draw(win)
 	local buffer = comp:find("wl_shm_pool", 0).payload
 	eq(read_u32(buffer, 8), 152, "the buffer's width")
@@ -280,16 +280,16 @@ function T.the_pointers_shape()
 	win:poll(0)
 	comp:event(comp:id("wl_pointer"), 0, u32(7) .. u32(comp.surface) .. fixed(5) .. fixed(6))
 	win:poll(0)
-	win:set_cursor("text")
+	win:set_cursor_shape("text")
 	eq(asked[#asked], "text@2")
 	local r = comp:find("wl_pointer", 0).payload
 	eq(read_u32(r, 0), 7, "the serial of entering") eq(read_u32(r, 8), 3, "the hot spot is logical") eq(read_u32(r, 12), 2)
 	local before = #comp.requests
-	win:set_cursor("text")
+	win:set_cursor_shape("text")
 	eq(#comp.requests, before, "requests for the shape it has")
 	win:hide_cursor()
 	eq(read_u32(comp:find("wl_pointer", 0).payload, 4), 0, "no surface")
-	win:set_cursor("text")
+	win:set_cursor_shape("text")
 	assert(read_u32(comp:find("wl_pointer", 0).payload, 4) ~= 0, "shown again")
 end
 
@@ -304,7 +304,7 @@ function T.outputs_that_come_and_go()
 	comp:event(output, 2) -- done
 	comp:event(comp:id("wl_surface"), 0, u32(output)) -- enter
 	eq(pick(win:poll(-1), "scale").scale, 2)
-	eq(win.w, 200)
+	eq(win.device_width, 200)
 	draw(win)
 	eq(read_i32(comp:find("wl_surface", 8).payload, 0), 2, "the buffer's scale")
 	comp:remove_global(name)

@@ -3,8 +3,8 @@
 local M = {}
 
 -- order: 1 is the lowest window.
---: WindowGeometry = { x = Number, y = Number, w = Number, h = Number, order = Number, is_filling = Boolean, is_visible = Boolean }
---: StackedWindow = { id = String, x = Number, y = Number, w = Number, h = Number, is_filling = Boolean }
+--: WindowGeometry = { x = Number, y = Number, width = Number, height = Number, order = Number, is_filling = Boolean, is_visible = Boolean }
+--: StackedWindow = { id = String, x = Number, y = Number, width = Number, height = Number, is_filling = Boolean }
 
 -- MIN_VISIBLE_LENGTH: How much of a window's top edge always stays inside the area, so that it can be dragged.
 local MIN_WIDTH, MIN_HEIGHT, MIN_VISIBLE_LENGTH = 320, 160, 64
@@ -51,13 +51,13 @@ function WindowStack:add_window(id, w, h)
 	w, h = clamp(w, MIN_WIDTH, math.max(MIN_WIDTH, self.w - 2 * GAP)), clamp(h, MIN_HEIGHT, math.max(MIN_HEIGHT, self.h - 2 * GAP))
 	local x, y = (self.w - w) / 2, (self.h - h) / 2
 	if active_window then
-		if active_window.x + active_window.w + GAP + w + GAP <= self.w then x, y = active_window.x + active_window.w + GAP, active_window.y
+		if active_window.x + active_window.width + GAP + w + GAP <= self.w then x, y = active_window.x + active_window.width + GAP, active_window.y
 		elseif active_window.x - GAP - w >= GAP then x, y = active_window.x - GAP - w, active_window.y
 		else x, y = active_window.x + CASCADE_OFFSET, active_window.y + CASCADE_OFFSET end
 		if x + w > self.w then x = GAP end
 		if y + h > self.h then y = GAP end
 	end
-	local stacked_window = { id = id, x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h), is_filling = false } --: is(stacked_window, StackedWindow)
+	local stacked_window = { id = id, x = math.floor(x), y = math.floor(y), width = math.floor(w), height = math.floor(h), is_filling = false } --: is(stacked_window, StackedWindow)
 	self.windows[#self.windows + 1] = stacked_window
 end
 
@@ -94,7 +94,7 @@ function WindowStack:resize_window(id, x, y, w, h)
 	-- At the minimum size, the opposite edge stays in place.
 	if w < MIN_WIDTH and x ~= stacked_window.x then x = x - (MIN_WIDTH - w) end
 	if h < MIN_HEIGHT and y ~= stacked_window.y then y = y - (MIN_HEIGHT - h) end
-	stacked_window.x, stacked_window.y, stacked_window.w, stacked_window.h, stacked_window.is_filling = x, y, math.max(MIN_WIDTH, w), math.max(MIN_HEIGHT, h), false
+	stacked_window.x, stacked_window.y, stacked_window.width, stacked_window.height, stacked_window.is_filling = x, y, math.max(MIN_WIDTH, w), math.max(MIN_HEIGHT, h), false
 end
 
 -- Maximizes a window until it's moved or resized, or restores it.
@@ -124,8 +124,8 @@ function WindowStack:get_window_geometry(id)
 	local stacked_window, index = self:find_window(id)
 	if not stacked_window then return nil end
 	local is_single = self:shows_single_window()
-	if is_single or stacked_window.is_filling then return { x = 0, y = 0, w = self.w, h = self.h, order = index, is_filling = true, is_visible = not is_single or index == #self.windows } end
-	return { x = clamp(stacked_window.x, MIN_VISIBLE_LENGTH - stacked_window.w, self.w - MIN_VISIBLE_LENGTH), y = clamp(stacked_window.y, 0, math.max(0, self.h - MIN_VISIBLE_LENGTH)), w = stacked_window.w, h = stacked_window.h, order = index, is_filling = false, is_visible = true }
+	if is_single or stacked_window.is_filling then return { x = 0, y = 0, width = self.w, height = self.h, order = index, is_filling = true, is_visible = not is_single or index == #self.windows } end
+	return { x = clamp(stacked_window.x, MIN_VISIBLE_LENGTH - stacked_window.width, self.w - MIN_VISIBLE_LENGTH), y = clamp(stacked_window.y, 0, math.max(0, self.h - MIN_VISIBLE_LENGTH)), width = stacked_window.width, height = stacked_window.height, order = index, is_filling = false, is_visible = true }
 end
 
 return M

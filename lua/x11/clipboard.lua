@@ -257,10 +257,10 @@ local function changed(self, owner)
 			if not targets and self.o.now_ms() - asked >= PATIENCE_MS then return end
 			local types, left = {}, min(MOST_TARGETS, floor(#(targets or "") / 4)) --: is(types, Map(String, Boolean))
 			local function given()
-				tell({ types = types, read = function(type_, fn)
+				tell({ media_types = types, read = function(type_, fn)
 					if mine ~= self.changed or not types[type_] then return fn(nil) end
 					atom_of(self, type_, function(atom) read(self, atom, function(value) fn(value) end) end)
-				end, accept_type = function() end, finish_reading = function() end }, program)
+				end, set_accepted_type = function() end, finish_reading = function() end }, program)
 			end
 			if left == 0 then
 				-- Mutter keeps owning the selection when the Wayland clipboard is empty, and refuses everything. Some old programs only refuse TARGETS.
@@ -288,7 +288,7 @@ local function set_ours(self, offered)
 	--: returns()
 	local tell = self.ours and self.ours.on_offer_ended
 	self.ours = offered
-	if tell then tell(false, false) end
+	if tell then tell("replaced") end
 end
 
 local function own(self, offered)
@@ -325,8 +325,8 @@ local function give(self, event)
 	local function refuse() answer(self, time, requestor, target, 0) end
 	if not offered or read_u32(event, 16) ~= self.atoms.CLIPBOARD or requestor == self.window then return refuse() end
 	if target == self.atoms.TARGETS then
-		local list, left = { u32(target) }, #offered.types --: is(list, List(String))
-		for _, name in ipairs(offered.types) do
+		local list, left = { u32(target) }, #offered.media_types --: is(list, List(String))
+		for _, name in ipairs(offered.media_types) do
 			atom_of(self, name, function(atom)
 				if atom ~= 0 then list[#list + 1] = u32(atom) end
 				left = left - 1
@@ -339,7 +339,7 @@ local function give(self, event)
 	end
 	name_of(self, target, function(name)
 		local has = false
-		for _, one in ipairs(offered.types) do has = has or one == name end
+		for _, one in ipairs(offered.media_types) do has = has or one == name end
 		if not has or not name then return refuse() end
 		local is_given = false
 		offered.provide_data(name, function(bytes)

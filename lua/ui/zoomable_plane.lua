@@ -9,7 +9,7 @@ local display_lists = require("draw.display_list")
 local elements = require("ui.elements")
 local list_boxes = require("ui.list")
 local style_sheets = require("ui.style_sheets")
-local popups = require("window.popup")
+local windows = require("window.window")
 
 local M = {}
 
@@ -24,6 +24,9 @@ local ZOOM_FACTOR = 1.25
 local ARROW_KEY_DISTANCE_PX, GRIP_DISTANCE_PX, TOUCH_GRIP_DISTANCE_PX, MIN_AREA_SIZE_PX, CORNER_MARKER_SIZE_PX = 8, 6, 16, 4, 9
 -- The minimum size of a window, and how close to the edge of the available area it counts as touching it. In logical pixels.
 local MIN_WINDOW_SIZE_PX, EDGE_TOLERANCE_PX = 24, 1.5
+-- By the edges that are dragged.
+local RESIZE_CURSOR_SHAPES = { n = "n_resize", ne = "ne_resize", e = "e_resize", se = "se_resize", s = "s_resize", sw = "sw_resize", w = "w_resize", nw = "nw_resize" }
+--: is(RESIZE_CURSOR_SHAPES, Map(String, windows.MouseCursorShape))
 -- How long to wait until the window has the requested size.
 local RESIZE_TIMEOUT_MS = 200
 
@@ -80,7 +83,7 @@ local FIT_MODES_BY_NAME = { whole = "whole", all = "all", wide = "wide", cover =
 --:   uses_middle_button = Optional(Boolean), on_key = Optional(Function({ String }, { Boolean })),
 --:   on_pointer_down = Function({ PlanePointerEvent }, {}), on_pointer_move = Function({ PlanePointerEvent }, {}),
 --:   on_pointer_up = Function({ PlanePointerEvent }, {}), cancel_stroke = Function({}, { Boolean }),
---:   get_cursor_shape = Function({ Optional(PlanePointerEvent) }, { Optional(String) }),
+--:   get_cursor_shape = Function({ Optional(PlanePointerEvent) }, { Optional(windows.MouseCursorShape) }),
 --: }
 -- A drawing above the picture of the plane and below its marks. draw() receives the size of the whole plane in logical pixels. It must
 -- always be the same function. It's called again when `version` has changed.
@@ -92,7 +95,7 @@ local FIT_MODES_BY_NAME = { whole = "whole", all = "all", wide = "wide", cover =
 -- (ui.window_renderer).
 --: PlacedElement = { key = String, x = Number, y = Number, width = Number, height = Number, element = elements.Element, takes_pointer = Boolean }
 
---: WindowRectCallback = Function({ popups.Rect }, { Optional(popups.Rect) })
+--: WindowRectCallback = Function({ display_lists.LogicalRect }, { Optional(display_lists.LogicalRect) })
 -- move_and_resize: as in window.window. schedule_after(ms, callback): calls the callback after this time.
 --: ResizableWindow = {
 --:   move_and_resize = Function({ WindowRectCallback, Function({}, {}) }, {}), schedule_after = Function({ Number, Function({}, {}) }, {}),
@@ -141,7 +144,7 @@ function M.new(saved)
 	--: is(plane.area_to_reveal, Optional(PlaneArea))
 	--: is(plane.list_selection, Optional(list_selections.ListSelection))
 	--: is(plane.pressed_mark_key, Optional(String))
-	--: is(plane.area_selection, Optional(AreaSelection)); is(plane.tool, Optional(PlaneTool)); is(plane.tool_cursor_shape, Optional(String))
+	--: is(plane.area_selection, Optional(AreaSelection)); is(plane.tool, Optional(PlaneTool)); is(plane.tool_cursor_shape, Optional(windows.MouseCursorShape)); is(plane.edge, Optional(windows.MouseCursorShape))
 	--: is(plane.on_pointer_move, Optional(Function({ Optional(Number), Optional(Number) }, {})))
 	--: is(plane.view_size, ViewSize); is(plane.fitted_area, Optional(PlaneArea)); is(plane.is_new, Boolean)
 	--: is(plane.resizable_window, Optional(ResizableWindow)); is(plane.requested_view, Optional(RequestedView)); is(plane.pending_zoom, Optional(PendingZoom))
@@ -216,18 +219,18 @@ end
 -- only depends on the scale, and zooming out reverses zooming in. The point under the pointer stays in place unless the edge of the area
 -- prevents that. available_area: the available area, relative to the top left corner of the window.
 local function compute_window_for_zoom(self, pending_zoom, available_area)
-	--: is(self, PlaneView); is(pending_zoom, PendingZoom); is(available_area, popups.Rect)
-	--: returns(RequestedView, popups.Rect)
+	--: is(self, PlaneView); is(pending_zoom, PendingZoom); is(available_area, display_lists.LogicalRect)
+	--: returns(RequestedView, display_lists.LogicalRect)
 	local scale, view_size = self.displayed_scale or 1, self.view_size
 	-- The scale fits a window of whole pixels. If it wasn't replaced by the requested scale, the image would get a little smaller each time
 	-- the user zooms in and out.
 	if abs(self.scale - scale) * min(self.content_width, self.content_height) <= 1 then scale = self.scale end
-	local new_scale = pending_zoom.should_fit_whole_plane and min(1, available_area.w / self.content_width, available_area.h / self.content_height) or max(MIN_SCALE, min(MAX_SCALE, scale * pending_zoom.factor))
+	local new_scale = pending_zoom.should_fit_whole_plane and min(1, available_area.width / self.content_width, available_area.height / self.content_height) or max(MIN_SCALE, min(MAX_SCALE, scale * pending_zoom.factor))
 	local zoom_factor, width, height = new_scale / scale, self.content_width * new_scale, self.content_height * new_scale
-	local x, window_width, left = compute_window_axis(pending_zoom.x or view_size.width / 2, self.left, zoom_factor, width, view_size.width, self.content_width * scale, available_area.x, available_area.x + available_area.w, not pending_zoom.should_fit_whole_plane)
-	local y, window_height, top = compute_window_axis(pending_zoom.y or view_size.height / 2, self.top, zoom_factor, height, view_size.height, self.content_height * scale, available_area.y, available_area.y + available_area.h, not pending_zoom.should_fit_whole_plane)
+	local x, window_width, left = compute_window_axis(pending_zoom.x or view_size.width / 2, self.left, zoom_factor, width, view_size.width, self.content_width * scale, available_area.x, available_area.x + available_area.width, not pending_zoom.should_fit_whole_plane)
+	local y, window_height, top = compute_window_axis(pending_zoom.y or view_size.height / 2, self.top, zoom_factor, height, view_size.height, self.content_height * scale, available_area.y, available_area.y + available_area.height, not pending_zoom.should_fit_whole_plane)
 	local requested_view = { scale = new_scale, left = left, top = top, width = window_width, height = window_height, shows_whole_plane = width <= window_width + 1 and height <= window_height + 1 } --: is(requested_view, RequestedView)
-	local box = { x = x, y = y, w = window_width, h = window_height } --: is(box, popups.Rect)
+	local box = { x = x, y = y, width = window_width, height = window_height } --: is(box, display_lists.LogicalRect)
 	return requested_view, box
 end
 
@@ -243,11 +246,11 @@ function PlaneView:zoom_window(frame)
 		return pending_zoom
 	end
 	frame.move_and_resize(function(available_area)
-		--: is(available_area, popups.Rect)
+		--: is(available_area, display_lists.LogicalRect)
 		local pending_zoom = take_pending_zoom()
 		if not pending_zoom then return nil end
 		local requested_view, box = compute_window_for_zoom(self, pending_zoom, available_area)
-		if box.x == 0 and box.y == 0 and box.w == self.view_size.width and box.h == self.view_size.height then
+		if box.x == 0 and box.y == 0 and box.width == self.view_size.width and box.height == self.view_size.height then
 			self:zoom_without_resizing(pending_zoom)
 			return nil
 		end
@@ -896,7 +899,7 @@ function PlaneView:get_control(plane_content)
 			if tool then return pass_pointer_input_to_tool(self, tool, pointer_input) end
 			if pointer_input.discriminator ~= "move" or pointer_input.button then return false end
 			local gripped_edges = area_selection and area_selection.on_area_changed and find_edge_grip(self, area_selection, point_from_view_position(self, pointer_input.x, pointer_input.y), GRIP_DISTANCE_PX) or nil
-			local edge = gripped_edges and (gripped_edges.top and "n" or gripped_edges.bottom and "s" or "") .. (gripped_edges.left and "w" or gripped_edges.right and "e" or "") .. "_resize" or nil
+			local edge = gripped_edges and RESIZE_CURSOR_SHAPES[(gripped_edges.top and "n" or gripped_edges.bottom and "s" or "") .. (gripped_edges.left and "w" or gripped_edges.right and "e" or "")] or nil
 			if edge ~= self.edge then
 				self.edge = edge
 				self.changes:record_change("asks")

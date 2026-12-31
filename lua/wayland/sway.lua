@@ -7,6 +7,7 @@
 -- Its set_hidden moves the program's windows into sway's scratchpad and back. While they're there, look() tells them as they were, so their place is the one they come back to.
 -- A floating window comes back as it was. A tiled one comes back to its workspace beside the container it stood beside, with its share of a horizontal or vertical split; a
 -- container that held nothing but this program's windows is gone meanwhile and is made again with its layout. Windows that the person put into the scratchpad themselves stay there.
+local display_lists = require("draw.display_list")
 local json = require("web.json")
 local placed = require("window.saved_position")
 local placing = require("wayland.window_positions")
@@ -24,7 +25,7 @@ local M = {}
 -- layout: its parent's (sway-ipc(7)).
 --: Above = {
 --:   id = String,
---:   outer = placed.WindowBox,
+--:   outer = display_lists.LogicalRect,
 --:   before = Optional(String),
 --:   after = Optional(String),
 --:   layout = String,
@@ -32,7 +33,7 @@ local M = {}
 -- How a window stands in the tree: as Above; a floating one has no neighbors and the layout "". up: the containers it's in below its workspace, the nearest first.
 -- was_kept: it was shown from the scratchpad, and stays one of the scratchpad's windows.
 --: Beside = {
---:   outer = placed.WindowBox,
+--:   outer = display_lists.LogicalRect,
 --:   before = Optional(String),
 --:   after = Optional(String),
 --:   layout = String,
@@ -67,9 +68,9 @@ end
 
 local function box_of(value)
 	--: is(value, Optional(Json))
-	--: returns(placed.WindowBox)
+	--: returns(display_lists.LogicalRect)
 	local f = values.expect_fields(value)
-	return { x = values.expect_number(f.x), y = values.expect_number(f.y), w = values.expect_number(f.width), h = values.expect_number(f.height) }
+	return { x = values.expect_number(f.x), y = values.expect_number(f.y), width = values.expect_number(f.width), height = values.expect_number(f.height) }
 end
 
 function M.new(o)
@@ -111,7 +112,7 @@ function M.new(o)
 			-- Its rect includes the border.
 			local outer, inner, is_full, given = box_of(f.rect), box_of(f.window_rect), f.fullscreen_mode ~= 0, f.tag
 			local new = { id = ("%d"):format(values.expect_number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
-				x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = output, workspace = workspace, floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = is_full } --: is(new, Shown)
+				x = outer.x + inner.x, y = outer.y + inner.y, width = inner.width, height = inner.height, at = output, workspace = workspace, floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = is_full } --: is(new, Shown)
 			local to = is_full and full or into
 			to[#to + 1] = new
 		end
@@ -142,7 +143,7 @@ function M.new(o)
 			end
 			if is_screen then
 				local about = values.expect_text(f.make) .. " " .. values.expect_text(f.model) .. " " .. values.expect_text(f.serial)
-				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work_area = work, is_active = in_use ~= was }
+				now.screens[#now.screens + 1] = { name = name, monitor_description = about:find("^Unknown") and "" or about, x = box.x, y = box.y, width = box.width, height = box.height, work_area = work, is_active = in_use ~= was }
 			end
 		end
 		now.on = on
@@ -151,7 +152,7 @@ function M.new(o)
 			local was = kept.shown
 			for i, one in ipairs(now.windows) do
 				if one.id == was.id and one.workspace == SCRATCH then
-					now.windows[i] = { id = was.id, title = one.title, tag = one.tag, is_own = true, is_visible = false, x = was.x, y = was.y, w = was.w, h = was.h, at = was.at, workspace = was.workspace, floats = was.floats,
+					now.windows[i] = { id = was.id, title = one.title, tag = one.tag, is_own = true, is_visible = false, x = was.x, y = was.y, width = was.width, height = was.height, at = was.at, workspace = was.workspace, floats = was.floats,
 						is_sticky = was.is_sticky, is_full = was.is_full }
 				end
 			end
@@ -183,7 +184,7 @@ function M.new(o)
 		end
 		if to.floats ~= nil and to.floats ~= own.floats then add("floating " .. (to.floats and "enable" or "disable")) end
 		-- Before the workspace, because moving a floating window also moves it to the workspace that is visible at the new position.
-		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.w, box.h, box.x, box.y)) end
+		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.width, box.height, box.x, box.y)) end
 		if workspace == SCRATCH then add("move scratchpad")
 		elseif workspace and not workspace:find('["\\%c]') then
 			add('move --no-auto-back-and-forth container to workspace "' .. workspace .. '"')
@@ -237,7 +238,7 @@ function M.new(o)
 				local before, after = tiled[i - 1], tiled[i + 1]
 				-- "resize set" counts the title bar of a tiled container, and `rect` is without it.
 				local outer, title = box_of(about.rect), box_of(about.deco_rect)
-				outer.h = outer.h + title.h
+				outer.height = outer.height + title.height
 				local own = { id = id, outer = outer, before = before and id_of(before) or nil, after = after and id_of(after) or nil, layout = values.expect_text(f.layout) } --: is(own, Above)
 				below[id] = one
 				if type(about.pid) == "number" then
@@ -311,9 +312,9 @@ function M.new(o)
 			words[#words + 1] = ("[con_id=%s] mark --add %s; %smove container to mark %s%s; [con_id=%s] unmark %s"):format(id, MARK, own, MARK, is_before and ", swap container with con_id " .. id or "", id, MARK)
 		end
 		local function size(own, layout_of, box)
-			--: is(own, String); is(layout_of, String); is(box, placed.WindowBox)
+			--: is(own, String); is(layout_of, String); is(box, display_lists.LogicalRect)
 			--: returns()
-			if layout_of == "splith" then sizes[#sizes + 1] = ("%sresize set width %d px"):format(own, box.w) elseif layout_of == "splitv" then sizes[#sizes + 1] = ("%sresize set height %d px"):format(own, box.h) end
+			if layout_of == "splith" then sizes[#sizes + 1] = ("%sresize set width %d px"):format(own, box.width) elseif layout_of == "splitv" then sizes[#sizes + 1] = ("%sresize set height %d px"):format(own, box.height) end
 		end
 		local active = nil --: is(active, Optional(String))
 		for _, s in ipairs(seen.screens) do if s.is_active then active = s.name end end
@@ -372,7 +373,7 @@ function M.new(o)
 				-- Only tiling a window takes it out of the scratchpad, where a "scratchpad show" of the person would hide it again.
 				if not beside.was_kept then each[#each + 1] = "floating disable, floating enable" end
 				-- Moving it also moves it to the workspace that is shown at the new position, so the workspace is said again.
-				if not was.is_full then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.w, outer.h, outer.x, outer.y, to) end
+				if not was.is_full then each[#each + 1] = ("resize set width %d px height %d px, move absolute position %d px %d px, %s"):format(outer.width, outer.height, outer.x, outer.y, to) end
 				if was.is_sticky then each[#each + 1] = "sticky enable" end
 				words[#words + 1] = own .. table.concat(each, ", ")
 			end

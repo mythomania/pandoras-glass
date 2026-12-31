@@ -460,7 +460,7 @@ lua/input/compose.lua: Source Options Token Node Table Range
 lua/input/compose_files.lua: Options
 lua/input/dbus.lua: Options Reply Match Listener Call Message MethodReply
 lua/input/dbus_value.lua: Text Items Variant Value
-lua/input/input_method.lua: System Segment Preedit Update Rect Field Key Waiting Told Attribute
+lua/input/input_method.lua: System Segment Preedit Update Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
 lua/input/xkb.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
 lua/kernel/sysfs_documentation.lua: Fact Pattern
@@ -850,7 +850,7 @@ lua/web/server.lua: Connection Listener
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header
-lua/window/popup.lua: Rect Margin Popup
+lua/window/popup.lua: Margin Popup
 lua/window/window.lua: WindowOptions WindowRectCallback Window
 lua/windows/commands.lua: Options Seen Snapshot
 lua/windows/worker_process.lua: Options

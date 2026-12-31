@@ -1,7 +1,7 @@
 -- Computes the position of a popup, for systems where the program has to do that. Wayland compositors use the same rules (xdg_positioner).
 local popups = require("window.popup")
 
---: local Rect = popups.Rect
+--: local Rect = popups.DeviceRect
 --: local PopupPlacement = popups.PopupPlacement
 -- One axis. anchor_side: The anchor point on the rectangle. gravity_side: The side of that point on which the popup lies. Both are -1, 0 or
 -- 1.
@@ -59,10 +59,10 @@ function M.compute_popup_rect(placement, rect, available_rect)
 		local adjustment, axis = name:match("^(%a+)_([xy])$")
 		if adjustment then (axis == "x" and horizontal_adjustments or vertical_adjustments)[adjustment] = true end
 	end
-	local x, w = fit_axis({ anchor_rect_start = rect.x, anchor_rect_size = rect.w, anchor_side = side_from_name(placement.anchor, "left", "right"), gravity_side = side_from_name(placement.gravity, "left", "right"), offset_px = placement.dx or 0, popup_size = placement.w,
-		min_position = available_rect.x, max_position = available_rect.x + available_rect.w }, horizontal_adjustments)
-	local y, h = fit_axis({ anchor_rect_start = rect.y, anchor_rect_size = rect.h, anchor_side = side_from_name(placement.anchor, "top", "bottom"), gravity_side = side_from_name(placement.gravity, "top", "bottom"), offset_px = placement.dy or 0, popup_size = placement.h,
-		min_position = available_rect.y, max_position = available_rect.y + available_rect.h }, vertical_adjustments)
+	local x, w = fit_axis({ anchor_rect_start = rect.x, anchor_rect_size = rect.width, anchor_side = side_from_name(placement.anchor, "left", "right"), gravity_side = side_from_name(placement.gravity, "left", "right"), offset_px = placement.offset_x or 0, popup_size = placement.device_width,
+		min_position = available_rect.x, max_position = available_rect.x + available_rect.width }, horizontal_adjustments)
+	local y, h = fit_axis({ anchor_rect_start = rect.y, anchor_rect_size = rect.height, anchor_side = side_from_name(placement.anchor, "top", "bottom"), gravity_side = side_from_name(placement.gravity, "top", "bottom"), offset_px = placement.offset_y or 0, popup_size = placement.device_height,
+		min_position = available_rect.y, max_position = available_rect.y + available_rect.height }, vertical_adjustments)
 	return x, y, w, h
 end
 

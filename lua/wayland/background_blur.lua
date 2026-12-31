@@ -2,9 +2,10 @@
 --
 --   blur.new({ conn, compositor, told }) -> a Blur, or nil if the compositor doesn't support it. told(can): called when the support changes. The compositor may still not blur anything, such as Hyprland if blur is disabled
 --     in its settings
---   blur:set(surface, parts, but) -> whether this is a change: blurs what is behind these parts of the surface, except for the rectangle `but`, from its next commit on. parts nil: no blur
+--   blur:set(surface, parts, but) -> whether this is a change: blurs what is behind these parts of the surface, except for the rectangle `but`, from its next commit on. No parts: no blur
 --   blur:another() -> a Blur for another surface of the same connection
 --   blur:leave(): the surface is about to be destroyed, and there can be another one
+local display_lists = require("draw.display_list")
 local connection = require("wayland.connection")
 local popups = require("window.popup")
 local wire = require("wayland.wire_format")
@@ -51,7 +52,7 @@ end
 -- Regions consist of rectangles, so rounded corners need one per row of pixels.
 local function region_of(self, parts, but)
 	--: is(self, Blur)
-	--: is(parts, List(Part)); is(but, Optional(popups.Rect))
+	--: is(parts, List(Part)); is(but, Optional(display_lists.LogicalRect))
 	--: returns(Number)
 	local conn = self.conn
 	local region = conn:new_id()
@@ -63,7 +64,7 @@ local function region_of(self, parts, but)
 	end
 	for _, one in ipairs(parts) do
 		local x, y = ceil(one.x), ceil(one.y)
-		local w, h = floor(one.x + one.w) - x, floor(one.y + one.h) - y
+		local w, h = floor(one.x + one.width) - x, floor(one.y + one.height) - y
 		local rows = floor(min(one.corner_radius_px, w / 2, h / 2))
 		for i = 0, rows - 1 do
 			local off = rows - i - 0.5
@@ -73,19 +74,19 @@ local function region_of(self, parts, but)
 		end
 		add(x, y + rows, w, h - 2 * rows)
 	end
-	if but then conn:send(region, 2, u32(floor(but.x)) .. u32(floor(but.y)) .. u32(ceil(but.w)) .. u32(ceil(but.h))) end -- subtract
+	if but then conn:send(region, 2, u32(floor(but.x)) .. u32(floor(but.y)) .. u32(ceil(but.width)) .. u32(ceil(but.height))) end -- subtract
 	return region
 end
 
 function Blur:set(surface, parts, but)
-	--: is(surface, Number); is(parts, Optional(List(Part))); is(but, Optional(popups.Rect))
+	--: is(surface, Number); is(parts, List(Part)); is(but, Optional(display_lists.LogicalRect))
 	--: returns(Boolean)
 	local conn, now = self.conn, ""
-	for _, one in ipairs(parts or {}) do now = now .. ("%g %g %g %g %g "):format(one.x, one.y, one.w, one.h, one.corner_radius_px) end
-	if parts and but then now = now .. ("but %g %g %g %g"):format(but.x, but.y, but.w, but.h) end
+	for _, one in ipairs(parts) do now = now .. ("%g %g %g %g %g "):format(one.x, one.y, one.width, one.height, one.corner_radius_px) end
+	if #parts > 0 and but then now = now .. ("but %g %g %g %g"):format(but.x, but.y, but.width, but.height) end
 	if now == self.last then return false end
 	self.last = now
-	if not parts and self.is_kde then
+	if #parts == 0 and self.is_kde then
 		local before = self.effect
 		if not before then return false end
 		conn:send(self.manager, 1, u32(surface)) -- unset
@@ -101,7 +102,7 @@ function Blur:set(surface, parts, but)
 		conn:adopt(effect, function() end)
 		self.effect = effect
 	end
-	local region = region_of(self, parts or {}, but)
+	local region = region_of(self, parts, but)
 	conn:send(effect, 1, u32(region)) -- set_region, set_blur_region
 	if self.is_kde then conn:send(effect, 0) end -- commit
 	conn:destroy(region, 0)

@@ -152,7 +152,7 @@ function HelpPopup:update_popup(focused_field, text_x, text_y, window_width, win
 		return
 	end
 	local scale = self.options.get_pixels_per_unit()
-	local placement = { anchor_rect = { x = floor((text_x + caret_x) * scale), y = floor((text_y + caret_y) * scale), w = 1, h = max(1, floor(caret_height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", offset_x = 0, offset_y = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(placement, attached_popup.AttachedPopupPlacement)
+	local placement = { anchor_rect = { x = floor((text_x + caret_x) * scale), y = floor((text_y + caret_y) * scale), width = 1, height = max(1, floor(caret_height * scale)) }, anchor = "bottom_left", gravity = "bottom_right", offset_x = 0, offset_y = floor(2 * scale), constraint_adjustments = { "flip_y", "slide_x" } } --: is(placement, attached_popup.AttachedPopupPlacement)
 	local anchor_key = placement.anchor_rect.x .. " " .. placement.anchor_rect.y
 	-- Open a new popup for another kind of content, so that it doesn't appear with the size of the previous one.
 	local help_popup_content = self.shown_content

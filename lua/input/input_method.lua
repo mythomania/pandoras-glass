@@ -29,6 +29,7 @@
 -- (in one read from the bus) make one event, so a commit and the preedit
 -- change that goes with it apply at once. Updates that arrive while no
 -- text field is focused are dropped: they have nowhere to go.
+local display_lists = require("draw.display_list")
 local bit = require("bit")
 local dbus = require("input.dbus")
 local value = require("input.dbus_value")
@@ -51,8 +52,8 @@ local number, text_value, items = value.number, value.text, value.items
 --: Update = { preedit = Optional(Preedit), commit = Optional(String), delete = Optional(Deletion) }
 --: Callbacks = { on_ime = Function({ Update }, {}), on_forward = Function({ Number, Number, Boolean }, {}) }
 
---: Rect = { x = Number, y = Number, w = Number, h = Number }
---: Field = { text = String, cursor = Number, anchor = Number, scale = Number, rect = Rect }
+--: local Rect = display_lists.LogicalRect
+--: Field = { text = String, cursor_byte = Number, anchor_byte = Number, scale = Number, caret_rect = Rect }
 --: Key = { keysym = Number, keycode = Number, state = Number, release = Boolean, time = Number, ["repeat"] = Boolean }
 -- A key given and not delivered yet. deadline: until when it waits for an
 -- answer.
@@ -385,7 +386,7 @@ function IM:sync()
 		self:ic_call("FocusIn", "", {})
 		sent.focus = true
 	end
-	local cursor, anchor = chars_before(st.text, st.cursor), chars_before(st.text, st.anchor)
+	local cursor, anchor = chars_before(st.text, st.cursor_byte), chars_before(st.text, st.anchor_byte)
 	local surrounding = st.text .. "\0" .. cursor .. "\0" .. anchor
 	if sent.surrounding ~= surrounding then
 		sent.surrounding = surrounding
@@ -395,8 +396,8 @@ function IM:sync()
 			self:ic_call("SetSurroundingText", "vuu", { ibus_text(st.text), number(cursor), number(anchor) })
 		end
 	end
-	local r = st.rect
-	local key = table.concat({ r.x, r.y, r.w, r.h, st.scale }, ",")
+	local r = st.caret_rect
+	local key = table.concat({ r.x, r.y, r.width, r.height, st.scale }, ",")
 	if sent.rect ~= key then
 		sent.rect = key
 		self:send_rect(ic, r, st.scale)
@@ -407,7 +408,7 @@ function IM:send_rect(ic, r, scale)
 	--: is(ic, Context)
 	--: is(r, Rect)
 	--: returns()
-	local rect = { number(math.floor(r.x)), number(math.floor(r.y)), number(math.ceil(r.w)), number(math.ceil(r.h)) }
+	local rect = { number(math.floor(r.x)), number(math.floor(r.y)), number(math.ceil(r.width)), number(math.ceil(r.height)) }
 	--: is(rect, List(value.Value))
 	if ic.kind == "ibus" then
 		self:ic_call("SetCursorLocationRelative", "iiii", rect)
@@ -591,7 +592,7 @@ function IM:delete_chars(offset, size)
 	-- What is deleted ends at or after the caret, and starts at or before it.
 	local rest = size + math.min(offset, 0)
 	if offset > 0 or rest < 0 then return end
-	local lo, hi = math.min(st.cursor, st.anchor), math.max(st.cursor, st.anchor)
+	local lo, hi = math.min(st.cursor_byte, st.anchor_byte), math.max(st.cursor_byte, st.anchor_byte)
 	local before, after = lo - retreat(st.text, lo, -offset), advance(st.text, hi, rest) - hi
 	-- An event deletes first, so a deletion after a commit can't join it.
 	if self.pending and self.pending.commit then self:send_pending() end

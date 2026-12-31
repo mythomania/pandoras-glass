@@ -770,7 +770,7 @@ function M.new(o)
 						new.is_over()
 						return nil
 					end
-					local box, is_over = next_to(room, { x = room.x - from.x, y = room.y - from.y, w = wide, h = high }, w, h)
+					local box, is_over = next_to(room, { x = room.x - from.x, y = room.y - from.y, width = wide, height = high }, w, h)
 					if is_over then new.is_over() end
 					return box
 				end, again)
@@ -1067,7 +1067,7 @@ function M.new(o)
 		local taken = {} --: is(taken, List(placed.WindowPlacement))
 		for _, one in ipairs(all) do
 			local its = placed.placement_from_json(values.expect_fields(one.serialize_state()).place)
-			if its and its.monitor_connector_name == place.monitor_connector_name and its.workspace == place.workspace and math.abs(its.w - place.w) <= 1 and math.abs(its.h - place.h) <= 1 then taken[#taken + 1] = its end
+			if its and its.monitor_connector_name == place.monitor_connector_name and its.workspace == place.workspace and math.abs(its.width - place.width) <= 1 and math.abs(its.height - place.height) <= 1 then taken[#taken + 1] = its end
 		end
 		local is_free = false
 		while not is_free do
@@ -1184,7 +1184,7 @@ function M.new(o)
 		--: is(given, selections.DataOffer); is(folder, Optional(Thing)); is(from, Optional(Own))
 		--: is(is_read, Optional(Function({}, {})))
 		--: returns()
-		if into and given.types[handed.OWN] then
+		if into and given.media_types[handed.OWN] then
 			return given.read(handed.OWN, function(text)
 				given.finish_reading()
 				local _, ats = handed.read(text or "")
@@ -1204,18 +1204,18 @@ function M.new(o)
 				if is_read then is_read() end
 			end)
 		end
-		local many_ones, many_verb = manys.find_offered_selection(given.types)
+		local many_ones, many_verb = manys.find_offered_selection(given.media_types)
 		if many_ones and folder_at then
 			given.finish_reading()
 			pasted.put_list(many_ones, many_verb, folder_at, from, does)
 			if is_read then is_read() end
 			return
 		end
-		if given.types[handed.OWN] then
+		if given.media_types[handed.OWN] then
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
 				given.finish_reading()
-				if text and folder_at and given.types[shelves.MARK] then o.shelf.handed(text, does) end
+				if text and folder_at and given.media_types[shelves.MARK] then o.shelf.handed(text, does) end
 				if text then pasted.insert_transferred_items(text, folder_at, from, spot, does) end
 				opening = opening - 1
 				if is_read then is_read() end
@@ -1277,7 +1277,7 @@ function M.new(o)
 	local function takes(given)
 		--: is(given, selections.DataOffer)
 		--: returns(Optional(String))
-		return given.types[handed.OWN] and handed.OWN or taking.type_of(given.types)
+		return given.media_types[handed.OWN] and handed.OWN or taking.type_of(given.media_types)
 	end
 	take_as = takes
 

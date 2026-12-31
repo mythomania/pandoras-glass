@@ -125,7 +125,7 @@ local function fake_bus(answer)
 	return bus
 end
 
-local STATE = { text = "né", cursor = 3, anchor = 3, scale = 1.5, rect = { x = 1.5, y = 2, w = 1, h = 20 } }
+local STATE = { text = "né", cursor_byte = 3, anchor_byte = 3, scale = 1.5, caret_rect = { x = 1.5, y = 2, width = 1, height = 20 } }
 
 local function open(session, ibus)
 	local got = { events = {}, forwarded = {}, now = 0 }

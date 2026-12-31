@@ -10,7 +10,7 @@ local turns_of = require("windows.event_loop")
 local texts_of = require("windows.buffer_strings")
 local win = require("c.win")
 
---: local Rect = popups.Rect
+--: local Rect = popups.DeviceRect
 -- kind and numbers: as win.h has them for win_next_event; shift and so on: what was held then
 --: Event = { kind = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, numbers = List(Number), text = String }
 --: Heard = Function({ Event }, {})
@@ -73,7 +73,7 @@ return function(c, memory, turns, log)
 			local function rect(at)
 				--: is(at, Number)
 				--: returns(Rect)
-				return { x = about:get(at), y = about:get(at + 1), w = about:get(at + 2), h = about:get(at + 3) }
+				return { x = about:get(at), y = about:get(at + 1), width = about:get(at + 2), height = about:get(at + 3) }
 			end
 			local one = { name = name or called, about = about_it or "", all = rect(0), free = rect(4), scale = about:get(8) }
 			--: is(one, Screen)
@@ -95,7 +95,7 @@ return function(c, memory, turns, log)
 		--: is(best, Optional(Screen))
 		for _, one in ipairs(screens()) do
 			local r = one.all
-			local dx, dy = math.max(r.x - x, 0, x - r.x - r.w + 1), math.max(r.y - y, 0, y - r.y - r.h + 1)
+			local dx, dy = math.max(r.x - x, 0, x - r.x - r.width + 1), math.max(r.y - y, 0, y - r.y - r.height + 1)
 			local far = dx * dx + dy * dy
 			if far < least then best, least = one, far end
 		end

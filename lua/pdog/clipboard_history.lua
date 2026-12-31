@@ -128,11 +128,11 @@ function M.new(o)
 		for _, one in ipairs(copy.formats) do if one.media_type ~= formats.TEXT then types[#types + 1] = one.media_type end end
 		if own_cells and not by_type["text/html"] then types[#types + 1] = "text/html" end
 		local as_texts = text and selections.create_text_source(text) or nil
-		for _, one in ipairs(as_texts and as_texts.types or {}) do types[#types + 1] = one end
+		for _, one in ipairs(as_texts and as_texts.media_types or {}) do types[#types + 1] = one end
 		local keeps = {} --: is(keeps, List(String))
 		for i, one in ipairs(copy.formats) do keeps[i] = one.media_type end
 		if text and not as_text then keeps[#keeps + 1] = formats.TEXT end
-		return { types = types, types_to_store = keeps, provide_data = function(type_, give)
+		return { media_types = types, media_types_to_store = keeps, provide_data = function(type_, give)
 			local format = by_type[type_]
 			if format then return give(all_of(format)) end
 			if type_ == "text/html" and own_cells then
@@ -371,7 +371,7 @@ function M.new(o)
 		local first = inside.window:get_data_offer("clipboard")
 		if not first then return o.say("The clipboard is empty") end
 		local types, labels, items = {}, {}, {} --: is(types, List(String)); is(labels, Set(String)); is(items, List(palettes.PaletteItem))
-		for type_ in pairs(first.types) do types[#types + 1] = type_ end
+		for type_ in pairs(first.media_types) do types[#types + 1] = type_ end
 		table.sort(types)
 		for _, type_ in ipairs(formats.select_media_types_to_read(types)) do
 			local label = formats.label(type_)
@@ -382,10 +382,10 @@ function M.new(o)
 					local given = inside.window:get_data_offer("clipboard")
 					if not given then return end
 					local only = {} --: is(only, Map(String, Boolean))
-					if formats.is_text(type_) then for one in pairs(given.types) do if formats.is_text(one) then only[one] = true end end else only[type_] = true end
+					if formats.is_text(type_) then for one in pairs(given.media_types) do if formats.is_text(one) then only[one] = true end end else only[type_] = true end
 					-- A field takes only text, and the markup is text as well.
-					local as_text = type_ == "text/html" and { types = { [formats.TEXT] = true }, read = function(_, fn) given.read(type_, fn) end, accept_type = given.accept_type, finish_reading = given.finish_reading } or nil --: is(as_text, Optional(selections.DataOffer))
-					local own = { types = only, read = given.read, accept_type = given.accept_type, finish_reading = given.finish_reading } --: is(own, selections.DataOffer)
+					local as_text = type_ == "text/html" and { media_types = { [formats.TEXT] = true }, read = function(_, fn) given.read(type_, fn) end, set_accepted_type = given.set_accepted_type, finish_reading = given.finish_reading } or nil --: is(as_text, Optional(selections.DataOffer))
+					local own = { media_types = only, read = given.read, set_accepted_type = given.set_accepted_type, finish_reading = given.finish_reading } --: is(own, selections.DataOffer)
 					if not inside.paste_data_offer(own) and not (as_text and inside.paste_data_offer(as_text)) then o.say("Can't paste here as " .. label:lower()) end
 				end)
 			end }
@@ -409,7 +409,7 @@ function M.new(o)
 		local path = o.front()
 		local place = path and o.place_of(path) or nil
 		local given = selections.create_local_offer(offered, later)
-		history.record_copy({ types = offered.types, types_to_store = offered.types_to_store, origin = again and again.origin or rules.THIS, program = again and again.program, is_guess = again ~= nil and again.is_guess, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
+		history.record_copy({ types = offered.media_types, types_to_store = offered.media_types_to_store, origin = again and again.origin or rules.THIS, program = again and again.program, is_guess = again ~= nil and again.is_guess, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
 			if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
 		end })
 		return is_watching and system_clipboard.with_marker_type(offered, o.mark) or offered
@@ -425,10 +425,10 @@ function M.new(o)
 				return
 			end
 			if given then
-				if given.types[o.mark] then return end
+				if given.media_types[o.mark] then return end
 				first_copy, was_put_back = nil, false
 				local types = {} --: is(types, List(String))
-				for type_ in pairs(given.types) do types[#types + 1] = type_ end
+				for type_ in pairs(given.media_types) do types[#types + 1] = type_ end
 				table.sort(types)
 				local function heard(program, is_guess)
 					--: is(program, Optional(String)); is(is_guess, Boolean)

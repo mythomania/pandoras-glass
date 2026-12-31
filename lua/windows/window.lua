@@ -70,7 +70,7 @@ local function seen_from(on, screens)
 	local all, own, scale = {}, nil, on.scale --: is(all, List(placed.MonitorGeometry)); is(own, Optional(placed.MonitorGeometry))
 	for i, one in ipairs(screens) do
 		local a, f = one.all, one.free
-		local new = { name = one.name, monitor_description = one.about, x = a.x / scale, y = a.y / scale, w = a.w / scale, h = a.h / scale, work_area = { x = f.x / scale, y = f.y / scale, w = f.w / scale, h = f.h / scale }, is_active = i == 1 }
+		local new = { name = one.name, monitor_description = one.about, x = a.x / scale, y = a.y / scale, width = a.width / scale, height = a.height / scale, work_area = { x = f.x / scale, y = f.y / scale, width = f.width / scale, height = f.height / scale }, is_active = i == 1 }
 		--: is(new, placed.MonitorGeometry)
 		all[i] = new
 		if one.name == on.name then own = new end
@@ -126,11 +126,11 @@ function M.open(sys, opts, where)
 	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), window_role = there, title = opts.title, pane = nil, popups = above,
-		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, uses_client_side_decorations = opts.is_undecorated_and_transparent or false, needs_client_side_resize_edges = false, lacks_key_release_events = true, is_size_determined_by_desktop = false, can_blur = false, is_maximized = false, place = opts.session and opts.session.saved_placement, to_desktop = nil, look_at_place = nil, is_waiting_for_screen = false, disconnect_reason = nil, shape = sys.c.WIN_POINTER_ARROW,
+		device_width = opts.width, device_height = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, uses_client_side_decorations = opts.is_undecorated_and_transparent or false, needs_client_side_resize_edges = false, lacks_key_release_events = true, is_size_determined_by_desktop = false, can_blur = false, is_maximized = false, place = opts.session and opts.session.saved_placement, to_desktop = nil, look_at_place = nil, is_waiting_for_screen = false, disconnect_reason = nil, shape = sys.c.WIN_POINTER_ARROW,
 		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false, tag = nil, shifting = nil, origin = nil }, Window)
 	--: is(self.tag, Optional(String)); is(self.shifting, Optional(windows.PinnedWindowOrigin)); is(self.origin, Optional(windows.PinnedWindowOrigin))
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.disconnect_reason, Optional(String))
-	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.WindowPlacement)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(popups.Rect)))
+	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(placed.WindowPlacement)); is(self.to_desktop, Optional(String)); is(self.look_at_place, Optional(Function({}, {}))); is(self.taking, Optional(List(lists.LogicalRect)))
 	local function tell(what, popup)
 		--: is(what, String); is(popup, Popup)
 		--: returns()
@@ -141,8 +141,8 @@ function M.open(sys, opts, where)
 			if popup.grab and not self.focused then sys.c.win_window_take_keyboard(popup.pane.window) end
 		elseif what == "gone" then
 			if self.keyboard_on == popup.pane.number then self.keyboard_on = nil end
-		elseif what == "resize" then push(queue, { discriminator = "resize", w = popup.w, h = popup.h, popup = popup })
-		elseif what == "popup_done" then push(queue, { discriminator = "popup_done", popup = popup }) end
+		elseif what == "resize" then push(queue, { discriminator = "resize", device_width = popup.device_width, device_height = popup.device_height, popup = popup })
+		elseif what == "popup_closed" then push(queue, { discriminator = "popup_closed", popup = popup }) end
 	end
 	hear = tell
 	local size = opts.compute_initial_size
@@ -185,9 +185,9 @@ function Window:take_place()
 		self:tell_least()
 	else self:lie(where) end
 	self:measure(true)
-	self:set_input_region(self.taking)
+	self:apply_input_region()
 	local field = self.field
-	if field then self:set_text_input(field) end
+	if field then self:set_focused_text_field(field) end
 	return nil
 end
 
@@ -204,7 +204,7 @@ function Window:be_where_it_was()
 	if not own then return false end
 	local box, scale = placed.compute_target_box(place, from_it, own), on.scale
 	-- The second time counts: with the first it can come to a screen with another density, and Windows gives it another size for that.
-	for _ = 1, 2 do pane:put(box.x * scale, box.y * scale, box.w * scale, box.h * scale) end
+	for _ = 1, 2 do pane:put(box.x * scale, box.y * scale, box.width * scale, box.height * scale) end
 	pane:look()
 	local desktop = placed.adapt_to_desktop(place, DESKTOP).workspace
 	if desktop and self.sys.c.win_window_hide(pane.window, 1) then self.to_desktop = desktop end
@@ -253,7 +253,7 @@ function Window:report_placement_change()
 	local screens, own = seen_from(on, desk.screens())
 	if not own then return end
 	local desktop = texts_of(c, self.sys.memory).take(function(room) return c.win_window_desktop(pane.window, room) end)
-	local box = { x = pane.x / on.scale, y = pane.y / on.scale, w = pane.w / on.scale, h = pane.h / on.scale } --: is(box, placed.WindowBox)
+	local box = { x = pane.x / on.scale, y = pane.y / on.scale, width = pane.w / on.scale, height = pane.h / on.scale } --: is(box, lists.LogicalRect)
 	local place = placed.placement_from_box(box, screens, own, { desktop_name = DESKTOP, workspace = desktop, is_floating = true, is_sticky = false })
 	if placed.is_same_placement(place, self.place) then return end
 	self.place = place
@@ -275,7 +275,7 @@ function Window:be_so_large(w, h)
 	if not pane then return end
 	local wide, high = w * pane.scale, h * pane.scale
 	local screen = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2)
-	if screen then wide, high = math.min(wide, screen.free.w - (pane.outer_w - pane.w)), math.min(high, screen.free.h - (pane.outer_h - pane.h)) end
+	if screen then wide, high = math.min(wide, screen.free.width - (pane.outer_w - pane.w)), math.min(high, screen.free.height - (pane.outer_h - pane.h)) end
 	pane:put(pane.x, pane.y, wide, high)
 end
 
@@ -287,7 +287,7 @@ function Window:be_in_sight()
 	local screen = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2)
 	if not screen or self.place then return end
 	local free, right, bottom = screen.free, (pane.outer_w - pane.w) / 2, (pane.outer_w - pane.w) / 2
-	local x, y = math.max(free.x, math.min(pane.x, free.x + free.w - pane.w - right)), math.max(free.y, math.min(pane.y, free.y + free.h - pane.h - bottom))
+	local x, y = math.max(free.x, math.min(pane.x, free.x + free.width - pane.w - right)), math.max(free.y, math.min(pane.y, free.y + free.height - pane.h - bottom))
 	if x ~= pane.x or y ~= pane.y then pane:put(x, y, pane.w, pane.h) end
 end
 
@@ -296,7 +296,7 @@ function Window:get_available_size()
 	local pane = self.pane
 	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
 	if not screen then return nil, nil end
-	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
+	return math.floor(screen.free.width / screen.scale * MOST), math.floor(screen.free.height / screen.scale * MOST)
 end
 
 -- Popups are fitted to one monitor here.
@@ -339,8 +339,8 @@ function Window:list_visible_popups()
 		local list, m = popup.pane.shown, popup.margin
 		if list then
 			local x, y = popup:get_position()
-			all[#all + 1] = { grab = popup.grab, display_list = list, x = x / scale, y = y / scale,
-				box = { x = (x + m.left) / scale, y = (y + m.top) / scale, w = (popup.w - m.left - m.right) / scale, h = (popup.h - m.top - m.bottom) / scale } }
+			all[#all + 1] = { has_grab = popup.grab, display_list = list, x = x / scale, y = y / scale,
+				box = { x = (x + m.left) / scale, y = (y + m.top) / scale, width = (popup.device_width - m.left - m.right) / scale, height = (popup.device_height - m.top - m.bottom) / scale } }
 		end
 	end
 	return all
@@ -403,7 +403,7 @@ function Window:lie(where)
 		pane:put(screen.all.x, screen.all.y, wide, high)
 		local place = self.sys.memory.Doubles(c.WIN_PLACE)
 		local ok = c.win_window_keep_free(pane.window, KEPT[edge] ?? 0, thick, place)
-		area = ok and { x = place:get(0), y = place:get(1), w = place:get(2), h = place:get(3) } or screen.all
+		area = ok and { x = place:get(0), y = place:get(1), width = place:get(2), height = place:get(3) } or screen.all
 	else c.win_window_keep_free(pane.window, 0, 0, self.sys.memory.Doubles(c.WIN_PLACE)) end
 	local function along(from, size, own, is_low, is_high, low_gap, high_gap)
 		--: is(from, Number); is(size, Number); is(own, Number); is(is_low, Boolean); is(is_high, Boolean); is(low_gap, Number); is(high_gap, Number)
@@ -413,8 +413,8 @@ function Window:lie(where)
 		if is_high then return from + size - own - high_gap * scale, own end
 		return from + (size - own) / 2, own
 	end
-	local x, w = along(area.x, area.w, wide, edges.left, edges.right, gaps.left, gaps.right)
-	local y, h = along(area.y, area.h, high, edges.top, edges.bottom, gaps.top, gaps.bottom)
+	local x, w = along(area.x, area.width, wide, edges.left, edges.right, gaps.left, gaps.right)
+	local y, h = along(area.y, area.height, high, edges.top, edges.bottom, gaps.top, gaps.bottom)
 	pane:put(x, y, w, h)
 	self.screen_then = self:screen_now()
 end
@@ -424,7 +424,7 @@ function Window:screen_now()
 	local parts = {}
 	--: is(parts, List(String))
 	for _, one in ipairs(self.sys.desk.screens()) do
-		parts[#parts + 1] = table.concat({ one.name, one.scale, one.all.x, one.all.y, one.all.w, one.all.h, one.free.x, one.free.y, one.free.w, one.free.h }, " ")
+		parts[#parts + 1] = table.concat({ one.name, one.scale, one.all.x, one.all.y, one.all.width, one.all.height, one.free.x, one.free.y, one.free.width, one.free.height }, " ")
 	end
 	return table.concat(parts, "\n")
 end
@@ -495,11 +495,11 @@ function Window:measure(is_first)
 		self.scale, is_new = pane.scale, true
 		push(self.queue, { discriminator = "scale", scale = pane.scale })
 	end
-	if not is_new and pane.w == self.w and pane.h == self.h then return end
-	self.w, self.h = pane.w, pane.h
+	if not is_new and pane.w == self.device_width and pane.h == self.device_height then return end
+	self.device_width, self.device_height = pane.w, pane.h
 	local is_ordinary = self.window_role.discriminator == "ordinary"
 	if is_ordinary and pane.state == 0 then self.logical_w, self.logical_h = pane.w / pane.scale, pane.h / pane.scale end
-	push(self.queue, { discriminator = "resize", w = pane.w, h = pane.h })
+	push(self.queue, { discriminator = "resize", device_width = pane.w, device_height = pane.h })
 end
 
 function Window:resize(w, h)
@@ -526,9 +526,9 @@ function Window:move_and_resize(within, cannot)
 	local screen, scale = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2), pane.scale
 	if not screen then return cannot() end
 	local free = screen.free
-	local box = within({ x = (free.x - pane.x) / scale, y = (free.y - pane.y) / scale, w = (free.w - (pane.outer_w - pane.w)) / scale, h = (free.h - (pane.outer_h - pane.h)) / scale })
+	local box = within({ x = (free.x - pane.x) / scale, y = (free.y - pane.y) / scale, width = (free.width - (pane.outer_w - pane.w)) / scale, height = (free.height - (pane.outer_h - pane.h)) / scale })
 	if not box then return end
-	pane:put(pane.x + box.x * scale, pane.y + box.y * scale, box.w * scale, box.h * scale)
+	pane:put(pane.x + box.x * scale, pane.y + box.y * scale, box.width * scale, box.height * scale)
 	self:measure(false)
 end
 
@@ -545,19 +545,30 @@ function Window:set_title(title)
 	if pane then self.sys.c.win_window_name(pane.window, title) end
 end
 
-function Window:set_input_region(rects)
-	--: is(rects, Optional(List(popups.Rect)))
+function Window:apply_input_region()
 	--: returns()
-	self.taking = rects
-	local pane = self.pane
+	local pane, rects = self.pane, self.taking
 	if not pane then return end
 	local count, scale = rects and #rects or 0, pane.scale
 	local places = self.sys.memory.Doubles(count * 4)
 	for index, one in ipairs(rects or {}) do
 		local left, top = math.floor(one.x * scale), math.floor(one.y * scale)
-		for at, value in ipairs({ left, top, math.ceil((one.x + one.w) * scale) - left, math.ceil((one.y + one.h) * scale) - top }) do places:set(index * 4 - 5 + at, value) end
+		for at, value in ipairs({ left, top, math.ceil((one.x + one.width) * scale) - left, math.ceil((one.y + one.height) * scale) - top }) do places:set(index * 4 - 5 + at, value) end
 	end
 	self.sys.c.win_window_takes(pane.window, places, rects and 0 or 1)
+end
+
+function Window:set_input_region(rects)
+	--: is(rects, List(lists.LogicalRect))
+	--: returns()
+	self.taking = rects
+	self:apply_input_region()
+end
+
+function Window:reset_input_region()
+	--: returns()
+	self.taking = nil
+	self:apply_input_region()
 end
 
 -- Windows draws nothing around a window that is clear, and one that it draws something around is asked for as such.
@@ -585,7 +596,7 @@ function Window:begin_move()
 end
 
 function Window:begin_resize(edge, shape)
-	--: is(edge, String)
+	--: is(edge, windows.ResizeEdge)
 	--: is(shape, Optional(Number))
 	--: returns()
 	local own, pane = EDGES[edge] or error("a window has no edge " .. edge), self.pane
@@ -674,7 +685,7 @@ function Window:happened(event, pane, popup)
 		self:may_have_moved()
 	elseif kind == c.WIN_SCALED then
 		self:measure(false)
-		self:set_input_region(self.taking)
+		self:apply_input_region()
 		self:tell_least()
 	elseif kind == c.WIN_WENT then
 		pane:look()
@@ -770,15 +781,15 @@ local function show_pointer(self, shape)
 	for _, popup in ipairs(self.popups.list) do c.win_window_pointer(popup.pane.window, shape) end
 end
 
-function Window:set_cursor(shape)
-	--: is(shape, String)
+function Window:set_cursor_shape(shape)
+	--: is(shape, windows.MouseCursorShape)
 	--: returns()
 	show_pointer(self, self.shapes[shape] or self.sys.c.WIN_POINTER_ARROW)
 end
 
 function Window:hide_cursor() show_pointer(self, self.sys.c.WIN_POINTER_NONE) end
 
-function Window:set_text_input(state)
+function Window:set_focused_text_field(state)
 	--: is(state, Optional(Field))
 	--: returns()
 	local pane, x, y = self.pane, 0, 0
@@ -787,31 +798,31 @@ function Window:set_text_input(state)
 	if not pane then return end
 	local popup = state and state.popup and self.popups:own(state.popup)
 	if popup then x, y = popup:get_position() end
-	local r = state and state.rect or { x = 0, y = 0, w = 0, h = 0 }
-	self.sys.c.win_window_typing(pane.window, state and state.purpose ~= "password" and 1 or 0, math.floor(x + r.x), math.floor(y + r.y), math.ceil(r.w), math.ceil(r.h))
-end
-
-function Window:set_clipboard_text(which, text)
-	--: is(which, String); is(text, Optional(String))
-	--: returns()
-	self.sys.passing.offer(which, text and selections.create_text_source(text) or nil)
+	local r = state and state.caret_rect or { x = 0, y = 0, width = 0, height = 0 }
+	self.sys.c.win_window_typing(pane.window, state and state.purpose ~= "password" and 1 or 0, math.floor(x + r.x), math.floor(y + r.y), math.ceil(r.width), math.ceil(r.height))
 end
 
 function Window:read_clipboard_text(which, fn)
-	--: is(which, String); is(fn, Function({ Optional(String) }, {}))
+	--: is(which, selections.SelectionName); is(fn, Function({ Optional(String) }, {}))
 	local given = self.sys.passing.given(which, self.later)
 	if given then return selections.read_text(given, fn) end
 	self.later(function() fn(nil) end)
 end
 
 function Window:set_data_source(which, offered)
-	--: is(which, String); is(offered, Optional(Offered))
+	--: is(which, selections.SelectionName); is(offered, Offered)
 	--: returns()
 	self.sys.passing.offer(which, offered)
 end
 
+function Window:clear_selection(selection_name)
+	--: is(selection_name, selections.SelectionName)
+	--: returns()
+	self.sys.passing.offer(selection_name, nil)
+end
+
 function Window:get_data_offer(which)
-	--: is(which, String)
+	--: is(which, selections.SelectionName)
 	--: returns(Optional(Given))
 	return self.sys.passing.given(which, self.later)
 end
@@ -824,7 +835,7 @@ function Window:start_drag(offered, icon, popup)
 	local c = sys.c
 	local along = icon and panes(sys, c.WIN_THROUGH + c.WIN_CLEAR, nil, "") or nil
 	if along and icon then
-		along:put(-32000, -32000, icon.w * self.scale, icon.h * self.scale)
+		along:put(-32000, -32000, icon.width * self.scale, icon.height * self.scale)
 		along:look()
 	end
 	if not sys.passing.drag(offered, along and along.window, function()

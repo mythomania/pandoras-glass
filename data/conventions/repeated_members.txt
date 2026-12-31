@@ -419,7 +419,7 @@ lua/chats/matrix.lua Tools: now_unix_seconds random_bytes
 lua/chats/matrix.lua Options: tools connection room user
 lua/chats/matrix.lua Event: type sender content
 lua/chats/matrix.lua Kept: message reaction
-lua/clipboard/history.lua Source: types read types_to_store origin program is_guess is_encrypted is_removable
+lua/clipboard/history.lua Source: types read origin program is_guess is_encrypted is_removable
 lua/clipboard/history.lua Described: bytes title name
 lua/clipboard/history.lua Options: disk memory settings now_unix_seconds hour now_ms schedule log
 lua/clipboard/history.lua How: name title only_copies
@@ -2162,8 +2162,7 @@ lua/input/input_method.lua System: program now_ms
 lua/input/input_method.lua Segment: start finish style
 lua/input/input_method.lua Preedit: text cursor_begin segments
 lua/input/input_method.lua Update: preedit commit delete
-lua/input/input_method.lua Rect: x y w h
-lua/input/input_method.lua Field: text cursor anchor scale rect
+lua/input/input_method.lua Field: text cursor_byte anchor_byte scale caret_rect
 lua/input/input_method.lua Key: keysym keycode state release time repeat
 lua/input/input_method.lua Waiting: answered
 lua/input/input_method.lua Context: kind conn path stops
@@ -3921,7 +3920,7 @@ lua/text/editor.lua WhitespaceMark: x y width height is_tab
 lua/text/editor.lua FoldedProblem: problem_severity
 lua/text/editor.lua CaretRectangle: x y height
 lua/text/editor.lua DeviceRectangle: x y width height
-lua/text/editor.lua InputMethodContext: text cursor_byte multiline purpose
+lua/text/editor.lua InputMethodContext: text cursor_byte multiline purpose anchor_byte
 lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
 lua/text/folding.lua OpenBlock: line_index indentation_width
 lua/text/folding.lua SelectedRange: start_byte end_byte
@@ -4296,7 +4295,7 @@ lua/ui/accessibility_tree.lua InnerControlReference: node
 lua/ui/menu.lua MenuItem: state_names key name run list_submenu_items checked_state is_disabled has_separator_above
 lua/ui/menu.lua MenuOptions: name list_items timer_queue is_right_to_left item_query_queue
 lua/ui/attached_popup.lua AttachedPopupPlacement: anchor_rect anchor gravity offset_x offset_y constraint_adjustments is_pointer_transparent can_span_monitors
-lua/ui/attached_popup.lua AttachedPopupOptions: copy_text window user_preferences now_ms ui_state create_content placement set_cursor on_pointer_event
+lua/ui/attached_popup.lua AttachedPopupOptions: copy_text window user_preferences now_ms ui_state create_content placement set_cursor_shape on_pointer_event
 lua/ui/page.lua HtmlPageOptions: language is_right_to_left get_picture_resource get_document_url
 lua/ui/palette.lua ItemThumbnail: image text
 lua/ui/palette.lua PaletteItem: is_destructive is_first rank is_last key label secondary_text shortcut_text run
@@ -4396,7 +4395,7 @@ lua/ui/window.lua WindowMenu: style_sheet list_items
 lua/ui/window.lua DataTransferCallbacks: on_drag_moved find_draggable_content find_accepted_media_type on_drag_over_changed on_drop_or_paste
 lua/ui/window.lua WindowOverlay: draw_over is_redraw_needed on_unhandled_key
 lua/ui/window.lua PendingUseCallbacks: callbacks
-lua/ui/window.lua WindowContext: window ui input now_ms list_element_paths_at copy_text start_drag paste_data_offer get_cursor_shape
+lua/ui/window.lua WindowContext: window ui input now_ms list_element_paths_at copy_text start_drag paste_data_offer get_cursor_shape set_cursor_shape
 lua/ui/window.lua WindowExtension: hide get_ms_until_next_event close draw_if_changed
 lua/ui/window.lua InitialSize: width height
 lua/ui/window.lua UiWindowOptions: initial_size session prefers_floating menu title user_preferences ui_state create_root_element on_closed log min_height min_width
@@ -4552,9 +4551,8 @@ lua/model_weights/safetensors.lua Pair: key value
 lua/model_weights/safetensors.lua Header: metadata tensors ends_at
 lua/model_weights/tensor.lua Tensor: name type shape parameters size_bytes
 lua/model_weights/tensor.lua Totals: parameters size_bytes types
-lua/window/saved_position.lua WindowBox: x y w h
-lua/window/saved_position.lua MonitorGeometry: name x y w h is_active
-lua/window/saved_position.lua WindowPlacement: monitor_connector_name screen_w screen_h x y w h workspace is_floating is_sticky desktop_name
+lua/window/saved_position.lua MonitorGeometry: name x y width height is_active
+lua/window/saved_position.lua WindowPlacement: monitor_connector_name x y width height workspace is_floating is_sticky desktop_name
 lua/window/saved_position.lua ScreenPosition: monitor_connector_name x y
 lua/window/saved_position.lua WindowDesktopState: desktop_name workspace is_floating is_sticky
 lua/window/window_role.lua ScreenEdges: top right bottom left
@@ -4564,31 +4562,31 @@ lua/window/window_role.lua AvoidsReservedSpace: discriminator
 lua/window/window_role.lua IgnoresReservedSpace: discriminator
 lua/window/window_role.lua OrdinaryWindow: discriminator
 lua/window/window_role.lua PinnedWindow: discriminator level edges gaps width height screen
-lua/window/popup.lua Rect: x y w h
-lua/window/popup.lua RoundedRect: x y w h corner_radius_px
+lua/window/popup.lua DeviceRect: x y width height
+lua/window/popup.lua RoundedRect: x y width height corner_radius_px
 lua/window/popup.lua Margin: top right bottom left
-lua/window/popup.lua PopupPlacement: rect w h anchor gravity dx dy constraint_adjustments grab margin is_pointer_transparent can_span_monitors
-lua/window/popup.lua Popup: w h scale margin can_draw_frame present_frame open_popup move set_background_blur close
-lua/window/data_exchange.lua DataSource: types types_to_store
+lua/window/popup.lua PopupPlacement: anchor_rect device_width device_height anchor gravity offset_x offset_y constraint_adjustments has_grab margin is_pointer_transparent can_span_monitors
+lua/window/popup.lua Popup: device_width device_height scale margin can_draw_frame present_frame open_popup move set_background_blur close
+lua/window/data_exchange.lua DataSource: media_types
 lua/window/data_exchange.lua PressedModifiers: ctrl shift alt super
-lua/window/data_exchange.lua DataOffer: types read get_pressed_modifiers
-lua/window/window_stack.lua WindowGeometry: x y w h order is_filling is_visible
-lua/window/window_stack.lua StackedWindow: id x y w h is_filling
-lua/window/desktop_window_positions.lua DesktopScreen: name x y w h
-lua/window/desktop_window_positions.lua DesktopWindow: tag x y w h
+lua/window/data_exchange.lua DataOffer: media_types read get_pressed_modifiers
+lua/window/window_stack.lua WindowGeometry: x y width height order is_filling is_visible
+lua/window/window_stack.lua StackedWindow: id x y width height is_filling
+lua/window/desktop_window_positions.lua DesktopScreen: name x y width height
+lua/window/desktop_window_positions.lua DesktopWindow: tag x y width height
 lua/window/desktop_window_positions.lua DesktopSnapshot: screens windows
 lua/window/desktop_window_positions.lua DesktopWindowService: subscribe_to_window_changes set_windows_hidden has_press_relative_pointer_positions
-lua/window/text_input.lua TextInputState: text cursor anchor rect multiline purpose
+lua/window/text_input.lua TextInputState: text cursor_byte anchor_byte caret_rect multiline purpose
 lua/window/text_input.lua InputMethodEvent: discriminator preedit commit delete
 lua/window/window.lua WindowOptions: title width height min_width min_height session prefers_floating
-lua/window/window.lua FocusedTextField: text cursor anchor rect multiline purpose popup
-lua/window/window.lua DragIcon: w h display_list
+lua/window/window.lua FocusedTextField: text cursor_byte anchor_byte caret_rect multiline purpose popup
+lua/window/window.lua DragIcon: width height display_list
 lua/window/window.lua DataDragEvent: discriminator x y popup
 lua/window/window.lua TouchDownEvent: discriminator id x y time_ms shift ctrl alt is_super_pressed popup
 lua/window/window.lua TouchUpEvent: discriminator id x y time_ms shift ctrl alt is_super_pressed popup
 lua/window/window.lua TouchMoveEvent: discriminator id x y time_ms popup
 lua/window/window.lua TouchCancelEvent: discriminator id popup
-lua/window/window.lua WindowResizeEvent: discriminator w h popup
+lua/window/window.lua WindowResizeEvent: discriminator device_width device_height popup
 lua/window/window.lua ScaleChangeEvent: discriminator scale popup
 lua/window/window.lua FrameEvent: discriminator popup
 lua/window/window.lua PopupClosedEvent: discriminator popup
@@ -4598,14 +4596,14 @@ lua/window/window.lua FocusChangeEvent: discriminator
 lua/window/window.lua PinnedWindowOrigin: left top
 lua/window/window.lua PointerMoveEvent: discriminator origin x y time_ms popup
 lua/window/window.lua PointerLeaveEvent: discriminator popup
-lua/window/window.lua WindowMoveResponseEvent: discriminator is_moving popup
+lua/window/window.lua WindowMoveResponseEvent: discriminator popup
 lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms shift ctrl alt is_super_pressed popup is_pressed
 lua/window/window.lua PointerScrollEvent: discriminator x y dx dy steps_x steps_y source stop_x stop_y time_ms popup
 lua/window/window.lua KeyPressEvent: discriminator key text time_ms shift ctrl alt is_super_pressed repeat
-lua/window/window.lua ModifierPressEvent: discriminator key time_ms
+lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key time_ms
 lua/window/window.lua KeyReleaseEvent: discriminator key time_ms
-lua/window/window.lua VisiblePopup: grab display_list x y box
-lua/window/window.lua Window: move_and_resize tag switch_to_window w h scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor get_data_offer set_data_source discard_saved_position set_window_role start_drag
+lua/window/window.lua VisiblePopup: has_grab display_list x y box
+lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag
 lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms environment log
 lua/windows/commands.lua Seen: size mtime mtime_nsec
 lua/windows/commands.lua Snapshot: files is_whole

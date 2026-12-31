@@ -69,6 +69,7 @@
 --     press(key) -> whether the tool used this key (as in ui.input_bindings), before it means anything else in the window; nil: none
 --     stays: undo doesn't end the tool, because each use of it is one step
 --     yields_escape: Escape only ends it if nothing in the view has a use for that key, such as a search bar
+local display_lists = require("draw.display_list")
 local arranging = require("pdog.list_sorting")
 local choosers = require("ui.chooser")
 local color_choosers = require("ui.color_chooser")
@@ -99,7 +100,6 @@ local results = require("results")
 local seens = require("pdog.theme")
 local selections = require("window.data_exchange")
 local shown = require("ui.window_renderer")
-local popups = require("window.popup")
 local thing = require("pdog.resource")
 local things = require("ui.page_description")
 local toolbars = require("ui.toolbar")
@@ -343,7 +343,7 @@ M.STOPPED = "It was stopped."
 --: }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
---: Takes = { is_part = Optional(Function({ String }, { Boolean })), says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }
+--: Takes = { is_part = Optional(Function({ String }, { Boolean })), says = Optional(String), rects = Optional(Function({}, { Optional(List(display_lists.LogicalRect)) })) }
 -- A place inside the thing to jump to. key: stable. label: only its name. words: more search terms. note: its type, such as "Sheet"
 --: Place = { key = String, label = String, words = Optional(String), note = String, go = Function({}, {}) }
 -- about(): a line on what it is, such as the size of an image.

@@ -7,7 +7,7 @@
 --       its popups, relative to the window in logical pixels; nil for any other
 --     emit(event): receives the window's ime events
 --   text_input:set(state): the focused text field, or nil. state: as for the
---     window's set_text_input, but with rect in logical pixels relative to the
+--     window's set_focused_text_field, but with caret_rect in logical pixels relative to the
 --     window's top left corner.
 local libc = require("c.libc")
 local input_methods = require("input.input_method")
@@ -143,7 +143,7 @@ function TextInput:update()
 			self.sent = sent
 			changed = true
 		end
-		local text, cursor, anchor = clip_surrounding(st.text, st.cursor, st.anchor, SURROUNDING_MAX)
+		local text, cursor, anchor = clip_surrounding(st.text, st.cursor_byte, st.anchor_byte, SURROUNDING_MAX)
 		local surrounding = wire.string(text) .. u32(cursor) .. u32(anchor)
 		if sent.surrounding ~= surrounding then
 			if sent.surrounding then
@@ -161,10 +161,10 @@ function TextInput:update()
 			sent.content, changed = content, true
 		end
 		-- set_cursor_rectangle expects coordinates of the surface that was entered.
-		local r, left, top = st.rect, self.place_of(self.surface)
+		local r, left, top = st.caret_rect, self.place_of(self.surface)
 		local x, y = r.x - (left or 0), r.y - (top or 0)
 		local x0, y0 = math.floor(x), math.floor(y)
-		local rect = u32(x0) .. u32(y0) .. u32(math.ceil(x + r.w) - x0) .. u32(math.ceil(y + r.h) - y0)
+		local rect = u32(x0) .. u32(y0) .. u32(math.ceil(x + r.width) - x0) .. u32(math.ceil(y + r.height) - y0)
 		if sent.rect ~= rect then
 			conn:send(id, 6, rect) -- set_cursor_rectangle
 			sent.rect, changed = rect, true

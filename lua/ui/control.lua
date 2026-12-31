@@ -3,6 +3,7 @@
 local scroll_bars = require("ui.bar")
 local text_fields = require("ui.text_field")
 local data_exchange = require("window.data_exchange")
+local windows = require("window.window")
 
 local M = {}
 
@@ -90,7 +91,7 @@ local M = {}
 -- on_key: returns whether it handled the key. should_capture_key: returns whether on_key receives a key before it's used for copying,
 -- pasting, menus or Tab. Ctrl+Tab always leaves the element, so that the focus can't get trapped.
 --
--- cursor_shape: a name from window.cursor_theme, nil for the default. find_cursor_shape_at(x, y): returns the shape for a point, for
+-- cursor_shape: nil for the default. find_cursor_shape_at(x, y): returns the shape for a point, for
 -- elements that contain other controls without elements, such as a text with folded lines. nil: cursor_shape.
 -- on_pointer_enter, on_pointer_leave: the pointer has moved over the element or has left it.
 -- set_checked(is_checked): changes checked_state, for an element with `press` that is on or off. It's only called if the value differs, so
@@ -116,8 +117,8 @@ local M = {}
 --:   set_checked = Optional(Function({ Boolean }, {})), selection_frame = Optional(SelectionFrame), pan_by = Optional(Function({ Number, Number }, {})),
 --:   can_pan = Optional(Function({}, { Boolean })), get_pixels_per_unit = Optional(Function({}, { Optional(Number) })), announcement = Optional(String),
 --:   list_inner_controls = Optional(Function({}, { List(InnerControl) })), on_pointer_input = Optional(Function({ PointerInput }, { Boolean })),
---:   should_capture_key = Optional(Function({ Key }, { Boolean })), cursor_shape = Optional(String),
---:   find_cursor_shape_at = Optional(Function({ Number, Number }, { Optional(String) })), zoom_at = Optional(Function({ Number, Number, Number }, {})),
+--:   should_capture_key = Optional(Function({ Key }, { Boolean })), cursor_shape = Optional(windows.MouseCursorShape),
+--:   find_cursor_shape_at = Optional(Function({ Number, Number }, { Optional(windows.MouseCursorShape) })), zoom_at = Optional(Function({ Number, Number, Number }, {})),
 --:   is_horizontal = Optional(Boolean), role = String, name = Optional(String), tree_position = Optional(TreePosition), table_cells = Optional(TableCells),
 --:   value_text = Optional(String), is_selected = Optional(Boolean), checked_state = Optional(CheckedState), is_disabled = Optional(Boolean),
 --:   item_selection = Optional(ItemSelection), column_names = Optional(List(String)), is_expanded = Optional(Boolean), popup_role = Optional(String),
