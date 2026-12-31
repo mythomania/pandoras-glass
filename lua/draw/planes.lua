@@ -24,13 +24,13 @@ local pixel_images = require("draw.pixel_image")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Format = { w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
+--: VideoFrameFormat = { w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
 --:   matrix = Number, is_full = Boolean }
---: Planes = { sample_data = memories.UInt32s, clockwise_quarter_turns = Number, w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
+--: VideoFramePlanes = { sample_data = memories.UInt32s, clockwise_quarter_turns = Number, w = Number, h = Number, depth = Number, shift = Number, chroma_sample_stride = Number, shift_x = Number, shift_y = Number, siting_x = Number, siting_y = Number,
 --:   matrix = Number, is_full = Boolean }
---: extends(Planes, Format)
+--: extends(VideoFramePlanes, VideoFrameFormat)
 -- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
---: Layout = { bytes = Number, pitch = Number, at_u = Number, at_v = Number, pitch_color = Number, color_w = Number, color_h = Number, size = Number }
+--: PlaneLayout = { bytes = Number, pitch = Number, at_u = Number, at_v = Number, pitch_color = Number, color_w = Number, color_h = Number, size = Number }
 
 local M = {}
 
@@ -39,13 +39,13 @@ M.MATRICES = { { 0.2126, 0.0722 }, { 0.299, 0.114 }, { 0.3, 0.11 }, { 0.212, 0.0
 --: is(M.MATRICES, List({ Number, Number }))
 -- At most so many of its pixels are averaged in each direction. As gpu.interface has it.
 local MOST = 32
-M.MOST = MOST
+M.MAX_AVERAGED_PIXELS = MOST
 -- The largest side.
-M.MOST_SIDE = 2 ^ 16 - 1
+M.MAX_SIDE_LENGTH = 2 ^ 16 - 1
 
-function M.layout(p)
-	--: is(p, Format)
-	--: returns(Layout)
+function M.calculate_layout(p)
+	--: is(p, VideoFrameFormat)
+	--: returns(PlaneLayout)
 	local bytes = p.depth + p.shift > 8 and 2 or 1
 	local w, h = ceil(p.w / 2 ^ p.shift_x), ceil(p.h / 2 ^ p.shift_y)
 	local pitch, color = p.w * bytes, w * bytes * p.chroma_sample_stride
@@ -58,8 +58,8 @@ end
 local FIELDS = { { 8, 16 }, { 0, 8 }, { 1, 2 }, { 0, 2 }, { 0, 2 }, { 0, 1 }, { 0, 1 }, { 1, #M.MATRICES }, { 0, 1 } }
 --: is(FIELDS, List({ Number, Number }))
 
-function M.pack(p)
-	--: is(p, Format)
+function M.pack_format(p)
+	--: is(p, VideoFrameFormat)
 	--: returns(Number, Number)
 	local format = 0
 	for index, value in ipairs({ p.depth, p.shift, p.chroma_sample_stride, p.shift_x, p.shift_y, p.siting_x, p.siting_y, p.matrix, p.is_full and 1 or 0 }) do
@@ -68,9 +68,9 @@ function M.pack(p)
 	return format, p.w * 2 ^ 16 + p.h
 end
 
-function M.unpack(format, size)
+function M.unpack_format(format, size)
 	--: is(format, Number); is(size, Number)
-	--: returns(Optional(Format))
+	--: returns(Optional(VideoFrameFormat))
 	local values = {} --: is(values, List(Number))
 	for index, field in ipairs(FIELDS) do
 		local value = floor(format / 32 ^ (index - 1)) % 32
@@ -78,15 +78,15 @@ function M.unpack(format, size)
 		values[index] = value
 	end
 	local w, h = floor(size / 2 ^ 16), size % 2 ^ 16
-	if format < 0 or format >= 32 ^ #FIELDS or w < 1 or w > M.MOST_SIDE or h < 1 then return nil end
+	if format < 0 or format >= 32 ^ #FIELDS or w < 1 or w > M.MAX_SIDE_LENGTH or h < 1 then return nil end
 	local depth, shift = values[1] or 8, values[2] or 0
 	if depth + shift > 16 then return nil end
 	return { w = w, h = h, depth = depth, shift = shift, chroma_sample_stride = values[3] or 1, shift_x = values[4] or 0, shift_y = values[5] or 0, siting_x = values[6] or 0,
 		siting_y = values[7] or 0, matrix = values[8] or 1, is_full = values[9] == 1 }
 end
 
-function M.coefficients(p)
-	--: is(p, Format)
+function M.calculate_rgb_coefficients(p)
+	--: is(p, VideoFrameFormat)
 	--: returns(List(Number))
 	local own = M.MATRICES[p.matrix] or { 0.2126, 0.0722 }
 	local kr, kb = own[1], own[2]
@@ -105,8 +105,8 @@ function M.coefficients(p)
 	return out
 end
 
-function M.fit(p, ratio)
-	--: is(p, Planes); is(ratio, Number)
+function M.calculate_converted_size(p, ratio)
+	--: is(p, VideoFramePlanes); is(ratio, Number)
 	--: returns(Number, Number)
 	-- The tolerance is for boxes that were rounded to whole pixels.
 	local n = max(1, min(MOST, floor(ratio * 1.005)))
@@ -115,10 +115,10 @@ function M.fit(p, ratio)
 	return w, h
 end
 
-function M.image(memory, p, across, down)
-	--: is(memory, memories.Memory); is(p, Planes); is(across, Number); is(down, Number)
+function M.convert_to_image(memory, p, across, down)
+	--: is(memory, memories.Memory); is(p, VideoFramePlanes); is(across, Number); is(down, Number)
 	--: returns(pixel_images.PixelImage)
-	local layout, all, bytes = M.layout(p), M.coefficients(p), p.sample_data:bytes()
+	local layout, all, bytes = M.calculate_layout(p), M.calculate_rgb_coefficients(p), p.sample_data:bytes()
 	local wide = layout.bytes == 2
 	local function sample(offset)
 		--: is(offset, Number)

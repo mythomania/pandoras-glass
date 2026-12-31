@@ -100,7 +100,7 @@ return function(o)
 			local one = all[i]
 			if not one then return told(out, why) end
 			local file, name = one.file, one.name
-			local kind = file and texts.starts(file.type, "image/") and file.type or clipboards.is_picture(name)
+			local kind = file and texts.starts(file.type, "image/") and file.type or clipboards.find_image_mime_type(name)
 			local function skip(trouble)
 				--: is(trouble, Optional(String))
 				--: returns()

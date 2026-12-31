@@ -26,27 +26,27 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Turn = OneOf("not", "a quarter", "a half", "three quarters")
---: Mode = { width_pixels = Number, height_pixels = Number, refreshes_per_second = Number }
---: Shown = { mode = Mode, x = Number, y = Number, scale = Number, turned = Turn, is_mirrored = Boolean }
---: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(Mode), shown = Optional(Shown), is_asleep = Optional(Boolean) }
---: Placement = { screen = Screen, shown = Optional(Shown) }
---: Screens = { list = results.ReadOnly(Function({ results.ResultCallback(List(Screen)) }, { Running })), arrange = results.Idempotent(Function({ List(Placement), results.ResultCallback(Nothing) }, { Running })), check = Optional(results.ReadOnly(Function({ List(Placement), results.ResultCallback(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.EventListener(List(Screen)) }, { Running }))), change_whether_asleep = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running }))) }
---: Trial = { keep = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), put_back = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: ScreenRotation = OneOf("not", "a quarter", "a half", "three quarters")
+--: DisplayMode = { width_pixels = Number, height_pixels = Number, refresh_rate_hertz = Number }
+--: ScreenConfiguration = { mode = DisplayMode, x = Number, y = Number, scale = Number, clockwise_rotation = ScreenRotation, is_mirrored = Boolean }
+--: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(DisplayMode), configuration = Optional(ScreenConfiguration), is_asleep = Optional(Boolean) }
+--: ScreenPlacement = { screen = Screen, configuration = Optional(ScreenConfiguration) }
+--: ScreenManager = { list = results.ReadOnly(Function({ results.ResultCallback(List(Screen)) }, { Running })), arrange = results.Idempotent(Function({ List(ScreenPlacement), results.ResultCallback(Nothing) }, { Running })), check_arrangement = Optional(results.ReadOnly(Function({ List(ScreenPlacement), results.ResultCallback(Nothing) }, { Running }))), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(List(Screen)) }, { Running }))), set_asleep = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running }))) }
+--: TemporaryArrangement = { keep = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), restore = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 
-function M.arrange_for_now(tools, screens, placements, ms, callback, put_back_told)
-	--: is(tools, results.EventLoop)
-	--: is(screens, Screens)
-	--: is(placements, List(Placement))
-	--: is(ms, Number)
-	--: is(callback, results.ResultCallback(Trial))
-	--: is(put_back_told, results.ResultCallback(Nothing))
+function M.arrange_temporarily(event_loop, screen_manager, placements, timeout_ms, callback, on_timeout_restore)
+	--: is(event_loop, results.EventLoop)
+	--: is(screen_manager, ScreenManager)
+	--: is(placements, List(ScreenPlacement))
+	--: is(timeout_ms, Number)
+	--: is(callback, results.ResultCallback(TemporaryArrangement))
+	--: is(on_timeout_restore, results.ResultCallback(Nothing))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
-	steps.set_current_operation(screens.list(function(before)
+	steps.set_current_operation(screen_manager.list(function(before)
 		--: is(before, results.Result(List(Screen)))
 		if before.discriminator ~= "done" then return callback(before) end
-		steps.set_current_operation(screens.arrange(placements, function(arranged)
+		steps.set_current_operation(screen_manager.arrange(placements, function(arranged)
 			--: is(arranged, results.Result(Nothing))
 			if arranged.discriminator ~= "done" then return callback(arranged) end
 			local is_settled = false
@@ -54,35 +54,35 @@ function M.arrange_for_now(tools, screens, placements, ms, callback, put_back_to
 				--: is(done, results.ResultCallback(Nothing))
 				--: returns(Running)
 				is_settled = true
-				return M.restore_arrangement(screens, before.value, done)
+				return M.restore_arrangement(screen_manager, before.value, done)
 			end
-			tools.schedule(function() if not is_settled then put_back(put_back_told) end end, tools.now_ms() + ms)
+			event_loop.schedule(function() if not is_settled then put_back(on_timeout_restore) end end, event_loop.now_ms() + timeout_ms)
 			local trial = { keep = function(done)
 				is_settled = true
-				return results.deliver_later(tools, done, results.success_without_value)
-			end, put_back = put_back } --: is(trial, Trial)
+				return results.deliver_later(event_loop, done, results.success_without_value)
+			end, restore = put_back } --: is(trial, TemporaryArrangement)
 			callback(results.success(trial))
 		end))
 	end))
 	return steps.operation
 end
 
-function M.restore_arrangement(screens, before, callback)
-	--: is(screens, Screens)
-	--: is(before, List(Screen))
+function M.restore_arrangement(screen_manager, previous_screens, callback)
+	--: is(screen_manager, ScreenManager)
+	--: is(previous_screens, List(Screen))
 	--: is(callback, results.ResultCallback(Nothing))
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
-	steps.set_current_operation(screens.list(function(now)
+	steps.set_current_operation(screen_manager.list(function(now)
 		--: is(now, results.Result(List(Screen)))
 		if now.discriminator ~= "done" then return callback(now) end
-		local placements = {} --: is(placements, List(Placement))
+		local placements = {} --: is(placements, List(ScreenPlacement))
 		for _, screen in ipairs(now.value) do
-			for _, old in ipairs(before) do
-				if old.name == screen.name and old.model == screen.model then placements[#placements + 1] = { screen = screen, shown = old.shown } end
+			for _, old in ipairs(previous_screens) do
+				if old.name == screen.name and old.model == screen.model then placements[#placements + 1] = { screen = screen, configuration = old.configuration } end
 			end
 		end
-		steps.set_current_operation(screens.arrange(placements, callback))
+		steps.set_current_operation(screen_manager.arrange(placements, callback))
 	end))
 	return steps.operation
 end

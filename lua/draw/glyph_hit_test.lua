@@ -26,7 +26,7 @@ end
 
 -- x, y: In logical pixels. If several texts overlap there, the one that was drawn last is searched first.
 function M.find_character_at(contents, x, y)
-	--: is(contents, display.Contents); is(x, Number); is(y, Number)
+	--: is(contents, display.DisplayListContent); is(x, Number); is(y, Number)
 	--: returns(Optional(DrawnCharacter))
 	for i = #contents.ops, 1, -1 do
 		local op = contents.ops[i]

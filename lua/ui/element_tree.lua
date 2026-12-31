@@ -2334,7 +2334,7 @@ local function map_of(as, w, h)
 	--: is(w, Number)
 	--: is(h, Number)
 	if not as.turned and not as.scaled then return nil end
-	return display.create_rotation_scale_matrix(w / 2, h / 2, as.turned or 0, as.scaled or 1, as.scaled or 1)
+	return display.create_rotation_scale_affine(w / 2, h / 2, as.turned or 0, as.scaled or 1, as.scaled or 1)
 end
 
 local function cut_of(cut, w, h)
@@ -2407,7 +2407,7 @@ local function walk_whole(hub, on, l, as)
 			end
 		end
 		list = display.new()
-		list:group(inside, { map = map_of(as, w, h), solid = as.solid, blend = as.blend, clip_shape = as.cut and cut_of(as.cut, w, h) })
+		list:group(inside, { map = map_of(as, w, h), opacity = as.solid, blend_mode = as.blend, clip_shape = as.cut and cut_of(as.cut, w, h) })
 		node.list, node.whole = list, { leaves = leaves, w = w, h = h, high = root.h }
 	end
 	if not on.whole then drawn_at(hub, node, x, y, fresh, list) end

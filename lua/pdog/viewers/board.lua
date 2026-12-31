@@ -42,7 +42,7 @@ local M = {}
 
 --: local Item = boards.Item
 --: local Edit = boards.Edit
---: extends(drawings.Tool, way.Tool)
+--: extends(drawings.DrawingTool, way.Tool)
 --: Pictures = { picture = Function({ String }, { Optional(pixel_images.PixelImage), String }), close = Function({}, {}) }
 --: Opener = { read = Function({ way.ViewerContext, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
 --:     change = Function({ way.ViewerContext, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(color_choosers.NamedColor), create_thumbnail = Optional(Function({ String, String, Number, Function({ Optional(way.Thumbnail) }, {}) }, {})), read_pasted_items = Optional(clipboards.ReadPastedItems) }
@@ -305,7 +305,7 @@ function M.new(o)
 			local key = around.key("edit")
 			around.show_message("View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."))
 		end
-		local viewing = { refused = refused, open = function(item)
+		local viewing = { on_edit_refused = refused, open = function(item)
 			--: is(item, Optional(Item))
 			if item and painting.address(item) then
 				open_address(item)
@@ -314,21 +314,21 @@ function M.new(o)
 			local press = around.press
 			if not press or not press("text:double") then refused() end
 			return false
-		end } --: is(viewing, drawing_tools.Viewing)
-		local all = drawing_tools.new({ viewing = viewing, plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
+		end } --: is(viewing, drawing_tools.ReadOnlyModeCallbacks)
+		local all = drawing_tools.new({ read_only_mode_callbacks = viewing, plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
 			local now = frame
 			if not now then return 0, 0 end
 			return now.x, now.y
-		end, edit = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open = open_address, enabled_tool_ids = TOOLS[format], is_always = true,
-			measure = function(words, size) return painter.measure(words, size) end, color = INK, size = LINE, letters = LETTERS, is_free = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask = function(label, words, area, got)
+		end, edit = edit, on_displayed_board_changed = changed, find_drag_binding_id = function(input) return around.drag_of(input, DRAGS) end, open = open_address, enabled_tool_ids = TOOLS[format], is_selection_tool_default = true,
+			measure = function(words, size) return painter.measure(words, size) end, color = INK, line_width = LINE, text_size_per_line_width = LETTERS, has_freehand_strokes = true, palette = o.opener.palette, show_message = around.show_message, color_dialog = around.color_dialog, pick_color = around.pick_color, saved_state = before.drawing, ask = function(label, words, area, got)
 				local ask, scale = around.ask_text, plane:get_scale()
 				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
 			end })
 		local hands, tools = all.selection_tool, {} --: is(tools, List(way.Tool))
 		-- The part of the board that was drawn last.
 		local seen_last = nil --: is(seen_last, Optional(painting.Box))
-		local clipboard = clipboards.new({ board = function() return board end, get_visible_box = function() return seen_last end, lift = hands.lift, remove = hands.remove, paste = all.paste, text_item = all.text_item,
-			measure = function(words, size) return painter.measure(words, size) end, copy = around.copy, read_clipboard = around.copied, show_message = around.show_message, read_pasted_items = o.opener.read_pasted_items, path_on = there.path_on })
+		local clipboard = clipboards.new({ board = function() return board end, get_visible_box = function() return seen_last end, copy_selected_items = hands.lift, remove_selection = hands.remove, paste = all.paste, text_item = all.create_text_item,
+			measure = function(words, size) return painter.measure(words, size) end, copy = around.copy, read_clipboard = around.copied, show_message = around.show_message, read_pasted_items = o.opener.read_pasted_items, find_board_address = there.path_on })
 		for _, one in ipairs(all.tools) do
 			local press = one.press
 			-- A key that a file on the board has no use for isn't the tool's either: it would delete, move or unselect the file's item. Escape leaves the file, as it does while no tool is in use (cancel).
@@ -562,12 +562,12 @@ function M.new(o)
 					--: returns(Function({}, {}))
 					return function() if not there.is_entered() then run() end end
 				end
-				local only, is_edited = hands.get_selected_ids(), all.in_use() ~= nil
+				local only, is_edited = hands.get_selected_ids(), all.get_active_tool_id() ~= nil
 				local function changing(id, run)
 					--: is(id, String); is(run, Function({}, {}))
 					--: returns()
 					-- While it's edited, also with nothing selected, so that their keys don't mean the file then.
-					if is_edited or only[1] then out[#out + 1] = action(id, outside(function() if all.in_use() then run() else refused() end end)) end
+					if is_edited or only[1] then out[#out + 1] = action(id, outside(function() if all.get_active_tool_id() then run() else refused() end end)) end
 				end
 				changing("delete_items", function() hands.remove(nil) end)
 				changing("duplicate_items", hands.duplicate)

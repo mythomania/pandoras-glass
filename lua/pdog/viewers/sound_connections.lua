@@ -939,7 +939,7 @@ return function(o, of)
 				if icon then
 					local pictured = display.new()
 					pictured:shape({ x = x, y = y, w = side, h = side }, { discriminator = "picture", image = icon, x = x, y = y, w = side, h = side })
-					list_:group(pictured, { solid = faint })
+					list_:group(pictured, { opacity = faint })
 				else list_:round_rect(x, y, side, side, side / 5, thin(thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil) end
 			end
 			for _, group in ipairs(laid.groups) do

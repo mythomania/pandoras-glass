@@ -226,7 +226,7 @@ function Lens:draw_through(on, content)
 		on:group(content, { map = { by, 0, 0, by, x - by * x, y - by * y }, clip_shape = circle(x, y, r / by) })
 	else
 		local bent = display.new()
-		bent:bend(content, { x = x - r, y = y - r, w = 2 * r, h = 2 * r }, function(px, py)
+		bent:distorted_group(content, { x = x - r, y = y - r, w = 2 * r, h = 2 * r }, function(px, py)
 			local u, v = kind.map_to_content(px - x, py - y, r, amount)
 			return x + u, y + v
 		end, self.is_held)

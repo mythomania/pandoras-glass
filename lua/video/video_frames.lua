@@ -173,10 +173,10 @@ end
 local function planes_of(f, frame)
 	--: is(f, ffmpeg.Library)
 	--: is(frame, ffmpeg.AVFrame)
-	--: returns(Optional(planes.Format))
+	--: returns(Optional(planes.VideoFrameFormat))
 	local about = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 	local w, h = f.AVFrame_width(frame), f.AVFrame_height(frame)
-	if not about or f.AVPixFmtDescriptor_nb_components(about) ~= 3 or w > planes.MOST_SIDE or h > planes.MOST_SIDE then return nil end
+	if not about or f.AVPixFmtDescriptor_nb_components(about) ~= 3 or w > planes.MAX_SIDE_LENGTH or h > planes.MAX_SIDE_LENGTH then return nil end
 	local flags = f.AVPixFmtDescriptor_flags(about)
 	for _, flag in ipairs({ f.AV_PIX_FMT_FLAG_BE, f.AV_PIX_FMT_FLAG_PAL, f.AV_PIX_FMT_FLAG_BITSTREAM, f.AV_PIX_FMT_FLAG_HWACCEL, f.AV_PIX_FMT_FLAG_RGB, f.AV_PIX_FMT_FLAG_ALPHA,
 		f.AV_PIX_FMT_FLAG_BAYER, f.AV_PIX_FMT_FLAG_FLOAT, f.AV_PIX_FMT_FLAG_XYZ }) do
@@ -241,11 +241,11 @@ local function show(self, frame, goal)
 	local own = goal.takes_planes and planes_of(f, frame)
 	if own then
 		-- In whole words.
-		local bytes = room(self, 4 * math.ceil(planes.layout(own).size / 4))
+		local bytes = room(self, 4 * math.ceil(planes.calculate_layout(own).size / 4))
 		local ok, reason = f.av_image_copy_to_buffer(bytes, frame, 1)
 		if not ok then error(self.words("the picture can't be shown", reason), 0) end
 		self.write(bytes)
-		return "planes", planes.pack(own)
+		return "planes", planes.pack_format(own)
 	end
 	local primaries = f.AVFrame_color_primaries(frame)
 	if primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22 then f.AVFrame_set_color_primaries(frame, f.AVCOL_PRI_UNSPECIFIED) end

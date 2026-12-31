@@ -94,15 +94,15 @@ lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return
 lua/draw/distortion.lua: return
 lua/draw/frame.lua: return
-lua/draw/gpu_painter.lua: Words.empty Cards.new_id Target.clip Target.close Target.end_draw Target.item Target.masked Target.around Target.fill Target.round_rect Target.stroke Target.bent Target.moving
-lua/draw/list.lua: M.new M.line M.create_rotation_scale_matrix DisplayList.clear DisplayList.fill DisplayList.round_rect DisplayList.stroke DisplayList.text DisplayList.text_line DisplayList.image DisplayList.bounds DisplayList.overwrites DisplayList.draw DisplayList.replay
+lua/draw/gpu_painter.lua: WordBuffer.reset GpuPainter.create_image_id RenderTarget.clip RenderTarget.end_step RenderTarget.end_draw RenderTarget.add_item RenderTarget.paint_with_masks RenderTarget.paint_around_hole RenderTarget.fill RenderTarget.round_rect RenderTarget.stroke
+lua/draw/list.lua: M.new M.calculate_css_gradient_line M.create_rotation_scale_affine DisplayList.clear DisplayList.fill DisplayList.round_rect DisplayList.stroke DisplayList.text DisplayList.text_line DisplayList.image DisplayList.get_device_bounds DisplayList.find_overwritten_rows DisplayList.draw_with_painter DisplayList.draw_on_surface
 lua/draw/png.lua: return
 lua/draw/png_chunk.lua: return
 lua/draw/png_file.lua: return
 lua/draw/png_rows.lua: return
-lua/draw/raster.lua: M.new M.clip M.fill M.round_rect M.stroke M.mask M.image M.paint M.clear M.save_backdrop M.lessen M.compose M.copy
-lua/draw/resampled_image.lua: Moving.row Scaler.make_room Cells.row Scaler.rows
-lua/draw/shape_coverage.lua: M.new BoxRows.row Cover.soft SoftRows.prepare SoftRows.row Cover.outline MaskRows.row Cover.bent BentRows.row HoleRows.row
+lua/draw/raster.lua: M.new M.set_clip M.fill_rectangle M.draw_rounded_rectangle M.draw_polyline M.draw_mask M.draw_image M.fill_coverage M.clear_rectangle M.save_backdrop M.apply_coverage_since_backdrop M.composite_layer M.copy
+lua/draw/resampled_image.lua: Scaler.evict_old_cells Scaler.rows
+lua/draw/shape_coverage.lua: M.new CoverageFactory.create_blurred_box SoftRows.prepare CoverageFactory.create_outline CoverageFactory.create_transformed
 lua/extensions/listed_extensions.lua: return
 lua/feeds/feed_parser.lua: return
 lua/feeds/yt_dlp.lua: return

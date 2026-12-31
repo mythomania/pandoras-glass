@@ -31,10 +31,10 @@ function M.lights(tools, machine, files, events)
 	--: is(machine, Machine)
 	--: is(files, Files)
 	--: is(events, Function({ Function({ String, String, Map(String, String) }, {}) }, { Optional(Function({}, {})), Optional(String) }))
-	--: returns({ look = Function({ results.ResultCallback(List(panel_lights.Panel)) }, { results.Operation }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
+	--: returns({ look = Function({ results.ResultCallback(List(panel_lights.BacklightPanel)) }, { results.Operation }), listen = Function({ Function({}, {}) }, { Function({}, {}) }) })
 	return { look = function(told)
-		--: is(told, results.ResultCallback(List(panel_lights.Panel)))
-		local all = {} --: is(all, List(panel_lights.Panel))
+		--: is(told, results.ResultCallback(List(panel_lights.BacklightPanel)))
+		local all = {} --: is(all, List(panel_lights.BacklightPanel))
 		for _, name in ipairs(machine.devices("backlight")) do
 			local path = "/sys/class/backlight/" .. name
 			local read = machine.look(path)
@@ -65,10 +65,10 @@ function M.cables(tools, machine, files)
 	--: is(tools, results.EventLoop)
 	--: is(machine, Machine)
 	--: is(files, Files)
-	--: returns(Function({ results.ResultCallback(List(cable_lights.Cable)) }, { results.Operation }))
+	--: returns(Function({ results.ResultCallback(List(cable_lights.DdcMonitor)) }, { results.Operation }))
 	return function(told)
-		--: is(told, results.ResultCallback(List(cable_lights.Cable)))
-		local all = {} --: is(all, List(cable_lights.Cable))
+		--: is(told, results.ResultCallback(List(cable_lights.DdcMonitor)))
+		local all = {} --: is(all, List(cable_lights.DdcMonitor))
 		for _, name in ipairs(machine.devices("drm")) do
 			local path, plug = "/sys/class/drm/" .. name, plug_of(name)
 			local edid = plug and files.read_file(path .. "/edid")
@@ -79,7 +79,7 @@ function M.cables(tools, machine, files)
 				for _, entry in ipairs(files.list(path) or {}) do bus = bus or entry.name:match("^i2c%-(%d+)$") end
 				bus = bus or (last_of((files.read_link(path .. "/ddc"))) or ""):match("^i2c%-(%d+)$")
 				local number = bus and tonumber(bus)
-				if number then all[#all + 1] = { plug_name = plug, screen_name = name_in(edid) or plug, bus = number } end
+				if number then all[#all + 1] = { plug_name = plug, screen_name = name_in(edid) or plug, i2c_bus_number = number } end
 			end
 		end
 		return results.deliver_later(tools, told, results.success(all))

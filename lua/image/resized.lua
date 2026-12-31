@@ -18,7 +18,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 -- The pixels that are read at once, if a single row doesn't need more.
 local BAND = 2 ^ 21
 local WHITE = 0xffffffff
-local CUBIC = scalings.bicubic.larger
+local CUBIC = scalings.bicubic.enlarging_kernel
 
 --: ResizingTools = { pixel_memory = memories.Memory, run_in_slices = Function({ Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {}) }
 --: ResizedPart = { resize_plan = resizing.ResizePlan, read_resized = Function({ pictures.ImageReadOptions, pictures.ImageReadCallback }, {}) }

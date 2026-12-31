@@ -117,7 +117,7 @@ function Request:cancel() self.is_cancelled = true end
 --: Chapter = { start_seconds = Number, title = String }
 --: Problem = { position_seconds = Optional(Number), error_message = String }
 -- tick: `at` in the unit of the file.
---: Picture = { pixels = memories.UInt32s, width = Number, height = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
+--: Picture = { pixels = memories.UInt32s, width = Number, height = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.VideoFramePlanes) }
 --: extends(Picture, pixel_images.PixelImage)
 --: Answered = Function({ Optional(message.Message), Optional(String) }, {})
 -- What a process is asked, as video.sandboxed_video_decoder says. answered: gets the answer when it's done.
@@ -302,10 +302,10 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		local is = numbers[4]
 		if is == 2 then return done(nil) end
 		local format, own, size_of = nil, nil, w * h * 4
-		--: is(format, Optional(planes.Format)); is(own, Optional(planes.Planes))
+		--: is(format, Optional(planes.VideoFrameFormat)); is(own, Optional(planes.VideoFramePlanes))
 		if is == 3 then
-			format = planes.unpack(numbers[5] or 0, numbers[6] or 0)
-			size_of = format and planes.layout(format).size or math.huge
+			format = planes.unpack_format(numbers[5] or 0, numbers[6] or 0)
+			size_of = format and planes.calculate_layout(format).size or math.huge
 			if not takes_planes or size_of > LIMITS.max_shared_memory_bytes then return done(nil, "the frame can't be read") end
 		end
 		local px = self:room(math.ceil(size_of / 4))

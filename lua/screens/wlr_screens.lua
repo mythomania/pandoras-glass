@@ -240,8 +240,8 @@ end
 
 local function mode_of(mode)
 	--: is(mode, Mode)
-	--: returns(screens.Mode)
-	return { width_pixels = mode.width, height_pixels = mode.height, refreshes_per_second = mode.refresh_rate_millihertz / 1000 }
+	--: returns(screens.DisplayMode)
+	return { width_pixels = mode.width, height_pixels = mode.height, refresh_rate_hertz = mode.refresh_rate_millihertz / 1000 }
 end
 
 local function model_of(head)
@@ -263,16 +263,16 @@ return function(tools, reach)
 		local all = {} --: is(all, List(screens.Screen))
 		for _, head in ipairs(connection.heads) do
 			local modes, shown = {}, nil
-			--: is(modes, List(screens.Mode))
-			--: is(shown, Optional(screens.Shown))
+			--: is(modes, List(screens.DisplayMode))
+			--: is(shown, Optional(screens.ScreenConfiguration))
 			for _, mode in ipairs(head.modes) do
 				modes[#modes + 1] = mode_of(mode)
 				if head.is_on and mode.id == head.mode_id then
-					local turned, is_mirrored = turns.read(head.turn)
-					shown = { mode = mode_of(mode), x = head.x, y = head.y, scale = head.scale, turned = turned, is_mirrored = is_mirrored }
+					local turned, is_mirrored = turns.rotation_from_transform(head.turn)
+					shown = { mode = mode_of(mode), x = head.x, y = head.y, scale = head.scale, clockwise_rotation = turned, is_mirrored = is_mirrored }
 				end
 			end
-			local screen = { name = head.name, model = model_of(head), width_mm = head.width_mm > MM_UNKNOWN and head.width_mm or nil, height_mm = head.height_mm > MM_UNKNOWN and head.height_mm or nil, modes = modes, shown = shown, is_asleep = nil }
+			local screen = { name = head.name, model = model_of(head), width_mm = head.width_mm > MM_UNKNOWN and head.width_mm or nil, height_mm = head.height_mm > MM_UNKNOWN and head.height_mm or nil, modes = modes, configuration = shown, is_asleep = nil }
 			--: is(screen, screens.Screen)
 			for _, power in ipairs(connection.powers) do if power.name == head.name and power.is_on ~= nil then screen.is_asleep = head.is_on and not power.is_on end end
 			serials[screen] = serial
@@ -324,7 +324,7 @@ return function(tools, reach)
 	end
 
 	local function configure(placements, is_change, callback)
-		--: is(placements, List(screens.Placement))
+		--: is(placements, List(screens.ScreenPlacement))
 		--: is(is_change, Boolean)
 		--: is(callback, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
@@ -332,7 +332,7 @@ return function(tools, reach)
 		return once(callback, function(connection, serial, over, commit)
 			if is_asked then return end
 			is_asked = true
-			local by_name = {} --: is(by_name, Map(String, screens.Placement))
+			local by_name = {} --: is(by_name, Map(String, screens.ScreenPlacement))
 			local function refuse(error_message)
 				--: is(error_message, String)
 				--: returns()
@@ -360,13 +360,13 @@ return function(tools, reach)
 			-- All have to be in it.
 			for _, head in ipairs(connection.heads) do
 				local placement = by_name[head.name]
-				local shown = placement and placement.shown
+				local shown = placement and placement.configuration
 				if placement and not shown or not placement and not head.is_on then connection.say(own, SAY.disable, wire.u32(head.id))
 				else
 					local one = connection.new(function() end)
 					connection.say(own, SAY.enable, wire.u32(one) .. wire.u32(head.id))
 					if shown then
-						local refresh, mode_id = math.floor(shown.mode.refreshes_per_second * 1000 + 0.5), nil
+						local refresh, mode_id = math.floor(shown.mode.refresh_rate_hertz * 1000 + 0.5), nil
 						--: is(mode_id, Optional(Number))
 						for _, mode in ipairs(head.modes) do
 							if mode.width == shown.mode.width_pixels and mode.height == shown.mode.height_pixels and mode.refresh_rate_millihertz == refresh then mode_id = mode.id end
@@ -374,7 +374,7 @@ return function(tools, reach)
 						if mode_id then connection.say(one, SAY.set_mode, wire.u32(mode_id))
 						else connection.say(one, SAY.set_size, wire.u32(shown.mode.width_pixels) .. wire.u32(shown.mode.height_pixels) .. wire.u32(refresh)) end
 						connection.say(one, SAY.set_position, wire.u32(shown.x) .. wire.u32(shown.y))
-						connection.say(one, SAY.set_turn, wire.u32(turns.number(shown)))
+						connection.say(one, SAY.set_turn, wire.u32(turns.transform_from_configuration(shown)))
 						connection.say(one, SAY.set_scale, wire.u32(math.floor(shown.scale * 256 + 0.5)))
 					end
 				end
@@ -392,11 +392,11 @@ return function(tools, reach)
 			callback(results.success(all))
 		end)
 	end, arrange = function(placements, callback)
-		--: is(placements, List(screens.Placement))
+		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, true, callback)
 	end, check = function(placements, callback)
-		--: is(placements, List(screens.Placement))
+		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, false, callback)
 	end, change_whether_asleep = function(whether, callback)

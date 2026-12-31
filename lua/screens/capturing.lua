@@ -13,10 +13,10 @@ local pixel_images = require("draw.pixel_image")
 local results = require("results")
 
 --: ScreenRectangle = { x = Number, y = Number, w = Number, h = Number }
---: ScreenImage = { picture = pixel_images.PixelImage, name = Optional(String), logical_rectangle = Optional(ScreenRectangle) }
+--: ScreenImage = { image = pixel_images.PixelImage, screen_name = Optional(String), logical_rectangle = Optional(ScreenRectangle) }
 --: ScreenCapture = { screen_images = List(ScreenImage) }
---: CaptureRequest = { capture_source = String, with_pointer = Boolean }
---: CaptureCapabilities = { screens = Optional(String), pointer = Optional(String) }
---: ScreenCapturer = { describe = Function({ Function({ CaptureCapabilities }, {}) }, {}), capture = Function({ CaptureRequest, Function({ Optional(ScreenCapture), Optional(String) }, {}) }, { results.Operation }) }
+--: CaptureRequest = { capture_source = String, includes_pointer = Boolean }
+--: CaptureCapabilities = { screen_capture_prompt = Optional(String), can_include_pointer = Optional(String) }
+--: ScreenCapturer = { get_capabilities = Function({ Function({ CaptureCapabilities }, {}) }, {}), capture = Function({ CaptureRequest, Function({ Optional(ScreenCapture), Optional(String) }, {}) }, { results.Operation }) }
 
 return {}

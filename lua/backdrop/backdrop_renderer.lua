@@ -53,7 +53,7 @@ local function draw_lens(on, content, box, lens, amount)
 	--: returns()
 	local a, b = box.w / 2, box.h / 2
 	local x, y, r = box.x + a, box.y + b, min(a, b)
-	on:bend(content, box, function(px, py)
+	on:distorted_group(content, box, function(px, py)
 		local u, v = (px - x) / a, (py - y) / b
 		local far, out = sqrt(u * u + v * v), max(abs(u), abs(v))
 		if out == 0 then return x, y end

@@ -132,7 +132,7 @@ function M.new(picture, all)
 		large.bytes = 0
 		for index, piece in ipairs(pieces) do
 			large.bytes = large.bytes + piece.image.width * piece.image.height * 4
-			parts[index] = { tile = piece.tile, image = piece.image, tile_placement = piece.at, box = piece.box }
+			parts[index] = { tile = piece.tile, image = piece.image, tile_placement = piece.at, source_box = piece.box }
 		end
 		local first = pieces[1]
 		if first then large.lengths = first.image.lengths end

@@ -510,7 +510,7 @@ local function inside(list, one, x, y, options)
 			local image = options.picture(content.element)
 			if image and one.content_w > 0 and one.content_h > 0 then
 				local paint = { discriminator = "picture", image = image, x = cx, y = cy, w = one.content_w, h = one.content_h }
-				--: is(paint, paints.Picture)
+				--: is(paint, paints.ImagePaint)
 				local edges = style and radii(style, one.w, one.h, true, true, true, true)
 				local shape = { x = cx, y = cy, w = one.content_w, h = one.content_h }
 				--: is(shape, shapes.Shape)
@@ -567,7 +567,7 @@ function draw(list, one, x, y, options)
 			into:group(children, { clip_shape = inset(x, y, one.w, one.h, corners, edges) })
 		end
 	end
-	if into ~= list then list:group(into, { solid = one.opacity }) end
+	if into ~= list then list:group(into, { opacity = one.opacity }) end
 end
 M.draw = draw
 

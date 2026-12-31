@@ -156,9 +156,9 @@ function M.new(font, now_ms)
 				run, into = own, own
 			else end_run() end
 			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then into:group(before.list, {}) else
-				local map = display.create_rotation_scale_matrix(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
+				local map = display.create_rotation_scale_affine(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
 				local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
-				into:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, solid = opacity })
+				into:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, opacity = opacity })
 			end
 		end
 		end_run()

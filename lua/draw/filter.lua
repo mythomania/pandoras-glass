@@ -10,26 +10,26 @@ local ceil, floor, max, min, sqrt = math.ceil, math.floor, math.max, math.min, m
 local M = {}
 
 -- radius: the deviation, as in CSS's blur(). method: "gaussian", "box" (`passes` box filters after each other) or "dual" (halved `passes` times and enlarged again); passes nil: as many as fit the radius
---: Blur = { discriminator = "blur", radius = Number, method = String, pass_count = Optional(Number) }
+--: BlurFilter = { discriminator = "blur", standard_deviation = Number, method = String, pass_count = Optional(Number) }
 -- 1: unchanged, as CSS's functions of these names, in this order
---: Color = { discriminator = "color", brightness = Number, contrast = Number, saturation = Number }
+--: ColorFilter = { discriminator = "color", brightness = Number, contrast = Number, saturation = Number }
 -- amount: how far apart the lightest and the darkest change are
---: Noise = { discriminator = "noise", peak_to_peak_amplitude = Number }
---: Filter = OneOf(Blur, Color, Noise)
+--: NoiseFilter = { discriminator = "noise", peak_to_peak_amplitude = Number }
+--: ImageFilter = OneOf(BlurFilter, ColorFilter, NoiseFilter)
 --: Edge = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 -- x, y: its first pixel on the grid; w, h: how many it has
---: Picture = { x = Number, y = Number, w = Number, h = Number }
+--: FilterImageArea = { x = Number, y = Number, w = Number, h = Number }
 -- by: how many pixels of the picture before one of this is wide. taps: dx, dy, weight of each sample, in pixels of the picture before. edge: samples stay in there, in the same
---: Pass = { to = Picture, by = Number, taps = List(Number), edge = Edge }
+--: FilterPass = { output_area = FilterImageArea, source_pixels_per_pixel = Number, samples = List(Number), sampling_bounds = Edge }
 -- by: the scale of the first picture, which shows the content. The last pass draws the result, and its color is changed after it
---: Plan = { by = Number, first = Picture, passes = List(Pass), color = Optional(Color), noise = Optional(Noise), left = Number, top = Number }
+--: FilterPlan = { content_scale = Number, content_area = FilterImageArea, passes = List(FilterPass), color = Optional(ColorFilter), noise = Optional(NoiseFilter), noise_origin_x = Number, noise_origin_y = Number }
 
 -- As many samples as a pass has at most, as gpu.interface has it.
-M.MOST = 64
+M.MAX_SAMPLES = 64
 -- Weights less than this are left out.
-local LEAST = 1 / 1024
+local MIN_WEIGHT = 1 / 1024
 
-local function weights_of(deviation)
+local function calculate_gaussian_weights(deviation)
 	--: is(deviation, Number)
 	--: returns(List(Number))
 	local far, out, sum = ceil(deviation * 3), {}, 0 --: is(out, List(Number))
@@ -42,7 +42,7 @@ local function weights_of(deviation)
 end
 
 -- `count` box filters after each other, together as wide as a Gaussian with this deviation.
-local function boxes_of(deviation, count)
+local function calculate_repeated_box_weights(deviation, count)
 	--: is(deviation, Number); is(count, Number)
 	--: returns(List(Number))
 	local half = (sqrt(12 * deviation * deviation / count + 1) - 1) / 2
@@ -60,11 +60,11 @@ local function boxes_of(deviation, count)
 end
 
 -- The same on both sides, along x or along y.
-local function taps_of(weights, is_across)
+local function create_samples(weights, is_across)
 	--: is(weights, List(Number)); is(is_across, Boolean)
 	--: returns(List(Number))
 	local out, middle, first, sum = {}, (#weights + 1) / 2, 1, 0 --: is(out, List(Number))
-	while (weights[first] or 1) < LEAST or #weights - 2 * (first - 1) > M.MOST do first = first + 1 end
+	while (weights[first] or 1) < MIN_WEIGHT or #weights - 2 * (first - 1) > M.MAX_SAMPLES do first = first + 1 end
 	for i = first, #weights + 1 - first do sum = sum + (weights[i] or 0) end
 	for i = first, #weights + 1 - first do
 		out[#out + 1] = is_across and i - middle or 0
@@ -74,30 +74,30 @@ local function taps_of(weights, is_across)
 	return out
 end
 
-local ONE = { 0, 0, 1 } --: is(ONE, List(Number))
+local SINGLE_SAMPLE = { 0, 0, 1 } --: is(SINGLE_SAMPLE, List(Number))
 
-local function grown(of, x, y)
-	--: is(of, Picture); is(x, Number); is(y, Number)
-	--: returns(Picture)
+local function expand_area(of, x, y)
+	--: is(of, FilterImageArea); is(x, Number); is(y, Number)
+	--: returns(FilterImageArea)
 	return { x = of.x - x, y = of.y - y, w = of.w + 2 * x, h = of.h + 2 * y }
 end
 
 -- What is needed of a picture for one with pixels `by` times as wide, and `more` around it.
-local function before(of, by, more)
-	--: is(of, Picture); is(by, Number); is(more, Number)
-	--: returns(Picture)
+local function calculate_source_area(of, by, more)
+	--: is(of, FilterImageArea); is(by, Number); is(more, Number)
+	--: returns(FilterImageArea)
 	local x, y = floor(of.x * by - more), floor(of.y * by - more)
 	return { x = x, y = y, w = ceil((of.x + of.w) * by + more) - x, h = ceil((of.y + of.h) * by + more) - y }
 end
 
-local function scaled(edge, by)
+local function scale_bounds(edge, by)
 	--: is(edge, Edge); is(by, Number)
 	--: returns(Edge)
 	return { x0 = edge.x0 * by, y0 = edge.y0 * by, x1 = edge.x1 * by, y1 = edge.y1 * by }
 end
 
 -- How often it's halved, and how far apart the samples are, so that the deviation is the wanted one: halving to level i adds offset^2 * 4^i / 2, and enlarging from there offset^2 * 4^i * 4 / 3.
-local function dual_of(deviation, passes)
+local function calculate_dual_blur(deviation, passes)
 	--: is(deviation, Number); is(passes, Optional(Number))
 	--: returns(Number, Number)
 	local function offset(count)
@@ -110,63 +110,63 @@ local function dual_of(deviation, passes)
 	return count, offset(count)
 end
 
-function M.get_kernel_radius(what)
-	--: is(what, Filter)
+function M.calculate_reach(what)
+	--: is(what, ImageFilter)
 	--: returns(Number)
 	if what.discriminator ~= "blur" then return 0 end
-	if what.method == "box" then return what.radius * sqrt(3 * (what.pass_count or 3)) end
-	if what.method ~= "dual" then return what.radius * 3 end
-	local count, offset = dual_of(what.radius, what.pass_count)
+	if what.method == "box" then return what.standard_deviation * sqrt(3 * (what.pass_count or 3)) end
+	if what.method ~= "dual" then return what.standard_deviation * 3 end
+	local count, offset = calculate_dual_blur(what.standard_deviation, what.pass_count)
 	return 3 * offset * (2 ^ count - 1)
 end
 
-local function dual(plan, target, deviation, passes, edge)
-	--: is(plan, Plan); is(target, Picture); is(deviation, Number); is(passes, Optional(Number)); is(edge, Edge)
+local function plan_dual_blur(plan, target, deviation, passes, edge)
+	--: is(plan, FilterPlan); is(target, FilterImageArea); is(deviation, Number); is(passes, Optional(Number)); is(edge, Edge)
 	--: returns()
-	local count, o = dual_of(deviation, passes)
-	local up, down = { [0] = target }, {} --: is(up, Map(Number, Picture)); is(down, Map(Number, Picture))
-	for i = 1, count do up[i] = before(up[i - 1] or target, 0.5, o + 1) end
+	local count, o = calculate_dual_blur(deviation, passes)
+	local up, down = { [0] = target }, {} --: is(up, Map(Number, FilterImageArea)); is(down, Map(Number, FilterImageArea))
+	for i = 1, count do up[i] = calculate_source_area(up[i - 1] or target, 0.5, o + 1) end
 	down[count] = up[count]
-	for i = count, 1, -1 do down[i - 1] = before(down[i] or target, 2, o + 1) end
-	plan.first = down[0] or target
+	for i = count, 1, -1 do down[i - 1] = calculate_source_area(down[i] or target, 2, o + 1) end
+	plan.content_area = down[0] or target
 	for i = 1, count do
-		plan.passes[#plan.passes + 1] = { to = down[i] or target, by = 2, edge = scaled(edge, 0.5 ^ (i - 1)), taps = { 0, 0, 0.5, -o, -o, 0.125, o, -o, 0.125, -o, o, 0.125, o, o, 0.125 } }
+		plan.passes[#plan.passes + 1] = { output_area = down[i] or target, source_pixels_per_pixel = 2, sampling_bounds = scale_bounds(edge, 0.5 ^ (i - 1)), samples = { 0, 0, 0.5, -o, -o, 0.125, o, -o, 0.125, -o, o, 0.125, o, o, 0.125 } }
 	end
 	local h, one, two = o / 2, 1 / 12, 1 / 6
 	for i = count, 1, -1 do
-		plan.passes[#plan.passes + 1] = { to = up[i - 1] or target, by = 0.5, edge = scaled(edge, 0.5 ^ i), taps = { -o, 0, one, o, 0, one, 0, -o, one, 0, o, one, -h, -h, two, h, -h, two, -h, h, two, h, h, two } }
+		plan.passes[#plan.passes + 1] = { output_area = up[i - 1] or target, source_pixels_per_pixel = 0.5, sampling_bounds = scale_bounds(edge, 0.5 ^ i), samples = { -o, 0, one, o, 0, one, 0, -o, one, 0, o, one, -h, -h, two, h, -h, two, -h, h, two, h, h, two } }
 	end
 end
 
-function M.plan(what, scale, x0, y0, x1, y1, edge, left, top)
-	--: is(what, Filter); is(scale, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(edge, Edge); is(left, Number); is(top, Number)
-	--: returns(Plan)
-	local target = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } --: is(target, Picture)
-	local plan = { by = 1, first = target, passes = {}, color = nil, noise = nil, left = left, top = top } --: is(plan, Plan)
-	local deviation = what.discriminator == "blur" and what.radius * scale or 0
+function M.create_filter_plan(what, scale, x0, y0, x1, y1, content_bounds, left, top)
+	--: is(what, ImageFilter); is(scale, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(content_bounds, Edge); is(left, Number); is(top, Number)
+	--: returns(FilterPlan)
+	local target = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } --: is(target, FilterImageArea)
+	local plan = { content_scale = 1, content_area = target, passes = {}, color = nil, noise = nil, noise_origin_x = left, noise_origin_y = top } --: is(plan, FilterPlan)
+	local deviation = what.discriminator == "blur" and what.standard_deviation * scale or 0
 	if what.discriminator == "color" then plan.color = what
 	elseif what.discriminator == "noise" then plan.noise = what
 	else plan.noise = nil end
 	if what.discriminator ~= "blur" or deviation < 0.2 then
-		plan.passes[#plan.passes + 1] = { to = target, by = 1, taps = ONE, edge = edge }
+		plan.passes[#plan.passes + 1] = { output_area = target, source_pixels_per_pixel = 1, samples = SINGLE_SAMPLE, sampling_bounds = content_bounds }
 		return plan
 	end
 	if what.method == "dual" then
-		dual(plan, target, deviation, what.pass_count, edge)
+		plan_dual_blur(plan, target, deviation, what.pass_count, content_bounds)
 		return plan
 	end
 	local halved = max(0, floor(math.log(deviation / 2) / math.log(2)))
 	local by = 0.5 ^ halved
 	-- Making it smaller and interpolating blurs a little as well.
 	local own = halved > 0 and sqrt(deviation * deviation * by * by - 0.25) or deviation
-	local weights = what.method == "box" and boxes_of(own, what.pass_count or 3) or weights_of(own)
-	local across, down = taps_of(weights, true), taps_of(weights, false)
+	local weights = what.method == "box" and calculate_repeated_box_weights(own, what.pass_count or 3) or calculate_gaussian_weights(own)
+	local across, down = create_samples(weights, true), create_samples(weights, false)
 	local more = -(across[1] or 0)
-	local inner, there = halved > 0 and before(target, by, 1) or target, scaled(edge, by)
-	plan.by, plan.first = by, grown(inner, more, more)
-	plan.passes[#plan.passes + 1] = { to = grown(inner, 0, more), by = 1, taps = across, edge = there }
-	plan.passes[#plan.passes + 1] = { to = inner, by = 1, taps = down, edge = there }
-	if halved > 0 then plan.passes[#plan.passes + 1] = { to = target, by = by, taps = ONE, edge = there } end
+	local inner, there = halved > 0 and calculate_source_area(target, by, 1) or target, scale_bounds(content_bounds, by)
+	plan.content_scale, plan.content_area = by, expand_area(inner, more, more)
+	plan.passes[#plan.passes + 1] = { output_area = expand_area(inner, 0, more), source_pixels_per_pixel = 1, samples = across, sampling_bounds = there }
+	plan.passes[#plan.passes + 1] = { output_area = inner, source_pixels_per_pixel = 1, samples = down, sampling_bounds = there }
+	if halved > 0 then plan.passes[#plan.passes + 1] = { output_area = target, source_pixels_per_pixel = by, samples = SINGLE_SAMPLE, sampling_bounds = there } end
 	return plan
 end
 

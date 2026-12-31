@@ -288,7 +288,7 @@ lua/bind/wrappers.lua Description: declarations layouts calls kinds releases emp
 lua/bind/wrappers.lua Room: own is_optional make
 lua/boards/board.lua RotatedRectangle: x y width height
 lua/boards/board.lua Point: x y
-lua/boards/board.lua ItemStyle: color fill opacity text_size align
+lua/boards/board.lua ItemStyle: color fill opacity text_size align line_width
 lua/boards/board.lua ItemMetadata: groups frame link is_locked
 lua/boards/board.lua Text: discriminator text is_wrapped
 lua/boards/board.lua Shape: discriminator shape text
@@ -337,8 +337,8 @@ lua/boards/item_renderer.lua Sources: picture file
 lua/boards/item_renderer.lua Block: text scale
 lua/boards/reader.lua BoardReaderDependencies: now_unix_seconds random_bytes
 lua/boards/reader.lua BoardCodec: format read write change new
-lua/boards/selection_tool.lua Options: can_change refused plane origin board edit open new_id
-lua/boards/selection_tool.lua Selecting: hand key get_displayed_board choose remove lift paste duplicate draw
+lua/boards/selection_tool.lua Options: can_change plane origin board edit open new_id
+lua/boards/selection_tool.lua Selecting: hand key get_displayed_board choose remove paste draw
 lua/boards/selection_tool.lua Plan: board went small
 lua/boards/selection_tool.lua Handle: discriminator across down x y number
 lua/boards/selection_tool.lua Drag: discriminator from now handle before taken opens again is_moved shift unit
@@ -535,7 +535,6 @@ lua/data/schema_settings.lua Association: pattern address
 lua/data/schema_settings.lua Settings: files
 lua/data/schemas.lua Options: settings list home_folder_path fetch
 lua/data/schemas.lua SchemaLookupResult: origin description error_message unchecked
-lua/data/schemas.lua Schemas: is_always
 lua/data/setting.lua Difference: names
 lua/data/incremental_tree.lua Options: cut form is_alone
 lua/data/incremental_tree.lua Core: text doc mistakes
@@ -780,28 +779,28 @@ lua/downloads/folder_download.lua Options: tools visitor folder kept
 lua/downloads/folder_download.lua Piece: at file
 lua/downloads/folder_download.lua Record: address name tag total is_paused is_complete failure
 lua/downloads/transmission.lua Options: tools ask directory poll_ms
-lua/draw/distortion.lua Level: by x y w h left top right bottom
-lua/draw/distortion.lua Bend: x y cell across down which levels
+lua/draw/distortion.lua DistortionLevel: scale x y w h left top right bottom
+lua/draw/distortion.lua Distortion: x y column_count row_count levels
 lua/draw/distortion.lua Box: x0 y0 x1 y1
 lua/draw/bounding_box_index.lua BoundingBox: x0 y0 x1 y1
 lua/draw/bounding_box_index.lua BoundingBoxLevel: boxes
-lua/draw/shape_coverage.lua Box: corners
-lua/draw/shape_coverage.lua Slice: top bottom x0 x1
+lua/draw/shape_coverage.lua RoundedBox: corners
+lua/draw/shape_coverage.lua BlurSlice: top bottom x0 x1
 lua/draw/shape_coverage.lua Extent: x0 y0 x1 y1
-lua/draw/shape_coverage.lua IsBox: discriminator at r
-lua/draw/shape_coverage.lua IsSoft: discriminator at
-lua/draw/shape_coverage.lua IsRows: discriminator at
-lua/draw/shape_coverage.lua IsHole: discriminator source hole nested
-lua/draw/shape_coverage.lua Source: row
+lua/draw/shape_coverage.lua BoxParameters: discriminator bounds
+lua/draw/shape_coverage.lua BlurredBoxParameters: discriminator bounds
+lua/draw/shape_coverage.lua RowsParameters: discriminator bounds
+lua/draw/shape_coverage.lua HoleParameters: discriminator source hole
+lua/draw/shape_coverage.lua Coverage: write_row
 lua/draw/pixel_image.lua PixelImage: pixels width height
 lua/draw/opaque_region.lua PixelBuffer: px w h stride memory
-lua/draw/filter.lua Blur: discriminator method
-lua/draw/filter.lua Color: discriminator brightness contrast saturation
-lua/draw/filter.lua Noise: discriminator
+lua/draw/filter.lua BlurFilter: discriminator method standard_deviation
+lua/draw/filter.lua ColorFilter: discriminator brightness contrast saturation
+lua/draw/filter.lua NoiseFilter: discriminator
 lua/draw/filter.lua Edge: x0 y0 x1 y1
-lua/draw/filter.lua Picture: x y w h
-lua/draw/filter.lua Pass: to by taps edge
-lua/draw/filter.lua Plan: by first passes color left top
+lua/draw/filter.lua FilterImageArea: x y w h
+lua/draw/filter.lua FilterPass: samples
+lua/draw/filter.lua FilterPlan: passes color
 lua/draw/glyph_hit_test.lua DrawnCharacter: face fonts language
 lua/draw/list.lua Layout: size lines ink
 lua/draw/list.lua WithFontSize: size
@@ -816,79 +815,75 @@ lua/draw/list.lua TextLine: discriminator size line x y color color_override col
 lua/draw/list.lua Picture: discriminator image x y is_opaque
 lua/draw/list.lua Shape: discriminator shape paint
 lua/draw/list.lua Group: discriminator contents blends is_open x y map movable solid blend clip_shape what
-lua/draw/list.lua Bent: discriminator contents is_moving
-lua/draw/list.lua Filtered: discriminator contents filter
-lua/draw/list.lua Contents: x0 y0 x1 y1 is_closed what tree
-lua/draw/list.lua As: map movable solid blend clip_shape
-lua/draw/gpu_painter.lua Page: id w h bottom
-lua/draw/gpu_painter.lua Shelf: y h x
-lua/draw/gpu_painter.lua Place: page x y w h
-lua/draw/gpu_painter.lua Large: px used
-lua/draw/gpu_painter.lua Sample: at from
-lua/draw/gpu_painter.lua Converted: image count
-lua/draw/gpu_painter.lua Piece: id items draws
-lua/draw/gpu_painter.lua Scene: pieces what place x0 y0 x1 y1 layers nested looked stands_in is_moving epoch used
-lua/draw/gpu_painter.lua Pending: what place x0 y0 x1 y1 top count made used
-lua/draw/gpu_painter.lua Taken: masks picture behind replaces is_plain
-lua/draw/gpu_painter.lua Kind: kind at
-lua/draw/gradients_and_images.lua Linear: discriminator x0 y0 x1 y1 color_stops is_repeating
-lua/draw/gradients_and_images.lua Radial: discriminator x y rx ry color_stops is_repeating
-lua/draw/gradients_and_images.lua Conic: discriminator x y angle color_stops
-lua/draw/gradients_and_images.lua Picture: discriminator image x y w h scaling
-lua/draw/gradients_and_images.lua Film: discriminator planes x y w h scaling
-lua/draw/gradients_and_images.lua Source: is_opaque row
-lua/draw/gradients_and_images.lua IsLinear: discriminator t from dx dy repeats
-lua/draw/gradients_and_images.lua IsRadial: discriminator t by repeats
-lua/draw/gradients_and_images.lua IsConic: discriminator t by angle
-lua/draw/gradients_and_images.lua Laid: discriminator by image across down again
-lua/draw/gradients_and_images.lua Table: colors count lo size first last
-lua/draw/gradients_and_images.lua Piece: times
-lua/draw/gradients_and_images.lua Placed: discriminator image x y
-lua/draw/painter.lua Snap: scale
-lua/draw/painter.lua Place: by
-lua/draw/painter.lua What: discriminator
-lua/draw/painter.lua As: source solid blend alone open depth
-lua/draw/painter.lua Painter: x0 y0 x1 y1 w cover is_going_on is_bending clip fill stroke mask image color paint whole moving
-lua/draw/planes.lua Format: w h depth shift shift_x shift_y matrix is_full
-lua/draw/planes.lua Layout: bytes pitch size
+lua/draw/list.lua DistortedGroup: discriminator contents is_moving
+lua/draw/list.lua FilteredGroup: discriminator contents filter
+lua/draw/list.lua DisplayListContent: x0 y0 x1 y1 is_closed what tree
+lua/draw/list.lua GroupOptions: map movable opacity blend_mode clip_shape
+lua/draw/gpu_painter.lua AtlasPage: id w h bottom
+lua/draw/gpu_painter.lua AtlasShelf: y h
+lua/draw/gpu_painter.lua AtlasPlacement: page x y w h
+lua/draw/gpu_painter.lua StandaloneImage: px last_used_order
+lua/draw/gpu_painter.lua ConvertedVideoFrame: image
+lua/draw/gpu_painter.lua ScenePiece: id
+lua/draw/gpu_painter.lua RecordedScene: pieces content_identity placement x0 y0 x1 y1 is_moving epoch last_used_order
+lua/draw/gpu_painter.lua PendingScene: content_identity placement x0 y0 x1 y1 top last_used_order
+lua/draw/gpu_painter.lua ShaderRecord: kind at
+lua/draw/gradients_and_images.lua LinearGradient: discriminator x0 y0 x1 y1 color_stops is_repeating
+lua/draw/gradients_and_images.lua RadialGradient: discriminator x y rx ry color_stops is_repeating
+lua/draw/gradients_and_images.lua ConicGradient: discriminator x y angle color_stops
+lua/draw/gradients_and_images.lua ImagePaint: discriminator image x y w h scaling
+lua/draw/gradients_and_images.lua VideoFramePaint: discriminator planes x y w h scaling
+lua/draw/gradients_and_images.lua PaintRows: is_opaque write_row
+lua/draw/gradients_and_images.lua LinearGradientPlan: discriminator t from dx dy repeats
+lua/draw/gradients_and_images.lua RadialGradientPlan: discriminator t by repeats
+lua/draw/gradients_and_images.lua ConicGradientPlan: discriminator t by angle
+lua/draw/gradients_and_images.lua ImagePlan: discriminator by image across down again
+lua/draw/gradients_and_images.lua GradientColorTable: colors count lo size first last
+lua/draw/gradients_and_images.lua ImageSection: times
+lua/draw/gradients_and_images.lua UnscaledImagePlan: discriminator image x y
+lua/draw/painter.lua PixelAlignment: scale
+lua/draw/painter.lua ContentIdentity: discriminator
+lua/draw/painter.lua CompositingOptions: opacity blend_mode is_isolated
+lua/draw/painter.lua Painter: x0 y0 x1 y1 w cover is_content_moving is_content_resizing_or_rotating clip fill stroke mask image
+lua/draw/planes.lua VideoFrameFormat: w h depth shift shift_x shift_y matrix is_full
+lua/draw/planes.lua PlaneLayout: bytes pitch size
 lua/draw/png.lua ColorType: channels
-lua/draw/png.lua Pass: w h step
-lua/draw/png.lua Header: w h depth color bits passes size
-lua/draw/png.lua Samples: color depth r g b palette colors
+lua/draw/png.lua InterlacePass: width height layout
+lua/draw/png.lua ImageHeader: width height bit_depth color_type passes
+lua/draw/png.lua SampleFormat: color_type bit_depth palette
 lua/draw/png_file.lua Chunk: chunk_type data
 lua/draw/png_file.lua PngFileOptions: chunks has_color
 lua/draw/png_rows.lua Options: w h bits is_gray has_alpha chunks has_color
 lua/draw/png_rows.lua Rows: finish
-lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter
+lua/draw/raster.lua Surface: x0 y0 x1 y1 covers colors cover level painter deferred_render_tasks
 lua/draw/raster.lua Segment: by top bottom first last
-lua/draw/resampled_image.lua TileImage: tile image box
+lua/draw/resampled_image.lua TileImage: tile image
 lua/draw/resampled_image.lua ImagePyramid: is_animated width height changes tile
-lua/draw/resampled_image.lua Stepped: discriminator number x y w h scaling
-lua/draw/resampled_image.lua Whole: discriminator image x y w h scaling
+lua/draw/resampled_image.lua ImagePyramidPaint: discriminator number x y w h scaling
+lua/draw/resampled_image.lua ScaledImagePaint: discriminator image x y w h scaling
 lua/draw/resampled_image.lua DeferredRenderTask: x0 y0 x1 y1 run
-lua/draw/resampled_image.lua Where: x0 y0 x1 y1 left top right bottom is_going_on is_bending later
-lua/draw/resampled_image.lua Piece: image x0 y0 x1 y1 x y size across down a b c d
-lua/draw/resampled_image.lua Plan: discriminator by pieces scaling stands_in
-lua/draw/resampled_image.lua Edged: image edge has
+lua/draw/resampled_image.lua PaintRegion: x0 y0 x1 y1 left top right bottom deferred_render_tasks is_content_moving is_content_resizing_or_rotating
+lua/draw/resampled_image.lua ImagePart: image x0 y0 x1 y1 x y size across down a b c d
+lua/draw/resampled_image.lua ScaledImagePlan: discriminator pieces scaling
+lua/draw/resampled_image.lua ImageWithMargin: image edge has
 lua/draw/resampled_image.lua Cell: is_opaque px images used
 lua/draw/resampled_image.lua Grid: by scaling cells
 lua/draw/resampled_image.lua Shares: across down
-lua/draw/resampled_image.lua Upright: shares piece from to index phase rows has
+lua/draw/resampled_image.lua AxisAlignedPart: shares piece from to index phase rows has
 lua/draw/resampling.lua Kernel: weight
-lua/draw/resampling.lua Scaling: moving
-lua/draw/resampling.lua Taps: weights count first shares
-lua/draw/resampling.lua Known: memory taps
+lua/draw/resampling.lua Taps: weights
+lua/draw/resampling.lua CachedTaps: memory taps
 lua/draw/shape.lua FilledShape: x y w h corner_radius corners blur path
 lua/draw/shape.lua Shape: border hole
 lua/drawings/clipboard.lua PastedItem: text link picture width_px height_px path name
-lua/drawings/clipboard.lua Options: board lift remove paste text_item measure copy read_clipboard show_message read_pasted_items path_on
-lua/drawings/clipboard.lua Clipboard: copy paste
-lua/drawings/drawing.lua Drawing: resize tools choosers serialize_state boxes select_all duplicate clipboard
-lua/drawings/image_drawing.lua Options: plane origin items edit find_drag_binding_id new_id style now_ms size show_message palette ask color_dialog pick_color saved_state copy read_clipboard
-lua/drawings/drawing_tools.lua Viewing: open refused
-lua/drawings/drawing_tools.lua Options: color_dialog plane origin board edit find_drag_binding_id new_id viewing is_always measure color size letters is_free palette ask show_message open pick_color saved_state
-lua/drawings/drawing_tools.lua Tools: tools get_displayed_board draw resize choosers serialize_state text_item paste
-lua/drawings/drawing_tools.lua Draft: discriminator points start from to
+lua/drawings/clipboard.lua DrawingClipboardOptions: board paste measure copy read_clipboard show_message read_pasted_items
+lua/drawings/clipboard.lua DrawingClipboard: copy paste
+lua/drawings/drawing.lua ImageDrawing: tools serialize_state select_all clipboard
+lua/drawings/image_drawing.lua ImageDrawingOptions: plane origin items edit find_drag_binding_id new_id style now_ms size show_message palette ask color_dialog pick_color saved_state copy read_clipboard
+lua/drawings/drawing_tools.lua ReadOnlyModeCallbacks: open
+lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane origin board edit find_drag_binding_id new_id measure color line_width palette ask show_message open pick_color saved_state
+lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw resize choosers serialize_state paste
+lua/drawings/drawing_tools.lua ItemDraft: discriminator points
 lua/files/formats/zip_parts.lua Entry: crc
 lua/input/xkb.lua Decl: var
 lua/pdog/application_source.lua Options: id label scope tools load say
@@ -926,7 +921,7 @@ lua/pdog/external_questions.lua Asks: begin row closed seen list says
 lua/pdog/board_files.lua One: there thing
 lua/pdog/board_files.lua Wanted: id path x y w h is_seen
 lua/pdog/board_files.lua Live: path nest
-lua/pdog/board_files.lua BoardFiles: held enter file look open close path_on
+lua/pdog/board_files.lua BoardFiles: held enter file look open close
 lua/pdog/board_views.lua What: file text format
 lua/pdog/board_views.lua ToChange: file format edits
 lua/pdog/board_views.lua Changed: content unfit
@@ -1170,7 +1165,7 @@ lua/pdog/exclusive_playback.lua Told: changed leave
 lua/pdog/exclusive_playback.lua Stage: begin leave hand remote watch sounds look
 lua/pdog/open_text.lua Since: of later
 lua/pdog/open_text.lua Coloring: since languages colorer language
-lua/pdog/open_text.lua Text: is_shared tools field page saved top out bytes file_bytes now is_settled recoded unsaved closing close actions history looked reload
+lua/pdog/open_text.lua Text: is_shared tools field page saved top out bytes file_bytes now is_settled recoded unsaved closing close actions history reload
 lua/pdog/open_text.lua View_: around field show mark is_changed recoded look_again
 lua/pdog/open_text.lua File: at waiting views state
 lua/pdog/open_text.lua State: given form theirs trouble is_again version encoding noted
@@ -1996,6 +1991,7 @@ lua/games/minesweeper.lua ClosedField: discriminator
 lua/games/minesweeper.lua FlaggedField: discriminator
 lua/games/minesweeper.lua OpenField: discriminator
 lua/games/minesweeper.lua RevealedMine: discriminator
+lua/games/minesweeper.lua Board: column_count row_count
 lua/games/mods.lua ParsedMod: name description is_on
 lua/games/run_game_folder.lua RunGameFolderOptions: event_loop launcher environment find_folder
 lua/games/game_launcher.lua GameLauncherOptions: event_loop environment
@@ -3005,7 +3001,7 @@ lua/pages/structured_data.lua SaidThing: discriminator name
 lua/pages/structured_data.lua StructuredDataItem: kinds properties
 lua/pages/fetched_page.lua Options: tools visitor read most_bytes
 lua/pages/watched_file.lua Read: source losses
-lua/pages/watched_file.lua Options: tools folder name read viewing most_bytes
+lua/pages/watched_file.lua Options: tools folder name read most_bytes
 lua/pages/fonts.lua Metrics: ascent descent gap x_height zero space
 lua/pages/fonts.lua Font: id list primary is_slanted metrics
 lua/pages/fonts.lua Fonts: of
@@ -3594,23 +3590,20 @@ lua/schedules/task.lua Unknown: discriminator runs
 lua/schedules/task.lua NoneMissed: discriminator
 lua/schedules/task.lua SomeMissed: discriminator due unknown
 lua/schedules/task.lua MissedUnknown: discriminator due
-lua/screens/cable_lights.lua Cable: plug_name screen_name bus
-lua/screens/cable_lights.lua Level: now most
+lua/screens/cable_lights.lua DdcMonitor: plug_name screen_name
+lua/screens/cable_lights.lua DdcFeatureValue: current max
 lua/screens/capturing.lua ScreenRectangle: x y w h
-lua/screens/capturing.lua ScreenImage: picture name
-lua/screens/capturing.lua CaptureCapabilities: screens pointer
-lua/screens/capturing.lua ScreenCapturer: describe
+lua/screens/capturing.lua ScreenImage: image screen_name
 lua/screens/combined_screenshot.lua -: picture place
-lua/screens/panel_lights.lua Panel: name plug_name level
-lua/screens/screen_light.lua Contrast: change
-lua/screens/screen_light.lua ScreenLight: screen_name plug_name contrast follow
-lua/screens/screen_light.lua ScreenLights: list
-lua/screens/screens.lua Mode: height_pixels
-lua/screens/screens.lua Shown: mode x y scale turned is_mirrored
-lua/screens/screens.lua Screen: name model width_mm height_mm modes shown
-lua/screens/screens.lua Placement: screen shown
-lua/screens/screens.lua Screens: list arrange check follow
-lua/screens/screens.lua Trial: keep put_back
+lua/screens/panel_lights.lua BacklightPanel: name plug_name level
+lua/screens/screen_light.lua BrightnessControl: screen_name plug_name subscribe_to_changes
+lua/screens/screen_light.lua BrightnessControls: list
+lua/screens/screens.lua DisplayMode: height_pixels
+lua/screens/screens.lua ScreenConfiguration: mode x y scale is_mirrored
+lua/screens/screens.lua Screen: name model width_mm height_mm modes configuration
+lua/screens/screens.lua ScreenPlacement: screen configuration
+lua/screens/screens.lua ScreenManager: list arrange subscribe_to_changes
+lua/screens/screens.lua TemporaryArrangement: keep restore
 lua/screens/wlr_screens.lua Mode: id width height
 lua/screens/wlr_screens.lua Head: id name make model width_mm height_mm modes is_on x y turn scale
 lua/screens/wlr_screens.lua Connection: close new say heads manager
@@ -3797,7 +3790,7 @@ lua/svg/scene.lua Clip: is_box transform nodes clip
 lua/svg/scene.lua Mask: is_box is_content_box is_alpha x y w h nodes clip mask
 lua/svg/scene.lua Primitive: name attributes style parts
 lua/svg/scene.lua Filter: is_box is_content_box x y w h steps
-lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask filters frame box ink
+lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask filters frame box ink is_isolated
 lua/svg/scene.lua Scene: width height group texts pictures lacks
 lua/svg/scene.lua Corner: x y from_x from_y to_x to_y
 lua/svg/scene.lua Around: view fill stroke
@@ -4516,7 +4509,7 @@ lua/ui/window_renderer.lua Searchable: label document searched
 lua/ui/window_renderer.lua Checking: key text look states mark chosen off is
 lua/ui/styles.lua Has: checks lines planes ranges
 lua/ui/styles.lua Condition: when weak
-lua/ui/styles.lua Sheet: look colors known areas fits nested kinds elements pictures framed under
+lua/ui/styles.lua Sheet: look colors known areas fits kinds elements pictures framed under
 lua/ui/styles.lua Use: name kinds
 lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua Options: label tabs person colors close drag hovered

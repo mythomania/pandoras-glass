@@ -7,7 +7,7 @@ return function(sys)
 	--: is(sys, abilities.Computer)
 	local capturing = sys.create_screen_capturer
 	return capturing and function(told)
-		capturing().capture({ capture_source = "screens", with_pointer = false }, function(taken, why)
+		capturing().capture({ capture_source = "screens", includes_pointer = false }, function(taken, why)
 			if not taken then return told(nil, why) end
 			local image, is_resampled = require("screens.combined_screenshot")(sys.memory, taken.screen_images)
 			if not image then return told(nil, "there is no screen") end

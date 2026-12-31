@@ -48,7 +48,7 @@ local function monitors(world)
 	-- For what the stand-in itself starts.
 	local _, path = support.run(10, "printenv", "PATH")
 	local runner = running.new({ event_loop = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), working_directory = world.commands.create_path_capability(own.path, "write"), environment = { "PATH=" .. path }, is_busy_message = function() return false end })
-	local cables = { { plug_name = "DP-1", screen_name = "Deaf", bus = 6 }, { plug_name = "DP-2", screen_name = "Made up", bus = 7 } }
+	local cables = { { plug_name = "DP-1", screen_name = "Deaf", i2c_bus_number = 6 }, { plug_name = "DP-2", screen_name = "Made up", i2c_bus_number = 7 } }
 	return { lights = require("screens.cable_lights")(runner, function(told) return results.deliver_later(world.tools, told, results.success(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
 		for _, one in ipairs(all) do if one.plug_name == "DP-2" then return one end end
 	end, set = function(level) own.write("10", tostring(level)) end, own = own }
@@ -57,7 +57,7 @@ end
 local IMPLS, CHECKS = { monitors = monitors }, {}
 function IMPLS.monitors_watched(world)
 	local own = monitors(world)
-	own.lights = require("screens.screen_light_observer").ScreenLights(own.lights, world.watcher)
+	own.lights = require("screens.screen_light_observer").BrightnessControls(own.lights, world.watcher)
 	return own
 end
 for name, check in pairs(require("pdog_tests.screen_light_checks")) do CHECKS[name] = check end
@@ -69,7 +69,7 @@ function CHECKS.listing_speaks_to_none(world, own, eq)
 	-- The one that doesn't listen.
 	local deaf = all[1]
 	eq(deaf.screen_name, "Deaf")
-	eq(world.ask(deaf.find_brightness).discriminator, "failed")
+	eq(world.ask(deaf.read_brightness).discriminator, "failed")
 	eq(world.ask(function(told) return deaf.change_brightness(0.5, told) end).discriminator, "failed")
 	-- Nobody else was spoken to for that.
 	eq(support.files.read_file(own.own.path .. "/said"):find("7 ", 1, true), nil)
@@ -77,9 +77,9 @@ end
 function CHECKS.contrast(world, own, eq)
 	local light = own.find(world.value(own.lights.list))
 	eq(light.screen_name, "Made up")
-	eq(world.value(light.contrast.find_share), 0.7)
-	world.value(function(told) return light.contrast.change(0.6, told) end)
-	eq(world.value(light.contrast.find_share), 0.6)
+	eq(world.value(light.contrast_control.read_contrast), 0.7)
+	world.value(function(told) return light.contrast_control.change_contrast(0.6, told) end)
+	eq(world.value(light.contrast_control.read_contrast), 0.6)
 end
 function CHECKS.one_at_a_time(world, own, eq)
 	local light = own.find(world.value(own.lights.list))
@@ -89,7 +89,7 @@ function CHECKS.one_at_a_time(world, own, eq)
 		count = count + 1
 	end) end
 	world.run(function() return count == 5 end)
-	eq(world.value(light.find_brightness), 0.5)
+	eq(world.value(light.read_brightness), 0.5)
 	eq(support.files.stat(own.own.path .. "/broken"), nil)
 end
 

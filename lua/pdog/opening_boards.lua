@@ -182,7 +182,7 @@ function M.new(o)
 						go(i + 1)
 					end
 					if path and embeds and o.kind(path) == "file" then
-						kind = clipboards.is_picture(name)
+						kind = clipboards.find_image_mime_type(name)
 						bytes = kind and o.read_file(path) or nil
 					end
 					if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end

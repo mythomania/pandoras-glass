@@ -295,13 +295,13 @@ function Drawn:row(list, row, shown)
 			else
 				local own, slant = display.new(), look.is_italic and SLANT or 0
 				own:text(one.layout, 0, one.top, color)
-				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
+				list:group(own, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
 				if over and is_covered then
 					local again = display.new()
 					again:text(one.layout, 0, one.top, back_of(self.colors, changed))
 					local cut = display.new()
-					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, solid = nil, blend = nil, clip_shape = nil })
-					list:group(cut, { map = nil, solid = nil, blend = nil, clip_shape = { x = over.x, y = over.y, w = over.w, h = over.h } })
+					cut:group(again, { map = { one.by, 0, -slant, 1, x + one.shift + slant * self.ascent, 0 }, opacity = nil, blend_mode = nil, clip_shape = nil })
+					list:group(cut, { map = nil, opacity = nil, blend_mode = nil, clip_shape = { x = over.x, y = over.y, w = over.w, h = over.h } })
 				end
 			end
 		end

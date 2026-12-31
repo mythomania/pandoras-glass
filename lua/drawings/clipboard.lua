@@ -23,11 +23,11 @@ local M = {}
 -- text beside a link: what the link is called, where the board can say that.
 --: PastedItem = { text = Optional(String), link = Optional(String), picture = Optional(String), width_px = Number, height_px = Number, path = Optional(String), name = String }
 --: ReadPastedItems = Function({ selections.DataOffer, Boolean, Function({ List(PastedItem), Optional(String) }, {}) }, {})
---: Options = {
+--: DrawingClipboardOptions = {
 --:   board = Function({}, { Optional(Board) }),
 --:   get_visible_box = Function({}, { Optional(painting.Box) }),
---:   lift = Function({}, { Optional(Board) }),
---:   remove = Function({ Optional(String) }, {}),
+--:   copy_selected_items = Function({}, { Optional(Board) }),
+--:   remove_selection = Function({ Optional(String) }, {}),
 --:   paste = Function({ Board, Number, Number }, { Number }),
 --:   text_item = Function({ String }, { Item }),
 --:   measure = Function({ String, Number }, { Number, Number }),
@@ -35,9 +35,9 @@ local M = {}
 --:   read_clipboard = Function({ selections.DataOfferCallback }, {}),
 --:   show_message = Function({ String }, {}),
 --:   read_pasted_items = Optional(ReadPastedItems),
---:   path_on = Optional(Function({ String, Function({ Optional(String), Boolean }, {}) }, {})),
+--:   find_board_address = Optional(Function({ String, Function({ Optional(String), Boolean }, {}) }, {})),
 --: }
---: Clipboard = { copy = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}) }
+--: DrawingClipboard = { copy = Function({}, { Boolean }), cut_selection = Function({}, { Boolean }), paste = Function({}, {}) }
 
 local NOTHING, NOT_HERE = "Nothing to paste.", "Can't paste: not supported here."
 -- In units of the board: between items that are pasted together; around the name of a file in its box; a link's card; a picture of which nobody knows the size.
@@ -49,7 +49,7 @@ local LETTERS = 20
 -- What Excalidraw takes as a picture.
 local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", svg = "image/svg+xml", avif = "image/avif", bmp = "image/bmp" } --: is(PICTURES, Map(String, String))
 
-function M.is_picture(name)
+function M.find_image_mime_type(name)
 	--: is(name, String)
 	--: returns(Optional(String))
 	return PICTURES[texts.fold(name:match("%.([^./]+)$") or "")]
@@ -72,8 +72,8 @@ local function link_to(path)
 end
 
 function M.new(o)
-	--: is(o, Options)
-	--: returns(Clipboard)
+	--: is(o, DrawingClipboardOptions)
+	--: returns(DrawingClipboard)
 	local function report(count, all, error_message)
 		--: is(count, Number); is(all, Number); is(error_message, Optional(String))
 		--: returns()
@@ -120,7 +120,7 @@ function M.new(o)
 				if not items[1] then return report(0, left_out, error_message) end
 				return put({ items = items, supported_features = board.supported_features, background = nil }, left_out, error_message)
 			end
-			local text, link, picture, path, path_on = pasted_item.text, pasted_item.link, pasted_item.picture, pasted_item.path, o.path_on
+			local text, link, picture, path, path_on = pasted_item.text, pasted_item.link, pasted_item.picture, pasted_item.path, o.find_board_address
 			if not link and text and is_link(text) then link = text end
 			if picture and can("picture") then
 				local box = o.get_visible_box()
@@ -149,7 +149,7 @@ function M.new(o)
 
 	local function copy()
 		--: returns(Boolean)
-		local source = o.lift()
+		local source = o.copy_selected_items()
 		if not source then return false end
 		local own, plain = copying.write(source), copying.text_from_board(source)
 		local as_text = plain and selections.create_text_source(plain) or nil
@@ -169,12 +169,12 @@ function M.new(o)
 
 	return { copy = function()
 		local is_any = copy()
-		if is_any then o.show_message("Copied: " .. count_of(o.lift())) end
+		if is_any then o.show_message("Copied: " .. count_of(o.copy_selected_items())) end
 		return is_any
 	end, cut_selection = function()
-		local source = o.lift()
+		local source = o.copy_selected_items()
 		if not copy() then return false end
-		o.remove("cut")
+		o.remove_selection("cut")
 		o.show_message("Cut: " .. count_of(source))
 		return true
 	end, paste = function()

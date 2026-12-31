@@ -496,7 +496,7 @@ return function(outside, start)
 		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(scale, Number)
 		--: returns(drawing.Surface)
 		local surface = drawing.new(sys.memory, w, h)
-		list:replay(surface, 0, 0, scale, sys.glyphs)
+		list:draw_on_surface(surface, 0, 0, scale, sys.glyphs)
 		return surface
 	end
 	local models = require("pdog.startup.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_from_address })

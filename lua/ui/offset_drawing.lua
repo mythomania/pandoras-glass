@@ -55,13 +55,13 @@ local function paint(p, x, y)
 	elseif p.discriminator == "planes" then
 		return { discriminator = "planes", planes = p.planes, next_planes = p.next_planes, x = p.x + x, y = p.y + y, w = p.w, h = p.h, scaling = p.scaling }
 	else
-		return { discriminator = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, nine_slice_insets = p.nine_slice_insets, nine_slice_border_widths = p.nine_slice_border_widths }
+		return { discriminator = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, is_tiled = p.is_tiled, nine_slice_insets = p.nine_slice_insets, nine_slice_border_widths = p.nine_slice_border_widths }
 	end
 end
 
 local function shift(into, ops, x, y)
 	--: is(into, display.DisplayList)
-	--: is(ops, List(display.Op))
+	--: is(ops, List(display.DrawingOperation))
 	--: is(x, Number)
 	--: is(y, Number)
 	--: returns()
@@ -81,20 +81,20 @@ local function shift(into, ops, x, y)
 		elseif op.discriminator == "bent" then
 			local list, at = display.new(), op.map_to_source
 			shift(list, op.contents.ops, x, y)
-			into:bend(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, function(px, py)
+			into:distorted_group(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, function(px, py)
 				local u, v = at(px - x, py - y)
 				return u + x, v + y
 			end, op.is_moving)
 		elseif op.discriminator == "filtered" then
 			local list, edge = display.new(), op.content_rect
 			shift(list, op.contents.ops, x, y)
-			into:filter(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, op.filter, { x = edge.x + x, y = edge.y + y, w = edge.w, h = edge.h })
+			into:filtered_group(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, op.filter, { x = edge.x + x, y = edge.y + y, w = edge.w, h = edge.h })
 		else
 			local map, cut, list = op.map, op.clip_shape, display.new()
 			-- If the group has a map, only the map is changed.
 			shift(list, op.contents.ops, map and 0 or x, map and 0 or y)
 			into:group(list, { map = map and { map.a, map.b, map.c, map.d, map.e + x, map.f + y }, clip_shape = cut and shape(cut, map and 0 or x, map and 0 or y),
-				solid = op.solid, blend = op.blend })
+				opacity = op.solid, blend_mode = op.blend })
 		end
 	end
 end

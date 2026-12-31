@@ -26,12 +26,12 @@ local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.m
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, memory = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)) }
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.CoverageFactory, memory = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)) }
 
 local M = {}
 
---: local Pass = filters.Pass
---: local Plan = filters.Plan
+--: local Pass = filters.FilterPass
+--: local Plan = filters.FilterPlan
 
 -- A surface of w x h pixels that are in px, with the clip covering all of it. new: the functions of bind.memory. px can be replaced
 -- by as many others.
@@ -58,11 +58,11 @@ end
 -- The Paints for each memory. Their caches of paints and images are shared by
 -- all its surfaces.
 local painters = weak_map()
---: is(painters, Map(memory.Memory, paints.Paints))
+--: is(painters, Map(memory.Memory, paints.PaintRenderer))
 
 function M.paints(s)
 	--: is(s, Surface)
-	--: returns(paints.Paints)
+	--: returns(paints.PaintRenderer)
 	local p = painters[s.memory]
 	if not p then
 		p = paints.new(s.memory)
@@ -74,7 +74,7 @@ end
 -- A surface as large as s, for drawing a group with nesting depth `depth`. It still has its
 -- previous content. Pixels have the same positions as in s, so that anything drawn there
 -- looks exactly the same.
-function M.spare(s, depth)
+function M.get_group_surface(s, depth)
 	--: is(s, Surface)
 	--: is(depth, Number)
 	--: returns(Surface)
@@ -88,7 +88,7 @@ function M.spare(s, depth)
 end
 
 -- A surface of at least w x h pixels for one level of a distorted group (draw.distortion), with whatever it had before.
-function M.level(s, w, h)
+function M.get_level_surface(s, w, h)
 	--: is(s, Surface)
 	--: is(w, Number); is(h, Number)
 	--: returns(Surface)
@@ -103,7 +103,7 @@ end
 
 -- Sets the clip to the intersection of the surface and the rectangle
 -- [x0, x1) x [y0, y1) (whole pixels); returns the previous clip.
-function M.clip(s, x0, y0, x1, y1)
+function M.set_clip(s, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: returns(Number, Number, Number, Number)
 	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
@@ -140,7 +140,7 @@ local function alpha(color)
 end
 
 -- Fills the rectangle with its edges rounded to whole pixels.
-function M.fill(s, x, y, w, h, color)
+function M.fill_rectangle(s, x, y, w, h, color)
 	--: is(s, Surface)
 	--: returns()
 	local x0, y0 = max(s.x0, floor(x + 0.5)), max(s.y0, floor(y + 0.5))
@@ -194,7 +194,7 @@ end
 -- A rectangle with corners of radius r, antialiased, filled with fill
 -- (nil: none) and with a border of width bw inside its edge in
 -- border (nil or bw 0: none).
-function M.round_rect(s, x, y, w, h, r, fill, bw, border)
+function M.draw_rounded_rectangle(s, x, y, w, h, r, fill, bw, border)
 	--: is(s, Surface)
 	--: is(r, Optional(Number))
 	--: is(fill, Optional(Number))
@@ -269,7 +269,7 @@ end
 
 -- An antialiased polyline of width t through points { x1, y1, x2, y2, ... }
 -- with round joins and ends. A segment of length 0 is a dot.
-function M.stroke(s, points, t, color)
+function M.draw_polyline(s, points, t, color)
 	--: is(s, Surface)
 	--: is(points, List(Number))
 	--: returns()
@@ -345,7 +345,7 @@ end
 
 -- Draws a coverage mask of w by h pixels (cov: one byte per pixel) with its top-left at
 -- whole pixel (x, y).
-function M.mask(s, cov, w, h, x, y, color)
+function M.draw_mask(s, cov, w, h, x, y, color)
 	--: is(s, Surface)
 	--: is(cov, memory.Bytes)
 	--: returns()
@@ -370,7 +370,7 @@ end
 
 -- An image of w by h pixels (src: premultiplied 0xAARRGGBB) with its top-left at whole pixel (x, y), composited over the
 -- surface. is_opaque: none of its pixels is transparent.
-function M.image(s, src, w, h, x, y, is_opaque)
+function M.draw_image(s, src, w, h, x, y, is_opaque)
 	--: is(s, Surface)
 	--: is(src, Pixels)
 	--: is(is_opaque, Optional(Boolean))
@@ -403,22 +403,22 @@ end
 
 -- Fills what source (draw.shape_coverage) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
 -- rows (draw.gradients_and_images).
-function M.paint(s, source, x0, y0, x1, y1, color, rows)
+function M.fill_coverage(s, source, x0, y0, x1, y1, color, rows)
 	--: is(s, Surface)
-	--: is(source, covers.Source)
-	--: is(rows, Optional(paints.Source))
+	--: is(source, covers.Coverage)
+	--: is(rows, Optional(paints.PaintRows))
 	--: returns()
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
 	local ca = alpha(color)
 	if x0 >= x1 or y0 >= y1 or not rows and ca == 0 then return end
 	local px, stride, out, colors = s.px, s.stride, s.covers, s.colors
 	for y = y0, y1 - 1 do
-		local a, b, m0, m1, v = source:row(y, out, x0, x1)
+		local a, b, m0, m1, v = source:write_row(y, out, x0, x1)
 		local row = y * stride
 		if a >= b then
 			-- The row is empty.
 		elseif rows then
-			rows:row(y, colors, a, b)
+			rows:write_row(y, colors, a, b)
 			-- Most of a picture is copied as it is.
 			local whole_from, whole_to = b, b
 			if rows.is_opaque and v * 255 >= 254.5 and m1 > m0 then
@@ -454,7 +454,7 @@ end
 -- Groups -----------------------------------------------------------------------
 
 -- Makes the rectangle fully transparent.
-function M.clear(s, x0, y0, x1, y1)
+function M.clear_rectangle(s, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: returns()
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
@@ -466,13 +466,13 @@ end
 function M.save_backdrop(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
-	--: is(source, Optional(covers.Source))
+	--: is(source, Optional(covers.Coverage))
 	--: returns()
 	local px, to = s.px, before.px
 	for y = y0, y1 - 1 do
 		local row, m0, m1 = y * s.stride, x1, x1
 		if source and solid >= 1 then
-			local _, _, from, till, v = source:row(y, s.covers, x0, x1)
+			local _, _, from, till, v = source:write_row(y, s.covers, x0, x1)
 			if v >= 1 and from < till then m0, m1 = from, till end
 		end
 		if m0 > x0 then to:copy(row + x0, px, row + x0, m0 - x0) end
@@ -483,16 +483,16 @@ end
 -- Applies the coverage of source and the opacity `solid` to everything that was drawn since M.keep, and restores the
 -- rest. The result is the same as drawing it on a separate surface and then drawing that
 -- one onto s.
-function M.lessen(s, before, source, solid, x0, y0, x1, y1)
+function M.apply_coverage_since_backdrop(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
-	--: is(source, Optional(covers.Source))
+	--: is(source, Optional(covers.Coverage))
 	--: returns()
 	local px, from, out = s.px, before.px, s.covers
 	for y = y0, y1 - 1 do
 		local row = y * s.stride
 		local a, b, m0, m1, v = x0, x1, x0, x1, 1
-		if source then a, b, m0, m1, v = source:row(y, out, x0, x1) end
+		if source then a, b, m0, m1, v = source:write_row(y, out, x0, x1) end
 		if a >= b then a, b, m0, m1 = x1, x1, x1, x1 end
 		if a > x0 then px:copy(row + x0, from, row + x0, a - x0) end
 		if x1 > b then px:copy(row + b, from, row + b, x1 - b) end
@@ -534,11 +534,11 @@ end
 
 -- Draws the rectangle of layer onto s where source covers it, with opacity `solid`. mode: a name from draw.blend,
 -- or "normal".
-function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
+function M.composite_layer(s, layer, mode, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(layer, Surface)
 	--: is(mode, String)
-	--: is(source, Optional(covers.Source))
+	--: is(source, Optional(covers.Coverage))
 	--: returns()
 	local px, from, out = s.px, layer.px, s.covers
 	local separable, whole = blends.separable_functions_by_mode[mode], blends.non_separable_functions_by_mode[mode]
@@ -546,7 +546,7 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 	for y = y0, y1 - 1 do
 		local row = y * s.stride
 		local a, b, m0, m1, v = x0, x1, x0, x1, 1
-		if source then a, b, m0, m1, v = source:row(y, out, x0, x1) end
+		if source then a, b, m0, m1, v = source:write_row(y, out, x0, x1) end
 		for x = a, b - 1 do
 			local c = from:get(row + x)
 			if c ~= 0 then
@@ -563,14 +563,14 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 end
 
 -- Draws the cells of a distorted group that use its index-th level, which is drawn on `from`. size: 1, or 2 for one result for two by two pixels
-function M.bent(s, from, bend, index, size)
-	--: is(s, Surface); is(from, Surface); is(bend, bends.Bend); is(index, Number); is(size, Number)
+function M.draw_distorted_level(s, from, bend, index, size)
+	--: is(s, Surface); is(from, Surface); is(bend, bends.Distortion); is(index, Number); is(size, Number)
 	--: returns()
 	local level = bend.levels[index]
 	if not level then return end
-	local px, own, stride, width, cell = s.px, from.px, s.stride, from.stride, bend.cell
-	local us, vs, which, across = bend.us, bend.vs, bend.which, bend.across
-	local by, left, top, w, h = level.by, level.x + 0.5, level.y + 0.5, level.w, level.h
+	local px, own, stride, width, cell = s.px, from.px, s.stride, from.stride, bend.cell_size
+	local us, vs, which, across = bend.corner_us, bend.corner_vs, bend.level_index_by_cell, bend.column_count
+	local by, left, top, w, h = level.scale, level.x + 0.5, level.y + 0.5, level.w, level.h
 	-- It begins at the same pixels whatever the clip is.
 	local x0, x1, y1 = max(level.left, s.x0 - s.x0 % size), min(level.right, s.x1), min(level.bottom, s.y1)
 	for y = max(level.top, s.y0 - s.y0 % size), y1 - 1, size do
@@ -619,9 +619,9 @@ end
 
 -- A row of a pass: into `out`, from its pixel `to` on, for pixels x0 to x1 of row y of the pass's grid. from: what the pass before made, `before`.
 local function pass_row(out, to, from, before, pass, y, x0, x1)
-	--: is(out, Pixels); is(to, Number); is(from, Surface); is(before, filters.Picture); is(pass, Pass); is(y, Number); is(x0, Number); is(x1, Number)
+	--: is(out, Pixels); is(to, Number); is(from, Surface); is(before, filters.FilterImageArea); is(pass, Pass); is(y, Number); is(x0, Number); is(x1, Number)
 	--: returns()
-	local px, stride, taps, by, edge = from.px, from.stride, pass.taps, pass.by, pass.edge
+	local px, stride, taps, by, edge = from.px, from.stride, pass.samples, pass.source_pixels_per_pixel, pass.sampling_bounds
 	-- The first and last pixel that a sample may take, from the corner of `from`.
 	local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
 	local right, bottom = max(left, min(before.w, ceil(edge.x1) - before.x) - 1), max(top, min(before.h, ceil(edge.y1) - before.y) - 1)
@@ -657,9 +657,9 @@ end
 
 -- Draws a pass into a surface, beginning at its first pixel.
 function M.draw_filter_pass(s, from, before, pass)
-	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass)
+	--: is(s, Surface); is(from, Surface); is(before, filters.FilterImageArea); is(pass, Pass)
 	--: returns()
-	local to = pass.to
+	local to = pass.output_area
 	for y = 0, to.h - 1 do pass_row(s.px, y * s.stride, from, before, pass, to.y + y, to.x, to.x + to.w) end
 end
 
@@ -673,8 +673,8 @@ local function noise_at(x, y)
 end
 
 -- Draws the last pass over what is there, and changes its colors before that.
-function M.filtered(s, from, before, pass, plan, x0, y0, x1, y1)
-	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass); is(plan, Plan)
+function M.draw_last_filter_pass(s, from, before, pass, plan, x0, y0, x1, y1)
+	--: is(s, Surface); is(from, Surface); is(before, filters.FilterImageArea); is(pass, Pass); is(plan, Plan)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns()
 	local px, row, color, noise = s.px, s.colors, plan.color, plan.noise
@@ -694,7 +694,7 @@ function M.filtered(s, from, before, pass, plan, x0, y0, x1, y1)
 					red, green, blue = clamped(gray + (red - gray) * full), clamped(gray + (green - gray) * full), clamped(gray + (blue - gray) * full)
 				end
 				if noise then
-					local by = noise_at(x - plan.left, y - plan.top) * noise.peak_to_peak_amplitude
+					local by = noise_at(x - plan.noise_origin_x, y - plan.noise_origin_y) * noise.peak_to_peak_amplitude
 					red, green, blue = clamped(red + by), clamped(green + by), clamped(blue + by)
 				end
 				c = bor(lshift(alpha, 24), lshift(floor(red * alpha + 0.5), 16), lshift(floor(green * alpha + 0.5), 8), floor(blue * alpha + 0.5))

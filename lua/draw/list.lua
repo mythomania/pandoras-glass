@@ -52,19 +52,19 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Paint = OneOf(Number, paints.Paint)
 --: Shape = { discriminator = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
 -- map: nil: identity. movable: x0 and so on are then the bounds that it can't leave.
---: Group = { discriminator = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.MovableTransform), solid = Number, blend = String, clip_shape = Optional(shapes.Shape), what = painters.What }
+--: Group = { discriminator = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.MovableTransform), solid = Number, blend = String, clip_shape = Optional(shapes.Shape), what = painters.ContentIdentity }
 -- at: as draw.distortion has it, in logical pixels
---: At = Function({ Number, Number }, { Number, Number })
---: Bent = { discriminator = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, map_to_source = At, is_moving = Boolean }
+--: MapToSource = Function({ Number, Number }, { Number, Number })
+--: DistortedGroup = { discriminator = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, map_to_source = MapToSource, is_moving = Boolean }
 -- edge: the content's box, in logical pixels; beyond it, its outermost pixels go on
---: Filtered = { discriminator = "filtered", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, filter = filters.Filter, content_rect = Rect }
---: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, Bent, Filtered)
---: extends(Fill, boxes.BoundingBox); extends(RoundRect, boxes.BoundingBox); extends(Stroke, boxes.BoundingBox); extends(Text, boxes.BoundingBox); extends(TextLine, boxes.BoundingBox); extends(Picture, boxes.BoundingBox); extends(Shape, boxes.BoundingBox); extends(Group, boxes.BoundingBox); extends(Bent, boxes.BoundingBox); extends(Filtered, boxes.BoundingBox)
+--: FilteredGroup = { discriminator = "filtered", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = DisplayListContent, filter = filters.ImageFilter, content_rect = Rect }
+--: DrawingOperation = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, DistortedGroup, FilteredGroup)
+--: extends(Fill, boxes.BoundingBox); extends(RoundRect, boxes.BoundingBox); extends(Stroke, boxes.BoundingBox); extends(Text, boxes.BoundingBox); extends(TextLine, boxes.BoundingBox); extends(Picture, boxes.BoundingBox); extends(Shape, boxes.BoundingBox); extends(Group, boxes.BoundingBox); extends(DistortedGroup, boxes.BoundingBox); extends(FilteredGroup, boxes.BoundingBox)
 -- The content of a list, shared by all lists that contain it. is_closed: nothing can be added. what: identity for painters that cache its rendering. tree: over the operations, once there
 -- are many. has_opaque: it or a list in it has an image that is known to be opaque.
---: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.BoundingBoxIndex), has_opaque = Boolean }
+--: DisplayListContent = { ops = List(DrawingOperation), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.ContentIdentity, tree = Optional(boxes.BoundingBoxIndex), has_opaque = Boolean }
 -- The properties of a group besides its list. map: { a, b, c, d, e, f }, as in CSS's matrix().
---: As = { translation_xy = Optional(List(Number)), clip_rect = Optional(Rect), map = Optional(List(Number)), movable = Optional(movables.MovableTransform), solid = Optional(Number), blend = Optional(String), clip_shape = Optional(shapes.Shape) }
+--: GroupOptions = { translation_xy = Optional(List(Number)), clip_rect = Optional(Rect), map = Optional(List(Number)), movable = Optional(movables.MovableTransform), opacity = Optional(Number), blend_mode = Optional(String), clip_shape = Optional(shapes.Shape) }
 
 local M = {}
 
@@ -80,9 +80,9 @@ local LARGE = 400 * 400
 local MANY = 48
 
 local function nothing()
-	--: returns(Contents)
+	--: returns(DisplayListContent)
 	local ops = {}
-	--: is(ops, List(Op))
+	--: is(ops, List(DrawingOperation))
 	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { discriminator = "what" }, tree = nil, has_opaque = false }
 end
 
@@ -96,16 +96,16 @@ end
 
 -- The two ends of a gradient at an angle (clockwise, 0 upward) through a box, as CSS
 -- has them for linear-gradient: x0, y0, x1, y1.
-function M.line(x, y, w, h, angle)
+function M.calculate_css_gradient_line(x, y, w, h, angle)
 	local s, c = sin(angle), cos(angle)
 	local half = (abs(w * s) + abs(h * c)) / 2
 	return x + w / 2 - s * half, y + h / 2 + c * half, x + w / 2 + s * half, y + h / 2 - c * half
 end
 
-M.inset = shapes.inset
+M.inset = shapes.inset_box
 
 -- A group's map that turns by angle (clockwise) and scales around the point x, y.
-function M.create_rotation_scale_matrix(x, y, angle, across, down)
+function M.create_rotation_scale_affine(x, y, angle, across, down)
 	local s, c = sin(angle), cos(angle)
 	local a, b, e, d = c * across, s * across, -s * down, c * down
 	return { a, b, e, d, x - a * x - e * y, y - b * x - d * y }
@@ -119,7 +119,7 @@ end
 
 local function close(self)
 	--: is(self, DisplayList)
-	--: returns(Contents)
+	--: returns(DisplayListContent)
 	local own = self.contents
 	if not own.is_closed then own.is_closed, own.x0, own.y0, own.x1, own.y1 = true, self.x0, self.y0, self.x1, self.y1 end
 	return own
@@ -127,7 +127,7 @@ end
 
 local function add(self, op)
 	--: is(self, DisplayList)
-	--: is(op, Op)
+	--: is(op, DrawingOperation)
 	--: returns()
 	if self.contents.is_closed then error("a list that was drawn or is in another one can't be added to", 0) end
 	self.ops[#self.ops + 1] = op
@@ -225,7 +225,7 @@ function DisplayList:shape(shape, paint)
 	--: is(shape, shapes.Shape)
 	--: is(paint, Paint)
 	--: returns()
-	local x0, y0, x1, y1 = shapes.bounds(shape)
+	local x0, y0, x1, y1 = shapes.calculate_bounds(shape)
 	if x0 >= x1 or y0 >= y1 then return end
 	add(self, { discriminator = "shape", x0 = x0, y0 = y0, x1 = x1, y1 = y1, shape = shape, paint = paint })
 end
@@ -249,10 +249,10 @@ end
 -- several groups, but nothing can be added to it afterwards.
 function DisplayList:group(list, as)
 	--: is(list, DisplayList)
-	--: is(as, As)
+	--: is(as, GroupOptions)
 	--: returns()
 	local within, at, movable = as.clip_rect, as.translation_xy, as.movable
-	local solid, blend, cut, m = min(1, as.solid or 1), as.blend or "normal", as.clip_shape, as.map
+	local solid, blend, cut, m = min(1, as.opacity or 1), as.blend_mode or "normal", as.clip_shape, as.map
 	local is_open = not (cut or m or movable) and solid >= 1 and blend == "normal"
 	if within then
 		if cut then error("a group has a cut or a box to be within", 0) end
@@ -265,7 +265,7 @@ function DisplayList:group(list, as)
 	end
 	local x0, y0, x1, y1 = list.x0, list.y0, list.x1, list.y1
 	if cut then
-		local a, b, c, d = shapes.bounds(cut)
+		local a, b, c, d = shapes.calculate_bounds(cut)
 		x0, y0, x1, y1 = max(x0, a), max(y0, b), min(x1, c), min(y1, d)
 	end
 	if solid <= 0 or x0 >= x1 or y0 >= y1 then return end
@@ -287,16 +287,16 @@ function DisplayList:group(list, as)
 end
 
 -- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.distortion). is_moving: it changes with each frame, so it may be less sharp
-function DisplayList:bend(list, box, at, is_moving)
-	--: is(list, DisplayList); is(box, Rect); is(at, At); is(is_moving, Boolean)
+function DisplayList:distorted_group(list, box, at, is_moving)
+	--: is(list, DisplayList); is(box, Rect); is(at, MapToSource); is(is_moving, Boolean)
 	--: returns()
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add(self, { discriminator = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), map_to_source = at, is_moving = is_moving })
 end
 
 -- Draws what a list shows in a box, blurred or with other colors (draw.filter). edge: the box of the list's content, beyond which its outermost pixels go on.
-function DisplayList:filter(list, box, how, edge)
-	--: is(list, DisplayList); is(box, Rect); is(how, filters.Filter); is(edge, Rect)
+function DisplayList:filtered_group(list, box, how, edge)
+	--: is(list, DisplayList); is(box, Rect); is(how, filters.ImageFilter); is(edge, Rect)
 	--: returns()
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add(self, { discriminator = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), filter = how, content_rect = edge })
@@ -312,7 +312,7 @@ end
 
 -- Device pixel bounds of everything drawn at logical origin (ox, oy) and
 -- scale: x0, y0, x1, y1, or nil when nothing is.
-function DisplayList:bounds(ox, oy, scale)
+function DisplayList:get_device_bounds(ox, oy, scale)
 	if #self.ops == 0 then return nil end
 	return device_box(self.x0, self.y0, self.x1, self.y1, ox, oy, scale)
 end
@@ -415,9 +415,9 @@ end
 
 -- The box in device pixels of what is within x0, y0, x1, y1 in list coordinates, drawn at place.
 local function box_at(place, x0, y0, x1, y1)
-	--: is(place, painters.Place)
+	--: is(place, painters.ContentPlacement)
 	--: returns(Number, Number, Number, Number)
-	local a, b, c, d = affines.transform_bounds(place.by, x0, y0, x1, y1)
+	local a, b, c, d = affines.transform_bounds(place.to_device, x0, y0, x1, y1)
 	return floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 end
 
@@ -427,11 +427,11 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(line, layouts.DrawableLine)
-	--: is(place, painters.Place)
+	--: is(place, painters.ContentPlacement)
 	--: is(usual, Number)
 	--: is(colors, Optional(List(Colored)))
 	--: returns()
-	local by = place.by
+	local by = place.to_device
 	local k, base = sqrt(abs(by.a * by.d - by.b * by.c)), y + line.ascent
 	if k == 0 then return end
 	for _, run in ipairs(line.glyph_runs) do
@@ -453,14 +453,14 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 							pictures[m] = new
 						end
 						local left, top, w, h = at + m.left / k, down - m.top / k, m.w / k, m.h / k
-						shapes.draw(on, { x = left, y = top, w = w, h = h }, { discriminator = "picture", image = image, x = left, y = top, w = w, h = h }, place)
+						shapes.draw_shape(on, { x = left, y = top, w = w, h = h }, { discriminator = "picture", image = image, x = left, y = top, w = w, h = h }, place)
 					end
 				else
 					local contours = face.font:outline(g.gid)
 					if contours and #contours > 0 then
-						local source = shapes.outline(on, contours, affines.multiply(by, { a = unit, b = 0, c = 0, d = -unit, e = at, f = down }),
+						local source = shapes.create_outline_coverage(on, contours, affines.multiply(by, { a = unit, b = 0, c = 0, d = -unit, e = at, f = down }),
 							box.x0, box.y0, box.x1, box.y1)
-						on:color(source, color)
+						on:fill_coverage_with_color(source, color)
 					end
 				end
 			end
@@ -473,19 +473,19 @@ local draw = {}
 
 -- Whether nothing of a source lies in the part that is drawn. false: it may.
 local function misses(source, on)
-	--: is(source, covers.Source)
+	--: is(source, covers.Coverage)
 	--: is(on, Painter)
 	--: returns(Boolean)
-	local is = source.cover_shape
+	local is = source.shape_parameters
 	if is.discriminator == "hole" then return misses(is.source, on) end
-	return is.at.x0 >= on.x1 or is.at.x1 <= on.x0 or is.at.y0 >= on.y1 or is.at.y1 <= on.y0
+	return is.bounds.x0 >= on.x1 or is.bounds.x1 <= on.x0 or is.bounds.y0 >= on.y1 or is.bounds.y1 <= on.y0
 end
 
 -- Calls contents with a surface whose result is composited with cut, opacity `solid` and blending,
 -- within the device box x0, y0, x1, y1. blends: the content blends within itself; is_open: or with the background.
 local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, is_open, depth, contents)
 	--: is(on, Painter)
-	--: is(place, painters.Place)
+	--: is(place, painters.ContentPlacement)
 	--: is(cut, Optional(shapes.Shape))
 	--: is(blends, Boolean)
 	--: is(is_open, Boolean)
@@ -496,18 +496,18 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	if x0 >= x1 or y0 >= y1 then return end
 	on:clip(x0, y0, x1, y1)
 	local source = nil
-	if cut then source = shapes.source(on, cut, place) end
-	local is = source and source.cover_shape
+	if cut then source = shapes.create_shape_coverage(on, cut, place) end
+	local is = source and source.shape_parameters
 	if is and is.discriminator == "hole" then
 		-- A hole that is elsewhere leaves nothing out. Windows have several, such as those for the controls around them.
 		if misses(is.hole, on) then source = is.source end
 	else
 		-- Without a hole.
 	end
-	if source and source.cover_shape.discriminator == "box" then
+	if source and source.shape_parameters.discriminator == "box" then
 		-- A cut of whole pixels without round corners is a clip.
-		local r, at = source.cover_shape.r, source.cover_shape.at
-		if r.tlx + r.trx + r.brx + r.blx == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then
+		local r, at = source.shape_parameters.corner_radii, source.shape_parameters.bounds
+		if r.top_left_x + r.top_right_x + r.bottom_right_x + r.bottom_left_x == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then
 			on:clip(max(x0, at.x0), max(y0, at.y0), min(x1, at.x1), min(y1, at.y1))
 			source, cut = nil, nil
 		end
@@ -517,62 +517,62 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	elseif not source and not cut and solid >= 1 and blend == "normal" and (is_open or not blends) then
 		contents(on)
 	elseif source or not cut then
-		on:whole({ source = source, solid = solid, blend = blend, alone = blends and not is_open, open = blends and is_open, depth = depth }, contents)
+		on:draw_composited_group({ clip_coverage = source, opacity = solid, blend_mode = blend, is_isolated = blends and not is_open, blends_with_backdrop = blends and is_open, nesting_depth = depth }, contents)
 	end
 	on:clip(a, b, c, d)
 end
 
 -- place, with its origin moved to x, y.
 local function moved(place, x, y)
-	--: is(place, painters.Place)
+	--: is(place, painters.ContentPlacement)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: returns(painters.Place)
-	local snap = place.snap
-	if snap then return shapes.placement_from_origin_and_scale(snap.ox + x, snap.oy + y, snap.scale) end
-	return { by = affines.multiply(place.by, { a = 1, b = 0, c = 0, d = 1, e = x, f = y }), snap = nil }
+	--: returns(painters.ContentPlacement)
+	local snap = place.pixel_alignment
+	if snap then return shapes.create_aligned_placement(snap.origin_x + x, snap.origin_y + y, snap.scale) end
+	return { to_device = affines.multiply(place.to_device, { a = 1, b = 0, c = 0, d = 1, e = x, f = y }), pixel_alignment = nil }
 end
 
 -- The current place of a movable. While it's only moved and zoomed, it's rendered at that scale instead of transformed.
 local function put(place, movable)
-	--: is(place, painters.Place)
+	--: is(place, painters.ContentPlacement)
 	--: is(movable, movables.MovableTransform)
-	--: returns(painters.Place)
-	local map, snap = movable.affine, place.snap
+	--: returns(painters.ContentPlacement)
+	local map, snap = movable.affine, place.pixel_alignment
 	if snap and not movable.is_moving and map.b == 0 and map.c == 0 and map.a == map.d and map.a > 0 then
-		return shapes.placement_from_origin_and_scale((snap.ox + map.e) / map.a, (snap.oy + map.f) / map.a, snap.scale * map.a)
+		return shapes.create_aligned_placement((snap.origin_x + map.e) / map.a, (snap.origin_y + map.f) / map.a, snap.scale * map.a)
 	end
-	return { by = affines.multiply(place.by, map), snap = nil }
+	return { to_device = affines.multiply(place.to_device, map), pixel_alignment = nil }
 end
 
 local function draw_group(on, op, place, glyphs, depth)
 	--: is(on, Painter)
 	--: is(op, Group)
-	--: is(place, painters.Place)
+	--: is(place, painters.ContentPlacement)
 	--: is(glyphs, Glyphs)
 	--: returns()
 	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
 	local inner, map, movable, own = place, op.map, op.movable, op.contents
 	if op.x ~= 0 or op.y ~= 0 then inner = moved(inner, op.x, op.y) end
-	if map then inner = { by = affines.multiply(inner.by, map), snap = nil } end
+	if map then inner = { to_device = affines.multiply(inner.to_device, map), pixel_alignment = nil } end
 	if movable then
 		local function contents(on, at)
 			--: is(on, Painter)
-			--: is(at, painters.Place)
+			--: is(at, painters.ContentPlacement)
 			local a, b, c, d = box_at(at, own.x0, own.y0, own.x1, own.y1)
-			local is_going_on, is_bending = on.is_going_on, on.is_bending
-			on.is_going_on, on.is_bending = is_going_on or movable.is_moving, is_bending or movable.is_resizing_or_rotating
+			local was_moving, was_resizing_or_rotating = on.is_content_moving, on.is_content_resizing_or_rotating
+			on.is_content_moving, on.is_content_resizing_or_rotating = was_moving or movable.is_moving, was_resizing_or_rotating or movable.is_resizing_or_rotating
 			draw_whole(on, a, b, c, d, at, op.clip_shape, op.solid, op.blend, op.blends, op.is_open, depth, function(on)
 				--: is(on, Painter)
 				draw.contents(on, own, at, glyphs, depth + 1)
 			end)
-			on.is_going_on, on.is_bending = is_going_on, is_bending
+			on.is_content_moving, on.is_content_resizing_or_rotating = was_moving, was_resizing_or_rotating
 		end
-		--: is(contents, painters.Contents)
+		--: is(contents, painters.DrawContent)
 		local at = put(inner, movable)
 		-- A blended result depends on its background, so it can't be cached.
 		if op.blend ~= "normal" then return contents(on, at) end
-		on:moving(movable, op.what, affines.multiply(inner.by, movable.affine), not movable.is_moving and at or nil, own.x0, own.y0, own.x1, own.y1, contents)
+		on:draw_movable_group(movable, op.what, affines.multiply(inner.to_device, movable.affine), not movable.is_moving and at or nil, own.x0, own.y0, own.x1, own.y1, contents)
 		return
 	end
 	draw_whole(on, x0, y0, x1, y1, inner, op.clip_shape, op.solid, op.blend, op.blends, op.is_open, depth, function(on)
@@ -583,51 +583,51 @@ end
 
 local function draw_distorted(on, op, place, glyphs, depth)
 	--: is(on, Painter)
-	--: is(op, Bent)
-	--: is(place, painters.Place)
+	--: is(op, DistortedGroup)
+	--: is(place, painters.ContentPlacement)
 	--: is(glyphs, Glyphs)
 	--: returns()
-	local own, by, snap, back = op.contents, place.by, place.snap, affines.invert(place.by)
+	local own, by, snap, back = op.contents, place.to_device, place.pixel_alignment, affines.invert(place.to_device)
 	if not back then return end
 	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
 	local a, b, c, d = box_at(place, own.x0, own.y0, own.x1, own.y1)
-	local is_coarse = op.is_moving and on.is_slow and (x1 - x0) * (y1 - y0) > LARGE
+	local is_coarse = op.is_moving and on.is_slow_at_distortion and (x1 - x0) * (y1 - y0) > LARGE
 	local bend = bends(function(x, y)
 		local u, v = op.map_to_source(back.a * x + back.c * y + back.e, back.b * x + back.d * y + back.f)
 		return by.a * u + by.c * v + by.e, by.b * u + by.d * v + by.f
 	end, { x0 = a, y0 = b, x1 = c, y1 = d }, max(x0, on.x0), max(y0, on.y0), min(x1, on.x1), min(y1, on.y1), is_coarse)
 	if not bend then return end
-	on:bent(bend, is_coarse, function(on, level)
-		--: is(on, Painter); is(level, bends.Level)
-		local large, there = level.by, nil --: is(there, Optional(painters.Place))
-		if snap then there = shapes.placement_from_origin_and_scale(snap.ox - level.x / (snap.scale * large), snap.oy - level.y / (snap.scale * large), snap.scale * large) end
-		local is_going_on, is_bending = on.is_going_on, on.is_bending
-		on.is_going_on, on.is_bending = is_going_on or op.is_moving, is_bending or op.is_moving
-		draw.contents(on, own, there or { by = affines.multiply({ a = large, b = 0, c = 0, d = large, e = -level.x, f = -level.y }, by), snap = nil }, glyphs, depth + 1)
-		on.is_going_on, on.is_bending = is_going_on, is_bending
+	on:draw_distorted_group(bend, is_coarse, function(on, level)
+		--: is(on, Painter); is(level, bends.DistortionLevel)
+		local large, there = level.scale, nil --: is(there, Optional(painters.ContentPlacement))
+		if snap then there = shapes.create_aligned_placement(snap.origin_x - level.x / (snap.scale * large), snap.origin_y - level.y / (snap.scale * large), snap.scale * large) end
+		local was_moving, was_resizing_or_rotating = on.is_content_moving, on.is_content_resizing_or_rotating
+		on.is_content_moving, on.is_content_resizing_or_rotating = was_moving or op.is_moving, was_resizing_or_rotating or op.is_moving
+		draw.contents(on, own, there or { to_device = affines.multiply({ a = large, b = 0, c = 0, d = large, e = -level.x, f = -level.y }, by), pixel_alignment = nil }, glyphs, depth + 1)
+		on.is_content_moving, on.is_content_resizing_or_rotating = was_moving, was_resizing_or_rotating
 	end)
 end
 
 -- Turned content is filtered like any other, but skewed content only approximately.
 local function draw_filtered(on, op, place, glyphs, depth)
 	--: is(on, Painter)
-	--: is(op, Filtered)
-	--: is(place, painters.Place)
+	--: is(op, FilteredGroup)
+	--: is(place, painters.ContentPlacement)
 	--: is(glyphs, Glyphs)
 	--: returns()
-	local own, by, snap, edge = op.contents, place.by, place.snap, op.content_rect
+	local own, by, snap, edge = op.contents, place.to_device, place.pixel_alignment, op.content_rect
 	-- Without the pixel that box_at allows on each side: a row that isn't in the box would be seen as a line.
 	local a, b, c, d = affines.transform_bounds(by, op.x0, op.y0, op.x1, op.y1)
 	local left, top = round(a), round(b)
 	local x0, y0, x1, y1 = max(left, on.x0), max(top, on.y0), min(round(c), on.x1), min(round(d), on.y1)
 	if x0 >= x1 or y0 >= y1 then return end
 	local e, f, g, h = affines.transform_bounds(by, edge.x, edge.y, edge.x + edge.w, edge.y + edge.h)
-	local plan = filters.plan(op.filter, sqrt(abs(by.a * by.d - by.b * by.c)), x0, y0, x1, y1, { x0 = e, y0 = f, x1 = g, y1 = h }, left, top)
-	on:filtered(plan, x0, y0, x1, y1, function(on)
+	local plan = filters.create_filter_plan(op.filter, sqrt(abs(by.a * by.d - by.b * by.c)), x0, y0, x1, y1, { x0 = e, y0 = f, x1 = g, y1 = h }, left, top)
+	on:draw_filtered_group(plan, x0, y0, x1, y1, function(on)
 		--: is(on, Painter)
-		local large, first = plan.by, plan.first
-		local there = { by = affines.multiply({ a = large, b = 0, c = 0, d = large, e = -first.x, f = -first.y }, by), snap = nil } --: is(there, painters.Place)
-		if snap then there = shapes.placement_from_origin_and_scale(snap.ox - first.x / (snap.scale * large), snap.oy - first.y / (snap.scale * large), snap.scale * large) end
+		local large, first = plan.content_scale, plan.content_area
+		local there = { to_device = affines.multiply({ a = large, b = 0, c = 0, d = large, e = -first.x, f = -first.y }, by), pixel_alignment = nil } --: is(there, painters.ContentPlacement)
+		if snap then there = shapes.create_aligned_placement(snap.origin_x - first.x / (snap.scale * large), snap.origin_y - first.y / (snap.scale * large), snap.scale * large) end
 		draw.contents(on, own, there, glyphs, depth + 1)
 	end)
 end
@@ -635,20 +635,20 @@ end
 -- draw_op for places that aren't just an origin and a scale.
 local function draw_bent(on, op, place, glyphs, depth)
 	--: is(on, Painter)
-	--: is(op, Op)
-	--: is(place, painters.Place)
+	--: is(op, DrawingOperation)
+	--: is(place, painters.ContentPlacement)
 	--: is(glyphs, Glyphs)
 	--: returns()
-	local by = place.by
+	local by = place.to_device
 	if op.discriminator == "fill" then
-		shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
+		shapes.draw_shape(on, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
 	elseif op.discriminator == "round_rect" then
 		local r, bw, border, fill = max(0, min(op.r, op.w / 2, op.h / 2)), op.bw, op.border, op.fill
 		if not border then bw = 0 end
 		if fill then
-			shapes.draw(on, { x = op.x + bw, y = op.y + bw, w = op.w - 2 * bw, h = op.h - 2 * bw, corner_radius = max(0, r - bw) }, fill, place)
+			shapes.draw_shape(on, { x = op.x + bw, y = op.y + bw, w = op.w - 2 * bw, h = op.h - 2 * bw, corner_radius = max(0, r - bw) }, fill, place)
 		end
-		if border and bw > 0 then shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h, corner_radius = r, border = bw }, border, place) end
+		if border and bw > 0 then shapes.draw_shape(on, { x = op.x, y = op.y, w = op.w, h = op.h, corner_radius = r, border = bw }, border, place) end
 	elseif op.discriminator == "stroke" then
 		local device, p = {}, op.points
 		for i = 1, #p - 1, 2 do
@@ -686,9 +686,9 @@ local function draw_bent(on, op, place, glyphs, depth)
 		end
 	elseif op.discriminator == "image" then
 		local w, h = op.x1 - op.x0, op.y1 - op.y0
-		shapes.draw(on, { x = op.x, y = op.y, w = w, h = h }, { discriminator = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
+		shapes.draw_shape(on, { x = op.x, y = op.y, w = w, h = h }, { discriminator = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
 	elseif op.discriminator == "shape" then
-		shapes.draw(on, op.shape, op.paint, place)
+		shapes.draw_shape(on, op.shape, op.paint, place)
 	elseif op.discriminator == "bent" then
 		draw_distorted(on, op, place, glyphs, depth)
 	elseif op.discriminator == "filtered" then
@@ -701,8 +701,8 @@ end
 -- place: the origin and scale as a place, if it already exists.
 local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	--: is(on, Painter)
-	--: is(op, Op)
-	--: is(place, Optional(painters.Place))
+	--: is(op, DrawingOperation)
+	--: is(place, Optional(painters.ContentPlacement))
 	--: is(glyphs, Glyphs)
 	--: returns()
 	if op.discriminator == "fill" then
@@ -720,18 +720,18 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	elseif op.discriminator == "image" then
 		on:image(op.image.pixels, op.image.width, op.image.height, round((ox + op.x) * scale), round((oy + op.y) * scale), op.is_opaque)
 	elseif op.discriminator == "shape" then
-		shapes.draw(on, op.shape, op.paint, place or shapes.placement_from_origin_and_scale(ox, oy, scale))
+		shapes.draw_shape(on, op.shape, op.paint, place or shapes.create_aligned_placement(ox, oy, scale))
 	elseif op.discriminator == "bent" then
-		draw_distorted(on, op, place or shapes.placement_from_origin_and_scale(ox, oy, scale), glyphs, depth)
+		draw_distorted(on, op, place or shapes.create_aligned_placement(ox, oy, scale), glyphs, depth)
 	elseif op.discriminator == "filtered" then
-		draw_filtered(on, op, place or shapes.placement_from_origin_and_scale(ox, oy, scale), glyphs, depth)
+		draw_filtered(on, op, place or shapes.create_aligned_placement(ox, oy, scale), glyphs, depth)
 	else
-		draw_group(on, op, place or shapes.placement_from_origin_and_scale(ox, oy, scale), glyphs, depth)
+		draw_group(on, op, place or shapes.create_aligned_placement(ox, oy, scale), glyphs, depth)
 	end
 end
 
 local function tree_of(own)
-	--: is(own, Contents)
+	--: is(own, DisplayListContent)
 	--: returns(Optional(boxes.BoundingBoxIndex))
 	local tree = own.tree
 	if not tree and #own.ops >= MANY then
@@ -746,8 +746,8 @@ end
 
 local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
 	--: is(on, Painter)
-	--: is(own, Contents)
-	--: is(place, Optional(painters.Place))
+	--: is(own, DisplayListContent)
+	--: is(place, Optional(painters.ContentPlacement))
 	--: is(glyphs, Glyphs)
 	--: returns()
 	local ops, tree = own.ops, tree_of(own)
@@ -768,12 +768,12 @@ end
 -- Draws the content of a list at place, nested in depth - 1 groups.
 function draw.contents(on, own, place, glyphs, depth)
 	--: is(on, Painter)
-	--: is(own, Contents)
-	--: is(place, painters.Place)
+	--: is(own, DisplayListContent)
+	--: is(place, painters.ContentPlacement)
 	--: is(glyphs, Glyphs)
-	local snap = place.snap
-	if snap then return draw_ops(on, own, place, snap.ox, snap.oy, snap.scale, glyphs, depth) end
-	local back = affines.invert(place.by)
+	local snap = place.pixel_alignment
+	if snap then return draw_ops(on, own, place, snap.origin_x, snap.origin_y, snap.scale, glyphs, depth) end
+	local back = affines.invert(place.to_device)
 	if not back then return end
 	local a, b, c, d = affines.transform_bounds(back, on.x0 - 2, on.y0 - 2, on.x1 + 2, on.y1 + 2)
 	local ops, tree, index = own.ops, tree_of(own), 1
@@ -790,7 +790,7 @@ end
 
 -- The rows of the device pixels a, b, c, d in which every pixel is overwritten by an opaque image that is drawn at a whole pixel: from, to. None if to <= from.
 local function overwritten(own, ox, oy, scale, a, b, c, d)
-	--: is(own, Contents)
+	--: is(own, DisplayListContent)
 	--: is(ox, Number); is(oy, Number); is(scale, Number); is(a, Number); is(b, Number); is(c, Number); is(d, Number)
 	--: returns(Number, Number)
 	local from, to = b, b
@@ -823,12 +823,12 @@ end
 
 -- The rows from, to of the device pixels x0, y0, x1, y1 where nothing of what was there can be seen after the list is drawn, as far as that's easy to
 -- tell. Its origin is at 0, 0.
-function DisplayList:overwrites(x0, y0, x1, y1, scale) return overwritten(close(self), 0, 0, scale, x0, y0, x1, y1) end
+function DisplayList:find_overwritten_rows(x0, y0, x1, y1, scale) return overwritten(close(self), 0, 0, scale, x0, y0, x1, y1) end
 
 -- Draws the list with a painter (draw.painter, its clip already set) with its
 -- origin at logical (ox, oy), scale device pixels per logical pixel. glyphs:
 -- the glyph images (text.glyphs) text is drawn with.
-function DisplayList:draw(on, ox, oy, scale, glyphs)
+function DisplayList:draw_with_painter(on, ox, oy, scale, glyphs)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: returns()
@@ -837,11 +837,11 @@ function DisplayList:draw(on, ox, oy, scale, glyphs)
 end
 
 -- The same onto surface s (clip already set).
-function DisplayList:replay(s, ox, oy, scale, glyphs)
+function DisplayList:draw_on_surface(s, ox, oy, scale, glyphs)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
 	--: returns()
-	self:draw(on_processor(s), ox, oy, scale, glyphs)
+	self:draw_with_painter(on_processor(s), ox, oy, scale, glyphs)
 end
 
 return M

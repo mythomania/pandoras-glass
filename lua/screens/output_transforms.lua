@@ -6,20 +6,20 @@ local screens = require("screens.screens")
 local M = {}
 
 local TURNS = { "not", "three quarters", "a half", "a quarter" }
---: is(TURNS, List(screens.Turn))
+--: is(TURNS, List(screens.ScreenRotation))
 
-function M.number(shown)
-	--: is(shown, screens.Shown)
+function M.transform_from_configuration(shown)
+	--: is(shown, screens.ScreenConfiguration)
 	--: returns(Number)
 	local own = 0
-	for i, turn in ipairs(TURNS) do if turn == shown.turned then own = i - 1 end end
+	for i, turn in ipairs(TURNS) do if turn == shown.clockwise_rotation then own = i - 1 end end
 	return own + (shown.is_mirrored and 4 or 0)
 end
 
-function M.read(number)
-	--: is(number, Number)
-	--: returns(screens.Turn, Boolean)
-	return TURNS[number % 4 + 1] or "not", number >= 4
+function M.rotation_from_transform(transform)
+	--: is(transform, Number)
+	--: returns(screens.ScreenRotation, Boolean)
+	return TURNS[transform % 4 + 1] or "not", transform >= 4
 end
 
 return M

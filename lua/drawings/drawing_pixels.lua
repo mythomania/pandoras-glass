@@ -18,13 +18,13 @@ local M = {}
 --: extends(Area, painting.Box)
 --: Area = { x = Number, y = Number, w = Number, h = Number }
 
-function M.pixels(memory, glyphs, items, area, by, style)
-	--: is(memory, memories.Memory); is(glyphs, Glyphs); is(items, List(boards.Item)); is(area, Area); is(by, Number); is(style, Function({ Number }, { layouts.TextStyle }))
+function M.render_drawing_pixels(memory, glyphs, items, area, pixels_per_unit, get_text_style)
+	--: is(memory, memories.Memory); is(glyphs, Glyphs); is(items, List(boards.Item)); is(area, Area); is(pixels_per_unit, Number); is(get_text_style, Function({ Number }, { layouts.TextStyle }))
 	--: returns(memories.UInt32s)
 	local surface, list = raster.new(memory, area.w, area.h), display.new()
 	-- By a clock that stands still, nothing takes too long to be drawn.
-	on_boards.new(style, function() return 0 end).draw(list, drawings.board(items), area.x / by, area.y / by, by, { x = area.x / by, y = area.y / by, w = area.w / by, h = area.h / by }, { background_color = nil, colors = on_picture.COLORS, text_halo = nil, sources = on_picture.SOURCES })
-	list:replay(surface, 0, 0, 1, glyphs)
+	on_boards.new(get_text_style, function() return 0 end).draw(list, drawings.create_board(items), area.x / pixels_per_unit, area.y / pixels_per_unit, pixels_per_unit, { x = area.x / pixels_per_unit, y = area.y / pixels_per_unit, w = area.w / pixels_per_unit, h = area.h / pixels_per_unit }, { background_color = nil, colors = on_picture.BOARD_COLORS, text_halo = nil, sources = on_picture.EMPTY_FILE_SOURCES })
+	list:draw_on_surface(surface, 0, 0, 1, glyphs)
 	return surface.px
 end
 

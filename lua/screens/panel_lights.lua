@@ -12,50 +12,50 @@ local services = require("dbus.service")
 local M = {}
 
 -- plug_name: nil if the kernel doesn't say what it belongs to. level: of `most`
---: Panel = { name = String, plug_name = Optional(String), level = Number, max_level = Number }
+--: BacklightPanel = { name = String, plug_name = Optional(String), level = Number, max_level = Number }
 
-function M.lights(tools, look, listen, change)
-	--: is(tools, results.EventLoop)
-	--: is(look, Function({ results.ResultCallback(List(Panel)) }, { results.Operation }))
-	--: is(listen, Function({ Function({}, {}) }, { Function({}, {}) }))
-	--: is(change, Function({ String, Number, results.ResultCallback(results.NoValue) }, { results.Operation }))
-	--: returns(lights.ScreenLights)
+function M.create_brightness_controls(event_loop, list_panels, subscribe_to_changes, set_level)
+	--: is(event_loop, results.EventLoop)
+	--: is(list_panels, Function({ results.ResultCallback(List(BacklightPanel)) }, { results.Operation }))
+	--: is(subscribe_to_changes, Function({ Function({}, {}) }, { Function({}, {}) }))
+	--: is(set_level, Function({ String, Number, results.ResultCallback(results.NoValue) }, { results.Operation }))
+	--: returns(lights.BrightnessControls)
 	local function light_of(panel)
-		--: is(panel, Panel)
-		--: returns(lights.ScreenLight)
+		--: is(panel, BacklightPanel)
+		--: returns(lights.BrightnessControl)
 		local function find(callback)
 			--: is(callback, results.ResultCallback(Number))
 			--: returns(results.Operation)
-			return look(function(result)
-				--: is(result, results.Result(List(Panel)))
+			return list_panels(function(result)
+				--: is(result, results.Result(List(BacklightPanel)))
 				if result.discriminator ~= "done" then return callback(result) end
 				for _, one in ipairs(result.value) do if one.name == panel.name then return callback(results.success(one.level / one.max_level)) end end
 				callback(results.failed("it no longer exists"))
 			end)
 		end
-		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, find_brightness = find, change_brightness = function(share, callback)
+		return { screen_name = panel.plug_name or panel.name, plug_name = panel.plug_name, read_brightness = find, change_brightness = function(share, callback)
 			--: is(share, Number)
 			--: is(callback, results.ResultCallback(results.NoValue))
-			if not (share >= 0 and share <= 1) then return results.deliver_later(tools, callback, results.failed("a brightness is from 0 to 1")) end
-			return change(panel.name, math.floor(share * panel.max_level + 0.5), callback)
-		end, contrast = nil, follow = function(follower)
+			if not (share >= 0 and share <= 1) then return results.deliver_later(event_loop, callback, results.failed("a brightness is from 0 to 1")) end
+			return set_level(panel.name, math.floor(share * panel.max_level + 0.5), callback)
+		end, contrast_control = nil, subscribe_to_changes = function(follower)
 			--: is(follower, results.EventListener(Number))
-			return looked_again.follow(tools, find, listen, tostring, follower)
+			return looked_again.follow(event_loop, find, subscribe_to_changes, tostring, follower)
 		end }
 	end
 	return { list = function(callback)
-		--: is(callback, results.ResultCallback(List(lights.ScreenLight)))
-		return look(function(result)
-			--: is(result, results.Result(List(Panel)))
+		--: is(callback, results.ResultCallback(List(lights.BrightnessControl)))
+		return list_panels(function(result)
+			--: is(result, results.Result(List(BacklightPanel)))
 			if result.discriminator ~= "done" then return callback(result) end
-			local all = {} --: is(all, List(lights.ScreenLight))
+			local all = {} --: is(all, List(lights.BrightnessControl))
 			for i, panel in ipairs(result.value) do all[i] = light_of(panel) end
 			callback(results.success(all))
 		end)
 	end }
 end
 
-function M.by_logind(session)
+function M.create_logind_level_setter(session)
 	--: is(session, services.ObjectProxy)
 	--: returns(Function({ String, Number, results.ResultCallback(results.NoValue) }, { results.Operation }))
 	return function(name, level, callback)

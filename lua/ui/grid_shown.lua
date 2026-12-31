@@ -530,7 +530,7 @@ local function draw_cells(self, list, region, is_focused)
 				if grid:is_cut(line, one.index) then
 					local own = display.new()
 					draw_value(own, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room)
-					list:group(own, { solid = DIMMED })
+					list:group(own, { opacity = DIMMED })
 				else draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room) end
 			end
 			local unsaved = from.row.unsaved

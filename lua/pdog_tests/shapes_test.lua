@@ -21,7 +21,7 @@ end
 local function drawn(fn, color, scale)
 	local s, l = surface(color or BLACK), list.new()
 	fn(l)
-	l:replay(s, 0, 0, scale or 1, support.glyphs())
+	l:draw_on_surface(s, 0, 0, scale or 1, support.glyphs())
 	return s, l
 end
 
@@ -77,7 +77,7 @@ function T.a_turned_box()
 	local s = drawn(function(l)
 		local box = list.new()
 		box:shape({ x = 10, y = 12, w = 36, h = 24, corner_radius = 8 }, WHITE)
-		l:group(box, { map = list.create_rotation_scale_matrix(28, 24, angle, 1.1, 0.9) })
+		l:group(box, { map = list.create_rotation_scale_affine(28, 24, angle, 1.1, 0.9) })
 	end)
 	local inside, c, sn = in_box(10, 12, 46, 36, 8, 8), math.cos(angle), math.sin(angle)
 	near(s, counted(function(x, y)
@@ -140,9 +140,9 @@ function T.a_gradient_mixes_premultiplied()
 		l:shape({ x = 0, y = 0, w = W, h = H }, { discriminator = "linear", x0 = 0, y0 = 0, x1 = W, y1 = 0, color_stops = { { 0, 0xffff0000 }, { 1, 0x000000ff } } })
 	end, NOTHING)
 	for x = 0, W - 1 do
-		local solid = 255 * (1 - (x + 0.5) / W)
-		assert(math.abs(channel(s, x, 9, 24) - solid) <= 1)
-		assert(math.abs(channel(s, x, 9, 16) - solid) <= 1, "red goes as it lets through")
+		local opacity = 255 * (1 - (x + 0.5) / W)
+		assert(math.abs(channel(s, x, 9, 24) - opacity) <= 1)
+		assert(math.abs(channel(s, x, 9, 16) - opacity) <= 1, "red goes as it lets through")
 		eq(channel(s, x, 9, 0), 0, "and blue never comes")
 	end
 end
@@ -211,14 +211,14 @@ end
 function T.a_group_is_let_through_as_a_whole()
 	-- By way of a surface of its own, which blending inside makes it take, and without.
 	local cut = { x = 8, y = 8, w = 35, h = 30, corner_radius = 9 }
-	local as = { solid = 0.6, clip_shape = cut }
+	local as = { opacity = 0.6, clip_shape = cut }
 	local direct = drawn(group(as), 0xff406080)
 	local layered = drawn(group(as, function(l)
 		overlapping(l)
 		l:group(list.new(), {})
 		local none = list.new()
 		none:shape({ x = 58, y = 48, w = 1, h = 1 }, WHITE)
-		l:group(none, { blend = "multiply" })
+		l:group(none, { blend_mode = "multiply" })
 	end), 0xff406080)
 	assert(apart(direct, layered) <= 2)
 	eq(bit.tohex(direct.px:get(2 * W + 2)), "ff406080")
@@ -235,14 +235,14 @@ function T.what_lets_through_can_be_put_on_something_later()
 	end
 	local alone, onto = drawn(scene, NOTHING), drawn(scene, 0xff80a0c0)
 	local under = surface(0xff80a0c0)
-	raster.image(under, alone.px, W, H, 0, 0)
+	raster.draw_image(under, alone.px, W, H, 0, 0)
 	assert(apart(onto, under) <= 3)
 end
 
 function T.multiplying()
-	local s = drawn(group({ blend = "multiply" }, function(l) l:fill(0, 0, 30, 50, 0xff804020) end), 0xffff8040)
+	local s = drawn(group({ blend_mode = "multiply" }, function(l) l:fill(0, 0, 30, 50, 0xff804020) end), 0xffff8040)
 	eq(bit.tohex(s.px:get(0)), "ff802008") eq(bit.tohex(s.px:get(40)), "ffff8040")
-	local worked, why = pcall(function() group({ blend = "melt" })(list.new()) end)
+	local worked, why = pcall(function() group({ blend_mode = "melt" })(list.new()) end)
 	assert(not worked and (why:find("melt")))
 end
 
@@ -257,9 +257,9 @@ local function everything(image, text)
 		card:stroke({ 9, 9, 30, 30, 12, 28 }, 2, 0x90ff00ff)
 		card:round_rect(20, 20, 15, 9, 4, 0x80ffffff, 1, 0xff000000)
 		l:shape({ x = 0, y = 0, w = 60, h = 50 }, { discriminator = "conic", x = 30, y = 20, angle = 1, color_stops = { { 0, 0xff80c0ff }, { 1, 0xffffe0a0 } } })
-		l:shape({ x = 2, y = 3, w = 50, h = 20 }, { discriminator = "picture", image = image, x = 5, y = 4, w = 11, h = 13, tiled = true })
-		l:group(card, { solid = 0.7, clip_shape = { x = 5, y = 5, w = 32, h = 40, corner_radius = 10 } })
-		l:group(card, { map = list.create_rotation_scale_matrix(23, 20, 0.5, 1.2, 1), blend = "overlay" })
+		l:shape({ x = 2, y = 3, w = 50, h = 20 }, { discriminator = "picture", image = image, x = 5, y = 4, w = 11, h = 13, is_tiled = true })
+		l:group(card, { opacity = 0.7, clip_shape = { x = 5, y = 5, w = 32, h = 40, corner_radius = 10 } })
+		l:group(card, { map = list.create_rotation_scale_affine(23, 20, 0.5, 1.2, 1), blend_mode = "overlay" })
 		l:group(card, { map = { 0.8, 0, 0, 0.8, 20.3, 15.6 }, clip_shape = { path = { { { 5, 5, 1 }, { 50, 10, 1 }, { 20, 45, 1 } } } } })
 	end
 end
@@ -272,11 +272,11 @@ function T.a_part_drawn_anew_is_the_same_as_all_of_it()
 	everything(image, text)(l)
 	for _, scale in ipairs({ 0.7, 1, 1.25 }) do
 		local whole, parts = surface(0xff808080), surface(0xff808080)
-		l:replay(whole, 0.4, 0, scale, glyphs)
+		l:draw_on_surface(whole, 0.4, 0, scale, glyphs)
 		for y = 0, H - 1, 17 do
 			for x = 0, W - 1, 13 do
-				raster.clip(parts, x, y, x + 13, y + 17)
-				l:replay(parts, 0.4, 0, scale, glyphs)
+				raster.set_clip(parts, x, y, x + 13, y + 17)
+				l:draw_on_surface(parts, 0.4, 0, scale, glyphs)
 			end
 		end
 		eq(apart(whole, parts), 0)
@@ -284,11 +284,11 @@ function T.a_part_drawn_anew_is_the_same_as_all_of_it()
 end
 
 function T.the_bounds_hold_all_of_it()
-	local shadow = group({ map = list.create_rotation_scale_matrix(30, 25, 0.7, 1, 1) }, function(l)
+	local shadow = group({ map = list.create_rotation_scale_affine(30, 25, 0.7, 1, 1) }, function(l)
 		l:shape({ x = 25, y = 22, w = 10, h = 6, blur = 6 }, WHITE)
 	end)
 	local s, l = drawn(shadow, NOTHING)
-	local x0, y0, x1, y1 = l:bounds(0, 0, 1)
+	local x0, y0, x1, y1 = l:get_device_bounds(0, 0, 1)
 	assert(x0 > 0 and y0 > 0 and x1 < W and y1 < H, "no more than it needs")
 	for y = 0, H - 1 do
 		for x = 0, W - 1 do

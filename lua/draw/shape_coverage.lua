@@ -12,10 +12,10 @@
 --     source. The result at x, y is the source at by(x, y). For blurred shapes that are turned
 --   cover:without(source, hole, nested): nested: hole lies within source and both are
 --     sharp, so the remaining coverage is the difference
---   source:row(y, out, x0, x1) -> a, b, m0, m1, v: the coverage in pixel row y from x0
+--   source:write_row(y, out, x0, x1) -> a, b, m0, m1, v: the coverage in pixel row y from x0
 --     to x1: 0 outside of [a, b), v in [m0, m1), and out[x], from 0 to 1, in the rest.
 --     Rows can be requested in any order.
---   source.cover_shape: the parameters, for callers that do the calculation themselves: a box and its
+--   source.shape_parameters: the parameters, for callers that do the calculation themselves: a box and its
 --     radii, the slices and deviation of a blurred one, a source and its hole, or only the
 --     bounds
 local area = require("draw.area")
@@ -29,34 +29,34 @@ local QUARTER = math.pi / 2
 --: local Doubles = memories.Doubles
 --: local Floats = memories.Floats
 --: local Affine = harfbuzz.Affine
---: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, corners = Optional(List(Number)) }
+--: RoundedBox = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, corners = Optional(List(Number)) }
 -- The eight radii, named by top, bottom; left, right; and x, y.
---: Radii = { tlx = Number, tly = Number, trx = Number, try = Number, brx = Number, bry = Number, blx = Number, bly = Number }
---: Slice = { top = Number, bottom = Number, x0 = Number, x1 = Number }
+--: CornerRadii = { top_left_x = Number, top_left_y = Number, top_right_x = Number, top_right_y = Number, bottom_right_x = Number, bottom_right_y = Number, bottom_left_x = Number, bottom_left_y = Number }
+--: BlurSlice = { top = Number, bottom = Number, x0 = Number, x1 = Number }
 --: Extent = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
---: extends(Box, Extent)
---: IsBox = { discriminator = "box", at = Extent, r = Radii }
---: IsSoft = { discriminator = "soft", at = Extent, s = Number, slices = List(Slice) }
---: IsRows = { discriminator = "rows", at = Extent }
---: IsHole = { discriminator = "hole", source = Source, hole = Source, nested = Boolean }
---: Source = { row = Method({ Number, Doubles, Number, Number }, { Number, Number, Number, Number, Number }), cover_shape = OneOf(IsBox, IsSoft, IsRows, IsHole) }
+--: extends(RoundedBox, Extent)
+--: BoxParameters = { discriminator = "box", bounds = Extent, corner_radii = CornerRadii }
+--: BlurredBoxParameters = { discriminator = "soft", bounds = Extent, blur_standard_deviation = Number, slices = List(BlurSlice) }
+--: RowsParameters = { discriminator = "rows", bounds = Extent }
+--: HoleParameters = { discriminator = "hole", source = Coverage, hole = Coverage, is_hole_inside_source = Boolean }
+--: Coverage = { write_row = Method({ Number, Doubles, Number, Number }, { Number, Number, Number, Number, Number }), shape_parameters = OneOf(BoxParameters, BlurredBoxParameters, RowsParameters, HoleParameters) }
 
 local M = {}
 
-local Cover = {}
-Cover.__index = Cover
+local CoverageFactory = {}
+CoverageFactory.__index = CoverageFactory
 
 function M.new(memory, w)
 	--: is(memory, memories.Memory)
-	--: returns(Cover)
-	return setmetatable({ memory = memory, w = w, acc = memory.Floats(area.get_accumulation_stride(w)), other = nil }, Cover)
+	--: returns(CoverageFactory)
+	return setmetatable({ memory = memory, w = w, acc = memory.Floats(area.get_accumulation_stride(w)), other = nil }, CoverageFactory)
 end
 
 -- Reduces the radii as CSS does: all by the same factor if two on one side are longer
 -- than the side (Backgrounds 3, 4.5).
-function M.fitting(b)
-	--: is(b, Box)
-	--: returns(Radii)
+function M.calculate_corner_radii(b)
+	--: is(b, RoundedBox)
+	--: returns(CornerRadii)
 	local c = b.corners or {}
 	local w, h = b.x1 - b.x0, b.y1 - b.y0
 	-- A corner with a width or height of 0 is sharp.
@@ -64,7 +64,7 @@ function M.fitting(b)
 	local tlx, tly, trx, try = radius(1, 2), radius(2, 1), radius(3, 4), radius(4, 3)
 	local brx, bry, blx, bly = radius(5, 6), radius(6, 5), radius(7, 8), radius(8, 7)
 	local f = min(1, w / max(tlx + trx, 1e-9), w / max(blx + brx, 1e-9), h / max(tly + bly, 1e-9), h / max(try + bry, 1e-9))
-	return { tlx = tlx * f, tly = tly * f, trx = trx * f, try = try * f, brx = brx * f, bry = bry * f, blx = blx * f, bly = bly * f }
+	return { top_left_x = tlx * f, top_left_y = tly * f, top_right_x = trx * f, top_right_y = try * f, bottom_right_x = brx * f, bottom_right_y = bry * f, bottom_left_x = blx * f, bottom_left_y = bly * f }
 end
 
 -- Boxes ---------------------------------------------------------------------------
@@ -72,15 +72,15 @@ end
 local BoxRows = {}
 BoxRows.__index = BoxRows
 
-function Cover:box(b)
-	--: is(b, Box)
+function CoverageFactory:create_box(b)
+	--: is(b, RoundedBox)
 	--: returns(BoxRows)
-	local r = M.fitting(b)
-	local upper, lower = max(r.tly, r.try), max(r.bly, r.bry)
-	local is = { discriminator = "box", at = b, r = r }
-	--: is(is, IsBox)
+	local r = M.calculate_corner_radii(b)
+	local upper, lower = max(r.top_left_y, r.top_right_y), max(r.bottom_left_y, r.bottom_right_y)
+	local is = { discriminator = "box", bounds = b, corner_radii = r }
+	--: is(is, BoxParameters)
 	return setmetatable({ acc = self.acc, w = self.w, x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1, r = r, top = b.y0 + upper,
-		bottom = b.y1 - lower, square = upper == 0 and lower == 0, cover_shape = is }, BoxRows)
+		bottom = b.y1 - lower, square = upper == 0 and lower == 0, shape_parameters = is }, BoxRows)
 end
 
 -- Accumulates the part between heights ya and yb of an edge of the box that is a
@@ -125,8 +125,8 @@ local function inset(rx, ry, d)
 	return rx * (1 - sqrt(1 - d * d / (ry * ry)))
 end
 
-function BoxRows:row(y, out, x0, x1)
-	--: is(out, Doubles)
+function BoxRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Doubles); is(x0, Number); is(x1, Number)
 	--: returns(Number, Number, Number, Number, Number)
 	local bx0, bx1, high = self.x0, self.x1, min(y + 1, self.y1) - max(y, self.y0)
 	local a, b = max(x0, floor(bx0)), min(x1, ceil(bx1))
@@ -145,8 +145,8 @@ function BoxRows:row(y, out, x0, x1)
 	local r = self.r
 	local ya, yb = max(y, self.y0), min(y + 1, self.y1)
 	local up, low = self.y0 - ya, yb - self.y1
-	local left = max(inset(r.tlx, r.tly, up + r.tly), inset(r.blx, r.bly, low + r.bly))
-	local right = max(inset(r.trx, r.try, up + r.try), inset(r.brx, r.bry, low + r.bry))
+	local left = max(inset(r.top_left_x, r.top_left_y, up + r.top_left_y), inset(r.bottom_left_x, r.bottom_left_y, low + r.bottom_left_y))
+	local right = max(inset(r.top_right_x, r.top_right_y, up + r.top_right_y), inset(r.bottom_right_x, r.bottom_right_y, low + r.bottom_right_y))
 	-- Always accumulates the whole row. If it started at the requested part, there would be
 	-- visible differences at the boundaries.
 	local acc, w = self.acc, self.w
@@ -156,8 +156,8 @@ function BoxRows:row(y, out, x0, x1)
 	-- Only the cells to the left and right of the middle are written.
 	acc:fill(from, m0 - from + 2, 0)
 	acc:fill(m1, to - m1 + 2, 0)
-	side(acc, w, y, bx0, self.y0, self.y1, r.tlx, r.tly, r.blx, r.bly, true)
-	side(acc, w, y, bx1, self.y0, self.y1, -r.trx, r.try, -r.brx, r.bry, false)
+	side(acc, w, y, bx0, self.y0, self.y1, r.top_left_x, r.top_left_y, r.bottom_left_x, r.bottom_left_y, true)
+	side(acc, w, y, bx1, self.y0, self.y1, -r.top_right_x, r.top_right_y, -r.bottom_right_x, r.bottom_right_y, false)
 	local sum = 0
 	for x = from, m0 - 1 do
 		sum = sum + acc:get(x)
@@ -175,7 +175,7 @@ function BoxRows:row(y, out, x0, x1)
 	return a, b, m0, m1, high
 end
 
---: extends(BoxRows, Source)
+--: extends(BoxRows, Coverage)
 
 -- Blurred boxes ----------------------------------------------------------------------
 
@@ -192,31 +192,31 @@ local SoftRows = {}
 SoftRows.__index = SoftRows
 -- The number of deviations after which a blur is cut off. The remaining 0.13 % is less than
 -- half of 1/255.
-M.REACH = 3
+M.BLUR_CUTOFF_DEVIATIONS = 3
 
 -- A blurred box is a sum of horizontal slices, each the product of a function of x and one of y.
 -- Corners are cut into slices of equal angle; the part between the corners is a single slice.
-function Cover:soft(b, sigma)
-	--: is(b, Box)
+function CoverageFactory:create_blurred_box(b, sigma)
+	--: is(b, RoundedBox)
 	--: returns(SoftRows)
-	local r = M.fitting(b)
+	local r = M.calculate_corner_radii(b)
 	-- A pixel shows the mean over its area, which is equivalent to an additional blur with
 	-- a deviation of 1 / sqrt(12).
 	local s = sqrt(sigma * sigma + 1 / 12)
 	local slices = {}
-	--: is(slices, List(Slice))
+	--: is(slices, List(BlurSlice))
 	local function add(top, bottom)
 		if bottom > top then
 			local mid = (top + bottom) / 2
 			local up, low = b.y0 - mid, mid - b.y1
 			local slice = { top = top, bottom = bottom,
-				x0 = b.x0 + max(inset(r.tlx, r.tly, up + r.tly), inset(r.blx, r.bly, low + r.bly)),
-				x1 = b.x1 - max(inset(r.trx, r.try, up + r.try), inset(r.brx, r.bry, low + r.bry)) }
-			--: is(slice, Slice)
+				x0 = b.x0 + max(inset(r.top_left_x, r.top_left_y, up + r.top_left_y), inset(r.bottom_left_x, r.bottom_left_y, low + r.bottom_left_y)),
+				x1 = b.x1 - max(inset(r.top_right_x, r.top_right_y, up + r.top_right_y), inset(r.bottom_right_x, r.bottom_right_y, low + r.bottom_right_y)) }
+			--: is(slice, BlurSlice)
 			slices[#slices + 1] = slice
 		end
 	end
-	local upper, lower = max(r.tly, r.try), max(r.bly, r.bry)
+	local upper, lower = max(r.top_left_y, r.top_right_y), max(r.bottom_left_y, r.bottom_right_y)
 	local top, bottom = b.y0 + upper, max(b.y0 + upper, b.y1 - lower)
 	local n = upper > 0 and 6 + min(40, ceil(2.5 * upper / s)) or 0
 	for i = 1, n do
@@ -228,15 +228,15 @@ function Cover:soft(b, sigma)
 	for i = n, 1, -1 do
 		add(b.y1 - high * (1 - cos(i / n * QUARTER)), b.y1 - high * (1 - cos((i - 1) / n * QUARTER)))
 	end
-	local reach = M.REACH * s
+	local reach = M.BLUR_CUTOFF_DEVIATIONS * s
 	local a, e = floor(b.x0 - reach), ceil(b.x1 + reach)
 	-- Where every slice has reached its maximum.
-	local m0, m1 = ceil(b.x0 + max(r.tlx, r.blx) + reach), floor(b.x1 - max(r.trx, r.brx) - reach)
+	local m0, m1 = ceil(b.x0 + max(r.top_left_x, r.bottom_left_x) + reach), floor(b.x1 - max(r.top_right_x, r.bottom_right_x) - reach)
 	if m0 >= m1 then m0, m1 = e, e end
-	local is = { discriminator = "soft", at = { x0 = a, y0 = floor(b.y0 - reach), x1 = e, y1 = ceil(b.y1 + reach) }, s = s, slices = slices }
-	--: is(is, IsSoft)
+	local is = { discriminator = "soft", bounds = { x0 = a, y0 = floor(b.y0 - reach), x1 = e, y1 = ceil(b.y1 + reach) }, blur_standard_deviation = s, slices = slices }
+	--: is(is, BlurredBoxParameters)
 	return setmetatable({ memory = self.memory, s = s, slices = slices, a = a, b = e, m0 = m0, m1 = m1, y0 = b.y0 - reach, y1 = b.y1 + reach,
-		from = 0, to = 0, table = nil, cover_shape = is }, SoftRows)
+		from = 0, to = 0, table = nil, shape_parameters = is }, SoftRows)
 end
 
 -- Calculates each slice for the pixels [x0, x1), except those between m0 and m1.
@@ -252,8 +252,8 @@ function SoftRows:prepare(x0, x1)
 	return t
 end
 
-function SoftRows:row(y, out, x0, x1)
-	--: is(out, Doubles)
+function SoftRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Doubles); is(x0, Number); is(x1, Number)
 	--: returns(Number, Number, Number, Number, Number)
 	local a, b = max(x0, self.a), min(x1, self.b)
 	if a >= b or y + 1 <= self.y0 or y >= self.y1 then return x0, x0, x0, x0, 0 end
@@ -277,20 +277,20 @@ function SoftRows:row(y, out, x0, x1)
 	return a, b, m0, m1, min(1, all)
 end
 
---: extends(SoftRows, Source)
+--: extends(SoftRows, Coverage)
 
 -- Outlines -------------------------------------------------------------------------------
 
 local function within(x0, y0, x1, y1)
-	local is = { discriminator = "rows", at = { x0 = x0, y0 = y0, x1 = x1, y1 = y1 } }
-	--: is(is, IsRows)
+	local is = { discriminator = "rows", bounds = { x0 = x0, y0 = y0, x1 = x1, y1 = y1 } }
+	--: is(is, RowsParameters)
 	return is
 end
 
 local MaskRows = {}
 MaskRows.__index = MaskRows
 
-function Cover:outline(contours, by, x0, y0, x1, y1)
+function CoverageFactory:create_outline(contours, by, x0, y0, x1, y1)
 	--: is(contours, List(harfbuzz.Contour))
 	--: is(by, Affine)
 	--: returns(MaskRows)
@@ -304,11 +304,11 @@ function Cover:outline(contours, by, x0, y0, x1, y1)
 	end
 	local acc = self.memory.Floats(area.get_accumulation_stride(w) * h)
 	area.accumulate_outline(acc, w, h, shape, 25)
-	return setmetatable({ acc = acc, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = area.get_accumulation_stride(w), cover_shape = within(x0, y0, x1, y1) }, MaskRows)
+	return setmetatable({ acc = acc, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = area.get_accumulation_stride(w), shape_parameters = within(x0, y0, x1, y1) }, MaskRows)
 end
 
-function MaskRows:row(y, out, x0, x1)
-	--: is(out, Doubles)
+function MaskRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Doubles); is(x0, Number); is(x1, Number)
 	--: returns(Number, Number, Number, Number, Number)
 	local a, b = max(x0, self.x0), min(x1, self.x1)
 	if y < self.y0 or y >= self.y1 or a >= b then return x0, x0, x0, x0, 0 end
@@ -338,7 +338,7 @@ function MaskRows:row(y, out, x0, x1)
 	return from, to, first, last, 1
 end
 
---: extends(MaskRows, Source)
+--: extends(MaskRows, Coverage)
 
 -- Turned pictures of coverage ----------------------------------------------------------------
 
@@ -346,18 +346,18 @@ local BentRows = {}
 BentRows.__index = BentRows
 
 -- by: from the center of a device pixel to coordinates in the source, in its pixels.
-function Cover:bent(source, x0, y0, x1, y1, by, w, h)
-	--: is(source, Source)
+function CoverageFactory:create_transformed(source, x0, y0, x1, y1, by, w, h)
+	--: is(source, Coverage)
 	--: is(by, Affine)
 	--: returns(BentRows)
 	-- With an empty border, for samples outside of the source.
 	local mask, line = self.memory.Floats((w + 2) * (h + 2)), self.memory.Doubles(max(1, w))
 	for y = 0, h - 1 do
-		local a, b, m0, m1, v = source:row(y, line, 0, w)
+		local a, b, m0, m1, v = source:write_row(y, line, 0, w)
 		local o = (y + 1) * (w + 2) + 1
 		for x = a, b - 1 do mask:set(o + x, x >= m0 and x < m1 and v or line:get(x)) end
 	end
-	return setmetatable({ mask = mask, by = by, w = w + 2, h = h + 2, x0 = x0, y0 = y0, x1 = x1, y1 = y1, cover_shape = within(x0, y0, x1, y1) }, BentRows)
+	return setmetatable({ mask = mask, by = by, w = w + 2, h = h + 2, x0 = x0, y0 = y0, x1 = x1, y1 = y1, shape_parameters = within(x0, y0, x1, y1) }, BentRows)
 end
 
 -- The part of [lo, hi] in which 0 <= from + t * step <= to.
@@ -373,8 +373,8 @@ local function between(lo, hi, from, step, to)
 end
 M.between = between
 
-function BentRows:row(y, out, x0, x1)
-	--: is(out, Doubles)
+function BentRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Doubles); is(x0, Number); is(x1, Number)
 	--: returns(Number, Number, Number, Number, Number)
 	if y < self.y0 or y >= self.y1 then return x0, x0, x0, x0, 0 end
 	local by, mask, w, h = self.by, self.mask, self.w, self.h
@@ -397,16 +397,16 @@ function BentRows:row(y, out, x0, x1)
 	return a, b, b, b, 0
 end
 
---: extends(BentRows, Source)
+--: extends(BentRows, Coverage)
 
 -- Holes ------------------------------------------------------------------------------------
 
 local HoleRows = {}
 HoleRows.__index = HoleRows
 
-function Cover:without(source, hole, nested)
-	--: is(source, Source)
-	--: is(hole, Source)
+function CoverageFactory:create_with_hole(source, hole, nested)
+	--: is(source, Coverage)
+	--: is(hole, Coverage)
 	--: is(nested, Boolean)
 	--: returns(HoleRows)
 	local line = self.other
@@ -414,18 +414,18 @@ function Cover:without(source, hole, nested)
 		line = self.memory.Doubles(self.w)
 		self.other = line
 	end
-	local is = { discriminator = "hole", source = source, hole = hole, nested = nested }
-	--: is(is, IsHole)
-	return setmetatable({ source = source, hole = hole, line = line, nested = nested, cover_shape = is }, HoleRows)
+	local is = { discriminator = "hole", source = source, hole = hole, is_hole_inside_source = nested }
+	--: is(is, HoleParameters)
+	return setmetatable({ source = source, hole = hole, line = line, nested = nested, shape_parameters = is }, HoleRows)
 end
 
-function HoleRows:row(y, out, x0, x1)
-	--: is(out, Doubles)
+function HoleRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Doubles); is(x0, Number); is(x1, Number)
 	--: returns(Number, Number, Number, Number, Number)
 	local source, hole, line, nested = self.source, self.hole, self.line, self.nested
-	local a, b, m0, m1, v = source:row(y, out, x0, x1)
+	local a, b, m0, m1, v = source:write_row(y, out, x0, x1)
 	if a >= b then return a, b, m0, m1, v end
-	local c, d, n0, n1, u = hole:row(y, line, a, b)
+	local c, d, n0, n1, u = hole:write_row(y, line, a, b)
 	if c >= d then return a, b, m0, m1, v end
 	local p0, p1, q = b, b, 0
 	if n0 < n1 and u >= 0.9999 then
@@ -446,6 +446,6 @@ function HoleRows:row(y, out, x0, x1)
 	return a, b, p0, p1, q
 end
 
---: extends(HoleRows, Source)
+--: extends(HoleRows, Coverage)
 
 return M

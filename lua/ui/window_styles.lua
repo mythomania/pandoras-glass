@@ -572,7 +572,7 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	--: is(pictures, Function({ String }, { Optional(pixel_images.PixelImage) }))
 	--: returns()
 	if layer.discriminator == "linear" then
-		local x0, y0, x1, y1 = display.line(0, 0, w, h, rad(layer.angle))
+		local x0, y0, x1, y1 = display.calculate_css_gradient_line(0, 0, w, h, rad(layer.angle))
 		return list:shape(base, { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops_of(layer.stops, ink), is_repeating = layer.repeats })
 	elseif layer.discriminator == "radial" then
 		return list:shape(base, { discriminator = "radial", x = layer.x * w, y = layer.y * h, rx = layer.rx * w, ry = layer.ry * h, color_stops = stops_of(layer.stops, ink),
@@ -592,10 +592,10 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.width / own_w or image.height / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.sides or {}) do sides[i] = side * em end
-		return list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = image, x = 0, y = 0, w = w, h = h, nine_slice_insets = cut, nine_slice_border_widths = sides, tiled = mode == "tiled_nine_patch" })
+		return list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = image, x = 0, y = 0, w = w, h = h, nine_slice_insets = cut, nine_slice_border_widths = sides, is_tiled = mode == "tiled_nine_patch" })
 	end
 	local x, y, wide, high = filling.compute_image_rect(mode, own_w, own_h, w, h, scale)
-	local paint = { discriminator = "picture", image = image, x = x, y = y, w = wide, h = high, tiled = filling.is_tiled(mode) or nil }
+	local paint = { discriminator = "picture", image = image, x = x, y = y, w = wide, h = high, is_tiled = filling.is_tiled(mode) or nil }
 	--: is(paint, paints.Paint)
 	if mode ~= "fit" and mode ~= "center" then return list:shape(base, paint) end
 	-- Beside the picture there is nothing, but its paint goes on.

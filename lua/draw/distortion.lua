@@ -11,31 +11,31 @@
 local abs, ceil, floor, huge, log, max, min = math.abs, math.ceil, math.floor, math.huge, math.log, math.max, math.min
 
 -- by: how many times larger than the content it's drawn. x, y: which of its own pixels is the first; w, h: how many it has. left to bottom: where the cells that use it are
---: Level = { by = Number, x = Number, y = Number, w = Number, h = Number, left = Number, top = Number, right = Number, bottom = Number }
+--: DistortionLevel = { scale = Number, x = Number, y = Number, w = Number, h = Number, left = Number, top = Number, right = Number, bottom = Number }
 -- x, y: the top left of the first cell. across, down: how many cells there are. us, vs: the points of the content at their corners, row by row, across + 1 each. which: the index of the level of each cell; 0: it shows nothing
---: Bend = { x = Number, y = Number, cell = Number, across = Number, down = Number, us = List(Number), vs = List(Number), which = List(Number), levels = List(Level) }
+--: Distortion = { x = Number, y = Number, cell_size = Number, column_count = Number, row_count = Number, corner_us = List(Number), corner_vs = List(Number), level_index_by_cell = List(Number), levels = List(DistortionLevel) }
 --: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 
-local CELL = 4
+local CELL_SIZE = 4
 -- The levels are 2 to the power of these.
-local LEAST, MOST = -3, 4
+local MIN_LEVEL_EXPONENT, MAX_LEVEL_EXPONENT = -3, 4
 -- A level is used up to so much more than its own size (as a power of 2), before the next one is.
-local STRETCHED = 0.25
+local MAX_ENLARGING_EXPONENT = 0.25
 -- The pixels of one level at most, for each one that is drawn. Where a narrow ring is magnified a lot, the box around what it shows is still large, and it uses the next lower level.
-local LARGEST = 2
+local MAX_LEVEL_PIXELS_PER_DRAWN_PIXEL = 2
 -- For interpolating between pixels, and so that the edges of the content are smooth.
 local MARGIN = 2
 
 return function(at, content, x0, y0, x1, y1, is_coarse)
 	--: is(at, Function({ Number, Number }, { Number, Number })); is(content, Box); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(is_coarse, Boolean)
 	-- From the same grid for each part of it that is drawn.
-	x0, y0 = floor(x0 / CELL) * CELL, floor(y0 / CELL) * CELL
-	local across, down = ceil((x1 - x0) / CELL), ceil((y1 - y0) / CELL)
+	x0, y0 = floor(x0 / CELL_SIZE) * CELL_SIZE, floor(y0 / CELL_SIZE) * CELL_SIZE
+	local across, down = ceil((x1 - x0) / CELL_SIZE), ceil((y1 - y0) / CELL_SIZE)
 	if across <= 0 or down <= 0 then return nil end
 	local us, vs, which, points_per_row = {}, {}, {}, across + 1
 	--: is(us, List(Number)); is(vs, List(Number)); is(which, List(Number))
 	for j = 0, down do
-		for i = 0, across do us[#us + 1], vs[#vs + 1] = at(x0 + i * CELL, y0 + j * CELL) end
+		for i = 0, across do us[#us + 1], vs[#vs + 1] = at(x0 + i * CELL_SIZE, y0 + j * CELL_SIZE) end
 	end
 
 	-- For each level: the box around what its cells show, u and v, and the box around those cells.
@@ -61,29 +61,29 @@ return function(at, content, x0, y0, x1, y1, is_coarse)
 			if a < content.x1 and b < content.y1 and c > content.x0 and d > content.y0 then
 				-- The area that the cell shows, from its diagonals.
 				local area = abs((u3 - u0) * (v2 - v1) - (u2 - u1) * (v3 - v0)) / 2
-				k = max(LEAST, min(MOST, ceil(log(CELL * CELL / max(area, 1e-6)) / log(2) / 2 - STRETCHED)))
-				if is_coarse then k = max(LEAST, k - 1) end
+				k = max(MIN_LEVEL_EXPONENT, min(MAX_LEVEL_EXPONENT, ceil(log(CELL_SIZE * CELL_SIZE / max(area, 1e-6)) / log(2) / 2 - MAX_ENLARGING_EXPONENT)))
+				if is_coarse then k = max(MIN_LEVEL_EXPONENT, k - 1) end
 				add(k, max(a, content.x0), max(b, content.y0), min(c, content.x1), min(d, content.y1), i, j, i + 1, j + 1)
 			end
 			which[#which + 1] = k
 		end
 	end
 
-	local most, lower = LARGEST * across * down * CELL * CELL, {} --: is(lower, Map(Number, Number))
-	for k = MOST, LEAST + 1, -1 do
+	local most, lower = MAX_LEVEL_PIXELS_PER_DRAWN_PIXEL * across * down * CELL_SIZE * CELL_SIZE, {} --: is(lower, Map(Number, Number))
+	for k = MAX_LEVEL_EXPONENT, MIN_LEVEL_EXPONENT + 1, -1 do
 		local box = boxes[k]
 		if box and ((box[3] or 0) - (box[1] or 0)) * ((box[4] or 0) - (box[2] or 0)) * 4 ^ k > most then
 			boxes[k], lower[k] = nil, k - 1
 			add(k - 1, box[1] or 0, box[2] or 0, box[3] or 0, box[4] or 0, box[5] or 0, box[6] or 0, box[7] or 0, box[8] or 0)
 		end
 	end
-	local levels, numbers = {}, {} --: is(levels, List(Level)); is(numbers, Map(Number, Number))
-	for k = LEAST, MOST do
+	local levels, numbers = {}, {} --: is(levels, List(DistortionLevel)); is(numbers, Map(Number, Number))
+	for k = MIN_LEVEL_EXPONENT, MAX_LEVEL_EXPONENT do
 		local box, by = boxes[k], 2 ^ k
 		if box then
 			local x, y = floor((box[1] or 0) * by) - MARGIN, floor((box[2] or 0) * by) - MARGIN
-			levels[#levels + 1] = { by = by, x = x, y = y, w = ceil((box[3] or 0) * by) + MARGIN - x, h = ceil((box[4] or 0) * by) + MARGIN - y,
-				left = x0 + (box[5] or 0) * CELL, top = y0 + (box[6] or 0) * CELL, right = x0 + (box[7] or 0) * CELL, bottom = y0 + (box[8] or 0) * CELL }
+			levels[#levels + 1] = { scale = by, x = x, y = y, w = ceil((box[3] or 0) * by) + MARGIN - x, h = ceil((box[4] or 0) * by) + MARGIN - y,
+				left = x0 + (box[5] or 0) * CELL_SIZE, top = y0 + (box[6] or 0) * CELL_SIZE, right = x0 + (box[7] or 0) * CELL_SIZE, bottom = y0 + (box[8] or 0) * CELL_SIZE }
 			numbers[k] = #levels
 		end
 	end
@@ -93,7 +93,7 @@ return function(at, content, x0, y0, x1, y1, is_coarse)
 		while now and lower[now] do now = lower[now] end
 		which[index] = now and numbers[now] or 0
 	end
-	local bend = { x = x0, y = y0, cell = CELL, across = across, down = down, us = us, vs = vs, which = which, levels = levels }
-	--: is(bend, Bend)
+	local bend = { x = x0, y = y0, cell_size = CELL_SIZE, column_count = across, row_count = down, corner_us = us, corner_vs = vs, level_index_by_cell = which, levels = levels }
+	--: is(bend, Distortion)
 	return bend
 end

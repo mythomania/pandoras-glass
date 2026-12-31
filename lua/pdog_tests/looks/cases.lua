@@ -91,7 +91,7 @@ return function(pictures, text)
 		case(css, box("background:" .. css), function(l) l:shape(rect(), type(paint) == "function" and paint() or paint) end)
 	end
 	local function linear(angle, stops, repeats)
-		local x0, y0, x1, y1 = display.line(30, 30, 100, 100, angle)
+		local x0, y0, x1, y1 = display.calculate_css_gradient_line(30, 30, 100, 100, angle)
 		return { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops, is_repeating = repeats }
 	end
 	gradient("linear-gradient(#d03020,#3060c0)", linear(math.pi, { { 0, RED }, { 1, BLUE } }))
@@ -125,10 +125,10 @@ return function(pictures, text)
 	end)
 	case("tiles", box("background:url(tile.png) 5px 7px #20a050"), function(l)
 		l:shape(rect(), GREEN)
-		l:shape(rect(), { discriminator = "picture", image = tile, x = 35, y = 37, w = 16, h = 16, tiled = true })
+		l:shape(rect(), { discriminator = "picture", image = tile, x = 35, y = 37, w = 16, h = 16, is_tiled = true })
 	end)
 	case("larger tiles", box("background:url(tile.png) 0 0/25px 25px"), function(l)
-		l:shape(rect(), { discriminator = "picture", image = tile, x = 30, y = 30, w = 25, h = 25, tiled = true })
+		l:shape(rect(), { discriminator = "picture", image = tile, x = 30, y = 30, w = 25, h = 25, is_tiled = true })
 	end)
 	case("a frame of nine", box("border:20px solid transparent;border-image:url(frame.png) 10 fill/20px"), function(l)
 		l:shape(rect(), { discriminator = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, nine_slice_insets = { 10, 10, 10, 10 },
@@ -136,14 +136,14 @@ return function(pictures, text)
 	end)
 	case("a frame of nine, round", box("border:10px solid transparent;border-image:url(frame.png) 10 fill/10px round"), function(l)
 		l:shape(rect(), { discriminator = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, nine_slice_insets = { 10, 10, 10, 10 },
-			nine_slice_border_widths = { 10, 10, 10, 10 }, tiled = true })
+			nine_slice_border_widths = { 10, 10, 10, 10 }, is_tiled = true })
 	end)
 	-- Turned, scaled, moved
 	local function moved(name, css, inner_css, map, draw)
 		--: is(draw, DrawCase)
 		case(name, box("transform:" .. css .. ";" .. inner_css), function(l) l:group(new(draw), { map = map }) end)
 	end
-	local about = display.create_rotation_scale_matrix
+	local about = display.create_rotation_scale_affine
 	moved("turned", "rotate(17deg)", "background:#3060c0", about(80, 80, math.rad(17), 1, 1), function(l) l:fill(30, 30, 100, 100, BLUE) end)
 	moved("turned, with a border", "rotate(-30deg)", "background:#fff;border:4px solid #d03020;border-radius:16px;box-shadow:0 4px 16px #000",
 		about(80, 80, math.rad(-30), 1, 1), function(l)
@@ -182,9 +182,9 @@ return function(pictures, text)
 		l:shape({ x = 60, y = 60, w = 70, h = 70, corner_radius = 10 }, RED)
 	end
 	local TWO = at(0, 0, 70, 70, "background:#3060c0;border-radius:10px") .. at(30, 30, 70, 70, "background:#d03020;border-radius:10px")
-	case("half solid", box("opacity:.5", TWO), function(l) l:group(new(two), { solid = 0.5 }) end)
+	case("half solid", box("opacity:.5", TWO), function(l) l:group(new(two), { opacity = 0.5 }) end)
 	case("half solid in half solid", box("opacity:.5", at(0, 0, 100, 100, "opacity:.5", TWO)), function(l)
-		l:group(new(function(m) m:group(new(two), { solid = 0.5 }) end), { solid = 0.5 })
+		l:group(new(function(m) m:group(new(two), { opacity = 0.5 }) end), { opacity = 0.5 })
 	end)
 	case("cut to an ellipse", box("clip-path:ellipse(50px 35px)", TWO), function(l)
 		l:group(new(two), { clip_shape = { x = 30, y = 45, w = 100, h = 70, corners = { 50, 35, 50, 35, 50, 35, 50, 35 } } })
@@ -198,7 +198,7 @@ return function(pictures, text)
 			l:group(new(function(m)
 				m:shape({ x = 20, y = 50, w = 120, h = 60 }, { discriminator = "linear", x0 = 0, y0 = 50, x1 = 0, y1 = 110,
 					color_stops = { { 0, 0xfff0c828 }, { 1, 0x66143c78 } } })
-			end), { blend = (mode:gsub("-", "_")) })
+			end), { blend_mode = (mode:gsub("-", "_")) })
 		end)
 	end
 	return cases

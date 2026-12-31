@@ -188,17 +188,17 @@ function M.capturing(connect, shared_memory, memory)
 		--: is(told, Function({ capturing.CaptureCapabilities }, {}))
 		--: returns()
 		local conn = connect()
-		if not conn then return told({ screens = nil, pointer = nil }) end
+		if not conn then return told({ screen_capture_prompt = nil, can_include_pointer = nil }) end
 		local is_known = false
 		conn:after_all(function()
 			local has = conn:global(MANAGER) ~= nil and conn:global(SHM) ~= nil
 			is_known = true
-			told({ screens = has and "free" or nil, pointer = has and "in the picture" or nil })
+			told({ screen_capture_prompt = has and "free" or nil, can_include_pointer = has and "in the picture" or nil })
 		end)
 		conn:stay(function()
 			if conn.dead and not is_known then
 				is_known = true
-				told({ screens = nil, pointer = nil })
+				told({ screen_capture_prompt = nil, can_include_pointer = nil })
 			end
 			return not is_known
 		end)
@@ -216,21 +216,21 @@ function M.capturing(connect, shared_memory, memory)
 			told(nil, why or "there is no connection to the desktop")
 			return nothing
 		end
-		local stop = take_all({ conn = conn, shared_memory = shared_memory, memory = memory }, wanted.with_pointer, function(outputs, trouble)
+		local stop = take_all({ conn = conn, shared_memory = shared_memory, memory = memory }, wanted.includes_pointer, function(outputs, trouble)
 			if not outputs then return told(nil, trouble or "the screen can't be read") end
 			local parts = {} --: is(parts, List(capturing.ScreenImage))
 			for _, one in ipairs(outputs) do
 				local picture = one.picture
 				if picture then
 					local place = one.logical or { x = one.x, y = one.y, w = picture.width / one.scale, h = picture.height / one.scale } --: is(place, capturing.ScreenRectangle)
-					parts[#parts + 1] = { picture = picture, name = one.name, logical_rectangle = place }
+					parts[#parts + 1] = { image = picture, screen_name = one.name, logical_rectangle = place }
 				end
 			end
 			told({ screen_images = parts }, nil)
 		end)
 		return { cancel = stop }
 	end
-	local out = { describe = describe, capture = take } --: is(out, capturing.ScreenCapturer)
+	local out = { get_capabilities = describe, capture = take } --: is(out, capturing.ScreenCapturer)
 	return out
 end
 

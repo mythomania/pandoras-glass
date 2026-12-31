@@ -9,7 +9,7 @@
 --   scaler:rows(paint, by, where) -> rows, as draw.gradients_and_images's Source
 --
 --   Where: x0 to y1: the clip, in device pixels; left to bottom: the visible part
---     of the target. is_going_on: it's moving; is_bending: its size or
+--     of the target. is_content_moving: it's moving; is_content_resizing_or_rotating: its size or
 --     angle is changing. later: receives slow work as Laters. Until make was called and
 --     x0 to y1 are redrawn, a faster approximation is shown; nil: everything is done immediately
 --
@@ -27,29 +27,29 @@ local abs, ceil, floor, huge, max, min, sqrt = math.abs, math.ceil, math.floor, 
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
 local PHASES = scalings.PHASES
 -- For sums of two channels at a time times scalings' shares: HALVES rounds them, BITS are those of scalings.SHARES.
-local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
+local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.INTEGER_WEIGHT_SUM
 
 --: local Affine = harfbuzz.Affine
 --: local Pixels = memories.UInt32s
 --: local Scaling = scalings.Scaling
 --: local Taps = scalings.Taps
---: TileImage = { tile = steps.Tile, image = pixel_images.PixelImage, tile_placement = steps.TilePlacement, box = steps.Box }
+--: TileImage = { tile = steps.Tile, image = pixel_images.PixelImage, tile_placement = steps.TilePlacement, source_box = steps.Box }
 -- A picture in steps, as implemented by image.tiled_image's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
 --: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(pixel_images.PixelImage) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
---: Stepped = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
---: Whole = { discriminator = "picture", image = pixel_images.PixelImage, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
+--: ImagePyramidPaint = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
+--: ScaledImagePaint = { discriminator = "picture", image = pixel_images.PixelImage, has_unreadable_pixels = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
 -- is_on_card: the image's pixels aren't here, so it can't be halved.
 -- What cells are cached for: an image or a picture in steps.
---: Key = {}
---: extends(pixel_images.PixelImage, Key); extends(ImagePyramid, Key)
+--: CellSource = {}
+--: extends(pixel_images.PixelImage, CellSource); extends(ImagePyramid, CellSource)
 --: DeferredRenderTask = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, run = Function({}, {}) }
---: Where = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, left = Number, top = Number, right = Number, bottom = Number, is_going_on = Boolean, is_bending = Boolean, later = Optional(List(DeferredRenderTask)) }
+--: PaintRegion = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, left = Number, top = Number, right = Number, bottom = Number, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean, deferred_render_tasks = Optional(List(DeferredRenderTask)) }
 -- x0 to y1: the half-open box in the original that this piece shows; x, y: where its image starts in the original; size: original
 -- pixels per pixel of the image. a to d: the box in device pixels, with a small margin
---: Piece = { image = pixel_images.PixelImage, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
+--: ImagePart = { image = pixel_images.PixelImage, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
 -- by: from device pixels to the original's. stands_in: it's a temporary approximation of what the list requests
---: Plan = { discriminator = "scaled", by = Affine, pieces = List(Piece), scaling = Scaling, stands_in = Boolean }
+--: ScaledImagePlan = { discriminator = "scaled", device_to_source = Affine, pieces = List(ImagePart), scaling = Scaling, is_approximation = Boolean }
 
 local M = {}
 
@@ -57,7 +57,7 @@ local Scaler = {}
 Scaler.__index = Scaler
 
 -- A tile's pixels with a margin. has: a bit mask of the neighbors that were available
---: Edged = { image = pixel_images.PixelImage, edge = Number, has = Number }
+--: ImageWithMargin = { image = pixel_images.PixelImage, edge = Number, has = Number }
 -- images: the numbers of the images it was calculated from
 --: Cell = { is_opaque = Boolean, px = Pixels, images = List(Number), used = Number }
 -- The cached cells of one picture. They're shared by maps that only differ by a translation in whole pixels.
@@ -78,8 +78,8 @@ function M.new(memory)
 	local halves, edged, grids, numbers = weak_map(), weak_map(), weak_map(), weak_map()
 	--: is(numbers, Map(pixel_images.PixelImage, Number))
 	--: is(halves, Map(pixel_images.PixelImage, pixel_images.PixelImage))
-	--: is(edged, Map(pixel_images.PixelImage, Edged))
-	--: is(grids, Map(Key, List(Grid)))
+	--: is(edged, Map(pixel_images.PixelImage, ImageWithMargin))
+	--: is(grids, Map(CellSource, List(Grid)))
 	return setmetatable({ memory = memory, halves = halves, edged = edged, grids = grids, numbers = numbers, last = 0, count = 0, clock = 0 }, Scaler)
 end
 
@@ -172,7 +172,7 @@ function Scaler:with_edges(of, part, edge)
 		end
 	end
 	local new = { image = { pixels = px, width = width, height = height }, edge = edge, has = has }
-	--: is(new, Edged)
+	--: is(new, ImageWithMargin)
 	self.edged[image] = new
 	return new.image, edge
 end
@@ -180,10 +180,10 @@ end
 -- What is needed --------------------------------------------------------------------------------------------------------
 
 function Scaler:plan(paint, by, where)
-	--: is(paint, OneOf(Stepped, Whole))
+	--: is(paint, OneOf(ImagePyramidPaint, ScaledImagePaint))
 	--: is(by, Affine)
-	--: is(where, Where)
-	--: returns(Optional(Plan))
+	--: is(where, PaintRegion)
+	--: returns(Optional(ScaledImagePlan))
 	local of, image, seen = nil, nil, nil
 	--: is(of, Optional(ImagePyramid)); is(image, Optional(pixel_images.PixelImage)); is(seen, Optional(steps.Box))
 	if paint.discriminator == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
@@ -195,14 +195,14 @@ function Scaler:plan(paint, by, where)
 	local forth = affines.invert(map)
 	if not forth then return nil end
 	local scaling, stands_in = paint.scaling or scalings.linear, false
-	local other = scaling.moving
+	local other = scaling.scaling_while_resizing
 	-- The card recalculates every frame, while the processor has cached results for pictures at rest.
-	if other and where.is_bending then scaling, stands_in = other, true end
+	if other and where.is_content_resizing_or_rotating then scaling, stands_in = other, true end
 	-- The width and height of a screen pixel, in pixels of the picture.
 	local wide, high = sqrt(map.a * map.a + map.c * map.c), sqrt(map.b * map.b + map.d * map.d)
-	local least, finer = min(wide, high), 2 ^ scaling.finer
+	local least, finer = min(wide, high), 2 ^ scaling.source_oversampling_log2
 	local pieces = {}
-	--: is(pieces, List(Piece))
+	--: is(pieces, List(ImagePart))
 	local upright = map.b == 0 and map.c == 0
 	local function add(one, x0, y0, x1, y1, x, y, size)
 		--: is(one, pixel_images.PixelImage)
@@ -240,7 +240,7 @@ function Scaler:plan(paint, by, where)
 	end
 	if image then
 		local one, size = image, 1
-		if paint.discriminator == "steps" or not paint.is_on_card then one, size = halved(image, 1)
+		if paint.discriminator == "steps" or not paint.has_unreadable_pixels then one, size = halved(image, 1)
 		else
 			-- It's drawn as it is.
 		end
@@ -250,17 +250,17 @@ function Scaler:plan(paint, by, where)
 		if seen then x0, y0, x1, y1 = max(x0, seen.x), max(y0, seen.y), min(x1, seen.x + seen.w), min(y1, seen.y + seen.h) end
 		x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
 		if x0 >= x1 or y0 >= y1 then return nil end
-		local parts = of.request_visible_tiles({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, finer / least, paint.discriminator == "steps" and paint.number or 0, where.is_bending)
+		local parts = of.request_visible_tiles({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, finer / least, paint.discriminator == "steps" and paint.number or 0, where.is_content_resizing_or_rotating)
 		for _, part in ipairs(parts) do
-			local at, box, size = part.tile_placement, part.box, 2 ^ part.tile.mipmap_level
+			local at, box, size = part.tile_placement, part.source_box, 2 ^ part.tile.mipmap_level
 			local one, edge = part.image, 0
 			if part.tile.mipmap_level == of.last_level then one, size = halved(one, size)
-			else one, edge = self:with_edges(of, part, scaling.finer > 0 and scalings.HALF or 4) end
+			else one, edge = self:with_edges(of, part, scaling.source_oversampling_log2 > 0 and scalings.MAX_TAPS_PER_SIDE or 4) end
 			add(one, box.x, box.y, box.x + box.w, box.y + box.h, at.x - edge * size, at.y - edge * size, size)
 		end
 	end
 	if #pieces == 0 then return nil end
-	return { discriminator = "scaled", by = map, pieces = pieces, scaling = scaling, stands_in = stands_in }
+	return { discriminator = "scaled", device_to_source = map, pieces = pieces, scaling = scaling, is_approximation = stands_in }
 end
 
 -- With the processor ----------------------------------------------------------------------------------------------------
@@ -277,7 +277,7 @@ end
 -- resampled horizontally, one per slot; has: the row that is in each slot
 -- With `shares`, the rows are in reds_blues and alphas_greens instead, two channels per number.
 --: Shares = { across = memories.Int32s, down = memories.Int32s, reds_blues = List(memories.Int32s), alphas_greens = List(memories.Int32s) }
---: Upright = { shares = Optional(Shares), piece = Piece, from = Number, to = Number, index = memories.Int32s, phase = memories.Int32s, rows = memories.Floats, has = Map(Number, Number) }
+--: AxisAlignedPart = { shares = Optional(Shares), piece = ImagePart, from = Number, to = Number, index = memories.Int32s, phase = memories.Int32s, rows = memories.Floats, has = Map(Number, Number) }
 
 -- The last pixel of an image whose center is at or before p, and the distance from its center, in PHASES.
 local function find(p, start, size)
@@ -291,9 +291,9 @@ end
 local function new_upright(memory, by, piece, x0, x1)
 	--: is(memory, memories.Memory)
 	--: is(by, Affine)
-	--: is(piece, Piece)
+	--: is(piece, ImagePart)
 	--: is(x0, Number); is(x1, Number)
-	--: returns(Optional(Upright))
+	--: returns(Optional(AxisAlignedPart))
 	local w, from, to = x1 - x0, huge, -huge
 	local index, phase = memory.Int32s(w), memory.Int32s(w)
 	for x = max(x0, piece.a), min(x1, piece.c) - 1 do
@@ -301,32 +301,32 @@ local function new_upright(memory, by, piece, x0, x1)
 		if p >= piece.x0 and p < piece.x1 then
 			from, to = min(from, x), x + 1
 			local i, f = find(p, piece.x, piece.size)
-			index:set(x - x0, i + piece.across.first) phase:set(x - x0, f * piece.across.count)
+			index:set(x - x0, i + piece.across.first_tap_offset) phase:set(x - x0, f * piece.across.tap_count)
 		end
 	end
 	if from >= to then return nil end
-	local by_across, by_down, shares = piece.across.shares, piece.down.shares, nil --: is(shares, Optional(Shares))
+	local by_across, by_down, shares = piece.across.integer_weights, piece.down.integer_weights, nil --: is(shares, Optional(Shares))
 	if by_across and by_down then
 		local reds_blues, alphas_greens = {}, {} --: is(reds_blues, List(memories.Int32s)); is(alphas_greens, List(memories.Int32s))
-		for slot = 1, piece.down.count do reds_blues[slot], alphas_greens[slot] = memory.Int32s(w), memory.Int32s(w) end
+		for slot = 1, piece.down.tap_count do reds_blues[slot], alphas_greens[slot] = memory.Int32s(w), memory.Int32s(w) end
 		shares = { across = by_across, down = by_down, reds_blues = reds_blues, alphas_greens = alphas_greens }
 	end
-	return { shares = shares, piece = piece, from = from, to = to, index = index, phase = phase, rows = memory.Floats(shares and 0 or 4 * w * piece.down.count), has = {} }
+	return { shares = shares, piece = piece, from = from, to = to, index = index, phase = phase, rows = memory.Floats(shares and 0 or 4 * w * piece.down.tap_count), has = {} }
 end
 
 -- Resamples row `row` of the image horizontally; returns its position in rows.
 local function across(one, row, left, w)
-	--: is(one, Upright)
+	--: is(one, AxisAlignedPart)
 	--: is(row, Number); is(left, Number); is(w, Number)
 	--: returns(Number)
 	local piece, rows = one.piece, one.rows
 	local image, taps = piece.image, piece.across
 	row = max(0, min(image.height - 1, row))
-	local slot = row % piece.down.count
+	local slot = row % piece.down.tap_count
 	local start = 4 * w * slot
 	if one.has[slot] == row then return start end
 	one.has[slot] = row
-	local px, weights, count, last, index, phase, base = image.pixels, taps.weights, taps.count, image.width - 1, one.index, one.phase, row * image.width
+	local px, weights, count, last, index, phase, base = image.pixels, taps.weights, taps.tap_count, image.width - 1, one.index, one.phase, row * image.width
 	for x = one.from - left, one.to - left - 1 do
 		local i, f, r, g, b, a = index:get(x), phase:get(x), 0, 0, 0, 0
 		for k = 0, count - 1 do
@@ -342,13 +342,13 @@ end
 
 -- The same with whole numbers; returns the slot.
 local function across_pairs(one, shares, row, left)
-	--: is(one, Upright); is(shares, Shares)
+	--: is(one, AxisAlignedPart); is(shares, Shares)
 	--: is(row, Number); is(left, Number)
 	--: returns(Number)
 	local piece = one.piece
-	local image, count = piece.image, piece.across.count
+	local image, count = piece.image, piece.across.tap_count
 	row = max(0, min(image.height - 1, row))
-	local slot = row % piece.down.count + 1
+	local slot = row % piece.down.tap_count + 1
 	local rb, ag = shares.reds_blues[slot], shares.alphas_greens[slot]
 	if one.has[slot] == row or not rb or not ag then return slot end
 	one.has[slot] = row
@@ -400,19 +400,19 @@ local function across_pairs(one, shares, row, left)
 end
 
 -- Calculates the pixels of a plan in the columns x0 to x1, row by row.
-local Lines = {}
-Lines.__index = Lines
+local ScaledRowWriter = {}
+ScaledRowWriter.__index = ScaledRowWriter
 
 -- known: the Uprights of the cells above in the same column, which have the same places and maybe the next source rows; nil: none
 local function new_lines(memory, by, pieces, x0, x1, known)
-	--: is(known, Optional(Map(Piece, Upright)))
+	--: is(known, Optional(Map(ImagePart, AxisAlignedPart)))
 	--: is(memory, memories.Memory)
 	--: is(by, Affine)
-	--: is(pieces, List(Piece))
+	--: is(pieces, List(ImagePart))
 	--: is(x0, Number); is(x1, Number)
-	--: returns(Lines)
+	--: returns(ScaledRowWriter)
 	local is_upright, upright = by.b == 0 and by.c == 0, {}
-	--: is(upright, List(Upright))
+	--: is(upright, List(AxisAlignedPart))
 	if is_upright then
 		for _, piece in ipairs(pieces) do
 			local one = known and known[piece] or new_upright(memory, by, piece, x0, x1)
@@ -424,11 +424,11 @@ local function new_lines(memory, by, pieces, x0, x1, known)
 	end
 	-- Sums of two channels each: red and blue, alpha and green.
 	local reds_blues, alphas_greens = memory.Int32s(x1 - x0), memory.Int32s(x1 - x0)
-	return setmetatable({ by = by, pieces = pieces, x0 = x0, x1 = x1, is_upright = is_upright, upright = upright, sums = memory.Floats(4 * (x1 - x0)), reds_blues = reds_blues, alphas_greens = alphas_greens }, Lines)
+	return setmetatable({ by = by, pieces = pieces, x0 = x0, x1 = x1, is_upright = is_upright, upright = upright, sums = memory.Floats(4 * (x1 - x0)), reds_blues = reds_blues, alphas_greens = alphas_greens }, ScaledRowWriter)
 end
 
 -- Writes [from, to) of row y; column x goes to out[at + x].
-function Lines:write(y, out, offset, from, to)
+function ScaledRowWriter:write(y, out, offset, from, to)
 	--: is(out, Pixels)
 	--: is(y, Number); is(offset, Number); is(from, Number); is(to, Number)
 	--: returns()
@@ -438,8 +438,8 @@ function Lines:write(y, out, offset, from, to)
 	for _, piece in ipairs(self.pieces) do
 		if y >= piece.b and y < piece.d then
 			local image, taps, other = piece.image, piece.across, piece.down
-			local px, w, last, bottom, first, top = image.pixels, image.width, image.width - 1, image.height - 1, taps.first, other.first
-			local n, m, weights, others = taps.count, other.count, taps.weights, other.weights
+			local px, w, last, bottom, first, top = image.pixels, image.width, image.width - 1, image.height - 1, taps.first_tap_offset, other.first_tap_offset
+			local n, m, weights, others = taps.tap_count, other.tap_count, taps.weights, other.weights
 			for x = max(from, piece.a), min(to, piece.c) - 1 do
 				local p, q = by.a * (x + 0.5) + by.c * (y + 0.5) + by.e, by.b * (x + 0.5) + by.d * (y + 0.5) + by.f
 				if p >= piece.x0 and p < piece.x1 and q >= piece.y0 and q < piece.y1 then
@@ -464,11 +464,11 @@ function Lines:write(y, out, offset, from, to)
 end
 
 -- One row of a piece with whole numbers. j, e: the source row and the phase, as find returns them.
-function Lines:write_pairs(one, shares, j, e, out, offset, x0, x1)
-	--: is(one, Upright); is(shares, Shares); is(j, Number); is(e, Number); is(out, Pixels); is(offset, Number); is(x0, Number); is(x1, Number)
+function ScaledRowWriter:write_pairs(one, shares, j, e, out, offset, x0, x1)
+	--: is(one, AxisAlignedPart); is(shares, Shares); is(j, Number); is(e, Number); is(out, Pixels); is(offset, Number); is(x0, Number); is(x1, Number)
 	--: returns()
-	local left, count, weights = self.x0, one.piece.down.count, shares.down
-	local row, from, to = j + one.piece.down.first, x0 - left, x1 - left - 1
+	local left, count, weights = self.x0, one.piece.down.tap_count, shares.down
+	local row, from, to = j + one.piece.down.first_tap_offset, x0 - left, x1 - left - 1
 	offset = offset + left
 	if count == 2 then
 		local v, w = weights:get(e * 2), weights:get(e * 2 + 1)
@@ -512,7 +512,7 @@ function Lines:write_pairs(one, shares, j, e, out, offset, x0, x1)
 	for x = from, to do out:set(offset + x, bor(band(rshift(rb:get(x), BITS), PAIR), lshift(band(rshift(ag:get(x), BITS), PAIR), 8))) end
 end
 
-function Lines:write_upright(y, out, offset, from, to)
+function ScaledRowWriter:write_upright(y, out, offset, from, to)
 	--: is(out, Pixels)
 	--: is(y, Number); is(offset, Number); is(from, Number); is(to, Number)
 	--: returns()
@@ -530,10 +530,10 @@ function Lines:write_upright(y, out, offset, from, to)
 			end
 			local taps, rows, o, size = piece.down, one.rows, 4 * (x0 - left), 4 * (x1 - x0)
 			sums:fill(o, size, 0)
-			for l = 0, taps.count - 1 do
-				local weight = taps.weights:get(e * taps.count + l)
+			for l = 0, taps.tap_count - 1 do
+				local weight = taps.weights:get(e * taps.tap_count + l)
 				if weight ~= 0 then
-					local start = across(one, j + taps.first + l, left, w)
+					local start = across(one, j + taps.first_tap_offset + l, left, w)
 					for i = o, o + size - 1 do sums:set(i, sums:get(i) + rows:get(start + i) * weight) end
 				end
 			end
@@ -545,21 +545,21 @@ function Lines:write_upright(y, out, offset, from, to)
 	end
 end
 
-local Moving = {}
-Moving.__index = Moving
+local UncachedRows = {}
+UncachedRows.__index = UncachedRows
 
-function Moving:row(y, out, x0, x1)
-	--: is(out, Pixels)
+function UncachedRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
 	self.lines:write(y, out, 0, x0, x1)
 end
 
 -- Rows that are assembled from cells. x, y: the device pixel at the origin of the grid.
-local Cells = {}
-Cells.__index = Cells
+local CachedRows = {}
+CachedRows.__index = CachedRows
 
 function Scaler:grid(source, by, scaling)
-	--: is(source, Key)
+	--: is(source, CellSource)
 	--: is(by, Affine)
 	--: is(scaling, Scaling)
 	--: returns(Grid, Number, Number)
@@ -589,7 +589,7 @@ function Scaler:grid(source, by, scaling)
 end
 
 -- Drops the least recently used quarter of the cells if there are too many.
-function Scaler:make_room()
+function Scaler:evict_old_cells()
 	local all = {}
 	--: is(all, List(Number))
 	for _, list in pairs(self.grids) do
@@ -615,12 +615,12 @@ function Scaler:make_room()
 end
 
 -- The cell of the grid in this column and row. If it isn't cached: nil, and a function that creates it.
-function Cells:find(column, row)
+function CachedRows:find(column, row)
 	--: is(column, Number); is(row, Number)
 	--: returns(Optional(Cell), Optional(Function({}, { Cell })))
 	local scaler, grid, images, pieces = self.scaler, self.grid, {}, {}
 	--: is(images, List(Number))
-	--: is(pieces, List(Piece))
+	--: is(pieces, List(ImagePart))
 	local x, y = column * CELL, row * CELL
 	for _, piece in ipairs(self.pieces) do
 		if piece.a < x + CELL and piece.c > x and piece.b < y + CELL and piece.d > y then images[#images + 1], pieces[#pieces + 1] = scaler:number(piece.image), piece end
@@ -636,10 +636,10 @@ function Cells:find(column, row)
 		end
 	end
 	return nil, function()
-		local uprights = self.uprights[column] or {} --: is(uprights, Map(Piece, Upright))
+		local uprights = self.uprights[column] or {} --: is(uprights, Map(ImagePart, AxisAlignedPart))
 		self.uprights[column] = uprights
 		local px, lines = scaler.memory.UInt32s(CELL * CELL), new_lines(scaler.memory, grid.by, pieces, x, x + CELL, uprights)
-		local every = grid.scaling.narrow and 2 or 1
+		local every = grid.scaling.skips_source_pixels and 2 or 1
 		for line = 0, CELL - 1 do
 			if line % every == 0 then lines:write(y + line, px, line * CELL - x, x, x + CELL) else px:copy(line * CELL, px, (line - 1) * CELL, CELL) end
 		end
@@ -653,8 +653,8 @@ function Cells:find(column, row)
 	end
 end
 
-function Cells:row(y, out, x0, x1)
-	--: is(out, Pixels)
+function CachedRows:write_row(y, out, x0, x1)
+	--: is(y, Number); is(out, Pixels); is(x0, Number); is(x1, Number)
 	--: returns()
 	local left, row = self.x, floor((y - self.y) / CELL)
 	local line = y - self.y - row * CELL
@@ -687,7 +687,7 @@ function Cells:row(y, out, x0, x1)
 	end
 end
 
-function Cells:cell(column, row)
+function CachedRows:cell(column, row)
 	--: is(column, Number); is(row, Number)
 	--: returns(Optional(Cell))
 	local cell, make = self:find(column, row)
@@ -698,45 +698,45 @@ end
 -- quick: what to show until all is calculated, if there is `later`; nil: the Scaling's `moving`.
 function Scaler:cells(source, plan, later, quick)
 	--: is(quick, Optional(Scaling))
-	--: is(source, Key)
-	--: is(plan, Plan)
+	--: is(source, CellSource)
+	--: is(plan, ScaledImagePlan)
 	--: is(later, Optional(List(DeferredRenderTask)))
-	--: returns(Cells)
-	local grid, x, y = self:grid(source, plan.by, plan.scaling)
-	local pieces, now, other = {}, {}, quick or plan.scaling.moving
-	--: is(pieces, List(Piece))
+	--: returns(CachedRows)
+	local grid, x, y = self:grid(source, plan.device_to_source, plan.scaling)
+	local pieces, now, other = {}, {}, quick or plan.scaling.scaling_while_resizing
+	--: is(pieces, List(ImagePart))
 	--: is(now, Map(Number, Cell))
 	for index, p in ipairs(plan.pieces) do
 		pieces[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = p.across, down = p.down, a = p.a - x, b = p.b - y,
 			c = p.c - x, d = p.d - y }
 	end
 	local instead = nil
-	--: is(instead, Optional(Cells))
+	--: is(instead, Optional(CachedRows))
 	if other and later then
-		local by, those = plan.by, {}
-		--: is(those, List(Piece))
+		local by, those = plan.device_to_source, {}
+		--: is(those, List(ImagePart))
 		local width, height = sqrt(by.a * by.a + by.c * by.c), sqrt(by.b * by.b + by.d * by.d)
 		for index, p in ipairs(plan.pieces) do
 			those[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = scalings.get_taps(self.memory, other, width / p.size),
 				down = scalings.get_taps(self.memory, other, height / p.size), a = p.a, b = p.b, c = p.c, d = p.d }
 		end
-		local simpler = { discriminator = "scaled", by = by, pieces = those, scaling = other, stands_in = true }
-		--: is(simpler, Plan)
+		local simpler = { discriminator = "scaled", device_to_source = by, pieces = those, scaling = other, is_approximation = true }
+		--: is(simpler, ScaledImagePlan)
 		instead = self:cells(source, simpler, nil, nil)
 	end
-	local is_opaque, uprights = nil, {} --: is(is_opaque, Optional(Boolean)); is(uprights, Map(Number, Map(Piece, Upright)))
-	return setmetatable({ uprights = uprights, scaler = self, grid = grid, pieces = pieces, x = x, y = y, at = huge, now = now, is_opaque = is_opaque, instead = instead, later = later }, Cells)
+	local is_opaque, uprights = nil, {} --: is(is_opaque, Optional(Boolean)); is(uprights, Map(Number, Map(ImagePart, AxisAlignedPart)))
+	return setmetatable({ uprights = uprights, scaler = self, grid = grid, pieces = pieces, x = x, y = y, at = huge, now = now, is_opaque = is_opaque, instead = instead, later = later }, CachedRows)
 end
 
 -- How many pixels of the visible part of the plan aren't cached.
-function Scaler:missing(source, plan, where)
-	--: is(source, Key); is(plan, Plan); is(where, Where)
+function Scaler:count_uncached_pixels(source, plan, where)
+	--: is(source, CellSource); is(plan, ScaledImagePlan); is(where, PaintRegion)
 	--: returns(Number)
 	local a, b, c, d = huge, huge, -huge, -huge
 	for _, piece in ipairs(plan.pieces) do a, b, c, d = min(a, piece.a), min(b, piece.b), max(c, piece.c), max(d, piece.d) end
 	a, b, c, d = max(a, where.x0), max(b, where.y0), min(c, where.x1), min(d, where.y1)
 	if (c - a) * (d - b) < LARGE or c <= a then return 0 end
-	local grid, x, y = self:grid(source, plan.by, plan.scaling)
+	local grid, x, y = self:grid(source, plan.device_to_source, plan.scaling)
 	local count = 0
 	for row = floor((b - y) / CELL), floor((d - 1 - y) / CELL) do
 		for column = floor((a - x) / CELL), floor((c - 1 - x) / CELL) do if not grid.cells[row * ROW + column] then count = count + 1 end end
@@ -745,26 +745,26 @@ function Scaler:missing(source, plan, where)
 end
 
 function Scaler:rows(paint, by, where)
-	--: is(paint, OneOf(Stepped, Whole))
+	--: is(paint, OneOf(ImagePyramidPaint, ScaledImagePaint))
 	--: is(by, Affine)
-	--: is(where, Where)
+	--: is(where, PaintRegion)
 	local plan = self:plan(paint, by, where)
 	if not plan then return nil end
-	if where.is_going_on then
+	if where.is_content_moving then
 		local is_opaque = nil --: is(is_opaque, Optional(Boolean))
-		return setmetatable({ is_opaque = is_opaque, lines = new_lines(self.memory, plan.by, plan.pieces, where.x0, where.x1, nil) }, Moving)
+		return setmetatable({ is_opaque = is_opaque, lines = new_lines(self.memory, plan.device_to_source, plan.pieces, where.x0, where.x1, nil) }, UncachedRows)
 	end
 	self.clock = self.clock + 1
-	if self.count > CELLS then self:make_room() end
-	local source = nil --: is(source, Optional(Key))
+	if self.count > CELLS then self:evict_old_cells() end
+	local source = nil --: is(source, Optional(CellSource))
 	local is_animated = false
 	if paint.discriminator == "steps" then source, is_animated = paint.image_pyramid, paint.image_pyramid.is_animated else source = paint.image end
 	if not source then return nil end
-	local quick = not is_animated and plan.scaling.quick or nil
-	if quick and self:missing(source, plan, where) < LARGE then quick = nil end
-	return self:cells(source, plan, where.later, quick)
+	local quick = not is_animated and plan.scaling.preview_scaling or nil
+	if quick and self:count_uncached_pixels(source, plan, where) < LARGE then quick = nil end
+	return self:cells(source, plan, where.deferred_render_tasks, quick)
 end
 
-M.Moving, M.Cells = Moving, Cells
+M.Moving, M.Cells = UncachedRows, CachedRows
 
 return M

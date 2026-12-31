@@ -10,8 +10,8 @@
 local results = require("results")
 
 --: local Running = results.Operation
---: Contrast = { find_share = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })) }
---: ScreenLight = { screen_name = String, plug_name = Optional(String), find_brightness = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change_brightness = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })), contrast = Optional(Contrast), follow = Optional(results.ReadOnly(Function({ results.EventListener(Number) }, { Running }))) }
---: ScreenLights = { list = results.ReadOnly(Function({ results.ResultCallback(List(ScreenLight)) }, { Running })) }
+--: ContrastControl = { read_contrast = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change_contrast = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })) }
+--: BrightnessControl = { screen_name = String, plug_name = Optional(String), read_brightness = results.ReadOnly(Function({ results.ResultCallback(Number) }, { Running })), change_brightness = results.Idempotent(Function({ Number, results.ResultCallback(results.NoValue) }, { Running })), contrast_control = Optional(ContrastControl), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Number) }, { Running }))) }
+--: BrightnessControls = { list = results.ReadOnly(Function({ results.ResultCallback(List(BrightnessControl)) }, { Running })) }
 
 return {}

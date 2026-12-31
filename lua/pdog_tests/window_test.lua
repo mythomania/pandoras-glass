@@ -69,7 +69,7 @@ function T.a_buffer_shows_the_picture()
 			list = more
 		end
 		eq(before and before:bytes():text(0, before:size() * 4), was, "what is shown while frame " .. i .. " is drawn")
-		list:replay(s, 0, 0, 1, support.glyphs())
+		list:draw_on_surface(s, 0, 0, 1, support.glyphs())
 		win:present_frame(list, rects)
 		local shown = comp:shown()
 		assert(shown ~= before, "another buffer")

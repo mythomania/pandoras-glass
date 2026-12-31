@@ -63,11 +63,11 @@ return function(tools, service)
 		local mark = mark_of(state)
 		for _, monitor in ipairs(state.monitors) do
 			local own, modes, current, shown = monitor.item1, {}, nil, nil
-			--: is(modes, List(screens.Mode))
-			--: is(current, Optional(screens.Mode))
-			--: is(shown, Optional(screens.Shown))
+			--: is(modes, List(screens.DisplayMode))
+			--: is(current, Optional(screens.DisplayMode))
+			--: is(shown, Optional(screens.ScreenConfiguration))
 			for _, one in ipairs(monitor.item2) do
-				local mode = { width_pixels = one.item2, height_pixels = one.item3, refreshes_per_second = one.item4 } --: is(mode, screens.Mode)
+				local mode = { width_pixels = one.item2, height_pixels = one.item3, refresh_rate_hertz = one.item4 } --: is(mode, screens.DisplayMode)
 				modes[#modes + 1] = mode
 				local is_current = values.find_value(one.item7, "is-current")
 				if is_current and values.as_flag(is_current) then current = mode end
@@ -75,13 +75,13 @@ return function(tools, service)
 			for _, area in ipairs(state.logical_monitors) do
 				for _, one in ipairs(area.item6) do
 					if one.item1 == own.item1 and current then
-						local turned, is_mirrored = turns.read(area.item4)
-						shown = { mode = current, x = area.item1, y = area.item2, scale = area.item3, turned = turned, is_mirrored = is_mirrored }
+						local turned, is_mirrored = turns.rotation_from_transform(area.item4)
+						shown = { mode = current, x = area.item1, y = area.item2, scale = area.item3, clockwise_rotation = turned, is_mirrored = is_mirrored }
 					end
 				end
 			end
 			local maker, model = plain(own.item2), plain(own.item3)
-			local screen = { name = own.item1, model = maker and model and maker .. " " .. model or model or maker, width_mm = nil, height_mm = nil, modes = modes, shown = shown, is_asleep = nil }
+			local screen = { name = own.item1, model = maker and model and maker .. " " .. model or model or maker, width_mm = nil, height_mm = nil, modes = modes, configuration = shown, is_asleep = nil }
 			--: is(screen, screens.Screen)
 			if power and power >= 0 then screen.is_asleep = shown ~= nil and power > 0 end
 			marks[screen] = mark
@@ -112,13 +112,13 @@ return function(tools, service)
 	end
 
 	local function configure(placements, method, callback)
-		--: is(placements, List(screens.Placement))
+		--: is(placements, List(screens.ScreenPlacement))
 		--: is(method, Number)
 		--: is(callback, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		look(steps, callback, function(state)
-			local by_name = {} --: is(by_name, Map(String, screens.Placement))
+			local by_name = {} --: is(by_name, Map(String, screens.ScreenPlacement))
 			for _, one in ipairs(placements) do
 				local own = marks[one.screen]
 				if not own then return callback(results.failed(one.screen.name .. " isn't a screen of this desktop")) end
@@ -136,21 +136,21 @@ return function(tools, service)
 			--: is(areas, List(Area))
 			for i, now in ipairs(told_of(state, nil)) do
 				local placement = by_name[now.name]
-				local shown = now.shown
-				if placement then shown = placement.shown end
+				local shown = now.configuration
+				if placement then shown = placement.configuration end
 				if shown then
 					local mode_name, monitor, properties = nil, state.monitors[i], {}
 					--: is(mode_name, Optional(String))
 					--: is(properties, Map(String, values.Variant))
 					if not monitor then return end
 					for _, mode in ipairs(monitor.item2) do
-						if mode.item2 == shown.mode.width_pixels and mode.item3 == shown.mode.height_pixels and math.abs(mode.item4 - shown.mode.refreshes_per_second) < SAME then mode_name = mode_name or mode.item1 end
+						if mode.item2 == shown.mode.width_pixels and mode.item3 == shown.mode.height_pixels and math.abs(mode.item4 - shown.mode.refresh_rate_hertz) < SAME then mode_name = mode_name or mode.item1 end
 					end
 					if not mode_name then return callback(results.failed(now.name .. " can't show this size")) end
 					for _, key in ipairs(KEPT) do properties[key] = monitor.item3[key] end
 					local area
 					--: is(area, Optional(Area))
-					local number = turns.number(shown)
+					local number = turns.transform_from_configuration(shown)
 					for _, one in ipairs(areas) do if one.item1 == shown.x and one.item2 == shown.y and one.item3 == shown.scale and one.item4 == number then area = one end end
 					local is_new = not area
 					if not area then
@@ -176,11 +176,11 @@ return function(tools, service)
 		look_at_all(steps, callback, function(all) callback(results.success(all)) end)
 		return steps.operation
 	end, arrange = function(placements, callback)
-		--: is(placements, List(screens.Placement))
+		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, FOR_NOW, callback)
 	end, check = function(placements, callback)
-		--: is(placements, List(screens.Placement))
+		--: is(placements, List(screens.ScreenPlacement))
 		--: is(callback, results.ResultCallback(results.NoValue))
 		return configure(placements, VERIFY, callback)
 	end, change_whether_asleep = function(whether, callback)

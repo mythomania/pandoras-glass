@@ -23,8 +23,8 @@
 --     nil while it's moving; x0 to y1: its bounds, in its own coordinates
 --   on:bent(bend, is_coarse, contents): draws a distorted group (draw.distortion) within the clip. contents(painter, level) draws one of the bend's levels, whose first pixel is 0, 0 there. is_coarse: one result for two by two pixels is enough
 --   on:filtered(plan, x0, y0, x1, y1, contents): draws a filtered group (draw.filter) at these pixels, which are the plan's target. contents(painter) draws the plan's first picture, whose first pixel is 0, 0 there
---   on.is_slow: whether distorting many pixels takes too long for each frame
---   on.is_going_on, on.is_bending: whether the current content is inside a movable
+--   on.is_slow_at_distortion: whether distorting many pixels takes too long for each frame
+--   on.is_content_moving, on.is_content_resizing_or_rotating: whether the current content is inside a movable
 --     for which this is true (draw.movable_group)
 --   on.cover: creates sources (draw.shape_coverage)
 local bends = require("draw.distortion")
@@ -39,24 +39,24 @@ local paints = require("draw.gradients_and_images")
 --: local Affine = harfbuzz.Affine
 -- by: from the group's coordinates to device pixels. snap: set if boxes are to be aligned to whole pixels:
 -- the origin in logical pixels, and the number of device pixels per logical pixel
---: Snap = { ox = Number, oy = Number, scale = Number }
---: Place = { by = Affine, snap = Optional(Snap) }
+--: PixelAlignment = { origin_x = Number, origin_y = Number, scale = Number }
+--: ContentPlacement = { to_device = Affine, pixel_alignment = Optional(PixelAlignment) }
 -- An object that stays the same as long as the contents do.
---: What = { discriminator = "what" }
---: Contents = Function({ Painter, Place }, {})
---: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, open = Boolean, depth = Number }
---: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover, is_slow = Boolean, is_going_on = Boolean, is_bending = Boolean,
+--: ContentIdentity = { discriminator = "what" }
+--: DrawContent = Function({ Painter, ContentPlacement }, {})
+--: CompositingOptions = { clip_coverage = Optional(covers.Coverage), opacity = Number, blend_mode = String, is_isolated = Boolean, blends_with_backdrop = Boolean, nesting_depth = Number }
+--: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.CoverageFactory, is_slow_at_distortion = Boolean, is_content_moving = Boolean, is_content_resizing_or_rotating = Boolean,
 --:     clip = Method({ Number, Number, Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number, Number, Number }, {}),
 --:     round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
 --:     stroke = Method({ List(Number), Number, Number }, {}),
 --:     mask = Method({ outlines.Image, Number, Number, Number }, {}),
 --:     image = Method({ memory.UInt32s, Number, Number, Number, Number, Optional(Boolean) }, {}),
---:     color = Method({ covers.Source, Number }, {}),
---:     paint = Method({ covers.Source, paints.Paint, Affine }, {}),
---:     whole = Method({ As, Function({ Painter }, {}) }, {}),
---:     bent = Method({ bends.Bend, Boolean, Function({ Painter, bends.Level }, {}) }, {}),
---:     filtered = Method({ filters.Plan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
---:     moving = Method({ movables.MovableTransform, What, Affine, Optional(Place), Number, Number, Number, Number, Contents }, {}) }
+--:     fill_coverage_with_color = Method({ covers.Coverage, Number }, {}),
+--:     fill_coverage_with_paint = Method({ covers.Coverage, paints.Paint, Affine }, {}),
+--:     draw_composited_group = Method({ CompositingOptions, Function({ Painter }, {}) }, {}),
+--:     draw_distorted_group = Method({ bends.Distortion, Boolean, Function({ Painter, bends.DistortionLevel }, {}) }, {}),
+--:     draw_filtered_group = Method({ filters.FilterPlan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
+--:     draw_movable_group = Method({ movables.MovableTransform, ContentIdentity, Affine, Optional(ContentPlacement), Number, Number, Number, Number, DrawContent }, {}) }
 
 return {}

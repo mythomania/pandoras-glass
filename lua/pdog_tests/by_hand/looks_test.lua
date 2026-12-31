@@ -104,7 +104,7 @@ local function compare(scale)
 		c.draw(l)
 		local x, y = ((i - 1) % ACROSS) * CELL, math.floor((i - 1) / ACROSS) * CELL
 		on:clip(x * scale, y * scale, (x + CELL) * scale, (y + CELL) * scale)
-		l:draw(on, x, y, scale, support.glyphs())
+		l:draw_with_painter(on, x, y, scale, support.glyphs())
 	end
 	shots[1] = s
 	local function shot(i, ...)
