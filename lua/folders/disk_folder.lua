@@ -223,20 +223,41 @@ return function(options)
 					if is_open then disk.release() end
 					is_open = false
 				end
+				local function cancel_writing(continue_after_cancel)
+					--: is(continue_after_cancel, Function({}, {}))
+					--: returns(Operation)
+					local function finish_cancel()
+						release_disk()
+						continue_after_cancel()
+					end
+					run_task("give_up", { temporary_file_id }, false, finish_cancel, finish_cancel)
+					return { cancel = function() end }
+				end
+				-- Of the first write that didn't write everything, for example because the disk is full.
+				local write_error_result = nil --: is(write_error_result, Optional(results.ErrorResult))
 				continuation({ write = function(content, callback)
 					local written_byte_count = 0
 					local operation_sequence = results.create_operation_sequence()
+					local function fail(error_result)
+						--: is(error_result, results.ErrorResult)
+						--: returns()
+						write_error_result = write_error_result or error_result
+						callback(error_result)
+					end
 					local function write_next_chunk()
 						--: returns()
-						if operation_sequence.is_canceled() then return callback({ discriminator = "stopped" }) end
+						if operation_sequence.is_canceled() then return fail({ discriminator = "stopped" }) end
 						if written_byte_count >= #content and written_byte_count > 0 then return callback(results.success_without_value) end
 						local chunk = content:sub(written_byte_count + 1, written_byte_count + MAX_MESSAGE_BYTES)
 						written_byte_count = written_byte_count + math.max(1, #chunk)
-						run_task("write", { temporary_file_id, chunk }, false, callback, write_next_chunk)
+						run_task("write", { temporary_file_id, chunk }, false, fail, write_next_chunk)
 					end
 					write_next_chunk()
 					return operation_sequence.operation
 				end, finish = function(callback)
+					local error_result = write_error_result
+					-- Otherwise an incomplete file would get the name.
+					if error_result then return cancel_writing(function() callback(error_result) end) end
 					run_task("finish", { temporary_file_id }, true, function(error_result)
 						release_disk()
 						callback(error_result)
@@ -247,14 +268,7 @@ return function(options)
 					end)
 					return { cancel = function() end }
 				end, cancel = function(callback)
-					run_task("give_up", { temporary_file_id }, false, function()
-						release_disk()
-						callback(results.success_without_value)
-					end, function()
-						release_disk()
-						callback(results.success_without_value)
-					end)
-					return { cancel = function() end }
+					return cancel_writing(function() callback(results.success_without_value) end)
 				end })
 			end)
 		end
