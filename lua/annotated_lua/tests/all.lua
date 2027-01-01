@@ -28,6 +28,7 @@ for part = 0, 9 do test("helper", seed + part, 25) end
 test("language_server", seed, 30)
 test("names", programs.native_path_from_path(programs.root))
 test("generated", seed, count)
+test("cache", seed)
 test("kept", seed, math.floor(amount / 10))
 test("readonly_kept", seed, math.floor(amount / 10))
 add("places of the grammar", programs.create_annotated_lua_command({ "places.lua" }))

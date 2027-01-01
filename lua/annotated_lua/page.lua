@@ -18,7 +18,7 @@ local programs = { ["to_js.lua"] = outside.load(outside.directory .. "to_js.lua"
 local store, has_store = nil, false
 local function cache()
 	if not has_store then
-		store, has_store = outside.cache({ ["page.lua"] = true, ["javascript/one.lua"] = true, ["sources.lua"] = true }), true
+		store, has_store = outside.cache({ ["page.lua"] = true, ["javascript/one.lua"] = true, ["sources.lua"] = true }, "to_js.lua"), true
 	end
 	return store
 end

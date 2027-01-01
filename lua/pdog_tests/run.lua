@@ -52,7 +52,7 @@ local function digest_of_all()
 	end
 	return (sha256(table.concat(all, "\n")):gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
 end
-local function programs() return dofile(root .. "/lua/script_host.lua")(root, plain) end
+local function programs() return dofile(root .. "/lua/script_host.lua")(root, plain, true) end
 local ALL = "*"
 local function digest_now(path) return path == ALL and digest_of_all() or digest(path) end
 
@@ -60,10 +60,11 @@ local place = os.getenv("TESTS_KEPT") or os.getenv("XDG_CACHE_HOME") or (os.gete
 local is_whole = #arg == 1 and not name:find("/", 1, true) and os.getenv("KEEP") ~= "no" and place:sub(1, 1) == "/"
 local store, key
 local function open_store()
-	store = is_whole and plain.require("annotated_lua.cache")(sha256(read(root .. "/lua/pdog_tests/run.lua") .. jit.version .. digest(arg[-1] or "")), sha256, require("string.buffer"),
-		programs().files, { directory = place .. "/pdog-check/", most = 256 * 1024 }) or nil
+	local host = is_whole and programs()
+	store = is_whole and plain.require("annotated_lua.cache")(sha256(read(root .. "/lua/pdog_tests/run.lua") .. jit.version .. digest(arg[-1] or "")), "tests", sha256, require("string.buffer"),
+		host.files, host.sqlite, { directory = place .. "/pdog-check/" }) or nil
 	-- What a file read is kept with its path, so each checkout has its own results.
-	key = store and store.key("tests", lines("cd " .. quoted(root) .. " && pwd -P")[1], name)
+	key = store and store.entry_key(name, lines("cd " .. quoted(root) .. " && pwd -P")[1])
 end
 
 if not is_apart then
@@ -163,7 +164,7 @@ if failed == 0 then
 			-- With ALL, files outside of the repository were the test's own.
 			if path ~= ALL and (not inputs[ALL] or path:sub(1, #root + 1) == root .. "/") then list[#list + 1] = { path, digest(path) } end
 		end
-		store.put(key, { count = #names, inputs = list })
+		store.put(key, { count = #names, inputs = list }, true)
 		store.finish()
 	end
 end

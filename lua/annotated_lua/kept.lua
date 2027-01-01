@@ -163,7 +163,7 @@ return function(cache, resolve, results, renew)
 		for at = 1, #roots, 2 do
 			parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = roots[at], roots[at + 1], reach_of(roots[at], roots[at + 1])
 		end
-		return cache.key("result", join(parts))
+		return cache.beside(key, "result", join(parts))
 	end
 
 	local function way_of(key, requires)
@@ -172,11 +172,11 @@ return function(cache, resolve, results, renew)
 			parts[#parts + 1] = other
 			parts[#parts + 1] = results[other].identity or "none"
 		end
-		return cache.key("way", join(parts))
+		return cache.beside(key, "way", join(parts))
 	end
 
 	function kept.requires(path, hash)
-		local key = cache.key("requires", path, hash)
+		local key = cache.entry_key("checked " .. path, "requires", path, hash)
 		local found, requires = cache.get(key), {}
 		for index, name in ipairs(found and found[1] or {}) do
 			requires[index] = resolve(path, name)
@@ -195,8 +195,9 @@ return function(cache, resolve, results, renew)
 			at = place_of(key, requires, uses)
 			found = cache.get(at)
 		end
-		local types_at, units_at = cache.key("types", at), cache.key("units", at)
-		if not found or not cache.has(types_at) or not cache.has(units_at) then
+		local types_at, units_at = cache.beside(at, "types"), cache.beside(at, "units")
+		-- `at` is used even if the way led past it: it has to stay for when a file that this one requires has changed.
+		if not found or not cache.has(at, types_at, units_at) then
 			return nil
 		elseif not found[4] then
 			cache.put(way, { found[1], found[2], found[3], at })
@@ -240,9 +241,9 @@ return function(cache, resolve, results, renew)
 		result.identity = cache.key("identity", join(parts))
 		if keep then
 			local at = place_of(keep.key, keep.requires, keep.uses)
-			cache.put(cache.key("types", at), { cache.encode(packed.list), cache.encode(packed.places), packed.files,
+			cache.put(cache.beside(at, "types"), { cache.encode(packed.list), cache.encode(packed.places), packed.files,
 				packed.unit_keys, packed.firsts, packed.root })
-			cache.put(cache.key("units", at), cache.encode(list))
+			cache.put(cache.beside(at, "units"), cache.encode(list))
 			local undeclared_functions = result.undeclared_functions or {}
 			cache.put(at, { result.identity, known, undeclared_functions })
 			cache.put(way_of(keep.key, keep.requires), { result.identity, known, undeclared_functions, at })
