@@ -484,6 +484,10 @@ lua/wayland/buffer_pool.lua BufferPoolOptions: connection shm_id memory glyph_im
 lua/wayland/buffer_pool.lua GpuImage: card id width height painter
 lua/wayland/layer.lua LayerSurfaceOptions: connection surface_id on_closed namespace
 lua/wayland/other_windows.lua WindowIdentity: title process_id application_id
+lua/wayland/sway.lua ContainerPosition: next_id
+lua/wayland/sway.lua HiddenSwayWindow: window
+lua/wayland/sway.lua SwayOptions: send_request process_id log
+lua/wayland/sway.lua TiledContainer: id
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
 lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
@@ -4412,11 +4416,6 @@ lua/wayland/data_exchange.lua DropTarget: offer_id surface_id x y data_offer act
 lua/wayland/surface.lua Output: id version scale name width height
 lua/wayland/surface.lua SurfaceContext: compositor_id compositor_version shm_id outputs memory create_shared_memory glyph_images card connection dmabuf
 lua/wayland/surface.lua FrameEvents: handler
-lua/wayland/sway.lua Options: ask pid log
-lua/wayland/sway.lua Above: id outer before after layout
-lua/wayland/sway.lua Beside: outer before after layout up
-lua/wayland/sway.lua Away: shown beside
-lua/wayland/sway.lua Layout: by there recent
 lua/wayland/text_input.lua SentTextInputState: is_enabled content_type
 lua/wayland/text_input.lua TextInputOptions: connection emit
 lua/wayland/touch.lua TouchPoint: id surface popup x y

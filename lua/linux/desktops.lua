@@ -141,7 +141,7 @@ local function desktops(o)
 		end, on_ended = function() told(nil) end })
 	end
 	--: is(ask_sway, sway.SwayRequestFunction)
-	local other = sway_at and sway.new({ pid = c.getpid(), log = o.log, ask = ask_sway }) or nil
+	local other = sway_at and sway.create_desktop_adapter({ process_id = c.getpid(), log = o.log, send_request = ask_sway }) or nil
 
 	-- Whoever wants to know this asks up to 60 times a second. That is too much for KWin, where each question is a script, and hasn't been tried on GNOME.
 	local other_stands = other and placing.create_desktop_window_service(other) or nil

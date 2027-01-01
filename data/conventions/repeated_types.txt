@@ -438,7 +438,7 @@ lua/browser_client/opening_boards.lua: Options Embedded
 lua/browser_client/opening_fonts.lua: Options
 lua/browser_client/opening_models.lua: Options Card Frame Pictured
 lua/browser_client/opening_images.lua: Options
-lua/browser_client/javascript_modules.lua: Above Named Shared Shown Region Difference Color Parts
+lua/browser_client/javascript_modules.lua: Named Shared Shown Region Difference Color Parts
 lua/browser_client/remote_images.lua: Opened Found Shown Options Pictures
 lua/browser_client/planes.lua: Native Options At One Held Last Pinch
 lua/browser_client/playing.lua: From
@@ -782,7 +782,6 @@ lua/ui/zoomable_plane.lua: Point WindowRectCallback
 lua/wayland/hyprland_ipc.lua: Options Layout
 lua/wayland/reconnecting_window.lua: System
 lua/wayland/data_exchange.lua: Selection
-lua/wayland/sway.lua: Options Above Beside Layout
 lua/wayland/window.lua: System
 lua/web/server.lua: Connection Listener
 lua/model_weights/gguf.lua: Value Pair Header Kind
