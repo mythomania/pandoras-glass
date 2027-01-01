@@ -86,6 +86,7 @@ function M.create_desktop_adapter(options)
 		end
 		ask("hide", {}, function(answer)
 			--: is(answer, Optional(Json))
+			if answer == nil then return done(false) end
 			hidden = values.expect_fields(answer).hidden
 			done(hidden ~= nil)
 		end)
@@ -104,7 +105,7 @@ function M.create_desktop_adapter(options)
 		if box then fields.box = { discriminator = "object", fields = { x = box.x, y = box.y, w = box.width, h = box.height } } end
 		ask("put", { id = own.id, to = { discriminator = "object", fields = fields } }, function() done() end)
 	end, focus_window = function(id) ask("focus", { id = id }, function() end) end, read_focused_program = options.can_report_focused_app and function(told)
-		ask("front", {}, function(answer) told(get_optional_text(values.expect_fields(answer).program)) end)
+		ask("front", {}, function(answer) told(answer ~= nil and get_optional_text(values.expect_fields(answer).program) or nil) end)
 	end or nil }
 end
 
