@@ -5,6 +5,7 @@
 -- M.edit(plan, place, context) -> edits, or nil and why it can't be written. place: { from, to, bound, node?, first, values = { ["$name"] = text } }. node: unless it's a run of statements. first: the node, or the first of the run
 --   context: { source, chunk, module_name(name) -> the local that stands for it in this file, parent_of(node), gives_one(call) -> whether it has one result }
 --   edit = { from, to, parts, place }: these bytes become the parts, each a text, or { from, to }: what becomes of these bytes of the source. place: a text for one that no place has
+-- M.key_of(edit) -> the same text for edits that do the same
 -- M.apply(source, edits, from?, to?) -> the new source, or what becomes of these bytes of it, pieces, lost. pieces: { old_from, old_to, new_from }[]: what is still there, in the order of the new source
 --   lost: { [place] = true }: those with an edit that is in text which another edit replaces
 local patterns = require("annotated_lua.form.patterns")
@@ -216,11 +217,14 @@ function M.edit(plan, place, context)
 			-- Nothing stands in this place, so the comma before it goes, or else the one after it.
 			new[#new] = nil
 		else
-			new.skips_comma = true
+			new.skips_comma = new.skips_comma or unit.before
 		end
 		if one and new.skips_comma then
-			if unit.text == "," then new[#new] = nil end
+			-- What comes first now stands where that stood.
+			if unit.text == "," then new[#new], new.before = nil, new.skips_comma end
 			new.skips_comma = nil
+		elseif one and new.before then
+			one.before, new.before = new.before, nil
 		end
 	end
 	if place.node and not plan.is_empty and new[1] then
@@ -276,7 +280,7 @@ function M.edit(plan, place, context)
 				local parts = {}
 				for index = last_new + 1, pair[2] - 1 do
 					local one = new[index]
-					if index > 1 then parts[#parts + 1] = with_indentation(one.unit.before) end
+					if index > 1 then parts[#parts + 1] = with_indentation(one.before or one.unit.before) end
 					if one.is_wrapped then parts[#parts + 1] = "(" end
 					if one.hole then
 						local hole_from, hole_to = range_of(bound[one.hole])
@@ -286,7 +290,7 @@ function M.edit(plan, place, context)
 					end
 					if one.is_wrapped then parts[#parts + 1] = ")" end
 				end
-				if new[pair[2]] and pair[2] > 1 then parts[#parts + 1] = with_indentation(new[pair[2]].unit.before) end
+				if new[pair[2]] and pair[2] > 1 then parts[#parts + 1] = with_indentation(new[pair[2]].before or new[pair[2]].unit.before) end
 				replace(from, to, parts)
 			end
 			last_old, last_new = pair[1], pair[2]
@@ -302,6 +306,12 @@ function M.edit(plan, place, context)
 		end
 	end
 	return edits
+end
+
+function M.key_of(edit)
+	local parts = { edit.from .. "-" .. edit.to }
+	for index, part in ipairs(edit.parts) do parts[index + 1] = type(part) == "string" and "=" .. part or part.from .. "-" .. part.to end
+	return table.concat(parts, "\1")
 end
 
 function M.apply(source, edits, from, to)
@@ -343,12 +353,19 @@ function M.apply(source, edits, from, to)
 		end
 		return own
 	end
+	local last_written
 	local function emit(emit_from, emit_to, list)
 		local at, index = emit_from, 1
 		while index <= #list do
 			local edit = list[index]
 			index = index + 1
-			if edit.from >= at and edit.to <= emit_to then
+			local before = last_written
+			-- Two ways in which a step fits the same place change some of it in the same way.
+			if before and before.from == edit.from and before.to == edit.to and before.place ~= edit.place and type(edit.place) == "table" and type(before.place) == "table"
+				and before.place.from == edit.place.from and before.place.to == edit.place.to and M.key_of(before) == M.key_of(edit) then
+				written[edit] = true
+			elseif edit.from >= at and edit.to <= emit_to then
+				last_written = edit
 				copy(at, edit.from - 1)
 				written[edit] = true
 				is_open[edit.place] = true

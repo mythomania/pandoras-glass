@@ -123,7 +123,7 @@ one("what is declared keeps its name", "--: Side = OneOf(\"left\")\nlocal M = {}
 one("each copy is the same variable", body("\tf(b)\n\treturn a"), 'find = "f($x)", write = "f($x)\\ndo\\n\\tlocal b = 1\\n\\tf(b, $x)\\nend"', nil, { "'b' would be another variable there" })
 one("a global that is written is that", body("\tlocal tostring = a\n\treturn f(tostring, b)"), 'find = "f($x, $y)", write = "#tostring($x)"', nil, { "'tostring' would be another variable there" })
 one("a step that finds nothing", body("\treturn a"), 'find = "f($x)", write = "$x"', nil, { "step 1 has no place" })
-one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "it lies in text that another step replaces" })
+one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "another place of the change replaces the same text" })
 
 -- What names and types mean
 local shapes = "--: Circle = { size = Number, name = String }\n--: Square = { size = Number, sides = Number }\nlocal M = {}\nfunction M.area(shape, factor)\n\t--: is(shape, Circle); is(factor, Number)\n\t--: returns(Number)\n\treturn shape.size * factor\nend\nreturn M\n"
@@ -147,6 +147,11 @@ do
 	expect("but not over what somebody wrote since", left, change, {}, { "lua/user.lua was changed since" }, { arguments = {} })
 end
 expect("a module that is called as a condition", { ["lua/path.lua"] = "return {}\n" }, 'return { modules = { path = "path" }, steps = { { find = "path.a", write = "path.b" } } }', {}, { "'path' is a condition" })
+one("several items of one table", body("\treturn #{ one = f(a), two = b, three = f(b) }"), 'find = "{ $$before, $name = f($x), $$after }", write = "{ $$before, $name = g($x), $$after }"', body("\treturn #{ one = g(a), two = b, three = g(b) }"))
+one("several arguments of one call", body("\treturn f(1, a, 1)"), 'find = "f($$before, 1, $$after)", write = "f($$before, 2, $$after)"', body("\treturn f(2, a, 2)"))
+one("one place, however it fits", body("\treturn f(1, a, 1)"), 'find = "f($$before, 1, $$after)", write = "g($$before, 1, $$after)"', body("\treturn g(1, a, 1)"), { "1 places in 1 files" })
+one("only the items that the condition takes", body("\treturn #{ one = f(a), two = f(b), three = f(1) }"), 'find = "{ $$before, $name = f($x), $$after }", where = "kind($x) == Name", write = "{ $$before, $name = g($x), $$after }"', body("\treturn #{ one = g(a), two = g(b), three = f(1) }"), { "2 places in 1 files, 0 left" })
+one("items that go", body("\treturn #{ one = f(a), two = b, three = f(b) }"), 'find = "{ $$before, $name = f($x), $$after }", write = "{ $$before, $$after }"', body("\treturn #{ two = b }"))
 one("a condition that fails", body("\treturn a"), 'find = "return $x", where = "value($x).a.b", write = "$x"', nil, { "step 1 fails in lua/a.lua" })
 expect("nothing is written unless asked", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }', {}, { "0 new errors, nothing written" }, { arguments = {} })

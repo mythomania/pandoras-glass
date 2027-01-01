@@ -21,7 +21,7 @@
 --     parents[index]: { type, op, field } of what the hole stands in where it first stands, or nil at the root
 -- M.match(pattern, node, source, accept?, means?) -> bound, or nil. node: of a tree of `source`. bound[index] is the node of
 --   a hole, or for a sequence { list, first, size }: the nodes list[first] to list[first + size - 1]. It is valid until
---   the next call. accept(bound) -> whether this way of matching counts: if not, the other ways are tried.
+--   the next call. accept(bound, after) -> whether this way of matching counts: if not, the other ways are tried. after: for a run, the index after its last statement.
 --   means(node, symbol) -> whether the node stands for one of pattern.symbols
 -- M.each_run(pattern, node, source, accept, means, found): calls found(run, bound) for each run that the lists of statements of this node
 --   have. None overlaps the one before it. run = { from, to, list, first, last }. M.has_statements[kind]: whether a node of that kind has such a list
@@ -389,7 +389,7 @@ local function search(pattern, text, accept, stands_for, matches, ...)
 		end
 		reached = 0
 		local found = matches(...)
-		if found and (not accept or accept(bound)) then
+		if found and (not accept or accept(bound, found)) then
 			return bound, found
 		end
 		local last = reached

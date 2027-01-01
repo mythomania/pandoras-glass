@@ -227,65 +227,88 @@ return function(meaning, world)
 			return own.from
 		end
 
-		local function look(step, node, run_list)
-			local bound_copy, run_copy
-			touched = {}
-			local function accept(bound)
+		-- All ways in which the pattern of a step fits there, whatever its condition says: { bound, last? }[], or nil and why that isn't known. Each is a place of its own: the same table can
+		-- have several items that fit.
+		local function find_ways(step, node, run_list)
+			local ways
+			local function accept(bound, after)
 				for _, one in ipairs(touched) do is_covered[start_of(one)] = true end
-				if not step.where then return true end
-				-- A place that is only left open is looked at, too.
-				local good, does = pcall(step.where, bound)
-				for index = 1, good and not does and 0 or #step.find.names do
-					local one = bound[index]
+				ways[#ways + 1] = { bound = copy_bound(bound, #step.find.names), last = run_list and after - 1 or nil }
+				return false
+			end
+			local function try()
+				ways, touched = {}, {}
+				if run_list then patterns.match_run(step.find, run_list, node, file.source, accept, means)
+				else patterns.match(step.find, node, file.source, accept, means) end
+				if not step.find.symbols[1] then return true end
+				-- Another answer about a symbol can lead to other ways.
+				local parts = {}
+				for index, way in ipairs(ways) do
+					parts[index] = tostring(way.last)
+					for _, one in ipairs(way.bound) do parts[index] = parts[index] .. " " .. (one.type and one.from or one.first .. "+" .. one.size) end
+				end
+				return table.concat(parts, ";")
+			end
+			local is_known, reason = conditions.decide(try)
+			if is_known == nil then return nil, reason end
+			return ways
+		end
+		local function add_open(range, step, reason) found.open[#found.open + 1] = { from = range.from, to = range.to, step = step, reason = reason } end
+
+		-- Whether this way is a place, or may be one
+		local function add_way(step, node, run_list, way)
+			local first = run_list and run_list[node] or node
+			local range = { from = first.from, to = way.last and run_list[way.last].to or first.to }
+			if step.where then
+				local good, is_place, reason = pcall(conditions.decide, function() return step.where(way.bound) and true or false end)
+				-- A name that is only left open is looked at, too.
+				for index = 1, good and is_place == false and 0 or #step.find.names do
+					local one = way.bound[index]
 					if one.type == "Name" or one.type == "Id" or one.type == "String" then is_covered[one.from] = true end
 				end
-				if not good then error(does, 0) end
-				return does and true or false
+				if not good then
+					if is_place == meaning.NEEDS_FACTS then error(is_place, 0) end
+					error(("step %d fails in %s, byte %d: %s"):format(step.index, file.path, range.from, tostring(is_place)), 0)
+				elseif is_place == false then return false end
+				if is_place == nil then
+					if not run_list then is_covered[start_of(node)] = true end
+					add_open(range, step, reason)
+					return true
+				end
 			end
-			local function keep(bound, run) bound_copy, run_copy = copy_bound(bound, #step.find.names), run end
-			local function try()
-				bound_copy = nil
-				touched = {}
-				if run_list then
-					local bound, last = patterns.match_run(step.find, run_list, node, file.source, accept, means)
-					if bound then keep(bound, { from = run_list[node].from, to = run_list[last].to, last = last }) end
+			if step.find.root.hole then is_covered[start_of(node)] = true end
+			local place = { step = step, from = range.from, to = range.to, bound = way.bound, node = not run_list and node or nil, first = first, values = {} }
+			-- A hole for a key in quotes: the quotes stay.
+			if step.find.root.hole and node.type == "String" and node.to - node.from - 1 == #node.value and conditions.parent_of(node)
+				and (conditions.parent_of(node).key == node) and step.plan and step.plan.write.text:find("^[%w_$]+$") then
+				place.from, place.to, place.node = node.from + 1, node.to - 1, nil
+				place.bound = { { type = "Id", from = place.from, to = place.to, name = node.value } }
+			end
+			for name, told in pairs(step.values) do
+				local told_good, text = pcall(told, way.bound)
+				if told_good and type(text) == "string" then place.values[name] = text
+				elseif text == meaning.NEEDS_FACTS then error(text, 0)
 				else
-					local bound = patterns.match(step.find, node, file.source, accept, means)
-					if bound then keep(bound, nil) end
+					add_open(range, step, name .. " can't be told: " .. (type(text) == "table" and text.reason or type(text) == "string" and text or "it isn't a text"))
+					return true
 				end
-				return bound_copy ~= nil
 			end
-			local good, is_place, reason = pcall(conditions.decide, try)
-			local range = run_copy or run_list and run_list[node] or node
-			if not good then
-				if is_place == meaning.NEEDS_FACTS then error(is_place, 0) end
-				error(("step %d fails in %s, byte %d: %s"):format(step.index, file.path, range.from, tostring(is_place)), 0)
-			end
-			if is_place == nil then
+			found.places[#found.places + 1] = place
+			return true
+		end
+		-- Gives the last statement of a run that is a place, or may be one.
+		local function look(step, node, run_list)
+			local ways, reason = find_ways(step, node, run_list)
+			if not ways then
 				if not run_list then is_covered[start_of(node)] = true end
-				found.open[#found.open + 1] = { from = range.from, to = range.to, step = step, reason = reason }
-			elseif is_place then
-				if step.find.root.hole then is_covered[start_of(node)] = true end
-				local place = { step = step, from = range.from, to = range.to, bound = bound_copy, node = not run_copy and node or nil, first = run_list and run_list[node] or node, values = {} }
-				-- A hole for a key in quotes: the quotes stay.
-				if step.find.root.hole and node.type == "String" and node.to - node.from - 1 == #node.value and conditions.parent_of(node)
-					and (conditions.parent_of(node).key == node) and step.plan and step.plan.write.text:find("^[%w_$]+$") then
-					place.from, place.to, place.node = node.from + 1, node.to - 1, nil
-					place.bound = { { type = "Id", from = place.from, to = place.to, name = node.value } }
-				end
-				for name, told in pairs(step.values) do
-					local told_good, text = pcall(told, place.bound[1] and bound_copy or {})
-					if told_good and type(text) == "string" then place.values[name] = text
-					elseif text == meaning.NEEDS_FACTS then error(text, 0)
-					else
-						found.open[#found.open + 1] = { from = range.from, to = range.to, step = step, reason = name .. " can't be told: " .. (type(text) == "table" and text.reason or type(text) == "string" and text or "it isn't a text") }
-						return run_copy and run_copy.last
-					end
-				end
-				found.places[#found.places + 1] = place
-				return run_copy and run_copy.last
+				add_open(run_list and run_list[node] or node, step, reason)
+				return nil
 			end
-			return nil
+			local last
+			for _, way in ipairs(ways) do
+				if add_way(step, node, run_list, way) then last = last or way.last end
+			end
+			return last
 		end
 
 		local by_kind, of_any, of_runs, root_names = {}, {}, {}, {}
@@ -523,6 +546,17 @@ return function(meaning, world)
 			place.edits = edits
 			if edits then left[#left + 1] = place else refuse(place, reason) end
 		end
+		-- Several ways in which a step fits the same place can come to the same.
+		do
+			local seen, different = {}, {}
+			for _, place in ipairs(left) do
+				local parts = { place.step.index, place.from, place.to }
+				for _, edit in ipairs(place.edits) do parts[#parts + 1] = rewrite.key_of(edit) end
+				local key = table.concat(parts, "\0")
+				if not seen[key] then seen[key], different[#different + 1] = true, place end
+			end
+			left = different
+		end
 		-- The most of `list` that works, by halves
 		local function most_of(list)
 			if #list == 0 then return {} end
@@ -551,7 +585,7 @@ return function(meaning, world)
 		if not kept[1] then return file.source, { { old_from = 1, old_to = #file.source, new_from = 1 } }, refused, {} end
 		local written = {}
 		for _, place in ipairs(kept) do
-			if result.lost[place] then refuse(place, "it lies in text that another step replaces") else written[#written + 1] = place end
+			if result.lost[place] then refuse(place, "another place of the change replaces the same text") else written[#written + 1] = place end
 		end
 		result = without_unused_modules(file, result)
 		return result.source, result.pieces, refused, written
