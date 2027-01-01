@@ -54,27 +54,52 @@ local function digest_of_all()
 end
 local function programs() return dofile(root .. "/lua/script_host.lua")(root, plain, true) end
 local ALL = "*"
-local function digest_now(path) return path == ALL and digest_of_all() or digest(path) end
+local digest_of_all_once
+local real_root = lines("cd " .. quoted(root) .. " && pwd -P")[1]
+-- A path in the repository, as it's kept: the same in each checkout.
+local INSIDE = "repository:"
+local function kept_path(path)
+	for _, start in ipairs({ root .. "/", real_root .. "/" }) do
+		if path:sub(1, #start) == start then return INSIDE .. path:sub(#start + 1) end
+	end
+	return path
+end
+local function digest_now(path)
+	if path == ALL then
+		digest_of_all_once = digest_of_all_once or digest_of_all()
+		return digest_of_all_once
+	end
+	return digest(path:sub(1, #INSIDE) == INSIDE and root .. "/" .. path:sub(#INSIDE + 1) or path)
+end
 
 local place = os.getenv("TESTS_KEPT") or os.getenv("XDG_CACHE_HOME") or (os.getenv("HOME") or "") .. "/.cache"
 local is_whole = #arg == 1 and not name:find("/", 1, true) and os.getenv("KEEP") ~= "no" and place:sub(1, 1) == "/"
-local store, key
+local store
+-- Two things are kept: the paths of what the file read, and under these with their contents, how many tests passed. So whatever has the same contents
+-- finds that, in any folder. Which paths it reads is another list in some checkouts: first the own one counts, then the one of the last checkout that ran it.
+local own_list, last_list
+local function result_key(paths)
+	local parts = {}
+	for index, path in ipairs(paths) do parts[index] = path .. "\0" .. tostring(digest_now(path)) end
+	return store.entry_key(name, table.concat(parts, "\0"))
+end
 local function open_store()
 	local host = is_whole and programs()
 	store = is_whole and plain.require("annotated_lua.cache")(sha256(read(root .. "/lua/pdog_tests/run.lua") .. jit.version .. digest(arg[-1] or "")), "tests", sha256, require("string.buffer"),
 		host.files, host.sqlite, { directory = place .. "/pdog-check/" }) or nil
-	-- What a file read is kept with its path, so each checkout has its own results.
-	key = store and store.entry_key(name, lines("cd " .. quoted(root) .. " && pwd -P")[1])
+	if store then own_list, last_list = store.entry_key(name .. " paths", real_root), store.entry_key(name .. " paths") end
 end
 
 if not is_apart then
 	open_store()
-	local known = store and store.get(key)
-	local is_same = known ~= nil
-	for _, one in ipairs(known and known.inputs or {}) do is_same = is_same and digest_now(one[1]) == one[2] end
-	if is_same then
-		print(("%s: %d tests, passed before"):format(name, known.count))
-		os.exit(true)
+	for _, list in ipairs(store and { own_list, last_list } or {}) do
+		local paths = store.get(list)
+		local known = paths and store.get(result_key(paths))
+		if known then
+			store.finish()
+			print(("%s: %d tests, passed before"):format(name, known.count))
+			os.exit(true)
+		end
 	end
 	-- Again, as the same process, where no test can reach what the person has.
 	local starting = programs()
@@ -158,13 +183,20 @@ io.stdout:write(name, ": ", #names, " tests, ", failed, " failures\n")
 if failed == 0 then
 	open_store()
 	if store then
-		local list = {}
-		if inputs[ALL] then list[1] = { ALL, digest_of_all() } end
+		local is_listed, paths = {}, {}
 		for path in pairs(inputs) do
+			local kept = kept_path(path)
 			-- With ALL, files outside of the repository were the test's own.
-			if path ~= ALL and (not inputs[ALL] or path:sub(1, #root + 1) == root .. "/") then list[#list + 1] = { path, digest(path) } end
+			if not is_listed[kept] and (path == ALL or not inputs[ALL] or kept ~= path) then
+				is_listed[kept], paths[#paths + 1] = true, kept
+			end
 		end
-		store.put(key, { count = #names, inputs = list }, true)
+		table.sort(paths)
+		store.put(result_key(paths), { count = #names })
+		for _, list in ipairs({ own_list, last_list }) do
+			local before = store.get(list)
+			if not before or table.concat(before, "\0") ~= table.concat(paths, "\0") then store.put(list, paths, true) end
+		end
 		store.finish()
 	end
 end
