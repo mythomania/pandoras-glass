@@ -46,7 +46,8 @@ end
 --:   has_explicit_repeat = Boolean, modifier_map_mask = Number, virtual_modifier_mask = Number, has_explicit_virtual_modifiers = Boolean,
 --: }
 
--- defined_keys: The keys that a symbols section defines, sorted by keycode. keys_by_keycode also contains keys that only modifier_map names.
+-- defined_keys: The keys that a symbols section defines, sorted by keycode. keys_by_keycode also contains keys that only modifier_map
+-- names.
 local Keymap = {}
 Keymap.__index = Keymap
 
@@ -1213,8 +1214,8 @@ local function get_layout_number(key, layout_index)
 end
 
 -- Returns the keysyms of a key (xkb_state_key_get_syms), the index of the level, from 0, and the number of the layout, from 1. The keysyms
--- are nil if there are none, and the others if the key has no layout. Caps Lock changes the keysyms to uppercase if the key type doesn't use
--- it itself.
+-- are nil if there are none, and the others if the key has no layout. Caps Lock changes the keysyms to uppercase if the key type doesn't
+-- use it itself.
 function Keymap:find_keysyms(keycode, effective_modifier_mask, effective_layout_index)
 	--: is(keycode, Number); is(effective_modifier_mask, Number); is(effective_layout_index, Number)
 	--: returns(Optional(List(Number)), Optional(Number), Optional(Number))

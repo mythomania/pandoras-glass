@@ -46,14 +46,14 @@ local function loop()
 	local near, far = support.socket_pair()
 	far:send(WELCOME)
 	local named = false
-	local bus = dbus({ uid = 1000, memory = support.memory, watch = function() end, connect = function() return near, nil end,
+	local bus = dbus({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, connect_socket = function() return near, nil end,
 		now_ms = function()
 			-- It first asks for the time when it waits for its name.
 			if not named then far:send(NAMED) end
 			named = true
 			return 0
 		end })
-	local conn, why = bus.connect("unix:path=/loop", 1000)
+	local conn, why = bus.open_connection("unix:path=/loop", 1000)
 	if not conn then error(why or "") end
 	far:recv(65536, 0)
 	return { conn = conn, far = far }
@@ -148,7 +148,7 @@ local function start(listening, password, as_table, says)
 	--: is(heard, List(String))
 	for _, member in ipairs({ "StateChanged", "ChildrenChanged", "PropertyChange", "TextChanged", "TextCaretMoved", "TextSelectionChanged",
 		"SelectionChanged", "Activate", "Announcement" }) do
-		conn:subscribe_to_signal({ sender = nil, interface = nil, member = member }, function(body)
+		conn:subscribe_to_signal({ sender_name = nil, interface_name = nil, signal_name = member }, function(body)
 			--: is(body, List(v.Value))
 			heard[#heard + 1] = member .. " " .. (v.as_text(body[1]) or "") .. " " .. (v.as_number(body[2]) or "") .. " "
 				.. (v.as_text(v.as_variant_value(body[4])) or "")
@@ -200,7 +200,7 @@ local function ask(shown, path, interface, member, args)
 	--: is(args, List(v.Value))
 	--: returns(String)
 	local server = shown.loop.conn.handle_method_call or error("nothing answers")
-	local answer = server({ path = BASE .. path, interface = interface, member = member, body = args, sender = nil })
+	local answer = server({ object_path = BASE .. path, interface_name = interface, method_name = member, arguments = args, sender_name = nil })
 	if answer.error_name then return "error " .. (answer.error_name:match("[^.]*$") or "") end
 	local parts = {}
 	--: is(parts, List(String))
@@ -488,7 +488,7 @@ function T.cells_that_are_only_drawn()
 		--: is(interface, String)
 		--: is(name, String)
 		--: returns(String)
-		local answer = server({ path = path, interface = "org.freedesktop.DBus.Properties", member = "Get", body = { v.text(SPI .. interface), v.text(name) }, sender = nil })
+		local answer = server({ object_path = path, interface_name = "org.freedesktop.DBus.Properties", method_name = "Get", arguments = { v.text(SPI .. interface), v.text(name) }, sender_name = nil })
 		return plain(answer.body[1])
 	end
 	eq(get("TableCell", "Position") .. get("Accessible", "Name"), "[299 1]300", "what a client hears")

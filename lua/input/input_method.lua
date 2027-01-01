@@ -4,8 +4,8 @@
 -- isn't part of it any more.
 -- style: "underline", or "highlight" for the part that is being converted.
 --: PreeditSegment = { start_byte = Number, end_byte = Number, style = String }
--- The text that the input method is composing. cursor_start_byte, cursor_end_byte: Byte offsets in it. They differ if the input method marks
--- a range; both are nil if the caret is hidden.
+-- The text that the input method is composing. cursor_start_byte, cursor_end_byte: Byte offsets in it. They differ if the input method
+-- marks a range; both are nil if the caret is hidden.
 -- segments: Don't overlap, and are in the order of the text. nil: The text has no styles.
 --: InputMethodPreedit = { text = String, cursor_start_byte = Optional(Number), cursor_end_byte = Optional(Number), segments = Optional(List(PreeditSegment)) }
 -- How many bytes to delete before and after the selection.

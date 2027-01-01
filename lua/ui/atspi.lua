@@ -998,8 +998,8 @@ local function handle_call(self, call)
 	--: is(self, AtspiServer)
 	--: is(call, dbus.IncomingCall)
 	--: returns(dbus.OutgoingReply)
-	local path, member, args = call.path, call.member, call.body
-	local interface_name = call.interface or ""
+	local path, member, args = call.object_path, call.method_name, call.arguments
+	local interface_name = call.interface_name or ""
 	if member == "Introspect" then return { signature = "s", body = { dbus_value.text("<node/>") } } end
 	if path == CACHE_PATH and member == "GetItems" then
 		-- An empty cache. Clients then request objects when they need them, because there can be any number.
@@ -1238,9 +1238,9 @@ function M.new(connection, application_name)
 		while connection:read_and_dispatch(0) do end
 		if connection.disconnect_reason then connection:set_readable_callback(nil) end
 	end)
-	connection:subscribe_to_signal({ sender = nil, interface = REGISTRY_NAME, member = "EventListenerRegistered" },
+	connection:subscribe_to_signal({ sender_name = nil, interface_name = REGISTRY_NAME, signal_name = "EventListenerRegistered" },
 		function() self.listener_count = self.listener_count + 1 end)
-	connection:subscribe_to_signal({ sender = nil, interface = REGISTRY_NAME, member = "EventListenerDeregistered" }, function()
+	connection:subscribe_to_signal({ sender_name = nil, interface_name = REGISTRY_NAME, signal_name = "EventListenerDeregistered" }, function()
 		self.listener_count = max(0, self.listener_count - 1)
 		if self.listener_count == 0 then
 			for _, window in ipairs(self.windows) do window.reported_objects, window.reported_focused_id, window.reported_text = {}, nil, nil end

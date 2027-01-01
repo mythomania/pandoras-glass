@@ -20,12 +20,11 @@ local function feed(table_, ...)
 	return status, text
 end
 
--- The Compose table found among files ({ [path] = text }) and the copy of
--- libX11's in data/.
+-- files: Texts by path. The bundled locale data is there, too.
 local function load(files, vars, locale)
 	local copy = support.root .. "/data/x11-locale"
 	return compose_files.load_compose_table({
-		getenv = function(name) return vars[name] end, locale = locale, bundled_folder = copy, decompress = support.zlib.decompress,
+		get_environment_variable = function(name) return vars[name] end, locale_name = locale, bundled_locale_folder = copy, decompress = support.zlib.decompress,
 		read_file = function(p)
 			if p:sub(1, #copy) == copy then return (support.files.read_file(p)) end
 			return files[p]
@@ -82,8 +81,8 @@ end
 function T.a_bus_that_refuses_or_is_silent()
 	local now, answer = 0, nil
 	local closed = 0
-	local bus = dbus({ uid = 1000, memory = support.memory, watch = function() end, now_ms = function() return now end,
-		connect = function(path, abstract)
+	local bus = dbus({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, now_ms = function() return now end,
+		connect_socket = function(path, abstract)
 			if path == "/none" then return nil, "no such socket" end
 			eq(abstract, path == "name")
 			return { fd = -1, send = function() return true end, close = function() closed = closed + 1 end,
@@ -93,16 +92,15 @@ function T.a_bus_that_refuses_or_is_silent()
 				end }
 		end })
 	answer = "REJECTED EXTERNAL\r\n"
-	local conn, why = bus.connect("unix:path=/none;unix:abstract=name", 100)
+	local conn, why = bus.open_connection("unix:path=/none;unix:abstract=name", 100)
 	eq(conn, nil) assert(why:find("no such socket", 1, true) and why:find("REJECTED", 1, true), why)
 	answer = ""
-	conn, why = bus.connect("unix:path=/a%2fb", 100)
+	conn, why = bus.open_connection("unix:path=/a%2fb", 100)
 	eq(conn, nil) eq(why, "no answer to authentication") eq(closed, 2)
-	eq(bus.connect("tcp:host=x", 100), nil)
+	eq(bus.open_connection("tcp:host=x", 100), nil)
 end
 
--- A bus connection of dbus.polled_connection's shape whose calls answer(member, args)
--- answers, or nothing does while it returns nil.
+-- Has the methods of a PolledConnection. answer(member, args) returns the reply, or nil for none.
 local function fake_bus(answer)
 	local bus = { calls = {}, signals = {} }
 	function bus:call_method(_, _, _, member, _, args, on_reply)
@@ -116,8 +114,8 @@ local function fake_bus(answer)
 		end
 	end
 	function bus:subscribe_to_signal(match, fn)
-		self.signals[match.member] = fn
-		return function() self.signals[match.member] = nil end
+		self.signals[match.signal_name] = fn
+		return function() self.signals[match.signal_name] = nil end
 	end
 	function bus:set_readable_callback(handler) self.handler = handler end
 	function bus.read_and_dispatch() end
@@ -198,15 +196,15 @@ local function served(received)
 	local closed = { false }
 	local sent = {}
 	local greeting = { "OK 1\r\n", "l\2\1\1\8\0\0\0\1\0\0\0\15\0\0\0\5\1u\0\1\0\0\0\8\1g\0\1s\0\0\3\0\0\0:.1\0" }
-	local bus = dbus({ uid = 1000, memory = support.memory, watch = function() end, now_ms = function() return 0 end,
-		connect = function()
+	local bus = dbus({ user_id = 1000, memory = support.memory, watch_descriptor = function() end, now_ms = function() return 0 end,
+		connect_socket = function()
 			return { fd = -1, close = function() closed[1] = true end,
 				send = function(_, bytes) sent[#sent + 1] = bytes return true end,
 				recv = function()
 					return { data = table.remove(greeting, 1) or table.remove(received, 1) or "", fds = {}, served = false }
 				end }
 		end })
-	return assert(bus.connect("unix:path=/bus", 100)), sent
+	return assert(bus.open_connection("unix:path=/bus", 100)), sent
 end
 
 -- A signal "S" of "a.b" with a body of this signature and these bytes.
@@ -223,7 +221,7 @@ function T.values_from_the_bus()
 	local received = { signal("xnas", ("\255"):rep(8) .. "\254\255\0\0" .. "\6\0\0\0\1\0\0\0a\0") }
 	local conn = served(received)
 	local got = {}
-	local stop = conn:subscribe_to_signal({ interface = "a.b", member = "S" }, function(body) got[#got + 1] = body end)
+	local stop = conn:subscribe_to_signal({ interface_name = "a.b", signal_name = "S" }, function(body) got[#got + 1] = body end)
 	conn:read_and_dispatch(0)
 	eq(got[1][1].number, -1) eq(got[1][2].number, -2) eq(got[1][3].items[1].text, "a")
 	-- One that ends too early and an array of nothing are passed over.

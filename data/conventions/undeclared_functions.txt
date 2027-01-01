@@ -119,13 +119,8 @@ lua/gpu/triangle_pipeline.lua: M.glsl
 lua/gpu/vulkan_device.lua: return Room_.bytes Nothing_.wait Card.allocate Card.filled Card.buffer Card.room Card.picture Card.run finish
 lua/graphs/drawing.lua: Shown.draw
 lua/inflate.lua: return
-lua/input/compose.lua: M.find_locale_compose_file ComposeState.feed ComposeState.reset
-lua/dbus/polled_connection.lua: PolledConnection.call_method PolledConnection.emit_signal PolledConnection.update_match_rule PolledConnection.read_and_dispatch PolledConnection.dispatch_until PolledConnection.close return
-lua/input/ibus_address.lua: return
-lua/input/dbus_input_method.lua: InputMethodClient.active InputMethodClient.search InputMethodClient.try_ibus InputMethodClient.try_fcitx InputMethodClient.attach_fcitx InputMethodClient.attach_ibus InputMethodClient.ic_call InputMethodClient.sync InputMethodClient.send_rect InputMethodClient.set_window_focused InputMethodClient.next_event InputMethodClient.send_pending InputMethodClient.fcitx_preedit InputMethodClient.ibus_preedit InputMethodClient.flush InputMethodClient.process_key_event InputMethodClient.get_answer_deadline_ms InputMethodClient.expire_unanswered_keys InputMethodClient.close
 lua/kernel/sysfs_documentation.lua: return
 lua/kernel/yaml.lua: return
-lua/keys/portal_global_shortcuts.lua: return
 lua/language_models/anthropic.lua: return
 lua/language_models/openai.lua: return
 lua/lens/desktop_lens.lua: return

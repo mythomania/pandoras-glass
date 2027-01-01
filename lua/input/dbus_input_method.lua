@@ -1,34 +1,8 @@
--- Input methods over D-Bus, for Wayland compositors without text-input-v3:
--- fcitx5 (org.fcitx.Fcitx.InputMethod1 / InputContext1 on the session bus)
--- when its service is running, else IBus (org.freedesktop.IBus on its own
--- bus). Interfaces as fcitx5's dbusfrontend and fcitx5-gtk, and ibus's
--- bus/inputcontext.c and client/gtk3, define and use them.
+-- A client for input methods over D-Bus, for Wayland compositors without text-input-v3. Uses fcitx5 if its service is running
+-- (org.fcitx.Fcitx.InputMethod1 and InputContext1 on the session bus), or else IBus (org.freedesktop.IBus on its own bus). The interfaces
+-- are used as in fcitx5's dbusfrontend, fcitx5-gtk, and bus/inputcontext.c and client/gtk3 in IBus.
 --
---   new(system, callbacks) -> im
---     system: { program (the name input methods know this program by),
---       now_ms(), session_bus() and ibus() -> a connection of dbus.polled_connection to
---       the session bus and to IBus's, or nil }
---     callbacks: { on_ime(event) (the fields of a window's `ime` event:
---       preedit, commit, delete), on_forward(keysym, state, release) (a key
---       the input method sends back to the window as typed) }
---     Nothing connects until a text field is focused.
---   im:set_state(state): the focused text field, or nil: as the window's
---     set_text_input takes it, with rect in surface-local logical pixels,
---     and scale, the device pixels per logical one.
---   im:focus(focused): whether the window has keyboard focus.
---   im:key(k, deliver): k = { keysym, keycode (X keycode, evdev + 8), state
---     (X modifier state), release, time (ms), repeat }. While a text field is
---     focused the key goes to the input method; deliver() runs when it
---     answers that it didn't handle the key. Keys are delivered in the
---     order given, each after every earlier one has been answered.
---   im:deadline() -> ms or nil: when tick must run next.
---   im:tick(now_ms).
---   im:close().
---
--- Every ime event states the whole preedit. Updates that arrive together
--- (in one read from the bus) make one event, so a commit and the preedit
--- change that goes with it apply at once. Updates that arrive while no
--- text field is focused are dropped: they have nowhere to go.
+-- Only connects when a text field has the focus.
 local bit = require("bit")
 local dbus = require("dbus.polled_connection")
 local display = require("draw.display_list")
@@ -41,87 +15,83 @@ local as_variant_value = value.as_variant_value
 local number, text_value, items = value.number, value.text, value.items
 
 --: local Reply = dbus.IncomingReply
---: OnReply = Function({ Reply }, {})
+--: InputMethodReplyCallback = Function({ Reply }, {})
 --: local Match = dbus.SignalMatchRule
 --: local Listener = dbus.SignalListener
 --: local Bus = dbus.PolledConnection
+-- program_name: The name that input methods know this program by.
+-- connect_session_bus, connect_ibus: Return nil if there is no connection.
 --: InputMethodDependencies = { program_name = String, now_ms = Function({}, { Number }), connect_session_bus = Function({}, { Optional(Bus) }), connect_ibus = Function({}, { Optional(Bus) }) }
 
 --: local PreeditSegment = input_methods.PreeditSegment
 --: local InputMethodPreedit = input_methods.InputMethodPreedit
 --: local InputMethodUpdate = input_methods.InputMethodUpdate
+-- on_update: Updates that arrive together are reported as one. All updates are ignored while no text field has the focus.
+-- on_key_forwarded(keysym, real_modifier_mask, is_release): A key that the input method sends back, which the window must process as typed.
 --: InputMethodCallbacks = { on_update = Function({ InputMethodUpdate }, {}), on_key_forwarded = Function({ Number, Number, Boolean }, {}) }
 
+-- caret_rect: In logical pixels, relative to the surface.
 -- scale: Device pixels per logical pixel.
 --: ScaledTextInputState = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rect = display.LogicalRect, multiline = Optional(Boolean), purpose = Optional(OneOf("normal", "password")), scale = Number }
 --: extends(ScaledTextInputState, text_inputs.TextInputState)
+-- keycode: An X keycode: evdev's + 8.
 --: InputMethodKeyEvent = { keysym = Number, keycode = Number, real_modifier_mask = Number, is_release = Boolean, time_ms = Number, is_repeat = Boolean }
--- A key given and not delivered yet. deadline: until when it waits for an
--- answer.
---: Waiting = { deliver = Function({}, {}), answered = Boolean, handled = Boolean, deadline = Number }
--- The input context. dest, iface: where its methods are. stops: end what it
--- listens to. no_v2: fcitx5 before SetCursorRectV2.
---: Context = { kind = String, conn = Bus, dest = String, iface = String, path = String, stops = List(Function({}, {})), no_v2 = Boolean }
--- What the input context was told last.
---: Told = { focus = Boolean, surrounding = Optional(String), rect = Optional(String) }
+-- A key that the window hasn't processed yet.
+--: PendingKeyEvent = { deliver_key = Function({}, {}), is_answered = Boolean, is_handled = Boolean, answer_deadline_ms = Number }
+-- service: "fcitx" or "ibus".
+-- lacks_set_cursor_rect_v2: For older versions of fcitx5.
+--: InputContext = { service = String, connection = Bus, bus_name = String, interface_name = String, object_path = String, unsubscribe_functions = List(Function({}, {})), lacks_set_cursor_rect_v2 = Boolean }
+-- What was last sent to the input context, as texts to compare with.
+--: SentState = { is_focus_sent = Boolean, surrounding_text_key = Optional(String), caret_rect_key = Optional(String) }
 
 local M = {}
 local InputMethodClient = {}
 InputMethodClient.__index = InputMethodClient
 
--- An input method that hasn't answered a key by then is taken not to have
--- handled it, so a stuck input method can't swallow typing.
-local KEY_ANSWER_MS = 1500
+-- Without an answer after this time, the window processes the key itself, so that typing still works if the input method hangs.
+local KEY_ANSWER_TIMEOUT_MS = 1500
 
 local DBUS_DEST, DBUS_PATH, DBUS_IFACE = "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus"
 
--- UTF-8 ---------------------------------------------------------------------
-
-local function is_cont(s, i)
-	--: is(s, String)
+local function is_continuation_byte(text, position)
+	--: is(text, String)
 	--: returns(Boolean)
-	return s:find("^[\128-\191]", i) ~= nil
+	return text:find("^[\128-\191]", position) ~= nil
 end
 
--- Code points in bytes [0, n) of s.
-local function chars_before(s, n)
-	--: is(s, String)
+local function count_code_points_before(text, byte_offset)
+	--: is(text, String)
 	--: returns(Number)
 	local count = 0
-	for i = 1, math.min(n, #s) do
-		if not is_cont(s, i) then count = count + 1 end
+	for position = 1, math.min(byte_offset, #text) do
+		if not is_continuation_byte(text, position) then count = count + 1 end
 	end
 	return count
 end
 
--- Byte offset of the code point n code points after byte offset o.
-local function advance(s, o, n)
-	--: is(s, String)
+local function move_forward(text, byte_offset, code_point_count)
+	--: is(text, String)
 	--: returns(Number)
-	while n > 0 and o < #s do
-		o = o + 1
-		while is_cont(s, o + 1) do o = o + 1 end
-		n = n - 1
+	while code_point_count > 0 and byte_offset < #text do
+		byte_offset = byte_offset + 1
+		while is_continuation_byte(text, byte_offset + 1) do byte_offset = byte_offset + 1 end
+		code_point_count = code_point_count - 1
 	end
-	return o
+	return byte_offset
 end
 
-local function retreat(s, o, n)
-	while n > 0 and o > 0 do
-		o = o - 1
-		while o > 0 and is_cont(s, o + 1) do o = o - 1 end
-		n = n - 1
+local function move_backward(text, byte_offset, code_point_count)
+	while code_point_count > 0 and byte_offset > 0 do
+		byte_offset = byte_offset - 1
+		while byte_offset > 0 and is_continuation_byte(text, byte_offset + 1) do byte_offset = byte_offset - 1 end
+		code_point_count = code_point_count - 1
 	end
-	return o
+	return byte_offset
 end
 
--- fcitx5 and IBus count in code points.
-local function char_offset(s, n) return advance(s, 0, n) end
+local function byte_offset_from_code_point_offset(text, code_point_offset) return move_forward(text, 0, code_point_offset) end
 
--- Services ------------------------------------------------------------------
-
--- fcitx5: capability bits (fcitx-utils/capabilityflags.h), text format
--- flags (textformatflags.h).
+-- From fcitx-utils/capabilityflags.h and textformatflags.h.
 local FCITX_PREEDIT, FCITX_FORMATTED, FCITX_SURROUNDING = 2, 16, 64
 local FCITX_RELATIVE_RECT, FCITX_REPORT_REPEAT = 2 ^ 24, 2 ^ 38
 local FCITX_UNDERLINE, FCITX_HIGHLIGHT = 8, 16
@@ -130,7 +100,7 @@ local FCITX_IM_PATH, FCITX_IM_IFACE = "/org/freedesktop/portal/inputmethod", "or
 local FCITX_IC_IFACE = "org.fcitx.Fcitx.InputContext1"
 local FCITX_NAMES = { "org.fcitx.Fcitx5", "org.freedesktop.portal.Fcitx" }
 
--- IBus: ibustypes.h, ibusattribute.h.
+-- From ibustypes.h and ibusattribute.h.
 local IBUS_CAP_PREEDIT, IBUS_CAP_FOCUS, IBUS_CAP_SURROUNDING = 1, 8, 32
 local IBUS_RELEASE = 2 ^ 30
 local IBUS_ATTR_UNDERLINE, IBUS_ATTR_BACKGROUND, IBUS_ATTR_HINT = 1, 3, 4
@@ -138,103 +108,103 @@ local IBUS_HINT_SELECTION, IBUS_HINT_NONE = 2, 256
 local IBUS_NAME, IBUS_PATH, IBUS_IFACE = "org.freedesktop.IBus", "/org/freedesktop/IBus", "org.freedesktop.IBus"
 local IBUS_IC_IFACE = "org.freedesktop.IBus.InputContext"
 
--- IBusText (ibustext.c): ("IBusText", {}, text, <("IBusAttrList", {}, [<attr>...])>);
--- an attribute is ("IBusAttribute", {}, type, value, start, end).
-local function ibus_text(text)
+-- An IBusText (ibustext.c) is ("IBusText", {}, text, <("IBusAttrList", {}, [<attribute>...])>). An attribute is
+-- ("IBusAttribute", {}, type, value, start, end), with its start and end in code points.
+local function ibus_text_from_string(text)
 	local attributes = items({ text_value("IBusAttrList"), items({}), items({}) })
 	return value.variant("(sa{sv}sv)", items({ text_value("IBusText"), items({}), text_value(text),
 		value.variant("(sa{sv}av)", attributes) }))
 end
 
--- The text of an IBusText and the attributes it has, their places in code
--- points; no text for anything else.
-local function ibus_unwrap(v)
-	--: is(v, Optional(value.Value))
-	--: returns(String, List(Attribute))
-	local attrs = {}
-	--: Attribute = { type = Number, value = Number, start = Number, finish = Number }
-	--: is(attrs, List(Attribute))
-	local t = as_items(as_variant_value(v)) or {}
-	if as_text(t[1]) ~= "IBusText" then return "", attrs end
-	local list = as_items(as_variant_value(t[4])) or {}
-	for _, a in ipairs(as_items(list[3]) or {}) do
-		local f = as_items(as_variant_value(a)) or {}
-		local kind, what, start, finish = as_number(f[3]), as_number(f[4]), as_number(f[5]), as_number(f[6])
-		if as_text(f[1]) == "IBusAttribute" and kind and what and start and finish then
-			attrs[#attrs + 1] = { type = kind, value = what, start = start, finish = finish }
+-- Returns an empty string and no attributes if the value isn't an IBusText.
+local function string_and_attributes_from_ibus_text(ibus_text)
+	--: is(ibus_text, Optional(value.Value))
+	--: returns(String, List(IBusAttribute))
+	local attributes = {}
+	--: IBusAttribute = { attribute_type = Number, attribute_value = Number, start_code_point_offset = Number, end_code_point_offset = Number }
+	--: is(attributes, List(IBusAttribute))
+	local text_fields = as_items(as_variant_value(ibus_text)) or {}
+	if as_text(text_fields[1]) ~= "IBusText" then return "", attributes end
+	local attribute_list_fields = as_items(as_variant_value(text_fields[4])) or {}
+	for _, attribute_variant in ipairs(as_items(attribute_list_fields[3]) or {}) do
+		local attribute_fields = as_items(as_variant_value(attribute_variant)) or {}
+		local attribute_type, attribute_value, start_code_point_offset, end_code_point_offset = as_number(attribute_fields[3]), as_number(attribute_fields[4]), as_number(attribute_fields[5]), as_number(attribute_fields[6])
+		if as_text(attribute_fields[1]) == "IBusAttribute" and attribute_type and attribute_value and start_code_point_offset and end_code_point_offset then
+			attributes[#attributes + 1] = { attribute_type = attribute_type, attribute_value = attribute_value, start_code_point_offset = start_code_point_offset, end_code_point_offset = end_code_point_offset }
 		end
 	end
-	return as_text(t[3]) or "", attrs
+	return as_text(text_fields[3]) or "", attributes
 end
 
--- Connection ----------------------------------------------------------------
-
-local function nothing_told()
-	--: returns(Told)
-	return { focus = false, surrounding = nil, rect = nil }
+local function create_empty_sent_state()
+	--: returns(SentState)
+	return { is_focus_sent = false, surrounding_text_key = nil, caret_rect_key = nil }
 end
 
-function M.create_client(system, callbacks)
-	--: is(system, InputMethodDependencies)
+function M.create_client(dependencies, callbacks)
+	--: is(dependencies, InputMethodDependencies)
 	--: is(callbacks, InputMethodCallbacks)
 	--: returns(InputMethodClient)
-	local queue = {}
-	--: is(queue, List(Waiting))
-	return setmetatable({ system = system, callbacks = callbacks, queue = queue, focused = false, state = nil,
-		preedit = nil, hidden = nil, pending = nil, sent = nothing_told(), session = nil, ibus_conn = nil, ic = nil,
-		searching = false }, InputMethodClient)
+	local pending_keys = {}
+	--: is(pending_keys, List(PendingKeyEvent))
+	return setmetatable({ dependencies = dependencies, callbacks = callbacks, pending_keys = pending_keys, is_window_focused = false, text_input_state = nil,
+		displayed_preedit = nil, latest_ibus_preedit = nil, pending_update = nil, sent_state = create_empty_sent_state(), session_connection = nil, ibus_connection = nil, input_context = nil,
+		is_searching = false }, InputMethodClient)
 end
 
-function InputMethodClient:active()
-	return self.focused and self.state ~= nil
+-- Returns whether keys go to the input method, if there is one.
+function InputMethodClient:accepts_keys()
+	--: returns(Boolean)
+	return self.is_window_focused and self.text_input_state ~= nil
 end
 
-function InputMethodClient:watch(conn)
-	--: is(conn, Bus)
+function InputMethodClient:watch_connection(connection)
+	--: is(connection, Bus)
 	--: returns()
-	conn:set_readable_callback(function()
-		conn:read_and_dispatch(0)
-		self:send_pending()
-		if conn.disconnect_reason then self:lost(conn) end
+	connection:set_readable_callback(function()
+		connection:read_and_dispatch(0)
+		self:send_pending_update()
+		if connection.disconnect_reason then self:discard_input_context(connection) end
 	end)
 end
 
--- The input context and connection are gone: keys waiting for an answer
--- count as not handled, and the next focused text field looks again.
-function InputMethodClient:lost(conn)
-	--: is(conn, Optional(Bus))
+-- The window processes all keys that weren't answered. The next time a text field gets the focus, the client looks for an input method
+-- again.
+-- connection: Is closed, too; nil: The connection still works.
+function InputMethodClient:discard_input_context(connection)
+	--: is(connection, Optional(Bus))
 	--: returns()
-	if conn then
-		conn:close()
-		if conn == self.session then self.session = nil end
-		if conn == self.ibus_conn then self.ibus_conn = nil end
+	if connection then
+		connection:close()
+		if connection == self.session_connection then self.session_connection = nil end
+		if connection == self.ibus_connection then self.ibus_connection = nil end
 	end
-	local ic = self.ic
-	if ic and not ic.conn.disconnect_reason then
-		for _, stop in ipairs(ic.stops) do stop() end
+	local input_context = self.input_context
+	if input_context and not input_context.connection.disconnect_reason then
+		for _, unsubscribe in ipairs(input_context.unsubscribe_functions) do unsubscribe() end
 	end
-	self.ic, self.searching = nil, false
-	for _, e in ipairs(self.queue) do e.answered = true end
-	self:flush()
+	self.input_context, self.is_searching = nil, false
+	for _, pending_key in ipairs(self.pending_keys) do pending_key.is_answered = true end
+	self:deliver_answered_keys()
 	self:set_preedit(nil)
-	self:send_pending()
+	self:send_pending_update()
 end
 
--- Looks for a service and makes an input context; asynchronous, so keys
--- typed meanwhile go straight to the window.
-function InputMethodClient:search()
-	if self.ic or self.searching then return end
-	self.searching = true
-	if not self.session then
-		local session = self.system.connect_session_bus()
-		self.session = session
-		if session then
-			self:watch(session)
-			-- fcitx5 going away.
-			session:subscribe_to_signal({ sender = DBUS_DEST, interface = DBUS_IFACE, member = "NameOwnerChanged" },
+-- Until an input method is found, the window processes all keys itself.
+function InputMethodClient:find_input_method()
+	--: returns()
+	if self.input_context or self.is_searching then return end
+	self.is_searching = true
+	if not self.session_connection then
+		local session_connection = self.dependencies.connect_session_bus()
+		self.session_connection = session_connection
+		if session_connection then
+			self:watch_connection(session_connection)
+			-- fcitx5 has quit.
+			session_connection:subscribe_to_signal({ sender_name = DBUS_DEST, interface_name = DBUS_IFACE, signal_name = "NameOwnerChanged" },
 				function(body)
-					local ic = self.ic
-					if ic and ic.kind == "fcitx" and as_text(body[2]) == ic.dest then self:lost(nil) end
+					local input_context = self.input_context
+					if input_context and input_context.service == "fcitx" and as_text(body[2]) == input_context.bus_name then self:discard_input_context(nil) end
 				end)
 		end
 	end
@@ -242,431 +212,439 @@ function InputMethodClient:search()
 end
 
 function InputMethodClient:try_ibus()
-	if self.ibus_conn then
-		self.ibus_conn:close()
-		self.ibus_conn = nil
+	--: returns()
+	if self.ibus_connection then
+		self.ibus_connection:close()
+		self.ibus_connection = nil
 	end
-	local conn = self.system.connect_ibus()
-	if not conn then
-		self.searching = false
+	local connection = self.dependencies.connect_ibus()
+	if not connection then
+		self.is_searching = false
 		return
 	end
-	self.ibus_conn = conn
-	self:watch(conn)
-	conn:call_method(IBUS_NAME, IBUS_PATH, IBUS_IFACE, "CreateInputContext", "s", { text_value(self.system.program_name) },
+	self.ibus_connection = connection
+	self:watch_connection(connection)
+	connection:call_method(IBUS_NAME, IBUS_PATH, IBUS_IFACE, "CreateInputContext", "s", { text_value(self.dependencies.program_name) },
 		function(reply)
-			local path = reply.is_success and as_text(reply.body[1])
-			if not path then return self:lost(conn) end
-			conn:call_method(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { text_value(IBUS_NAME) }, function(owner)
-				self:attach_ibus(conn, owner.is_success and as_text(owner.body[1]) or nil, path)
+			local object_path = reply.is_success and as_text(reply.body[1])
+			if not object_path then return self:discard_input_context(connection) end
+			connection:call_method(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { text_value(IBUS_NAME) }, function(owner)
+				self:use_ibus_context(connection, owner.is_success and as_text(owner.body[1]) or nil, object_path)
 			end)
 		end)
 end
 
--- Tries the services of fcitx5 from the i-th on, then IBus.
-function InputMethodClient:try_fcitx(i)
-	local name, session = FCITX_NAMES[i], self.session
-	if not name or not session then return self:try_ibus() end
-	session:call_method(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { text_value(name) }, function(owner)
+-- Tries the bus names of fcitx5, starting with the one at name_index, and then IBus.
+function InputMethodClient:try_fcitx(name_index)
+	--: is(name_index, Number)
+	--: returns()
+	local bus_name, session_connection = FCITX_NAMES[name_index], self.session_connection
+	if not bus_name or not session_connection then return self:try_ibus() end
+	session_connection:call_method(DBUS_DEST, DBUS_PATH, DBUS_IFACE, "GetNameOwner", "s", { text_value(bus_name) }, function(owner)
 		--: is(owner, Reply)
-		local unique = owner.is_success and as_text(owner.body[1])
-		if not unique then return self:try_fcitx(i + 1) end
-		local hints = items({ items({ text_value("program"), text_value(self.system.program_name) }),
+		local unique_name = owner.is_success and as_text(owner.body[1])
+		if not unique_name then return self:try_fcitx(name_index + 1) end
+		local hints = items({ items({ text_value("program"), text_value(self.dependencies.program_name) }),
 			items({ text_value("display"), text_value("wayland:") }) })
-		session:call_method(unique, FCITX_IM_PATH, FCITX_IM_IFACE, "CreateInputContext", "a(ss)", { hints }, function(reply)
+		session_connection:call_method(unique_name, FCITX_IM_PATH, FCITX_IM_IFACE, "CreateInputContext", "a(ss)", { hints }, function(reply)
 			--: is(reply, Reply)
-			local path = reply.is_success and as_text(reply.body[1])
-			if path then
-				self:attach_fcitx(session, unique, path)
+			local object_path = reply.is_success and as_text(reply.body[1])
+			if object_path then
+				self:use_fcitx_context(session_connection, unique_name, object_path)
 			else
-				self:try_fcitx(i + 1)
+				self:try_fcitx(name_index + 1)
 			end
 		end)
 	end)
 end
 
--- Uses this input context from now on. owner: the unique name whose signals
--- are its, when known.
-function InputMethodClient:attach(ic, owner, listeners)
-	--: is(ic, Context)
-	--: is(owner, Optional(String))
-	--: is(listeners, Map(String, Listener))
+-- owner_name: The unique name that sends the signals of the input context; nil: unknown.
+function InputMethodClient:use_input_context(input_context, owner_name, listeners_by_signal)
+	--: is(input_context, InputContext)
+	--: is(owner_name, Optional(String))
+	--: is(listeners_by_signal, Map(String, Listener))
 	--: returns()
-	self.ic, self.searching, self.sent = ic, false, nothing_told()
-	for member, fn in pairs(listeners) do
-		ic.stops[#ic.stops + 1] = ic.conn:subscribe_to_signal({ sender = owner, path = ic.path, interface = ic.iface, member = member },
-			function(body) if self.ic == ic then fn(body) end end)
+	self.input_context, self.is_searching, self.sent_state = input_context, false, create_empty_sent_state()
+	for signal_name, listener in pairs(listeners_by_signal) do
+		input_context.unsubscribe_functions[#input_context.unsubscribe_functions + 1] = input_context.connection:subscribe_to_signal({ sender_name = owner_name, object_path = input_context.object_path, interface_name = input_context.interface_name, signal_name = signal_name },
+			function(body) if self.input_context == input_context then listener(body) end end)
 	end
 end
 
-function InputMethodClient:attach_fcitx(conn, owner, path)
-	--: is(conn, Bus)
+function InputMethodClient:use_fcitx_context(connection, owner_name, object_path)
+	--: is(connection, Bus); is(owner_name, String); is(object_path, String)
 	--: returns()
-	local ic = { kind = "fcitx", conn = conn, dest = owner, iface = FCITX_IC_IFACE, path = path, stops = {}, no_v2 = false }
-	--: is(ic, Context)
-	self:attach(ic, owner, {
-		CommitString = function(b) self:commit(as_text(b[1])) end,
-		UpdateFormattedPreedit = function(b)
-			local segments, cursor = as_items(b[1]), as_number(b[2])
-			if segments and cursor then self:fcitx_preedit(segments, cursor) end
+	local input_context = { service = "fcitx", connection = connection, bus_name = owner_name, interface_name = FCITX_IC_IFACE, object_path = object_path, unsubscribe_functions = {}, lacks_set_cursor_rect_v2 = false }
+	--: is(input_context, InputContext)
+	self:use_input_context(input_context, owner_name, {
+		CommitString = function(arguments) self:add_committed_text(as_text(arguments[1])) end,
+		UpdateFormattedPreedit = function(arguments)
+			local segments, cursor = as_items(arguments[1]), as_number(arguments[2])
+			if segments and cursor then self:set_fcitx_preedit(segments, cursor) end
 		end,
-		DeleteSurroundingText = function(b) self:delete_chars(as_number(b[1]), as_number(b[2])) end,
-		ForwardKey = function(b)
-			local keysym, state, release = as_number(b[1]), as_number(b[2]), as_flag(b[3])
-			if keysym and state and release ~= nil then self.callbacks.on_key_forwarded(keysym, state, release) end
+		DeleteSurroundingText = function(arguments) self:add_surrounding_deletion(as_number(arguments[1]), as_number(arguments[2])) end,
+		ForwardKey = function(arguments)
+			local keysym, modifier_state, is_release = as_number(arguments[1]), as_number(arguments[2]), as_flag(arguments[3])
+			if keysym and modifier_state and is_release ~= nil then self.callbacks.on_key_forwarded(keysym, modifier_state, is_release) end
 		end,
 	})
-	self:ic_call("SetCapability", "t", { number(FCITX_PREEDIT + FCITX_FORMATTED + FCITX_SURROUNDING
+	self:call_input_context("SetCapability", "t", { number(FCITX_PREEDIT + FCITX_FORMATTED + FCITX_SURROUNDING
 		+ FCITX_REPORT_REPEAT + FCITX_RELATIVE_RECT) })
-	self:sync()
+	self:send_changed_state()
 end
 
-function InputMethodClient:attach_ibus(conn, owner, path)
-	--: is(conn, Bus)
-	--: is(owner, Optional(String))
+function InputMethodClient:use_ibus_context(connection, owner_name, object_path)
+	--: is(connection, Bus); is(object_path, String)
+	--: is(owner_name, Optional(String))
 	--: returns()
-	local ic = { kind = "ibus", conn = conn, dest = IBUS_NAME, iface = IBUS_IC_IFACE, path = path, stops = {}, no_v2 = false }
-	--: is(ic, Context)
-	local function preedit(b)
-		--: is(b, List(value.Value))
-		local cursor, visible = as_number(b[2]), as_flag(b[3])
-		if cursor and visible ~= nil then self:ibus_preedit(b[1], cursor, visible) end
+	local input_context = { service = "ibus", connection = connection, bus_name = IBUS_NAME, interface_name = IBUS_IC_IFACE, object_path = object_path, unsubscribe_functions = {}, lacks_set_cursor_rect_v2 = false }
+	--: is(input_context, InputContext)
+	local function on_preedit_updated(arguments)
+		--: is(arguments, List(value.Value))
+		local cursor_code_point_offset, is_visible = as_number(arguments[2]), as_flag(arguments[3])
+		if cursor_code_point_offset and is_visible ~= nil then self:set_ibus_preedit(arguments[1], cursor_code_point_offset, is_visible) end
 	end
-	--: is(preedit, Listener)
-	self:attach(ic, owner, {
-		CommitText = function(b) self:commit((ibus_unwrap(b[1]))) end,
-		UpdatePreeditText = preedit,
-		UpdatePreeditTextWithMode = preedit,
-		ShowPreeditText = function() self:set_preedit(self.hidden) end,
+	--: is(on_preedit_updated, Listener)
+	self:use_input_context(input_context, owner_name, {
+		CommitText = function(arguments) self:add_committed_text((string_and_attributes_from_ibus_text(arguments[1]))) end,
+		UpdatePreeditText = on_preedit_updated,
+		UpdatePreeditTextWithMode = on_preedit_updated,
+		ShowPreeditText = function() self:set_preedit(self.latest_ibus_preedit) end,
 		HidePreeditText = function() self:set_preedit(nil) end,
-		DeleteSurroundingText = function(b) self:delete_chars(as_number(b[1]), as_number(b[2])) end,
+		DeleteSurroundingText = function(arguments) self:add_surrounding_deletion(as_number(arguments[1]), as_number(arguments[2])) end,
 		RequireSurroundingText = function()
-			self.sent.surrounding = nil
-			self:sync()
+			self.sent_state.surrounding_text_key = nil
+			self:send_changed_state()
 		end,
-		ForwardKeyEvent = function(b)
-			local keysym, state = as_number(b[1]), as_number(b[3])
-			if keysym and state then
-				self.callbacks.on_key_forwarded(keysym, bit.band(state, IBUS_RELEASE - 1), bit.band(state, IBUS_RELEASE) ~= 0)
+		ForwardKeyEvent = function(arguments)
+			local keysym, modifier_state = as_number(arguments[1]), as_number(arguments[3])
+			if keysym and modifier_state then
+				self.callbacks.on_key_forwarded(keysym, bit.band(modifier_state, IBUS_RELEASE - 1), bit.band(modifier_state, IBUS_RELEASE) ~= 0)
 			end
 		end,
 	})
-	self:ic_call("SetCapabilities", "u", { number(IBUS_CAP_PREEDIT + IBUS_CAP_FOCUS + IBUS_CAP_SURROUNDING) })
-	-- The preedit is the window's to drop: the daemon must not commit it on
-	-- focus out or reset.
-	conn:call_method(IBUS_NAME, path, "org.freedesktop.DBus.Properties", "Set", "ssv", { text_value(IBUS_IC_IFACE),
+	self:call_input_context("SetCapabilities", "u", { number(IBUS_CAP_PREEDIT + IBUS_CAP_FOCUS + IBUS_CAP_SURROUNDING) })
+	-- Otherwise, the daemon would commit the preedit text itself on FocusOut and Reset.
+	connection:call_method(IBUS_NAME, object_path, "org.freedesktop.DBus.Properties", "Set", "ssv", { text_value(IBUS_IC_IFACE),
 		text_value("ClientCommitPreedit"), value.variant("(b)", items({ value.flag(true) })) }, function() end)
-	self:sync()
+	self:send_changed_state()
 end
 
--- Calls a method of the input context, if there is one.
-function InputMethodClient:ic_call(member, sig, args, on_reply)
-	--: is(args, List(value.Value))
-	--: is(on_reply, Optional(OnReply))
+-- Does nothing if there is no input context.
+function InputMethodClient:call_input_context(method_name, signature, arguments, on_reply)
+	--: is(method_name, String); is(signature, String)
+	--: is(arguments, List(value.Value))
+	--: is(on_reply, Optional(InputMethodReplyCallback))
 	--: returns()
-	local ic = self.ic
-	if ic then ic.conn:call_method(ic.dest, ic.path, ic.iface, member, sig, args, on_reply) end
+	local input_context = self.input_context
+	if input_context then input_context.connection:call_method(input_context.bus_name, input_context.object_path, input_context.interface_name, method_name, signature, arguments, on_reply) end
 end
 
--- State ---------------------------------------------------------------------
-
--- Sends what changed of focus, surrounding text and caret rectangle.
-function InputMethodClient:sync()
-	local ic = self.ic
-	if not ic then return end
-	local sent, st = self.sent, self.state
-	if not st or not self.focused then
-		if sent.focus then
-			if not st then self:ic_call("Reset", "", {}) end
-			self:ic_call("FocusOut", "", {})
+function InputMethodClient:send_changed_state()
+	--: returns()
+	local input_context = self.input_context
+	if not input_context then return end
+	local sent_state, text_input_state = self.sent_state, self.text_input_state
+	if not text_input_state or not self.is_window_focused then
+		if sent_state.is_focus_sent then
+			if not text_input_state then self:call_input_context("Reset", "", {}) end
+			self:call_input_context("FocusOut", "", {})
 		end
-		self.sent = nothing_told()
+		self.sent_state = create_empty_sent_state()
 		return
 	end
-	if not sent.focus then
-		self:ic_call("FocusIn", "", {})
-		sent.focus = true
+	if not sent_state.is_focus_sent then
+		self:call_input_context("FocusIn", "", {})
+		sent_state.is_focus_sent = true
 	end
-	local cursor, anchor = chars_before(st.text, st.cursor_byte), chars_before(st.text, st.anchor_byte)
-	local surrounding = st.text .. "\0" .. cursor .. "\0" .. anchor
-	if sent.surrounding ~= surrounding then
-		sent.surrounding = surrounding
-		if ic.kind == "fcitx" then
-			self:ic_call("SetSurroundingText", "suu", { text_value(st.text), number(cursor), number(anchor) })
+	local cursor_code_point_offset, anchor_code_point_offset = count_code_points_before(text_input_state.text, text_input_state.cursor_byte), count_code_points_before(text_input_state.text, text_input_state.anchor_byte)
+	local surrounding_text_key = text_input_state.text .. "\0" .. cursor_code_point_offset .. "\0" .. anchor_code_point_offset
+	if sent_state.surrounding_text_key ~= surrounding_text_key then
+		sent_state.surrounding_text_key = surrounding_text_key
+		if input_context.service == "fcitx" then
+			self:call_input_context("SetSurroundingText", "suu", { text_value(text_input_state.text), number(cursor_code_point_offset), number(anchor_code_point_offset) })
 		else
-			self:ic_call("SetSurroundingText", "vuu", { ibus_text(st.text), number(cursor), number(anchor) })
+			self:call_input_context("SetSurroundingText", "vuu", { ibus_text_from_string(text_input_state.text), number(cursor_code_point_offset), number(anchor_code_point_offset) })
 		end
 	end
-	local r = st.caret_rect
-	local key = table.concat({ r.x, r.y, r.width, r.height, st.scale }, ",")
-	if sent.rect ~= key then
-		sent.rect = key
-		self:send_rect(ic, r, st.scale)
+	local caret_rect = text_input_state.caret_rect
+	local caret_rect_key = table.concat({ caret_rect.x, caret_rect.y, caret_rect.width, caret_rect.height, text_input_state.scale }, ",")
+	if sent_state.caret_rect_key ~= caret_rect_key then
+		sent_state.caret_rect_key = caret_rect_key
+		self:send_caret_rect(input_context, caret_rect, text_input_state.scale)
 	end
 end
 
-function InputMethodClient:send_rect(ic, r, scale)
-	--: is(ic, Context)
-	--: is(r, display.LogicalRect)
+function InputMethodClient:send_caret_rect(input_context, caret_rect, scale)
+	--: is(scale, Number)
+	--: is(input_context, InputContext)
+	--: is(caret_rect, display.LogicalRect)
 	--: returns()
-	local rect = { number(math.floor(r.x)), number(math.floor(r.y)), number(math.ceil(r.width)), number(math.ceil(r.height)) }
-	--: is(rect, List(value.Value))
-	if ic.kind == "ibus" then
-		self:ic_call("SetCursorLocationRelative", "iiii", rect)
-	elseif ic.no_v2 then
-		self:ic_call("SetCursorRect", "iiii", rect)
+	local rect_arguments = { number(math.floor(caret_rect.x)), number(math.floor(caret_rect.y)), number(math.ceil(caret_rect.width)), number(math.ceil(caret_rect.height)) }
+	--: is(rect_arguments, List(value.Value))
+	if input_context.service == "ibus" then
+		self:call_input_context("SetCursorLocationRelative", "iiii", rect_arguments)
+	elseif input_context.lacks_set_cursor_rect_v2 then
+		self:call_input_context("SetCursorRect", "iiii", rect_arguments)
 	else
-		local scaled = { unpack(rect) }
-		scaled[#scaled + 1] = number(scale)
-		self:ic_call("SetCursorRectV2", "iiiid", scaled, function(reply)
-			if not reply.is_success and reply.error_name == "org.freedesktop.DBus.Error.UnknownMethod" and self.ic == ic then
-				ic.no_v2 = true
-				self:ic_call("SetCursorRect", "iiii", rect)
+		local scaled_rect_arguments = { unpack(rect_arguments) }
+		scaled_rect_arguments[#scaled_rect_arguments + 1] = number(scale)
+		self:call_input_context("SetCursorRectV2", "iiiid", scaled_rect_arguments, function(reply)
+			if not reply.is_success and reply.error_name == "org.freedesktop.DBus.Error.UnknownMethod" and self.input_context == input_context then
+				input_context.lacks_set_cursor_rect_v2 = true
+				self:call_input_context("SetCursorRect", "iiii", rect_arguments)
 			end
 		end)
 	end
 end
 
-function InputMethodClient:set_text_input_state(state)
-	--: is(state, Optional(ScaledTextInputState))
+-- text_input_state: nil: No text field has the focus.
+function InputMethodClient:set_text_input_state(text_input_state)
+	--: is(text_input_state, Optional(ScaledTextInputState))
 	--: returns()
-	local was = self.state
-	self.state = state
-	if state and not was then
-		self.preedit = nil
-		if self.focused then self:search() end
+	local previous_state = self.text_input_state
+	self.text_input_state = text_input_state
+	if text_input_state and not previous_state then
+		self.displayed_preedit = nil
+		if self.is_window_focused then self:find_input_method() end
 	end
-	self:sync()
+	self:send_changed_state()
 end
 
-function InputMethodClient:set_window_focused(focused)
-	self.focused = focused
-	if focused and self.state then self:search() end
-	self:sync()
-end
-
--- Input method updates ------------------------------------------------------
-
--- The event the next updates go into, or nil while no text field is focused.
-function InputMethodClient:next_event()
-	if not self.state then return nil end
-	local p = self.pending
-	if not p then
-		p = { preedit = nil, committed_text = nil, surrounding_deletion = nil }
-		--: is(p, InputMethodUpdate)
-		self.pending = p
-	end
-	return p
-end
-
-function InputMethodClient:commit(text)
-	--: is(text, Optional(String))
+function InputMethodClient:set_window_focused(is_focused)
+	--: is(is_focused, Boolean)
 	--: returns()
-	if not text then return end
-	local p = self:next_event()
-	if p then p.committed_text = (p.committed_text or "") .. text end
+	self.is_window_focused = is_focused
+	if is_focused and self.text_input_state then self:find_input_method() end
+	self:send_changed_state()
 end
 
-function InputMethodClient:send_pending()
-	local p = self.pending
-	self.pending = nil
-	if p and self.state then
-		p.preedit = self.preedit
-		self.callbacks.on_update(p)
+-- Returns the update that later changes are added to, or nil if no text field has the focus.
+function InputMethodClient:get_pending_update()
+	--: returns(Optional(InputMethodUpdate))
+	if not self.text_input_state then return nil end
+	local pending_update = self.pending_update
+	if not pending_update then
+		pending_update = { preedit = nil, committed_text = nil, surrounding_deletion = nil }
+		--: is(pending_update, InputMethodUpdate)
+		self.pending_update = pending_update
+	end
+	return pending_update
+end
+
+function InputMethodClient:add_committed_text(committed_text)
+	--: is(committed_text, Optional(String))
+	--: returns()
+	if not committed_text then return end
+	local pending_update = self:get_pending_update()
+	if pending_update then pending_update.committed_text = (pending_update.committed_text or "") .. committed_text end
+end
+
+function InputMethodClient:send_pending_update()
+	--: returns()
+	local pending_update = self.pending_update
+	self.pending_update = nil
+	if pending_update and self.text_input_state then
+		pending_update.preedit = self.displayed_preedit
+		self.callbacks.on_update(pending_update)
 	end
 end
 
-local function preedit_key(p)
-	--: is(p, Optional(InputMethodPreedit))
+local function get_preedit_key(preedit)
+	--: is(preedit, Optional(InputMethodPreedit))
 	--: returns(String)
-	if not p then return "" end
-	local parts = { p.text, tostring(p.cursor_start_byte), tostring(p.cursor_end_byte) }
-	for _, seg in ipairs(p.segments or {}) do parts[#parts + 1] = seg.start_byte .. ":" .. seg.end_byte .. seg.style end
+	if not preedit then return "" end
+	local parts = { preedit.text, tostring(preedit.cursor_start_byte), tostring(preedit.cursor_end_byte) }
+	for _, segment in ipairs(preedit.segments or {}) do parts[#parts + 1] = segment.start_byte .. ":" .. segment.end_byte .. segment.style end
 	return table.concat(parts, "\0")
 end
 
--- Takes a new preedit; an event follows when it differs from the shown one.
-function InputMethodClient:set_preedit(p)
-	--: is(p, Optional(InputMethodPreedit))
+function InputMethodClient:set_preedit(preedit)
+	--: is(preedit, Optional(InputMethodPreedit))
 	--: returns()
-	if preedit_key(p) == preedit_key(self.preedit) then return end
-	self.preedit = p
-	self:next_event()
+	if get_preedit_key(preedit) == get_preedit_key(self.displayed_preedit) then return end
+	self.displayed_preedit = preedit
+	self:get_pending_update()
 end
 
--- A preedit with its caret at byte offset cursor (nil: hidden), or nil for no
--- text.
-local function new_preedit(text, cursor, segments)
+-- cursor_byte: nil: The caret is hidden. Returns nil if there is no text.
+local function create_preedit(text, cursor_byte, segments)
 	--: is(text, String)
-	--: is(cursor, Optional(Number))
+	--: is(cursor_byte, Optional(Number))
 	--: is(segments, List(PreeditSegment))
 	--: returns(Optional(InputMethodPreedit))
 	if text == "" then return nil end
-	return { text = text, cursor_start_byte = cursor, cursor_end_byte = cursor, segments = #segments > 0 and segments or nil }
+	return { text = text, cursor_start_byte = cursor_byte, cursor_end_byte = cursor_byte, segments = #segments > 0 and segments or nil }
 end
 
--- fcitx: segments (text, format flags) and the caret as a byte offset.
-function InputMethodClient:fcitx_preedit(segments, cursor)
-	--: is(segments, List(value.Value))
+-- formatted_segments: Each has a text and its format flags.
+-- cursor_byte: Negative: The caret is hidden.
+function InputMethodClient:set_fcitx_preedit(formatted_segments, cursor_byte)
+	--: is(cursor_byte, Number)
+	--: is(formatted_segments, List(value.Value))
 	--: returns()
-	local text, styled = "", {}
-	--: is(styled, List(PreeditSegment))
-	for _, seg in ipairs(segments) do
-		local parts = as_items(seg) or {}
-		local part, flags = as_text(parts[1]) or "", as_number(parts[2]) or 0
-		local style = bit.band(flags, FCITX_HIGHLIGHT) ~= 0 and "highlight"
-			or bit.band(flags, FCITX_UNDERLINE) ~= 0 and "underline" or nil
-		if style and part ~= "" then styled[#styled + 1] = { start_byte = #text, end_byte = #text + #part, style = style } end
-		text = text .. part
+	local text, preedit_segments = "", {}
+	--: is(preedit_segments, List(PreeditSegment))
+	for _, formatted_segment in ipairs(formatted_segments) do
+		local segment_fields = as_items(formatted_segment) or {}
+		local segment_text, format_flags = as_text(segment_fields[1]) or "", as_number(segment_fields[2]) or 0
+		local style = bit.band(format_flags, FCITX_HIGHLIGHT) ~= 0 and "highlight"
+			or bit.band(format_flags, FCITX_UNDERLINE) ~= 0 and "underline" or nil
+		if style and segment_text ~= "" then preedit_segments[#preedit_segments + 1] = { start_byte = #text, end_byte = #text + #segment_text, style = style } end
+		text = text .. segment_text
 	end
-	self:set_preedit(new_preedit(text, cursor >= 0 and math.min(cursor, #text) or nil, styled))
+	self:set_preedit(create_preedit(text, cursor_byte >= 0 and math.min(cursor_byte, #text) or nil, preedit_segments))
 end
 
--- Segments that don't overlap, in order: where styled ranges overlap,
--- highlight wins over underline.
-local function flatten(ranges)
-	--: is(ranges, List(PreeditSegment))
+-- Returns segments in the order of the text. Where they overlapped, "highlight" takes precedence over "underline".
+local function remove_overlaps(segments)
+	--: is(segments, List(PreeditSegment))
 	--: returns(List(PreeditSegment))
-	local cuts, seen = {}, {}
-	for _, r in ipairs(ranges) do
-		for _, o in ipairs({ r.start_byte, r.end_byte }) do
-			if not seen[o] then
-				seen[o] = true
-				cuts[#cuts + 1] = o
+	local boundaries, is_known_boundary = {}, {}
+	for _, segment in ipairs(segments) do
+		for _, boundary in ipairs({ segment.start_byte, segment.end_byte }) do
+			if not is_known_boundary[boundary] then
+				is_known_boundary[boundary] = true
+				boundaries[#boundaries + 1] = boundary
 			end
 		end
 	end
-	table.sort(cuts)
-	local out, a = {}, nil
-	--: is(out, List(PreeditSegment))
-	for _, b in ipairs(cuts) do
-		if a then
+	table.sort(boundaries)
+	local result, start_byte = {}, nil
+	--: is(result, List(PreeditSegment))
+	for _, end_byte in ipairs(boundaries) do
+		if start_byte then
 			local style = nil
-			for _, r in ipairs(ranges) do
-				if r.start_byte <= a and r.end_byte >= b and style ~= "highlight" then style = r.style end
+			for _, segment in ipairs(segments) do
+				if segment.start_byte <= start_byte and segment.end_byte >= end_byte and style ~= "highlight" then style = segment.style end
 			end
-			local last = out[#out]
-			if style and last and last.style == style and last.end_byte == a then
-				last.end_byte = b
+			local last_segment = result[#result]
+			if style and last_segment and last_segment.style == style and last_segment.end_byte == start_byte then
+				last_segment.end_byte = end_byte
 			elseif style then
-				out[#out + 1] = { start_byte = a, end_byte = b, style = style }
+				result[#result + 1] = { start_byte = start_byte, end_byte = end_byte, style = style }
 			end
 		end
-		a = b
+		start_byte = end_byte
 	end
-	return out
+	return result
 end
 
--- IBus: an IBusText, the caret in code points, and whether it is shown.
-function InputMethodClient:ibus_preedit(v, cursor, visible)
-	--: is(v, Optional(value.Value))
+-- ibus_text: An IBusText.
+function InputMethodClient:set_ibus_preedit(ibus_text, cursor_code_point_offset, is_visible)
+	--: is(cursor_code_point_offset, Number); is(is_visible, Boolean)
+	--: is(ibus_text, Optional(value.Value))
 	--: returns()
-	local text, attrs = ibus_unwrap(v)
-	local styled = {}
-	--: is(styled, List(PreeditSegment))
-	for _, a in ipairs(attrs) do
+	local text, attributes = string_and_attributes_from_ibus_text(ibus_text)
+	local preedit_segments = {}
+	--: is(preedit_segments, List(PreeditSegment))
+	for _, attribute in ipairs(attributes) do
 		local style = nil
-		if a.type == IBUS_ATTR_BACKGROUND or (a.type == IBUS_ATTR_HINT and a.value == IBUS_HINT_SELECTION) then
+		if attribute.attribute_type == IBUS_ATTR_BACKGROUND or (attribute.attribute_type == IBUS_ATTR_HINT and attribute.attribute_value == IBUS_HINT_SELECTION) then
 			style = "highlight"
-		elseif a.type == IBUS_ATTR_UNDERLINE and a.value ~= 0
-			or a.type == IBUS_ATTR_HINT and a.value ~= IBUS_HINT_NONE then
+		elseif attribute.attribute_type == IBUS_ATTR_UNDERLINE and attribute.attribute_value ~= 0
+			or attribute.attribute_type == IBUS_ATTR_HINT and attribute.attribute_value ~= IBUS_HINT_NONE then
 			style = "underline"
 		end
-		if style and a.finish > a.start then
-			styled[#styled + 1] = { start_byte = char_offset(text, a.start), end_byte = char_offset(text, a.finish), style = style }
+		if style and attribute.end_code_point_offset > attribute.start_code_point_offset then
+			preedit_segments[#preedit_segments + 1] = { start_byte = byte_offset_from_code_point_offset(text, attribute.start_code_point_offset), end_byte = byte_offset_from_code_point_offset(text, attribute.end_code_point_offset), style = style }
 		end
 	end
-	self.hidden = new_preedit(text, char_offset(text, cursor), flatten(styled))
-	self:set_preedit(visible and self.hidden or nil)
+	self.latest_ibus_preedit = create_preedit(text, byte_offset_from_code_point_offset(text, cursor_code_point_offset), remove_overlaps(preedit_segments))
+	self:set_preedit(is_visible and self.latest_ibus_preedit or nil)
 end
 
--- Deletes size code points starting offset code points from the caret
--- (negative: before it). Only ranges that touch the caret (or selection)
--- can be told to the window; others are dropped rather than deleting the
--- wrong text.
-function InputMethodClient:delete_chars(offset, size)
-	--: is(offset, Optional(Number))
-	--: is(size, Optional(Number))
+-- code_point_offset: From the caret to the start of the text to delete; negative: before the caret. Requests whose text doesn't touch the
+-- selection are ignored, since updates can't express them.
+function InputMethodClient:add_surrounding_deletion(code_point_offset, code_point_count)
+	--: is(code_point_offset, Optional(Number))
+	--: is(code_point_count, Optional(Number))
 	--: returns()
-	local st = self.state
-	if not st or not offset or not size then return end
-	-- What is deleted ends at or after the caret, and starts at or before it.
-	local rest = size + math.min(offset, 0)
-	if offset > 0 or rest < 0 then return end
-	local lo, hi = math.min(st.cursor_byte, st.anchor_byte), math.max(st.cursor_byte, st.anchor_byte)
-	local before, after = lo - retreat(st.text, lo, -offset), advance(st.text, hi, rest) - hi
-	-- An event deletes first, so a deletion after a commit can't join it.
-	if self.pending and self.pending.committed_text then self:send_pending() end
-	local p = self:next_event()
-	if p then
-		local d = p.surrounding_deletion or { before_length_bytes = 0, after_length_bytes = 0 }
-		p.surrounding_deletion = { before_length_bytes = d.before_length_bytes + before, after_length_bytes = d.after_length_bytes + after }
+	local text_input_state = self.text_input_state
+	if not text_input_state or not code_point_offset or not code_point_count then return end
+	local code_point_count_after = code_point_count + math.min(code_point_offset, 0)
+	if code_point_offset > 0 or code_point_count_after < 0 then return end
+	local selection_start_byte, selection_end_byte = math.min(text_input_state.cursor_byte, text_input_state.anchor_byte), math.max(text_input_state.cursor_byte, text_input_state.anchor_byte)
+	local before_length_bytes, after_length_bytes = selection_start_byte - move_backward(text_input_state.text, selection_start_byte, -code_point_offset), move_forward(text_input_state.text, selection_end_byte, code_point_count_after) - selection_end_byte
+	-- An update deletes before it inserts the committed text, so a deletion after a commit needs a new update.
+	if self.pending_update and self.pending_update.committed_text then self:send_pending_update() end
+	local pending_update = self:get_pending_update()
+	if pending_update then
+		local deletion = pending_update.surrounding_deletion or { before_length_bytes = 0, after_length_bytes = 0 }
+		pending_update.surrounding_deletion = { before_length_bytes = deletion.before_length_bytes + before_length_bytes, after_length_bytes = deletion.after_length_bytes + after_length_bytes }
 	end
 end
 
--- Keys ------------------------------------------------------------------------
-
-function InputMethodClient:flush()
-	local first = self.queue[1]
-	while first and first.answered do
-		table.remove(self.queue, 1)
-		if not first.handled then
-			self:send_pending()
-			first.deliver()
+-- Keeps the order of the keys: stops at the first one without an answer.
+function InputMethodClient:deliver_answered_keys()
+	--: returns()
+	local first_key = self.pending_keys[1]
+	while first_key and first_key.is_answered do
+		table.remove(self.pending_keys, 1)
+		if not first_key.is_handled then
+			self:send_pending_update()
+			first_key.deliver_key()
 		end
-		first = self.queue[1]
+		first_key = self.pending_keys[1]
 	end
 end
 
-function InputMethodClient:process_key_event(k, deliver)
-	--: is(k, InputMethodKeyEvent)
+-- deliver_key: Called if the window must process the key itself: now, or when the input method has answered this key and all earlier ones.
+function InputMethodClient:process_key_event(key_event, deliver_key)
+	--: is(deliver_key, Function({}, {}))
+	--: is(key_event, InputMethodKeyEvent)
 	--: returns()
-	local ic = self.ic
-	local waits = ic ~= nil and self:active()
-	local e = { deliver = deliver, answered = not waits, handled = false, deadline = self.system.now_ms() + KEY_ANSWER_MS }
-	--: is(e, Waiting)
-	self.queue[#self.queue + 1] = e
-	if not ic or not waits then return self:flush() end
-	local function answer(reply)
+	local input_context = self.input_context
+	local needs_answer = input_context ~= nil and self:accepts_keys()
+	local pending_key = { deliver_key = deliver_key, is_answered = not needs_answer, is_handled = false, answer_deadline_ms = self.dependencies.now_ms() + KEY_ANSWER_TIMEOUT_MS }
+	--: is(pending_key, PendingKeyEvent)
+	self.pending_keys[#self.pending_keys + 1] = pending_key
+	if not input_context or not needs_answer then return self:deliver_answered_keys() end
+	local function on_answer(reply)
 		--: is(reply, Reply)
-		if e.answered then return end
-		e.answered, e.handled = true, reply.is_success and as_flag(reply.body[1]) == true
-		self:flush()
+		if pending_key.is_answered then return end
+		pending_key.is_answered, pending_key.is_handled = true, reply.is_success and as_flag(reply.body[1]) == true
+		self:deliver_answered_keys()
 	end
-	--: is(answer, OnReply)
-	if ic.kind == "fcitx" then
-		local state = k.is_repeat and k.real_modifier_mask + FCITX_REPEAT_STATE or k.real_modifier_mask
-		self:ic_call("ProcessKeyEvent", "uuubu", { number(k.keysym), number(k.keycode), number(state), value.flag(k.is_release),
-			number(k.time_ms % 4294967296) }, answer)
+	--: is(on_answer, InputMethodReplyCallback)
+	if input_context.service == "fcitx" then
+		local modifier_state = key_event.is_repeat and key_event.real_modifier_mask + FCITX_REPEAT_STATE or key_event.real_modifier_mask
+		self:call_input_context("ProcessKeyEvent", "uuubu", { number(key_event.keysym), number(key_event.keycode), number(modifier_state), value.flag(key_event.is_release),
+			number(key_event.time_ms % 4294967296) }, on_answer)
 	else
-		local state = k.is_release and k.real_modifier_mask + IBUS_RELEASE or k.real_modifier_mask
-		self:ic_call("ProcessKeyEvent", "uuu", { number(k.keysym), number(k.keycode - 8), number(state) }, answer)
+		local modifier_state = key_event.is_release and key_event.real_modifier_mask + IBUS_RELEASE or key_event.real_modifier_mask
+		self:call_input_context("ProcessKeyEvent", "uuu", { number(key_event.keysym), number(key_event.keycode - 8), number(modifier_state) }, on_answer)
 	end
 end
 
+-- Returns when expire_unanswered_keys must be called, or nil if no key waits for an answer.
 function InputMethodClient:get_answer_deadline_ms()
-	local head = self.queue[1]
-	return head and not head.answered and head.deadline or nil
+	--: returns(Optional(Number))
+	local first_key = self.pending_keys[1]
+	return first_key and not first_key.is_answered and first_key.answer_deadline_ms or nil
 end
 
-function InputMethodClient:expire_unanswered_keys(now)
-	for _, e in ipairs(self.queue) do
-		if not e.answered and now >= e.deadline then e.answered = true end
+function InputMethodClient:expire_unanswered_keys(now_ms)
+	--: is(now_ms, Number)
+	--: returns()
+	for _, pending_key in ipairs(self.pending_keys) do
+		if not pending_key.is_answered and now_ms >= pending_key.answer_deadline_ms then pending_key.is_answered = true end
 	end
-	self:flush()
+	self:deliver_answered_keys()
 end
 
 function InputMethodClient:close()
-	local ic = self.ic
-	if ic and ic.kind == "fcitx" then
-		self:ic_call("DestroyIC", "", {})
-	elseif ic then
-		ic.conn:call_method(IBUS_NAME, ic.path, "org.freedesktop.IBus.Service", "Destroy", "", {})
+	--: returns()
+	local input_context = self.input_context
+	if input_context and input_context.service == "fcitx" then
+		self:call_input_context("DestroyIC", "", {})
+	elseif input_context then
+		input_context.connection:call_method(IBUS_NAME, input_context.object_path, "org.freedesktop.IBus.Service", "Destroy", "", {})
 	end
-	self.ic = nil
-	if self.session then self.session:close() end
-	if self.ibus_conn then self.ibus_conn:close() end
-	self.session, self.ibus_conn = nil, nil
+	self.input_context = nil
+	if self.session_connection then self.session_connection:close() end
+	if self.ibus_connection then self.ibus_connection:close() end
+	self.session_connection, self.ibus_connection = nil, nil
 end
 
 return M

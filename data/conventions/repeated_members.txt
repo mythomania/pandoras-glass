@@ -2138,29 +2138,23 @@ lua/browser_client/upload.lua Running: from state
 lua/browser_client/upload.lua Options: browser bytes reach doing now_ms
 lua/browser_client/upload.lua Uploading: stop
 lua/browser_client/viewers.lua Options: browser parts side buffers reach file_of seen blank can_change has_models view_of types now_ms log sound
-lua/input/compose.lua LocaleDataSource: root read
-lua/input/compose.lua ComposeParseOptions: locale source home read
-lua/input/compose.lua Token: kind value
-lua/input/compose.lua Node: next text
-lua/input/compose.lua ComposeTable: root
-lua/input/compose.lua Range: first last
-lua/input/compose.lua Data: letters
-lua/input/compose_files.lua ComposeFileOptions: getenv read_file locale decompress
-lua/dbus/polled_connection.lua PolledConnectionOptions: connect watch uid now_ms memory
+lua/input/compose.lua ComposeParseOptions: locale_name read_file
+lua/input/compose.lua ComposeToken: token_type
+lua/input/compose.lua InclusiveCodePointRange: first_code_point last_code_point
+lua/input/compose_files.lua ComposeFileOptions: read_file locale_name decompress
+lua/dbus/polled_connection.lua PolledConnectionOptions: user_id now_ms memory
 lua/dbus/polled_connection.lua IncomingReply: body error_name
-lua/dbus/polled_connection.lua SignalMatchRule: sender path interface member
-lua/dbus/polled_connection.lua IncomingCall: path interface member body sender
+lua/dbus/polled_connection.lua SignalMatchRule: sender_name object_path interface_name
+lua/dbus/polled_connection.lua IncomingCall: object_path interface_name method_name arguments sender_name
 lua/dbus/polled_connection.lua OutgoingReply: signature body error_name
-lua/dbus/polled_connection.lua ParsedMessage: kind body path interface member error_name id silent serial sender
+lua/dbus/polled_connection.lua ParsedMessage: message_type body object_path interface_name error_name sender_name
 lua/input/input_method.lua PreeditSegment: start_byte end_byte style
 lua/input/input_method.lua InputMethodPreedit: text segments
+lua/dbus/served_object.lua ServedInterface: interface_name
 lua/input/dbus_input_method.lua InputMethodDependencies: program_name now_ms
 lua/input/dbus_input_method.lua ScaledTextInputState: scale
 lua/input/dbus_input_method.lua InputMethodKeyEvent: keysym keycode time_ms is_repeat
-lua/input/dbus_input_method.lua Waiting: answered
-lua/input/dbus_input_method.lua Context: kind conn path stops
-lua/input/dbus_input_method.lua Told: focus surrounding rect
-lua/input/dbus_input_method.lua Attribute: type value start finish
+lua/input/dbus_input_method.lua InputContext: service connection object_path interface_name
 lua/input/keyboard.lua InterpretedKeyPress: key_name text keysym
 lua/input/xkb_keymap.lua Modifier: name
 lua/input/xkb_keymap.lua KeyTypeEntry: declared_mask resolved_mask
@@ -2194,10 +2188,10 @@ lua/kernel/sysfs_documentation.lua Pattern: pattern length
 lua/kernel/netlink.lua Attribute: name number type node
 lua/kernel/netlink.lua Attributes: by_name
 lua/kernel/netlink.lua Operation: name doc does request reply set header takes group
-lua/kernel/netlink.lua Message: flags number body
+lua/kernel/netlink.lua Message: message_type flags number body
 lua/kernel/netlink.lua Family: name version operations groups sets ask answer
 lua/kernel/yaml.lua Node: text items fields order
-lua/keys/global_shortcuts.lua ShortcutTrigger: key shift ctrl alt super
+lua/keys/global_shortcuts.lua ShortcutTrigger: key_name has_shift has_ctrl has_alt has_super
 lua/keys/global_shortcuts.lua ShortcutRequest: description
 lua/keys/global_shortcuts.lua ShortcutAssignedEvent: discriminator shortcut_request
 lua/keys/global_shortcuts.lua ShortcutPressedEvent: discriminator shortcut_request
@@ -2916,7 +2910,7 @@ lua/pages/box_tree.lua Part: what style element box
 lua/pages/chromium.lua Png: decode
 lua/pages/chromium.lua Options: tools program place png arguments
 lua/pages/code_highlighting.lua Known: tree
-lua/pages/css.lua Word: text number unit from to is_whole
+lua/pages/css.lua Word: token_type text number unit from to is_whole
 lua/pages/css.lua Declaration: name is_important from to
 lua/pages/css.lua StyleRule: discriminator prelude declarations rules from
 lua/pages/css.lua AtRule: discriminator name prelude rules declarations from to
@@ -3829,7 +3823,7 @@ lua/terminals/terminal.lua Part: x y width height
 lua/terminals/terminal.lua Stretch: text column look
 lua/terminals/terminal.lua Character: discriminator text
 lua/terminals/terminal.lua Named: discriminator name
-lua/terminals/terminal.lua Press: key has_shift has_ctrl has_alt
+lua/terminals/terminal.lua Press: key has_shift has_ctrl has_alt has_super
 lua/terminals/terminal.lua Point: discriminator button column row x y has_shift has_ctrl has_alt
 lua/terminals/terminal.lua Size: columns rows
 lua/terminals/terminal.lua PictureData: kind width height bytes
@@ -4452,7 +4446,7 @@ lua/wayland/sway.lua Away: shown beside
 lua/wayland/sway.lua Layout: by there recent
 lua/wayland/toplevel_tag_pinning.lua On: conn manager
 lua/wayland/text_input.lua Connection: new_id adopt send global bind
-lua/wayland/text_input.lua Sent: enabled surrounding content rect
+lua/wayland/text_input.lua Sent: enabled content
 lua/wayland/touch.lua Finger: id surface popup x y told up
 lua/wayland/touch.lua Waiting: event
 lua/wayland/window.lua System: app_id hyprland desktop conn memory now_ms log glyphs card read_keymap
@@ -4473,7 +4467,7 @@ lua/web/codec.lua BytesSuccess: discriminator bytes sensitivity
 lua/web/codec.lua EncodedEvent: discriminator value sensitivity
 lua/web/codec.lua RemoteMethod: side_effects can_destroy_data call subscribe_to_events
 lua/web/codec.lua RegisteredObject: address type_name sensitivity
-lua/web/codec.lua CallRequest: address side_effects types_hash
+lua/web/codec.lua CallRequest: address method_name side_effects types_hash
 lua/web/codec.lua DecodedSuccess: discriminator value type_name
 lua/web/codec.lua DecodedEvent: discriminator value
 lua/web/codec.lua Endpoint: find_object subscribe_to_events
@@ -4592,7 +4586,7 @@ lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms
 lua/windows/commands.lua Seen: size mtime mtime_nsec
 lua/windows/commands.lua Snapshot: files is_whole
 lua/windows/worker_process.lua Options: c memory turns root now_ms log
-lua/windows/window_events.lua Event: kind time shift ctrl alt super numbers text
+lua/windows/window_events.lua Event: kind time shift ctrl alt numbers text
 lua/windows/window_events.lua Screen: name about all free scale
 lua/windows/window_events.lua Desk: own screens
 lua/windows/formats.lua Out: format mime to

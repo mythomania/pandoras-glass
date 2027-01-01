@@ -448,6 +448,21 @@ Help while editing and highlighting, with the terms of tree-sitter and the Langu
 | `language_id` | what the protocol calls a language, as opposed to the name in `writing.languages` |
 | `shebang` | the first line of a script, starting with `#!` |
 
+Keyboard, input methods and global shortcuts:
+
+| Term | Meaning |
+|---|---|
+| `keycode` | the number of a physical key, as in the keymap: evdev's + 8 |
+| `keysym` | the number of what a key means, such as a letter or Escape, as in xkbcommon. `key_name` is our name of a key in events and shortcuts |
+| `layout` | one of the layouts of a keymap, such as German. Keymaps and the Wayland protocol call it a group. `layout_index` is from 0, `layout_number` from 1 |
+| `level` | which keysyms a key has with certain modifiers, such as with Shift |
+| real modifier, virtual modifier | one of the eight modifiers of the X protocol; one that a keymap declares and maps to real ones, such as Alt |
+| `modifier_mask` | modifiers as bits. `effective_modifier_mask`: the pressed, latched and locked ones together |
+| Compose sequence, dead key | keys that type a character together, as listed in a Compose file; a key that changes the next letter, such as an accent |
+| `locale_data` | the X locale data, which contains the Compose files |
+| `committed_text`, `surrounding_deletion` | text that an input method inserts; how much text around the selection it deletes |
+| `trigger` | the keys of a global shortcut, as the XDG portal calls them |
+
 In all parts:
 
 | Term | Meaning |

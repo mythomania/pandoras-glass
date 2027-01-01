@@ -178,8 +178,8 @@ end
 --: }
 --: extends(InterpretedKeyPress, data_exchange.PressedModifiers)
 
--- Returns nil if the key press types nothing: a modifier, a key without a keysym, or a part of a Compose sequence that isn't complete or was
--- canceled.
+-- Returns nil if the key press types nothing: a modifier, a key without a keysym, or a part of a Compose sequence that isn't complete or
+-- was canceled.
 function Keyboard:process_key_press(keycode)
 	--: is(keycode, Number)
 	--: returns(Optional(InterpretedKeyPress))

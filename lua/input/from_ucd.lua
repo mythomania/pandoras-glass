@@ -1,89 +1,89 @@
--- Writes lua/input/compose_data.lua, the Unicode data dead keys are composed with when no Compose sequence covers them (input.compose):
+-- Writes lua/input/compose_data.lua, the Unicode data for dead keys without a Compose sequence (input.compose):
 --
---   bin/luajit lua/input/from_ucd.lua UCD [OUT-FILE]
+--   bin/luajit lua/input/from_ucd.lua UCD [OUTPUT-FILE]
 --
--- UCD: a folder with UnicodeData.txt, CompositionExclusions.txt, DerivedGeneralCategory.txt (in its extracted/ folder as published) and
--- Scripts.txt of one version, see ucd.lua.
+-- UCD: A folder with UnicodeData.txt, CompositionExclusions.txt, DerivedGeneralCategory.txt (published in the folder extracted) and
+-- Scripts.txt, all of the same version. See ucd.lua.
 --
--- The tables:
---   ccc: Canonical_Combining_Class runs (start, count, class) of non-zero classes.
---   decompositions: cp, n, then the n code points of its canonical decomposition (one level, as UnicodeData gives it).
---   compositions: first, second, composite for every canonical pair that NFC composes, i.e. two-character decompositions that are not
---     Full_Composition_Exclusion (CompositionExclusions.txt, plus singletons and decompositions starting with a non-starter, as UAX #15
---     derives it).
---   letters, greek: ranges (start, end) of General_Category L* and of Script=Greek.
+-- The tables that it writes:
+--   combining_classes: Runs of code points with the same Canonical_Combining_Class other than 0: the first one, their number, the class.
+--   decompositions: A code point, the length of its canonical decomposition, and the code points of the decomposition. These can be
+--     decomposable themselves, as in UnicodeData.txt.
+--   compositions: The first code point, the second one, and the one that NFC combines them to. Leaves out Full_Composition_Exclusion:
+--     CompositionExclusions.txt, decompositions to one code point, and decompositions that start with a non-starter (UAX #15).
+--   letter_ranges, greek_ranges: The first and the last code point of ranges with General_Category L*, and with Script=Greek.
 local root = arg[0]:match("^(.*)lua/input/[^/]*$")
 local formatted = loadfile(root .. "lua/pdog/formatted_text.lua")(root .. ".")
-local ucd = dofile(root .. "lua/unicode/from_ucd/ucd.lua")(assert(arg[1], "lua/input/from_ucd.lua UCD [OUT-FILE]"))
-local out = arg[2] or root .. "lua/input/compose_data.lua"
+local ucd = dofile(root .. "lua/unicode/from_ucd/ucd.lua")(assert(arg[1], "lua/input/from_ucd.lua UCD [OUTPUT-FILE]"))
+local output_path = arg[2] or root .. "lua/input/compose_data.lua"
 
--- The ranges whose value is wanted, in order, with those that touch as one.
-local function ranges_of(name, is_wanted)
-	local found, merged = {}, {}
+-- Returns the ranges whose value is wanted, sorted, and with adjacent ones merged.
+local function format_ranges(name, is_wanted)
+	local wanted_ranges, merged_ranges = {}, {}
 	for _, range in ipairs(ucd.read_ranges(name)) do
-		if is_wanted(range.value) then found[#found + 1] = range end
+		if is_wanted(range.value) then wanted_ranges[#wanted_ranges + 1] = range end
 	end
-	table.sort(found, function(a, b) return a.first_code_point < b.first_code_point end)
-	for _, range in ipairs(found) do
-		local before = merged[#merged]
-		if before and range.first_code_point <= before.last_code_point + 1 then
-			before.last_code_point = math.max(before.last_code_point, range.last_code_point)
+	table.sort(wanted_ranges, function(a, b) return a.first_code_point < b.first_code_point end)
+	for _, range in ipairs(wanted_ranges) do
+		local previous_range = merged_ranges[#merged_ranges]
+		if previous_range and range.first_code_point <= previous_range.last_code_point + 1 then
+			previous_range.last_code_point = math.max(previous_range.last_code_point, range.last_code_point)
 		else
-			merged[#merged + 1] = range
+			merged_ranges[#merged_ranges + 1] = range
 		end
 	end
-	local texts = {}
-	for i, range in ipairs(merged) do texts[i] = ("0x%x, 0x%x"):format(range.first_code_point, range.last_code_point) end
-	return texts
+	local range_texts = {}
+	for position, range in ipairs(merged_ranges) do range_texts[position] = ("0x%x, 0x%x"):format(range.first_code_point, range.last_code_point) end
+	return range_texts
 end
 
--- The code points of UnicodeData.txt are in order.
-local classes, runs, decomposed = {}, {}, {}
+-- UnicodeData.txt is sorted by code point.
+local combining_classes, combining_class_runs, canonical_decompositions = {}, {}, {}
 for fields in ucd.iterate_rows("UnicodeData") do
-	local cp, class = tonumber(fields[1], 16), tonumber(fields[4])
-	if class ~= 0 then
-		classes[cp] = class
-		local run = runs[#runs]
-		if run and run.first + run.count == cp and run.class == class then
-			run.count = run.count + 1
+	local code_point, combining_class = tonumber(fields[1], 16), tonumber(fields[4])
+	if combining_class ~= 0 then
+		combining_classes[code_point] = combining_class
+		local last_run = combining_class_runs[#combining_class_runs]
+		if last_run and last_run.first_code_point + last_run.count == code_point and last_run.combining_class == combining_class then
+			last_run.count = last_run.count + 1
 		else
-			runs[#runs + 1] = { first = cp, count = 1, class = class }
+			combining_class_runs[#combining_class_runs + 1] = { first_code_point = code_point, count = 1, combining_class = combining_class }
 		end
 	end
 	if fields[6] ~= "" and fields[6]:sub(1, 1) ~= "<" then
-		local parts = {}
-		for part in fields[6]:gmatch("%x+") do parts[#parts + 1] = tonumber(part, 16) end
-		decomposed[#decomposed + 1] = { cp = cp, parts = parts }
+		local decomposed_code_points = {}
+		for hexadecimal in fields[6]:gmatch("%x+") do decomposed_code_points[#decomposed_code_points + 1] = tonumber(hexadecimal, 16) end
+		canonical_decompositions[#canonical_decompositions + 1] = { code_point = code_point, parts = decomposed_code_points }
 	end
 end
-local excluded = {}
-for fields in ucd.iterate_rows("CompositionExclusions") do excluded[tonumber(fields[1], 16)] = true end
+local is_excluded = {}
+for fields in ucd.iterate_rows("CompositionExclusions") do is_excluded[tonumber(fields[1], 16)] = true end
 
-local ccc, decompositions, pairs_of_two, compositions = {}, {}, {}, {}
-for i, run in ipairs(runs) do ccc[i] = ("0x%x, %d, %d"):format(run.first, run.count, run.class) end
-for i, one in ipairs(decomposed) do
-	local texts = {}
-	for k, part in ipairs(one.parts) do texts[k] = ("0x%x"):format(part) end
-	decompositions[i] = ("0x%x, %d, %s"):format(one.cp, #one.parts, table.concat(texts, ", "))
-	if #one.parts == 2 and not classes[one.parts[1]] and not excluded[one.cp] then pairs_of_two[#pairs_of_two + 1] = one end
+local combining_class_items, decomposition_items, composable_decompositions, composition_items = {}, {}, {}, {}
+for position, run in ipairs(combining_class_runs) do combining_class_items[position] = ("0x%x, %d, %d"):format(run.first_code_point, run.count, run.combining_class) end
+for position, decomposition in ipairs(canonical_decompositions) do
+	local code_point_texts = {}
+	for part_position, code_point in ipairs(decomposition.parts) do code_point_texts[part_position] = ("0x%x"):format(code_point) end
+	decomposition_items[position] = ("0x%x, %d, %s"):format(decomposition.code_point, #decomposition.parts, table.concat(code_point_texts, ", "))
+	if #decomposition.parts == 2 and not combining_classes[decomposition.parts[1]] and not is_excluded[decomposition.code_point] then composable_decompositions[#composable_decompositions + 1] = decomposition end
 end
-table.sort(pairs_of_two, function(a, b)
+table.sort(composable_decompositions, function(a, b)
 	if a.parts[1] ~= b.parts[1] then return a.parts[1] < b.parts[1] end
 	return a.parts[2] < b.parts[2]
 end)
-for i, one in ipairs(pairs_of_two) do compositions[i] = ("0x%x, 0x%x, 0x%x"):format(one.parts[1], one.parts[2], one.cp) end
-local letters = ranges_of("DerivedGeneralCategory", function(value) return value:find("^L[ultmo]$") end)
-local greek = ranges_of("Scripts", function(value) return value == "Greek" end)
+for position, decomposition in ipairs(composable_decompositions) do composition_items[position] = ("0x%x, 0x%x, 0x%x"):format(decomposition.parts[1], decomposition.parts[2], decomposition.code_point) end
+local letter_ranges = format_ranges("DerivedGeneralCategory", function(value) return value:find("^L[ultmo]$") end)
+local greek_ranges = format_ranges("Scripts", function(value) return value == "Greek" end)
 
 local version = ucd.read_version("DerivedGeneralCategory")
-local file = assert(io.open(out, "wb"))
+local file = assert(io.open(output_path, "wb"))
 file:write(formatted(table.concat({ "-- Generated by lua/input/from_ucd.lua from the Unicode Character Database ", version, ".\n",
 	"-- Do not edit; the generator documents the tables.\nreturn {\n",
 	'\tversion = "', version, '",\n',
-	"\tccc = {\n", ucd.format_items(ccc, 6, "\t"), "\n\t},\n",
-	"\tdecompositions = {\n", ucd.format_items(decompositions, 5, "\t"), "\n\t},\n",
-	"\tcompositions = {\n", ucd.format_items(compositions, 5, "\t"), "\n\t},\n",
-	"\tletters = {\n", ucd.format_items(letters, 8, "\t"), "\n\t},\n",
-	"\tgreek = {\n", ucd.format_items(greek, 8, "\t"), "\n\t},\n}\n" })))
+	"\tcombining_classes = {\n", ucd.format_items(combining_class_items, 6, "\t"), "\n\t},\n",
+	"\tdecompositions = {\n", ucd.format_items(decomposition_items, 5, "\t"), "\n\t},\n",
+	"\tcompositions = {\n", ucd.format_items(composition_items, 5, "\t"), "\n\t},\n",
+	"\tletter_ranges = {\n", ucd.format_items(letter_ranges, 8, "\t"), "\n\t},\n",
+	"\tgreek_ranges = {\n", ucd.format_items(greek_ranges, 8, "\t"), "\n\t},\n}\n" })))
 file:close()
-print(out, #ccc .. " ccc runs, " .. #decompositions .. " decompositions, " .. #compositions .. " compositions, " .. #letters .. " letter ranges")
+print(output_path, #combining_class_items .. " runs of combining classes, " .. #decomposition_items .. " decompositions, " .. #composition_items .. " compositions, " .. #letter_ranges .. " letter ranges")
