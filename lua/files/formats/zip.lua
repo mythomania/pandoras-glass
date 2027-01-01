@@ -16,7 +16,7 @@ local results = require("results")
 local decompressed_random_access = require("files.decompressed_random_access")
 
 --: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
---: extends(ZipFormatDependencies, decompressed_random_access.Tools)
+--: extends(ZipFormatDependencies, decompressed_random_access.InflateDependencies)
 --: extends(ZipFormatDependencies, results.EventLoop)
 --: local Running = results.Operation
 --: local Entry = zip_parts.Entry
@@ -234,7 +234,7 @@ return function(tools)
 						if #got.value ~= count then return callback(results.failed("the archive is incomplete")) end
 						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return callback(got) end
 						-- Whoever reads it from the beginning on gets it checked.
-						decompressed_random_access.slowly(tools, steps, got.value, function(slice)
+						decompressed_random_access.process_in_steps(tools, steps, got.value, function(slice)
 							crc, checked = inflate.crc32(crc, slice) % 2 ^ 32, checked + #slice
 							return nil
 						end, function()
@@ -252,28 +252,28 @@ return function(tools)
 			return { read_part = read_part, unpacks_before_bytes = file.unpacked_bytes_before_start and file.unpacked_bytes_before_start + entry.local_header_offset }
 		end
 		local function start()
-			--: returns(decompressed_random_access.Stream)
+			--: returns(decompressed_random_access.ChunkStream)
 			local stream = nil
-			--: is(stream, Optional(decompressed_random_access.Stream))
-			return { read = function(callback)
+			--: is(stream, Optional(decompressed_random_access.ChunkStream))
+			return { read_next_chunk = function(callback)
 				local steps = results.create_operation_sequence()
 				local function go_on(own)
-					--: is(own, decompressed_random_access.Stream)
+					--: is(own, decompressed_random_access.ChunkStream)
 					--: returns()
-					steps.set_current_operation(own.read(callback))
+					steps.set_current_operation(own.read_next_chunk(callback))
 				end
 				if stream then go_on(stream) else
 					find_content(steps, file, entry, callback, function(from)
 						-- As gzip data, whose head and end say no more than what is known here (RFC 1952).
-						local own = decompressed_random_access.inflating(tools, file, from, entry.packed_bytes, "\31\139\8\0\0\0\0\0\0\255", four(entry.crc) .. four(entry.size % 2 ^ 32))
+						local own = decompressed_random_access.create_inflate_stream(tools, file, from, entry.packed_bytes, "\31\139\8\0\0\0\0\0\0\255", four(entry.crc) .. four(entry.size % 2 ^ 32))
 						stream = own
 						go_on(own)
 					end)
 				end
 				return steps.operation
-			end, close = function() if stream then stream.close() end end }
+			end, close_chunk_stream = function() if stream then stream.close_chunk_stream() end end }
 		end
-		return { read_part = decompressed_random_access.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacked_bytes_before_start or 0) + (file.unpacked_bytes_before_start and entry.local_header_offset or 0) }
+		return { read_part = decompressed_random_access.create_range_reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacked_bytes_before_start or 0) + (file.unpacked_bytes_before_start and entry.local_header_offset or 0) }
 	end
 
 	local function list(steps, file, fail, next_)
@@ -345,7 +345,7 @@ return function(tools)
 		local whole = new.discriminator == "link" and new.leads_to or new.content or ""
 		local packed, packed_bytes, crc, at = {}, 0, 0, 0
 		--: is(packed, List(String))
-		decompressed_random_access.slowly(tools, steps, whole, function(piece)
+		decompressed_random_access.process_in_steps(tools, steps, whole, function(piece)
 			at = at + #piece
 			-- crc32 may give a number below zero.
 			crc = inflate.crc32(crc, piece) % 2 ^ 32

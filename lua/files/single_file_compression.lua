@@ -1,115 +1,116 @@
--- The part shared by formats that compress a single content, such as gzip: a Format of lua/files/container_formats.lua.
---
---   one_content({ tools, name, recognize, look }) -> the Format
---     look(steps, file, fail, next_): next_(seen): what the file says about its content, how to read it (start: a Stream of files.decompressed_random_access), and how to replace it. pack: nil if it can't be
---       written. pack() -> { piece(text, told): the packed bytes for it, finish(told): the bytes after the last piece, close(): abandons it }
+-- Creates a ContainerFormat for files with a single compressed content, such as gzip.
 local files = require("files.file")
 local container_formats = require("files.container_formats")
-local property = require("search.property")
 local property = require("search.property")
 local results = require("results")
 local decompressed_random_access = require("files.decompressed_random_access")
 
---: local Running = results.Operation
---: Packer = { piece = Function({ String, results.ResultCallback(String) }, { Running }), finish = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
---: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), properties = List(property.Property), start = Function({}, { decompressed_random_access.Stream }), pack = Optional(Function({}, { Packer })) }
---: Look = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Seen }, {}) }, {})
---: Options = { tools = results.EventLoop, name = String, recognize = Function({ files.File, results.ResultCallback(Boolean) }, { Running }), look = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Seen }, {}) }, {}) }
+--: local Operation = results.Operation
+-- compress_chunk(bytes, callback), finish_compression(callback): Return the compressed bytes to write next.
+-- cancel_compression(): Releases what the compressor uses.
+--: Compressor = { compress_chunk = Function({ String, results.ResultCallback(String) }, { Operation }), finish_compression = Function({ results.ResultCallback(String) }, { Operation }), cancel_compression = Function({}, {}) }
+-- What the file says about its content, and how to read and write it.
+-- open_content_stream(): Returns a stream from the beginning.
+-- create_compressor: nil if the format can't be written.
+--: CompressedFileInfo = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), content_properties = List(property.Property), open_content_stream = Function({}, { decompressed_random_access.ChunkStream }), create_compressor = Optional(Function({}, { Compressor })) }
+-- Takes the operation sequence, the file, on_failed and the continuation.
+--: ReadCompressedFileInfo = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ CompressedFileInfo }, {}) }, {})
+--: CompressionFormatOptions = { event_loop = results.EventLoop, name = String, is_recognized = Function({ files.File, results.ResultCallback(Boolean) }, { Operation }), read_compressed_file_info = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ CompressedFileInfo }, {}) }, {}) }
 
-local function new(options)
-	--: is(options, Options)
+local function create_compression_format(options)
+	--: is(options, CompressionFormatOptions)
 	--: returns(container_formats.ContainerFormat)
-	local tools = options.tools
-	-- The surrounding file of each content. Contents are the same file if those are.
-	local outer_of = weak_map() --: is(outer_of, Map(files.File, files.File))
+	local event_loop = options.event_loop
+	-- Two contents are the same file if their outer files are.
+	local outer_file_by_content = weak_map() --: is(outer_file_by_content, Map(files.File, files.File))
 
-	local content_of
-	function content_of(outer, seen)
-		--: is(outer, files.File)
-		--: is(seen, Seen)
+	local content_from_outer_file
+	function content_from_outer_file(outer_file, file_info)
+		--: is(outer_file, files.File)
+		--: is(file_info, CompressedFileInfo)
 		--: returns(files.File)
-		local read_part = decompressed_random_access.reader(tools, seen.start, seen.size_bytes)
-		local outer_replace, outer_in_pieces, pack = outer.replace, outer.replace_in_chunks, seen.pack
+		local read_part = decompressed_random_access.create_range_reader(event_loop, file_info.open_content_stream, file_info.size_bytes)
+		local replace_outer_file, replace_outer_file_in_chunks, create_compressor = outer_file.replace, outer_file.replace_in_chunks, file_info.create_compressor
 		local content = { is_same_as = function(other_file)
-			local other_outer = outer_of[other_file]
-			return other_outer ~= nil and outer.is_same_as(other_outer)
-		end, size_bytes = seen.size_bytes, changed_at_unix_seconds = seen.changed_at_unix_seconds, is_program = nil, unpacked_bytes_before_start = outer.unpacked_bytes_before_start or 0, data_losses_on_change = outer.data_losses_on_change,
+			local other_outer_file = outer_file_by_content[other_file]
+			return other_outer_file ~= nil and outer_file.is_same_as(other_outer_file)
+		end, size_bytes = file_info.size_bytes, changed_at_unix_seconds = file_info.changed_at_unix_seconds, is_program = nil, unpacked_bytes_before_start = outer_file.unpacked_bytes_before_start or 0, data_losses_on_change = outer_file.data_losses_on_change,
 			read_part = read_part, read = function() error("it's set below") end } --: is(content, files.File)
-		outer_of[content] = outer
+		outer_file_by_content[content] = outer_file
 		content.read = function(callback) return files.read_whole_file(content, callback) end
-		if #seen.properties > 0 then content.list_properties = function(callback) return results.deliver_later(tools, callback, results.success(seen.properties)) end end
-		local function replaced(steps, callback)
-			--: is(steps, results.OperationSequence)
+		if #file_info.content_properties > 0 then content.list_properties = function(callback) return results.deliver_later(event_loop, callback, results.success(file_info.content_properties)) end end
+		local function create_replacement_callback(operation_sequence, callback)
+			--: is(operation_sequence, results.OperationSequence)
 			--: is(callback, results.ResultCallback(files.File))
 			--: returns(results.ResultCallback(files.File))
 			return function(result)
 				--: is(result, results.Result(files.File))
 				if result.discriminator ~= "done" then return callback(result) end
-				local new = result.value
-				options.look(steps, new, function(trouble) callback({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(now) callback(results.success(content_of(new, now))) end)
+				local create_compression_format = result.value
+				options.read_compressed_file_info(operation_sequence, create_compression_format, function(error_result) callback({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(error_result) }) end, function(new_file_info) callback(results.success(content_from_outer_file(create_compression_format, new_file_info))) end)
 			end
 		end
-		if pack and (outer_replace or outer_in_pieces) then
-			local pieces = outer_in_pieces ~= nil and not outer.is_size_needed_first
-			if outer_in_pieces and pieces then
+		if create_compressor and (replace_outer_file or replace_outer_file_in_chunks) then
+			local can_replace_in_chunks = replace_outer_file_in_chunks ~= nil and not outer_file.is_size_needed_first
+			if replace_outer_file_in_chunks and can_replace_in_chunks then
 				content.is_size_needed_first = false
-				content.replace_in_chunks = function(coming, callback)
-					local steps = results.create_operation_sequence()
-					steps.set_current_operation(outer_in_pieces({ size_bytes = nil }, function(begun)
-						if begun.discriminator ~= "done" then return callback(begun) end
-						local writing, packer, came = begun.value, pack(), 0
-						local own_writing = { write = function(text, wrote)
+				content.replace_in_chunks = function(expected_size, callback)
+					local opening_sequence = results.create_operation_sequence()
+					opening_sequence.set_current_operation(replace_outer_file_in_chunks({ size_bytes = nil }, function(writer_result)
+						if writer_result.discriminator ~= "done" then return callback(writer_result) end
+						local outer_writer, compressor, received_byte_count = writer_result.value, create_compressor(), 0
+						local content_writer = { write = function(bytes, write_callback)
 							local operation_sequence = results.create_operation_sequence()
-							came = came + #text
-							operation_sequence.set_current_operation(packer.piece(text, function(packed) if packed.discriminator == "done" then operation_sequence.set_current_operation(writing.write(packed.value, wrote)) else wrote(packed) end end))
+							received_byte_count = received_byte_count + #bytes
+							operation_sequence.set_current_operation(compressor.compress_chunk(bytes, function(compression_result) if compression_result.discriminator == "done" then operation_sequence.set_current_operation(outer_writer.write(compression_result.value, write_callback)) else write_callback(compression_result) end end))
 							return operation_sequence.operation
-						end, finish = function(finished)
-							if coming.size_bytes and came ~= coming.size_bytes then return results.deliver_later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
-							local own = results.create_operation_sequence_with_progress()
-							own.set_current_operation(packer.finish(function(packed)
-								if packed.discriminator ~= "done" then return finished(packed) end
-								own.set_current_operation(writing.write(packed.value, function(written)
-									if written.discriminator ~= "done" then return finished(written) end
-									own.set_current_operation(writing.finish(replaced(own, finished)))
+						end, finish = function(finish_callback)
+							if expected_size.size_bytes and received_byte_count ~= expected_size.size_bytes then return results.deliver_later(event_loop, finish_callback, results.failed(("received %.0f bytes instead of %.0f"):format(received_byte_count, expected_size.size_bytes))) end
+							local finish_sequence = results.create_operation_sequence_with_progress()
+							finish_sequence.set_current_operation(compressor.finish_compression(function(compression_result)
+								if compression_result.discriminator ~= "done" then return finish_callback(compression_result) end
+								finish_sequence.set_current_operation(outer_writer.write(compression_result.value, function(write_result)
+									if write_result.discriminator ~= "done" then return finish_callback(write_result) end
+									finish_sequence.set_current_operation(outer_writer.finish(create_replacement_callback(finish_sequence, finish_callback)))
 								end))
 							end))
-							return own.operation
-						end, cancel = function(gone)
-							packer.close()
-							return writing.cancel(gone)
-						end } --: is(own_writing, files.FileContentWriter)
-						callback(results.success(own_writing))
+							return finish_sequence.operation
+						end, cancel = function(cancel_callback)
+							compressor.cancel_compression()
+							return outer_writer.cancel(cancel_callback)
+						end } --: is(content_writer, files.FileContentWriter)
+						callback(results.success(content_writer))
 					end))
-					return steps.operation
+					return opening_sequence.operation
 				end
 			end
-			content.replace = function(text, callback)
-				local in_pieces = content.replace_in_chunks
-				if in_pieces then return files.write_in_chunks(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.COPY_CHUNK_BYTES, callback) end
-				local steps, packer = results.create_operation_sequence_with_progress(), pack()
-				steps.set_current_operation(packer.piece(text, function(first)
-					if first.discriminator ~= "done" then return callback(first) end
-					steps.set_current_operation(packer.finish(function(last)
-						if last.discriminator ~= "done" then return callback(last) end
-						local all = first.value .. last.value
-						if outer_replace then return steps.set_current_operation(outer_replace(all, replaced(steps, callback))) end
-						if outer_in_pieces then steps.set_current_operation(files.write_in_chunks(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.COPY_CHUNK_BYTES, replaced(steps, callback))) end
+			content.replace = function(bytes, callback)
+				local replace_in_chunks = content.replace_in_chunks
+				if replace_in_chunks then return files.write_in_chunks(function(writer_result) return replace_in_chunks({ size_bytes = #bytes }, writer_result) end, bytes, files.COPY_CHUNK_BYTES, callback) end
+				local operation_sequence, compressor = results.create_operation_sequence_with_progress(), create_compressor()
+				operation_sequence.set_current_operation(compressor.compress_chunk(bytes, function(first_result)
+					if first_result.discriminator ~= "done" then return callback(first_result) end
+					operation_sequence.set_current_operation(compressor.finish_compression(function(last_result)
+						if last_result.discriminator ~= "done" then return callback(last_result) end
+						local compressed_bytes = first_result.value .. last_result.value
+						if replace_outer_file then return operation_sequence.set_current_operation(replace_outer_file(compressed_bytes, create_replacement_callback(operation_sequence, callback))) end
+						if replace_outer_file_in_chunks then operation_sequence.set_current_operation(files.write_in_chunks(function(writer_result) return replace_outer_file_in_chunks({ size_bytes = #compressed_bytes }, writer_result) end, compressed_bytes, files.COPY_CHUNK_BYTES, create_replacement_callback(operation_sequence, callback))) end
 					end))
 				end))
-				return steps.operation
+				return operation_sequence.operation
 			end
 		end
 		return content
 	end
 
-	return { name = options.name, is_recognized = options.recognize, read_inner_content = function(file, callback)
-		local steps = results.create_operation_sequence()
-		options.look(steps, file, callback, function(seen)
-			local found = { discriminator = "one content", file = content_of(file, seen) } --: is(found, container_formats.InnerContent)
-			callback(results.success(found))
+	return { name = options.name, is_recognized = options.is_recognized, read_inner_content = function(file, callback)
+		local operation_sequence = results.create_operation_sequence()
+		options.read_compressed_file_info(operation_sequence, file, callback, function(file_info)
+			local inner_content = { discriminator = "one content", file = content_from_outer_file(file, file_info) } --: is(inner_content, container_formats.InnerContent)
+			callback(results.success(inner_content))
 		end)
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end
 
-return new
+return create_compression_format

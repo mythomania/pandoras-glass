@@ -7,16 +7,17 @@ local random_access = require("files.decompressed_random_access")
 
 -- open_archive(): Returns the archive at its beginning.
 -- Returns a function that creates the stream of an entry from its index.
-return function(tools, open_archive)
-	--: is(tools, results.EventLoop)
-	--: is(open_archive, Function({}, { libarchives.Archive }))
+return function(event_loop, open_archive)
+	--: is(event_loop, results.EventLoop)
+	--: is(open_archive, Function({}, { libarchives.SequentialArchive }))
+	--: returns(Function({ Number }, { random_access.ChunkStream }))
 	-- entry_bytes_read: How much of the content of the current entry was read.
 	local archive, current_entry_index, entry_bytes_read = nil, 0, 0
-	--: is(archive, Optional(libarchives.Archive))
+	--: is(archive, Optional(libarchives.SequentialArchive))
 	local waiting_reads, is_busy = {}, false
 	--: is(waiting_reads, List(Function({}, {})))
 	local function restart()
-		if archive then archive.close() end
+		if archive then archive.close_archive() end
 		archive, current_entry_index, entry_bytes_read = nil, 0, 0
 	end
 	local function finish_read()
@@ -24,13 +25,13 @@ return function(tools, open_archive)
 		local next_read = table.remove(waiting_reads, 1)
 		if next_read then
 			is_busy = true
-			tools.schedule(next_read, tools.now_ms())
+			event_loop.schedule(next_read, event_loop.now_ms())
 		end
 	end
 	return function(entry_index)
 		--: is(entry_index, Number)
 		local stream_bytes_read, is_closed = 0, false
-		local stream = { close = function() is_closed = true end, read = function(callback)
+		local stream = { close_chunk_stream = function() is_closed = true end, read_next_chunk = function(callback)
 			local operation_sequence = results.create_operation_sequence()
 			local function finish_with_result(result)
 				--: is(result, results.Result(String))
@@ -41,11 +42,11 @@ return function(tools, open_archive)
 			local function continue_reading()
 				--: returns()
 				if operation_sequence.is_canceled() or is_closed then return finish_with_result({ discriminator = "stopped" }) end
-				if archive and (archive.is_closed() or current_entry_index > entry_index or current_entry_index == entry_index and entry_bytes_read > stream_bytes_read) then restart() end
+				if archive and (archive.is_archive_closed() or current_entry_index > entry_index or current_entry_index == entry_index and entry_bytes_read > stream_bytes_read) then restart() end
 				local current_archive = archive or open_archive()
 				archive = current_archive
 				if current_entry_index < entry_index then
-					return operation_sequence.set_current_operation(current_archive.next_entry(function(result)
+					return operation_sequence.set_current_operation(current_archive.read_next_entry(function(result)
 						if result.discriminator == "done" and result.value.entry then
 							current_entry_index, entry_bytes_read = current_entry_index + 1, 0
 							return continue_reading()
@@ -54,7 +55,7 @@ return function(tools, open_archive)
 						if result.discriminator == "done" then finish_with_result(results.failed("it's no longer in the archive")) else finish_with_result(result) end
 					end))
 				end
-				operation_sequence.set_current_operation(current_archive.read(function(result)
+				operation_sequence.set_current_operation(current_archive.read_content_chunk(function(result)
 					if result.discriminator ~= "done" then
 						restart()
 						return finish_with_result(result)
@@ -70,10 +71,10 @@ return function(tools, open_archive)
 			if is_busy then waiting_reads[#waiting_reads + 1] = continue_reading
 			else
 				is_busy = true
-				tools.schedule(continue_reading, tools.now_ms())
+				event_loop.schedule(continue_reading, event_loop.now_ms())
 			end
 			return operation_sequence.operation
-		end } --: is(stream, random_access.Stream)
+		end } --: is(stream, random_access.ChunkStream)
 		return stream
 	end
 end

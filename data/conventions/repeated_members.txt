@@ -1638,11 +1638,11 @@ lua/files/archive.lua Item: path discriminator size_bytes changed_at_unix_second
 lua/files/archive.lua Listing: items problems
 lua/files/archive.lua Content: read_part
 lua/files/archive.lua Kept: item path is_program
-lua/files/archive.lua New: path discriminator leads_to same_as is_program size_bytes content
+lua/files/archive.lua New: path discriminator leads_to is_program size_bytes content
 lua/files/archive.lua Job: file listing kept new
 lua/files/archive.lua Segment: from_byte count_bytes text
 lua/files/archive.lua Writer: before piece after size_bytes
-lua/files/archive.lua Codec: name recognize list content write
+lua/files/archive.lua Codec: name list content write
 lua/files/archive.lua Options: tools codec
 lua/files/archive.lua Raw: write finish give_up
 lua/files/archive.lua Latest: version
@@ -1665,9 +1665,9 @@ lua/files/file_search.lua PropertyReader: read_properties
 lua/files/formats/asar.lua Entry: names fields offset size problem
 lua/files/formats/asar.lua Tree: fields files
 lua/files/formats/asar.lua Directory: content_at fields
-lua/files/formats/gzip.lua Head: flags seconds name comment
-lua/files/formats/gzip_packer.lua Tools: now_unix_seconds
-lua/files/formats/libarchive_single_file.lua Options: event_loop libarchive
+lua/files/formats/gzip.lua GzipHeader: flags changed_at_unix_seconds
+lua/files/formats/gzip_packer.lua GzipCompressorDependencies: now_unix_seconds
+lua/files/formats/libarchive_single_file.lua LibarchiveCompressionOptions: event_loop libarchive
 lua/files/formats/libarchive_archives.lua Options: event_loop libarchive
 lua/files/formats/libarchive_archives.lua Entry: index first is_encrypted
 lua/files/formats/tar.lua EventLoopWithUnixTime: now_unix_seconds
@@ -1687,10 +1687,8 @@ lua/files/container_formats.lua ContainerFormat: name is_recognized
 lua/files/file_categories.lua FileCategory: id label
 lua/files/link_resolution.lua LinkReader: is_link read_link
 lua/files/link_resolution.lua WatchPathInspector: can_write find_file_type
-lua/files/libarchive.lua Entry: path discriminator size_bytes seconds mode leads_to same_as is_encrypted
-lua/files/libarchive.lua Next: entry
-lua/files/libarchive.lua Archive: read close is_closed
-lua/files/libarchive.lua Libarchive: read
+lua/files/libarchive.lua LibarchiveEntry: path discriminator size_bytes changed_at_unix_seconds mode link_target is_encrypted
+lua/files/libarchive.lua NextEntry: entry
 lua/files/trash_list.lua Options: trash get_folder event_loop
 lua/files/trash_list.lua ListedRow: row version_tag
 lua/files/move_items.lua Options: get_folder files
@@ -1701,9 +1699,8 @@ lua/files/file_system.lua DirectoryIterator: device_id next close
 lua/files/file_system.lua ItemHandle: path status close
 lua/files/file_system.lua OpenFile: path read seek write sync
 lua/files/file_system.lua FileSystem: replace_file replace_file_without_sync stat status open_file_for_reading list_directory remove_file_or_link
-lua/files/single_file_compression.lua Packer: piece finish close
-lua/files/single_file_compression.lua Seen: size_bytes changed_at_unix_seconds properties start pack
-lua/files/single_file_compression.lua Options: tools name recognize look
+lua/files/single_file_compression.lua CompressedFileInfo: size_bytes changed_at_unix_seconds
+lua/files/single_file_compression.lua CompressionFormatOptions: event_loop name is_recognized
 lua/files/archive_writer.lua ArchiveWriterDependencies: memory
 lua/files/archive_writer.lua Options: dependencies libarchive
 lua/files/archive_writer.lua Format: id label
@@ -1743,8 +1740,7 @@ lua/files/trash.lua TrashInfo: path origin
 lua/files/trash.lua Trash: is_in_trash
 lua/files/trash_rows.lua TrashRowChanges: changed_rows gone
 lua/files/trash_rows.lua TrashListing: list find_row_by_key subscribe_to_changes
-lua/files/decompressed_random_access.lua Tools: memory
-lua/files/decompressed_random_access.lua Stream: read close
+lua/files/decompressed_random_access.lua InflateDependencies: memory
 lua/video/ass_events.lua AssStyle: text_style numpad_alignment
 lua/video/ass_events.lua AssTextStyle: bold italic underline strike color
 lua/video/ass_events.lua ParsedAssEvent: text numpad_alignment ass_event text_runs

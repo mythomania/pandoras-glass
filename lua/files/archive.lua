@@ -419,7 +419,7 @@ local function look_inside(options, archive_file, listing)
 						local own_steps = results.create_operation_sequence()
 						length = length + #piece
 						tools.schedule(function()
-							decompressed_random_access.slowly(tools, own_steps, piece, function(slice)
+							decompressed_random_access.process_in_steps(tools, own_steps, piece, function(slice)
 								local some = writer.piece(slice)
 								waiting[#waiting + 1], waiting_bytes = some, waiting_bytes + #some
 								return nil

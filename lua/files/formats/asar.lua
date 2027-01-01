@@ -148,7 +148,7 @@ return function(tools)
 		--: returns()
 		local all, one, in_one, blocks = hashes.create_sha256_digest(), hashes.create_sha256_digest(), 0, {}
 		--: is(blocks, List(json.Json))
-		decompressed_random_access.slowly(tools, steps, whole, function(piece)
+		decompressed_random_access.process_in_steps(tools, steps, whole, function(piece)
 			all.add_bytes(piece)
 			one.add_bytes(piece)
 			in_one = in_one + #piece

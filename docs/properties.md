@@ -119,7 +119,7 @@ if `>` had the bound in it there would be no way to ask for more than it. For a 
 
 **What a file keeps is compared as what it's written as.** An extended attribute is a text, and the processes that read files for the search and for an index don't know
 the declared kinds. They don't have to: whoever reads a file's own properties for a search also gives what each text says when it's read as the kinds write
-(`property_kind.readings` in `files.file_search`'s `ask_for`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
+(`property_kind.readings` in `request_file_properties` of `files.file_search`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
 commas each of them. The kind that is declared for a name decides what a search asks for (`rating:>3` asks for a number), not what a reader finds, so nothing has to reach
 the readers when a kind is declared, and nothing is read again then. The same is done for a text that the store keeps from before its name had a kind. An index reads its
 files again once for this (the version of a file's own properties, `folders/folder_search.lua`).

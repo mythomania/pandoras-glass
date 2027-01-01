@@ -40,7 +40,7 @@ return function(options, kind)
 	--: is(options, Options)
 	--: is(kind, Kind)
 	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
-	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { decompressed_random_access.Stream })))
+	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { decompressed_random_access.ChunkStream })))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	-- next_ gets where the archive begins, or nil if there is none.
@@ -74,8 +74,8 @@ return function(options, kind)
 				if size.discriminator ~= "done" then return fail(size) end
 				local tail = tail_of(file, from_byte, size.value)
 				local function open()
-					--: returns(libarchives.Archive)
-					return options.libarchive.read(tail, tail.size_bytes, FORMATS[kind] or {}, {})
+					--: returns(libarchives.SequentialArchive)
+					return options.libarchive.open_sequential_archive(tail, tail.size_bytes, FORMATS[kind] or {}, {})
 				end
 				local archive, stream, before, by_path = open(), libarchive_entry_streams(tools, open), 0, {}
 				--: is(by_path, Map(String, archives.Item))
@@ -83,28 +83,28 @@ return function(options, kind)
 				local items = listing.items
 				local function go_on()
 					--: returns()
-					steps.set_current_operation(archive.next_entry(function(result)
+					steps.set_current_operation(archive.read_next_entry(function(result)
 						if result.discriminator ~= "done" then
-							archive.close()
+							archive.close_archive()
 							return fail(result)
 						end
 						local entry = result.value.entry
 						if not entry then
-							archive.close()
+							archive.close_archive()
 							return next_(listing)
 						end
-						local item = { path = entry.path, discriminator = entry.discriminator, size_bytes = entry.size_bytes, changed_at_unix_seconds = entry.seconds, is_program = nil, leads_to = entry.leads_to, file_id = nil } --: is(item, archives.Item)
+						local item = { path = entry.path, discriminator = entry.discriminator, size_bytes = entry.size_bytes, changed_at_unix_seconds = entry.changed_at_unix_seconds, is_program = nil, leads_to = entry.link_target, file_id = nil } --: is(item, archives.Item)
 						local own = { index = #items + 1, before_bytes = before, first = nil, is_encrypted = entry.is_encrypted } --: is(own, Entry)
 						if item.discriminator == "file" then
 							item.is_program, item.file_id = math.floor(entry.mode / 64) % 2 == 1, tostring(own.index)
 							before = before + (entry.size_bytes or 0)
-							local other_item = entry.same_as and by_path[entry.same_as]
+							local other_item = entry.hard_link_path and by_path[entry.hard_link_path]
 							if other_item then own.first, item.file_id, item.size_bytes = known[other_item] and known[other_item].first or other_item, other_item.file_id, other_item.size_bytes end
 						elseif item.discriminator == "link" and not item.leads_to then item.discriminator = "other" end
 						items[#items + 1], known[item], streams[item] = item, own, stream
 						by_path[entry.path] = item
 						if #items > archives.MOST_ITEMS then
-							archive.close()
+							archive.close_archive()
 							return fail(results.failed("it contains too many files to list"))
 						end
 						go_on()
@@ -123,7 +123,7 @@ return function(options, kind)
 		local held = entry.first or item
 		local own, stream = known[held] or entry, assert(streams[held])
 		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, callback) return results.deliver_later(tools, callback, results.failed("it's encrypted")) end } end
-		return { unpacks_before_bytes = own.before_bytes + (file.unpacked_bytes_before_start or 0), read_part = decompressed_random_access.reader(tools, function() return stream(own.index) end, held.size_bytes) }
+		return { unpacks_before_bytes = own.before_bytes + (file.unpacked_bytes_before_start or 0), read_part = decompressed_random_access.create_range_reader(tools, function() return stream(own.index) end, held.size_bytes) }
 	end
 
 	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, callback)

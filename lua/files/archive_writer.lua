@@ -28,7 +28,7 @@ local decompressed_random_access = require("files.decompressed_random_access")
 --: local Running = results.Operation
 --: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
 --: extends(ArchiveWriterDependencies, results.EventLoop)
---: extends(ArchiveWriterDependencies, gzip_packer.Tools)
+--: extends(ArchiveWriterDependencies, gzip_packer.GzipCompressorDependencies)
 --: Options = { dependencies = ArchiveWriterDependencies, libarchive = Optional(libarchives.Libarchive) }
 --: Format = { id = String, archive_extension = String, label = String }
 -- size_bytes: of a file. leads_to: of a link. seconds: when it was last changed, or nil for now.
@@ -119,13 +119,13 @@ return function(o)
 
 	-- is_slow: what the format does with content takes long enough that other tasks run in between. packer: what all of it goes through, or nil.
 	local function writer_of(raw, is_slow, packer)
-		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(single_file_compression.Packer))
+		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(single_file_compression.Compressor))
 		--: returns(Writer)
 		local function through(text, callback)
 			--: is(text, Optional(String)); is(callback, results.ResultCallback(String))
 			--: returns(Running)
 			if not text or not packer or text == "" then return results.deliver_later(tools, callback, results.success(text or "")) end
-			return packer.piece(text, callback)
+			return packer.compress_chunk(text, callback)
 		end
 		local writer = { add = function(head, callback)
 			local text, error_message = raw.add(head)
@@ -135,7 +135,7 @@ return function(o)
 			if not is_slow then return through(raw.piece(text), callback) end
 			local operation_sequence, made = results.create_operation_sequence(), {} --: is(made, List(String))
 			tools.schedule(function()
-				decompressed_random_access.slowly(tools, operation_sequence, text, function(slice)
+				decompressed_random_access.process_in_steps(tools, operation_sequence, text, function(slice)
 					made[#made + 1] = raw.piece(slice)
 					return nil
 				end, function()
@@ -147,15 +147,15 @@ return function(o)
 		end, end_file = function(callback) return through(raw.end_file(), callback) end, finish = function(callback)
 			if not packer then return results.deliver_later(tools, callback, results.success(raw.finish())) end
 			local operation_sequence = results.create_operation_sequence()
-			operation_sequence.set_current_operation(packer.piece(raw.finish(), function(last)
+			operation_sequence.set_current_operation(packer.compress_chunk(raw.finish(), function(last)
 				if last.discriminator ~= "done" then return callback(last) end
-				operation_sequence.set_current_operation(packer.finish(function(ended)
+				operation_sequence.set_current_operation(packer.finish_compression(function(ended)
 					if ended.discriminator ~= "done" then return callback(ended) end
 					callback(results.success(last.value .. ended.value))
 				end))
 			end))
 			return operation_sequence.operation
-		end, close = function() if packer then packer.close() end end } --: is(writer, Writer)
+		end, close = function() if packer then packer.cancel_compression() end end } --: is(writer, Writer)
 		return writer
 	end
 
@@ -166,9 +166,9 @@ return function(o)
 		--: returns(List(Format))
 		if libarchive and not is_asked then
 			is_asked = true
-			local trial = libarchive.packer("zstd")
-			trial.piece("trial", function(packed)
-				trial.close()
+			local trial = libarchive.create_filter_compressor("zstd")
+			trial.compress_chunk("trial", function(packed)
+				trial.cancel_compression()
 				if packed.discriminator ~= "done" or is_loaded then return end
 				is_loaded = true
 				own_formats[#own_formats + 1] = { id = "tar.zst", archive_extension = ".tar.zst", label = "tar.zst" }
@@ -182,7 +182,7 @@ return function(o)
 		--: returns(Optional(Writer))
 		if id == "zip" then return writer_of(zip(), true, nil) end
 		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.deflate_chunk, crc32, nil, nil)) end
-		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
+		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.create_filter_compressor("zstd")) end
 		return nil
 	end
 
