@@ -1,6 +1,7 @@
 -- mistakes_test.lua list                  prints the mistakes that there are to plant, each with its number
 -- mistakes_test.lua <number> [<seed>]     plants one, and prints it if no test notices. 0: none, and no test may fail
--- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, chosen at random; see tests/plant.lua
+-- mistakes_test.lua choose <count> <seed>  prints the numbers of so many, in the order of a hash of the seed and the mistake. So a change to the
+--                                         checker only changes the choice if it adds or removes a chosen mistake; see tests/plant.lua
 -- mistakes_test.lua <number> <seed> find [files]  looks for a program that has other errors with it, and prints the
 --                                         smallest. files: programs of several files, which use one module
 -- Do the tests notice when the checker is wrong? A mistake is planted in the checker as it is loaded, the files stay as
@@ -46,15 +47,17 @@ if outside.arguments[1] == "choose" then
 		unnoticed[line] = true
 	end
 	local wanted = outside.arguments[2]
-	local left, random = {}, outside.random(tonumber(outside.arguments[3]))
+	local left, counts = {}, {}
 	for number, one in ipairs(all) do
-		if (wanted == "unnoticed") == (unnoticed[name_of(one)] or false) then
-			left[#left + 1] = number
+		local name = name_of(one)
+		-- Several places can have the same name.
+		counts[name] = (counts[name] or 0) + 1
+		if (wanted == "unnoticed") == (unnoticed[name] or false) then
+			left[#left + 1] = { number = number, rank = outside.sha256(("%s %d %s"):format(outside.arguments[3], counts[name], name)) }
 		end
 	end
-	for _ = 1, tonumber(wanted) and math.min(tonumber(wanted), #left) or #left do
-		outside.print(tostring(table.remove(left, random(#left))))
-	end
+	table.sort(left, function(a, b) return a.rank < b.rank end)
+	for index = 1, math.min(tonumber(wanted) or #left, #left) do outside.print(tostring(left[index].number)) end
 	return true
 end
 

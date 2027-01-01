@@ -1,11 +1,15 @@
 -- tests/all.lua: runs all tests, several at the same time on at most a quarter of the cores, and prints what each printed once it is done.
 -- SEED and COUNT choose the random sources for the parser, and how many; PROGRAMS: how many random programs the checker gets. Reads the repository's Lua
--- files, and checks them as ../all.lua does. Needs git.
+-- files. Needs git. If all pass with at least the default COUNT and PROGRAMS, this writes data/tests/annotated_lua/passed.txt, which ../all.lua requires (passed.lua).
+-- This doesn't run ../all.lua, which would fail until that file is written.
 local outside = ...
 local programs = outside.programs()
 
 local function number(name, usual) return tonumber(programs.find_environment_variable(name)) or usual end
-local seed, count, amount = number("SEED", 1), number("COUNT", 20000), number("PROGRAMS", 400)
+local COUNT, PROGRAMS = 20000, 400
+local seed, count, amount = number("SEED", 1), number("COUNT", COUNT), number("PROGRAMS", PROGRAMS)
+local function digest_now() return programs.run_or_fail(programs.create_annotated_lua_command({ "tests/passed.lua", "digest" }), { output = "text" }) end
+local digest = digest_now()
 
 local jobs = {}
 -- What is printed of it if it fails, and the words that run it
@@ -17,6 +21,10 @@ local function test(name, ...)
 	for _, one in ipairs({ ... }) do words[#words + 1] = type(one) == "number" and ("%d"):format(one) or one end
 	add(table.concat(words, " "), programs.create_annotated_lua_command(words))
 end
+-- The longest jobs start first, so that none runs alone at the end.
+add("places of the grammar", programs.create_annotated_lua_command({ "places.lua" }))
+test("readonly_kept", seed, math.floor(amount / 10))
+test("kept", seed, math.floor(amount / 10))
 -- Ten parts of a test that takes a seed and a number of programs
 for _, one in ipairs({ { "random", 1 }, { "order", 1 }, { "alone", 5 }, { "fields", 20 }, { "routes", 20 }, { "instances", 20 }, { "parameters", 20 }, { "functions", 20 }, { "variants", 8 }, { "lines", 100 }, { "library", 10 }, { "filled_random", 20 }, { "readonly_random", 20 }, { "formatting", 0.5 } }) do
 	local each = math.floor(amount * one[2] / 10)
@@ -29,9 +37,6 @@ test("language_server", seed, 30)
 test("names", programs.native_path_from_path(programs.root))
 test("generated", seed, count)
 test("cache", seed)
-test("kept", seed, math.floor(amount / 10))
-test("readonly_kept", seed, math.floor(amount / 10))
-add("places of the grammar", programs.create_annotated_lua_command({ "places.lua" }))
 add("processes", programs.create_annotated_lua_command({ "tests/kept.lua" }))
 
 -- As many files at a time as the arguments of a program can have: Windows takes 32767 characters, and Linux at least 128 KB.
@@ -51,7 +56,6 @@ for path in programs.run_or_fail(asked, { working_directory = programs.root, out
 	words[#words + 1], size = path, size + #path + 1
 end
 add("corpus", words)
-add("names", programs.create_annotated_lua_command({ "all.lua" }))
 
 local most = math.floor((programs.count_available_processors() + 3) / 4)
 local all_good = programs.run_all(jobs, most, function(job, code, text)
@@ -59,4 +63,14 @@ local all_good = programs.run_all(jobs, most, function(job, code, text)
 	outside.print((text:gsub("\n+$", "")))
 end)
 -- Not among the others, since it starts as many processes itself.
-return programs.run(programs.create_annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0 and all_good
+local has_noticed = programs.run(programs.create_annotated_lua_command({ "tests/plant.lua", "24", ("%d"):format(seed) })) == 0
+if not has_noticed or not all_good then return false end
+if count < COUNT or amount < PROGRAMS then
+	outside.print("All tests passed, but with a smaller COUNT or PROGRAMS than the default, so this isn't recorded for all.lua")
+elseif digest_now() ~= digest then
+	outside.print("The checker or one of its tests was changed while the tests ran, so the result isn't recorded. Run them again")
+	return false
+else
+	programs.replace_file(programs.root .. "/data/tests/annotated_lua/passed.txt", digest)
+end
+return true
