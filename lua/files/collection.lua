@@ -13,9 +13,9 @@
 -- For implementations without an index:
 --   collection.filter(list, conditions, told): goes through list(told), Parts of Files, and returns those that match
 --   collection.list_names(list, told): the names of all properties of these files
-local file_finding = require("files.file_search")
+local file_search = require("files.file_search")
 local files = require("files.file")
-local finding = require("search.searchable")
+local searchable = require("search.searchable")
 local property = require("search.property")
 local results = require("results")
 
@@ -24,13 +24,13 @@ local M = {}
 --: local Running = results.Operation
 --: NewFile = { content = results.Content(String), properties = List(property.Property) }
 --: Collection = { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(files.File) }, { Running })), add_file_in_chunks = Optional(Function({ List(property.Property), results.ResultCallback(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(String)) }, { Running }))) }
---: extends(Collection, finding.SearchableSource(files.File))
+--: extends(Collection, searchable.SearchableSource(files.File))
 
 function M.filter(list, conditions, told)
 	--: is(list, Function({ results.ResultCallback(results.ListPage(files.File)) }, { Running }))
 	--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(files.File)))
 	--: returns(Running)
-	return file_finding.by_properties(list, nil).find_items(conditions, told)
+	return file_search.by_properties(list, nil).find_items(conditions, told)
 end
 
 function M.list_names(list, told)
@@ -52,7 +52,7 @@ function M.list_names(list, told)
 				table.sort(names)
 				return told(results.success(names))
 			end
-			return file_finding.ask_for(steps, file, nil, nil, told, function(properties)
+			return file_search.ask_for(steps, file, nil, nil, told, function(properties)
 				for _, one in ipairs(properties) do
 					if not seen[one.name] then names[#names + 1], seen[one.name] = one.name, true end
 				end

@@ -1,9 +1,9 @@
 -- What writes gzip data piece by piece (RFC 1952). For files.formats.gzip, which replaces the content of a gzip file, and files.archive_writer, which writes new archives.
 --
 --   packer(tools, pack, crc32, name, comment) -> a files.single_file_compression's Packer. pack: deflate's; crc32: inflate's. name, comment: what the head says of the content, or nil
-local one_content = require("files.single_file_compression")
+local single_file_compression = require("files.single_file_compression")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
@@ -27,13 +27,13 @@ return function(tools, pack, crc32, name, comment)
 		--: is(parts, List(String))
 		before, size = "", size + #text
 		tools.schedule(function()
-			unpacked.slowly(tools, own, text, function(slice)
+			decompressed_random_access.slowly(tools, own, text, function(slice)
 				crc = crc32(crc, slice) % 2 ^ 32
 				parts[#parts + 1] = pack(slice, false)
 				return nil
 			end, function() if own.is_canceled() then told({ discriminator = "stopped" }) else told(results.success(table.concat(parts))) end end)
 		end, tools.now_ms())
 		return own.operation
-	end, finish = function(told) return results.deliver_later(tools, told, results.success(before .. pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end } --: is(out, one_content.Packer)
+	end, finish = function(told) return results.deliver_later(tools, told, results.success(before .. pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end } --: is(out, single_file_compression.Packer)
 	return out
 end

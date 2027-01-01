@@ -10,15 +10,15 @@
 local libc = require("c.libc")
 local linux_files = require("linux.files")
 local memories = require("bind.memory")
-local own_places = require("files.app_folders")
+local app_folders = require("files.app_folders")
 local path = require("path")
-local stand_ins = require("files.fallback_folders")
+local fallback_folders = require("files.fallback_folders")
 
---: local OwnFolder = own_places.AppFolderKind
+--: local OwnFolder = app_folders.AppFolderKind
 
 
 -- What the cache had is made again.
-local BEGINS = { cache = function() return "nothing" end, data = function() return "link" end, state = own_places.choose_initial_state_content } --: is(BEGINS, Map(String, stand_ins.ChooseInitialContent))
+local BEGINS = { cache = function() return "nothing" end, data = function() return "link" end, state = app_folders.choose_initial_state_content } --: is(BEGINS, Map(String, fallback_folders.ChooseInitialContent))
 
 -- So often another start can take a stand-in away just before this one says that it uses it.
 local MOST_TRIES = 20
@@ -53,8 +53,8 @@ return function(c, memory, files, getenv, name)
 		return mode == 16384 + 448 and there:get_st_uid(0) == c.getuid() and shared or "" -- S_IFDIR + 0700
 	end
 	local on_disk = files.get_file_system()
-	local taking = stand_ins.new(on_disk, memory.view)
-	local choose = own_places.new(on_disk, files.random, memory.view, folder_in_memory)
+	local taking = fallback_folders.new(on_disk, memory.view)
+	local choose = app_folders.new(on_disk, files.random, memory.view, folder_in_memory)
 
 	-- Says that this process uses a stand-in, until release() -> release, or nil. is_alone: only if nobody else does, and nobody can begin to; else it waits for one who has it alone, who won't take long.
 	-- It ends with the process, whatever ends that. nil is also the answer for a stand-in that was taken away meanwhile.
@@ -75,11 +75,11 @@ return function(c, memory, files, getenv, name)
 		return function() folder:close() end
 	end
 
-	local chosen, used = {}, {} --: is(chosen, Map(String, own_places.AppFolder)); is(used, Map(String, Function({}, {})))
+	local chosen, used = {}, {} --: is(chosen, Map(String, app_folders.AppFolder)); is(used, Map(String, Function({}, {})))
 	-- One that several instances share.
 	local function shared_place(which, at, begins)
-		--: is(which, OwnFolder); is(at, String); is(begins, stand_ins.ChooseInitialContent)
-		--: returns(own_places.AppFolder)
+		--: is(which, OwnFolder); is(at, String); is(begins, fallback_folders.ChooseInitialContent)
+		--: returns(app_folders.AppFolder)
 		local tries = 0
 		while true do
 			tries = tries + 1
@@ -120,17 +120,17 @@ return function(c, memory, files, getenv, name)
 	end
 	local function own_place(which)
 		--: is(which, OwnFolder)
-		--: returns(Optional(own_places.AppFolder), Optional(String))
+		--: returns(Optional(app_folders.AppFolder), Optional(String))
 		if not name then return nil, "this app has no directories of its own" end
 		local known = chosen[which]
 		if known then return known end
 		local at, begins = path.join(folder_of_all(which), name), BEGINS[which]
 		-- What can't be written to the settings file is kept with the state (pdog.settings), so that one needs no stand-in.
-		local own = not begins and own_places.app_folder_from_path(on_disk, at) or begins and (which == "state" and choose(at, begins) or shared_place(which, at, begins)) or own_places.app_folder_from_path(on_disk, at)
+		local own = not begins and app_folders.app_folder_from_path(on_disk, at) or begins and (which == "state" and choose(at, begins) or shared_place(which, at, begins)) or app_folders.app_folder_from_path(on_disk, at)
 		chosen[which] = own
 		return own
 	end
-	local own = { resolve_app_folder = own_place, get_base_directory = folder_of_all, choose_state_folder = function(at) return choose(at, own_places.choose_initial_state_content) end, release_app_folders = function()
+	local own = { resolve_app_folder = own_place, get_base_directory = folder_of_all, choose_state_folder = function(at) return choose(at, app_folders.choose_initial_state_content) end, release_app_folders = function()
 		for which, release in pairs(used) do
 			release()
 			used[which] = nil
@@ -144,6 +144,6 @@ return function(c, memory, files, getenv, name)
 		if not is_alone then return end
 		taking.remove_fallback_folder(place.path)
 		is_alone()
-	end } --: is(own, own_places.AppFolders)
+	end } --: is(own, app_folders.AppFolders)
 	return own
 end

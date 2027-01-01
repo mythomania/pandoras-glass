@@ -4,14 +4,14 @@
 --   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
 --     What a Disk asks is done in order, by one process, which it has to itself until all is answered. Then others get it, unless a file is being written: hold(), let_go()
 --     A process without work ends after IDLE_MS
-local apart_values = require("library_process.protocol")
+local process_protocol = require("library_process.protocol")
 local worker_processes = require("worker_process")
 local streams = require("net.streams")
 
 -- MOST: processes at once. Further Disks wait. High, since each can be held up by a disk that doesn't answer.
 local IDLE_MS, MOST = 10000, 32
 
---: local Value = apart_values.Value
+--: local Value = process_protocol.Value
 --: Done = Function({ Optional(List(Value)), Optional(String) }, {})
 --: Options = { start = worker_processes.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
 --: Disk = { ask = Function({ String, List(Value), Done }, {}), acquire = Function({}, {}), release = Function({}, {}) }
@@ -65,7 +65,7 @@ return function(opts)
 		--: returns(Optional(Process), Optional(String))
 		local stream, why = opts.start("files/disk_worker_start.lua", opts.is_low and { "low" } or {})
 		if not stream then return nil, why end
-		local read = apart_values.reader()
+		local read = process_protocol.reader()
 		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)
 		process.link = streams.create_link(stream, { on_data = function(data)
 			local messages = read(data)
@@ -91,8 +91,8 @@ return function(opts)
 		process.last, process.count = process.last + 1, process.count + 1
 		process.waiting[process.last] = done
 		local message = { word = "do", id = process.last, name = name, values = given }
-		--: is(message, apart_values.Message)
-		own:send(apart_values.write(message))
+		--: is(message, process_protocol.Message)
+		own:send(process_protocol.write(message))
 	end
 
 	local function disk()

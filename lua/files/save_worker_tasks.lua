@@ -8,12 +8,12 @@
 --   "continue", path, content: Opens a file that another process had created. content: What was written to it so far.
 --   "close", path
 --   "remove", path: Succeeds if the file doesn't exist.
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local memories = require("bind.memory")
 
 return function(files, memory)
-	--: is(files, on_disk.FileSystem); is(memory, memories.Memory)
-	local open_file_by_path = {} --: is(open_file_by_path, Map(String, on_disk.OpenFile))
+	--: is(files, file_system.FileSystem); is(memory, memories.Memory)
+	local open_file_by_path = {} --: is(open_file_by_path, Map(String, file_system.OpenFile))
 	local function close_file(path)
 		--: is(path, String)
 		--: returns()

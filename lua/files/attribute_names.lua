@@ -8,14 +8,14 @@
 --   attribute_names.read(attributes) -> the named texts that they are
 --   attribute_names.write(attributes, change) -> { set, remove }: the attributes to write and the names of those to remove, for a named_texts.Change of what `read` gave; or nil and
 --     why it can't be written
-local named_texts = require("files.text_properties")
+local text_properties = require("files.text_properties")
 
 local M = {}
 
 M.TAGS, M.COMMENT = "xdg.tags", "xdg.comment"
 local COMMENT_NAME = "comment"
 
---: local NamedText = named_texts.NamedText
+--: local NamedText = text_properties.NamedText
 --: Written = { set = List(NamedText), remove = List(String) }
 
 -- The names in a list with commas, without the blanks around them, each once.
@@ -45,7 +45,7 @@ function M.read(attributes)
 end
 
 function M.write(attributes, change)
-	--: is(attributes, List(NamedText)); is(change, named_texts.Change)
+	--: is(attributes, List(NamedText)); is(change, text_properties.Change)
 	--: returns(Optional(Written), Optional(String))
 	local tags, has_tag, is_there, tags_text = {}, {}, {}, nil
 	--: is(tags, List(String)); is(has_tag, Set(String)); is(is_there, Set(String)); is(tags_text, Optional(String))

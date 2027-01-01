@@ -12,11 +12,11 @@ local memories = require("bind.memory")
 local property = require("search.property")
 local property = require("search.property")
 local results = require("results")
-local one_content = require("files.single_file_compression")
-local unpacked = require("files.decompressed_random_access")
+local single_file_compression = require("files.single_file_compression")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
---: extends(GzipFormatDependencies, unpacked.Tools)
+--: extends(GzipFormatDependencies, decompressed_random_access.Tools)
 --: extends(GzipFormatDependencies, results.EventLoop)
 --: extends(GzipFormatDependencies, gzip_packer.Tools)
 --: Head = { flags = Number, seconds = Number, name = Optional(String), comment = Optional(String) }
@@ -54,7 +54,7 @@ return function(tools)
 		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ one_content.Seen }, {}))
+		--: is(next_, Function({ single_file_compression.Seen }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
 			if got.discriminator ~= "done" then return fail(got) end
@@ -65,11 +65,11 @@ return function(tools)
 			local name, comment = head.name, head.comment
 			if name then properties[#properties + 1] = { discriminator = "text", name = "name", text = name } end
 			if comment then properties[#properties + 1] = { discriminator = "text", name = "comment", text = comment } end
-			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.deflate_chunk, inflate.crc32, name, comment) end })
+			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return decompressed_random_access.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.deflate_chunk, inflate.crc32, name, comment) end })
 		end))
 	end
 
-	return one_content({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
+	return single_file_compression({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
 		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.discriminator == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
 	end })
 end

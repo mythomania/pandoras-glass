@@ -4,7 +4,7 @@
 --   formats.chosen(types) -> those to be read, the most useful one first. Aliases of text are only read once, as formats.TEXT
 --   formats.is_picture(type), is_text(type). formats.ending(type) -> such as ".png", or ".bin"
 --   formats.of_name(name) -> the type of a file with this name: "application/octet-stream" if it isn't one that this knows by its ending
---   formats.LINK: a file that holds only an address (files.link_files)
+--   formats.LINK: a file that holds only an address (files.internet_shortcuts)
 --   formats.label(type) -> what people call it, or nil if it's of no use to them
 --   formats.line(text, most_bytes) -> the first line that isn't empty, shortened, or nil. formats.file_name(text, ending): the same as a name that is valid everywhere
 local selections = require("window.data_exchange")

@@ -149,4 +149,4 @@ local path = require("path")
 
 -- DIFFERENT_FILE_SYSTEM: The error message of rename_without_replacing on Linux if the two names are on different file systems, or on
 --   different subvolumes of one.
-return { ELSEWHERE = "it's on another file system" }
+return { DIFFERENT_FILE_SYSTEM = "it's on another file system" }

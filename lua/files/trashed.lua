@@ -9,7 +9,7 @@
 --     original_path: where it was. trashed_at_unix_seconds: when it was moved to the trash
 --
 -- Putting back and deleting aren't functions of a row: they are changes to files, which what changes files does (pdog.undoable_actions), so that they can be undone with the others.
-local listing = require("search.item_list")
+local item_list = require("search.item_list")
 local property = require("search.property")
 local results = require("results")
 
@@ -19,7 +19,7 @@ local results = require("results")
 --:   name = String,
 --:   properties = List(property.Property),
 --: }
---: extends(Row, listing.Row)
+--: extends(Row, item_list.Row)
 --: Changes = {
 --:   changed_rows = List(Row),
 --:   gone = List(String),

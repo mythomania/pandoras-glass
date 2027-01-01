@@ -4,8 +4,8 @@
 --     memory: bind.memory
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local on_disk = require("files.file_system")
-local opened = require("linux.file_descriptors")
+local file_system = require("files.file_system")
+local file_descriptors = require("linux.file_descriptors")
 local path = require("path")
 
 -- What is read at once from a file whose size isn't known.
@@ -15,9 +15,9 @@ local CHUNK = 65536
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
 --: local Entry = path.DirectoryEntry
---: local Attribute = on_disk.ExtendedAttribute
---: local Status = on_disk.FileStatus
---: local Held = on_disk.ItemHandle
+--: local Attribute = file_system.ExtendedAttribute
+--: local Status = file_system.FileStatus
+--: local Held = file_system.ItemHandle
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -125,7 +125,7 @@ return function(c, memory)
 		--: is(p, String)
 		--: returns(File)
 		local file = setmetatable({ fd = fd, path = p }, File)
-		opened.register_descriptor(file, fd)
+		file_descriptors.register_descriptor(file, fd)
 		return file
 	end
 
@@ -307,7 +307,7 @@ return function(c, memory)
 	local spare, sized_st = {}, c.new.statx(1) --: is(spare, List(memories.Bytes))
 	function M.iterate_directory_with_sizes(p)
 		--: is(p, String)
-		--: returns(Optional(on_disk.DirectoryIterator), Optional(String))
+		--: returns(Optional(file_system.DirectoryIterator), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
 		if not fd then return nil, message("cannot list", p, reason) end
 		local st = sized_st
@@ -514,7 +514,7 @@ return function(c, memory)
 		c.close(from_dir)
 		c.close(to_dir)
 		if ok then return true end
-		if cause == c.EXDEV then return nil, on_disk.ELSEWHERE end
+		if cause == c.EXDEV then return nil, file_system.DIFFERENT_FILE_SYSTEM end
 		if cause == c.EINVAL then
 			if M.status(to) then return nil, message("cannot create", to, c.EEXIST) end
 			return M.rename_and_replace(from, to)
@@ -764,10 +764,10 @@ return function(c, memory)
 		return from and path.normalize(path.join(from, text)) or nil
 	end
 
-	--: extends(File, on_disk.OpenFile)
+	--: extends(File, file_system.OpenFile)
 	-- These, as files.file_system has them.
 	function M.get_file_system()
-		--: returns(on_disk.FileSystem)
+		--: returns(file_system.FileSystem)
 		return { find_volume_id = M.find_volume_id, is_on_memory_file_system = M.is_on_memory_file_system, open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, replace_file_without_sync = M.replace_file_without_sync, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, iterate_directory_with_sizes = M.iterate_directory_with_sizes, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, create_directory_without_sync = M.create_directory_without_sync, create_link_without_sync = M.create_link_without_sync, sync_file_system = M.sync_file_system, set_modification_time = M.set_modification_time, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path }
 	end
 

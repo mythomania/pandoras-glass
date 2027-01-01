@@ -32,29 +32,29 @@
 --   Where folders can't be renamed (overlayfs), another empty folder that has just taken the name is removed
 --   On file systems without creation times, a new item can get the inode number of a deleted one. They then count as the same, except for a file's size and time
 --   If the program is killed at that moment, an item that was to be removed is left as ".NAME.part-..."
-local apart_values = require("library_process.protocol")
+local process_protocol = require("library_process.protocol")
 local hash = require("web.hash")
 local memories = require("bind.memory")
 local paths = require("path")
 local attribute_names = require("files.attribute_names")
-local named_texts = require("files.text_properties")
-local on_disk = require("files.file_system")
-local texts = require("unicode.text_operations")
+local text_properties = require("files.text_properties")
+local file_system = require("files.file_system")
+local text_operations = require("unicode.text_operations")
 local property = require("search.property")
-local space_use = require("disks.disk_usage")
+local disk_usage = require("disks.disk_usage")
 
---: local Value = apart_values.Value
+--: local Value = process_protocol.Value
 --: Measuring = {
---:   tally = space_use.DiskUsageAccumulator,
+--:   tally = disk_usage.DiskUsageAccumulator,
 --:   device = Number,
 --:   paths = List(String),
---:   reading = List(on_disk.DirectoryIterator),
+--:   reading = List(file_system.DirectoryIterator),
 --:   is_done = Boolean,
 --:   worked_ms = Number,
 --: }
---: local Status = on_disk.FileStatus
+--: local Status = file_system.FileStatus
 
-local NONE = apart_values.NONE
+local NONE = process_protocol.NONE
 local LISTED = 500
 -- At least this much is read at once, as some files don't say their size, such as those in /proc.
 local LEAST = 4096
@@ -80,7 +80,7 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 
 local function to_value(status)
 	--: is(status, Status)
-	--: returns(apart_values.Fields)
+	--: returns(process_protocol.Fields)
 	return { discriminator = "fields", fields = { kind = status.file_type, rights = status.permission_bits, number = status.inode_number, device = status.device_id, places = status.hard_link_count, size = status.size, mtime = status.mtime, mtime_nsec = status.mtime_nsec, ctime = status.ctime, ctime_nsec = status.ctime_nsec, born = status.birth_time, is_hidden = status.is_hidden } }
 end
 local function to_status(value)
@@ -162,13 +162,13 @@ local function with_program(rights, is_program)
 end
 
 --: Answer = Optional(List(Value))
---: local Held = on_disk.ItemHandle
+--: local Held = file_system.ItemHandle
 -- status: of the temporary file, checked before it's removed. before: of the file that it replaces; nil: the name must be free
---: Writing = { file = on_disk.OpenFile, folder = Held, folder_path = String, name = String, part = String, status = Status, before = Optional(Status) }
+--: Writing = { file = file_system.OpenFile, folder = Held, folder_path = String, name = String, part = String, status = Status, before = Optional(Status) }
 
 local function work(disk, memory, random, now_ms)
 	--: is(now_ms, Function({}, { Number }))
-	--: is(disk, on_disk.FileSystem)
+	--: is(disk, file_system.FileSystem)
 	--: is(memory, memories.Memory)
 	--: is(random, Function({ Number }, { String }))
 	--: returns(Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }), Function({}, { Boolean }))
@@ -313,7 +313,7 @@ local function work(disk, memory, random, now_ms)
 	end
 	local function named(full, name, status)
 		--: is(full, String); is(name, String); is(status, Status)
-		--: returns(apart_values.Fields)
+		--: returns(process_protocol.Fields)
 		local own = to_value(status)
 		own.fields.name = name
 		if status.file_type == "link" then own.fields.leads_to = disk.read_link(full) or "" end
@@ -338,9 +338,9 @@ local function work(disk, memory, random, now_ms)
 				-- nil: removed in the meantime.
 				local status = disk.status(at(held, one.name))
 				if status then items[#items + 1], items[#items + 2] = one.name, to_text(status, status.file_type == "link" and disk.read_link(at(held, one.name)) or "") end
-				if #items == 2 * LISTED then parts[#parts + 1], items = apart_values.packed(items), {} end
+				if #items == 2 * LISTED then parts[#parts + 1], items = process_protocol.packed(items), {} end
 			end
-			if #items > 0 then parts[#parts + 1] = apart_values.packed(items) end
+			if #items > 0 then parts[#parts + 1] = process_protocol.packed(items) end
 			return { { discriminator = "items", items = parts } }, nil
 		end)
 	end
@@ -354,7 +354,7 @@ local function work(disk, memory, random, now_ms)
 				local name = one.name
 				if name:sub(1, 1) == "." then continue end
 				count = count + 1
-				local fold, at = texts.lowercase_ascii(name), #first + 1
+				local fold, at = text_operations.lowercase_ascii(name), #first + 1
 				while at > 1 do
 					local before, before_name = folds[at - 1] or "", first[at - 1] or ""
 					if before < fold or before == fold and before_name < name then break end
@@ -633,7 +633,7 @@ local function work(disk, memory, random, now_ms)
 		end)
 	end
 	function does.rename_all(given)
-		local wanted = apart_values.unpacked(text(given[5]))
+		local wanted = process_protocol.unpacked(text(given[5]))
 		return in_folder(text(given[1]), given[2], function(from) return in_folder(text(given[3]), given[4], function(to)
 			local out, ended = {}, "" --: is(out, List(Value))
 			local function move(name, mark, asked)
@@ -676,7 +676,7 @@ local function work(disk, memory, random, now_ms)
 				disk.sync_directory(to.path)
 				disk.sync_directory(from.path)
 			end
-			return { apart_values.packed(out), ended }, nil
+			return { process_protocol.packed(out), ended }, nil
 		end) end)
 	end
 	function does.set_is_program(given)
@@ -997,7 +997,7 @@ local function work(disk, memory, random, now_ms)
 	-- As files.file_system's list_sized, for a system that doesn't have it: all names at once, by name, and each asked about by its path.
 	local function list_slowly(folder)
 		--: is(folder, String)
-		--: returns(Optional(on_disk.DirectoryIterator), Optional(String))
+		--: returns(Optional(file_system.DirectoryIterator), Optional(String))
 		local status, names, why = disk.status(folder), disk.list_directory(folder)
 		if not status or not names then return nil, why end
 		local at = 0
@@ -1028,7 +1028,7 @@ local function work(disk, memory, random, now_ms)
 		if not answer or not on then return nil, why end
 		measure_count = measure_count + 1
 		local id = tostring(measure_count)
-		measuring[id] = { tally = space_use.tally(number(given[3]), number(given[4])), device = on, paths = { path }, reading = {}, is_done = false, worked_ms = 0 }
+		measuring[id] = { tally = disk_usage.tally(number(given[3]), number(given[4])), device = on, paths = { path }, reading = {}, is_done = false, worked_ms = 0 }
 		return { id }, nil
 	end
 	-- Goes on for about so long, once its folder is open.
@@ -1096,7 +1096,7 @@ local function work(disk, memory, random, now_ms)
 				local n = #uses
 				uses[n + 1], uses[n + 2], uses[n + 3], uses[n + 4], uses[n + 5], uses[n + 6], uses[n + 7] = use.key, use.is_folder, use.bytes, use.files, use.unknown, use.smaller_count, use.smaller_bytes
 			end
-			out[4] = apart_values.packed(uses)
+			out[4] = process_protocol.packed(uses)
 		end
 		if own.is_done then measuring[id] = nil end
 		return out, nil
@@ -1115,7 +1115,7 @@ local function work(disk, memory, random, now_ms)
 			if not known then return nil, why end
 			local items = {}
 			--: is(items, List(Value))
-			local all = {} --: is(all, List(named_texts.NamedText))
+			local all = {} --: is(all, List(text_properties.NamedText))
 			for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
 			for i, one in ipairs(attribute_names.read(all)) do items[i] = { discriminator = "fields", fields = { name = one.name, text = one.text } } end
 			return { { discriminator = "items", items = items } }, nil
@@ -1127,9 +1127,9 @@ local function work(disk, memory, random, now_ms)
 		return with_file(text(given[1]), status_of(given[2]), function(held)
 			local known, why = disk.list_extended_attributes(held.path)
 			if not known then return nil, why end
-			local all = {} --: is(all, List(named_texts.NamedText))
+			local all = {} --: is(all, List(text_properties.NamedText))
 			for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
-			local change, problem = named_texts.change(attribute_names.read(all), how == "set" and "set" or how == "remove" and "remove" or "add another", this_property)
+			local change, problem = text_properties.change(attribute_names.read(all), how == "set" and "set" or how == "remove" and "remove" or "add another", this_property)
 			if not change then return nil, problem end
 			local written, no = attribute_names.write(all, change)
 			if not written then return nil, no end

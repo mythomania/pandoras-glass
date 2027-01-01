@@ -5,17 +5,17 @@
 -- answered with its error message, or "" if it succeeded.
 local worker_processes = require("worker_process")
 local streams = require("net.streams")
-local telling = require("search.index_protocol")
-local work = require("files.save_worker_tasks")
+local index_protocol = require("search.index_protocol")
+local save_worker_tasks = require("files.save_worker_tasks")
 
 return function(sys)
 	--: is(sys, worker_processes.WorkerContext)
-	local perform, read, is_gone = work(sys.files, sys.memory), telling.create_decoder(), false
+	local perform, read, is_gone = save_worker_tasks(sys.files, sys.memory), index_protocol.create_decoder(), false
 	local link = nil --: is(link, Optional(streams.Link))
 	link = streams.create_link(sys.parent_stream, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
-			local why = perform(telling.decode_texts(message))
-			if link then link:send(telling.encode_texts({ telling.encode_texts({ why }) })) end
+			local why = perform(index_protocol.decode_texts(message))
+			if link then link:send(index_protocol.encode_texts({ index_protocol.encode_texts({ why }) })) end
 		end
 	end, on_ended = function() is_gone = true end })
 	while not is_gone do sys.wait(-1) end

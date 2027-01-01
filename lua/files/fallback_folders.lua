@@ -4,9 +4,9 @@
 -- A version tag changes whenever a file is changed, replaced or removed, and stays the same if it's only renamed.
 local json = require("web.json")
 local memories = require("bind.memory")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local paths = require("path")
-local values = require("web.json_validation")
+local json_validation = require("web.json_validation")
 
 -- Takes the path of a file, relative to its folder. Returns "copy" for a file that is written in place, "link" for one that is only read or
 -- replaced, which takes no memory, or "nothing" for one that the fallback folder doesn't need.
@@ -54,7 +54,7 @@ local RENAMED_PATHS_FILE_NAME = ".renamed"
 local TEMPORARY_FILE_PREFIX = ".pdog-taking-"
 
 function M.new(files, view)
-	--: is(files, on_disk.FileSystem); is(view, Function({ String }, { memories.View }))
+	--: is(files, file_system.FileSystem); is(view, Function({ String }, { memories.View }))
 	--: returns(FallbackFolders)
 	local function find_version_tag(path)
 		--: is(path, String)
@@ -65,7 +65,7 @@ function M.new(files, view)
 	end
 	-- write_content: Returns an error message, or nil if it succeeded.
 	local function create_file_atomically(destination_path, write_content, before_rename)
-		--: is(destination_path, String); is(write_content, Function({ on_disk.OpenFile }, { Optional(String) })); is(before_rename, Optional(BeforeRenameCallback))
+		--: is(destination_path, String); is(write_content, Function({ file_system.OpenFile }, { Optional(String) })); is(before_rename, Optional(BeforeRenameCallback))
 		--: returns(Optional(Boolean), Optional(String))
 		local is_folder_created, folder_error = files.create_private_directories(paths.dirname(destination_path))
 		if not is_folder_created then return nil, folder_error end
@@ -166,9 +166,9 @@ function M.new(files, view)
 		local versions_by_path = {} --: is(versions_by_path, Map(String, RecordedVersions))
 		local text = files.read_file(fallback_folder .. "/" .. VERSIONS_FILE_NAME)
 		pcall(function()
-			for relative_path, tags in pairs(values.expect_fields(json.parse_surrogateescape(text or ""))) do
-				local tag_items = values.expect_items(tags)
-				local original_version_tag, fallback_version_tag, incoming_version_tag = values.expect_text(tag_items[1]), values.expect_text(tag_items[2]), values.expect_text(tag_items[3])
+			for relative_path, tags in pairs(json_validation.expect_fields(json.parse_surrogateescape(text or ""))) do
+				local tag_items = json_validation.expect_items(tags)
+				local original_version_tag, fallback_version_tag, incoming_version_tag = json_validation.expect_text(tag_items[1]), json_validation.expect_text(tag_items[2]), json_validation.expect_text(tag_items[3])
 				versions_by_path[relative_path] = { original_version_tag = original_version_tag ~= "" and original_version_tag or nil, fallback_version_tag = fallback_version_tag ~= "" and fallback_version_tag or nil, incoming_version_tag = incoming_version_tag ~= "" and incoming_version_tag or nil }
 			end
 		end)
@@ -206,7 +206,7 @@ function M.new(files, view)
 		local new_path_by_old_path = {} --: is(new_path_by_old_path, Map(String, String))
 		local text = files.read_file(folder .. "/" .. RENAMED_PATHS_FILE_NAME)
 		if text then pcall(function()
-			for old_path, new_path in pairs(values.expect_fields(json.parse_surrogateescape(text))) do new_path_by_old_path[old_path] = values.expect_text(new_path) end
+			for old_path, new_path in pairs(json_validation.expect_fields(json.parse_surrogateescape(text))) do new_path_by_old_path[old_path] = json_validation.expect_text(new_path) end
 		end) end
 		return new_path_by_old_path
 	end
@@ -221,31 +221,31 @@ function M.new(files, view)
 		-- Remove what an interrupted removal has left.
 		remove_folder_tree(removed_path)
 		if files.rename_and_replace(fallback_folder, removed_path) then remove_folder_tree(removed_path) end
-	end, is_initialized = function(fallback_folder) return files.find_file_type(fallback_folder .. "/" .. VERSIONS_FILE_NAME) ~= nil end, initialize_fallback_folder = function(folder, stand_in, choose_initial_content)
+	end, is_initialized = function(fallback_folder) return files.find_file_type(fallback_folder .. "/" .. VERSIONS_FILE_NAME) ~= nil end, initialize_fallback_folder = function(folder, fallback_folder, choose_initial_content)
 		local versions_by_path = {} --: is(versions_by_path, Map(String, RecordedVersions))
 		visit_files(folder, "", function(relative_path, file_type)
-			local initial_content, source_path, copy_path = choose_initial_content(relative_path), folder .. "/" .. relative_path, stand_in .. "/" .. relative_path
+			local initial_content, source_path, copy_path = choose_initial_content(relative_path), folder .. "/" .. relative_path, fallback_folder .. "/" .. relative_path
 			-- Read before the file is copied, so that a change in the meantime counts as a change.
 			local original_version_tag = find_version_tag(source_path)
 			if initial_content == "nothing" or not original_version_tag then return end
 			local is_created
 			if initial_content == "link" then is_created = files.create_link(source_path, copy_path) else is_created = file_type == "file" and copy_file_atomically(source_path, copy_path) end
 			if is_created then versions_by_path[relative_path] = { original_version_tag = original_version_tag, fallback_version_tag = find_version_tag(copy_path), incoming_version_tag = nil } end
-		end, function(relative_path) if choose_initial_content(relative_path) ~= "nothing" then files.create_private_directories(stand_in .. "/" .. relative_path) end end)
+		end, function(relative_path) if choose_initial_content(relative_path) ~= "nothing" then files.create_private_directories(fallback_folder .. "/" .. relative_path) end end)
 		-- Without the write-ahead log that belongs to it, a database has older content, so it isn't copied either. Files without recorded
 		-- versions count as unknown, so nothing in the folder is considered to be older.
 		for relative_path in pairs(versions_by_path) do
 			local log_path = relative_path .. "-wal"
 			if find_version_tag(folder .. "/" .. log_path) and not versions_by_path[log_path] and choose_initial_content(log_path) ~= "nothing" then
-				files.remove_file_or_link(stand_in .. "/" .. relative_path)
+				files.remove_file_or_link(fallback_folder .. "/" .. relative_path)
 				versions_by_path[relative_path] = nil
 			end
 		end
-		if write_versions(stand_in, versions_by_path) then return end
+		if write_versions(fallback_folder, versions_by_path) then return end
 		-- What the user types from now on needs the memory more, and without the recorded versions nobody would find the fallback folder
 		-- later.
-		for name in pairs(versions_by_path) do files.remove_file_or_link(stand_in .. "/" .. name) end
-		write_versions(stand_in, {})
+		for name in pairs(versions_by_path) do files.remove_file_or_link(fallback_folder .. "/" .. name) end
+		write_versions(fallback_folder, {})
 	end, get_changes_since_initialization = function(folder, fallback_folder)
 		local versions_by_path = read_versions(fallback_folder)
 		local folder_changes = { list_relative_paths = function()

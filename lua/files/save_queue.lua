@@ -6,9 +6,9 @@
 -- last one is written.
 local worker_processes = require("worker_process")
 local memories = require("bind.memory")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local streams = require("net.streams")
-local message_codec = require("search.index_protocol")
+local index_protocol = require("search.index_protocol")
 local save_worker_tasks = require("files.save_worker_tasks")
 
 -- Takes whether the file was saved, and the error message if it wasn't.
@@ -19,7 +19,7 @@ local save_worker_tasks = require("files.save_worker_tasks")
 --: FileWriter = { append = Function({ String }, {}), call_when_written = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
 -- wait(timeout_ms): Waits for the next event and handles it, like linux.sockets.
 -- on_write_failure_changed(path, is_failing): Called when a file couldn't be written, and when it could be written again or was removed.
---: SaveQueueOptions = { start = worker_processes.StartWorkerProcess, files = on_disk.FileSystem, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
+--: SaveQueueOptions = { start = worker_processes.StartWorkerProcess, files = file_system.FileSystem, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
 -- replace(path, bytes, callback): Replaces the file atomically, also if the power fails. Calls back once the disk has it, or when it
 --   failed. This can happen before replace returns.
 -- create_file_writer(path, on_failed): Creates an empty file that only this user can access, and removes an existing one. Calls
@@ -76,7 +76,7 @@ return function(o)
 		--: is(command, SaveCommand)
 		--: returns()
 		local current_link = worker_link
-		if current_link then current_link:send(message_codec.encode_texts({ message_codec.encode_texts(command.parameters) })) end
+		if current_link then current_link:send(index_protocol.encode_texts({ index_protocol.encode_texts(command.parameters) })) end
 	end
 	-- Whichever process continues hasn't opened the files that were created.
 	local function continue_files()
@@ -100,11 +100,11 @@ return function(o)
 			o.log("Files are saved without a helper process: " .. (error_message or ""))
 			return
 		end
-		local decode_messages, new_link = message_codec.create_decoder(), nil --: is(new_link, Optional(streams.Link))
+		local decode_messages, new_link = index_protocol.create_decoder(), nil --: is(new_link, Optional(streams.Link))
 		new_link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(decode_messages(data)) do
 				failed_process_count = 0
-				handle_response(message_codec.decode_texts(message)[1] or "")
+				handle_response(index_protocol.decode_texts(message)[1] or "")
 			end
 		end, on_ended = function(reason)
 			if worker_link ~= new_link then return end

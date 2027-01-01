@@ -260,7 +260,7 @@ return function(o)
 	local function carry(one, folder_at, name, trouble, told)
 		--: is(one, thing.Resource); is(folder_at, String); is(name, String); is(trouble, String); is(told, doing.Copied)
 		--: returns(Optional(results.Operation))
-		if not trouble:find(on_disk.ELSEWHERE, 1, true) then
+		if not trouble:find(on_disk.DIFFERENT_FILE_SYSTEM, 1, true) then
 			-- Between a server and anything else, a move is always a copy and then a removal. On one server, the server moves it or says why not.
 			local from, to = disk.remote_location_from_address(one.address), disk.remote_location_from_address(thing.strip_version(folder_at))
 			if not from and not to or from and to and same_server(from.address, to.address) then return nil end

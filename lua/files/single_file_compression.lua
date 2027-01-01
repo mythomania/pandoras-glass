@@ -4,21 +4,21 @@
 --     look(steps, file, fail, next_): next_(seen): what the file says about its content, how to read it (start: a Stream of files.decompressed_random_access), and how to replace it. pack: nil if it can't be
 --       written. pack() -> { piece(text, told): the packed bytes for it, finish(told): the bytes after the last piece, close(): abandons it }
 local files = require("files.file")
-local insides = require("files.container_formats")
+local container_formats = require("files.container_formats")
 local property = require("search.property")
 local property = require("search.property")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: local Running = results.Operation
 --: Packer = { piece = Function({ String, results.ResultCallback(String) }, { Running }), finish = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}) }
---: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), properties = List(property.Property), start = Function({}, { unpacked.Stream }), pack = Optional(Function({}, { Packer })) }
+--: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), properties = List(property.Property), start = Function({}, { decompressed_random_access.Stream }), pack = Optional(Function({}, { Packer })) }
 --: Look = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Seen }, {}) }, {})
 --: Options = { tools = results.EventLoop, name = String, recognize = Function({ files.File, results.ResultCallback(Boolean) }, { Running }), look = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ Seen }, {}) }, {}) }
 
 local function new(options)
 	--: is(options, Options)
-	--: returns(insides.Format)
+	--: returns(container_formats.Format)
 	local tools = options.tools
 	-- The surrounding file of each content. Contents are the same file if those are.
 	local outer_of = weak_map() --: is(outer_of, Map(files.File, files.File))
@@ -28,7 +28,7 @@ local function new(options)
 		--: is(outer, files.File)
 		--: is(seen, Seen)
 		--: returns(files.File)
-		local read_part = unpacked.reader(tools, seen.start, seen.size_bytes)
+		local read_part = decompressed_random_access.reader(tools, seen.start, seen.size_bytes)
 		local outer_replace, outer_in_pieces, pack = outer.replace, outer.replace_in_pieces, seen.pack
 		local content = { is_same_as = function(other)
 			local other_outer = outer_of[other]
@@ -105,7 +105,7 @@ local function new(options)
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
 		local steps = results.create_operation_sequence()
 		options.look(steps, file, told, function(seen)
-			local found = { discriminator = "one content", file = content_of(file, seen) } --: is(found, insides.Inside)
+			local found = { discriminator = "one content", file = content_of(file, seen) } --: is(found, container_formats.Inside)
 			told(results.success(found))
 		end)
 		return steps.operation

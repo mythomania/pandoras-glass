@@ -7,7 +7,7 @@
 -- GNU tar's sparse files are listed, but can't be read. What is behind the end of an archive isn't kept when it's changed.
 local archives = require("files.archive")
 local files = require("files.file")
-local heads = require("files.formats.tar_heads")
+local tar_headers = require("files.formats.tar_headers")
 local results = require("results")
 
 --: local Running = results.Operation
@@ -18,16 +18,16 @@ local results = require("results")
 -- In the order of the archive. count_bytes > 0: what is for all that follow, and stays
 --: Block = { item = Optional(archives.Item), at = Number, count_bytes = Number }
 
-local BLOCK = heads.BLOCK
+local BLOCK = tar_headers.BLOCK
 -- Read at once while it's gone through.
 local AHEAD = 131072
 -- More than that has nobody to say about one file.
 local MOST_ABOUT_ONE = 2 ^ 22
-local LARGEST = heads.LARGEST
+local LARGEST = tar_headers.LARGEST
 local NAME, PREFIX, LINK_NAME = { 0, 100 }, { 345, 155 }, { 157, 100 }
 --: is(NAME, List(Number)); is(PREFIX, List(Number)); is(LINK_NAME, List(Number))
-local FILE, SAME_FILE, LINK, FOLDER = heads.FILE, heads.SAME_FILE, heads.LINK, heads.FOLDER
-local set, sum_of, padding, new_header, write_head = heads.set, heads.sum_of, heads.padding, heads.new_header, heads.write_head
+local FILE, SAME_FILE, LINK, FOLDER = tar_headers.FILE, tar_headers.SAME_FILE, tar_headers.LINK, tar_headers.FOLDER
+local set, sum_of, padding, new_header, write_head = tar_headers.set, tar_headers.sum_of, tar_headers.padding, tar_headers.new_header, tar_headers.write_head
 
 local function text(header, where)
 	--: is(header, String)

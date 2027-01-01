@@ -5,7 +5,7 @@
 --     kind: "section", "resource", "signature" or "appended". name: of a section, or of a resource, where a number is written as "#1". type: of a resource: a name such as
 --       "icon", "version" or "manifest", or a number. language: of a resource, as Windows numbers them
 local files = require("files.file")
-local parts = require("files.embedded_parts")
+local embedded_parts = require("files.embedded_parts")
 local property = require("search.property")
 local results = require("results")
 local utf8 = require("unicode.utf8")
@@ -114,14 +114,14 @@ return function(tools)
 		end))
 	end
 
-	return parts({ tools = tools, name = "Windows program", recognize = function(file, told)
+	return embedded_parts({ tools = tools, name = "Windows program", recognize = function(file, told)
 		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.discriminator == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
 	end, list = function(steps, file, size, fail, next_)
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
 			if got.discriminator ~= "done" then return fail(got) end
 			local head = pe_of(got.value)
 			if head == "" then return fail(results.failed("it isn't a Windows program")) end
-			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, parts.Listing)
+			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, embedded_parts.Listing)
 			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))

@@ -4,12 +4,12 @@
 --
 -- What is only in a fallback folder is merged into the usual folder at the next start that can write there (files.fallback_folders,
 -- pdog.startup.fallback_folder_merge), and the fallback folder is only removed after that.
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local memories = require("bind.memory")
 local paths = require("path")
-local stand_ins = require("files.fallback_folders")
+local fallback_folders = require("files.fallback_folders")
 
---: local BeginsWith = stand_ins.ChooseInitialContent
+--: local ChooseInitialContent = fallback_folders.ChooseInitialContent
 -- path: The folder to use. It doesn't need to exist, because only fallback folders are created here. If there is no place for a fallback
 --   folder either, it's the preferred path, and writing there fails.
 -- preferred_path: The folder that was requested. Every start of the app finds the running instance by it.
@@ -25,7 +25,7 @@ local stand_ins = require("files.fallback_folders")
 --: AppFolder = { path = String, preferred_path = String, is_persistent = Boolean, is_fallback_folder = Boolean, fallback_reason = Optional(String), initialize_fallback_folder = Function({}, {}), list_other_existing_paths = Function({}, { List(String) }),
 --:     list_possible_paths = Function({}, { List(String) }), find_unmerged_fallback_folder = Function({}, { Optional(String) }), use_fallback_folder = Function({ String, String }, { AppFolder }) }
 -- Always chooses the same fallback folder for a path, so that another start of the app finds the running instance.
---: ChooseAppFolder = Function({ String, BeginsWith }, { AppFolder })
+--: ChooseAppFolder = Function({ String, ChooseInitialContent }, { AppFolder })
 --: AppFolderKind = OneOf("state", "cache", "data", "settings")
 -- Implemented by linux.app_folders.
 -- resolve_app_folder(kind): Returns nil and an error message if the app has no name for its folders.
@@ -46,7 +46,7 @@ end
 
 -- Returns the path itself or its closest parent that exists. Whatever is created in it has the same properties.
 local function find_nearest_existing_folder(files, path)
-	--: is(files, on_disk.FileSystem); is(path, String)
+	--: is(files, file_system.FileSystem); is(path, String)
 	--: returns(String)
 	while files.find_file_type(path) ~= "dir" do
 		local parent_folder = paths.dirname(path)
@@ -66,11 +66,11 @@ function M.choose_initial_state_content(relative_path)
 	if relative_path:find("^asked/") or relative_path:find("%.tmp%d*$") or relative_path:find("%-shm$") or relative_path:find("^%.tried%-") then return "nothing" end
 	return (relative_path:find("%-contents/") or relative_path:find("%.apart$")) and "link" or "copy"
 end
---: is(M.choose_initial_state_content, BeginsWith)
+--: is(M.choose_initial_state_content, ChooseInitialContent)
 
 -- Returns the app folder for a path without checking whether it can be written to.
 function M.app_folder_from_path(files, path)
-	--: is(files, on_disk.FileSystem); is(path, String)
+	--: is(files, file_system.FileSystem); is(path, String)
 	--: returns(AppFolder)
 	local app_folder = { path = path, preferred_path = path, is_persistent = not (files.is_on_memory_file_system and files.is_on_memory_file_system(find_nearest_existing_folder(files, path))), is_fallback_folder = false, fallback_reason = nil, initialize_fallback_folder = function() end,
 		list_other_existing_paths = function() return {} end, list_possible_paths = function() return { path } end, find_unmerged_fallback_folder = function() return nil end, use_fallback_folder = function() return M.app_folder_from_path(files, path) end } --: is(app_folder, AppFolder)
@@ -82,9 +82,9 @@ end
 --   isn't available. 1 is the best one. Returns nil if there are no more. Only this user may be able to write to it, because the name of
 --   the fallback folder can be guessed.
 function M.new(files, random, view, find_memory_folder)
-	--: is(files, on_disk.FileSystem); is(random, Function({ Number }, { String })); is(view, Function({ String }, { memories.View })); is(find_memory_folder, Function({ Number, Boolean }, { Optional(String) }))
+	--: is(files, file_system.FileSystem); is(random, Function({ Number }, { String })); is(view, Function({ String }, { memories.View })); is(find_memory_folder, Function({ Number, Boolean }, { Optional(String) }))
 	--: returns(ChooseAppFolder)
-	local fallback_folders = stand_ins.new(files, view)
+	local fallback_operations = fallback_folders.new(files, view)
 	-- Returns why the folder can't be created or written to, or nil if it can.
 	local function find_write_error(path)
 		--: is(path, String)
@@ -98,7 +98,7 @@ function M.new(files, random, view, find_memory_folder)
 		return not is_written and (write_error or "it can't be written to") or nil
 	end
 	local function choose_app_folder(path, choose_initial_content)
-		--: is(path, String); is(choose_initial_content, BeginsWith)
+		--: is(path, String); is(choose_initial_content, ChooseInitialContent)
 		local cached_suffix = nil --: is(cached_suffix, Optional(String))
 		local function get_folder_name_suffix()
 			--: returns(String)
@@ -126,7 +126,7 @@ function M.new(files, random, view, find_memory_folder)
 		local function create_fallback_app_folder(fallback_path, reason)
 			--: is(fallback_path, String); is(reason, String)
 			--: returns(AppFolder)
-			local app_folder = { path = fallback_path, preferred_path = path, is_persistent = false, is_fallback_folder = true, fallback_reason = reason, initialize_fallback_folder = function() if not fallback_folders.is_initialized(fallback_path) then fallback_folders.initialize_fallback_folder(path, fallback_path, choose_initial_content) end end,
+			local app_folder = { path = fallback_path, preferred_path = path, is_persistent = false, is_fallback_folder = true, fallback_reason = reason, initialize_fallback_folder = function() if not fallback_operations.is_initialized(fallback_path) then fallback_operations.initialize_fallback_folder(path, fallback_path, choose_initial_content) end end,
 				list_other_existing_paths = function() return list_other_existing_paths(fallback_path) end, list_possible_paths = list_possible_paths, find_unmerged_fallback_folder = function() return nil end, use_fallback_folder = function(other, why) return M.app_folder_from_path(files, other) end } --: is(app_folder, AppFolder)
 			return app_folder
 		end
@@ -134,13 +134,13 @@ function M.new(files, random, view, find_memory_folder)
 		app_folder.list_other_existing_paths, app_folder.list_possible_paths = function() return list_other_existing_paths(path) end, list_possible_paths
 		app_folder.use_fallback_folder = function(own, why) return create_fallback_app_folder(own, why) end
 		app_folder.find_unmerged_fallback_folder = function()
-			for _, existing_path in ipairs(list_other_existing_paths(path)) do if fallback_folders.is_initialized(existing_path) then return existing_path end end
+			for _, existing_path in ipairs(list_other_existing_paths(path)) do if fallback_operations.is_initialized(existing_path) then return existing_path end end
 			return nil
 		end
 		local write_error = find_write_error(path)
 		if not write_error then return app_folder end
 		-- Prefer one that has content, even if it's in a folder that only an earlier start had to use.
-		for _, existing_path in ipairs(list_other_existing_paths(path)) do if fallback_folders.is_initialized(existing_path) and not find_write_error(existing_path) then return create_fallback_app_folder(existing_path, write_error) end end
+		for _, existing_path in ipairs(list_other_existing_paths(path)) do if fallback_operations.is_initialized(existing_path) and not find_write_error(existing_path) then return create_fallback_app_folder(existing_path, write_error) end end
 		local number = 0
 		while true do
 			number = number + 1

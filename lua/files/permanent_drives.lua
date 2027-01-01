@@ -1,7 +1,7 @@
 -- Removable drives that the user has declared permanent, such as a USB drive that is always connected. Data about their files may then be
 -- stored elsewhere, as for internal drives. This doesn't say anything about encryption.
-local changes = require("object_store.change_tracking")
-local savings = require("files.save_queue")
+local change_tracking = require("object_store.change_tracking")
+local save_queues = require("files.save_queue")
 
 local M = {}
 
@@ -15,13 +15,13 @@ local M = {}
 -- add(disk_id, name, callback), remove(disk_id, callback): Apply at once. After remove, stored data about the files of the drive has to be
 --   deleted.
 -- change_log: Records each change with the disk_id as its key.
---: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(PermanentDrive) }), add = Function({ String, String, ChangeSavedCallback }, {}), remove = Function({ String, ChangeSavedCallback }, {}), change_log = changes.ChangeLog }
+--: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(PermanentDrive) }), add = Function({ String, String, ChangeSavedCallback }, {}), remove = Function({ String, ChangeSavedCallback }, {}), change_log = change_tracking.ChangeLog }
 
 -- path: The file that the list is stored in.
 function M.open_permanent_drives(path, save_queue)
-	--: is(path, String); is(save_queue, savings.SaveQueue)
+	--: is(path, String); is(save_queue, save_queues.SaveQueue)
 	--: returns(PermanentDrives)
-	local drives, change_log = {}, changes.create_change_log()
+	local drives, change_log = {}, change_tracking.create_change_log()
 	--: is(drives, List(PermanentDrive))
 	for disk_id, name in (save_queue.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do drives[#drives + 1] = { disk_id = disk_id, name = name } end
 	-- new_drive: nil to remove the drive.

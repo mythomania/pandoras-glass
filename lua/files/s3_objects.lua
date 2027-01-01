@@ -11,10 +11,10 @@
 -- All are texts, one per name, as in files.text_properties. Tags that have the name of one of these or of key_property are ignored. Replacing the content keeps all properties. Tags can only be
 -- written all at once, so if others change one at the same moment, one of the changes is lost.
 local files = require("files.file")
-local named_texts = require("files.text_properties")
-local outcomes = require("services.results_from_responses")
+local text_properties = require("files.text_properties")
+local results_from_responses = require("services.results_from_responses")
 local http = require("net.http")
-local places_of = require("folders.path_locations")
+local path_locations = require("folders.path_locations")
 local property = require("search.property")
 local results = require("results")
 local s3 = require("services.s3")
@@ -51,7 +51,7 @@ local function trouble(outcome, or_else)
 	--: returns(results.ErrorResult)
 	if outcome.discriminator == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return or_else end
 	if outcome.discriminator == "refused" and outcome.code == "ConditionalRequestConflict" then return { discriminator = "not now", error_message = outcome.error_message, retry_after_ms = nil } end
-	return outcomes.error_result_from_outcome(outcome, true)
+	return results_from_responses.error_result_from_outcome(outcome, true)
 end
 
 S.error_result_from_conditional_outcome = trouble
@@ -68,7 +68,7 @@ end
 function S.new(options)
 	--: is(options, Options)
 	local tools, connection, bucket, key_property = options.event_loop, options.connection, options.bucket, options.key_property
-	local M, places, waiting = {}, places_of.create_path_locations(), {}
+	local M, places, waiting = {}, path_locations.create_path_locations(), {}
 	--: is(waiting, Map(String, List(Function({}, {}))))
 	M.path_locations = places
 
@@ -89,10 +89,10 @@ function S.new(options)
 		steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head, outcome)
 			local changed = results.failed(found.name .. " has changed since it was loaded")
 			-- Responses to HEAD have no body, so there is no error code beyond the status.
-			if not head then return fail(outcome.discriminator == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or outcomes.error_result_from_outcome(outcome, false)) end
+			if not head then return fail(outcome.discriminator == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or results_from_responses.error_result_from_outcome(outcome, false)) end
 			if head.ETag ~= found.tag then return fail(changed) end
 			steps.set_current_operation(s3.GetObjectTagging(connection, { Bucket = bucket, Key = key }, function(answer, why)
-				if not answer then return fail(why.discriminator == "refused" and why.code == "NoSuchKey" and changed or outcomes.error_result_from_outcome(why, false)) end
+				if not answer then return fail(why.discriminator == "refused" and why.code == "NoSuchKey" and changed or results_from_responses.error_result_from_outcome(why, false)) end
 				next_({ tags = answer.TagSet, metadata = head.Metadata or {}, content_type = head.ContentType })
 			end))
 		end))
@@ -106,13 +106,13 @@ function S.new(options)
 		if key_property then properties[1] = { discriminator = "text", name = key_property, text = key } end
 		if about.content_type then properties[#properties + 1] = { discriminator = "text", name = CONTENT_TYPE, text = about.content_type } end
 		for name, text in pairs(about.metadata) do properties[#properties + 1] = { discriminator = "text", name = METADATA .. name, text = text } end
-		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then properties[#properties + 1] = named_texts.read({ name = one.Key, text = one.Value }) end end
+		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then properties[#properties + 1] = text_properties.read({ name = one.Key, text = one.Value }) end end
 		return properties
 	end
 	local function named(tags)
 		--: is(tags, List(s3.Tag))
-		--: returns(List(named_texts.NamedText))
-		local all = {} --: is(all, List(named_texts.NamedText))
+		--: returns(List(text_properties.NamedText))
+		local all = {} --: is(all, List(text_properties.NamedText))
 		for i, one in ipairs(tags) do all[i] = { name = one.Key, text = one.Value } end
 		return all
 	end
@@ -123,7 +123,7 @@ function S.new(options)
 		local key, seen, about = nil, {}, { tags = {}, metadata = {}, content_type = nil }
 		--: is(key, Optional(String)); is(seen, Set(String)); is(about, S3ObjectProperties)
 		for _, one in ipairs(properties) do
-			local new, why = named_texts.write(one)
+			local new, why = text_properties.write(one)
 			if not new then return nil, why end
 			local name, text = new.name, new.text
 			if seen[name] then return nil, "files there can only have one property called " .. name end
@@ -175,7 +175,7 @@ function S.new(options)
 		--: is(tags, List(s3.Tag))
 		--: is(told, results.ResultCallback(Nothing))
 		--: returns()
-		steps.set_current_operation(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, outcomes.create_response_callback(true, told, function() told(results.success_without_value) end)))
+		steps.set_current_operation(s3.PutObjectTagging(connection, { Bucket = bucket, Key = key, Tagging = { TagSet = tags } }, results_from_responses.create_response_callback(true, told, function() told(results.success_without_value) end)))
 	end
 
 	-- before: the object to replace, or nil if there must be none. about: its new properties, or nil to keep them. make: creates the result.
@@ -224,7 +224,7 @@ function S.new(options)
 						end)
 					end
 					local known = headers(about)
-					return steps.set_current_operation(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type }, outcomes.create_response_callback(false, fail, function(answer)
+					return steps.set_current_operation(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type }, results_from_responses.create_response_callback(false, fail, function(answer)
 						--: is(answer, s3.CreateMultipartUpload_result)
 						local id = answer.UploadId
 						if not id then return fail(results.failed("the store doesn't support uploads in parts")) end
@@ -233,7 +233,7 @@ function S.new(options)
 					end)))
 				end
 				local number = #parts + 1
-				steps.set_current_operation(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = own, PartNumber = number, Body = table.concat(waiting) }, outcomes.create_response_callback(false, fail, function(answer)
+				steps.set_current_operation(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = own, PartNumber = number, Body = table.concat(waiting) }, results_from_responses.create_response_callback(false, fail, function(answer)
 					--: is(answer, s3.UploadPart_result)
 					parts[number] = { PartNumber = number, ETag = answer.ETag }
 					waiting, waiting_bytes = {}, 0
@@ -273,7 +273,7 @@ function S.new(options)
 			-- Checked at once, so that nobody spends hours writing something that will be refused. The decisive check is the server's at the end.
 			steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(answer, outcome)
 				local tag = answer and answer.ETag
-				if not answer and outcome.discriminator ~= "refused" then return told(outcomes.error_result_from_outcome(outcome, false)) end
+				if not answer and outcome.discriminator ~= "refused" then return told(results_from_responses.error_result_from_outcome(outcome, false)) end
 				if before and tag ~= before.tag or not before and answer then return told(or_else) end
 				told(results.success(writing))
 			end))
@@ -296,17 +296,17 @@ function S.new(options)
 	local function changing(key, found, how)
 		--: is(key, String)
 		--: is(found, S3ObjectSummary)
-		--: is(how, named_texts.How)
+		--: is(how, text_properties.How)
 		--: returns(Function({ property.Property, results.ResultCallback(Nothing) }, { Running }))
 		return function(this_property, told)
 			return in_turn(key, function(steps, tell)
 				look_up(steps, key, found, tell, function(about)
 					local is_there = false
-					for _, one in ipairs(properties_of(key, about)) do is_there = is_there or named_texts.is_same(one, this_property) end
+					for _, one in ipairs(properties_of(key, about)) do is_there = is_there or text_properties.is_same(one, this_property) end
 					local is_removing = how == "remove"
 					if is_there ~= is_removing and (is_removing or is_fixed(this_property.name)) then return tell(results.success_without_value) end
 					if is_fixed(this_property.name) then return tell(results.failed(this_property.name .. " can't be changed in this store without uploading the file again")) end
-					local wanted, why = named_texts.change(named(about.tags), how, this_property)
+					local wanted, why = text_properties.change(named(about.tags), how, this_property)
 					if not wanted then return tell(results.failed(why or "")) end
 					if #wanted.put + #wanted.take == 0 then return tell(results.success_without_value) end
 					local taken, tags = {}, {}
@@ -334,11 +334,11 @@ function S.new(options)
 			return M.file(key, now, latest)
 		end
 		return places.register_file(key, {
-			is_same_as = places_of.never_same, size_bytes = found.size, changed_at_unix_seconds = found.changed_at_unix_seconds, version = found.tag ~= "" and found.tag or nil, data_losses_on_change = {},
+			is_same_as = path_locations.never_same, size_bytes = found.size, changed_at_unix_seconds = found.changed_at_unix_seconds, version = found.tag ~= "" and found.tag or nil, data_losses_on_change = {},
 			read = function(told)
 				local problem = files.problem_of_size(found.size)
 				if problem then return results.deliver_later(tools, told, results.failed(problem)) end
-				return s3.GetObject(connection, { Bucket = bucket, Key = key }, outcomes.create_response_callback(false, told, function(answer)
+				return s3.GetObject(connection, { Bucket = bucket, Key = key }, results_from_responses.create_response_callback(false, told, function(answer)
 					--: is(answer, s3.GetObject_result)
 					told(results.success(answer.Body or ""))
 				end))
@@ -350,7 +350,7 @@ function S.new(options)
 				if count <= 0 then return results.deliver_later(tools, told, results.success("")) end
 				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag, Range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, function(answer, outcome)
 					local changed = results.failed(found.name .. " has changed since it was loaded")
-					if not answer then return told(outcome.discriminator == "refused" and trouble(outcome, changed) or outcomes.error_result_from_outcome(outcome, false)) end
+					if not answer then return told(outcome.discriminator == "refused" and trouble(outcome, changed) or results_from_responses.error_result_from_outcome(outcome, false)) end
 					local content = answer.Body or ""
 					if #content ~= count then return told(changed) end
 					told(results.success(content))

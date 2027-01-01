@@ -11,7 +11,7 @@ local files = require("files.file")
 local hashes = require("web.hash")
 local json = require("web.json")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: local Running = results.Operation
 -- fields: what the archive says about it, but for the files of a folder. offset: behind the names
@@ -148,7 +148,7 @@ return function(tools)
 		--: returns()
 		local all, one, in_one, blocks = hashes.create_sha256_digest(), hashes.create_sha256_digest(), 0, {}
 		--: is(blocks, List(json.Json))
-		unpacked.slowly(tools, steps, whole, function(piece)
+		decompressed_random_access.slowly(tools, steps, whole, function(piece)
 			all.add_bytes(piece)
 			one.add_bytes(piece)
 			in_one = in_one + #piece

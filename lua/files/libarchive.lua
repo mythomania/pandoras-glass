@@ -8,32 +8,32 @@
 --     by itself after IDLE_MS without use. is_closed()
 local files = require("files.file")
 local libraries = require("library_process.libraries")
-local one_content = require("files.single_file_compression")
+local single_file_compression = require("files.single_file_compression")
 local results = require("results")
-local values = require("library_process.protocol")
+local process_protocol = require("library_process.protocol")
 
 --: local Running = results.Operation
 -- seconds: the modification time, in Unix time. mode: Unix permissions. same_as: the path of the entry that this is a hard link to
 --: Entry = { path = String, discriminator = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), seconds = Optional(Number), mode = Number, leads_to = Optional(String), same_as = Optional(String), is_encrypted = Boolean }
---: Got = List(values.Value)
+--: Got = List(process_protocol.Value)
 --: Next = { entry = Optional(Entry) }
 --: Archive = { next_entry = Function({ results.ResultCallback(Next) }, { Running }), read = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}), is_closed = Function({}, { Boolean }) }
 --: Start = Function({}, { Optional(libraries.Library), Optional(String) })
---: Libarchive = { read = Function({ files.File, Optional(Number), List(String), List(String) }, { Archive }), packer = Function({ String }, { one_content.Packer }) }
+--: Libarchive = { read = Function({ files.File, Optional(Number), List(String), List(String) }, { Archive }), packer = Function({ String }, { single_file_compression.Packer }) }
 
 local IDLE_MS = 30000
 
 local function names(list)
 	--: is(list, List(String))
-	--: returns(values.Items)
+	--: returns(process_protocol.Items)
 	local items = {}
-	--: is(items, List(values.Value))
+	--: is(items, List(process_protocol.Value))
 	for i, one in ipairs(list) do items[i] = one end
 	return { discriminator = "items", items = items }
 end
 
 local function entry_of(value)
-	--: is(value, Optional(values.Value))
+	--: is(value, Optional(process_protocol.Value))
 	--: returns(Optional(Entry))
 	if type(value) ~= "table" or value.discriminator ~= "fields" then return nil end
 	local fields = value.fields
@@ -57,7 +57,7 @@ return function(tools, start)
 		end
 		local function call(name, given, told)
 			--: is(name, String)
-			--: is(given, List(values.Value))
+			--: is(given, List(process_protocol.Value))
 			--: is(told, results.ResultCallback(Got))
 			--: returns(Running)
 			uses = uses + 1
@@ -141,10 +141,10 @@ return function(tools, start)
 				file.read_part({ from_byte = type(from) == "number" and from or 0, count_bytes = type(count) == "number" and count or 0 }, function(got)
 					if got.discriminator == "done" then return answer(got.value) end
 					trouble = trouble or got
-					answer(values.NONE)
+					answer(process_protocol.NONE)
 				end)
 			end)
-			steps.set_current_operation(own.call("read", { hearer, size or values.NONE, names(formats), names(filters) }, heard))
+			steps.set_current_operation(own.call("read", { hearer, size or process_protocol.NONE, names(formats), names(filters) }, heard))
 			return steps.operation
 		end
 		return { next_entry = function(told)
@@ -158,10 +158,10 @@ return function(tools, start)
 
 	local function packer(filter)
 		--: is(filter, String)
-		--: returns(one_content.Packer)
+		--: returns(single_file_compression.Packer)
 		local own, is_open = process(), false
 		local function call(name, given, told)
-			--: is(name, String); is(given, List(values.Value)); is(told, results.ResultCallback(String))
+			--: is(name, String); is(given, List(process_protocol.Value)); is(told, results.ResultCallback(String))
 			--: returns(Running)
 			if is_open then return own.call(name, given, made(told, text, none)) end
 			local steps = results.create_operation_sequence()

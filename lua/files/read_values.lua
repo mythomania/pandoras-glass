@@ -16,10 +16,10 @@
 --
 -- One copy outside of memory: what an index has isn't saved here, and what was saved is dropped once an index turns out to have it. Saved is only what was read with this reader and
 -- these names: a file from another version of either is ignored.
-local file_finding = require("files.file_search")
+local file_search = require("files.file_search")
 local files = require("files.file")
 local property = require("search.property")
-local telling = require("search.index_protocol")
+local index_protocol = require("search.index_protocol")
 
 local M = {}
 
@@ -38,7 +38,7 @@ local M = {}
 --: }
 --: Options = {
 --:   event_loop = Tools,
---:   reader = file_finding.ReadProperties,
+--:   reader = file_search.ReadProperties,
 --:   names = List(String),
 --:   find_file = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}),
 --:   max_concurrent_reads = Number,
@@ -130,9 +130,9 @@ function M.new(o)
 		--: returns()
 		is_loaded = true
 		local bytes = saved and saved.read()
-		local list = bytes and telling.decode_texts(bytes) or {}
+		local list = bytes and index_protocol.decode_texts(bytes) or {}
 		if list[1] ~= FORMAT or list[2] ~= version then return end
-		local taker = telling.create_reader(list, 3)
+		local taker = index_protocol.create_reader(list, 3)
 		for _ = 1, taker.read_next_number() do
 			local folder = folder_of(taker.read_next_text())
 			for _ = 1, taker.read_next_number() do
@@ -163,11 +163,11 @@ function M.new(o)
 				local entry = folder.files[name]
 				if not entry then continue end
 				out[#out + 1], out[#out + 2] = name, entry.mark
-				telling.append_properties(out, entry.properties)
+				index_protocol.append_properties(out, entry.properties)
 			end
 		end
 		out[3] = tostring(said)
-		saved.write(telling.encode_texts(out))
+		saved.write(index_protocol.encode_texts(out))
 	end
 	local function save_soon()
 		--: returns()

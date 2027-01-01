@@ -10,9 +10,9 @@
 --   finding.ask_for(steps, file, name, read_text, fail, next_, read_properties): as finding.by_asking takes it. A text among the properties that the file has itself
 --     also comes as what it's written as (search.property_type's `readings`): "4" under "rating" is also the number 4
 local files = require("files.file")
-local finding = require("search.searchable")
+local searchable = require("search.searchable")
 local property = require("search.property")
-local property_kind = require("search.property_type")
+local property_type = require("search.property_type")
 local results = require("results")
 
 local M = {}
@@ -51,22 +51,22 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	end
 	if not list_properties then return add_read({}) end
 	-- What a file keeps of itself is texts (extended attributes), and nobody here knows the kinds that are declared for their names.
-	steps.set_current_operation(list_properties(function(known) if known.discriminator == "done" then return add_read(property_kind.with_values_parsed_from_texts(known.value)) else return fail(known) end end))
+	steps.set_current_operation(list_properties(function(known) if known.discriminator == "done" then return add_read(property_type.with_values_parsed_from_texts(known.value)) else return fail(known) end end))
 end
 
 function M.by_properties(list, read_text, read_properties)
 	--: is(read_properties, Optional(ReadProperties))
 	--: is(list, Function({ results.ResultCallback(results.ListPage(files.File)) }, { Running })); is(read_text, Optional(ReadText))
-	--: returns(finding.SearchableSource(files.File))
-	return finding.create_searchable_from_requests(list, function(steps, file, fail, next_)
+	--: returns(searchable.SearchableSource(files.File))
+	return searchable.create_searchable_from_requests(list, function(steps, file, fail, next_)
 		--: is(file, files.File)
 		return M.ask_for(steps, file, nil, read_text, fail, next_, read_properties)
 	end)
 end
 
 function M.with_texts(findable, read_text)
-	--: is(findable, finding.SearchableSource(files.File)); is(read_text, ReadText)
-	--: returns(finding.SearchableSource(files.File))
+	--: is(findable, searchable.SearchableSource(files.File)); is(read_text, ReadText)
+	--: returns(searchable.SearchableSource(files.File))
 	return { find_items = function(conditions, told)
 		--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(files.File)))
 		local known, rest = {}, {}

@@ -2,11 +2,11 @@
 -- file system. It takes the source path, the destination path, the entity tag that the item must have (nil: any), and a callback, which
 -- receives nil or an error message.
 local folder = require("folders.folder")
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local paths = require("path")
 local results = require("results")
 
---: Options = { get_folder = Function({ String }, { folder.Folder }), files = on_disk.FileSystem }
+--: Options = { get_folder = Function({ String }, { folder.Folder }), files = file_system.FileSystem }
 
 local function get_file_name(path)
 	--: is(path, String)

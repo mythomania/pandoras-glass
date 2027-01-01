@@ -15,10 +15,10 @@
 -- A Writing into an archive doesn't block other changes. It fails at the end if there were any, because it would undo them.
 local files = require("files.file")
 local folders = require("folders.folder")
-local insides = require("files.container_formats")
-local places_of = require("folders.path_locations")
+local container_formats = require("files.container_formats")
+local path_locations = require("folders.path_locations")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 local M = {}
 
@@ -214,8 +214,8 @@ local function look_inside(options, archive_file, listing)
 	--: is(options, Options)
 	--: is(archive_file, files.File)
 	--: is(listing, Listing)
-	--: returns(insides.FolderInside)
-	local tools, codec, places = options.tools, options.codec, places_of.create_path_locations()
+	--: returns(container_formats.FolderInside)
+	local tools, codec, places = options.tools, options.codec, path_locations.create_path_locations()
 	local own = {}
 	local now = state_of(archive_file, listing)
 	for _, all in pairs(now.places) do for _, path in ipairs(all) do if all[1] and path ~= all[1] then places.record_hard_link(path, all[1]) end end end
@@ -419,7 +419,7 @@ local function look_inside(options, archive_file, listing)
 						local own_steps = results.create_operation_sequence()
 						length = length + #piece
 						tools.schedule(function()
-							unpacked.slowly(tools, own_steps, piece, function(slice)
+							decompressed_random_access.slowly(tools, own_steps, piece, function(slice)
 								local some = writer.piece(slice)
 								waiting[#waiting + 1], waiting_bytes = some, waiting_bytes + #some
 								return nil
@@ -520,7 +520,7 @@ local function look_inside(options, archive_file, listing)
 			latest.version = came_at[path] or 0
 			return own.file(path, assert((now.found[path])), latest)
 		end
-		local file = { is_same_as = places_of.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacks_before_bytes = content.unpacks_before_bytes,
+		local file = { is_same_as = path_locations.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, is_program = item.is_program, unpacks_before_bytes = content.unpacks_before_bytes,
 			data_losses_on_change = loses, read_part = read_part, read = function() error("it's set below") end } --: is(file, files.File)
 		file.read = function(told)
 			local problem = item.size_bytes and files.problem_of_size(item.size_bytes)
@@ -610,7 +610,7 @@ local function look_inside(options, archive_file, listing)
 		--: returns(folders.FileEntry)
 		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
 		local file, count, kept_without = own.file(path, item, latest), count_hard_links(item), without(path, latest)
-		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, has_same_path = places_of.never_same, known_hard_link_count = count, remove = removing(path, latest) } --: is(placed, folders.FileEntry)
+		local placed = { discriminator = "file", entity_tag = entity_tag_from_version(latest.version), name = name_of(path), file = file, has_same_path = path_locations.never_same, known_hard_link_count = count, remove = removing(path, latest) } --: is(placed, folders.FileEntry)
 		if can_change then
 			placed.rename = function(to, told) return rename(path, false, latest.version, above(path), nil, to, told, function(there) told(results.success(placed_there(there))) end) end
 			placed.move_to = function(place, told) return rename(path, false, latest.version, places.find_folder_path(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.success(placed_there(there))) end) end
@@ -638,7 +638,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		--: returns(folders.Subfolder)
 		local name, version = name_of(path), came_at[path] or 0
-		local more = { entity_tag = entity_tag_from_version(version), is_same_as = places_of.never_same, has_same_path = places_of.never_same } --: is(more, folders.SubfolderOnlyFields)
+		local more = { entity_tag = entity_tag_from_version(version), is_same_as = path_locations.never_same, has_same_path = path_locations.never_same } --: is(more, folders.SubfolderOnlyFields)
 		if can_change then
 			more.remove_if_empty = function(told)
 				return change(function()
@@ -800,7 +800,7 @@ end
 
 function M.format(options)
 	--: is(options, Options)
-	--: returns(insides.Format)
+	--: returns(container_formats.Format)
 	local codec = options.codec
 	return { name = codec.name, recognize = codec.recognize, look_inside = function(file, told)
 		local steps = results.create_operation_sequence()

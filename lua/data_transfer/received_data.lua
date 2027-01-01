@@ -8,7 +8,7 @@
 -- Taken for granted: that a program offers its best types first or at least honestly, and that who offers a file next to its bytes means
 -- the file, which has a name and all there is to know about it.
 local encodings = require("unicode.encodings")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local selections = require("window.data_exchange")
 
 local M = {}

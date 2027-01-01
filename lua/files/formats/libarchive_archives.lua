@@ -6,11 +6,11 @@
 -- as much as it can be. What libarchive can't unpack is there, but fails when it's read: encrypted files, RAR archives in several parts, and some rare ways to pack.
 -- A name that isn't valid is told as it's there, and one file under several names in RAR5 has them all.
 local archives = require("files.archive")
-local entries = require("files.entries")
+local libarchive_entry_streams = require("files.libarchive_entry_streams")
 local files = require("files.file")
 local libarchives = require("files.libarchive")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: Kind = OneOf("7z", "RAR")
 --: Options = { event_loop = results.EventLoop, libarchive = libarchives.Libarchive }
@@ -40,7 +40,7 @@ return function(options, kind)
 	--: is(options, Options)
 	--: is(kind, Kind)
 	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
-	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { unpacked.Stream })))
+	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { decompressed_random_access.Stream })))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	-- next_ gets where the archive begins, or nil if there is none.
@@ -77,7 +77,7 @@ return function(options, kind)
 					--: returns(libarchives.Archive)
 					return options.libarchive.read(tail, tail.size_bytes, FORMATS[kind] or {}, {})
 				end
-				local archive, stream, before, by_path = open(), entries(tools, open), 0, {}
+				local archive, stream, before, by_path = open(), libarchive_entry_streams(tools, open), 0, {}
 				--: is(by_path, Map(String, archives.Item))
 				local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
 				local items = listing.items
@@ -123,7 +123,7 @@ return function(options, kind)
 		local held = entry.first or item
 		local own, stream = known[held] or entry, assert(streams[held])
 		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, told) return results.deliver_later(tools, told, results.failed("it's encrypted")) end } end
-		return { unpacks_before_bytes = own.before_bytes + (file.unpacks_before_bytes or 0), read_part = unpacked.reader(tools, function() return stream(own.index) end, held.size_bytes) }
+		return { unpacks_before_bytes = own.before_bytes + (file.unpacks_before_bytes or 0), read_part = decompressed_random_access.reader(tools, function() return stream(own.index) end, held.size_bytes) }
 	end
 
 	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, told)

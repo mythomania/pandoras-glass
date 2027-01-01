@@ -3,7 +3,7 @@
 --   kinds.of(name) -> the id of a kind, "other" if the ending isn't known. kinds.ending(name) -> the ending in small letters, without the dot, or ""
 --   kinds.all: the kinds in the order in which they are listed. label: for people, in the plural
 --   kinds.type_text(name) -> what a file is, for people, such as "PNG image"
-local texts = require("unicode.text_operations")
+local text_operations = require("unicode.text_operations")
 
 local M = {}
 
@@ -45,7 +45,7 @@ function M.file_extension_from_name(name)
 	--: is(name, String)
 	--: returns(String)
 	-- What only begins with a dot has no ending.
-	return texts.lowercase_ascii(name:match("^.+%.([^.%s]+)$") or "")
+	return text_operations.lowercase_ascii(name:match("^.+%.([^.%s]+)$") or "")
 end
 
 function M.category_id_from_file_name(name)

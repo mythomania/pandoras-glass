@@ -10,20 +10,20 @@
 --     add(head, told): the next item. A file is followed by its content in calls of piece(text, told), as many bytes as the head says, and then end_file(told)
 --     finish(told): what ends the archive. close(): abandons it
 --
--- ZIP is as files.formats.zip writes it: "deflate", sizes behind the content, ZIP64 where it's needed. tar is POSIX ustar with pax headers (files.formats.tar_heads),
+-- ZIP is as files.formats.zip writes it: "deflate", sizes behind the content, ZIP64 where it's needed. tar is POSIX ustar with pax headers (files.formats.tar_headers),
 -- inside gzip of our own or what libarchive packs.
 local create_deflate = require("deflate")
 local files = require("files.file")
 local folders = require("folders.folder")
 local gzip_packer = require("files.formats.gzip_packer")
-local heads = require("files.formats.tar_heads")
+local tar_headers = require("files.formats.tar_headers")
 local create_inflate = require("inflate")
 local libarchives = require("files.libarchive")
 local memories = require("bind.memory")
-local one_content = require("files.single_file_compression")
-local parts = require("files.formats.zip_parts")
+local single_file_compression = require("files.single_file_compression")
+local zip_parts = require("files.formats.zip_parts")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: local Running = results.Operation
 --: ArchiveWriterDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
@@ -49,17 +49,17 @@ return function(o)
 		local size = 0
 		local out = { add = function(head)
 			local seconds = math.floor(head.seconds or tools.now_unix_seconds())
-			if head.discriminator == "folder" then return heads.write_head(heads.new_header(heads.FOLDER, 493, 0, seconds), {}, head.path .. "/", nil), nil end
-			if head.discriminator == "link" then return heads.write_head(heads.new_header(heads.LINK, 511, 0, seconds), {}, head.path, head.leads_to or ""), nil end
+			if head.discriminator == "folder" then return tar_headers.write_head(tar_headers.new_header(tar_headers.FOLDER, 493, 0, seconds), {}, head.path .. "/", nil), nil end
+			if head.discriminator == "link" then return tar_headers.write_head(tar_headers.new_header(tar_headers.LINK, 511, 0, seconds), {}, head.path, head.leads_to or ""), nil end
 			local bytes = head.size_bytes
 			if not bytes then return nil, "the size of “" .. head.path .. "” isn't known" end
 			size = bytes
 			local records = {} --: is(records, Map(String, String))
-			if bytes > heads.LARGEST then records.size = ("%.0f"):format(bytes) end
-			return heads.write_head(heads.new_header(heads.FILE, head.is_program and 493 or 420, bytes, seconds), records, head.path, nil), nil
-		end, piece = function(text) return text end, end_file = function() return heads.padding(size) end,
+			if bytes > tar_headers.LARGEST then records.size = ("%.0f"):format(bytes) end
+			return tar_headers.write_head(tar_headers.new_header(tar_headers.FILE, head.is_program and 493 or 420, bytes, seconds), records, head.path, nil), nil
+		end, piece = function(text) return text end, end_file = function() return tar_headers.padding(size) end,
 			-- Two empty blocks end it.
-			finish = function() return ("\0"):rep(2 * heads.BLOCK) end } --: is(out, Raw)
+			finish = function() return ("\0"):rep(2 * tar_headers.BLOCK) end } --: is(out, Raw)
 		return out
 	end
 
@@ -67,8 +67,8 @@ return function(o)
 		--: returns(Raw)
 		-- at: how many bytes of the archive there are; all of them come from here.
 		local at, count, listed = 0, 0, {} --: is(listed, List(String))
-		local entry, from, is_long = nil, 0, false --: is(entry, Optional(parts.Entry))
-		local two, four, eight = parts.two, parts.four, parts.eight
+		local entry, from, is_long = nil, 0, false --: is(entry, Optional(zip_parts.Entry))
+		local two, four, eight = zip_parts.two, zip_parts.four, zip_parts.eight
 		local function put(text)
 			--: is(text, String)
 			--: returns(String)
@@ -78,29 +78,29 @@ return function(o)
 		local out = { add = function(head)
 			local is_folder = head.discriminator == "folder"
 			local path = is_folder and head.path .. "/" or head.path
-			if #path > parts.ALL_ONES_16 then return nil, "the name “" .. head.path .. "” is too long for a ZIP archive" end
+			if #path > zip_parts.ALL_ONES_16 then return nil, "the name “" .. head.path .. "” is too long for a ZIP archive" end
 			local seconds = math.floor(head.seconds or tools.now_unix_seconds())
-			local when, extra = parts.written_time(seconds), "UT" .. two(5) .. "\1" .. four(seconds % 2 ^ 32)
-			local mode = is_folder and parts.FOLDER + 493 or head.discriminator == "link" and parts.LINK + 511 or parts.FILE + (head.is_program and 493 or 420)
+			local when, extra = zip_parts.written_time(seconds), "UT" .. two(5) .. "\1" .. four(seconds % 2 ^ 32)
+			local mode = is_folder and zip_parts.FOLDER + 493 or head.discriminator == "link" and zip_parts.LINK + 511 or zip_parts.FILE + (head.is_program and 493 or 420)
 			-- 4.4.15: the lower half of the outer attributes is for MS-DOS, where 16 says that it's a folder
 			local outer = mode * 65536 + (is_folder and 16 or 0)
-			local flags = parts.utf8_flag(path)
+			local flags = zip_parts.utf8_flag(path)
 			from = at
 			if head.discriminator ~= "file" then
 				-- As it is: a folder has nothing, and a link has where it leads.
 				local content = head.discriminator == "link" and head.leads_to or ""
-				local stored = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = parts.PLAIN, flags = flags, method = parts.STORED, last_mod_time_and_date = when, crc = crc32(0, content) % 2 ^ 32, packed_bytes = #content, size = #content, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(stored, parts.Entry)
+				local stored = { path = path, version_made_by = zip_parts.UNIX, version_needed_to_extract = zip_parts.PLAIN, flags = flags, method = zip_parts.STORED, last_mod_time_and_date = when, crc = crc32(0, content) % 2 ^ 32, packed_bytes = #content, size = #content, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(stored, zip_parts.Entry)
 				count = count + 1
-				listed[#listed + 1] = parts.encode_central_directory_header(stored, path, from)
-				return put(parts.ENTRY .. two(parts.PLAIN) .. two(flags) .. two(parts.STORED) .. when .. four(stored.crc) .. four(#content) .. four(#content) .. two(#path) .. two(#extra) .. path .. extra .. content), nil
+				listed[#listed + 1] = zip_parts.encode_central_directory_header(stored, path, from)
+				return put(zip_parts.ENTRY .. two(zip_parts.PLAIN) .. two(flags) .. two(zip_parts.STORED) .. when .. four(stored.crc) .. four(#content) .. four(#content) .. two(#path) .. two(#extra) .. path .. extra .. content), nil
 			end
 			-- Its sizes are only known at the end, and are behind it (4.3.9). They have 8 bytes if the head has the field for them.
-			is_long = (head.size_bytes or parts.ALL_ONES) > parts.ROOM_64
+			is_long = (head.size_bytes or zip_parts.ALL_ONES) > zip_parts.ROOM_64
 			local long = is_long and "\1\0" .. two(16) .. ("\0"):rep(16) or ""
-			local ones = is_long and four(parts.ALL_ONES) or four(0)
-			local new = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = is_long and parts.NEEDS_64 or parts.PLAIN, flags = parts.HAS_SIZES_AFTER + flags, method = parts.DEFLATED, last_mod_time_and_date = when, crc = 0, packed_bytes = 0, size = 0, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(new, parts.Entry)
+			local ones = is_long and four(zip_parts.ALL_ONES) or four(0)
+			local new = { path = path, version_made_by = zip_parts.UNIX, version_needed_to_extract = is_long and zip_parts.NEEDS_64 or zip_parts.PLAIN, flags = zip_parts.HAS_SIZES_AFTER + flags, method = zip_parts.DEFLATED, last_mod_time_and_date = when, crc = 0, packed_bytes = 0, size = 0, extra_field = extra, comment = "", internal_file_attributes = 0, outer = outer, local_header_offset = 0, next_at = 0 } --: is(new, zip_parts.Entry)
 			entry = new
-			return put(parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
+			return put(zip_parts.ENTRY .. two(new.version_needed_to_extract) .. two(new.flags) .. two(zip_parts.DEFLATED) .. when .. four(0) .. ones .. ones .. two(#path) .. two(#long + #extra) .. path .. long .. extra), nil
 		end, piece = function(text)
 			local now = assert(entry)
 			local packed = deflate.deflate_chunk(text, false)
@@ -111,15 +111,15 @@ return function(o)
 			local last = deflate.deflate_chunk("", true)
 			now.packed_bytes = now.packed_bytes + #last
 			count = count + 1
-			listed[#listed + 1] = parts.encode_central_directory_header(now, now.path, from)
-			return put(last .. parts.AFTER .. four(now.crc) .. (is_long and eight(now.packed_bytes) .. eight(now.size) or four(now.packed_bytes) .. four(now.size)))
-		end, finish = function() return parts.encode_central_directory_end(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
+			listed[#listed + 1] = zip_parts.encode_central_directory_header(now, now.path, from)
+			return put(last .. zip_parts.AFTER .. four(now.crc) .. (is_long and eight(now.packed_bytes) .. eight(now.size) or four(now.packed_bytes) .. four(now.size)))
+		end, finish = function() return zip_parts.encode_central_directory_end(count, table.concat(listed), at, two(0)) end } --: is(out, Raw)
 		return out
 	end
 
 	-- is_slow: what the format does with content takes long enough that other tasks run in between. packer: what all of it goes through, or nil.
 	local function writer_of(raw, is_slow, packer)
-		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(one_content.Packer))
+		--: is(raw, Raw); is(is_slow, Boolean); is(packer, Optional(single_file_compression.Packer))
 		--: returns(Writer)
 		local function through(text, told)
 			--: is(text, Optional(String)); is(told, results.ResultCallback(String))
@@ -135,7 +135,7 @@ return function(o)
 			if not is_slow then return through(raw.piece(text), told) end
 			local own, made = results.create_operation_sequence(), {} --: is(made, List(String))
 			tools.schedule(function()
-				unpacked.slowly(tools, own, text, function(slice)
+				decompressed_random_access.slowly(tools, own, text, function(slice)
 					made[#made + 1] = raw.piece(slice)
 					return nil
 				end, function()

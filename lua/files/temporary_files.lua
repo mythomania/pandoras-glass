@@ -1,12 +1,12 @@
 -- Temporary files for programs that need content as a named file, such as file managers.
-local on_disk = require("files.file_system")
+local file_system = require("files.file_system")
 local path = require("path")
 
 -- Each file has its own folder, because names can be equal. The folders are reused, so their number is limited.
 local MAX_FOLDERS, MAX_AGE_SECONDS = 64, 86400
 
 -- directory: Must not be used by anything else.
---: Options = { files = on_disk.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
+--: Options = { files = file_system.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
 
 local M = {}
 

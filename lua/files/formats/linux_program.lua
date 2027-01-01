@@ -3,7 +3,7 @@
 --
 --   linux_program(tools) -> the Format. The parts have these properties: kind: "section" or "appended". name: of a section
 local files = require("files.file")
-local parts = require("files.embedded_parts")
+local embedded_parts = require("files.embedded_parts")
 local property = require("search.property")
 local results = require("results")
 
@@ -17,7 +17,7 @@ end
 
 return function(tools)
 	--: is(tools, results.EventLoop)
-	return parts({ tools = tools, name = "Linux program", recognize = function(file, told)
+	return embedded_parts({ tools = tools, name = "Linux program", recognize = function(file, told)
 		return file.read_part({ from_byte = 0, count_bytes = 4 }, function(got) if got.discriminator == "done" then told(results.success(got.value == MAGIC)) else told(got) end end)
 	end, list = function(steps, file, size, fail, next_)
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 64 }, function(got)
@@ -36,7 +36,7 @@ return function(tools)
 			-- e_phoff, e_shoff; then e_flags, e_ehsize, e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx
 			local segments_at, sections_at, rest = number(head, 24 + width, width), number(head, 24 + 2 * width, width), 24 + 3 * width + 6
 			local segment_bytes, segments, section_bytes, sections, names_index = number(head, rest, 2), number(head, rest + 2, 2), number(head, rest + 4, 2), number(head, rest + 6, 2), number(head, rest + 8, 2)
-			local listing, ends_at = { parts = {}, problems = {}, loses_if_changed = {} }, math.max(sections_at + section_bytes * sections, segments_at + segment_bytes * segments, #head) --: is(listing, parts.Listing)
+			local listing, ends_at = { parts = {}, problems = {}, loses_if_changed = {} }, math.max(sections_at + section_bytes * sections, segments_at + segment_bytes * segments, #head) --: is(listing, embedded_parts.Listing)
 			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))

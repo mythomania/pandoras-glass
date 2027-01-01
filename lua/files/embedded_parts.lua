@@ -4,7 +4,7 @@
 --     the file
 local collections = require("files.collection")
 local files = require("files.file")
-local insides = require("files.container_formats")
+local container_formats = require("files.container_formats")
 local property = require("search.property")
 local results = require("results")
 

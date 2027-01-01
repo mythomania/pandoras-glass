@@ -8,23 +8,23 @@
 -- as the specification's "Trash directories" has them. Items are put into the home trash and ".Trash-$uid" only.
 local days = require("times.days")
 local folder = require("folders.folder")
-local moving = require("files.move_items")
-local on_disk = require("files.file_system")
+local move_items = require("files.move_items")
+local file_system = require("files.file_system")
 local paths = require("path")
 local results = require("results")
 local trashes = require("files.trash")
-local zones = require("times.time_zones")
+local time_zones = require("times.time_zones")
 
 --: local Put = trashes.TrashedPathCallback
 --: local Told = trashes.TrashCompletionCallback
 --: local Noted = trashes.TrashInfo
 --: Options = {
 --:   at = Function({ String }, { folder.Folder }),
---:   files = on_disk.FileSystem,
+--:   files = file_system.FileSystem,
 --:   home = String,
 --:   data = String,
 --:   user = Number,
---:   zone = zones.TimeZone,
+--:   zone = time_zones.TimeZone,
 --:   now_unix_seconds = Function({}, { Number }),
 --:   later = Optional(Function({ Function({}, {}) }, {})),
 --: }
@@ -89,7 +89,7 @@ local function trash(o)
 		--: is(at, Optional(Number))
 		--: returns(String)
 		if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
-		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock_from_unix_seconds(o.zone, at or o.now_unix_seconds()))
+		local day, hour, minute, second = days.date_and_time_from_clock(time_zones.clock_from_unix_seconds(o.zone, at or o.now_unix_seconds()))
 		return "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(one)
 			--: is(one, String)
 			return ("%%%02X"):format(one:byte() or 0)
@@ -122,7 +122,7 @@ local function trash(o)
 		try(1)
 	end
 
-	local move = moving({ get_folder = o.at, files = files })
+	local move = move_items({ get_folder = o.at, files = files })
 	local shared = "/.Trash/" .. o.user
 
 	local function is_in(path)
@@ -187,7 +187,7 @@ local function trash(o)
 		if path:sub(1, 1) ~= "/" then path = place.top .. "/" .. path end
 		local year, month, day, hour, minute, second = text:match("\nDeletionDate=(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)")
 		local on = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } --: is(on, days.Day)
-		local at = year and days.is_valid_day(on) and zones.unix_seconds_from_clock(o.zone, days.clock_from_date_and_time(on, tonumber(hour) or 0, tonumber(minute) or 0, tonumber(second) or 0)) or nil
+		local at = year and days.is_valid_day(on) and time_zones.unix_seconds_from_clock(o.zone, days.clock_from_date_and_time(on, tonumber(hour) or 0, tonumber(minute) or 0, tonumber(second) or 0)) or nil
 		local noted = { path = place.things .. "/" .. name, origin = path, trashed_at_unix_seconds = at } --: is(noted, Noted)
 		return noted
 	end

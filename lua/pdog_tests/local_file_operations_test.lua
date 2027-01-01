@@ -1,7 +1,7 @@
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
 local addresses, disk_paths, results = require("web.resource_addresses"), require("pdog.disk"), require("results")
-local ELSEWHERE = require("files.file_system").ELSEWHERE
+local DIFFERENT_FILE_SYSTEM = require("files.file_system").DIFFERENT_FILE_SYSTEM
 local eq = support.eq
 local T = {}
 
@@ -33,7 +33,7 @@ function T.a_copy_keeps_the_original()
 end
 
 function T.a_move_between_file_systems_removes_the_original()
-	check_transfer(function(files, entry, destination, name, callback) return files.carry(entry, destination, name, ELSEWHERE, callback) end, false)
+	check_transfer(function(files, entry, destination, name, callback) return files.carry(entry, destination, name, DIFFERENT_FILE_SYSTEM, callback) end, false)
 end
 
 return T

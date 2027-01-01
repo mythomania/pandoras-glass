@@ -11,31 +11,31 @@ local create_deflate = require("deflate")
 local files = require("files.file")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
-local parts = require("files.formats.zip_parts")
+local zip_parts = require("files.formats.zip_parts")
 local results = require("results")
-local unpacked = require("files.decompressed_random_access")
+local decompressed_random_access = require("files.decompressed_random_access")
 
 --: ZipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), memory = memories.Memory }
---: extends(ZipFormatDependencies, unpacked.Tools)
+--: extends(ZipFormatDependencies, decompressed_random_access.Tools)
 --: extends(ZipFormatDependencies, results.EventLoop)
 --: local Running = results.Operation
---: local Entry = parts.Entry
+--: local Entry = zip_parts.Entry
 -- first_at: where the first entry begins, as something can be before it, such as the program that unpacks it. comment: with its length
 --: Directory = { entries = List(Entry), first_at = Number, comment = String }
 
-local ENTRY, LISTED, END, AFTER = parts.ENTRY, parts.LISTED, parts.END, parts.AFTER
-local END_64, PLACE_64 = parts.END_64, parts.PLACE_64
-local END_BYTES, LISTED_BYTES, ENTRY_BYTES, END_64_BYTES, PLACE_64_BYTES = 22, 46, 30, parts.END_64_BYTES, 20
-local LONGEST_COMMENT, ALL_ONES_16, ALL_ONES = 65535, parts.ALL_ONES_16, parts.ALL_ONES
-local STORED, DEFLATED = parts.STORED, parts.DEFLATED
-local IS_ENCRYPTED, HAS_SIZES_AFTER, IS_UTF8 = 1, parts.HAS_SIZES_AFTER, parts.IS_UTF8
-local UNIX = parts.UNIX
-local PLAIN, NEEDS_64 = parts.PLAIN, parts.NEEDS_64
-local KINDS, FOLDER, FILE, LINK = 0x10000, parts.FOLDER, parts.FILE, parts.LINK
+local ENTRY, LISTED, END, AFTER = zip_parts.ENTRY, zip_parts.LISTED, zip_parts.END, zip_parts.AFTER
+local END_64, PLACE_64 = zip_parts.END_64, zip_parts.PLACE_64
+local END_BYTES, LISTED_BYTES, ENTRY_BYTES, END_64_BYTES, PLACE_64_BYTES = 22, 46, 30, zip_parts.END_64_BYTES, 20
+local LONGEST_COMMENT, ALL_ONES_16, ALL_ONES = 65535, zip_parts.ALL_ONES_16, zip_parts.ALL_ONES
+local STORED, DEFLATED = zip_parts.STORED, zip_parts.DEFLATED
+local IS_ENCRYPTED, HAS_SIZES_AFTER, IS_UTF8 = 1, zip_parts.HAS_SIZES_AFTER, zip_parts.IS_UTF8
+local UNIX = zip_parts.UNIX
+local PLAIN, NEEDS_64 = zip_parts.PLAIN, zip_parts.NEEDS_64
+local KINDS, FOLDER, FILE, LINK = 0x10000, zip_parts.FOLDER, zip_parts.FILE, zip_parts.LINK
 -- More than that isn't where a link leads.
 local LONGEST_LINK = 65536
-local ROOM_64 = parts.ROOM_64
-local two, four, eight, written_time, utf8_flag = parts.two, parts.four, parts.eight, parts.written_time, parts.utf8_flag
+local ROOM_64 = zip_parts.ROOM_64
+local two, four, eight, written_time, utf8_flag = zip_parts.two, zip_parts.four, zip_parts.eight, zip_parts.written_time, zip_parts.utf8_flag
 
 local function number(text, at, count)
 	--: is(text, String)
@@ -234,7 +234,7 @@ return function(tools)
 						if #got.value ~= count then return told(results.failed("the archive is incomplete")) end
 						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return told(got) end
 						-- Whoever reads it from the beginning on gets it checked.
-						unpacked.slowly(tools, steps, got.value, function(slice)
+						decompressed_random_access.slowly(tools, steps, got.value, function(slice)
 							crc, checked = inflate.crc32(crc, slice) % 2 ^ 32, checked + #slice
 							return nil
 						end, function()
@@ -252,20 +252,20 @@ return function(tools)
 			return { read_part = read_part, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + entry.local_header_offset }
 		end
 		local function start()
-			--: returns(unpacked.Stream)
+			--: returns(decompressed_random_access.Stream)
 			local stream = nil
-			--: is(stream, Optional(unpacked.Stream))
+			--: is(stream, Optional(decompressed_random_access.Stream))
 			return { read = function(told)
 				local steps = results.create_operation_sequence()
 				local function go_on(own)
-					--: is(own, unpacked.Stream)
+					--: is(own, decompressed_random_access.Stream)
 					--: returns()
 					steps.set_current_operation(own.read(told))
 				end
 				if stream then go_on(stream) else
 					find_content(steps, file, entry, told, function(from)
 						-- As gzip data, whose head and end say no more than what is known here (RFC 1952).
-						local own = unpacked.inflating(tools, file, from, entry.packed_bytes, "\31\139\8\0\0\0\0\0\0\255", four(entry.crc) .. four(entry.size % 2 ^ 32))
+						local own = decompressed_random_access.inflating(tools, file, from, entry.packed_bytes, "\31\139\8\0\0\0\0\0\0\255", four(entry.crc) .. four(entry.size % 2 ^ 32))
 						stream = own
 						go_on(own)
 					end)
@@ -273,7 +273,7 @@ return function(tools)
 				return steps.operation
 			end, close = function() if stream then stream.close() end end }
 		end
-		return { read_part = unpacked.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacks_before_bytes or 0) + (file.unpacks_before_bytes and entry.local_header_offset or 0) }
+		return { read_part = decompressed_random_access.reader(tools, start, entry.size), unpacks_before_bytes = (file.unpacks_before_bytes or 0) + (file.unpacks_before_bytes and entry.local_header_offset or 0) }
 	end
 
 	local function list(steps, file, fail, next_)
@@ -345,7 +345,7 @@ return function(tools)
 		local whole = new.discriminator == "link" and new.leads_to or new.content or ""
 		local packed, packed_bytes, crc, at = {}, 0, 0, 0
 		--: is(packed, List(String))
-		unpacked.slowly(tools, steps, whole, function(piece)
+		decompressed_random_access.slowly(tools, steps, whole, function(piece)
 			at = at + #piece
 			-- crc32 may give a number below zero.
 			crc = inflate.crc32(crc, piece) % 2 ^ 32
@@ -385,12 +385,12 @@ return function(tools)
 			--: is(from, Number)
 			--: returns()
 			count = count + 1
-			listed[#listed + 1] = parts.encode_central_directory_header(entry, path, from)
+			listed[#listed + 1] = zip_parts.encode_central_directory_header(entry, path, from)
 		end
 		local function ending(from)
 			--: is(from, Number)
 			--: returns(List(archives.Segment))
-			return { archives.text(parts.encode_central_directory_end(count, table.concat(listed), from, directory.comment)) }
+			return { archives.text(zip_parts.encode_central_directory_end(count, table.concat(listed), from, directory.comment)) }
 		end
 
 		local function add_new()
