@@ -897,7 +897,7 @@ lua/pdog/ask_notices.lua Notices: follow stop
 lua/pdog/open_requests.lua Action: id args ticket
 lua/pdog/open_requests.lua Asked: paths action given token
 lua/pdog/open_requests.lua Options: files directory now_unix_seconds random_bytes
-lua/pdog/open_requests.lua Tools: find_file_type
+lua/pdog/open_requests.lua Tools: path_from_native_path find_file_type
 lua/pdog/open_requests.lua Asking: put take
 lua/pdog/external_questions.lua Who: name directory
 lua/pdog/external_questions.lua Asker: input who known gone finish
@@ -2123,7 +2123,7 @@ lua/browser_client/dom_renderer.lua Described: page pieces
 lua/browser_client/dom_renderer.lua Row: node table id
 lua/browser_client/dom_renderer.lua Left: value from to direction top across
 lua/browser_client/dom_renderer.lua Pressed: node box
-lua/browser_client/side_preview.lua Options: browser desk owner open
+lua/browser_client/side_preview.lua Options: browser owner open
 lua/browser_client/image_tiles.lua Large: width height part changes tiles address
 lua/browser_client/image_tiles.lua Shown: of draw stop
 lua/browser_client/image_tiles.lua One: tile
@@ -4597,13 +4597,16 @@ lua/window/window.lua KeyPressEvent: discriminator key_name text time_ms is_shif
 lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key_name time_ms
 lua/window/window.lua KeyReleaseEvent: discriminator key_name time_ms
 lua/window/window.lua VisiblePopup: has_grab display_list x y box
-lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag
+lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source clear_selection discard_saved_position set_window_role start_drag
 lua/windows/commands.lua ProgramOpenerDependencies: c memory event_loop files random_bytes container_records_path now_ms environment is_sandboxed log
 lua/windows/commands.lua FileFingerprint: size mtime mtime_nsec
 lua/windows/commands.lua FolderSnapshot: files is_complete
 lua/windows/worker_process.lua WorkerProcessDependencies: c memory event_loop root now_ms log
 lua/windows/window_events.lua NativeWindowEvent: time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed text
-lua/windows/window_events.lua Monitor: name monitor_description bounds work_area scale
+lua/windows/monitors.lua Monitor: name monitor_description bounds work_area scale
+lua/windows/buffer_strings.lua BufferStrings: path_from_native_path
+lua/windows/files.lua WindowsFileAccess: files random_bytes
+lua/windows/starting.lua ProcessStarter: start_process
 lua/windows/formats.lua OfferedFormat: format_id media_type encode
 lua/windows/formats.lua AvailableFormat: format_id decode
 lua/windows/formats.lua KnownFormat: media_type format_id encode decode
@@ -4612,10 +4615,9 @@ lua/windows/sandboxed_process_child.lua ReadableFileSource: size read
 lua/windows/sandboxed_process_child.lua ChildProcessLibraries: c memory
 lua/windows/network.lua Options: c memory event_loop now_ms now_unix_seconds certificates random_bytes decoder tls log
 lua/windows/native_window.lua NativeWindowSystem: c memory event_loop now_ms log
-lua/windows/data_exchange.lua DataExchange: set_data_source get_data_offer start_drag
+lua/windows/data_exchange.lua DataExchange: set_data_source clear_selection get_data_offer start_drag
 lua/windows/data_exchange.lua FormattedDataSource: formats
 lua/windows/sound_lines.lua PlaybackDeviceDependencies: c memory event_loop now_ms
-lua/windows/standing.lua DesktopWindowDependencies: c memory desk windows
 lua/windows/starting.lua ProcessOptions: program_path arguments environment container max_memory_bytes
 lua/windows/starting.lua StartedProcess: input output close
 lua/windows/system.lua SystemOptions: collector getenv index_keeping c hb sqlite tls memory root app_id name log

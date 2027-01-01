@@ -1,5 +1,7 @@
--- Draws the program's icon, data/built_from_source/windows/pdog.ico for Windows, data/built_from_source/pdog.png for desktops on Linux, and data/built_from_source/tray.ico with darker edges for trays (pdog.icon_file): three cards of clear glass, fanned out, the right one in front. A card hides what is behind it, so that no two are seen through each other. Whatever else is
--- put into pdog.ico is used as well, after lua/built_from_source/luajit.lua.
+-- Renders the program's icon: three cards of clear glass, fanned out, the right one in front. Each card hides what is behind it. Writes
+-- these files in data/built_from_source: windows/pdog.ico for Windows, pdog.png for Linux desktops, and tray.ico, which has darker edges,
+-- for notification areas (pdog.icon_file). lua/built_from_source/luajit.lua puts pdog.ico into the .exe files, also if it was replaced with
+-- another icon.
 --
 --   bin/luajit lua/windows/packaged/icon.lua
 local root = arg[0]:match("^(.*)/lua/windows/packaged/[^/]*$") or "."
@@ -13,7 +15,8 @@ local PIVOT_X, PIVOT_Y, PIVOT_OFFSET_Y = 32, 56, 27 -- the point the cards turn 
 local CARD_ANGLE = math.rad(23)
 local CARD_ANGLES = { CARD_ANGLE, 0, -CARD_ANGLE } -- from the front to the back
 local DARKENING_PER_CARD = 0.07 -- each card than the one in front of it
--- How dark the line around the cards is, and a card beside the one in front of it, 0 to 1. In a tray the icon is small and often on a light bar.
+-- The darkness, from 0 to 1, of the line around the cards, and of a card next to the one in front of it. In a notification area, the icon
+-- is small and often on a light background.
 local DEFAULT_EDGE_STYLE, TRAY_EDGE_STYLE = { outline = 0.4, beside_front = 0.38 }, { outline = 0.9, beside_front = 0.75 }
 local DARK_COLOR = { 34, 40, 52 }
 
@@ -22,24 +25,25 @@ local COS, SIN = {}, {}
 for i, turn in ipairs(CARD_ANGLES) do COS[i], SIN[i] = math.cos(turn), math.sin(turn) end
 
 local function clamp_to_unit(value) return max(0, min(1, value)) end
--- From 0 at `from` to 1 at `to`, which may be the smaller one.
+-- Increases from 0 at edge_start to 1 at edge_end, which may be smaller than edge_start.
 local function smoothstep(edge_start, edge_end, value)
 	value = clamp_to_unit((value - edge_start) / (edge_end - edge_start))
 	return value * value * (3 - 2 * value)
 end
--- A point as seen from the center of a card.
+-- Converts a point to coordinates relative to the center of a card.
 local function to_card_coordinates(card_index, x, y)
 	x, y = x - PIVOT_X, y - PIVOT_Y
 	return x * COS[card_index] + y * SIN[card_index], y * COS[card_index] - x * SIN[card_index] + PIVOT_OFFSET_Y
 end
--- How far a point is from the edge of a card, less than 0 inside.
+-- Returns the distance of a point from the edge of a card, which is negative inside.
 local function compute_signed_distance(card_index, x, y)
 	local local_x, local_y = to_card_coordinates(card_index, x, y)
 	local_x, local_y = math.abs(local_x) - HALF_WIDTH + CORNER_RADIUS, math.abs(local_y) - HALF_HEIGHT + CORNER_RADIUS
 	return sqrt(max(local_x, 0) ^ 2 + max(local_y, 0) ^ 2) + min(max(local_x, local_y), 0) - CORNER_RADIUS
 end
 
--- How much white light and how much dark there is on a point of a card, 0 to 1. `inside` is how far the point is from the card's edge, `front` how far from the nearest card in front of it.
+-- Returns the amounts of white and of dark at a point of a card, from 0 to 1. inner_distance: To the edge of the card. front_distance: To
+-- the nearest card in front of it; nil for the front card.
 local function shade_glass(edge_style, card_index, x, y, inner_distance, front_distance, outline_width)
 	local epsilon = 0.05
 	local slope_x, slope_y = (compute_signed_distance(card_index, x + epsilon, y) - compute_signed_distance(card_index, x - epsilon, y)) / (2 * epsilon), (compute_signed_distance(card_index, x, y + epsilon) - compute_signed_distance(card_index, x, y - epsilon)) / (2 * epsilon)
@@ -50,10 +54,10 @@ local function shade_glass(edge_style, card_index, x, y, inner_distance, front_d
 	local dark = 0.10 + 0.42 * steepness ^ 2.2 * (1 - 0.5 * clamp_to_unit(light_factor)) + 0.05 * clamp_to_unit(local_y / HALF_HEIGHT + 0.3)
 	if front_distance then dark = dark + edge_style.beside_front * exp(-max(front_distance, 0) / 1.6) end
 	local light = 0.10 + 0.16 * smoothstep(HALF_HEIGHT, -HALF_HEIGHT, local_y)
-	-- Two slanted streaks, which bend at the edge
+	-- Two slanted streaks, which bend at the edge.
 	local streak_position = local_x * 0.8 + local_y * 0.6 + (normal_x * 0.8 + normal_y * 0.6) * 5
 	light = light + 0.50 * smoothstep(-9.5, -7.5, streak_position) * smoothstep(-1.5, -3.5, streak_position) + 0.28 * smoothstep(0, 1, streak_position) * smoothstep(3, 2, streak_position)
-	-- The rim, where the light comes in and where it goes out
+	-- The rim, where the light enters and leaves the glass.
 	light = light + smoothstep(0, 0.25, inner_distance) * smoothstep(1.5, 0.45, inner_distance) * (0.95 * clamp_to_unit(light_factor) ^ 1.5 + 0.7 * clamp_to_unit(-light_factor) ^ 2.5 + 0.12)
 	light = light + 0.9 * clamp_to_unit(-0.42 * normal_x - 0.56 * normal_y + 0.71 * normal_z) ^ 40 * smoothstep(0, 0.5, steepness)
 	light = light + 0.22 * clamp_to_unit(-light_factor) ^ 2 * smoothstep(BEVEL_WIDTH * 2, BEVEL_WIDTH * 0.6, inner_distance) * smoothstep(0.4, 1.4, inner_distance)
@@ -78,9 +82,9 @@ local function shade_point(edge_style, x, y, outline_width)
 	return shade_shadow(edge_style, x, y, outline_width)
 end
 
--- Red, green, blue and alpha of a pixel, 0 to 255, not multiplied.
+-- Returns red, green, blue and alpha of a pixel, from 0 to 255. The colors aren't multiplied by alpha.
 local function render_pixel(edge_style, side_px, pixel_x, pixel_y)
-	local samples_per_side = side_px > 48 and 4 or 16 -- points of a pixel along each side that are looked at
+	local samples_per_side = side_px > 48 and 4 or 16
 	local outline_width = side_px >= 48 and 1 or side_px > 16 and 1.8 or 3 -- wider where it would be lost
 	local color_sum, alpha_sum = { 0, 0, 0 }, 0
 	for sample_index = 0, samples_per_side * samples_per_side - 1 do
@@ -101,7 +105,8 @@ local function encode_little_endian(value, byte_count)
 	return table.concat(characters)
 end
 
--- https://learn.microsoft.com/en-us/windows/win32/menurc/resources-in-ico-files: a bitmap from the bottom up, and a mask that nobody needs with an alpha
+-- Returns a bitmap as .ico files contain it (https://learn.microsoft.com/en-us/windows/win32/menurc/resources-in-ico-files): the rows from
+-- bottom to top, and then a mask, which is empty because the image has an alpha channel.
 local function encode_bitmap(edge_style, side_px)
 	local rows = { encode_little_endian(40, 4), encode_little_endian(side_px, 4), encode_little_endian(side_px * 2, 4), encode_little_endian(1, 2), encode_little_endian(32, 2), ("\0"):rep(24) }
 	for y = side_px - 1, 0, -1 do
@@ -140,6 +145,6 @@ local function encode_icon_file(edge_style, side_lengths_px)
 end
 
 write_icon_file("windows/pdog.ico", encode_icon_file(DEFAULT_EDGE_STYLE, { 16, 20, 24, 32, 48, 256 }))
--- Those of usual bars, at densities of 1, 1.5 and 2
+-- The sizes of common taskbars at scales of 1, 1.5 and 2.
 write_icon_file("tray.ico", encode_icon_file(TRAY_EDGE_STYLE, { 16, 22, 24, 32, 48 }))
 write_icon_file("pdog.png", encode_png(256))

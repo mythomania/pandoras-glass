@@ -1,6 +1,4 @@
--- files.trash on Windows: the Recycle Bin.
---
---   trash({ at, c, memory, turns, files }) -> a Trash; at(path) -> a folder.Folder; c: c.win; turns: windows.event_loop'; files: files.file_system's Files
+-- Implements files.trash with the Recycle Bin of Windows.
 local folder = require("folders.folder")
 local memories = require("bind.memory")
 local item_movers = require("files.move_items")
@@ -35,7 +33,7 @@ local function create_trash(dependencies)
 		local trashing, trashed_path, trash_error_code = win_trashing, nil, nil --: is(trashed_path, Optional(String)); is(trash_error_code, Optional(Number))
 		local stop_watching = nil --: is(stop_watching, Optional(Function({}, {})))
 		stop_watching = dependencies.event_loop.watch(function()
-			trashed_path, trash_error_code = text_reader.read_text(function(buffer) return c.win_trash_result(trashing, buffer) end)
+			trashed_path, trash_error_code = text_reader.read_buffer_text(function(buffer) return c.win_trash_result(trashing, buffer) end)
 			return trashed_path ~= nil or trash_error_code ~= c.WIN_NOT_YET
 		end, function()
 			if stop_watching then stop_watching() end
@@ -44,7 +42,8 @@ local function create_trash(dependencies)
 		end)
 	end
 
-	-- What Windows has noted of a "$R…" is in the "$I…" beside it. Microsoft doesn't say so, and what is left without the other isn't shown.
+	-- The Recycle Bin stores each file as "$R…", and its original path and deletion time as "$I…" in the same folder. Microsoft doesn't
+	-- document this. Windows doesn't show a "$I…" file without its "$R…" file.
 	local function remove_info_file(trashed_path)
 		--: is(trashed_path, String)
 		--: returns()
@@ -58,7 +57,7 @@ local function create_trash(dependencies)
 			move_to_recycle_bin(file_path, function(new_trashed_path, error_message)
 				local trashed_path = new_trashed_path
 				if not trashed_path or not expected_version then return callback(trashed_path, error_message) end
-				-- Windows takes what has the path by then, so what it took is looked at, too.
+				-- The file may have been replaced between the check and the move, so check the version of the trashed file as well.
 				folder.get_entry_if_unchanged(dependencies.get_folder(paths.dirname(trashed_path)), get_file_name(trashed_path), expected_version, function(result_after_move)
 					if result_after_move.discriminator == "done" then return callback(trashed_path, "") end
 					move_item(trashed_path, file_path, nil, function(restore_error)
@@ -74,7 +73,8 @@ local function create_trash(dependencies)
 			callback(error_message)
 		end)
 	end, add_file_content = function(file_path, content, callback)
-		-- Windows only takes what lies somewhere, and notes that as its place: so it's a moment beside the other.
+		-- Windows can only move existing files to the Recycle Bin, and restores them to where they were. So first write the content to a
+		-- free path next to file_path.
 		local stem, extension = file_path:match("^(.+)(%.[^./]+)$")
 		local suffix_number, free_path = 1, file_path
 		while not files.is_free(free_path) do

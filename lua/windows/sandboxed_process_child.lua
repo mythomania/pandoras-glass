@@ -1,6 +1,4 @@
--- What a locked process has inside, on Windows (sandboxed_process.child): what data/c/shut/source/shut.c does, and nothing else.
---
---   inside(sys, files) -> a sandboxed_process.child Inside; sys: { c: c.shut, memory }. files: what it may read besides the film: { size, read(at, most) -> bytes or nil }
+-- Implements the platform of sandboxed_process.child on Windows. It only uses data/c/shut/source/shut.c.
 local sandboxed_process_child = require("sandboxed_process.child")
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
@@ -9,9 +7,10 @@ local shut = require("c.shut")
 --: ReadableFileSource = { size = Number, read = Function({ Number, Number }, { Optional(String) }) }
 --: ChildProcessLibraries = { c = shut.Library, memory = memories.Memory }
 
--- What is read at once becomes a string on its way (bytes).
+-- The data of each read is copied into a Lua string first, so this limits the size of these strings.
 local MAX_READ_BYTES = 2 ^ 20
 
+-- file_sources: The files that the process can read in addition to its input file.
 local function create_child_process_platform(libraries, file_sources)
 	--: is(libraries, ChildProcessLibraries)
 	--: is(file_sources, List(ReadableFileSource))

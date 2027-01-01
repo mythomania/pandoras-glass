@@ -1,9 +1,7 @@
--- window.window on Windows. Where Windows does what a compositor does elsewhere, such as repeating keys and placing the list of an input method, nothing is done here.
---
---   window.open(sys, opts, where) -> a window.window, or nil and why. sys: windows.native_window's System
---   window.problem_with(sys, where) -> why no window can be there, or nil
+-- The windows of window.window on Windows.
 local bit = require("bit")
 local window_events = require("windows.window_events")
+local monitor_lists = require("windows.monitors")
 local input_methods = require("input.input_method")
 local utf8 = require("unicode.utf8")
 local native_windows = require("windows.native_window")
@@ -31,25 +29,26 @@ local windows = require("window.window")
 --: local DataSource = data_exchange_interface.DataSource
 --: local DataOffer = data_exchange_interface.DataOffer
 --: local NativeWindowEvent = window_events.NativeWindowEvent
---: local Monitor = window_events.Monitor
--- What a window can't have before a poll, or only from within one.
+--: local Monitor = monitor_lists.Monitor
+-- The events that the next poll returns, and the functions that it calls.
 --: WindowQueue = { events = List(WindowEvent), callbacks = List(Function({}, {})) }
 
 local M = {}
 local Window = {}
 Window.__index = Window
 
--- How far a step of a wheel goes, in logical pixels: three lines, as Windows has it unless somebody changes it
+-- Three lines, which is Windows' default for one step of the wheel.
 local WHEEL_STEP_LOGICAL_PX = 48
--- The part of a screen that a window has at most, where the program chooses.
+-- The largest part of the work area that a window gets if its size is computed by the program.
 local MAX_WORK_AREA_FRACTION = 0.9
--- What lets a window come to the front: Windows asks for none, only that this program is the one that was just used, or was let by it (AllowSetForegroundWindow).
+-- Windows needs no token to activate a window. It requires that this program was used last, or that the program that was used last has
+-- called AllowSetForegroundWindow. https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
 local ACTIVATION_TOKEN = "windows"
--- How long after a move or a change of the focus it's asked where it is (ms).
+-- The delay between a move or a focus change and the check whether the placement has changed.
 local POSITION_CHECK_DELAY_MS = 400
--- For places: what the name of a workspace means something to.
+-- The desktop_name of saved placements. Their workspace is the id of a virtual desktop.
 local DESKTOP_NAME = "Windows"
--- Windows needs a moment to notice a new window, and only then puts it on another desktop: how often it's tried, and for how long (ms).
+-- A new window can only be moved to another virtual desktop after Windows has registered it, which takes a moment.
 local DESKTOP_RETRY_MS, DESKTOP_TIMEOUT_MS = 30, 1000
 
 -- https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
@@ -59,11 +58,12 @@ local KEY_NAMES = {
 }
 for function_key_number = 1, 24 do KEY_NAMES[0x6F + function_key_number] = "f" .. function_key_number end
 
--- As win_window_grab has them.
+-- The edge codes of win_window_grab and win_window_keep_free.
 local RESIZE_EDGE_CODES = { w = 1, e = 2, n = 3, nw = 4, ne = 5, s = 6, sw = 7, se = 8 }
 local APPBAR_EDGE_CODES = { left = 1, top = 2, right = 3, bottom = 4 } --: is(APPBAR_EDGE_CODES, Map(String, Number))
 
--- window.saved_position counts in logical pixels of all screens. Here each screen has a density of its own, so all are given in those of the screen that it's about, `on`.
+-- Returns all monitors, and the reference monitor. window.saved_position needs one coordinate system of logical pixels for all monitors,
+-- but on Windows each monitor has its own scale, so all are converted with the scale of the reference monitor.
 local function list_monitor_geometries(reference_monitor, monitors)
 	--: is(reference_monitor, Monitor); is(monitors, List(Monitor))
 	--: returns(List(saved_positions.MonitorGeometry), Optional(saved_positions.MonitorGeometry))
@@ -85,7 +85,7 @@ local function push_event(queue, event)
 	queue.events[#queue.events + 1] = event
 end
 
--- The shapes that Windows has, by the names of CSS; it has the arrow for what isn't here.
+-- Returns the cursors by their MouseCursorShape. Shapes that are missing here are shown as an arrow.
 local function create_cursor_codes(c)
 	--: is(c, win.Library)
 	--: returns(Map(String, Number))
@@ -101,6 +101,7 @@ local function create_cursor_codes(c)
 	return cursor_codes
 end
 
+-- Returns why Windows doesn't support this role, or nil.
 function M.find_role_error(system, window_role)
 	--: is(system, NativeWindowSystem); is(window_role, WindowRole)
 	--: returns(Optional(String))
@@ -108,6 +109,7 @@ function M.find_role_error(system, window_role)
 	return window_roles.find_validation_error(window_role)
 end
 
+-- Opens a window. requested_role: nil means an ordinary window. Returns nil and an error message if it can't be opened.
 function M.open(system, options, requested_role)
 	--: is(system, NativeWindowSystem); is(options, WindowOptions); is(requested_role, Optional(WindowRole))
 	--: returns(Optional(Window), Optional(String))
@@ -121,30 +123,47 @@ function M.open(system, options, requested_role)
 	end
 	--: is(schedule, data_exchanges.ScheduleCallback)
 	local touch_flags = options.should_report_touch_events and system.c.WIN_FINGERS or 0
-	-- logical_w, logical_h: how large it is or, while it's pinned or fills the screen, was as an ordinary one. place: where it is, as far as the program knows; nil: it's new. to_desktop: it's hidden until it's on that virtual desktop. look_at_place: runs some time after it may have been moved. keyboard_on: the number of the pane that has the keyboard. icon: what goes along with
-	-- something dragged. is_composing: whether an input method shows something that isn't done. kept: the place that a bar got, and what the screen was like then
-	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
-	local popup_group = popup_groups(system, touch_flags, function(what, popup) hear(what, popup) end, schedule)
+	local function ignore_popup(_)
+		--: is(_, Popup)
+	end
+	-- The functions are replaced below, where self exists.
+	local popup_listener = { on_popup_opened = ignore_popup, on_popup_resized = ignore_popup, on_popup_closed = ignore_popup, on_popup_dismissed = ignore_popup }
+	--: is(popup_listener, popup_groups.PopupListener)
+	local popup_group = popup_groups(system, touch_flags, popup_listener, schedule)
+	-- logical_width, logical_height: The size in the normal state, also while the window is maximized.
+	-- placement: The last known placement; nil for a window that was never placed.
+	-- pending_desktop: The virtual desktop that the window is to be moved to. It's hidden until then.
+	-- check_position: The function that schedule_position_check has passed to the event loop.
+	-- focused_window_number: Of the native window with the keyboard focus, which can be a popup.
+	-- icon_window: Shows the icon of a drag that this window has started.
+	-- is_composing: Whether an input method has text that isn't committed yet.
+	-- applied_monitor_layout: The describe_monitor_layout() for which a pinned window was positioned.
+	-- last_monitor: The monitor that a pinned window was on last.
 	local self = setmetatable({ system = system, options = options, queue = queue, schedule = schedule, touch_flags = touch_flags, cursor_codes = create_cursor_codes(system.c), window_role = window_role, title = options.title, native_window = nil, popups = popup_group,
 		device_width = options.width, device_height = options.height, scale = 1, logical_width = options.width, logical_height = options.height, uses_client_side_decorations = options.is_undecorated_and_transparent or false, needs_client_side_resize_edges = false, lacks_key_release_events = true, is_size_determined_by_desktop = false, can_blur = false, is_maximized = false, placement = options.session and options.session.saved_placement, pending_desktop = nil, check_position = nil, is_waiting_for_screen = false, disconnect_reason = nil, cursor_code = system.c.WIN_POINTER_ARROW,
 		is_focused = false, focused_window_number = nil, focused_text_field = nil, is_composing = false, icon_window = nil, applied_monitor_layout = nil, last_monitor = nil, input_region = nil, has_initial_size = false, is_aspect_ratio_locked = false, is_closed = false, tag = nil, pending_gaps = nil, pointer_origin = nil }, Window)
 	--: is(self.tag, Optional(String)); is(self.pending_gaps, Optional(windows.PinnedWindowOrigin)); is(self.pointer_origin, Optional(windows.PinnedWindowOrigin))
 	--: is(self.native_window, Optional(NativeWindow)); is(self.focused_window_number, Optional(Number)); is(self.focused_text_field, Optional(FocusedTextField)); is(self.icon_window, Optional(NativeWindow)); is(self.disconnect_reason, Optional(String))
 	--: is(self.applied_monitor_layout, Optional(String)); is(self.last_monitor, Optional(Monitor)); is(self.placement, Optional(saved_positions.WindowPlacement)); is(self.pending_desktop, Optional(String)); is(self.check_position, Optional(Function({}, {}))); is(self.input_region, Optional(List(display_lists.LogicalRect)))
-	local function tell(what, popup)
-		--: is(what, String); is(popup, Popup)
-		--: returns()
-		if what == "open" then
-			system.c.win_window_pointer(popup.pane.win_window, self.cursor_code)
-			system.monitors.set_event_handler(popup.pane.window_number, function(event) self:handle_native_event(event, popup.pane, popup) end)
-			-- The keyboard is in another program, so that a press there wouldn't be told.
-			if popup.grab and not self.is_focused then system.c.win_window_take_keyboard(popup.pane.win_window) end
-		elseif what == "gone" then
-			if self.focused_window_number == popup.pane.window_number then self.focused_window_number = nil end
-		elseif what == "resize" then push_event(queue, { discriminator = "resize", device_width = popup.device_width, device_height = popup.device_height, popup = popup })
-		elseif what == "popup_closed" then push_event(queue, { discriminator = "popup_closed", popup = popup }) end
+	function popup_listener.on_popup_opened(popup)
+		--: is(popup, Popup)
+		system.c.win_window_pointer(popup.native_window.win_window, self.cursor_code)
+		system.window_events.set_event_handler(popup.native_window.window_number, function(event) self:handle_native_event(event, popup.native_window, popup) end)
+		-- While another program is active, this one isn't told of presses outside of its windows, so the popup couldn't be dismissed.
+		if popup.has_grab and not self.is_focused then system.c.win_window_take_keyboard(popup.native_window.win_window) end
 	end
-	hear = tell
+	function popup_listener.on_popup_resized(popup)
+		--: is(popup, Popup)
+		push_event(queue, { discriminator = "resize", device_width = popup.device_width, device_height = popup.device_height, popup = popup })
+	end
+	function popup_listener.on_popup_closed(popup)
+		--: is(popup, Popup)
+		if self.focused_window_number == popup.native_window.window_number then self.focused_window_number = nil end
+	end
+	function popup_listener.on_popup_dismissed(popup)
+		--: is(popup, Popup)
+		push_event(queue, { discriminator = "popup_closed", popup = popup })
+	end
 	local compute_initial_size = options.compute_initial_size
 	if compute_initial_size then self.logical_width, self.logical_height = compute_initial_size(self:get_available_size()) end
 	local error_message = self:create_role_window()
@@ -153,9 +172,9 @@ function M.open(system, options, requested_role)
 	return self, nil
 end
 
--- Where it is -------------------------------------------------------------------
+-- Position and size -------------------------------------------------------------------
 
--- Returns why there is no window, or nil.
+-- Creates the native window for window_role, unless a pinned window has to wait for its monitor. Returns an error message, or nil.
 function Window:create_role_window()
 	--: returns(Optional(String))
 	local window_role, system, options = self.window_role, self.system, self.options
@@ -170,9 +189,9 @@ function Window:create_role_window()
 	end
 	local native_window, error_message = native_windows(system, window_flags, nil, self.title)
 	if not native_window then return error_message or "no window" end
-	self.native_window, self.popups.root, self.applied_monitor_layout = native_window, native_window, nil
+	self.native_window, self.popups.root_window, self.applied_monitor_layout = native_window, native_window, nil
 	self.tag = window_role.discriminator == "ordinary" and tostring(native_window.window_number) or nil
-	system.monitors.set_event_handler(native_window.window_number, function(event) self:handle_native_event(event, native_window, nil) end)
+	system.window_events.set_event_handler(native_window.window_number, function(event) self:handle_native_event(event, native_window, nil) end)
 	c.win_window_pointer(native_window.win_window, self.cursor_code)
 	if window_role.discriminator == "ordinary" then
 		local compute_initial_size = options.compute_initial_size
@@ -191,7 +210,7 @@ function Window:create_role_window()
 	return nil
 end
 
--- Returns whether there is such a place.
+-- Moves a new window to its saved placement. Returns false if there is none that fits the monitors.
 function Window:restore_position()
 	--: returns(Boolean)
 	local native_window, placement, monitors = self.native_window, self.placement, self.system.monitors.list_monitors()
@@ -203,7 +222,7 @@ function Window:restore_position()
 	local target_geometries, own_geometry = list_monitor_geometries(target_monitor, monitors)
 	if not own_geometry then return false end
 	local target_box, scale = saved_positions.compute_target_box(placement, target_geometries, own_geometry), target_monitor.scale
-	-- The second time counts: with the first it can come to a screen with another density, and Windows gives it another size for that.
+	-- If the first call moves the window to a monitor with another scale, Windows changes its size. The second call corrects that.
 	for _ = 1, 2 do native_window:move_and_resize(target_box.x * scale, target_box.y * scale, target_box.width * scale, target_box.height * scale) end
 	native_window:refresh_geometry()
 	local desktop_id = saved_positions.adapt_to_desktop(placement, DESKTOP_NAME).workspace
@@ -211,19 +230,21 @@ function Window:restore_position()
 	return true
 end
 
--- Once Windows has noticed it. The desktop that is shown stays, and `restored` says if it's another one.
+-- Moves the window to its virtual desktop as soon as Windows has registered it, and shows it. Windows stays on the current desktop; if
+-- that's another one, calls on_placement_restored.
 function Window:move_to_pending_desktop()
+	--: returns()
 	local desktop_id, system = self.pending_desktop, self.system
 	if not desktop_id then return end
 	self.pending_desktop = nil
 	local c, timeout_at_ms = system.c, system.now_ms() + DESKTOP_TIMEOUT_MS
-	local read_text = buffer_strings(c, system.memory).read_text
+	local read_buffer_text = buffer_strings(c, system.memory).read_buffer_text
 	local function try_to_move()
 		local native_window, session = self.native_window, self.options.session
 		if not native_window or self.is_closed then return end
-		local current_desktop_id = read_text(function(buffer) return c.win_window_desktop(native_window.win_window, buffer) end)
+		local current_desktop_id = read_buffer_text(function(buffer) return c.win_window_desktop(native_window.win_window, buffer) end)
 		if not current_desktop_id and system.now_ms() < timeout_at_ms then return system.event_loop.schedule(try_to_move, system.now_ms() + DESKTOP_RETRY_MS) end
-		-- If that desktop is gone, it's on the one that is shown.
+		-- If that desktop doesn't exist anymore, the window stays on the current one.
 		if current_desktop_id and current_desktop_id ~= desktop_id then c.win_window_to_desktop(native_window.win_window, desktop_id) end
 		c.win_window_hide(native_window.win_window, 0)
 		if session and c.win_window_is_on_desktop(native_window.win_window) == 0 then
@@ -235,24 +256,27 @@ function Window:move_to_pending_desktop()
 	try_to_move()
 end
 
--- Windows says of each move, but not of another desktop.
+-- Is also called on focus changes, because Windows doesn't report that a window was moved to another virtual desktop.
 function Window:schedule_position_check()
+	--: returns()
 	if not self.options.session or self.pending_desktop then return end
 	local check_position = self.check_position or function() self:report_placement_change() end
 	self.check_position = check_position
 	self.system.event_loop.schedule(check_position, self.system.now_ms() + POSITION_CHECK_DELAY_MS)
 end
 
+-- Calls on_placement_changed if the window has another placement now.
 function Window:report_placement_change()
+	--: returns()
 	local native_window, session, monitor_list, c = self.native_window, self.options.session, self.system.monitors, self.system.c
 	if not native_window or not session or self.is_closed or self.pending_desktop or self.window_role.discriminator ~= "ordinary" then return end
 	native_window:refresh_geometry()
 	local monitor = monitor_list.find_nearest_monitor(native_window.x + native_window.width / 2, native_window.y + native_window.height / 2)
-	-- While it fills the screen or is minimized, it isn't where it belongs.
-	if not monitor or native_window.show_state ~= 0 then return end
+	-- Only the normal state has a position worth saving.
+	if not monitor or native_window.show_state ~= "normal" then return end
 	local geometries, own_geometry = list_monitor_geometries(monitor, monitor_list.list_monitors())
 	if not own_geometry then return end
-	local desktop_id = buffer_strings(c, self.system.memory).read_text(function(buffer) return c.win_window_desktop(native_window.win_window, buffer) end)
+	local desktop_id = buffer_strings(c, self.system.memory).read_buffer_text(function(buffer) return c.win_window_desktop(native_window.win_window, buffer) end)
 	local box = { x = native_window.x / monitor.scale, y = native_window.y / monitor.scale, width = native_window.width / monitor.scale, height = native_window.height / monitor.scale } --: is(box, display_lists.LogicalRect)
 	local placement = saved_positions.placement_from_box(box, geometries, own_geometry, { desktop_name = DESKTOP_NAME, workspace = desktop_id, is_floating = true, is_sticky = false })
 	if saved_positions.is_same_placement(placement, self.placement) then return end
@@ -261,13 +285,14 @@ function Window:report_placement_change()
 end
 
 function Window:apply_min_size()
+	--: returns()
 	local native_window, options = self.native_window, self.options
 	if native_window and self.window_role.discriminator == "ordinary" then
 		self.system.c.win_window_least(native_window.win_window, math.ceil((options.min_width or 0) * native_window.scale), math.ceil((options.min_height or 0) * native_window.scale))
 	end
 end
 
--- An ordinary one, in logical pixels; no larger than there is room on its screen.
+-- For ordinary windows.
 function Window:resize_within_work_area(logical_width, logical_height)
 	--: is(logical_width, Number); is(logical_height, Number)
 	--: returns()
@@ -279,15 +304,17 @@ function Window:resize_within_work_area(logical_width, logical_height)
 	native_window:move_and_resize(native_window.x, native_window.y, width, height)
 end
 
--- Windows chose the place for another size, so part of it could lie beside the screen or below the taskbar.
+-- Windows has chosen the position of a new window before the window got its size, so a part may be outside of the work area.
 function Window:move_into_work_area()
+	--: returns()
 	local native_window = self.native_window
 	if not native_window then return end
 	native_window:refresh_geometry()
 	local monitor = self.system.monitors.find_nearest_monitor(native_window.x + native_window.width / 2, native_window.y + native_window.height / 2)
 	if not monitor or self.placement then return end
-	local work_area, right_border, bottom_border = monitor.work_area, (native_window.outer_width - native_window.width) / 2, (native_window.outer_width - native_window.width) / 2
-	local x, y = math.max(work_area.x, math.min(native_window.x, work_area.x + work_area.width - native_window.width - right_border)), math.max(work_area.y, math.min(native_window.y, work_area.y + work_area.height - native_window.height - bottom_border))
+	-- The bottom border is as thick as the side borders. It can't be computed from the heights, because these also include the title bar.
+	local work_area, border_width = monitor.work_area, (native_window.outer_width - native_window.width) / 2
+	local x, y = math.max(work_area.x, math.min(native_window.x, work_area.x + work_area.width - native_window.width - border_width)), math.max(work_area.y, math.min(native_window.y, work_area.y + work_area.height - native_window.height - border_width))
 	if x ~= native_window.x or y ~= native_window.y then native_window:move_and_resize(x, y, native_window.width, native_window.height) end
 end
 
@@ -299,18 +326,21 @@ function Window:get_available_size()
 	return math.floor(monitor.work_area.width / monitor.scale * MAX_WORK_AREA_FRACTION), math.floor(monitor.work_area.height / monitor.scale * MAX_WORK_AREA_FRACTION)
 end
 
--- Popups are fitted to one monitor here.
+-- windows.popup fits popups into the work area of one monitor.
 function Window:get_available_popup_size(_)
 	--: is(_, Boolean)
 	--: returns(Optional(Number), Optional(Number))
 	return self:get_available_size()
 end
 
--- Windows shows the desktop of a window that comes to the front.
+-- Windows also switches to the virtual desktop of the window.
 function Window:switch_to_window()
+	--: returns()
 	local native_window = self.native_window
 	if native_window then self.system.c.win_window_take_keyboard(native_window.win_window) end
 end
+
+-- Takes effect with the next frame.
 function Window:set_pinned_gaps(gap_left, gap_top)
 	--: is(gap_left, Number); is(gap_top, Number)
 	--: returns()
@@ -318,14 +348,15 @@ function Window:set_pinned_gaps(gap_left, gap_top)
 	self.pending_gaps = gaps
 end
 
--- Before the picture is presented, which takes it there.
+-- Must be called before the frame is presented: win_window_shift moves the window together with its next frame.
 function Window:apply_pinned_gaps()
+	--: returns()
 	local pending_gaps, window_role, native_window = self.pending_gaps, self.window_role, self.native_window
 	self.pending_gaps = nil
 	if not pending_gaps or not native_window or window_role.discriminator == "ordinary" then return end
 	local monitor, old_gaps = self:find_monitor_for_role(window_role), window_role.gaps
 	if not monitor or old_gaps and old_gaps.left == pending_gaps.left and old_gaps.top == pending_gaps.top then return end
-	-- Then it stays there, too, when screens or bars change.
+	-- apply_pinned_position uses the gaps when monitors or app bars change.
 	self.window_role = { discriminator = "pinned", level = window_role.level, edges = window_role.edges, gaps = { top = pending_gaps.top, right = old_gaps and old_gaps.right or 0, bottom = old_gaps and old_gaps.bottom or 0, left = pending_gaps.left }, width = window_role.width,
 		height = window_role.height, reserved_space_mode = window_role.reserved_space_mode, screen = window_role.screen, keyboard_focus_mode = window_role.keyboard_focus_mode }
 	local reference_area = window_role.reserved_space_mode.discriminator == "ignores" and monitor.bounds or monitor.work_area
@@ -335,11 +366,11 @@ end
 function Window:list_visible_popups()
 	--: returns(List(windows.VisiblePopup))
 	local visible_popups, scale = {}, self.scale --: is(visible_popups, List(windows.VisiblePopup))
-	for _, popup in ipairs(self.popups.list) do
-		local display_list, margin = popup.pane.displayed_list, popup.margin
+	for _, popup in ipairs(self.popups.open_popups) do
+		local display_list, margin = popup.native_window.displayed_list, popup.margin
 		if display_list then
 			local x, y = popup:get_position()
-			visible_popups[#visible_popups + 1] = { has_grab = popup.grab, display_list = display_list, x = x / scale, y = y / scale,
+			visible_popups[#visible_popups + 1] = { has_grab = popup.has_grab, display_list = display_list, x = x / scale, y = y / scale,
 				box = { x = (x + margin.left) / scale, y = (y + margin.top) / scale, width = (popup.device_width - margin.left - margin.right) / scale, height = (popup.device_height - margin.top - margin.bottom) / scale } }
 		end
 	end
@@ -351,8 +382,10 @@ function Window:get_unconstrained_size()
 	return self.logical_width, self.logical_height
 end
 
--- Nobody but the program keeps where it was.
-function Window:discard_saved_position() end
+-- Windows saves no window positions itself.
+function Window:discard_saved_position()
+	--: returns()
+end
 
 function Window:create_activation_token()
 	--: returns(Optional(String))
@@ -366,6 +399,7 @@ function Window:request_activation(token)
 	if native_window and token == ACTIVATION_TOKEN and self.window_role.discriminator == "ordinary" then self.system.c.win_window_take_keyboard(native_window.win_window) end
 end
 
+-- Returns nil if the monitor that the role names isn't connected. Without a name, prefers the monitor that the window was on last.
 function Window:find_monitor_for_role(window_role)
 	--: is(window_role, PinnedWindow)
 	--: returns(Optional(Monitor))
@@ -383,7 +417,7 @@ function Window:find_monitor_for_role(window_role)
 	return monitors[1]
 end
 
--- Puts it where it's pinned to, also again after the screen changed.
+-- Moves and resizes the window according to its edges and gaps, and reserves space for it as an app bar.
 function Window:apply_pinned_position(window_role)
 	--: is(window_role, PinnedWindow)
 	--: returns()
@@ -399,7 +433,8 @@ function Window:apply_pinned_position(window_role)
 	if reserved_edge and reserved_space_mode.discriminator == "keeps free" then
 		local is_horizontal = reserved_edge == "top" or reserved_edge == "bottom"
 		local thickness = math.ceil((reserved_space_mode.reserved_size or (is_horizontal and height or width) / scale) * scale + (gap_by_edge[reserved_edge] ?? 0) * scale)
-		-- Others move for a bar, which changes what is free, which is told to all bars: it's only asked for again if something else did.
+		-- Reserving space changes the work area, which Windows reports to all app bars. applied_monitor_layout, which is set below,
+		-- prevents an endless loop.
 		native_window:move_and_resize(monitor.bounds.x, monitor.bounds.y, width, height)
 		local appbar_rect = self.system.memory.Doubles(c.WIN_PLACE)
 		local has_succeeded = c.win_window_keep_free(native_window.win_window, APPBAR_EDGE_CODES[reserved_edge] ?? 0, thickness, appbar_rect)
@@ -419,8 +454,9 @@ function Window:apply_pinned_position(window_role)
 	self.applied_monitor_layout = self:describe_monitor_layout()
 end
 
--- All that matters to something pinned, as a text.
+-- Returns everything that the position of a pinned window depends on, as text to compare.
 function Window:describe_monitor_layout()
+	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
 	for _, monitor in ipairs(self.system.monitors.list_monitors()) do
@@ -429,8 +465,9 @@ function Window:describe_monitor_layout()
 	return table.concat(parts, "\n")
 end
 
--- Screens or bars changed.
+-- Is called after monitors or app bars have changed.
 function Window:handle_monitors_changed()
+	--: returns()
 	local window_role = self.window_role
 	if self.is_closed or window_role.discriminator == "ordinary" or self:describe_monitor_layout() == self.applied_monitor_layout then return end
 	if self.is_waiting_for_screen then
@@ -444,13 +481,15 @@ function Window:handle_monitors_changed()
 	end
 end
 
+-- Closes the native window and its popups. The window itself stays open and can get another native window.
 function Window:close_role_window()
+	--: returns()
 	local native_window = self.native_window
 	self.popups:close_all(true)
 	self.focused_window_number, self.is_composing = nil, false
 	self:update_focus()
 	push_event(self.queue, { discriminator = "pointer_leave" })
-	self.native_window, self.popups.root, self.tag = nil, nil, nil
+	self.native_window, self.popups.root_window, self.tag = nil, nil, nil
 	if native_window then native_window:close() end
 end
 
@@ -478,16 +517,17 @@ function Window:set_window_role(window_role)
 	return error_message == nil, error_message
 end
 
--- Tells what about its size is new. is_first: there's another pane, so everything has to be drawn
+-- Pushes events for changes of size, scale and maximized state. is_new_window: The native window is new, so it needs a frame even if the
+-- size is the same.
 function Window:update_size(is_new_window)
 	--: is(is_new_window, Boolean)
 	--: returns()
 	local native_window = self.native_window
 	if not native_window then return end
 	local must_redraw = native_window:refresh_geometry() or is_new_window
-	-- One that is minimized comes back as it was.
-	if native_window.show_state ~= 1 then
-		local is_maximized = native_window.show_state == 2
+	-- A minimized window is restored to its previous state.
+	if native_window.show_state ~= "minimized" then
+		local is_maximized = native_window.show_state == "maximized"
 		if is_maximized ~= self.is_size_determined_by_desktop then push_event(self.queue, { discriminator = "decoration", uses_client_side_decorations = self.uses_client_side_decorations }) end
 		self.is_maximized, self.is_size_determined_by_desktop = is_maximized, is_maximized
 	end
@@ -498,7 +538,7 @@ function Window:update_size(is_new_window)
 	if not must_redraw and native_window.width == self.device_width and native_window.height == self.device_height then return end
 	self.device_width, self.device_height = native_window.width, native_window.height
 	local is_ordinary = self.window_role.discriminator == "ordinary"
-	if is_ordinary and native_window.show_state == 0 then self.logical_width, self.logical_height = native_window.width / native_window.scale, native_window.height / native_window.scale end
+	if is_ordinary and native_window.show_state == "normal" then self.logical_width, self.logical_height = native_window.width / native_window.scale, native_window.height / native_window.scale end
 	push_event(self.queue, { discriminator = "resize", device_width = native_window.width, device_height = native_window.height })
 end
 
@@ -512,7 +552,7 @@ function Window:resize(logical_width, logical_height)
 		self:update_size(false)
 		return false
 	end
-	if not native_window or native_window.show_state ~= 0 then return false end
+	if not native_window or native_window.show_state ~= "normal" then return false end
 	self:resize_within_work_area(logical_width, logical_height)
 	self:update_size(false)
 	return true
@@ -522,7 +562,7 @@ function Window:move_and_resize(compute_rect, on_unsupported)
 	--: is(compute_rect, windows.WindowRectCallback); is(on_unsupported, Function({}, {}))
 	--: returns()
 	local native_window = self.native_window
-	if not native_window or native_window.show_state ~= 0 or self.window_role.discriminator ~= "ordinary" then return on_unsupported() end
+	if not native_window or native_window.show_state ~= "normal" or self.window_role.discriminator ~= "ordinary" then return on_unsupported() end
 	local monitor, scale = self.system.monitors.find_nearest_monitor(native_window.x + native_window.width / 2, native_window.y + native_window.height / 2), native_window.scale
 	if not monitor then return on_unsupported() end
 	local work_area = monitor.work_area
@@ -534,6 +574,7 @@ end
 
 function Window:open_popup(placement)
 	--: is(placement, popups.PopupPlacement)
+	--: returns(Optional(Popup), Optional(String))
 	return self.popups:open(nil, placement)
 end
 
@@ -571,14 +612,14 @@ function Window:reset_input_region()
 	self:apply_input_region()
 end
 
--- Windows draws nothing around a window that is clear, and one that it draws something around is asked for as such.
+-- Has no effect, because is_undecorated_and_transparent already determines on Windows whether the window has borders.
 function Window:set_borderless(is_borderless)
 	--: is(is_borderless, Boolean)
 	--: returns()
 	return
 end
 
--- Also when the keyboard makes it larger, from the menu of the window. One that fills the screen or half of it has the shape of that.
+-- Also applies when the window is resized with the keyboard. Maximized and snapped windows don't keep the ratio.
 function Window:set_aspect_ratio_lock(is_locked)
 	--: is(is_locked, Boolean)
 	--: returns()
@@ -589,6 +630,7 @@ function Window:set_aspect_ratio_lock(is_locked)
 end
 
 function Window:begin_move()
+	--: returns(Boolean)
 	local native_window = self.native_window
 	if not native_window or self.window_role.discriminator ~= "ordinary" then return false end
 	self.system.c.win_window_grab(native_window.win_window, 0)
@@ -601,7 +643,7 @@ function Window:begin_resize(edge, aspect_ratio)
 	--: returns()
 	local edge_code, native_window = RESIZE_EDGE_CODES[edge] or error("a window has no edge " .. edge), self.native_window
 	if not native_window or self.window_role.discriminator ~= "ordinary" then return end
-	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` would make of any.
+	-- The thread of win.dll that owns the windows has to answer WM_SIZING immediately and can't call Lua, so it gets the ratio beforehand.
 	self.system.c.win_window_shape(native_window.win_window, aspect_ratio or 0)
 	self.system.c.win_window_grab(native_window.win_window, edge_code)
 end
@@ -627,9 +669,9 @@ function Window:show_window_menu(x, y)
 	if native_window and self.window_role.discriminator == "ordinary" then self.system.c.win_window_menu(native_window.win_window, math.floor(x), math.floor(y)) end
 end
 
--- What happened ---------------------------------------------------------------------
+-- Events -----------------------------------------------------------------------------
 
--- For what is pinned: its gaps when the pointer was there, if they are others than before.
+-- Returns the origin of a pinned window at the time of a pointer event if it differs from that of the previous one, or nil.
 function Window:update_pointer_origin(event_values)
 	--: is(event_values, List(Number))
 	--: returns(Optional(windows.PinnedWindowOrigin))
@@ -642,6 +684,7 @@ function Window:update_pointer_origin(event_values)
 	return new_origin
 end
 
+-- popup: The popup that native_window belongs to, or nil for the window itself.
 function Window:handle_native_event(event, native_window, popup)
 	--: is(event, NativeWindowEvent); is(native_window, NativeWindow); is(popup, Optional(Popup))
 	--: returns()
@@ -650,7 +693,7 @@ function Window:handle_native_event(event, native_window, popup)
 	local is_shift_pressed, is_ctrl_pressed, is_alt_pressed, is_super_pressed = event.is_shift_pressed, event.is_ctrl_pressed, event.is_alt_pressed, event.is_super_pressed
 	if not popup and (event_type == c.WIN_MOVED or event_type == c.WIN_BUTTON or event_type == c.WIN_WHEEL) then
 		local new_origin = self:update_pointer_origin(event_values)
-		-- It lies elsewhere since the pointer moved.
+		-- Only pointer_move events have an origin, so report a window that has moved since the last one.
 		if new_origin and event_type ~= c.WIN_MOVED then push_event(queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time_ms, origin = new_origin }) end
 	end
 	if event_type == c.WIN_MOVED then push_event(queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time_ms, popup = popup, origin = not popup and self.pointer_origin or nil })
@@ -661,7 +704,7 @@ function Window:handle_native_event(event, native_window, popup)
 		local steps_x, steps_y = event_values[3] or 0, event_values[4] or 0
 		local has_whole_steps = steps_x % 1 == 0 and steps_y % 1 == 0
 		push_event(queue, { discriminator = "scroll", x = x, y = y, delta_x = steps_x * WHEEL_STEP_LOGICAL_PX * self.scale, delta_y = steps_y * WHEEL_STEP_LOGICAL_PX * self.scale, steps_x = steps_x ~= 0 and steps_x or nil, steps_y = steps_y ~= 0 and steps_y or nil,
-			-- Windows doesn't say what it was. Only a wheel makes whole steps each time.
+			-- Windows doesn't report the device, so whole steps count as a wheel.
 			source = has_whole_steps and "wheel" or nil, time_ms = time_ms, popup = popup })
 	elseif event_type == c.WIN_FINGER then self:handle_touch_event(event, popup)
 	elseif event_type == c.WIN_KEY then self:handle_key_event(event)
@@ -744,15 +787,16 @@ function Window:handle_input_method_event(event)
 	push_event(self.queue, { discriminator = "ime", preedit = preedit, committed_text = committed_length > 0 and text:sub(1, committed_length) or nil })
 end
 
--- Whether it has the keyboard, once it's known whether another window of it got it.
+-- Is called after all pending native events were handled, so that a focus change between the window and its popups isn't reported.
 function Window:update_focus()
+	--: returns()
 	local is_focused = self.focused_window_number ~= nil
 	if is_focused == self.is_focused then return end
 	self.is_focused = is_focused
 	push_event(self.queue, { discriminator = "focus", is_window_focused = is_focused })
 end
 
--- What it's asked for ------------------------------------------------------------------
+-- Input and output ---------------------------------------------------------------------
 
 function Window:get_pressed_modifiers()
 	--: returns(data_exchange_interface.PressedModifiers)
@@ -765,7 +809,7 @@ function Window:get_next_poll_deadline_ms()
 	return nil
 end
 
--- What lies behind it is blurred by nobody here, and can_blur says so.
+-- Not supported on Windows; can_blur is false.
 function Window:set_background_blur()
 	--: returns(Boolean)
 	return false
@@ -778,7 +822,7 @@ local function set_cursor_code(self, cursor_code)
 	self.cursor_code = cursor_code
 	local c, native_window = self.system.c, self.native_window
 	if native_window then c.win_window_pointer(native_window.win_window, cursor_code) end
-	for _, popup in ipairs(self.popups.list) do c.win_window_pointer(popup.pane.win_window, cursor_code) end
+	for _, popup in ipairs(self.popups.open_popups) do c.win_window_pointer(popup.native_window.win_window, cursor_code) end
 end
 
 function Window:set_cursor_shape(shape)
@@ -787,7 +831,10 @@ function Window:set_cursor_shape(shape)
 	set_cursor_code(self, self.cursor_codes[shape] or self.system.c.WIN_POINTER_ARROW)
 end
 
-function Window:hide_cursor() set_cursor_code(self, self.system.c.WIN_POINTER_NONE) end
+function Window:hide_cursor()
+	--: returns()
+	set_cursor_code(self, self.system.c.WIN_POINTER_NONE)
+end
 
 function Window:set_focused_text_field(focused_text_field)
 	--: is(focused_text_field, Optional(FocusedTextField))
@@ -804,6 +851,7 @@ end
 
 function Window:read_clipboard_text(selection_name, callback)
 	--: is(selection_name, data_exchange_interface.SelectionName); is(callback, Function({ Optional(String) }, {}))
+	--: returns()
 	local data_offer = self.system.data_exchange.get_data_offer(selection_name, self.schedule)
 	if data_offer then return data_exchange_interface.read_text(data_offer, callback) end
 	self.schedule(function() callback(nil) end)
@@ -818,7 +866,7 @@ end
 function Window:clear_selection(selection_name)
 	--: is(selection_name, data_exchange_interface.SelectionName)
 	--: returns()
-	self.system.data_exchange.set_data_source(selection_name, nil)
+	self.system.data_exchange.clear_selection(selection_name)
 end
 
 function Window:get_data_offer(selection_name)
@@ -835,6 +883,7 @@ function Window:start_drag(data_source, drag_icon, popup)
 	local c = system.c
 	local icon_window = drag_icon and native_windows(system, c.WIN_THROUGH + c.WIN_CLEAR, nil, "") or nil
 	if icon_window and drag_icon then
+		-- Outside of all monitors. While dragging, win.dll moves it to the pointer.
 		icon_window:move_and_resize(-32000, -32000, drag_icon.width * self.scale, drag_icon.height * self.scale)
 		icon_window:refresh_geometry()
 	end
@@ -851,6 +900,7 @@ function Window:start_drag(data_source, drag_icon, popup)
 end
 
 function Window:can_draw_frame()
+	--: returns(Boolean)
 	local native_window = self.native_window
 	return native_window ~= nil and native_window:can_draw_frame()
 end
@@ -887,6 +937,7 @@ function Window:poll(timeout_ms)
 end
 
 function Window:close()
+	--: returns()
 	if self.is_closed then return end
 	self.is_closed = true
 	local system, native_window, icon_window = self.system, self.native_window, self.icon_window
@@ -895,7 +946,7 @@ function Window:close()
 	self.popups:close_all(false)
 	if icon_window then icon_window:close() end
 	if native_window then native_window:close() end
-	self.native_window, self.popups.root = nil, nil
+	self.native_window, self.popups.root_window = nil, nil
 	system.monitor_change_handlers[self] = nil
 	if next(system.monitor_change_handlers) == nil then system.data_exchange.render_all_formats() end
 end

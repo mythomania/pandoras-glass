@@ -1,15 +1,11 @@
--- Everything the library uses of the computer on Windows, made of win.dll and handed to each part that uses it. Whoever holds what this returns holds what that gives, and
--- nothing else here gives any.
---
---   system(opts) -> a Computer (computer.platform_interface); opts, as linux.system describes them: { c, hb, sqlite, tls, memory, root, app_id, name, log, getenv, collector }; c: c.win; root: as lua/path.lua has paths
--- What isn't there yet: recording sound; a bus of programs (bus is nil) and screen
--- readers. What would do it says docs/windows.md.
+-- Implements computer.platform_interface on Windows with win.dll. docs/windows.md describes what is missing and what would provide it.
 local abilities = require("computer.platform_interface")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
 local c_tls = require("c.tls")
 local worker_processes = require("windows.worker_process")
 local window_events = require("windows.window_events")
+local monitor_lists = require("windows.monitors")
 local dbus = require("dbus.polled_connection")
 local file_modules = require("windows.files")
 local video_readers = require("video.video_reader")
@@ -64,17 +60,21 @@ local win = require("c.win")
 local windows_window = require("windows.window")
 local windows = require("window.window")
 
--- Bytes of glyph images kept, as on Linux.
+-- The same as on Linux.
 local GLYPH_CACHE_BYTES = 32 * 1024 * 1024
 -- ERROR_SHARING_VIOLATION
 local ERROR_SHARING_VIOLATION = 32
 
 --: AppFolderName = OneOf("state", "cache", "data", "settings")
+-- root: The folder of this program, as a path of lua/path.lua.
+-- name: The name of the folder that the app stores its files in; nil if it stores none.
+-- index_keeping: The script of the worker process that maintains search indexes.
 --: SystemOptions = { collector = garbage_collection.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(file_system.File, font_file.FontFile)
 --: extends(inflate.Decoder, net_http.Decoder)
 
--- A file of the IANA database with nothing but a rule, as time_zones.lua takes it (RFC 9636, section 3).
+-- Returns a TZif file that only contains a rule (RFC 9636, section 3), which is the format that lua/time_zones.lua reads. posix_rule: In
+-- the format of the TZ environment variable.
 local function encode_time_zone_file(posix_rule)
 	--: is(posix_rule, String)
 	--: returns(String)
@@ -82,7 +82,7 @@ local function encode_time_zone_file(posix_rule)
 	local sign, hours, minutes = standard_offset:match("^(-?)(%d+):?(%d*)$")
 	local west_seconds = ((tonumber(hours or "") or 0) * 60 + (tonumber(minutes or "") or 0)) * 60
 	local east_seconds = (sign == "-" and west_seconds or -west_seconds) % 2 ^ 32
-	-- One kind of time, no changes, and the 4 letters "STD\0"
+	-- One local time type, no transitions, and the 4 bytes "STD\0" of time zone designations.
 	local file_header = "TZif2" .. ("\0"):rep(15) .. ("\0"):rep(16) .. "\0\0\0\1" .. "\0\0\0\4"
 	local time_type = string.char(math.floor(east_seconds / 2 ^ 24), math.floor(east_seconds / 2 ^ 16) % 256, math.floor(east_seconds / 2 ^ 8) % 256, east_seconds % 256) .. "\0\0" .. "STD\0"
 	return file_header .. time_type .. file_header .. time_type .. "\n" .. posix_rule .. "\n"
@@ -90,6 +90,7 @@ end
 
 return function(options)
 	--: is(options, SystemOptions)
+	--: returns(abilities.Computer)
 	local c, memory, log = options.c, options.memory, options.log
 	local now_ms, now_unix_seconds = c.win_now_ms, c.win_unix_time
 	local event_loop, file_access = windows_event_loops(c, log), file_modules(c, memory)
@@ -99,7 +100,8 @@ return function(options)
 	local image_decoder, glyph_outlines = png(memory, inflater), glyph_rasterizers(memory)
 	local glyph_images = glyph_modules(glyph_outlines, color_glyphs(memory, glyph_outlines, image_decoder), GLYPH_CACHE_BYTES, memory)
 
-	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings go along to other computers.
+	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings are in the folder that Windows can synchronize to
+	-- the user's other computers.
 	local function find_app_folder_path(app_folder_name)
 		--: is(app_folder_name, AppFolderName)
 		--: returns(Optional(String), Optional(String))
@@ -136,7 +138,7 @@ return function(options)
 		local content, error_message = disk_files.read_file(file_path)
 		if not content or file_path ~= font_configuration_path then return content, error_message end
 		local configuration_start = "<fontconfig>"
-		-- Those of all users, and those that this one installed
+		-- The fonts of all users, and those that this user has installed.
 		local local_data_path = file_access.read_system_value(c.WIN_LOCAL_DATA)
 		for _, font_folder_path in ipairs({ file_access.read_system_value(c.WIN_FONTS) or "", local_data_path and local_data_path .. "/Microsoft/Windows/Fonts" or "" }) do
 			if disk_files.find_file_type(font_folder_path) == "dir" then configuration_start = configuration_start .. "<dir>" .. font_folder_path:gsub("&", "&amp;"):gsub("<", "&lt;") .. "</dir>" end
@@ -163,7 +165,8 @@ return function(options)
 	local waitable_event_loop = { schedule = event_loop.schedule, wait = event_loop.wait } --: is(waitable_event_loop, event_loops.WaitableEventLoop)
 	local sound_output = mixed_sound_output({ playback_device = playback_devices({ c = c, memory = memory, event_loop = event_loop, now_ms = now_ms }), event_loop = { now_ms = now_ms, schedule = event_loop.schedule }, memory = memory, log = log, channels = 2, max_delay_ms = 50 })
 	local error_message_from_code = buffer_strings(c, memory).error_message_from_code
-	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
+	-- Remove the containers of sandboxed processes that earlier runs left behind, such as after a crash. Records that another running
+	-- instance has open cause a sharing violation.
 	local state_folder_path, container_records_path = options.name and create_app_folder("state"), ""
 	if state_folder_path then
 		local has_succeeded, error_message = disk_files.make_private(path.join(state_folder_path, "containers"))
@@ -180,16 +183,17 @@ return function(options)
 		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ maintenance_script_path = options.index_keeping, start_worker_process = start_worker_process, schedule = event_loop.schedule, now_ms = now_ms, log = log })
 
-	local data_exchange, monitor_list = data_exchanges(c, memory, log), window_events(c, memory, event_loop, log)
+	local data_exchange, monitor_list, window_event_dispatcher = data_exchanges(c, memory, log), monitor_lists(c, memory), window_events(c, memory, event_loop, log)
 	local monitor_change_handlers = {}
 	--: is(monitor_change_handlers, Map(windows.Window, Function({}, {})))
-	local window_system = { c = c, memory = memory, event_loop = event_loop, monitors = monitor_list, data_exchange = data_exchange, glyph_images = glyph_images, monitor_change_handlers = monitor_change_handlers, now_ms = now_ms, log = log }
+	local window_system = { c = c, memory = memory, event_loop = event_loop, window_events = window_event_dispatcher, monitors = monitor_list, data_exchange = data_exchange, glyph_images = glyph_images, monitor_change_handlers = monitor_change_handlers, now_ms = now_ms, log = log }
 	--: is(window_system, native_windows.NativeWindowSystem)
 	local function open_window(window_options, window_role)
 		--: is(window_options, windows.WindowOptions)
 		--: is(window_role, Optional(window_roles.WindowRole))
 		--: returns(Optional(windows.Window), Optional(String))
-		monitor_list.set_event_handler(0, function(event)
+		-- 0 is the window number of events that belong to no window.
+		window_event_dispatcher.set_event_handler(0, function(event)
 			data_exchange.handle_native_event(event)
 			if event.event_type == c.WIN_PLACES then
 				for _, on_monitors_changed in pairs(monitor_change_handlers) do on_monitors_changed() end
@@ -203,13 +207,13 @@ return function(options)
 		if not languages_folder_path then return nil, error_message end
 		local has_succeeded, create_error = disk_files.make_private(languages_folder_path)
 		if not has_succeeded then return nil, create_error end
-		-- Processes that are shut in load them.
+		-- Sandboxed processes load the languages.
 		local is_access_granted, error_code = c.win_let_ours_read(languages_folder_path)
 		return is_access_granted and languages_folder_path or nil, error_message_from_code(error_code)
 	end })
 	local function get_desktop_window_service()
 		--: returns(Optional(desktop_window_positions.DesktopWindowService))
-		return open_desktop_window_positions({ c = c, memory = memory, desk = monitor_list, windows = monitor_change_handlers })
+		return open_desktop_window_positions(window_system)
 	end
 	local function find_window_role_error(window_role)
 		--: is(window_role, window_roles.WindowRole)
@@ -217,7 +221,8 @@ return function(options)
 		return windows_window.find_role_error(window_system, window_role)
 	end
 
-	-- On the same disk it's as well protected as what it's of, and gone with it. TODO: what another disk is: BitLocker, a stick, a server
+	-- On the same disk, the storage folder is protected as well as the source, and is removed together with it. TODO: Find out whether
+	-- other disks use BitLocker, or are removable or network drives.
 	local function get_storage_properties(source_path, storage_folder_path, _)
 		--: is(source_path, String); is(storage_folder_path, String); is(_, Optional(permanent_drives.PermanentDrives))
 		local real_source_path, real_storage_path = disk_files.realpath(source_path), disk_files.realpath(storage_folder_path)
@@ -279,14 +284,14 @@ return function(options)
 			return save_queues({ start = start_worker_process, files = disk_files, memory = memory, wait = event_loop.wait, log = log, on_write_failure_changed = on_write_failure_changed })
 		end,
 		schedule = event_loop.schedule,
-		-- Nothing can listen there so far.
+		-- TODO: Listening on other addresses than localhost isn't supported yet.
 		list_local_ip_addresses = function() return {} end,
 		web_server = servers.new({ listen = listen, schedule = event_loop.schedule, memory = memory, now_ms = now_ms, now_unix_seconds = now_unix_seconds, random_bytes = random_bytes, log = log }),
 		network = network,
 		files = disk_files,
 		create_app_folder = create_app_folder,
 		find_app_folder_path = find_app_folder_path,
-		-- TODO: Windows has no file system in memory that is always there, so nothing stands in for a folder that can't be written to.
+		-- TODO: Windows has no standard file system in memory, so there is no substitute for folders that can't be written.
 		app_folders = nil,
 		replace_database_file = nil,
 		home_folder_path = file_access.read_system_value(c.WIN_HOME) or "/C:/",
@@ -331,9 +336,11 @@ return function(options)
 				return has_succeeded ~= nil, not has_succeeded and error_message_from_code(error_code) or nil
 			end }
 		end,
-		-- TODO: function() return require("windows.notification_icon")(c, memory, turns, now_ms) end, once native/windows-x86_64/win.dll is built from the source with tray.c. With one that lacks win_tray_next the program ends at its first wait.
+		-- TODO: Set this to function() return require("windows.notification_icon")(c, memory, event_loop, now_ms) end after
+		-- native/windows-x86_64/win.dll was built from the source with tray.c. Without win_tray_next, the program would end at its first
+		-- wait.
 		create_desktop_tray = nil,
-		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
+		-- The ACTIVATION_TOKEN of windows.window. win_only_one lets the instance that already runs activate its window.
 		find_launch_token = function() return "windows" end,
 		acquire_single_instance = function(instance_name, on_activated)
 			--: is(instance_name, String); is(on_activated, Function({}, {}))
@@ -350,12 +357,12 @@ return function(options)
 			end)
 		end,
 		connect_accessibility_bus = function() return nil end,
-		-- Not built for Windows. docs/windows.md says what would do it.
+		-- Not implemented for Windows. docs/windows.md describes what would provide them.
 		serve_requests = nil, create_application_list = nil, create_screen_capturer = nil, create_command_runner = nil, open_disks = nil, user_font_folder_path = nil, gpu_selector = nil, set_termination_deferred = nil, installed_programs = nil, cpu_architecture = nil, connect_global_shortcuts = nil, libarchive = nil, set_3d_model_limits = nil, list_environment = nil,
 		model_gpu_process = nil, open_url_with_default_app = nil, open_database = nil, pick_color = nil, create_process_listing = nil, read_3d_model = nil, set_windows_hidden = nil, sound_graph = nil, capture_all_screens = nil, create_terminal_process_starter = nil, list_desktop_windows = nil, image_encoder = nil,
-		-- Windows has one clipboard for all, which its windows follow (windows.data_exchange), and keeps what was copied when a program ends.
+		-- Windows has one clipboard, which windows.data_exchange handles, and keeps its content when a program ends.
 		system_clipboards = nil, is_serving_clipboard = nil,
-		-- Only Linux has buses of D-Bus, and desktops that draw popups above all windows.
+		-- These only exist on Linux.
 		connect_dbus = nil, popup_mode_selector = nil,
 	} --: is_whole(computer, abilities.Computer)
 	return computer

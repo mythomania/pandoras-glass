@@ -1,9 +1,12 @@
--- Puts together a download for Windows: all that is needed to run the program, as a ZIP file with one folder, "pdog", in it. Runs on Linux, with git and coreutils.
+-- Creates the download for Windows: a ZIP file that contains everything that the program needs, in the folder "pdog". Runs on Linux, and
+-- needs git, gzip, findutils and coreutils.
 --
 --   bin/luajit lua/windows/packaged/package.lua LANGUAGES OUT.zip
 --
--- LANGUAGES: the grammars, as `bin/luajit lua/built_from_source/native.lua DIR windows-x86_64 languages` writes them into DIR/languages. They aren't in the repository. Everything else is what git has here, as it is in the working tree.
--- Also writes OUT.zip.sha256, and says how large it is. It publishes nothing. Whoever does has to put the sources of FFmpeg and dav1d (data/built_from_source/sources.txt) beside it, as the LGPL wants them from the same place.
+-- LANGUAGES: The folder with the grammars, which aren't in the repository. `bin/luajit lua/built_from_source/native.lua DIR windows-x86_64
+-- languages` writes them to DIR/languages. All other files are those that git tracks, with the content that they have in the working tree.
+-- Also writes OUT.zip.sha256, and prints the size. Doesn't publish anything. If you publish the download, also publish the sources of
+-- FFmpeg and dav1d (data/built_from_source/sources.txt) in the same place, because the LGPL requires it.
 local root = arg[0]:match("^(.*)/lua/windows/packaged/[^/]*$") or "."
 local languages_folder_path, zip_path = arg[1], arg[2]
 if not languages_folder_path or not zip_path then
@@ -32,7 +35,7 @@ local function encode_little_endian(value, byte_count)
 	return table.concat(characters)
 end
 
--- What it consists of, by the name that it gets.
+-- The names are the paths in the ZIP file, without ROOT_FOLDER.
 local source_path_by_name, names = {}, {}
 local function add_file(name, source_path)
 	assert(not source_path_by_name[name], name)
@@ -40,7 +43,7 @@ local function add_file(name, source_path)
 end
 local git_command = "git -C " .. quote_shell_argument(root) .. " "
 for name in read_command_output(git_command .. "ls-files -z bin/pdog.exe bin/luajit.exe bin/lua " .. NATIVE_FOLDER .. " lua data licenses"):gmatch("[^%z]+") do
-	-- What is kept of bindings for Linux
+	-- Skip the saved bindings for Linux.
 	if not name:find("^data/c/kept/.*%.linux%-") then add_file(name, root .. "/" .. name) end
 end
 add_file("README.txt", root .. "/data/built_from_source/windows/download.txt")
@@ -73,7 +76,8 @@ checksums_file:write(table.concat(checksum_lines))
 checksums_file:close()
 add_file("checksums.txt", work_folder_path .. "/checksums.txt")
 
--- APPNOTE.TXT of PKWARE, 4.3.7 and 4.3.12. gzip packs, and has the CRC-32 at its end. The time is that of the last commit, so the same files give the same download.
+-- The format is described in PKWARE's APPNOTE.TXT, sections 4.3.7 and 4.3.12. gzip provides the compressed data and, at its end, the
+-- CRC-32. All entries have the time of the last commit, so the same files result in the same download.
 local commit_date = os.date("!*t", tonumber(read_command_output(git_command .. "log -1 --format=%ct")))
 local dos_timestamp = encode_little_endian(commit_date.hour * 2048 + commit_date.min * 32 + math.floor(commit_date.sec / 2), 2) .. encode_little_endian((commit_date.year - 1980) * 512 + commit_date.month * 32 + commit_date.day, 2)
 local zip_file, central_directory_parts, local_header_offset, uncompressed_byte_count = assert(io.open(zip_path, "wb")), {}, 0, 0

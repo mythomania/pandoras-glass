@@ -1,21 +1,21 @@
--- The tray of Windows: an icon in the notification area (data/c/win/source/tray.c). Windows has a place for one icon with a menu for each program here, so there is one at a time.
---
---   notification_icon(c, memory, turns, now_ms) -> tray.DesktopTray; as windows.system has them
--- Windows keeps an icon under those that aren't always seen until the person drags it out. A press has no token: whoever is pressed may come to the front.
+-- Implements tray.tray with the notification area of Windows (data/c/win/source/tray.c, which supports one icon per program). Until the
+-- user drags the icon out, Windows only shows it in the overflow area. Presses have no activation token, because Windows lets the program
+-- of a pressed icon activate its windows.
 local memories = require("bind.memory")
 local tray = require("tray.tray")
 local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
--- Windows scales what isn't the size of small icons at the density of the taskbar's screen: down from this one, which is that of 200 %.
+-- The size of small icons at a scale of 200 %. Windows scales it down if the monitor of the taskbar has a smaller scale.
 local PREFERRED_SIDE_PX = 32
 
+-- Only the icon that was shown last is visible.
 return function(c, memory, event_loop, now_ms)
 	--: is(c, win.Library); is(memory, memories.Memory); is(event_loop, event_loops.WindowsEventLoop); is(now_ms, Function({}, { Number }))
 	--: returns(tray.DesktopTray)
 	local desktop_tray = { show_icon = function(icon_to_show)
 		local is_removed, tray_event = false, c.WIN_TRAY_NOTHING
-		-- The ids of the menu that is open, or was last; a line between two items has none.
+		-- For the menu that was opened last. Separators have a position, but no id.
 		local item_id_by_position = {} --: is(item_id_by_position, Map(Number, String))
 		local function show_icon_image()
 			--: returns()
@@ -31,7 +31,7 @@ return function(c, memory, event_loop, now_ms)
 				bgra_pixels:set(offset + 2, math.floor(argb_pixel / 65536) % 256)
 				bgra_pixels:set(offset + 3, math.floor(argb_pixel / 2 ^ 24) % 256)
 			end
-			-- Without a taskbar it's added once there is one; nothing else can be done about a failure.
+			-- Ignore failures: without a taskbar, win.dll adds the icon as soon as there is one.
 			c.win_tray_show(memory.view(bgra_pixels:text(0, side_px * side_px * 4)), side_px, icon_to_show.icon_title)
 		end
 		local function open_menu()

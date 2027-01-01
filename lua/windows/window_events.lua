@@ -1,34 +1,29 @@
--- What happens to the windows of this program, told to whom it concerns, and the screens they are on.
---
---   desk(c, memory, turns, log) -> desk
---   desk.own(number, heard): heard gets what has that number from now on, by win_window_number; 0: what concerns no window alone. nil: nobody does
---   desk.screens() -> list of Screens, the first one of Windows first
---   desk.screen_at(x, y) -> the one that this is on, or the closest
+-- Delivers the events of this program's windows to the handlers of these windows.
 local memories = require("bind.memory")
-local popups = require("window.popup")
 local event_loops = require("windows.event_loop")
-local buffer_strings = require("windows.buffer_strings")
 local win = require("c.win")
 
---: local Rect = popups.DeviceRect
--- kind and numbers: as win.h has them for win_next_event; shift and so on: what was held then
+-- event_type, event_values: As described in win.h for win_next_event: one of the constants such as WIN_SIZED, and the values listed there.
+-- time_ms: From an unknown start; starts again at 0 after 2^32.
 --: NativeWindowEvent = { event_type = Number, time_ms = Number, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Boolean, is_super_pressed = Boolean, event_values = List(Number), text = String }
 --: NativeWindowEventHandler = Function({ NativeWindowEvent }, {})
--- about: which monitor it is; "": nobody knows. free: without what bars keep for themselves
---: Monitor = { name = String, monitor_description = String, bounds = Rect, work_area = Rect, scale = Number }
---: MonitorList = { set_event_handler = Function({ Number, Optional(NativeWindowEventHandler) }, {}), list_monitors = Function({}, { List(Monitor) }), find_nearest_monitor = Function({ Number, Number }, { Optional(Monitor) }) }
+-- window_number: As returned by win_window_number, or 0 for the events that belong to no window.
+-- set_event_handler(window_number, handler): Replaces the previous handler of the window.
+--: WindowEventDispatcher = { set_event_handler = Function({ Number, NativeWindowEventHandler }, {}), remove_event_handler = Function({ Number }, {}) }
 
+-- log(error_message): Called when a handler raises an error. Later events still reach it.
 return function(c, memory, event_loop, log)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
 	--: is(event_loop, event_loops.WindowsEventLoop)
 	--: is(log, Function({ String }, {}))
-	local read_text = buffer_strings(c, memory).read_text
+	--: returns(WindowEventDispatcher)
 	local event_handlers, is_watching = {}, false
 	--: is(event_handlers, Map(Number, NativeWindowEventHandler))
 	local event_buffer, text_buffer = memory.Doubles(c.WIN_EVENT), memory.Bytes(4096)
 
-	local function next_event()
+	-- Returns the event and its window number, or nil if there is none.
+	local function read_next_event()
 		--: returns(Optional(NativeWindowEvent), Number)
 		local text_length = c.win_next_event(event_buffer, text_buffer) - 1
 		if text_length > text_buffer:size() then
@@ -46,10 +41,10 @@ return function(c, memory, event_loop, log)
 
 	local function dispatch_events()
 		while true do
-			local event, window_number = next_event()
+			local event, window_number = read_next_event()
 			if not event then return end
 			local event_handler = event_handlers[window_number]
-			-- What fails for one window mustn't take the input of all.
+			-- An error in the handler of one window must not stop the input of the others.
 			if event_handler then
 				local has_succeeded, error_message = pcall(function()
 					event_handler(event)
@@ -59,48 +54,11 @@ return function(c, memory, event_loop, log)
 		end
 	end
 
-	local function list_monitors()
-		--: returns(List(Monitor))
-		local monitors, monitor_info, monitor_index = {}, memory.Doubles(c.WIN_SCREEN), 0
-		--: is(monitors, List(Monitor))
-		while true do
-			local name_and_description = read_text(function(name_buffer)
-				local length = c.win_screen(monitor_index, monitor_info, name_buffer)
-				return length > 0 and length or nil, nil
-			end)
-			if not name_and_description then return monitors end
-			local name, monitor_description = name_and_description:match("^([^\n]*)\n?(.*)$")
-			local function read_rect(offset)
-				--: is(offset, Number)
-				--: returns(Rect)
-				return { x = monitor_info:get(offset), y = monitor_info:get(offset + 1), width = monitor_info:get(offset + 2), height = monitor_info:get(offset + 3) }
-			end
-			local monitor = { name = name or name_and_description, monitor_description = monitor_description or "", bounds = read_rect(0), work_area = read_rect(4), scale = monitor_info:get(8) }
-			--: is(monitor, Monitor)
-			table.insert(monitors, monitor_info:get(9) == 1 and 1 or #monitors + 1, monitor)
-			monitor_index = monitor_index + 1
-		end
-	end
-
-	local monitor_list = { set_event_handler = function(window_number, event_handler)
-		--: is(window_number, Number); is(event_handler, Optional(NativeWindowEventHandler))
-		event_handlers[window_number] = event_handler
+	return { set_event_handler = function(window_number, handler)
+		event_handlers[window_number] = handler
 		if not is_watching then
 			is_watching = true
 			event_loop.watch(function() return c.win_has_event() ~= 0 end, dispatch_events)
 		end
-	end, list_monitors = list_monitors, find_nearest_monitor = function(x, y)
-		--: is(x, Number); is(y, Number)
-		local nearest_monitor, min_squared_distance = nil, math.huge
-		--: is(nearest_monitor, Optional(Monitor))
-		for _, monitor in ipairs(list_monitors()) do
-			local bounds = monitor.bounds
-			local distance_x, distance_y = math.max(bounds.x - x, 0, x - bounds.x - bounds.width + 1), math.max(bounds.y - y, 0, y - bounds.y - bounds.height + 1)
-			local squared_distance = distance_x * distance_x + distance_y * distance_y
-			if squared_distance < min_squared_distance then nearest_monitor, min_squared_distance = monitor, squared_distance end
-		end
-		return nearest_monitor
-	end }
-	--: is(monitor_list, MonitorList)
-	return monitor_list
+	end, remove_event_handler = function(window_number) event_handlers[window_number] = nil end }
 end

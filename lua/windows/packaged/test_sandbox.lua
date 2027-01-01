@@ -1,8 +1,9 @@
--- Shows on a real Windows whether the process that reads pictures and films is shut in: starts lua/windows/packaged/test_sandbox_child.lua just as it is started. docs/windows.md
+-- Tests on a Windows computer whether the sandbox works that images and videos are decoded in: starts
+-- lua/windows/packaged/test_sandbox_child.lua in the same sandbox. See docs/windows.md.
 --
 --   bin\luajit.exe lua/windows/packaged/test_sandbox.lua ROOT
 --
--- ROOT: this folder, written with "/", such as C:/Users/me/pdog. In a window without administrator's rights.
+-- ROOT: The folder of this program, written with "/", such as C:/Users/me/pdog. Run it in a terminal without administrator rights.
 local root = arg[1] or error("which folder is it in? Such as C:/Users/me/pdog", 0)
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()

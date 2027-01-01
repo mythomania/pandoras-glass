@@ -1,9 +1,5 @@
--- Runs programs, on Windows. Nothing here waits: what a program writes and how it ends is told while the program waits for something.
---
---   commands(opts) -> commands.process_runner's Commands; opts: { c, memory, turns, files, random, notes, now_ms, environment, is_shut_in, log }: as windows.system has them.
---     environment: "NAME=value", what every program gets; without SystemRoot, most don't start. is_shut_in: whether each runs in an AppContainer of its own, which gets at nothing but the
---     places that it's given and the network, if it may. What it can use is noted in the access lists of these files while it runs, and in `notes`, a folder where windows.system finds it after a crash. What Windows can't shut in isn't run
--- A program and all that it starts are in a job object, so they end together.
+-- Implements commands.process_runner on Windows. Each program runs in a job object together with all processes that it starts, so they end
+-- together.
 local hash = require("web.hash")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
@@ -24,13 +20,19 @@ local argument_list = require("commands.argument_list")
 --: local FileChanges = process_runner.FileChanges
 --: local ProcessResult = process_runner.ProcessResult
 --: local ProcessListener = process_runner.ProcessListener
+-- environment: The "NAME=value" entries that every program gets. Most programs don't start without SystemRoot.
+-- is_sandboxed: Whether each program runs in its own AppContainer, which can only access the paths that it's given, and the network if
+--   allowed. If Windows can't create the container, the program isn't started. Access is granted by changing the access control lists of
+--   these files while the program runs.
+-- container_records_path: The folder where containers are recorded, so that windows.system can remove them after a crash.
 --: ProgramOpenerDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = on_disk.Files, random_bytes = Function({ Number }, { String }), container_records_path = String, now_ms = Function({}, { Number }), environment = List(String), is_sandboxed = Boolean, log = Function({ String }, {}) }
+-- is_complete: False if there were more than MAX_SNAPSHOT_FILES files.
 --: FileFingerprint = { size = Number, mtime = Number, mtime_nsec = Number }
 --: FolderSnapshot = { files = Map(String, FileFingerprint), is_complete = Boolean }
 
 local READ_CHUNK_BYTES, MAX_BYTES_PER_TURN = 65536, 1048576
 local POLL_INTERVAL_MS = 10
--- How long it has to end by itself after stop, and how long its pipes may stay open after it ended.
+-- The time that a program has to end by itself after stop(), and the time that its pipes may stay open after it has ended.
 local STOP_GRACE_MS, PIPE_GRACE_MS = 3000, 500
 local MAX_SNAPSHOT_FILES = 5000
 
@@ -45,12 +47,13 @@ end
 
 return function(dependencies)
 	--: is(dependencies, ProgramOpenerDependencies)
+	--: returns(process_runner.ProgramOpener)
 	local c, event_loop, files = dependencies.c, dependencies.event_loop, dependencies.files
 	local capability_issuer, start_process = path_capability_issuers(), process_starters(c, dependencies.memory, event_loop).start_process
 	local text_reader = buffer_strings(c, dependencies.memory)
 	local error_message_from_code = text_reader.error_message_from_code
 
-	-- What is there now, in the places that a program may write to.
+
 	local function take_snapshot(path_capabilities)
 		--: is(path_capabilities, List(PathCapability))
 		--: returns(FolderSnapshot)
@@ -96,12 +99,13 @@ return function(dependencies)
 		--: returns(Optional(win.win_container), Optional(String), Optional(StartErrorCode))
 		local container, win32_error = c.win_shut("pdog." .. hash.hex_from_bytes(dependencies.random_bytes(16)), has_network and 1 or 0, dependencies.container_records_path)
 		if not container then return nil, "it can't be shut in: " .. error_message_from_code(win32_error), get_start_error_code(win32_error) end
-		-- What comes with it is usually beside it.
+		-- A program usually needs the files in its own folder.
 		local allowed_paths, access_modes = { path.dirname(program_path) }, { "read" } --: is(access_modes, List(String))
 		for _, path_capability in ipairs(path_capabilities) do allowed_paths[#allowed_paths + 1], access_modes[#access_modes + 1] = path_capability.root_path, path_capability.access end
 		for index, allowed_path in ipairs(allowed_paths) do
 			local has_succeeded, access_error = c.win_let_at(container, allowed_path, access_modes[index] == "write" and 1 or 0)
-			-- Programs of Windows itself can be read by every container, and nobody but Windows may change that.
+			-- Granting access to the program's folder may fail: every container can read the programs of Windows itself, whose access
+			-- control lists can't be changed.
 			if not has_succeeded and index > 1 then
 				c.win_unshut(container)
 				return nil, "it can't be given " .. allowed_path .. ": " .. error_message_from_code(access_error), get_start_error_code(access_error)
@@ -124,12 +128,12 @@ return function(dependencies)
 				self.buffered_byte_count = self.buffered_byte_count - byte_count
 				if byte_count == #first_chunk then table.remove(self.input_queue, 1) else self.input_queue[1] = first_chunk:sub(byte_count + 1) end
 			else
-				-- It doesn't read any more, which is no failure.
+				-- A program may close its input before it has read everything.
 				self.input_queue, self.buffered_byte_count, self.is_input_done = {}, 0, true
 			end
 		end
 		input:watch(nil)
-		-- What was given to the pipe still arrives.
+		-- The program still receives what was already written to the pipe.
 		if self.is_input_done then input:close() end
 	end
 	function RunningProcess:write(bytes)
@@ -141,13 +145,18 @@ return function(dependencies)
 		flush_input(self)
 	end
 	function RunningProcess:finish_input()
+		--: returns()
 		if self.is_input_done then return end
 		self.is_input_done = true
 		flush_input(self)
 	end
-	function RunningProcess:get_buffered_byte_count() return self.buffered_byte_count end
+	function RunningProcess:get_buffered_byte_count()
+		--: returns(Number)
+		return self.buffered_byte_count
+	end
 
-	-- Takes what a pipe has. told: nil if nobody wants it, but it has to be taken, or the program stands still.
+	-- output_index: 1 for stdout, 2 for stderr. Output without a callback has to be read as well, because the program blocks when a pipe is
+	--   full.
 	local function read_output(self, output_index)
 		--: is(self, RunningProcess); is(output_index, Number)
 		--: returns()
@@ -174,17 +183,20 @@ return function(dependencies)
 		end
 	end
 	function RunningProcess:pause_reading()
+		--: returns()
 		self.is_reading_paused = true
 		update_output_watches(self)
 	end
 	function RunningProcess:resume_reading()
+		--: returns()
 		if not self.is_reading_paused then return end
 		self.is_reading_paused = false
 		update_output_watches(self)
 	end
 	function RunningProcess:stop()
+		--: returns()
 		if self.has_reported_exit or self.kill_at_ms then return end
-		-- Only what has a window can be asked to end.
+		-- Only programs with a window can be asked to end.
 		self.kill_at_ms = dependencies.now_ms() + (c.win_ask_to_end(self.started_process.win_program) ~= 0 and STOP_GRACE_MS or 0)
 		self:resume_reading()
 		self.update()
@@ -212,9 +224,10 @@ return function(dependencies)
 		local environment = {} --: is(environment, List(String))
 		for _, entry in ipairs(dependencies.environment) do environment[#environment + 1] = entry end
 		for _, entry in ipairs(options.environment or {}) do environment[#environment + 1] = entry end
-		-- Without it, Windows doesn't start what is in a container (ERROR_ENVVAR_NOT_FOUND). The program gets the path of a folder that only its container has.
+		-- Without LOCALAPPDATA, starting a program in a container fails with ERROR_ENVVAR_NOT_FOUND. Windows replaces the value with the
+		-- path of the container's own folder.
 		if container then
-			local local_data_path = text_reader.read_text(function(buffer) return c.win_about(c.WIN_LOCAL_DATA, buffer) end)
+			local local_data_path = text_reader.read_buffer_text(function(buffer) return c.win_about(c.WIN_LOCAL_DATA, buffer) end)
 			environment[#environment + 1] = "LOCALAPPDATA=" .. files.native_path_from_path(local_data_path or "/C:/")
 		end
 		local resource_limits, snapshot_before, started_at_ms = options.resource_limits, options.records_file_changes and take_snapshot(writable_capabilities) or nil, dependencies.now_ms()
@@ -248,7 +261,7 @@ return function(dependencies)
 				ended_at_ms = now_ms
 				process_result = { process_exit_code = exit_code, termination_signal = nil, was_stopped = run.kill_at_ms ~= nil and not run.has_exceeded_time_limit, has_exceeded_time_limit = run.has_exceeded_time_limit, duration_ms = now_ms - started_at_ms, file_changes = nil }
 			end
-			-- The last it wrote may still be in the pipes.
+			-- The pipes may still contain the last output.
 			if next(run.open_outputs) and (run.is_reading_paused or now_ms - ended_at_ms < PIPE_GRACE_MS) then return event_loop.schedule(run.update, now_ms + POLL_INTERVAL_MS) end
 			run.has_reported_exit = true
 			event_loop.schedule(run.update, nil)
@@ -269,12 +282,12 @@ return function(dependencies)
 	end
 	--: extends(Program, process_runner.Program)
 
-	-- The name of a program can go without its ending, as people write it.
+	-- requested_path: The extension ".exe" can be omitted.
 	local function open_program(requested_path)
 		--: is(requested_path, String)
 		--: returns(Optional(process_runner.Program), Optional(String), Optional(StartErrorCode))
 		if not path.is_absolute(requested_path) then return nil, "a program needs an absolute path", "wrong" end
-		-- What has no ending could be a script for another system beside it.
+		-- Prefer the .exe file, because a file of the same name without an extension may be a script for another system.
 		local program_path = files.find_file_type(requested_path .. ".exe") == "file" and requested_path .. ".exe" or files.find_file_type(requested_path) == "file" and requested_path or nil
 		if not program_path then return nil, requested_path .. " isn't there", "missing" end
 		return setmetatable({ path = program_path, name = requested_path:match("[^/]*$") or requested_path, is_sandboxed = dependencies.is_sandboxed }, Program), nil, nil

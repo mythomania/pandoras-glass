@@ -1,11 +1,8 @@
--- The files of this computer, as files.file_system says, on Windows.
---
---   files(c, memory) -> { on_disk, random, about }; c: c.win; memory: bind.memory
---     on_disk: files.file_system's Files. random(count): bytes that nobody can guess. about(what) -> one of c.WIN_DIRECTORY and so on, or nil
---
--- Rights there are lists of who may do what, and nothing of them is like 0644 but whether a file can be written at all. So `rights` has that and, for programs, what their
--- names end with, which is all that makes a file one. set_rights changes the first and leaves the second.
--- What programs have written about a file are streams of it beside its content, which only NTFS has. Links need "developer mode" to be switched on, or rights that a program doesn't have usually.
+-- Implements files.file_system on Windows.
+-- Windows has access control lists instead of POSIX permissions. `rights` therefore only contains whether the read-only attribute is
+-- absent, and whether the file name has the extension of a program. set_rights only changes the read-only attribute.
+-- Attributes are alternate data streams, which only NTFS supports. Creating symbolic links requires Developer Mode or a privilege that
+-- programs don't usually have.
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
 local path = require("path")
@@ -21,16 +18,21 @@ local PROGRAM_EXTENSIONS = { exe = true, com = true, bat = true, cmd = true }
 --: local Attribute = file_system.Attribute
 --: local Status = file_system.Status
 
--- What C is given for p: one with a zero byte would be cut there, and this is a name that no file can have.
+-- C strings end at the first zero byte, so a path that contains one would name another file. Replaces it with a path that can't exist.
 local function validated_path(file_path)
 	--: is(file_path, String)
 	--: returns(String)
 	return file_path:find("\0", 1, true) and "/C:/?" or file_path
 end
 
+-- random_bytes(byte_count): Returns cryptographically secure random bytes.
+-- read_system_value(value_id): Returns the value of win_about for an id such as c.WIN_HOME, or nil if it's unknown.
+--: WindowsFileAccess = { files = file_system.Files, random_bytes = Function({ Number }, { String }), read_system_value = Function({ Number }, { Optional(String) }) }
+
 return function(c, memory)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
+	--: returns(WindowsFileAccess)
 	local text_reader = buffer_strings(c, memory)
 	local function create_error_message(failed_action, file_path, error_code)
 		--: is(failed_action, String); is(file_path, String); is(error_code, Optional(Number))
@@ -38,6 +40,7 @@ return function(c, memory)
 		return failed_action .. " " .. file_path .. ": " .. text_reader.error_message_from_code(error_code)
 	end
 
+	-- win_file: nil if the file is closed, or if it only exists in memory. In the latter case, `content` is its content.
 	local File = {}
 	File.__index = File
 	local function create_closed_file_error(action, self)
@@ -46,11 +49,10 @@ return function(c, memory)
 		return "cannot " .. action .. " " .. self.path .. ": it is closed"
 	end
 
-	-- own: nil once it's closed, or for one in memory, which has `bytes_of`
 	local function seek_handle(self, offset)
 		--: is(self, File); is(offset, Number)
 		--: returns(Optional(Boolean), Optional(String))
-		local win_file = self.own
+		local win_file = self.win_file
 		if win_file then
 			local has_succeeded, error_code = c.win_seek(win_file, offset)
 			if not has_succeeded then return nil, create_error_message("cannot seek in", self.path, error_code) end
@@ -60,21 +62,22 @@ return function(c, memory)
 	local function read_into(self, buffer)
 		--: is(self, File); is(buffer, memories.Bytes)
 		--: returns(Optional(Number), Optional(String))
-		local win_file, content = self.own, self.content
+		local win_file, content = self.win_file, self.content
 		if win_file then
 			local byte_count, error_code = c.win_read(win_file, buffer)
 			if not byte_count then return nil, create_error_message("cannot read", self.path, error_code) end
-			self.at = self.at + byte_count
+			self.offset = self.offset + byte_count
 			return byte_count, nil
 		elseif not content then return nil, create_closed_file_error("read", self) end
-		local byte_count = math.max(0, math.min(buffer:size(), #content - self.at))
-		if byte_count > 0 then buffer:write_string(0, content:sub(self.at + 1, self.at + byte_count)) end
-		self.at = self.at + byte_count
+		local byte_count = math.max(0, math.min(buffer:size(), #content - self.offset))
+		if byte_count > 0 then buffer:write_string(0, content:sub(self.offset + 1, self.offset + byte_count)) end
+		self.offset = self.offset + byte_count
 		return byte_count, nil
 	end
 
 	function File:fill(buffer)
 		--: is(buffer, memories.Bytes)
+		--: returns(Optional(Number), Optional(String))
 		return read_into(self, buffer)
 	end
 	function File:read(max_byte_count)
@@ -89,12 +92,12 @@ return function(c, memory)
 		--: is(offset, Number)
 		--: returns(Optional(Boolean), Optional(String))
 		local has_succeeded, error_message = seek_handle(self, offset)
-		if has_succeeded then self.at = offset end
+		if has_succeeded then self.offset = offset end
 		return has_succeeded, error_message
 	end
 	function File:size()
 		--: returns(Optional(Number), Optional(String))
-		local win_file, content = self.own, self.content
+		local win_file, content = self.win_file, self.content
 		if content then return #content end
 		if not win_file then return nil, create_closed_file_error("read", self) end
 		local byte_count, error_code = c.win_size(win_file)
@@ -104,7 +107,7 @@ return function(c, memory)
 	function File:bytes(offset, max_byte_count)
 		--: is(offset, Number); is(max_byte_count, Number)
 		--: returns(Optional(View), Optional(String))
-		local previous_offset, buffer = self.at, memory.Bytes(max_byte_count)
+		local previous_offset, buffer = self.offset, memory.Bytes(max_byte_count)
 		local has_succeeded, error_message = File.seek(self, offset)
 		local byte_count = nil
 		if has_succeeded then byte_count, error_message = read_into(self, buffer) end
@@ -112,21 +115,22 @@ return function(c, memory)
 		if not byte_count then return nil, error_message end
 		return buffer:view(0, byte_count)
 	end
-	-- What is only a text becomes a file as soon as somebody writes it or another process gets it, and stays one, so that both have the same.
+	-- Turns a file in memory into a temporary file, which it remains. This is needed as soon as the file is written or another process gets
+	-- it, so that both have the same content.
 	local function ensure_win_file(self)
 		--: is(self, File)
 		--: returns(Optional(win.win_file), Optional(String))
 		local content = self.content
-		if self.own or not content then return self.own, create_closed_file_error("write", self) end
+		if self.win_file or not content then return self.win_file, create_closed_file_error("write", self) end
 		local win_file, error_code = c.win_open_passing()
 		if not win_file then return nil, create_error_message("cannot make a file for", self.path, error_code) end
 		local has_succeeded, write_error_code = c.win_write(win_file, memory.view(content))
-		if has_succeeded then has_succeeded, write_error_code = c.win_seek(win_file, self.at) end
+		if has_succeeded then has_succeeded, write_error_code = c.win_seek(win_file, self.offset) end
 		if not has_succeeded then
 			c.win_close(win_file)
 			return nil, create_error_message("cannot write", self.path, write_error_code)
 		end
-		self.own, self.content = win_file, nil
+		self.win_file, self.content = win_file, nil
 		return win_file, nil
 	end
 	function File:write(bytes)
@@ -136,29 +140,31 @@ return function(c, memory)
 		if not win_file then return nil, error_message end
 		local has_succeeded, error_code = c.win_write(win_file, bytes)
 		if not has_succeeded then return nil, create_error_message("cannot write", self.path, error_code) end
-		self.at = self.at + bytes:size()
+		self.offset = self.offset + bytes:size()
 		return true
 	end
 	function File:sync()
 		--: returns(Optional(Boolean), Optional(String))
-		local win_file = self.own
+		local win_file = self.win_file
 		if not win_file then return nil, create_closed_file_error("sync", self) end
 		local has_succeeded, error_code = c.win_sync(win_file)
 		if not has_succeeded then return nil, create_error_message("cannot sync", self.path, error_code) end
 		return true
 	end
 	function File:close()
-		local win_file = self.own
-		self.own, self.content = nil, nil
+		--: returns()
+		local win_file = self.win_file
+		self.win_file, self.content = nil, nil
 		if win_file then c.win_close(win_file) end
 	end
 	--: extends(File, file_system.File)
 
+	-- content: For a file in memory; its win_file is nil.
 	local function create_file_object(win_file, file_path, content)
 		--: is(win_file, Optional(win.win_file)); is(file_path, String); is(content, Optional(String))
 		--: returns(File)
-		local self = setmetatable({ own = win_file, path = file_path, at = 0, content = content }, File)
-		--: is(self.own, Optional(win.win_file)); is(self.content, Optional(String))
+		local self = setmetatable({ win_file = win_file, path = file_path, offset = 0, content = content }, File)
+		--: is(self.win_file, Optional(win.win_file)); is(self.content, Optional(String))
 		file_handles.register_handle_access(self, function(callback)
 			--: is(callback, Function({ win.win_file }, {}))
 			local handle, error_message = ensure_win_file(self)
@@ -184,7 +190,7 @@ return function(c, memory)
 		if not win_file then return nil, create_error_message("cannot create", file_path, error_code) end
 		return create_file_object(win_file, file_path, nil), nil
 	end
-	-- For this user alone, as folders of a user hand on who may read what's in them.
+	-- New files inherit the access control list of their folder, so in the folders of a user, only that user can read them.
 	function M.create(file_path)
 		--: is(file_path, String)
 		--: returns(Optional(file_system.File), Optional(String))
@@ -221,7 +227,7 @@ return function(c, memory)
 		return read_remaining_and_close(create_file_object(win_file, file_path, nil))
 	end
 
-	-- What win_look says, from 0 on.
+	-- Returns the numbers of win_look, or nil and an error code.
 	local function read_file_info(file_path, follows_links)
 		--: is(file_path, String); is(follows_links, Boolean)
 		--: returns(Optional(memories.Doubles), Optional(Number))
@@ -244,7 +250,9 @@ return function(c, memory)
 		local is_program = file_type_code == c.WIN_FOLDER or file_type_code == c.WIN_FILE and PROGRAM_EXTENSIONS[(file_path:match("%.(%w+)$") or ""):lower()] == true
 		return { file_type = file_type_code == c.WIN_FILE and "file" or file_type_code == c.WIN_FOLDER and "dir" or file_type_code == c.WIN_LINK and "link" or "other",
 			rights = 256 + (file_info:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
-			-- The upper 16 bits of NTFS' 64 count how often the lower ones were given to another file, and all of them don't fit into a Number: they are in `born`. When it was made can be set by programs, and a new file gets it from one of the same name that is just gone.
+			-- An NTFS file id has 64 bits, more than a Number can represent exactly. Its upper 16 bits are a sequence number that changes
+			-- when the lower 48 are reused, so they are part of `born`. The creation time isn't sufficient there: programs can change it,
+			-- and a new file inherits it from a file of the same name that was deleted shortly before.
 			number = file_info:get(7) % 65536 * 2 ^ 32 + file_info:get(6), device = file_info:get(5), hard_link_count = file_info:get(8), size = file_info:get(2), mtime = file_info:get(3), mtime_nsec = file_info:get(4), ctime = file_info:get(9), ctime_nsec = file_info:get(10),
 			born = ("%.0f %.0f.%09.0f"):format(math.floor(file_info:get(7) / 65536), file_info:get(11), file_info:get(12)), is_hidden = file_info:get(14) ~= 0 or nil }
 	end
@@ -268,7 +276,6 @@ return function(c, memory)
 			return status_from_file_info(file_path, file_info), nil
 		end, close = function() c.win_close(win_file) end }, nil
 	end
-	-- NTFS can't.
 	function M.exchange(file_path, _)
 		--: is(file_path, String); is(_, String)
 		--: returns(Optional(Boolean), Optional(String))
@@ -328,14 +335,14 @@ return function(c, memory)
 	function M.realpath(file_path)
 		--: is(file_path, String)
 		--: returns(Optional(String), Optional(String))
-		local real_path, error_code = text_reader.read_text(function(buffer) return c.win_real_path(validated_path(file_path), buffer) end)
+		local real_path, error_code = text_reader.read_buffer_text(function(buffer) return c.win_real_path(validated_path(file_path), buffer) end)
 		if not real_path then return nil, create_error_message("cannot resolve", file_path, error_code) end
 		return real_path, nil
 	end
 	local function read_system_value(value_id)
 		--: is(value_id, Number)
 		--: returns(Optional(String))
-		return (text_reader.read_text(function(buffer) return c.win_about(value_id, buffer) end))
+		return (text_reader.read_buffer_text(function(buffer) return c.win_about(value_id, buffer) end))
 	end
 	function M.cwd()
 		--: returns(Optional(String), Optional(String))
@@ -344,12 +351,13 @@ return function(c, memory)
 		return folder_path, nil
 	end
 
-	-- NTFS keeps its names in a log, so that they are there or not, and what renames here waits for it.
+	-- NTFS logs changes of names, and win_do waits for renames to be written.
 	function M.sync_dir()
 		--: returns(Optional(Boolean), Optional(String))
 		return true, nil
 	end
 
+	-- Converts the results of win_do to those of file_system.Files.
 	local function result_from_status(failed_action, file_path, has_succeeded, error_code)
 		--: is(failed_action, String); is(file_path, String); is(has_succeeded, Optional(Number)); is(error_code, Optional(Number))
 		--: returns(Optional(Boolean), Optional(String))
@@ -357,7 +365,7 @@ return function(c, memory)
 		return nil, create_error_message(failed_action, file_path, error_code)
 	end
 
-	-- is_own: whether p itself is for this user alone, if it has to be made
+	-- is_private: If folder_path has to be created, only this user and administrators get access to it. Parents are created without this.
 	local function create_folders(folder_path, is_private)
 		--: is(folder_path, String); is(is_private, Boolean)
 		--: returns(Optional(Boolean), Optional(String))
@@ -396,16 +404,16 @@ return function(c, memory)
 	function M.native_path_from_path(file_path)
 		--: is(file_path, String)
 		--: returns(String)
-		return (text_reader.read_text(function(buffer) return c.win_shown(validated_path(file_path), buffer) end)) or file_path
+		return (text_reader.read_buffer_text(function(buffer) return c.win_shown(validated_path(file_path), buffer) end)) or file_path
 	end
 	function M.path_from_native_path(native_path)
 		--: is(native_path, String)
 		--: returns(Optional(String))
 		if native_path == "" or native_path:find("%z") then return nil end
-		return (text_reader.read_text(function(buffer) return c.win_written(native_path, buffer) end))
+		return (text_reader.read_buffer_text(function(buffer) return c.win_written(native_path, buffer) end))
 	end
 
-	-- A link's text is Windows' own path there; here it's one of ours, or from the link's folder on.
+	-- The target of a link is stored as a native path. Here it's a path of lua/path.lua, or one that is relative to the link's folder.
 	function M.make_link(target, link_path)
 		--: is(target, String); is(link_path, String)
 		--: returns(Optional(Boolean), Optional(String))
@@ -415,7 +423,7 @@ return function(c, memory)
 	function M.read_link(link_path)
 		--: is(link_path, String)
 		--: returns(Optional(String), Optional(String))
-		local target, error_code = text_reader.read_text(function(buffer) return c.win_read_link(validated_path(link_path), buffer) end)
+		local target, error_code = text_reader.read_buffer_text(function(buffer) return c.win_read_link(validated_path(link_path), buffer) end)
 		if not target then return nil, create_error_message("cannot read the link", link_path, error_code) end
 		if target:find("^%a:[\\/]") or target:find("^\\\\") then return M.path_from_native_path(target) or target, nil end
 		return (target:gsub("\\", "/")), nil
@@ -432,7 +440,7 @@ return function(c, memory)
 		--: is(attributes, List(Attribute))
 		for name in names:gmatch("[^%z]+") do
 			local win_file = c.win_open_note(validated_path(file_path), name, c.WIN_READ)
-			-- nil: it was removed since.
+			-- It may have been removed since the names were listed.
 			local content = win_file and read_remaining_and_close(create_file_object(win_file, file_path, nil))
 			if content then attributes[#attributes + 1] = { name = name, text = content } end
 		end
@@ -491,7 +499,7 @@ return function(c, memory)
 		local has_succeeded, error_message = create_folders(path.dirname(file_path), false)
 		if not has_succeeded then return nil, error_message end
 		local temporary_path = file_path .. ".tmp" .. c.win_process_id()
-		-- One left by a process that had this id and died.
+		-- A process with the same id may have left one when it crashed.
 		c.win_do(c.WIN_REMOVE, "", validated_path(temporary_path))
 		local file, create_error = create_file(temporary_path)
 		if not file then return nil, create_error end

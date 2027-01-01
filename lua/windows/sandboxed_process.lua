@@ -1,6 +1,5 @@
--- Starts the processes of sandboxed_process.process, on Windows: LuaJIT anew, in an AppContainer that is given nothing (data/c/win/source/locked.c). If Windows can't do that, none is started. docs/windows.md
---
---   locked({ c, memory, turns, root, random, notes, now_ms, log }) -> a sandboxed_process.process StartOther; as windows.system has them. notes: win_shut's
+-- Implements the start_process function of sandboxed_process.process on Windows: starts LuaJIT in an AppContainer without any capabilities
+-- (data/c/win/source/locked.c). If Windows can't create the sandbox, no process is started. See docs/windows.md.
 local process_starters = require("windows.starting")
 local hash = require("web.hash")
 local memories = require("bind.memory")
@@ -14,20 +13,23 @@ local win = require("c.win")
 
 local POLL_INTERVAL_MS = 10
 
+-- container_records_path: The folder where containers are recorded, so that windows.system can remove them after a crash.
 --: SandboxedProcessDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, root = String, random_bytes = Function({ Number }, { String }), container_records_path = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(dependencies)
 	--: is(dependencies, SandboxedProcessDependencies)
+	--: returns(sandboxed_processes.StartProcess)
 	local c, memory, event_loop = dependencies.c, dependencies.memory, dependencies.event_loop
 	local error_message_from_code, create_stream, format_command_line = buffer_strings(c, memory).error_message_from_code, stream_factories(c, memory, event_loop), process_starters(c, memory, event_loop).format_command_line
 	local has_granted_read_access = false
 
-	-- What the programs that it starts read of this one, for good, as access lists are the only way to say it.
+	-- Permanently allows sandboxed processes to read the folder of this program. Windows only supports this with access control lists.
 	local function grant_read_access()
 		if has_granted_read_access then return end
 		has_granted_read_access = true
 		local has_succeeded, error_code = c.win_let_ours_read(dependencies.root)
-		-- Where nobody but an administrator may change them, such as in Program Files, containers can read by themselves. Elsewhere it doesn't start.
+		-- Containers can already read folders such as Program Files, whose access control lists only administrators can change. In other
+		-- folders, the process won't start.
 		if not has_succeeded then dependencies.log("the list of who may read " .. dependencies.root .. " can't be changed: " .. error_message_from_code(error_code)) end
 	end
 
@@ -36,15 +38,16 @@ return function(dependencies)
 		grant_read_access()
 		local container, error_code = c.win_shut_tight("pdog.reads." .. hash.hex_from_bytes(dependencies.random_bytes(16)), dependencies.container_records_path)
 		if not container then return nil, "it can't be shut in: " .. error_message_from_code(error_code) end
-		-- LuaJIT opens files by the names of Windows.
+		-- LuaJIT needs native paths: "C:/…" instead of "/C:/…".
 		local root = dependencies.root:sub(2)
 		local arguments = { root .. "/lua/sandboxed_process/child_start.lua", root, options.module_folder_path:gsub("^/(%a:)", "%1"), options.module_name, "0", ("%d"):format(options.limits.max_memory_bytes), ("%d"):format(options.limits.max_shared_memory_bytes), options.limits.allows_jit and "1" or "0", ("%d"):format(#options.readable_file_paths) }
-		-- Nothing gives these files to the container, as that would change their access lists. What it can't read, such as a font that only the user installed, has no size there.
+		-- The container gets no access to these files, because that would change their access control lists. Files that it can't read, such
+		-- as fonts that were installed only for this user, have no size there.
 		for _, file_path in ipairs(options.readable_file_paths) do arguments[#arguments + 1] = file_path:gsub("^/(%a:)", "%1") end
 		for _, library in ipairs(options.libraries) do
 			local name, library_path = library:match("^([^=]*)=(.*)$")
 			if name and library_path then
-				-- Beside the program, so nothing has let containers read it yet.
+				-- The library isn't in the folder that grant_read_access includes.
 				local has_succeeded, access_error_code = c.win_let_ours_read(library_path:match("^(.*)/[^/]*$") or library_path)
 				if not has_succeeded then dependencies.log("the list of who may read " .. library_path .. " can't be changed: " .. error_message_from_code(access_error_code)) end
 				library = name .. "=" .. library_path:sub(2)
@@ -61,7 +64,8 @@ return function(dependencies)
 			local access_handle = file_handles.find_handle_access(options.input_file)
 			if access_handle then error_message = access_handle(start_with_input) else error_message = "it isn't a file of this system" end
 		else start_with_input(nil) end
-		-- What Windows keeps about a container is only needed to start it, so nothing is left if this program is ended.
+		-- Windows only needs the container's profile to start the process. Removing it now ensures that nothing is left if this program
+		-- crashes.
 		c.win_unshut(container)
 		local running_program = win_program
 		if not running_program then return nil, error_message or "it can't be shut in: " .. error_message_from_code(start_error_code) end
@@ -80,7 +84,7 @@ return function(dependencies)
 			c.win_program_close(running_program)
 		end
 		local process_handle = { set_readable_handler = function(handler) pipe_stream:watch(handler, "read") end, read = function(max_byte_count) return (pipe_stream:read(max_byte_count)) end,
-			-- Pipes have room for more than one message.
+			-- The buffer of the pipe has room for more than one message.
 			write = function(bytes) pipe_stream:write(bytes) end, accept_message_attachments = function(message_type)
 				if message_type ~= "p" then return message_type ~= "r" or has_shared_memory end
 				local had_shared_memory = has_shared_memory

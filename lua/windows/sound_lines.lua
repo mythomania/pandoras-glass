@@ -1,8 +1,8 @@
--- The PlaybackDevice (audio_io.pcm_stream) of Windows, on the speaker that the person chose there. If they choose another one, the line is over, and a new one is on that.
---
---   sound_lines({ c, memory, turns, now_ms }) -> a PlaybackDevice; as windows.system has them
--- What has a deadline is a thread in data/c/win/source/sound.c, so a pause of this program only makes a gap if it's longer than the delay that was asked for.
--- TODO: recording. Windows asks nobody for programs outside its store, so it needs what tells people that it happens (audio_io.app_recordings).
+-- Implements the PlaybackDevice of audio_io.pcm_stream on Windows, for the default output device. If the user chooses another device, open
+-- streams are interrupted, and new ones use that device. A thread in data/c/win/source/sound.c feeds the device, so the sound only has a
+-- gap if this program is busy for longer than max_delay_ms.
+-- TODO: Support recording. Windows doesn't ask the user for permission if a program isn't from its store, so show them that it happens
+-- (audio_io.app_recordings).
 local memories = require("bind.memory")
 local results = require("results")
 local pcm_stream = require("audio_io.pcm_stream")
@@ -14,6 +14,7 @@ local win = require("c.win")
 
 return function(dependencies)
 	--: is(dependencies, PlaybackDeviceDependencies)
+	--: returns(pcm_stream.PlaybackDevice)
 	local c, memory, event_loop = dependencies.c, dependencies.memory, dependencies.event_loop
 	local error_message_from_code = buffer_strings(c, memory).error_message_from_code
 	local results_event_loop = { now_ms = dependencies.now_ms, schedule = event_loop.schedule } --: is(results_event_loop, results.EventLoop)
@@ -22,7 +23,7 @@ return function(dependencies)
 		--: is(win_sound, win.win_sound); is(channel_count, Number); is(samples_per_second, Number)
 		--: returns(pcm_stream.PlaybackStream)
 		local stream_info, active_listeners = memory.Doubles(c.WIN_SOUND_ABOUT), {} --: is(active_listeners, Map(results.EventListener(pcm_stream.PlaybackEvent), Boolean))
-		-- has_told: of the room that there is, until something is written
+		-- is_room_reported: Whether the listeners had a "writable" event since samples were last written.
 		local is_closed, is_room_reported, lost_samples, interruption_message = false, false, 0, nil --: is(interruption_message, Optional(String))
 		local function update_stream_info()
 			local has_succeeded, error_code = c.win_sound_about(win_sound, stream_info)
@@ -98,7 +99,7 @@ return function(dependencies)
 		stop_watching = event_loop.watch(function() return c.win_sound_has_room(win_sound) ~= 0 end, function()
 			local has_succeeded, open_error_code = c.win_sound_about(win_sound, stream_info)
 			if has_succeeded then return finish(results.success(create_playback_stream(win_sound, stream_options.channels, stream_info:get(0)))) end
-			-- Somebody can plug one in.
+			-- The user may connect an output device later.
 			if open_error_code ~= c.WIN_NOT_YET then finish({ discriminator = "not now", error_message = "no speaker can be had: " .. error_message_from_code(open_error_code), retry_after_ms = nil }) end
 		end)
 		local operation = { cancel = function() event_loop.schedule(function() finish({ discriminator = "stopped" }) end, dependencies.now_ms()) end } --: is(operation, results.Operation)

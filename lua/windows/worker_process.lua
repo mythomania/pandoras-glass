@@ -1,7 +1,4 @@
--- worker_process.lua, on Windows: the stream is the other process' standard input and output.
---
---   companions.new({ c, memory, turns, root, now_ms }) -> start; as windows.system has them
---   companions.inside(c, memory, root) -> an Inside; root: as windows.system has it
+-- Implements lua/worker_process.lua on Windows. The two processes communicate through the worker's stdin and stdout.
 local worker_processes = require("worker_process")
 local file_modules = require("windows.files")
 local folders = require("folders.disk_folder")
@@ -14,17 +11,19 @@ local file_watchers = require("windows.file_watcher")
 local win = require("c.win")
 
 local EXIT_TIMEOUT_MS, POLL_INTERVAL_MS = 2000, 10
--- What is kept of what it writes to its standard error (bytes).
+-- Only the end of the worker's error output is logged.
 local MAX_STDERR_BYTES = 4096
 
+-- root: The folder of this program, as a path of lua/path.lua.
 --: WorkerProcessDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, root = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local M = {}
 
 function M.create_worker_process_starter(dependencies)
 	--: is(dependencies, WorkerProcessDependencies)
+	--: returns(worker_processes.StartWorkerProcess)
 	local c, event_loop = dependencies.c, dependencies.event_loop
-	-- LuaJIT opens files by the names of Windows.
+	-- LuaJIT needs native paths: "C:/…" instead of "/C:/…".
 	local root = dependencies.root:sub(2)
 	local start_process = process_starters(c, dependencies.memory, event_loop).start_process
 
@@ -32,10 +31,12 @@ function M.create_worker_process_starter(dependencies)
 	WorkerProcessStream.__index = WorkerProcessStream
 	function WorkerProcessStream:read(max_byte_count)
 		--: is(max_byte_count, Number)
+		--: returns(Optional(String), Optional(String))
 		return self.started_process.output:read(max_byte_count)
 	end
 	function WorkerProcessStream:write(data)
 		--: is(data, String)
+		--: returns(Optional(Number), Optional(String))
 		return self.started_process.input:write(data)
 	end
 	function WorkerProcessStream:watch(handler, mode)
@@ -45,7 +46,9 @@ function M.create_worker_process_starter(dependencies)
 		self.started_process.output:watch(mode ~= "write" and handler or nil, "read")
 		self.started_process.input:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end
+	-- Closes the worker's stdin, which tells it to end.
 	function WorkerProcessStream:close()
+		--: returns()
 		if not self.is_open then return end
 		self.is_open = false
 		local program, timeout_at_ms = self.started_process, dependencies.now_ms() + EXIT_TIMEOUT_MS
@@ -82,10 +85,11 @@ function M.create_worker_process_starter(dependencies)
 	return start_worker_process
 end
 
+-- Returns what this process, a worker, can use. Returns nil if it wasn't started as a worker. root: The folder of this program, as a path
+-- of lua/path.lua.
 function M.create_worker_context(c, memory, root)
-	--: is(root, String)
-	--: is(c, win.Library)
-	--: is(memory, memories.Memory)
+	--: is(c, win.Library); is(memory, memories.Memory); is(root, String)
+	--: returns(Optional(worker_processes.WorkerContext))
 	local event_loop = event_loops(c, function(error_message) error(error_message, 0) end)
 	local create_stream, file_access = stream_factories(c, memory, event_loop), file_modules(c, memory)
 	local win_input, win_output = c.win_parent(0), c.win_parent(1)
@@ -95,24 +99,28 @@ function M.create_worker_context(c, memory, root)
 	ParentStream.__index = ParentStream
 	function ParentStream:read(max_byte_count)
 		--: is(max_byte_count, Number)
+		--: returns(Optional(String), Optional(String))
 		return self.input:read(max_byte_count)
 	end
 	function ParentStream:write(data)
 		--: is(data, String)
+		--: returns(Optional(Number), Optional(String))
 		return self.output:write(data)
 	end
 	function ParentStream:watch(handler, mode)
 		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
+		--: returns()
 		self.input:watch(mode ~= "write" and handler or nil, "read")
 		self.output:watch((mode == "write" or mode == "both") and handler or nil, "write")
 	end
 	function ParentStream:close()
+		--: returns()
 		self.input:close()
 		self.output:close()
 	end
 	--: extends(ParentStream, net_streams.Stream)
-	-- TODO: SetPriorityClass with PROCESS_MODE_BACKGROUND_BEGIN
+	-- TODO: Implement lower_priority with SetPriorityClass and PROCESS_MODE_BACKGROUND_BEGIN.
 	local start_worker_process = M.create_worker_process_starter({ c = c, memory = memory, event_loop = event_loop, root = root, now_ms = c.win_now_ms, log = function(_) end })
 	local context = { create_disk_folders = function(is_low_priority)
 		--: is(is_low_priority, Boolean)

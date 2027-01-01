@@ -1,4 +1,5 @@
--- What lua/windows/packaged/test_sandbox.lua starts where pictures are read: tries what a program that has taken over that process would try, and says for each whether Windows let it.
+-- lua/windows/packaged/test_sandbox.lua starts this in the sandbox that image decoding uses. It tries what an attacker would try who
+-- controls that process, and prints for each attempt whether Windows allowed it.
 --
 --   test_sandbox_child.lua ROOT PARENT FILE
 local root, parent_process_id, private_file_path = arg[1], tonumber(arg[2]), arg[3]

@@ -404,22 +404,4 @@ lua/wayland/touch.lua: Touch.at Touch.frame Touch.are_down Touch.cancel Touch.ev
 lua/wayland/window.lua: M.open Window.hear_surface Window.leave_session Window.discard_saved_position Window.may_have_moved Window.tell_extent Window.look_around Window.report_placement_change Window.put_back Window.switch_to_window Window.move_and_resize Window.take_place Window.drop_surface Window.lost_screen Window.look_for_screen Window.shift_now Window.know_origin Window.toplevel_event Window.remove_output Window.update_scales Window.open_popup Window.begin_move Window.seat_capabilities Window.pointed Window.pointer_moved Window.pointer_event Window.scrolled Window.hide_cursor Window.keyboard_event Window.keyboard_focus Window.drain Window.route_key Window.push_key Window.run_repeat Window.tell_input_method Window.read_clipboard_text Window.can_draw_frame Window.let_grow Window.get_next_poll_deadline_ms Window.run_timers Window.poll Window.close
 lua/wayland/wire_format.lua: M.u32 M.read_u32 M.read_i32 M.read_fixed M.read_string
 lua/web/json_validation.lua: M.reject
-lua/windows/buffer_strings.lua: return
-lua/windows/commands.lua: return
-lua/windows/data_exchange.lua: return
-lua/windows/event_loop.lua: return
-lua/windows/file_watcher.lua: return
-lua/windows/files.lua: return
-lua/windows/formats.lua: return
-lua/windows/native_window.lua: NativeWindow.refresh_geometry NativeWindow.can_draw_frame NativeWindow.handle_frame_shown NativeWindow.close return
 lua/windows/network.lua: return
-lua/windows/popup.lua: Popups.handle_outside_press Popups.update_positions Popup.get_position Popup.can_draw_frame Popup.open_popup Popup.update_size Popup.close return
-lua/windows/sandboxed_process.lua: return
-lua/windows/sound_lines.lua: return
-lua/windows/standing.lua: return
-lua/windows/starting.lua: return
-lua/windows/streams.lua: return Stream.close Stream.drop
-lua/windows/system.lua: return
-lua/windows/window.lua: Window.move_to_pending_desktop Window.schedule_position_check Window.report_placement_change Window.apply_min_size Window.move_into_work_area Window.switch_to_window Window.apply_pinned_gaps Window.discard_saved_position Window.describe_monitor_layout Window.handle_monitors_changed Window.close_role_window Window.open_popup Window.begin_move Window.update_focus Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
-lua/windows/window_events.lua: return
-lua/windows/worker_process.lua: M.create_worker_process_starter M.create_worker_context

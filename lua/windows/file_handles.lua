@@ -1,8 +1,10 @@
--- What windows.files has of a file that it opened, for what starts processes with it. Whoever has the file elsewhere can only read it.
+-- Gives the modules that start processes the Win32 handles behind the files of windows.files. The File itself only offers reading and
+-- writing, so that other code can't get at the handle.
 local on_disk = require("files.file_system")
 local win = require("c.win")
 
--- Calls the given function with it, also if the file is only in memory. Returns why it can't, or nil.
+-- handle_access(callback): Calls callback(win_file) before it returns. A file that is only in memory gets a real file first. Returns an
+-- error message if that fails, otherwise nil.
 --: HandleAccess = Function({ Function({ win.win_file }, {}) }, { Optional(String) })
 local handle_access_by_file = weak_map() --: is(handle_access_by_file, Map(on_disk.File, HandleAccess))
 local M = {}
@@ -13,7 +15,7 @@ function M.register_handle_access(file, handle_access)
 	handle_access_by_file[file] = handle_access
 end
 
--- nil if it wasn't opened here
+-- Returns nil if windows.files didn't open the file.
 function M.find_handle_access(file)
 	--: is(file, on_disk.File)
 	--: returns(Optional(HandleAccess))

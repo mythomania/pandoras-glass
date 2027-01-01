@@ -1,15 +1,12 @@
--- What the clipboard and dragging have on Windows, as MIME types and back (window.data_exchange has only those).
+-- Converts data between MIME types, which window.data_exchange uses, and the clipboard formats of Windows.
 -- https://learn.microsoft.com/en-us/windows/win32/dataxchg/standard-clipboard-formats
---
---   formats(c, memory) -> { offered, given }
---   offered(types) -> list of { format, mime, to(bytes) -> bytes or nil }: the best first, without those that have no meaning here
---   given(numbers) -> MIME type -> { format, from(bytes) -> bytes or nil }
 local bit = require("bit")
 local utf8 = require("unicode.utf8")
 local memories = require("bind.memory")
 local buffer_strings = require("windows.buffer_strings")
 local win = require("c.win")
 
+-- Returns nil if the data can't be converted.
 --: FormatConverter = Function({ String }, { Optional(String) })
 --: OfferedFormat = { format_id = Number, media_type = String, encode = FormatConverter }
 --: AvailableFormat = { format_id = Number, decode = FormatConverter }
@@ -31,7 +28,7 @@ local function read_u32(bytes, position)
 	return read_u16(bytes, position) + read_u16(bytes, position + 2) * 65536
 end
 
--- UTF-8 to UTF-16 and back. What isn't UTF-8 comes out as U+FFFD; the text ends at a zero.
+-- Replaces invalid bytes with U+FFFD.
 local function utf16_from_utf8(text)
 	--: is(text, String)
 	--: returns(String)
@@ -56,6 +53,7 @@ local function utf16_from_utf8(text)
 	return table.concat(parts)
 end
 
+-- Stops at the first zero. Returns the text, and the position after that zero.
 local function utf8_from_utf16(bytes)
 	--: is(bytes, String)
 	--: returns(String, Number)
@@ -83,7 +81,8 @@ local function encode_text(text) return utf16_from_utf8((text:gsub("\r\n", "\n")
 local function decode_text(bytes) return ((utf8_from_utf16(bytes)):gsub("\r\n", "\n")) end
 --: is(decode_text, FormatConverter)
 
--- https://learn.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format: where things begin and end is written at the top, in 10 digits each.
+-- https://learn.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format. The header contains byte offsets; they have a fixed
+-- width of 10 digits here, so that the header's length doesn't depend on them.
 local function encode_html(html)
 	--: is(html, String)
 	local function format_header(html_start, html_end, fragment_start, fragment_end)
@@ -105,7 +104,8 @@ local function decode_html(bytes)
 end
 --: is(decode_html, FormatConverter)
 
--- DROPFILES: where the names begin, a point, whether that's in the title bar, whether they're UTF-16; then the names, each with a zero, and one more.
+-- https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/ns-shlobj_core-dropfiles. The header has the offset of the paths
+-- (pFiles), a point (pt), fNC and fWide. Each path ends with a zero, and the list with another one.
 local function encode_file_list(uri_list)
 	--: is(uri_list, String)
 	local native_paths = {}
@@ -123,12 +123,12 @@ end
 local function decode_file_list(bytes)
 	--: is(bytes, String)
 	local position, uri_lines = read_u32(bytes, 1) + 1, {}
-	-- Those without UTF-16 are from programs for Windows 98.
+	-- fWide is 0: the paths are in an ANSI code page, as programs for Windows 98 wrote them.
 	if read_u32(bytes, 17) == 0 then return nil end
 	while position < #bytes do
-		local native_path, byte_count = utf8_from_utf16(bytes:sub(position))
+		local native_path, next_position = utf8_from_utf16(bytes:sub(position))
 		if native_path == "" then break end
-		position = position + byte_count - 1
+		position = position + next_position - 1
 		local path = native_path:gsub("\\", "/"):gsub("^//", "/UNC/"):gsub("^(%a:)", "/%1")
 		uri_lines[#uri_lines + 1] = "file://" .. path:gsub("[^%w%-%._~/:]", function(character) return ("%%%02X"):format(character:byte() or 0) end) .. "\r\n"
 	end
@@ -136,7 +136,8 @@ local function decode_file_list(bytes)
 end
 --: is(decode_file_list, FormatConverter)
 
--- A picture there is a .bmp without its first 14 bytes. The last four of them say where the pixels begin: after the head, three masks if it has some beside it, and the palette.
+-- CF_DIB is a .bmp file without the 14 bytes of its BITMAPFILEHEADER. That header ends with the offset of the pixels, which follow the info
+-- header, three color masks (only with a BITMAPINFOHEADER and BI_BITFIELDS), and the palette.
 local function encode_bitmap(bytes)
 	--: is(bytes, String)
 	return bytes:sub(1, 2) == "BM" and bytes:sub(15) or nil
@@ -156,9 +157,15 @@ local function decode_url(bytes) return (utf8_from_utf16(bytes)) .. "\r\n" end
 local function encode_nothing() return nil end
 --: is(encode_nothing, FormatConverter)
 
+-- list_offered_formats(media_types): Returns the formats in which data of these types is offered, the best first. Omits types that have no
+--   meaning on Windows.
+-- find_available_formats(format_ids): Returns the format to read for each MIME type that these formats can be converted to.
+--: ClipboardFormats = { list_offered_formats = Function({ List(String) }, { List(OfferedFormat) }), find_available_formats = Function({ List(Number) }, { Map(String, AvailableFormat) }) }
+
 return function(c, memory)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
+	--: returns(ClipboardFormats)
 	local text_reader = buffer_strings(c, memory)
 	local function get_format_id(format_name)
 		--: is(format_name, String)
@@ -206,7 +213,7 @@ return function(c, memory)
 					is_known = true
 				end
 			end
-			-- Others go by their own name, as browsers do it, too. One without "/" is of X11.
+			-- Register other types under their own name, as browsers do. Types without "/" belong to X11.
 			if not is_known and media_type:find("/", 1, true) and not media_type:find("^x%-special/") and not media_type:find("^text/plain") then add_format(get_format_id(media_type), media_type, copy_unchanged) end
 		end
 		return offered_formats
@@ -222,7 +229,7 @@ return function(c, memory)
 			if has_format_id[known_format.format_id] and not formats_by_media_type[known_format.media_type] then formats_by_media_type[known_format.media_type] = { format_id = known_format.format_id, decode = known_format.decode } end
 		end
 		for _, format_id in ipairs(format_ids) do
-			local format_name = format_id >= 0xC000 and text_reader.read_text(function(buffer) return c.win_format_name(format_id, buffer) end)
+			local format_name = format_id >= 0xC000 and text_reader.read_buffer_text(function(buffer) return c.win_format_name(format_id, buffer) end)
 			if format_name and format_name:find("^%l[%w%-%.]*/[%w%-%.%+;=]+$") and not formats_by_media_type[format_name] then formats_by_media_type[format_name] = { format_id = format_id, decode = copy_unchanged } end
 		end
 		return formats_by_media_type

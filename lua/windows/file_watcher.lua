@@ -1,7 +1,4 @@
--- Hears of files that change, without asking again and again.
---
---   watching({ c, memory, turns, log }) -> file; as windows.system has them
---   file(path, heard) -> stop, or nil and why. path: of a folder. heard: files.file_system's Heard, with "changed", "lost" or "gone". Folders in it aren't watched
+-- Reports changes in folders without polling them (ReadDirectoryChangesW).
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
 local buffer_strings = require("windows.buffer_strings")
@@ -12,8 +9,12 @@ local BUFFER_BYTES = 65536
 
 --: FileWatcherDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop }
 
+-- The returned function watches a folder, but not its subfolders. It returns a function that stops watching, or nil and an error message.
+-- The callback gets "changed" with the name of a file; or, with an empty name, "lost" if events were missed, or "gone" if the folder
+-- doesn't exist anymore.
 return function(dependencies)
 	--: is(dependencies, FileWatcherDependencies)
+	--: returns(Function({ String, on_disk.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) }))
 	local c = dependencies.c
 	local error_message_from_code = buffer_strings(c, dependencies.memory).error_message_from_code
 	local function watch_folder(path, callback)

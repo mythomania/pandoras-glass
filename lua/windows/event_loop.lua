@@ -1,15 +1,16 @@
--- event_loop.lua's Waiting on Windows, and what is asked whether it's ready each time something happened.
---
---   turns(c, log) -> { watch, wake, wait }; log(message) hears of a handler that failed, which is then no longer called
---   watch(is_ready, handler) -> stop. handler() runs whenever is_ready() after something happened. What makes it ready has to be something of data/c/win/source, as only that ends the waiting
+-- The event loop on Windows: lua/event_loop.lua's WaitableEventLoop, and event sources that are polled whenever something has happened.
 local win = require("c.win")
 
 --: EventSource = { is_ready = Function({}, { Boolean }), handler = Function({}, {}) }
+-- watch(is_ready, handler): Calls handler() whenever is_ready() returns true after something has happened. Returns a function that removes
+--   the event source. Only what data/c/win/source reports ends the waiting, so nothing else may make a source ready.
 --: WindowsEventLoop = { watch = Function({ Function({}, { Boolean }), Function({}, {}) }, { Function({}, {}) }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), wait = Function({ Number }, { Boolean }) }
 
+-- log(error_message): Called when a handler raises an error. An event source whose handler fails is removed.
 return function(c, log)
 	--: is(c, win.Library)
 	--: is(log, Function({ String }, {}))
+	--: returns(WindowsEventLoop)
 	local event_sources, scheduled_times, last_source_id, is_in_handler = {}, {}, 0, false
 	--: is(event_sources, Map(Number, EventSource)); is(scheduled_times, Map(Function({}, {}), Number))
 
@@ -27,7 +28,7 @@ return function(c, log)
 		scheduled_times[handler] = time_ms
 	end
 
-	-- Returns what went wrong, or nil.
+	-- Returns the error message if the handler fails, otherwise nil.
 	local function call_handler(handler)
 		--: is(handler, Function({}, {}))
 		--: returns(Optional(LuaErrorMessage))
@@ -52,7 +53,7 @@ return function(c, log)
 		--: is(source_ids, List(Number))
 		for source_id, event_source in pairs(event_sources) do
 			source_ids[#source_ids + 1] = source_id
-			-- One that didn't take all it could says so without anything new.
+			-- A source that still has unread data is ready although nothing new happens.
 			if event_source.is_ready() then timeout_ms = 0 end
 		end
 		local event_count, error_code = c.win_wait(timeout_ms)
@@ -76,7 +77,7 @@ return function(c, log)
 			if time_ms <= now_ms then due_handlers[#due_handlers + 1] = handler end
 		end
 		for _, handler in ipairs(due_handlers) do
-			-- One before it may have stopped it.
+			-- An earlier handler may have removed it.
 			if scheduled_times[handler] then
 				scheduled_times[handler] = nil
 				has_called_handler = true
