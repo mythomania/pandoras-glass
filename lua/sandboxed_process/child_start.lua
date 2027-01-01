@@ -23,7 +23,7 @@ local is_loaded, system = pcall(open, { root = root, libraries = { select(9 + #r
 -- incomplete".
 local error_message
 if not is_loaded then error_message, system = tostring(system):gsub("^[^:]*[/\\]", ""), open({ root = root, libraries = {}, only_c = true }) end
-if jit.os == "Linux" then require("linux.started_process").set_process_name(system.c, require("pdog.startup.process_names").name(module_name)) end
+if jit.os == "Linux" then require("linux.process_startup").set_process_name(system.c, require("pdog.startup.process_names").name(module_name)) end
 -- Compiled code needs executable memory, which the sandbox doesn't allow. Until this point, compiling saves most of the start time, because
 -- every byte of a library is checked.
 local can_compile = compiles_flag == "1" and jit.os ~= "Windows"

@@ -473,7 +473,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    lavapipe with a model written by a script and one exported by Godot. What there is:
    - `lua/model_3d/drawing.lua` says what a drawer is; `lua/model_3d/card_drawer.lua` is the one for the card, with `lua/model_3d/gpu_scene.lua` (the
      records) and `lua/model_3d/card_writer.lua` (its orders). `lua/model_3d/camera.lua` has the view.
-   - `lua/linux/models.lua` starts the reader and a card process that is only for models, on the card that the setting for windows names, and
+   - `lua/linux/model_support.lua` starts the reader and a card process that is only for models, on the card that the setting for windows names, and
      with "none" on the driver that calculates on the processor.
    - `lua/pdog/viewers/model.lua` is the Way. Its drags are bindings: "zoom view" on `content:wheel` (toward the pointer, as Ctrl+wheel does on every thing), "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
      `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.

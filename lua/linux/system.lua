@@ -27,7 +27,7 @@ local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local linux_files = require("linux.files")
-local linux_media = require("linux.media")
+local ffmpeg_media = require("linux.ffmpeg_media")
 local video_player = require("video.video_player")
 local linux_fonts = require("linux.fonts")
 local idle_garbage_collection = require("computer.idle_garbage_collection")
@@ -424,10 +424,10 @@ function M.create_computer(options)
 		log = log, app_name = options.mixer_name or options.app_id, app_id = options.app_id })
 
 	local data_folder_path = find_app_folder_path("data")
-	local media = linux_media.create_media({ files = files, memory = memory, root = options.root, event_loop = { schedule = socket_event_loop.schedule, wait = socket_event_loop.wait_for_events }, start_process = start_sandboxed_process, now_ms = process_functions.now_ms },
+	local media = ffmpeg_media.create_media({ files = files, memory = memory, root = options.root, event_loop = { schedule = socket_event_loop.schedule, wait = socket_event_loop.wait_for_events }, start_process = start_sandboxed_process, now_ms = process_functions.now_ms },
 		options.architecture, data_folder_path and data_folder_path .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, more) return fonts.create_font_list(faces, more) end }, process_functions.now_unix_seconds)
 
-	local model_support = require("linux.models").create_model_support({ gpu_process_options = { c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms,
+	local model_support = require("linux.model_support").create_model_support({ gpu_process_options = { c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms,
 		log = log, files = file_functions, getenv = options.getenv, on_unusable = function(error_message) log("graphics card for models: " .. error_message) end, get_shader_cache_path = function() return nil end },
 		create_shared_memory = function(size) return descriptor_functions.create_shared_memory("model", size) end, initial_gpu = gpu_override or "none", get_compositor_gpu = function() return get_window_gpu_process():get_compositor_gpu() end, model_files = files,
 		reader_options = { start = start_sandboxed_process, memory = memory, root = options.root, schedule = socket_event_loop.schedule, now_ms = process_functions.now_ms } })
@@ -593,8 +593,8 @@ function M.create_computer(options)
 		get_max_watched_folders = available_resources.get_max_watched_folders,
 		sound_graph = require("audio_io.pipewire_sound_graph")({ connect = connect_to_pipewire, watch = socket_event_loop.watch_descriptor, memory = memory, close_descriptor = function(fd) options.c.close(fd) end, event_loop = { now_ms = process_functions.now_ms, schedule = socket_event_loop.schedule },
 			app_name = options.mixer_name or options.app_id, subscribe_to_peak_levels = require("audio_io.pulse_peak_meters").create_peak_meters({ connect = connect_to_pulse_server, read_cookie = read_pulse_cookie, watch = socket_event_loop.watch_descriptor, memory = memory, app_name = options.mixer_name or options.app_id, app_id = options.app_id }) }),
-		open_disks = require("linux.drives").create_disks_opener({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, connect_to_system_bus = function() return connect_dbus("system") end }),
-		create_process_listing = require("linux.running_rows").create_process_listing_opener({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, root = options.root }),
+		open_disks = require("linux.local_disks").create_disks_opener({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, connect_to_system_bus = function() return connect_dbus("system") end }),
+		create_process_listing = require("linux.process_listing").create_process_listing_opener({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, root = options.root }),
 		start_image_converter = function(quality)
 			--: is(quality, Optional(Number))
 			--: returns(Optional(streams.Stream), Optional(String))

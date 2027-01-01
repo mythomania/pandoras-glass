@@ -42,7 +42,7 @@ function IMPLS.from_steam(world)
 	local sleep = world.need("sleep", "SLEEP")
 	own.write("SteamLaunch", sleep .. " 600 &\nwait\n")
 	local asked, place = {}, world.commands.create_path_capability(own.path, "read")
-	local plays = require("linux.steam_plays").create_running_steam_games(world.c, world.memory)
+	local plays = require("linux.running_steam_games").create_running_steam_games(world.c, world.memory)
 	local reaper = game_launcher({ event_loop = world.tools, open_program = world.commands.open, environment = {}, startup_grace_ms = 0 })
 	local library = steam({ event_loop = world.tools, steam_folder = world.folder(own.path), find_folder = function(path) return path ~= "/nowhere" and world.folder(path) or nil end, open_url = function(address, told)
 		asked[#asked + 1] = address

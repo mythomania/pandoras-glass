@@ -116,7 +116,7 @@ local windows = require("window.window")
 -- get_storage_properties(path, index_folder, permanent_drives): As search.indexed_source.GetStorageProperties.
 -- find_free_disk_bytes(path): Returns how many bytes this user can still write there, or nil if unknown.
 -- get_max_watched_folders(): Returns how many folders all programs of this user together can watch, or nil if unknown.
--- open_disks(get_folder): The disks of this computer, from UDisks (linux.drives). Connects to the system bus.
+-- open_disks(get_folder): The disks of this computer, from UDisks (linux.local_disks). Connects to the system bus.
 -- create_last_commit_source(get_folder): The content of files in the last commit of their Git repository.
 -- open_object_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long operations run
 --   in another process while the program waits (object_store.open_object_store).
@@ -193,7 +193,7 @@ local windows = require("window.window")
 -- create_command_runner(bubblewrap_path): Starts programs in a sandbox (bubblewrap), where they can only read the system's programs and
 --   libraries and what they are given. nil: without a sandbox, with all permissions of the user.
 -- create_terminal_process_starter(): Starts programs in pseudoterminals, with all permissions of the user.
--- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.running_rows). get_interval_ms(): Returns the
+-- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.process_listing). get_interval_ms(): Returns the
 --   time between two updates.
 -- find_power_supply(): Returns nil if the system doesn't provide it.
 --: Computer = {

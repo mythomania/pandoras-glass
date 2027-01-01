@@ -19,7 +19,7 @@
 --     for a password, which it does with the desktop's own dialog.
 --   runit: the program `sv` and the folder of services, which `sv` and the files' permissions let this user change or not.
 --
--- Drives: the list is handed UDisks on the system's bus (linux.drives), which lets this user mount, unmount and eject what polkit allows them: usually what is plugged in, and
+-- Drives: the list is handed UDisks on the system's bus (linux.local_disks), which lets this user mount, unmount and eject what polkit allows them: usually what is plugged in, and
 --   with the desktop's password dialog what is built in. It can show a file as a disk, for reading only. Nothing here formats or partitions.
 local abilities = require("computer.platform_interface")
 local arranging = require("pdog.list_sorting")

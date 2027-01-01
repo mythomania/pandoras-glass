@@ -615,8 +615,8 @@ lua/disks/disk.lua NeedsPassphrase: discriminator
 lua/disks/disk.lua Volume: id label is_encrypted is_locked size_bytes folder volume_format mount_point
 lua/disks/disk.lua RequestedVolume: size_bytes label volume_format
 lua/disks/disk.lua Disk: id name size_bytes is_removable volumes
-lua/disks/division.lua ExistingPartition: volume offset_bytes size_bytes
-lua/disks/division.lua PlannedPartition: offset_bytes size_bytes label volume_format
+lua/disks/partitioning.lua ExistingPartition: volume offset_bytes size_bytes
+lua/disks/partitioning.lua PlannedPartition: offset_bytes size_bytes label volume_format
 lua/disks/drive_rows.lua Row: open_place
 lua/disks/drive_rows.lua ListChanges: changed_rows deleted_keys
 lua/disks/drive_rows.lua Listing: list find_row_by_key subscribe_to_changes
@@ -2236,8 +2236,8 @@ lua/linux/gpu_process.lua GpuProcessOptions: log files getenv
 lua/linux/kwin_desktop.lua KwinScriptDependencies: script files process_id schedule now_ms
 lua/linux/kwin_desktop.lua PendingScript: path
 lua/linux/manuals.lua ManualPageDependencies: decompress
-lua/linux/models.lua ModelSupportOptions: create_shared_memory
-lua/linux/models.lua ModelSupport: model_gpu_process select_gpu read_3d_model set_3d_model_limits
+lua/linux/model_support.lua ModelSupportOptions: create_shared_memory
+lua/linux/model_support.lua ModelSupport: model_gpu_process select_gpu read_3d_model set_3d_model_limits
 lua/linux/tcp_client.lua TcpClientDependencies: c memory socket_event_loop now_ms read_file random_bytes
 lua/computer/platform_interface.lua GpuSelector: select_gpu
 lua/linux/proc_and_sys.lua Sensor: path value unit
@@ -4741,10 +4741,10 @@ lua/linux/sockets.lua SocketEventLoop: schedule wait_for_events
 lua/linux/commands.lua CommandRunnerDependencies: c memory socket_event_loop now_ms environment watch_process
 lua/linux/commands.lua FileVersion: size mtime mtime_nsec
 lua/linux/commands.lua FileSnapshot: is_complete
-lua/linux/drives.lua DisksDependencies: c memory now_ms socket_event_loop
+lua/linux/local_disks.lua DisksDependencies: c memory now_ms socket_event_loop
 lua/linux/fonts.lua SystemFontDependencies: c harfbuzz_library memory locale getenv log
 lua/linux/luajit_processes.lua LuajitProcessDependencies: c memory architecture root socket_event_loop now_ms
-lua/linux/media.lua Media: image_encoder open_video start_image_converter
+lua/linux/ffmpeg_media.lua Media: image_encoder open_video start_image_converter
 lua/linux/netlink.lua NetlinkDependencies: c memory socket_event_loop
 lua/linux/netlink.lua NetlinkError: error_message
 lua/linux/netlink.lua NetlinkConnection: close
@@ -4752,14 +4752,14 @@ lua/linux/netlink.lua NetlinkClient: connect
 lua/linux/netlink.lua PendingNetlinkRequest: callback
 lua/linux/netlink.lua QueuedNetlinkRequest: fields callback
 lua/linux/network.lua NetworkDependencies: c memory socket_event_loop now_ms now_unix_seconds read_file random_bytes tls_library
-lua/linux/panels.lua BacklightPanelSource: subscribe_to_changes
+lua/linux/adjustable_displays.lua BacklightPanelSource: subscribe_to_changes
 lua/linux/power_supplies.lua KernelPowerSupplies: subscribe_to_changes
 lua/linux/proc_and_sys.lua KernelInfoDependencies: c memory
 lua/linux/proc_and_sys.lua SysfsAttribute: text value unit can_write
 lua/linux/proc_and_sys.lua BlockDevice: device_name size_bytes is_removable is_read_only model_name
 lua/linux/program_names.lua ProgramNameDependencies: getenv read_file
 lua/linux/resource_availability.lua ResourceAvailabilityDependencies: c memory socket_event_loop now_ms
-lua/linux/running_rows.lua ProcessListingDependencies: c memory socket_event_loop now_ms root
+lua/linux/process_listing.lua ProcessListingDependencies: c memory socket_event_loop now_ms root
 lua/linux/sandboxed_process.lua SandboxedProcessDependencies: read_file
 lua/linux/sandboxed_process_child.lua SandboxChildSystem: c memory architecture
 lua/linux/seccomp_filter.lua FilterInstruction: code operand

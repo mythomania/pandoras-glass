@@ -13,7 +13,7 @@
 --   process_name: the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
 local child = require("sandboxed_process.child")
-local started_process = require("linux.started_process")
+local process_startup = require("linux.process_startup")
 
 return function(options)
 	local architecture = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
@@ -45,7 +45,7 @@ return function(options)
 		requested_libraries[name] = open_library(libraries[name], path or options.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so")
 	end
 	-- The first call into C. No library may be opened after it.
-	if options.process_name then started_process.set_process_name(system_options.c, options.process_name) end
+	if options.process_name then process_startup.set_process_name(system_options.c, options.process_name) end
 	if options.only_c then
 		local opened = { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } --: is(opened, child.OpenedLibraries)
 		return opened
