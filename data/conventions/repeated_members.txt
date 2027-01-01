@@ -4397,8 +4397,8 @@ lua/wayland/hyprland_ipc.lua HyprlandWindowController: set_borderless read_place
 lua/wayland/hyprland_ipc.lua HyprlandLayout: screens screen_name_by_workspace visible_workspaces
 lua/wayland/hyprland_ipc.lua HyprlandOptions: send_request process_id log subscribe_to_window_changes
 lua/wayland/hyprland_ipc.lua PointerResizing: edge limits
-lua/wayland/reconnecting_window.lua System: connect open now_ms wait
 lua/wayland/reconnecting_window.lua SessionState: desktop_session_id placement
+lua/wayland/reconnecting_window.lua ReconnectingWindowSystem: connect open now_ms wait
 lua/wayland/frame_renderer.lua FrameRenderer: draw close
 lua/wayland/window_positions.lua DesktopWindowState: id title tag is_own is_visible screen_name workspace is_floating is_sticky
 lua/wayland/window_positions.lua DesktopState: screens screen_name_by_workspace windows visible_workspaces
