@@ -92,8 +92,8 @@ local UNFINISHED = ".change-unfinished"
 local function finish_saving(disk, all)
 	local function write(one, text)
 		local status = disk.status(one.path)
-		local is_written, why = disk.replace_file(one.path, text, true)
-		if is_written and status then is_written, why = disk.set_rights(one.path, status.rights) end
+		local is_written, why = disk.replace_file_without_sync(one.path, text)
+		if is_written and status then is_written, why = disk.set_permissions(one.path, status.permission_bits) end
 		return is_written, why
 	end
 	for index, one in ipairs(all) do

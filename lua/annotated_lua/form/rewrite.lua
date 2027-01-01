@@ -175,6 +175,9 @@ function M.edit(plan, place, context)
 	local kinds, ends = chunk.kinds, chunk.ends
 	local token, hole_index = token_at(ends, #kinds, place.from), 1
 	local comments = {}
+	-- `function M:size()`: the target is an Index, and its ":" stays, as it is what gives the function its `self`.
+	local above_place = place.node and place.node.type == "Index" and context.parent_of(place.node)
+	local is_method = above_place and above_place.type == "FunctionDecl" and above_place.method
 	while token <= #kinds and ends[token - 1] + 1 <= place.to do
 		local from, to = ends[token - 1] + 1, ends[token]
 		while holes[hole_index] and holes[hole_index].to < from do hole_index = hole_index + 1 end
@@ -183,7 +186,8 @@ function M.edit(plan, place, context)
 		if hole and hole.from <= to and hole.to >= from then
 			if old[#old] ~= hole then old[#old + 1] = hole end
 		elseif not is_space[kind_names[kinds[token]]] then
-			old[#old + 1] = { from = from, to = to, text = source:sub(from, to) }
+			local text = source:sub(from, to)
+			old[#old + 1] = { from = from, to = to, text = is_method and text == ":" and "." or text }
 		end
 		token = token + 1
 	end

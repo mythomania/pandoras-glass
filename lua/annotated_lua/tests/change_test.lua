@@ -39,17 +39,21 @@ local function run(sources, change, how)
 	local arguments = { "change" }
 	for _, argument in ipairs(how and how.arguments or { "--write" }) do arguments[#arguments + 1] = argument end
 	local function print_line(text) printed[#printed + 1] = text end
+	local function replace(path, text)
+		if how and how.fails_at == path and text ~= sources[path] then return nil, "no space" end
+		if how and how.stops_at == path then error("stopped") end
+		disk_files[path] = text
+		return true
+	end
 	local disk = {
-		status = function(path) return disk_files[path] and { rights = 420 } or nil end,
-		replace_file = function(path, text)
-			if how and how.fails_at == path and text ~= sources[path] then return nil, "no space" end
-			if how and how.stops_at == path then error("stopped") end
-			disk_files[path] = text
-			return true
-		end,
-		set_rights = function() return true end,
+		status = function(path) return disk_files[path] and { permission_bits = 420 } or nil end,
+		replace_file = replace, replace_file_without_sync = replace, set_permissions = function() return true end,
 		remove = function(path) disk_files[path] = nil end,
 	}
+	-- A made-up disk that isn't like the real one would hide that nothing can be saved.
+	local real = outside.programs().files
+	for name in pairs(disk) do assert(real[name], "no disk has " .. name) end
+	assert(real.status(outside.programs().root).permission_bits, "no status has permission_bits")
 	local has_ended, is_good = pcall(program, setmetatable({
 		arguments = arguments, input = function() return table.concat(paths, "\0") .. "\0" end,
 		read = function(path) return path == "change" and change or disk_files[path] or outside.read(path) end,
@@ -152,6 +156,8 @@ expect("two steps that change the same text alike", { ["lua/a.lua"] = "--: Rows 
 expect("two steps that change it differently", { ["lua/a.lua"] = "--: Rows = { rows_now = Number }\nlocal M = {}\nreturn M\n" },
 	'return { steps = { { find = "{ rows_now = $type }", write = "{ rows_shown = $type }" }, { find = "--: $Name = { rows_now = $type }", write = "--: $Name = { rows_then = $type }" } } }',
 	{ ["lua/a.lua"] = "--: Rows = { rows_then = Number }\nlocal M = {}\nreturn M\n" }, { "not finished", "another place of the change replaces the same text" })
+expect("a method stays one", { ["lua/a.lua"] = "local M = {}\nfunction M:rows_now() return self end\nreturn M\n" }, 'return { steps = { { find = "$list.rows_now", write = "$list.rows_shown" } } }',
+	{ ["lua/a.lua"] = "local M = {}\nfunction M:rows_shown() return self end\nreturn M\n" })
 local stated = "--: Small = { size = Number }\n--: Large = { size = String }; Other = { size = Boolean }\nlocal one = { size = 1 } --: is(one, Small)\nreturn { one = one }\n"
 one("one of several things that are stated", stated, 'find = "--: Large = $type", write = "--: Large = $type\\n--: Huge = { bytes = Number }"', (stated:gsub("String };", "String }\n--: Huge = { bytes = Number };")))
 one("something stated goes", stated, 'find = "--: Large = $type", write = ""', (stated:gsub("Large = { size = String }; ", "")))
