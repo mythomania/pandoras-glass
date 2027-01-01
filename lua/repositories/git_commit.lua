@@ -320,7 +320,7 @@ return function(o)
 		return own, true
 	end
 
-	local last_commit = { label = "last commit", follow = function(path, told)
+	local last_commit = { label = "last commit", subscribe = function(path, told)
 		local whole = o.files.realpath(path) or path
 		local above, last = paths.dirname(whole), whole
 		while above ~= last and not o.files.find_file_type(paths.join(above, ".git")) do above, last = paths.dirname(above), above end

@@ -14,11 +14,11 @@ local own_places = require("files.app_folders")
 local path = require("path")
 local stand_ins = require("files.fallback_folders")
 
---: local OwnFolder = own_places.OwnFolder
+--: local OwnFolder = own_places.AppFolderKind
 
 
 -- What the cache had is made again.
-local BEGINS = { cache = function() return "nothing" end, data = function() return "link" end, state = own_places.begins_state } --: is(BEGINS, Map(String, stand_ins.BeginsWith))
+local BEGINS = { cache = function() return "nothing" end, data = function() return "link" end, state = own_places.choose_initial_state_content } --: is(BEGINS, Map(String, stand_ins.ChooseInitialContent))
 
 -- So often another start can take a stand-in away just before this one says that it uses it.
 local MOST_TRIES = 20
@@ -78,18 +78,18 @@ return function(c, memory, files, getenv, name)
 	local chosen, used = {}, {} --: is(chosen, Map(String, own_places.AppFolder)); is(used, Map(String, Function({}, {})))
 	-- One that several instances share.
 	local function shared_place(which, at, begins)
-		--: is(which, OwnFolder); is(at, String); is(begins, stand_ins.BeginsWith)
+		--: is(which, OwnFolder); is(at, String); is(begins, stand_ins.ChooseInitialContent)
 		--: returns(own_places.AppFolder)
 		local tries = 0
 		while true do
 			tries = tries + 1
 			local place = choose(at, begins)
-			if not place.is_stand_in then
+			if not place.is_fallback_folder then
 				if which == "cache" then
-					for _, one in ipairs(place.other_paths()) do
+					for _, one in ipairs(place.list_other_existing_paths()) do
 						local release = use(one, true)
 						if release then
-							taking.remove_stand_in(one)
+							taking.remove_fallback_folder(one)
 							release()
 						end
 					end
@@ -99,21 +99,21 @@ return function(c, memory, files, getenv, name)
 				local release = left and use(left, true)
 				-- While another instance goes on in the stand-in, a later start takes over what is in it.
 				if not left or not release then return place end
-				local ok, why = taking.take_files(at, left)
-				if ok then taking.remove_stand_in(left) end
+				local ok, why = taking.merge_user_files(at, left)
+				if ok then taking.remove_fallback_folder(left) end
 				release()
 				if ok then return place end
-				place = place.go_on_in(left, why or "it can't be written to")
+				place = place.use_fallback_folder(left, why or "it can't be written to")
 			end
-			local release = use(place.place_path, false)
+			local release = use(place.path, false)
 			if release then
 				used[which] = release
-				place.begin_stand_in()
+				place.initialize_fallback_folder()
 				return place
 			end
 			-- It was taken away between the two. Where there are no such locks, nobody else gets one either, so nobody takes it away.
 			if tries >= MOST_TRIES then
-				place.begin_stand_in()
+				place.initialize_fallback_folder()
 				return place
 			end
 		end
@@ -130,19 +130,19 @@ return function(c, memory, files, getenv, name)
 		chosen[which] = own
 		return own
 	end
-	local own = { resolve_app_folder = own_place, folder_of_all = folder_of_all, state_place_for = function(at) return choose(at, own_places.begins_state) end, release_all = function()
+	local own = { resolve_app_folder = own_place, get_base_directory = folder_of_all, choose_state_folder = function(at) return choose(at, own_places.choose_initial_state_content) end, release_app_folders = function()
 		for which, release in pairs(used) do
 			release()
 			used[which] = nil
 		end
-	end, drop_cache = function()
+	end, remove_fallback_cache_folder = function()
 		local place, release = chosen.cache, used.cache
-		if not place or not place.is_stand_in or not release then return end
+		if not place or not place.is_fallback_folder or not release then return end
 		release()
 		used.cache = nil
-		local is_alone = use(place.place_path, true)
+		local is_alone = use(place.path, true)
 		if not is_alone then return end
-		taking.remove_stand_in(place.place_path)
+		taking.remove_fallback_folder(place.path)
 		is_alone()
 	end } --: is(own, own_places.AppFolders)
 	return own

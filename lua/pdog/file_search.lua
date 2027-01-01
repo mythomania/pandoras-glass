@@ -82,7 +82,7 @@ function M.new(o)
 					out[#out + 1] = { discriminator = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, has_same_path = one.has_same_path }
 				else out[#out + 1] = one end
 			end
-			read = read_ahead.create_reader(all)
+			read = read_ahead.create_read_ahead_reader(all)
 			return out
 		end
 

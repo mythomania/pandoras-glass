@@ -212,7 +212,7 @@ function M.create_thumbnail_cache(options)
 		change_reader = current_reader
 		changes.track_reads(current_reader, function()
 			local drives = options.permanent_drives
-			for _, permanent_drive in ipairs(drives and drives.list() or {}) do is_disk_permanent[permanent_drive.disk] = true end
+			for _, permanent_drive in ipairs(drives and drives.list() or {}) do is_disk_permanent[permanent_drive.disk_id] = true end
 			return true
 		end)
 		local names = {} --: is(names, List(String))

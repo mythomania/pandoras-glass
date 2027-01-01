@@ -73,7 +73,7 @@ return function(outside, start)
 	local home = sys.home_folder_path
 	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.app_folders). Everything below is handed the path and works the same in either.
 	local function place_for(which)
-		--: is(which, own_places.OwnFolder)
+		--: is(which, own_places.AppFolderKind)
 		--: returns(own_places.AppFolder)
 		local own = sys.app_folders
 		return own and own.resolve_app_folder(which) or own_places.app_folder_from_path(sys.files, assert((sys.find_app_folder_path(which))))
@@ -82,10 +82,10 @@ return function(outside, start)
 		--: is(path, String)
 		--: returns(own_places.AppFolder)
 		local own = sys.app_folders
-		return own and own.state_place_for(path) or own_places.app_folder_from_path(sys.files, path)
+		return own and own.choose_state_folder(path) or own_places.app_folder_from_path(sys.files, path)
 	end
 	local state_place = own_state and place_named(assert(sys.files.path_from_native_path(own_state), "no folder can be called that")) or place_for("state")
-	local state = state_place.place_path
+	local state = state_place.path
 	local function prepare(path)
 		--: is(path, String)
 		--: returns()
@@ -104,7 +104,7 @@ return function(outside, start)
 	local function asked_in()
 		--: returns(List(String))
 		local out = { state .. "/asked" } --: is(out, List(String))
-		for _, one in ipairs(state_place.other_paths()) do out[#out + 1] = one .. "/asked" end
+		for _, one in ipairs(state_place.list_other_existing_paths()) do out[#out + 1] = one .. "/asked" end
 		return out
 	end
 	local wanted, not_there = asks.files_in(named, sys.files)
@@ -140,7 +140,7 @@ return function(outside, start)
 		-- The same can have been asked for twice, such as by a start that failed.
 		local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
 		local all = asked.take(only)
-		for _, folder in ipairs(state_place.other_paths()) do for _, one in ipairs(asks_in(folder).take(only)) do all[#all + 1] = one end end
+		for _, folder in ipairs(state_place.list_other_existing_paths()) do for _, one in ipairs(asks_in(folder).take(only)) do all[#all + 1] = one end end
 		for _, one in ipairs(all) do
 			acts[#acts + 1] = one.action
 			for _, path in ipairs(one.paths) do
@@ -173,7 +173,7 @@ return function(outside, start)
 		go(1)
 	end
 	-- Until the program is there, what is asked for waits in its folder.
-	local free, why = sys.acquire_single_instance("pdog " .. state_place.stands_for, function() if program then hear_asked(false, function() end) end end)
+	local free, why = sys.acquire_single_instance("pdog " .. state_place.preferred_path, function() if program then hear_asked(false, function() end) end end)
 	if not free then
 		if why ~= "it runs already" then log(why or "The program can't be started") end
 		return outside.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
@@ -187,8 +187,8 @@ return function(outside, start)
 		while left do
 			local tells, why_not = taking_over.merge_fallback_folder(sys, state, left, taking_over.list_moved_folders(stands, { place_for("data"), state_place }))
 			if not tells then
-				state_place = state_place.go_on_in(left, why_not or "it can't be written to")
-				state = state_place.place_path
+				state_place = state_place.use_fallback_folder(left, why_not or "it can't be written to")
+				state = state_place.path
 				-- What this start asked for itself is found at the other places.
 				asked = asks_in(state)
 				break
@@ -196,11 +196,11 @@ return function(outside, start)
 			for _, one in ipairs(tells) do taken_over[#taken_over + 1] = one log(one) end
 			left = state_place.find_unmerged_fallback_folder()
 		end
-		state_place.begin_stand_in()
-		if state_place.is_stand_in then taking_over.begun(sys.files, state) end
+		state_place.initialize_fallback_folder()
+		if state_place.is_fallback_folder then taking_over.begun(sys.files, state) end
 		taking_over.lead_on(sys.files, stands, state, { place_for("data"), state_place })
 	end
-	if state_place.why_stood_in then log("The state is kept in memory: " .. state_place.why_stood_in) end
+	if state_place.fallback_reason then log("The state is kept in memory: " .. state_place.fallback_reason) end
 	local answering = sys.serve_requests
 	if answering then
 		prepare(state .. "/asked")
@@ -208,7 +208,7 @@ return function(outside, start)
 		answers = require("pdog.startup.action_results")({ serve = answering, path = state .. "/asked/answer.socket", wake = sys.schedule, now_ms = sys.now_ms, log = log, read_input = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).read_input, who_of = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).who_of,
 			is_untaken = function(ticket)
 				if asked.has_ticket(ticket) then return true end
-				for _, folder in ipairs(state_place.other_paths()) do if asks_in(folder).has_ticket(ticket) then return true end end
+				for _, folder in ipairs(state_place.list_other_existing_paths()) do if asks_in(folder).has_ticket(ticket) then return true end end
 				return false
 			end, leave_result = function(ticket, result)
 				-- Whoever waits for it reads it now, so it needn't be on the disk.
@@ -222,7 +222,7 @@ return function(outside, start)
 	-- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 	local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
 	-- Whether what people do is lost with the next start of the computer: by where it's kept, or as a file of the state can't be written at the moment. By the places alone, so what is saved elsewhere isn't meant, and nor is the cache.
-	local is_kept_for_good = state_place.is_lasting and place_for("data").is_lasting and place_for("settings").is_lasting
+	local is_kept_for_good = state_place.is_persistent and place_for("data").is_persistent and place_for("settings").is_persistent
 	local unwritten, losing = {}, changes.create_change_log() --: is(unwritten, Set(String))
 	local function loses()
 		--: returns(Boolean)
@@ -449,11 +449,11 @@ return function(outside, start)
 	local since = nil --: is(since, Optional(colorers.Since))
 	do
 		-- Those of other version control systems would come after it in this list.
-		local earlier = require("files.previous_versions").first_available_source({ sys.create_last_commit_source(disk.get_folder) })
+		local earlier = require("files.previous_versions").create_first_available_source({ sys.create_last_commit_source(disk.get_folder) })
 		since = { of = function(at, told)
 			local path = on_disk.path_from_address(at)
 			if not path then return nil end
-			return earlier.follow(path, told)
+			return earlier.subscribe(path, told)
 		end, later = function(f) sys.schedule(f, 0) end }
 	end
 	local coloring = { since = since, languages = sys.syntax_languages, colorer = sys.create_syntax_highlighter(function() return sys.syntax_languages end), language = sys.locale, outliner = sys.create_syntax_highlighter(outlined), outlined = outlined } --: is(coloring, colorers.Coloring)
@@ -826,14 +826,14 @@ return function(outside, start)
 	saving.finish()
 	if answers then answers.stop() end
 	-- What stands in for the state and the data stays for the next start. Where a start only put what it asked for, nothing is left now, and only an empty folder can be removed so.
-	for _, one in ipairs(state_place.other_paths()) do
-		if one ~= state_place.stands_for then
+	for _, one in ipairs(state_place.list_other_existing_paths()) do
+		if one ~= state_place.preferred_path then
 			sys.files.remove_empty_directory(one .. "/asked")
 			sys.files.remove_empty_directory(one)
 		end
 	end
 	local own_folders = sys.app_folders
-	if own_folders then own_folders.drop_cache() end
+	if own_folders then own_folders.remove_fallback_cache_folder() end
 	free()
 	if versions then versions.finish() end
 	if trouble and trouble:sub(1, #INTERRUPTED) ~= INTERRUPTED then error(trouble, 0) end

@@ -10,51 +10,51 @@ local savings = require("files.save_queue")
 
 local M = {}
 
---: Known = { disk = String, name = String }
---: Done = Function({ Optional(String) }, {})
---: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(Known) }), set = Function({ String, String, Done }, {}), take_back = Function({ String, Done }, {}), changes = changes.ChangeLog }
+--: PermanentDrive = { disk_id = String, name = String }
+--: ChangeSavedCallback = Function({ Optional(String) }, {})
+--: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(PermanentDrive) }), add = Function({ String, String, ChangeSavedCallback }, {}), remove = Function({ String, ChangeSavedCallback }, {}), change_log = changes.ChangeLog }
 
-function M.new(path, saving)
-	--: is(path, String); is(saving, savings.Saving)
+function M.open_permanent_drives(path, save_queue)
+	--: is(path, String); is(save_queue, savings.SaveQueue)
 	--: returns(PermanentDrives)
-	local known, noted = {}, changes.create_change_log()
-	--: is(known, List(Known))
-	for disk, name in (saving.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
+	local drives, change_log = {}, changes.create_change_log()
+	--: is(drives, List(PermanentDrive))
+	for disk_id, name in (save_queue.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do drives[#drives + 1] = { disk_id = disk_id, name = name } end
 	-- one: the new entry for this disk, or nil to remove it.
-	local function write(disk, one, done)
-		--: is(disk, String); is(done, Done)
-		--: is(one, Optional(Known))
+	local function replace_drive(disk_id, new_drive, callback)
+		--: is(disk_id, String); is(callback, ChangeSavedCallback)
+		--: is(new_drive, Optional(PermanentDrive))
 		--: returns()
-		local new, lines = {}, {}
-		--: is(new, List(Known)); is(lines, List(String))
-		for _, each in ipairs(known) do if each.disk ~= disk then new[#new + 1] = each end end
-		new[#new + 1] = one
-		for i, each in ipairs(new) do lines[i] = each.disk .. "\t" .. each.name .. "\n" end
-		known = new
-		noted:record_change(disk)
-		saving.replace(path, table.concat(lines), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
+		local new_drives, text_lines = {}, {}
+		--: is(new_drives, List(PermanentDrive)); is(text_lines, List(String))
+		for _, drive in ipairs(drives) do if drive.disk_id ~= disk_id then new_drives[#new_drives + 1] = drive end end
+		new_drives[#new_drives + 1] = new_drive
+		for i, drive in ipairs(new_drives) do text_lines[i] = drive.disk_id .. "\t" .. drive.name .. "\n" end
+		drives = new_drives
+		change_log:record_change(disk_id)
+		save_queue.replace(path, table.concat(text_lines), function(is_saved, error_message) callback(not is_saved and (error_message or "it can't be written") or nil) end)
 	end
-	local function has(disk)
-		--: is(disk, String)
+	local function is_permanent(disk_id)
+		--: is(disk_id, String)
 		--: returns(Boolean)
-		noted:record_read(disk)
-		for _, each in ipairs(known) do if each.disk == disk then return true end end
+		change_log:record_read(disk_id)
+		for _, drive in ipairs(drives) do if drive.disk_id == disk_id then return true end end
 		return false
 	end
-	local function set(disk, name, done)
-		--: is(disk, String); is(name, String); is(done, Done)
+	local function add_drive(disk_id, name, callback)
+		--: is(disk_id, String); is(name, String); is(callback, ChangeSavedCallback)
 		--: returns()
-		if disk == "" or disk:find("[%c]") then return done("the disk can't be identified") end
-		local one = { disk = disk, name = (name:gsub("%c", " ")) } --: is(one, Known)
-		write(disk, one, done)
+		if disk_id == "" or disk_id:find("[%c]") then return callback("the disk can't be identified") end
+		local new_drive = { disk_id = disk_id, name = (name:gsub("%c", " ")) } --: is(new_drive, PermanentDrive)
+		replace_drive(disk_id, new_drive, callback)
 	end
-	return { is_permanent = has, list = function()
-		noted:record_read("*")
-		return known
-	end, set = set, take_back = function(disk, done)
-		--: is(disk, String); is(done, Done)
-		write(disk, nil, done)
-	end, changes = noted }
+	return { is_permanent = is_permanent, list = function()
+		change_log:record_read("*")
+		return drives
+	end, add = add_drive, remove = function(disk_id, callback)
+		--: is(disk_id, String); is(callback, ChangeSavedCallback)
+		replace_drive(disk_id, nil, callback)
+	end, change_log = change_log }
 end
 
 return M

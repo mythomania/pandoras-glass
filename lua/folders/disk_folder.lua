@@ -294,7 +294,7 @@ return function(options)
 			local destination_path, folder_path, folder_status = path_in_folder(destination_folder, destination_name), arguments_from_reference(destination_folder)
 			run_task("rename", { path, disk_worker_tasks.to_value(expected_status), folder_path, folder_status, destination_name }, true, callback, function(values)
 				local status = disk_worker_tasks.to_status(values[1])
-				if path ~= destination_path then identities.renamed(path, destination_path) end
+				if path ~= destination_path then identities.record_rename(path, destination_path) end
 				if status then continuation(destination_path, status) end
 			end)
 			return { cancel = function() end }
@@ -388,7 +388,7 @@ return function(options)
 			if status.hard_link_count <= 1 then
 				file.delete_everywhere = function(callback)
 					run_task("delete", { path, disk_worker_tasks.to_value(status) }, true, callback, function()
-						identities.removed(path)
+						identities.record_removal(path)
 						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }
@@ -419,7 +419,7 @@ return function(options)
 				has_same_path = function(other_file_entry) return paths_by_file_entry[other_file_entry] == path end,
 				remove = function(callback)
 					run_task("remove", { path, disk_worker_tasks.to_value(latest_status.status) }, true, callback, function()
-						identities.removed(path)
+						identities.record_removal(path)
 						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }
@@ -445,7 +445,7 @@ return function(options)
 			end,
 				remove_if_empty = function(callback)
 					run_task("remove_folder", { path, disk_worker_tasks.to_value(status) }, true, callback, function()
-						identities.removed(path)
+						identities.record_removal(path)
 						callback(results.success_without_value)
 					end)
 					return { cancel = function() end }

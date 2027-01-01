@@ -112,7 +112,7 @@ local function begun(change_here, change_there)
 	run_in(folder, { [KEY.a] = "before" }, "first", { KEY.a }, { record("a", "/one.txt") })
 	draft(folder, "old.txt", "an old draft")
 	draft(folder, "both.txt", "a draft")
-	stand_ins.new(disk, support.memory.view).fill_stand_in(folder, stand_in, own_places.begins_state)
+	stand_ins.new(disk, support.memory.view).initialize_fallback_folder(folder, stand_in, own_places.choose_initial_state_content)
 	taking_over.begun(disk, stand_in)
 	change_here(stand_in)
 	if change_there then change_there(folder) end
@@ -161,7 +161,7 @@ function T.what_was_only_in_memory_comes_after_what_nobody_changed()
 	eq(#tells, 0) eq(disk.find_file_type(stand_in), nil)
 	after_one(folder)
 	local place = own_places.app_folder_from_path(disk, folder)
-	place.possible_paths = function() return { folder, stand_in } end
+	place.list_possible_paths = function() return { folder, stand_in } end
 	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place })
 	eq(seen_in(folder).paths[KEY.d], folder .. "/drafts/new.txt")
 	own.remove()

@@ -382,18 +382,15 @@ lua/files/container_formats.lua: Inside Format
 lua/files/file_categories.lua: Kind
 lua/files/link_resolution.lua: Place Files Watched
 lua/files/libarchive.lua: Entry Got Archive Start
-lua/files/trash_list.lua: Options Known
+lua/files/trash_list.lua: Options
 lua/files/move_items.lua: Options
 lua/files/text_properties.lua: Change How
 lua/files/single_file_compression.lua: Seen Look Options
 lua/files/archive_writer.lua: Options Format Head Writer Raw Item
 lua/files/embedded_parts.lua: Part Listing Options Known
 lua/files/temporary_files.lua: Options
-lua/files/read_ahead.lua: Reading
 lua/files/read_values.lua: Tools Asked Saved Options Entry Folder Wanted
 lua/files/s3_objects.lua: Options Headers
-lua/files/save_queue.lua: Writer Options Order Piece
-lua/files/permanent_drives.lua: Known Done
 lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
 lua/search/indexed_source.lua: EventLoopWithUnixTime

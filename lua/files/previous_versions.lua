@@ -7,20 +7,20 @@
 local M = {}
 
 --: PreviousContentCallback = Function({ Optional(String) }, {})
---: PreviousVersionSource = { label = String, follow = Function({ String, PreviousContentCallback }, { Optional(Function({}, {})) }) }
+--: PreviousVersionSource = { label = String, subscribe = Function({ String, PreviousContentCallback }, { Optional(Function({}, {})) }) }
 
-function M.first_available_source(list)
-	--: is(list, List(PreviousVersionSource))
+function M.create_first_available_source(sources)
+	--: is(sources, List(PreviousVersionSource))
 	--: returns(PreviousVersionSource)
-	local first = list[1]
-	local own = { label = first and first.label or "", follow = function(path, told)
-		for _, one in ipairs(list) do
-			local stop = one.follow(path, told)
-			if stop then return stop end
+	local first_source = sources[1]
+	local combined_source = { label = first_source and first_source.label or "", subscribe = function(path, callback)
+		for _, source in ipairs(sources) do
+			local unsubscribe = source.subscribe(path, callback)
+			if unsubscribe then return unsubscribe end
 		end
 		return nil
-	end } --: is(own, PreviousVersionSource)
-	return own
+	end } --: is(combined_source, PreviousVersionSource)
+	return combined_source
 end
 
 return M

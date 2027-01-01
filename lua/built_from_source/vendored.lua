@@ -237,10 +237,10 @@ function commands.inside(target, name)
 	else must(programs.create_luajit_command({ root .. "/lua/built_from_source/native.lua", "/out/native/" .. target, target, name })) end
 	-- For whoever takes it from here, who isn't root: like chmod a+rX.
 	local function open(path)
-		local rights, is_folder = assert(files.status(path)).rights % 4096, files.find_file_type(path) == "dir"
+		local permission_bits, is_folder = assert(files.status(path)).permission_bits % 4096, files.find_file_type(path) == "dir"
 		-- 0444, and 0111 if it's a folder or somebody can run it
-		local wanted = bit.bor(rights, 292, (is_folder or bit.band(rights, 73) ~= 0) and 73 or 0)
-		if wanted ~= rights then assert(files.set_permissions(path, wanted)) end
+		local wanted = bit.bor(permission_bits, 292, (is_folder or bit.band(permission_bits, 73) ~= 0) and 73 or 0)
+		if wanted ~= permission_bits then assert(files.set_permissions(path, wanted)) end
 		if is_folder then for _, entry in ipairs(programs.list_names(path)) do open(path .. "/" .. entry) end end
 	end
 	open("/out")

@@ -523,8 +523,8 @@ return function(browser, parts)
 		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Image " .. stamp())) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
-				local link = link_files.address_of(content)
-				if link then return pasted.create_file(link_files.name(link, nil), link_files.content(link), folder_at, from) end
+				local link = link_files.find_web_address(content)
+				if link then return pasted.create_file(link_files.create_shortcut_file_name(link, nil), link_files.create_shortcut_content(link), folder_at, from) end
 				pasted.create_file("Text " .. stamp() .. ".txt", content, folder_at, from)
 			end)
 		end

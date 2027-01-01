@@ -23,13 +23,13 @@ function T.a_folder_that_can_be_written_to_is_used_itself_and_nothing_is_created
 	local at = places(own.path .. "/home", own.path .. "/run", true)
 	for _, which in ipairs({ "state", "cache", "data", "settings" }) do
 		local place = assert(at.resolve_app_folder(which))
-		eq(place.place_path, place.stands_for)
-		eq(place.is_lasting, true) eq(place.is_stand_in, false) eq(place.why_stood_in, nil)
+		eq(place.path, place.preferred_path)
+		eq(place.is_persistent, true) eq(place.is_fallback_folder, false) eq(place.fallback_reason, nil)
 	end
 	eq(entries(own.path .. "/home"), 0) eq(entries(own.path .. "/run"), 0)
 	-- It can be written to, but is gone with the next start of the computer.
 	local state = assert(places(own.path .. "/home", own.path .. "/run", false).resolve_app_folder("state"))
-	eq(state.is_lasting, false) eq(state.is_stand_in, false)
+	eq(state.is_persistent, false) eq(state.is_fallback_folder, false)
 	own.remove()
 end
 
@@ -40,22 +40,22 @@ function T.a_stand_in_has_what_was_kept_and_stays_for_the_next_start()
 	own.write("home/.local/state/pdog/open.json", "before")
 	rights("500", state)
 	local first, second = assert(places(own.path .. "/home", own.path .. "/run", true).resolve_app_folder("state")), assert(places(own.path .. "/home", own.path .. "/run", true).resolve_app_folder("state"))
-	eq(first.is_stand_in, true) eq(first.is_lasting, false) eq(first.stands_for, state) eq(first.why_stood_in ~= nil, true)
+	eq(first.is_fallback_folder, true) eq(first.is_persistent, false) eq(first.preferred_path, state) eq(first.fallback_reason ~= nil, true)
 	-- A second start has to find the one that runs, and copies nothing.
-	eq(second.place_path, first.place_path)
-	eq(support.files.find_file_type(first.place_path .. "/open.json"), nil)
-	first.begin_stand_in()
-	eq(support.files.read_file(first.place_path .. "/open.json"), "before")
-	assert(support.files.replace_file(first.place_path .. "/open.json", "after"))
+	eq(second.path, first.path)
+	eq(support.files.find_file_type(first.path .. "/open.json"), nil)
+	first.initialize_fallback_folder()
+	eq(support.files.read_file(first.path .. "/open.json"), "before")
+	assert(support.files.replace_file(first.path .. "/open.json", "after"))
 	eq(own.read("home/.local/state/pdog/open.json"), "before")
 	-- The next one that can't write either goes on with it.
 	local next_one = assert(places(own.path .. "/home", own.path .. "/run", true).resolve_app_folder("state"))
-	next_one.begin_stand_in()
-	eq(next_one.place_path, first.place_path) eq(support.files.read_file(next_one.place_path .. "/open.json"), "after") eq(next_one.find_unmerged_fallback_folder(), nil)
+	next_one.initialize_fallback_folder()
+	eq(next_one.path, first.path) eq(support.files.read_file(next_one.path .. "/open.json"), "after") eq(next_one.find_unmerged_fallback_folder(), nil)
 	rights("700", state)
 	-- One that can has to know of it.
 	local writes = assert(places(own.path .. "/home", own.path .. "/run", true).resolve_app_folder("state"))
-	eq(writes.is_stand_in, false) eq(writes.find_unmerged_fallback_folder(), first.place_path)
+	eq(writes.is_fallback_folder, false) eq(writes.find_unmerged_fallback_folder(), first.path)
 	own.remove()
 end
 
@@ -65,13 +65,13 @@ function T.what_another_start_hands_over_is_found_where_it_could_write()
 	local home, run, state = own.path .. "/home", own.path .. "/run", own.path .. "/home/.local/state/pdog"
 	made(state, run)
 	local runs = assert(places(home, run, true).resolve_app_folder("state"))
-	eq(#runs.other_paths(), 0)
+	eq(#runs.list_other_existing_paths(), 0)
 	rights("500", state)
 	local asks = assert(places(home, run, true).resolve_app_folder("state"))
-	eq(table.concat(runs.other_paths(), " "), asks.place_path) eq(table.concat(asks.other_paths(), " "), state)
+	eq(table.concat(runs.list_other_existing_paths(), " "), asks.path) eq(table.concat(asks.list_other_existing_paths(), " "), state)
 	rights("700", state)
 	local again = assert(places(home, run, true).resolve_app_folder("state"))
-	eq(table.concat(again.other_paths(), " "), asks.place_path)
+	eq(table.concat(again.list_other_existing_paths(), " "), asks.path)
 	-- It only has what was asked for, and nothing that a run kept.
 	eq(again.find_unmerged_fallback_folder(), nil)
 	-- One that can't be removed would come again each time.
@@ -91,34 +91,34 @@ function T.what_several_instances_share_stays_as_long_as_one_uses_it()
 	own.write("home/.local/share/pdog/things.txt", "on the disk")
 	rights("500", data, cache)
 	local first, second = places(home, run, true), places(home, run, true)
-	local shared, cached = assert(first.resolve_app_folder("data")).place_path, assert(first.resolve_app_folder("cache")).place_path
-	eq(assert(second.resolve_app_folder("data")).place_path, shared) eq(assert(second.resolve_app_folder("cache")).place_path, cached)
+	local shared, cached = assert(first.resolve_app_folder("data")).path, assert(first.resolve_app_folder("cache")).path
+	eq(assert(second.resolve_app_folder("data")).path, shared) eq(assert(second.resolve_app_folder("cache")).path, cached)
 	eq(support.files.read_file(shared .. "/things.txt"), "on the disk")
 	assert(support.files.replace_file(cached .. "/made", "again")) assert(support.files.replace_file(shared .. "/new.txt", "made in memory")) assert(support.files.replace_file(shared .. "/things.txt", "changed in memory"))
-	first.drop_cache()
+	first.remove_fallback_cache_folder()
 	eq(support.files.read_file(cached .. "/made"), "again")
 	rights("700", data, cache)
 	-- A third one, which can write, leaves alone what the two use.
 	local third = places(home, run, true)
-	eq(assert(third.resolve_app_folder("data")).place_path, data) eq(assert(third.resolve_app_folder("cache")).place_path, cache)
+	eq(assert(third.resolve_app_folder("data")).path, data) eq(assert(third.resolve_app_folder("cache")).path, cache)
 	eq(support.files.read_file(shared .. "/new.txt"), "made in memory") eq(support.files.find_file_type(data .. "/new.txt"), nil) eq(support.files.read_file(cached .. "/made"), "again")
-	first.release_all()
-	second.drop_cache()
+	first.release_app_folders()
+	second.remove_fallback_cache_folder()
 	eq(support.files.find_file_type(cached), nil)
-	eq(assert(places(home, run, true).resolve_app_folder("data")).is_stand_in, false) eq(support.files.find_file_type(shared), "dir")
-	second.release_all()
+	eq(assert(places(home, run, true).resolve_app_folder("data")).is_fallback_folder, false) eq(support.files.find_file_type(shared), "dir")
+	second.release_app_folders()
 	-- Once nobody does, the next start puts it into the folder, where nothing is replaced.
 	local last = assert(places(home, run, true).resolve_app_folder("data"))
-	eq(last.place_path, data) eq(support.files.find_file_type(shared), nil)
+	eq(last.path, data) eq(support.files.find_file_type(shared), nil)
 	eq(support.files.read_file(data .. "/new.txt"), "made in memory") eq(support.files.read_file(data .. "/things.txt"), "on the disk") eq(support.files.read_file(data .. "/things 2.txt"), "changed in memory")
-	eq(require("files.fallback_folders").new(support.files.get_file_system(), support.memory.view).renamed_in(data)[shared .. "/things.txt"], data .. "/things 2.txt")
+	eq(require("files.fallback_folders").new(support.files.get_file_system(), support.memory.view).read_renamed_paths(data)[shared .. "/things.txt"], data .. "/things 2.txt")
 	own.remove()
 end
 
 function T.without_any_folder_in_memory_there_is_still_a_path()
 	local choose = own_places.new(support.files.get_file_system(), support.files.random, support.memory.view, function() return nil end)
 	local place = choose("/proc/none/pdog", function() return "nothing" end)
-	eq(place.place_path, "/proc/none/pdog") eq(place.is_lasting, false) eq(place.why_stood_in ~= nil, true)
+	eq(place.path, "/proc/none/pdog") eq(place.is_persistent, false) eq(place.fallback_reason ~= nil, true)
 end
 
 function T.what_fails_to_be_saved_is_told_until_it_is_saved()

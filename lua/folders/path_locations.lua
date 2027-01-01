@@ -59,7 +59,7 @@ function M.create_path_locations()
 	end, find_file_path = function(file)
 		local location = locations_by_file[file]
 		return location and location.path
-	end, record_rename = path_identities.renamed, record_removal = path_identities.removed, record_hard_link = path_identities.record_hard_link }
+	end, record_rename = path_identities.record_rename, record_removal = path_identities.record_removal, record_hard_link = path_identities.record_hard_link }
 end
 
 return M

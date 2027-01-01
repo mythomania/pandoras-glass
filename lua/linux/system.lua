@@ -146,12 +146,12 @@ return function(opts)
 	end
 	local home, own_name = env("HOME") or "/", opts.name
 	local own = own_places(opts.c, memory, file, opts.getenv, own_name)
-	local base, own_place = own.folder_of_all, own.resolve_app_folder
+	local base, own_place = own.get_base_directory, own.resolve_app_folder
 	local function own_path(which)
 		--: is(which, Which)
 		--: returns(Optional(String), Optional(String))
 		local place, why = own_place(which)
-		return place and place.place_path, why
+		return place and place.path, why
 	end
 
 	local function own_directory(which)

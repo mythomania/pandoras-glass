@@ -156,7 +156,7 @@ function M.new(o)
 			--: is(told, trashes.TrashCompletionCallback)
 			if o.trash.is_in_trash(item.path) then
 				if not seen then return told("It's unknown whether “" .. (name or item.path) .. "” is still the same item.") end
-				steps.set_current_operation(o.trash.delete(item.path, seen, told))
+				steps.set_current_operation(o.trash.delete_permanently(item.path, seen, told))
 			else
 				local containing_folder, entry_name = o.folder(parent or "/"), name or ""
 				local function on_removed(removed)

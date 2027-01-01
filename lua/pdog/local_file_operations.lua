@@ -272,7 +272,7 @@ return function(o)
 		local path = disk.path_from_address(at)
 		return path ~= nil and trash.is_in_trash(path)
 	end, trashed = function(at)
-		local path, noted = disk.path_from_address(at), trash.noted
+		local path, noted = disk.path_from_address(at), trash.find_trash_info
 		return path and noted and trash.is_in_trash(path) and noted(path) or nil
 	end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		local from, to = disk.path_from_address(one.address), disk.path_from_address(thing.strip_version(folder_at))

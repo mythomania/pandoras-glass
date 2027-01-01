@@ -401,7 +401,7 @@ lua/chat_logs/sillytavern.lua Message: name is_system text
 lua/chats/chat.lua Quoted: sender_name text
 lua/chats/chat.lua SentFile: name content_type size_bytes read
 lua/chats/chat.lua NewFile: name content_type content text
-lua/chats/chat.lua Reaction: text by_name is_mine take_back
+lua/chats/chat.lua Reaction: text by_name is_mine
 lua/chats/chat.lua Message: key sender_name text is_mine answers file is_same_as reply edit remove
 lua/chats/chat.lua Said: discriminator message
 lua/chats/chat.lua Edited: discriminator message
@@ -1658,7 +1658,7 @@ lua/files/disks.lua Options: start schedule now_ms
 lua/files/disks.lua Disk: ask release
 lua/files/disks.lua Process: link waiting last count rest ended
 lua/files/disks.lua -: name given done
-lua/files/previous_versions.lua PreviousVersionSource: label follow
+lua/files/previous_versions.lua PreviousVersionSource: label subscribe
 lua/files/file.lua ExpectedContentSize: size_bytes
 lua/files/file.lua Range: from_byte count_bytes
 lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version is_program unpacks_before_bytes read read_part replace list_properties set_property add_another_property remove_property
@@ -1677,7 +1677,7 @@ lua/files/formats/tar.lua Block: item at count_bytes
 lua/files/formats/windows_program.lua Section: address from_byte count_bytes
 lua/files/formats/zip.lua ZipFormatDependencies: now_unix_seconds
 lua/files/formats/zip.lua Directory: entries comment
-lua/files/path_identities.lua Identities: renamed removed record_hard_link
+lua/files/path_identities.lua PathIdentities: record_rename record_removal record_hard_link
 lua/files/gitignore.lua Token: discriminator byte is_not ranges
 lua/files/gitignore.lua Piece: tokens name
 lua/files/gitignore.lua Rule: pieces is_not is_whole
@@ -1695,7 +1695,7 @@ lua/files/libarchive.lua Next: entry
 lua/files/libarchive.lua Archive: read close is_closed
 lua/files/libarchive.lua Libarchive: read
 lua/files/trash_list.lua Options: trash get_folder event_loop
-lua/files/trash_list.lua Known: row mark
+lua/files/trash_list.lua ListedRow: row version_tag
 lua/files/move_items.lua Options: get_folder files
 lua/files/text_properties.lua NamedText: name text
 lua/files/text_properties.lua Change: put take
@@ -1721,7 +1721,7 @@ lua/files/embedded_parts.lua Listing: parts problems loses_if_changed
 lua/files/embedded_parts.lua Options: tools name recognize list
 lua/files/embedded_parts.lua Known: outer from_byte count_bytes
 lua/files/temporary_files.lua Options: files now_unix_seconds directory
-lua/files/read_ahead.lua Reading: told got
+lua/files/read_ahead.lua ReadAhead: callback result
 lua/files/read_values.lua Tools: now_ms schedule
 lua/files/read_values.lua Asked: name version_tag
 lua/files/read_values.lua Saved: read write
@@ -1734,17 +1734,17 @@ lua/files/s3_objects.lua S3ObjectSummary: name size changed_at_unix_seconds tag
 lua/files/s3_objects.lua S3ObjectProperties: tags metadata content_type
 lua/files/s3_objects.lua Headers: metadata content_type
 lua/files/s3_objects.lua -: key about
-lua/files/save_queue.lua Writer: close
-lua/files/save_queue.lua Options: start files memory wait log
-lua/files/save_queue.lua Saving: replace remove read finish
-lua/files/save_queue.lua Order: words bytes done after
-lua/files/save_queue.lua Replacing: bytes done
-lua/files/save_queue.lua Piece: at text
-lua/files/save_queue.lua Growing: size saved pieces first why is_closed is_removed
-lua/files/permanent_drives.lua Known: disk name
-lua/files/permanent_drives.lua PermanentDrives: list set take_back changes
+lua/files/save_queue.lua FileWriter: close
+lua/files/save_queue.lua SaveQueueOptions: start files memory wait log
+lua/files/save_queue.lua SaveQueue: replace remove read finish
+lua/files/save_queue.lua SaveCommand: parameters bytes done
+lua/files/save_queue.lua PendingReplacement: bytes done
+lua/files/save_queue.lua UnsavedPart: at text
+lua/files/save_queue.lua GrowingFile: size error_message is_closed is_removed
+lua/files/permanent_drives.lua PermanentDrive: disk_id name
+lua/files/permanent_drives.lua PermanentDrives: list add remove
 lua/files/trash.lua TrashInfo: path origin
-lua/files/trash.lua Trash: delete is_in_trash list noted folders
+lua/files/trash.lua Trash: is_in_trash
 lua/files/trashed.lua Changes: changed_rows gone
 lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
@@ -1810,7 +1810,7 @@ lua/search/index_worker.lua IndexWorkerOptions: create_maintenance_server librar
 lua/search/searchable.lua NamedSource: name searchable_source
 lua/search/searchable.lua ItemFromSource: discriminator source_name item
 lua/search/searchable.lua SourceError: discriminator source_name
-lua/search/indexed_source.lua StorageProperties: is_encrypted is_removable
+lua/search/indexed_source.lua StorageProperties: disk_id is_encrypted is_removable
 lua/search/indexed_source.lua IndexState: is_notified_immediately is_working error_message
 lua/search/indexed_source.lua IndexStateWithDataLosses: data_losses
 lua/search/indexed_source.lua RemoteIndexer: queue_keys refresh set_indexing_paused close get_index_state_with_data_losses
@@ -1882,7 +1882,7 @@ lua/folders/disk_folder.lua FolderReference: discriminator path status
 lua/folders/disk_folder.lua KnownFolder: identity status
 lua/folders/disk_folder.lua DiskFolders: get_folder close
 lua/folders/path_locations.lua PathLocation: path identity
-lua/folders/path_locations.lua PathLocations: record_hard_link
+lua/folders/path_locations.lua PathLocations: record_removal record_rename record_hard_link
 lua/folders/remote_folders.lua RemoteFoldersDependencies: now_unix_seconds
 lua/folders/remote_folders.lua RemoteFoldersOptions: dependencies
 lua/folders/remote_folders.lua ServerState: discriminator error_message
@@ -4824,3 +4824,5 @@ lua/text/harfbuzz.lua PaintColorStop: offset color
 lua/text/harfbuzz.lua PaintSolid: discriminator color
 lua/ui/user_preferences.lua ScaledFonts: fonts
 lua/unicode/bidi.lua UnresolvedLevelRun: first_index
+lua/files/app_folders.lua AppFolder: initialize_fallback_folder path
+lua/files/fallback_folders.lua FallbackFolders: initialize_fallback_folder

@@ -54,7 +54,7 @@ local terminals = require("terminals.starting")
 local trash = require("files.trash")
 local windows = require("window.window")
 
---: local AppFolder = app_folders.OwnFolder
+--: local AppFolder = app_folders.AppFolderKind
 -- list(): Returns the graphics cards.
 -- select_gpu(gpu, on_unusable): Selects the card that draws the windows, as in linux.gpu_process. Initially none does. Calls
 --   on_unusable(reason, was_in_use) if it can't be used. was_in_use: It has drawn something, or an environment variable names it.
@@ -223,7 +223,7 @@ local windows = require("window.window")
 --:   get_available_capacity = Optional(Function({}, { AvailableCapacity })),
 --:   files = file_system.FileSystem,
 --:   replace_file = Function({ String, String }, { Optional(Boolean), Optional(String) }), replace_file_without_sync = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   create_save_queue = Function({ Optional(Function({ String, Boolean }, {})) }, { save_queue.Saving }),
+--:   create_save_queue = Function({ Optional(Function({ String, Boolean }, {})) }, { save_queue.SaveQueue }),
 --:   create_disk_folders = Function({ Optional(Boolean), Optional(Function({ String, file_system.FileStatus }, {})) }, { disk_folder.DiskFolders }),
 --:   create_trash = Function({ Function({ String }, { folders.Folder }) }, { trash.Trash }),
 --:   get_storage_properties = indexed_source.GetStorageProperties,

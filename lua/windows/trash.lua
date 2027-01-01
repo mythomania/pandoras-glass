@@ -87,7 +87,7 @@ local function trash(o)
 			if not there then files.remove_file_or_link(free) end
 			told(there, trouble)
 		end)
-	end, delete = function(path, seen, told)
+	end, delete_permanently = function(path, seen, told)
 		return folder.remove_entry_with_contents_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
 			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)

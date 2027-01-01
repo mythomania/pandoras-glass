@@ -27,7 +27,7 @@ local MAX_LIST_SIZE = 2 ^ 24
 --:   state = String,
 --:   look = looks.Looks,
 --:   settings = own_settings.Settings,
---:   saving = savings.Saving,
+--:   saving = savings.SaveQueue,
 --:   home = String,
 --:   path_of = Function({ String }, { Optional(String) }),
 --: }

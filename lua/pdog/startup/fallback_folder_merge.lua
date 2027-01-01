@@ -34,18 +34,18 @@ function M.begun(files, stand_in)
 end
 
 function M.list_moved_folders(taking, own)
-	--: is(taking, stand_ins.StandIns); is(own, List(own_places.AppFolder))
+	--: is(taking, stand_ins.FallbackFolders); is(own, List(own_places.AppFolder))
 	--: returns(List(joined_sessions.MovedFolder))
 	local out = {} --: is(out, List(joined_sessions.MovedFolder))
 	for _, place in ipairs(own) do
-		for from, to in pairs(taking.renamed_in(place.place_path)) do out[#out + 1] = { moved_from = from, moved_to = to } end
-		for _, one in ipairs(place.possible_paths()) do if one ~= place.place_path and one ~= place.stands_for then out[#out + 1] = { moved_from = one, moved_to = place.place_path } end end
+		for from, to in pairs(taking.read_renamed_paths(place.path)) do out[#out + 1] = { moved_from = from, moved_to = to } end
+		for _, one in ipairs(place.list_possible_paths()) do if one ~= place.path and one ~= place.preferred_path then out[#out + 1] = { moved_from = one, moved_to = place.path } end end
 	end
 	return out
 end
 
 function M.lead_on(files, taking, state, own)
-	--: is(files, on_disk.FileSystem); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.AppFolder))
+	--: is(files, on_disk.FileSystem); is(taking, stand_ins.FallbackFolders); is(state, String); is(own, List(own_places.AppFolder))
 	--: returns()
 	local all_moved = M.list_moved_folders(taking, own)
 	local function change(name, now)
@@ -59,7 +59,7 @@ function M.lead_on(files, taking, state, own)
 	for _, name in ipairs({ SESSION, NEWER_SESSION }) do change(name, function(text) return joined_sessions.steps_at(text, all_moved) end) end
 	-- Drafts are found by their folder, so those of the folder itself are followed into its stand-in too. Things in the data folder can be read where they were.
 	local all = { unpack(all_moved) } --: is(all, List(joined_sessions.MovedFolder))
-	for _, place in ipairs(own) do if place.place_path == state and place.is_stand_in then all[#all + 1] = { moved_from = place.stands_for, moved_to = state } end end
+	for _, place in ipairs(own) do if place.path == state and place.is_fallback_folder then all[#all + 1] = { moved_from = place.preferred_path, moved_to = state } end end
 	change(KEPT, function(text) return joined_sessions.update_reference_paths(text, joined_sessions.led(all)) end)
 end
 
@@ -109,7 +109,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		end
 		added, tells, planned = {}, {}, ""
 	end
-	local since = taking.changes_since(folder, stand_in)
+	local since = taking.get_changes_since_initialization(folder, stand_in)
 	local function must(ok, why)
 		--: is(ok, Optional(Boolean)); is(why, Optional(String))
 		--: returns()
@@ -132,8 +132,8 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		return status ~= nil and status.file_type == "file"
 	end
 	local parts = { session = {}, store = {}, file = {} } --: is(parts, Map(String, List(String)))
-	for _, name in ipairs(since.all_names()) do
-		if name ~= BEFORE and name ~= ADDED and own_places.begins_state(name) ~= "nothing" then
+	for _, name in ipairs(since.list_relative_paths()) do
+		if name ~= BEFORE and name ~= ADDED and own_places.choose_initial_state_content(name) ~= "nothing" then
 			local part = parts[part_of(name)]
 			if part then part[#part + 1] = name end
 		end
@@ -148,16 +148,16 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 	local function put(names)
 		--: is(names, List(String))
 		--: returns()
-		for _, name in ipairs(names) do if since.is_stand_in_changed(name) and is_file_here(name) then must(taking.copy_safely(here(name), there(name))) end end
+		for _, name in ipairs(names) do if since.has_fallback_changed(name) and is_file_here(name) then must(taking.copy_file_atomically(here(name), there(name))) end end
 		-- Only now is nothing needed any more that the program had removed.
-		for _, name in ipairs(names) do if since.was_in_both(name) and not files.status(here(name)) and files.status(there(name)) then must(files.remove_file_or_link(there(name))) end end
-		for _, name in ipairs(names) do since.now_equal(name) end
-		since.keep_marks()
+		for _, name in ipairs(names) do if since.existed_in_both(name) and not files.status(here(name)) and files.status(there(name)) then must(files.remove_file_or_link(there(name))) end end
+		for _, name in ipairs(names) do since.record_as_merged(name) end
+		since.save_version_tags()
 	end
 	local function set_apart(name)
 		--: is(name, String)
 		--: returns(String)
-		return taking.first_free(there(name) .. APART)
+		return taking.find_free_path(there(name) .. APART)
 	end
 	local function tell_apart(what, path)
 		--: is(what, String); is(path, String)
@@ -167,18 +167,18 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 
 	local function take_files()
 		for _, name in ipairs(parts.file or {}) do
-			if not since.is_stand_in_changed(name) then continue end
-			if not since.is_folder_changed(name) then put({ name })
+			if not since.has_fallback_changed(name) then continue end
+			if not since.has_original_changed(name) then put({ name })
 			elseif is_file_here(name) then
 				local path = set_apart(name)
 				tell_apart(name, path)
-				must(taking.copy_safely(here(name), path, adding(path)))
+				must(taking.copy_file_atomically(here(name), path, adding(path)))
 			end
 		end
 		-- Asked for by a start that couldn't write to the folder.
 		for _, one in ipairs(files.list_directory(here("asked")) or {}) do
 			local name = "asked/" .. one.name
-			if is_file_here(name) and files.is_path_free(there(name)) then must(taking.copy_safely(here(name), there(name))) end
+			if is_file_here(name) and files.is_path_free(there(name)) then must(taking.copy_file_atomically(here(name), there(name))) end
 		end
 	end
 	local function take_stores()
@@ -187,7 +187,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		for _, store in ipairs(stores) do
 			local own, contents = { store, store .. "-wal" }, {} --: is(contents, List(String))
 			for _, name in ipairs(parts.store or {}) do if name:sub(1, #store + 10) == store .. "-contents/" then contents[#contents + 1] = name end end
-			if not any(own, since.is_stand_in_changed) then continue end
+			if not any(own, since.has_fallback_changed) then continue end
 			local move, why = o.replace_database_file, "SQLite is missing" --: is(why, Optional(String))
 			local function moved(to, coming)
 				--: is(to, String); is(coming, stand_ins.BeforeRenameCallback)
@@ -203,16 +203,16 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 				--: returns()
 				for _, name in ipairs(contents) do
 					local target = to .. "-contents/" .. name:sub(#store + 11)
-					if (is_file_here(name) or is_whole and files.find_file_type(here(name)) == "file") and files.is_path_free(target) then must(taking.copy_safely(here(name), target, is_whole and adding(target) or nil)) end
+					if (is_file_here(name) or is_whole and files.find_file_type(here(name)) == "file") and files.is_path_free(target) then must(taking.copy_file_atomically(here(name), target, is_whole and adding(target) or nil)) end
 				end
 			end
-			if not any(own, since.is_folder_changed) then
+			if not any(own, since.has_original_changed) then
 				take_contents(there(store), false)
 				if moved(there(store), function(mark) since.record_incoming_file(store, mark) end) then
 					-- What was erased for good isn't to stay in the folder.
-					for _, name in ipairs(contents) do if since.was_in_both(name) and not files.status(here(name)) then files.remove_file_or_link(there(name)) end end
-					for _, name in ipairs({ unpack(own), unpack(contents) }) do since.now_equal(name) end
-					since.keep_marks()
+					for _, name in ipairs(contents) do if since.existed_in_both(name) and not files.status(here(name)) then files.remove_file_or_link(there(name)) end end
+					for _, name in ipairs({ unpack(own), unpack(contents) }) do since.record_as_merged(name) end
+					since.save_version_tags()
 					continue
 				end
 			end
@@ -222,7 +222,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 				-- One that SQLite can't read is kept as it is. On a full disk that fails as well.
 				for _, name in ipairs(own) do
 					local target = path .. name:sub(#store + 1)
-					if is_file_here(name) then must(taking.copy_safely(here(name), target, adding(target))) end
+					if is_file_here(name) then must(taking.copy_file_atomically(here(name), target, adding(target))) end
 				end
 				tells[#tells + 1] = "The clipboard history, the shelf, and properties and saved searches that were only in memory can't be read: " .. (why or "") .. ". It's kept in " .. path .. "."
 			else tell_apart("The clipboard history, the shelf, and properties and saved searches", path) end
@@ -230,8 +230,8 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 	end
 	local function take_session()
 		local names = parts.session or {}
-		if not any(names, since.is_stand_in_changed) then return end
-		if not any(names, since.is_folder_changed) then
+		if not any(names, since.has_fallback_changed) then return end
+		if not any(names, since.has_original_changed) then
 			-- The session names the others, so it comes last.
 			local all = {} --: is(all, List(String))
 			for _, name in ipairs(names) do if name ~= SESSION and name ~= NEWER_SESSION then all[#all + 1] = name end end
@@ -245,17 +245,17 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		end
 		local led = {} --: is(led, List(joined_sessions.MovedFolder))
 		for _, name in ipairs(names) do
-			if not name:find("^drafts/") or not is_file_here(name) or not since.is_stand_in_changed(name) then continue end
+			if not name:find("^drafts/") or not is_file_here(name) or not since.has_fallback_changed(name) then continue end
 			local to = there(name)
 			if not files.is_path_free(to) then
 				if taking.is_same_file(here(name), to) then continue end
-				if since.is_folder_changed(name) then
-					to = taking.first_free(to)
+				if since.has_original_changed(name) then
+					to = taking.find_free_path(to)
 					led[#led + 1] = { moved_from = here(name), moved_to = to }
 					tells[#tells + 1] = "The draft “" .. (name:match("[^/]*$") or name) .. "” had two versions. One of them is now “" .. (to:match("[^/]*$") or to) .. "”."
 				end
 			end
-			must(taking.copy_safely(here(name), to, since.is_folder_changed(name) and adding(to) or nil))
+			must(taking.copy_file_atomically(here(name), to, since.has_original_changed(name) and adding(to) or nil))
 		end
 		for _, one in ipairs(places) do led[#led + 1] = one end
 		-- By what is read at the start (pdog.journal's load): the other name is used once the first one can't be read.
@@ -278,22 +278,22 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		local second, is_read_here = side(here)
 		if not is_read_here then
 			local path = set_apart(SESSION)
-			must(taking.copy_safely(here(SESSION), path, adding(path)))
+			must(taking.copy_file_atomically(here(SESSION), path, adding(path)))
 			tell_apart("The list of open windows", path)
 		end
 		local before = files.read_file(here(BEFORE))
 		local joined = joined_sessions.join(first, second, {
-			was_changed_there = function(number) return since.is_folder_changed(("written.%d"):format(number)) end, was_changed_here = function(number) return since.is_stand_in_changed(("written.%d"):format(number)) end,
+			was_changed_there = function(number) return since.has_original_changed(("written.%d"):format(number)) end, was_changed_here = function(number) return since.has_fallback_changed(("written.%d"):format(number)) end,
 			make_draft = function(name, content)
-				local path = taking.first_free(there("drafts/" .. name))
-				local ok, why = taking.write_safely(content, path, adding(path))
+				local path = taking.find_free_path(there("drafts/" .. name))
+				local ok, why = taking.write_file_atomically(content, path, adding(path))
 				return ok and path or nil, why
 			end, random_hex = function(count)
 				return (o.random_bytes(count):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 			end, day_now = math.floor(o.now_unix_seconds() / 86400), text_in = text_in, session_before = before ~= "" and before or nil })
 		for number, bytes in pairs(joined.added_files) do
 			local path = there(("written.%d"):format(number))
-			must(taking.write_safely(bytes, path, adding(path)))
+			must(taking.write_file_atomically(bytes, path, adding(path)))
 		end
 		for _, one in ipairs(joined.for_person) do tells[#tells + 1] = one end
 		local kept = joined.joined_table
@@ -314,7 +314,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		for _, name in ipairs({ SESSION, NEWER_SESSION }) do is_whole = is_whole or planned ~= "" and files.read_file(there(name)) == planned end
 	end
 	if is_whole then
-		taking.remove_stand_in(stand_in)
+		taking.remove_fallback_folder(stand_in)
 		return tells
 	end
 	take_back()
@@ -330,7 +330,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		files.remove_file_or_link(stand_in .. "/" .. ADDED)
 		return nil, why
 	end
-	taking.remove_stand_in(stand_in)
+	taking.remove_fallback_folder(stand_in)
 	return tells
 end
 

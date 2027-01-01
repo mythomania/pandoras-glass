@@ -67,13 +67,13 @@ function M.new(o)
 	local function is_item(path)
 		--: is(path, Optional(String))
 		--: returns(Boolean)
-		return path ~= nil and trash.noted ~= nil and trash.is_in_trash(path) and path:match("/files/[^/]+$") ~= nil
+		return path ~= nil and trash.find_trash_info ~= nil and trash.is_in_trash(path) and path:match("/files/[^/]+$") ~= nil
 	end
 
 	local function put_back(things, from)
 		--: is(things, List(Thing)); is(from, From)
 		--: returns()
-		local noted_of = trash.noted
+		local noted_of = trash.find_trash_info
 		local places, taken = {}, {} --: is(places, List({ thing = Thing, folder = String, name = String })); is(taken, List(String))
 		for i, one in ipairs(things) do
 			local path = disk.path_from_address(one.address)
@@ -125,7 +125,7 @@ function M.new(o)
 		local path = disk.path_from_address(one.address)
 		return path ~= nil and trash.is_in_trash(path)
 	end, holds = function(one) return is_item(disk.path_from_address(one.address)) end, put_back = put_back, empty = function(from)
-		local list = trash.list
+		local list = trash.list_trash_items
 		if not list then return from.show_message("Can't empty the trash here.") end
 		list(function(all)
 			local items = {} --: is(items, List(deleting.Item))

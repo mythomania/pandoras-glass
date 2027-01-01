@@ -15,7 +15,7 @@ local results = require("results")
 -- `root` is the directory that contains `native`. `folder` is where the full library is downloaded to, or nil.
 --: FfmpegLibraryOptions = { files = file_system.FileSystem, root = String, architecture = String, folder = Optional(String) }
 --: LibraryDownloader = { fetch = Function({ urls.Url, Number, results.ResultCallback({ address = urls.Url, content_type = String, content = String }) }, { results.Operation }) }
---: FfmpegDownloadOptions = { downloader = LibraryDownloader, save_queue = save_queues.Saving, event_loop = results.EventLoop, folder = String, architecture = String, address = urls.Url }
+--: FfmpegDownloadOptions = { downloader = LibraryDownloader, save_queue = save_queues.SaveQueue, event_loop = results.EventLoop, folder = String, architecture = String, address = urls.Url }
 
 -- The full library that lua/built_from_source/ffmpeg_build.lua builds. The file is named after its SHA-256. ffmpeg_build.lua reads the
 -- entries of BUILDS.

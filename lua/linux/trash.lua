@@ -202,7 +202,7 @@ local function trash(o)
 				told(nil, why)
 			end)
 		end, as)
-	end, list = function(told)
+	end, list_trash_items = function(told)
 		local out, all, later = {}, places(), o.later --: is(out, List(Noted))
 		-- The names of the notes of one trash, and how far they are read.
 		local names, at, of = {}, 0, 0 --: is(names, List(String)); is(at, Number); is(of, Number)
@@ -228,12 +228,12 @@ local function trash(o)
 			if later then later(go_on) end
 		end
 		go_on()
-	end, noted = function(path)
+	end, find_trash_info = function(path)
 		local things, name = path:match("^(.*/files)/([^/]+)$")
 		if not things or not name then return nil end
 		for _, place in ipairs(places()) do if place.things == things then return read_note(place, name) end end
 		return nil
-	end, folders = function()
+	end, list_trash_folders = function()
 		local out = {} --: is(out, List(String))
 		for i, place in ipairs(places()) do out[i] = place.things end
 		return out
@@ -254,7 +254,7 @@ local function trash(o)
 				told(nil, results.error_message_from_result(added))
 			end)
 		end)
-	end, delete = function(path, seen, told)
+	end, delete_permanently = function(path, seen, told)
 		return folder.remove_entry_with_contents_if_unchanged(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
 			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)

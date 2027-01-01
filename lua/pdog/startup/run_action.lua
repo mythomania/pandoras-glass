@@ -51,13 +51,13 @@ return function(o)
 		end
 		-- The one that runs is known by the folder that it was to use, also where that can't be written to and another stands in for it.
 		local known_as = directory
-		local place = require("linux.app_folders")(c, memory, files, o.environment, nil).state_place_for(known_as)
-		local folder = place.place_path
+		local place = require("linux.app_folders")(c, memory, files, o.environment, nil).choose_state_folder(known_as)
+		local folder = place.path
 		-- Where the one that runs listens: it can have chosen its folder when that could be written to, or when it couldn't. turn: after a socket at which nobody is, the next one is tried.
 		local function sockets_there()
 			--: returns(List(String))
 			local there = {} --: is(there, List(String))
-			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
+			for _, one in ipairs({ folder, unpack(place.list_other_existing_paths()) }) do
 				local path = one .. "/asked/answer.socket"
 				if on_disk.find_file_type(path) then there[#there + 1] = path end
 			end
@@ -111,7 +111,7 @@ return function(o)
 		-- The result that the app left before it ended (pdog.startup.action_results).
 		local function left_result()
 			--: returns(Optional(String))
-			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
+			for _, one in ipairs({ folder, unpack(place.list_other_existing_paths()) }) do
 				local path = asks.result_path(one .. "/asked", ticket)
 				local result = on_disk.read_file(path)
 				if result then

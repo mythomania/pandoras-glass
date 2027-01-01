@@ -202,7 +202,7 @@ return function(o)
 		add_tool("app_extensions", starting.AT, starting.TITLE)
 	end
 	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by pdog.viewers.trash.
-	local trashed = require("files.trash_list").new({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
+	local trashed = require("files.trash_list").create_trash_listing({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
 	if trashed then
 		local place = require("pdog.trash_actions")
 		begins[place.PLACE] = function(side) return require("files.trashed_codec").Listing(side).write(trashed, place.PLACE) end

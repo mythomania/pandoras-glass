@@ -1260,7 +1260,7 @@ function M.new(o)
 					-- Without network access there's nothing to offer.
 					local said = source and o.download and one.is_converted and "Pasted the browser's converted copy. “Download original” gets the original file." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
-				elseif link then add(link_files.name(link, one.title), link_files.content(link), folder_at, from, nil, nil, nil, spot)
+				elseif link then add(link_files.create_shortcut_file_name(link, one.title), link_files.create_shortcut_content(link), folder_at, from, nil, nil, nil, spot)
 				elseif text then add("Text " .. stamp .. (one.media_type == "text/html" and ".html" or ".txt"), text, folder_at, from, nil, nil, nil, spot) end
 			end
 		end)

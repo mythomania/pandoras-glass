@@ -26,11 +26,11 @@ local results = require("results")
 --:   move_path_to_trash = Function({ String, Optional(String), TrashedPathCallback, Optional(TrashInfo) }, {}),
 --:   restore_from_trash = Function({ String, String, Optional(String), TrashCompletionCallback }, {}),
 --:   add_file_content = Function({ String, String, TrashedPathCallback }, {}),
---:   delete = Function({ String, String, TrashCompletionCallback }, { results.Operation }),
+--:   delete_permanently = Function({ String, String, TrashCompletionCallback }, { results.Operation }),
 --:   is_in_trash = Function({ String }, { Boolean }),
---:   list = Optional(Function({ Function({ List(TrashInfo) }, {}) }, {})),
---:   noted = Optional(Function({ String }, { Optional(TrashInfo) })),
---:   folders = Optional(Function({}, { List(String) })),
+--:   list_trash_items = Optional(Function({ Function({ List(TrashInfo) }, {}) }, {})),
+--:   find_trash_info = Optional(Function({ String }, { Optional(TrashInfo) })),
+--:   list_trash_folders = Optional(Function({}, { List(String) })),
 --: }
 
 return {}

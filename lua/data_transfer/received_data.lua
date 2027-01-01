@@ -239,7 +239,7 @@ function M.read_items(given, tools, done)
 				local text = plain(data)
 				if text:gsub("<[^>]*>", ""):find("%S") then came[1] = { text = text, media_type = HTML } end
 			elseif not is_link(data) then
-				local link = link_files.address_of(data)
+				local link = link_files.find_web_address(data)
 				came[1] = link and { link = link, title = about.title } or { text = data }
 			end
 			if #came > 0 then finish(came) else go_on(at + 1) end
