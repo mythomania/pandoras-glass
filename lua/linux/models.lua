@@ -71,7 +71,7 @@ function M.new(o)
 		return started():writer() and writer or nil
 	end, submit_commands = function(pixels, done)
 		local shared = pixels and o.share(4 * pixels)
-		local mapped = shared and shared:map()
+		local mapped = shared and shared:map_pixels()
 		if pixels and not (shared and mapped) then
 			if shared then shared:free() end
 			-- Sent all the same, so that the writer is empty for the next order.

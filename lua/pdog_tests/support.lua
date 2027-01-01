@@ -53,7 +53,7 @@ function parts.libc()
 	return own
 end
 function parts.files() return require("linux.files")(M.libc, M.memory) end
-function parts.now_ms() return require("linux.processes")(M.libc).now_ms end
+function parts.now_ms() return require("linux.processes").create_process_functions(M.libc).now_ms end
 function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
 function parts.png() return require("draw.png_decoder")(M.memory, M.zlib) end
@@ -99,12 +99,12 @@ end
 -- linux.sockets and linux.descriptors, which tell log what goes wrong.
 function M.connections(log)
 	local c = M.libc
-	local sockets = require("linux.sockets")(c, M.memory, log)
-	local descriptors = require("linux.descriptors")(c, M.memory, sockets.watch)
+	local sockets = require("linux.sockets").create_socket_event_loop(c, M.memory, log)
+	local descriptors = require("linux.descriptors").create_descriptor_functions(c, M.memory, sockets.watch_descriptor)
 	-- Two connected sockets.
 	local function pair()
 		local one, other = c.socketpair(c.AF_UNIX, c.SOCK_STREAM, 0)
-		return sockets.socket(assert(one)), sockets.socket(other)
+		return sockets.socket_from_descriptor(assert(one)), sockets.socket_from_descriptor(other)
 	end
 	return sockets, descriptors, pair
 end

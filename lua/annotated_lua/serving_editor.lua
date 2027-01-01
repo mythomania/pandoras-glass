@@ -7,7 +7,7 @@ return function(outside)
 		return false
 	end
 	local few = outside.few()
-	local socket = require("linux.sockets")(few.c, few.memory, function(why)
+	local socket = require("linux.sockets").create_socket_event_loop(few.c, few.memory, function(why)
 		outside.write_error(why .. "\n")
 		outside.exit(1)
 	end)
@@ -18,7 +18,7 @@ return function(outside)
 		outside.exit(is_good)
 	end
 	require("annotated_lua.starting")(outside, { program = "language_server.lua", arguments = {}, files = files, root = root, more = {
-		stream = require("linux.standard_streams")(few.c, few.memory, socket), ended = ended,
-		tools = { now_ms = require("linux.processes")(few.c).now_ms, schedule = socket.schedule } } })
-	while true do socket.wait(-1) end
+		stream = require("linux.standard_streams").open_standard_streams(few.c, few.memory, socket), ended = ended,
+		tools = { now_ms = require("linux.processes").create_process_functions(few.c).now_ms, schedule = socket.schedule } } })
+	while true do socket.wait_for_events(-1) end
 end

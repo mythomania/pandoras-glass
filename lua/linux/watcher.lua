@@ -16,7 +16,7 @@ local sockets = require("linux.sockets")
 --: local Descriptor = libc.Descriptor
 --: local Heard = on_disk.FileSystemEventCallback
 --: Watch = { heard = Heard }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop }
 
 local ROOM = 65536
 -- After changes were read, the next ones are read no sooner than this. The kernel makes one of equal ones that follow each other unread, so a file that is written to all the time costs
@@ -29,13 +29,13 @@ return function(opts)
 	--: is(opts, Options)
 	local c = opts.c
 	local M = {}
-	local now_ms = processes(c).now_ms
+	local now_ms = processes.create_process_functions(c).now_ms
 	local fd = nil
 	--: is(fd, Optional(Descriptor))
 	local receive = nil
 	--: is(receive, Optional(Function({}, {})))
 	local function listen()
-		if fd and receive then opts.socket.watch(fd, receive) end
+		if fd and receive then opts.socket.watch_descriptor(fd, receive) end
 	end
 	-- The kernel gives the same number for the same file, by whatever path.
 	local watches = {}
@@ -57,7 +57,7 @@ return function(opts)
 	receive = function()
 		local own = fd
 		if not own then return end
-		opts.socket.watch(own, nil)
+		opts.socket.watch_descriptor(own, nil)
 		opts.socket.schedule(listen, now_ms() + REST_MS)
 		local room = opts.memory.Bytes(ROOM)
 		local count = c.read(own, room)
@@ -127,7 +127,7 @@ return function(opts)
 		--: returns()
 		if not ends[own] then return end
 		ends[own] = nil
-		opts.socket.watch(own, nil)
+		opts.socket.watch_descriptor(own, nil)
 		c.close(own)
 	end
 	function M.process(pid, ended)
@@ -136,7 +136,7 @@ return function(opts)
 		local own, reason = c.syscall_SYS_pidfd_open(pid, 0)
 		if not own then return nil, reason and c.strerror(reason) or "" end
 		ends[own] = true
-		opts.socket.watch(own, function()
+		opts.socket.watch_descriptor(own, function()
 			let_go(own)
 			ended()
 		end)
@@ -147,7 +147,7 @@ return function(opts)
 		local own = fd
 		if own then
 			opts.socket.schedule(listen, nil)
-			opts.socket.watch(own, nil)
+			opts.socket.watch_descriptor(own, nil)
 			c.close(own)
 		end
 		fd, watches = nil, {}

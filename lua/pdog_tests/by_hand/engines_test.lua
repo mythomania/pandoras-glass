@@ -60,7 +60,7 @@ local function middle(box) return box.x + box.w / 2, box.y + box.h / 2 end
 -- A server that counts what is asked of it, on this computer.
 local function counting(world)
 	local asked = {}
-	local listener = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
+	local listener = assert(require("linux.listeners").create_listen_function(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
 		asked[#asked + 1] = "a connection"
 		connection:watch(function()
 			local bytes = connection:read(4096)
@@ -395,7 +395,7 @@ function M.lets_nothing_out_of_a_frame()
 	local asking, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
 	local hostile_server, asked = counting(world), {}
 	local source, links = framed.html((html.read((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
-	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
+	local ours = assert(require("linux.listeners").create_listen_function(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
 		connection:watch(function()
 			local path = (connection:read(4096) or ""):match("^GET (%S+)")
 			if not path then return connection:close() end

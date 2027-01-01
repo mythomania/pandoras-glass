@@ -9,7 +9,6 @@ local messages = require("object_store.length_prefixed_messages")
 local programs = require("linux.luajit_processes")
 local streams = require("net.streams")
 
---: extends(connections.Connection, streams.Stream)
 
 -- How long it has until it can be connected to, and until one is that others are just starting (ms).
 local START_MS, AGAIN_MS = 10000, 20
@@ -18,11 +17,11 @@ return function(system, watch_process, keeps, place)
 	--: is(system, programs.Options); is(watch_process, Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })); is(keeps, OneOf("terminals", "programs")); is(place, keeper.KeeperPlace)
 	local c, socket = system.c, system.socket
 	local program = programs(system)
-	local connection, path = connections(c, system.memory, socket), place.private_directory .. "/socket"
+	local connection, path = connections.create_connection_factory(c, system.memory, socket), place.private_directory .. "/socket"
 
 	local function connect()
 		--: returns(Optional(streams.Stream), Optional(String))
-		local other, why = socket.connect(path, false, true)
+		local other, why = socket.connect_to_path_without_waiting(path)
 		local fd = other and other.fd
 		if not fd then return nil, why end
 		return connection(fd)
@@ -45,10 +44,10 @@ return function(system, watch_process, keeps, place)
 		-- Until it's waited for, one that has ended is still in the kernel's list.
 		local id = pid
 		watch_process(id, function() c.waitpid(id, c.WNOHANG) end)
-		local own, read, word = socket.socket(ours), messages.create_message_decoder(), nil
+		local own, read, word = socket.socket_from_descriptor(ours), messages.create_message_decoder(), nil
 		--: is(word, Optional(String))
-		socket.watch(ours, function()
-			local got = own:recv(4096, 0)
+		socket.watch_descriptor(ours, function()
+			local got = own:receive(4096, 0)
 			if got then word = read(got.data)[1] end
 			if got and not word then return end
 			own:close()

@@ -1,10 +1,4 @@
--- What a window does with file descriptors: shared memory that other
--- processes see, and text passed to and from other programs through pipes,
--- without blocking.
---
---   descriptors(c, memory, watch, share) -> the functions below; c: the C library
---     (c.libc); memory: bind.memory; share: bind.core's, or nil without `map`; watch: linux.sockets' watch, by which
---     pipes go on while a socket waits.
+-- Shared memory, and pipes that are read and written without blocking.
 local bit = require("bit")
 local libc = require("c.libc")
 local memories = require("bind.memory")
@@ -14,192 +8,211 @@ local min = math.min
 
 --: local Descriptor = libc.Descriptor
 --: local View = memories.View
---: Share = Function({ Descriptor, Number }, { Optional(memories.UInt32s), Optional(Function({}, {})) })
---: Pipe = { read = Descriptor, write = Descriptor }
+-- Maps shared memory. Returns its pixels and a function that unmaps it, or nil.
+--: MapSharedMemory = Function({ Descriptor, Number }, { Optional(memories.UInt32s), Optional(Function({}, {})) })
+--: Pipe = { read_end = Descriptor, write_end = Descriptor }
+-- Zeroed memory that another process can map from its descriptor.
+-- map_pixels(): Returns nil if they can't be mapped. Changes to them are visible in the other processes immediately. They are zero after
+--   free().
+-- write(offset, source, source_offset, byte_count): Works without mapping. Returns whether it succeeded.
+--: SharedMemory = {
+--:   fd = Descriptor,
+--:   size = Number,
+--:   map_pixels = Method({}, { Optional(memories.UInt32s) }),
+--:   write = Method({ Number, View, Number, Number }, { Boolean }),
+--:   free = Method({}, {}),
+--: }
+-- create_shared_memory(name, size): size in bytes. The name is displayed in /proc/PID/fd. Returns nil and an error message if it fails.
+-- read_file_and_close(fd, byte_count): Returns the first byte_count bytes of a file, or nil if it's shorter or can't be read. Closes fd in
+--   any case. Doesn't change the file position, because another process can share it.
+-- create_pipe(): Returns nil and an error message if it fails. Both ends are close-on-exec. Only the read end is non-blocking, because the
+--   write end is for another process.
+-- write(fd, bytes): Writes as much as fits into a non-blocking pipe or socket. Returns the number of bytes, or nil and errno.
+-- write_all_and_close(fd, data, callback): Writes data to a pipe or socket and closes it. Calls back with whether everything was written. If
+--   the reader closes its end, that is false, without a SIGPIPE.
+-- read_all_and_close(fd, callback, max_bytes): Reads fd to its end and closes it. Calls back with the data, or with nil if reading fails or
+--   there are more than max_bytes. max_bytes: nil for no limit. Returns a function that stops reading and closes fd, without calling back.
+--: DescriptorFunctions = {
+--:   close = Function({ Descriptor }, {}),
+--:   create_shared_memory = Function({ String, Number }, { Optional(SharedMemory), Optional(String) }),
+--:   read_file_and_close = Function({ Descriptor, Number }, { Optional(String) }),
+--:   create_pipe = Function({}, { Optional(Pipe), Optional(String) }),
+--:   write = Function({ Descriptor, View }, { Optional(Number), Optional(Number) }),
+--:   write_all_and_close = Function({ Descriptor, String, Optional(Function({ Boolean }, {})) }, {}),
+--:   read_all_and_close = Function({ Descriptor, Function({ Optional(String) }, {}), Optional(Number) }, { Function({}, {}) }),
+--: }
 
-local CHUNK = 65536
+local READ_CHUNK_BYTES = 65536
 
-return function(c, memory, watch, share)
-	--: is(share, Optional(Share))
+local M = {}
+
+-- create_descriptor_functions(c, memory, watch, map_shared_memory): watch is SocketEventLoop.watch_descriptor of linux.sockets, so reading
+--   and writing continues while that event loop waits. map_shared_memory is necessary only for SharedMemory.map_pixels.
+function M.create_descriptor_functions(c, memory, watch, map_shared_memory)
+	--: is(map_shared_memory, Optional(MapSharedMemory))
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
 	--: is(watch, Function({ Descriptor, Optional(Function({}, {})), Optional(String) }, {}))
-	local M = {}
+	--: returns(DescriptorFunctions)
 
-	function M.close(fd)
+	local function close(fd)
 		--: is(fd, Descriptor)
 		--: returns()
 		c.close(fd)
 	end
 
-	-- Memory that another process can map from its fd, zeroed. `map` maps it here too, and `write` does without that.
-	local SharedMemory = {}
-	SharedMemory.__index = SharedMemory
+	local SharedMemoryClass = {}
+	SharedMemoryClass.__index = SharedMemoryClass
 
-	-- size: in bytes. name shows in /proc/<pid>/fd.
-	function M.shared_memory(name, size)
+	local function create_shared_memory(name, size)
 		--: is(name, String)
 		--: is(size, Number)
+		--: returns(Optional(SharedMemory), Optional(String))
 		local fd = c.memfd_create(name, c.MFD_CLOEXEC + c.MFD_ALLOW_SEALING)
 		if not fd then return nil, "cannot create shared memory" end
 		if not c.ftruncate(fd, size) then
 			c.close(fd)
 			return nil, "cannot size shared memory"
 		end
-		return setmetatable({ fd = fd, size = size, is_open = true, end_it = nil }, SharedMemory)
+		return setmetatable({ fd = fd, size = size, is_open = true, unmap = nil }, SharedMemoryClass)
 	end
 
-	-- Its pixels, which show at once what is written to them; or nil. After `free`, they are zeros.
-	function SharedMemory:map()
-		if not share then return nil end
-		local pixels, end_it = share(self.fd, self.size)
-		self.end_it = end_it
+	function SharedMemoryClass:map_pixels()
+		--: returns(Optional(memories.UInt32s))
+		if not map_shared_memory then return nil end
+		local pixels, unmap = map_shared_memory(self.fd, self.size)
+		self.unmap = unmap
 		return pixels
 	end
 
-	-- Writes bytes [from, from + count) of source at byte `at`. Returns whether
-	-- that worked.
-	function SharedMemory:write(at, source, from, count)
-		--: is(source, View)
+	function SharedMemoryClass:write(offset, source, source_offset, byte_count)
+		--: is(offset, Number); is(source, View); is(source_offset, Number); is(byte_count, Number)
 		--: returns(Boolean)
-		local sent = 0
-		while sent < count do
-			local n, reason = c.pwrite(self.fd, source:view(from + sent, count - sent), at + sent)
-			if n then
-				sent = sent + n
-			elseif reason ~= c.EINTR then
+		local written_total = 0
+		while written_total < byte_count do
+			local written_bytes, errno = c.pwrite(self.fd, source:view(source_offset + written_total, byte_count - written_total), offset + written_total)
+			if written_bytes then
+				written_total = written_total + written_bytes
+			elseif errno ~= c.EINTR then
 				return false
 			end
 		end
 		return true
 	end
 
-	function SharedMemory:free()
-		local end_it = self.end_it
+	function SharedMemoryClass:free()
+		--: returns()
+		local unmap = self.unmap
 		if self.is_open then c.close(self.fd) end
-		if end_it then end_it() end
-		self.end_it = nil
+		if unmap then unmap() end
+		self.unmap = nil
 		self.is_open = false
 	end
 
-	-- The first size bytes of the file fd, or nil; closes fd either way.
-	-- Another process may have the same descriptor, so where it reads next
-	-- stays as it is.
-	function M.read_and_close(fd, size)
+	local function read_file_and_close(fd, byte_count)
 		--: is(fd, Descriptor)
-		--: is(size, Number)
+		--: is(byte_count, Number)
 		--: returns(Optional(String))
-		local room, parts, got = memory.Bytes(CHUNK), {}, 0
-		while got < size do
-			local n, reason = c.pread(fd, room:subarray(0, min(CHUNK, size - got)), got)
-			if n == 0 or not n and reason ~= c.EINTR then break end
-			if n then
-				parts[#parts + 1] = room:text(0, n)
-				got = got + n
+		local buffer, parts, read_total = memory.Bytes(READ_CHUNK_BYTES), {}, 0
+		while read_total < byte_count do
+			local read_bytes, errno = c.pread(fd, buffer:subarray(0, min(READ_CHUNK_BYTES, byte_count - read_total)), read_total)
+			if read_bytes == 0 or not read_bytes and errno ~= c.EINTR then break end
+			if read_bytes then
+				parts[#parts + 1] = buffer:text(0, read_bytes)
+				read_total = read_total + read_bytes
 			end
 		end
 		c.close(fd)
-		return got == size and table.concat(parts) or nil
+		return read_total == byte_count and table.concat(parts) or nil
 	end
 
-	local function nonblocking(fd)
+	local function set_nonblocking(fd)
 		--: is(fd, Descriptor)
 		--: returns()
-		-- O_ASYNC, O_DIRECT and O_NOATIME, the others that F_SETFL can change, are
-		-- turned off with this: nothing says that they are safe to set.
+		-- F_SETFL also resets O_ASYNC, O_DIRECT and O_NOATIME, because they aren't known to be safe to set.
 		local flags = c.fcntl_F_GETFL(fd) or 0
 		c.fcntl_F_SETFL(fd, band(flags, c.O_APPEND) + c.O_NONBLOCK)
 	end
 
-	-- A pipe's ends, or nil and why: both close-on-exec, the read end
-	-- non-blocking (the write end is meant for the other process).
-	function M.pipe()
+	local function create_pipe()
 		--: returns(Optional(Pipe), Optional(String))
-		local read, write = c.pipe2(c.O_CLOEXEC)
-		if not read or not write then return nil, "cannot make a pipe" end
-		nonblocking(read)
-		return { read = read, write = write }
+		local read_end, write_end = c.pipe2(c.O_CLOEXEC)
+		if not read_end or not write_end then return nil, "cannot make a pipe" end
+		set_nonblocking(read_end)
+		return { read_end = read_end, write_end = write_end }
 	end
 
-	-- write(2) with SIGPIPE blocked for the call, and a SIGPIPE it raised
-	-- taken back, so the process's disposition (inherited by programs it
-	-- starts) stays as it was.
-	local pipe_set, old_mask, pending = c.new.sigset_t(1), c.new.sigset_t(1), c.new.sigset_t(1)
-	c.sigemptyset(pipe_set)
-	c.sigaddset(pipe_set, c.SIGPIPE)
-	local at_once = c.new.timespec(1)
+	-- Writes with SIGPIPE blocked and removes a SIGPIPE that this caused. This doesn't change the signal's disposition, which the programs
+	-- that this process starts would inherit.
+	local sigpipe_set, old_mask, pending = c.new.sigset_t(1), c.new.sigset_t(1), c.new.sigset_t(1)
+	c.sigemptyset(sigpipe_set)
+	c.sigaddset(sigpipe_set, c.SIGPIPE)
+	local no_wait = c.new.timespec(1)
 
-	local function write_quietly(fd, bytes)
+	local function write_without_sigpipe(fd, bytes)
 		--: is(fd, Descriptor)
 		--: is(bytes, View)
-		c.sigprocmask(c.SIG_BLOCK, pipe_set, old_mask)
+		--: returns(Optional(Number), Optional(Number))
+		c.sigprocmask(c.SIG_BLOCK, sigpipe_set, old_mask)
 		c.sigpending(pending)
 		local was_pending = c.sigismember(pending, c.SIGPIPE) == 1
-		local n, reason = c.write(fd, bytes)
-		if reason == c.EPIPE and not was_pending then c.sigtimedwait(pipe_set, nil, at_once) end
+		local written_bytes, errno = c.write(fd, bytes)
+		if errno == c.EPIPE and not was_pending then c.sigtimedwait(sigpipe_set, nil, no_wait) end
 		c.sigprocmask(c.SIG_SETMASK, old_mask, nil)
-		return n, reason
+		return written_bytes, errno
 	end
 
-	-- Writes what fits now, to a pipe or socket that doesn't block. Returns how many bytes, or nil and C's reason.
-	M.write = write_quietly
 
-	-- Whether fd may be written to: one that another process sent may not if it
-	-- is a file, since that can be this process's memory (docs/c.md, "Files that lead into memory").
-	-- C says so with an error.
-	local function takes_writes(fd)
+	-- A descriptor from another process can be a file, and writing to one could change this process's memory (docs/c.md, "Files that lead
+	-- into memory"). c.write refuses files by raising an error.
+	local function is_writable(fd)
 		--: is(fd, Descriptor)
 		--: returns(Boolean)
-		local worked, value = pcall(function()
+		local has_succeeded, value = pcall(function()
 			c.write(fd, memory.view(""))
 			return true
 		end)
-		return worked and value or false
+		return has_succeeded and value or false
 	end
 
-	-- Writes data to fd, a pipe or a socket, and closes it; done(ok)
-	-- (optional) runs after. A reader that goes away ends the write (ok false)
-	-- without a SIGPIPE.
-	function M.write_all(fd, data, done)
+	local function write_all_and_close(fd, data, callback)
 		--: is(fd, Descriptor)
 		--: is(data, String)
-		--: is(done, Optional(Function({ Boolean }, {})))
+		--: is(callback, Optional(Function({ Boolean }, {})))
 		--: returns()
-		nonblocking(fd)
-		local bytes, sent = memory.view(data), 0
-		local function finish(ok)
+		set_nonblocking(fd)
+		local bytes, written_total = memory.view(data), 0
+		local function finish(has_succeeded)
 			watch(fd, nil, nil)
 			c.close(fd)
-			if done then done(ok) end
+			if callback then callback(has_succeeded) end
 		end
-		if not takes_writes(fd) then return finish(false) end
-		local function step()
-			while sent < #data do
-				local n, reason = write_quietly(fd, bytes:view(sent, #data - sent))
-				if n then
-					sent = sent + n
-				elseif reason == c.EAGAIN then
-					return watch(fd, step, "write")
-				elseif reason ~= c.EINTR then
+		if not is_writable(fd) then return finish(false) end
+		local function write_next_chunk()
+			while written_total < #data do
+				local written_bytes, errno = write_without_sigpipe(fd, bytes:view(written_total, #data - written_total))
+				if written_bytes then
+					written_total = written_total + written_bytes
+				elseif errno == c.EAGAIN then
+					return watch(fd, write_next_chunk, "write")
+				elseif errno ~= c.EINTR then
 					return finish(false)
 				end
 			end
 			finish(true)
 		end
-		step()
+		write_next_chunk()
 	end
 
-	-- Reads fd to its end and closes it; done(data, or nil on a read error).
-	-- most: with more bytes than that, it ends with nil; nil: any number. Returns stop(): done isn't called any more.
-	function M.read_all(fd, done, most)
-		--: is(fd, Descriptor); is(most, Optional(Number))
-		--: is(done, Function({ Optional(String) }, {}))
+	local function read_all_and_close(fd, callback, max_bytes)
+		--: is(fd, Descriptor); is(max_bytes, Optional(Number))
+		--: is(callback, Function({ Optional(String) }, {}))
 		--: returns(Function({}, {}))
-		nonblocking(fd)
-		local parts, room, count, is_over = {}, memory.Bytes(CHUNK), 0, false
+		set_nonblocking(fd)
+		local parts, buffer, read_total, is_finished = {}, memory.Bytes(READ_CHUNK_BYTES), 0, false
 		local function close()
-			if is_over then return end
-			is_over = true
+			if is_finished then return end
+			is_finished = true
 			watch(fd, nil, nil)
 			c.close(fd)
 		end
@@ -207,25 +220,36 @@ return function(c, memory, watch, share)
 			--: is(data, Optional(String))
 			--: returns()
 			close()
-			done(data)
+			callback(data)
 		end
-		local function step()
+		local function read_next_chunk()
 			while true do
-				local n, reason = c.read(fd, room)
-				if n == 0 then return finish(table.concat(parts)) end
-				if n then
-					parts[#parts + 1], count = room:text(0, n), count + n
-					if most and count > most then return finish(nil) end
-				elseif reason == c.EAGAIN then
-					return watch(fd, step, "read")
-				elseif reason ~= c.EINTR then
+				local read_bytes, errno = c.read(fd, buffer)
+				if read_bytes == 0 then return finish(table.concat(parts)) end
+				if read_bytes then
+					parts[#parts + 1], read_total = buffer:text(0, read_bytes), read_total + read_bytes
+					if max_bytes and read_total > max_bytes then return finish(nil) end
+				elseif errno == c.EAGAIN then
+					return watch(fd, read_next_chunk, "read")
+				elseif errno ~= c.EINTR then
 					return finish(nil)
 				end
 			end
 		end
-		step()
+		read_next_chunk()
 		return close
 	end
 
-	return M
+	--: extends(SharedMemoryClass, SharedMemory)
+	return {
+		close = close,
+		create_shared_memory = create_shared_memory,
+		read_file_and_close = read_file_and_close,
+		create_pipe = create_pipe,
+		write = write_without_sigpipe,
+		write_all_and_close = write_all_and_close,
+		read_all_and_close = read_all_and_close,
+	}
 end
+
+return M

@@ -209,7 +209,7 @@ local function flush(self)
 		local block = self.unsent_blocks[self.first_unsent_index]
 		if not block then break end
 		local block_bytes = block:size()
-		local sent_bytes, error_message = self.socket:offer(block)
+		local sent_bytes, error_message = self.socket:send_without_waiting(block)
 		if not sent_bytes then return disconnect(self, error_message or "sending failed") end
 		if sent_bytes < block_bytes then
 			self.unsent_blocks[self.first_unsent_index] = block:view(sent_bytes, block_bytes - sent_bytes)
@@ -280,7 +280,7 @@ end
 local function receive(self)
 	--: is(self, Connection)
 	--: returns()
-	local received, error_message = self.socket:recv(RECEIVE_BYTES, 0)
+	local received, error_message = self.socket:receive(RECEIVE_BYTES, 0)
 	if not received then return disconnect(self, error_message == "closed" and "the sound server went away" or error_message or "receiving failed") end
 	self.received_bytes = self.received_bytes .. received.data
 	while #self.received_bytes >= FRAME_HEADER_BYTES and not self.end_reason do

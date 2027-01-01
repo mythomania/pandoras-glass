@@ -17,7 +17,7 @@ local WAITING = 8
 return function(c, memory, socket, log)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
-	--: is(socket, sockets.M)
+	--: is(socket, sockets.SocketEventLoop)
 	--: is(log, Function({ String }, {}))
 	return function(name, asked)
 		--: is(name, String)
@@ -31,11 +31,11 @@ return function(c, memory, socket, log)
 		if not ok then
 			c.close(fd)
 			if why ~= c.EADDRINUSE then return nil, "cannot see whether it runs already: " .. (why and c.strerror(why) or "") end
-			local other, trouble = socket.connect(name, true, true)
+			local other, trouble = socket.connect_to_abstract_name_without_waiting(name)
 			if other then other:close() else log(trouble or "") end
 			return nil, "it runs already"
 		end
-		socket.watch(fd, function()
+		socket.watch_descriptor(fd, function()
 			local is_asked = false
 			for _ = 1, WAITING do
 				local new = c.accept4(fd, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
@@ -46,7 +46,7 @@ return function(c, memory, socket, log)
 			if is_asked then asked() end
 		end)
 		return function()
-			socket.watch(fd, nil)
+			socket.watch_descriptor(fd, nil)
 			c.close(fd)
 		end
 	end

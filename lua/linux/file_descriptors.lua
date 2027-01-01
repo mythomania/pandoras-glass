@@ -1,4 +1,5 @@
--- The descriptor of a file that linux.files opened, for what starts processes with it. Whoever has the file elsewhere can only read it.
+-- The descriptors of files that linux.files has opened, for starting processes with them. Code without this module can only read such a
+-- file.
 local libc = require("c.libc")
 local on_disk = require("files.file_system")
 
@@ -12,7 +13,7 @@ function M.register_descriptor(file, descriptor)
 	descriptors[file] = descriptor
 end
 
--- nil if it wasn't opened here
+-- Returns nil if linux.files hasn't opened the file.
 function M.descriptor_of(file)
 	--: is(file, on_disk.OpenFile)
 	--: returns(Optional(libc.Descriptor))

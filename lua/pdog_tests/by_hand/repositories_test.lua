@@ -449,7 +449,7 @@ local function git_over_http(world)
 	local program = assert(world.commands.open(world.need("git", "GIT")))
 	run(world, program, git.init.call({ git.init.quiet(), git.init.bare(), git.init.text("r.git") }), world.commands.create_path_capability(there.path, "write"))
 	local logins, close = {}, nil
-	local listen = require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)
+	local listen = require("linux.listeners").create_listen_function(support.libc, support.memory, world.sockets, function() end)
 	local listener = assert(listen(0, function(connection)
 		local received, sent, is_answered = "", "", false
 		local function handle()

@@ -20,7 +20,7 @@ return function(support)
 			local last = support.now_ms() + 20000
 			while not is_done() do
 				assert(support.now_ms() < last, "it doesn't end")
-				sockets.wait(100)
+				sockets.wait_for_events(100)
 				assert(#problems == 0, problems[1])
 			end
 		end

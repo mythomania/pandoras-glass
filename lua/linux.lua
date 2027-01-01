@@ -45,7 +45,7 @@ return function(options)
 		requested_libraries[name] = open_library(libraries[name], path or options.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so")
 	end
 	-- The first call into C. No library may be opened after it.
-	if options.process_name then started_process.set_name(system_options.c, options.process_name) end
+	if options.process_name then started_process.set_process_name(system_options.c, options.process_name) end
 	if options.only_c then
 		local opened = { c = system_options.c, memory = system_options.memory, architecture = architecture, libraries = requested_libraries } --: is(opened, child.OpenedLibraries)
 		return opened

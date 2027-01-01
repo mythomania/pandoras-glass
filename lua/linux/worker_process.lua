@@ -16,8 +16,7 @@ local watching = require("linux.watcher")
 
 local LEAVE_MS = 2000
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }) }
---: extends(connections.Connection, streams.Stream)
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
 
 local M = {}
 
@@ -25,7 +24,7 @@ function M.new(opts)
 	--: is(opts, Options)
 	local c = opts.c
 	local program = programs({ c = c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
-	local connect = connections(c, opts.memory, opts.socket)
+	local connect = connections.create_connection_factory(c, opts.memory, opts.socket)
 	local Other = {}
 	Other.__index = Other
 	function Other:read(max)
@@ -80,7 +79,7 @@ function M.inside(c, memory, parent, architecture, root)
 	if c.getppid() ~= parent then return nil end
 	local fd = assert((c.dup(3)), "there is no socket")
 	c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
-	local socket, process, files = sockets(c, memory, function(why) error(why, 0) end), processes(c), files_of(c, memory)
+	local socket, process, files = sockets.create_socket_event_loop(c, memory, function(why) error(why, 0) end), processes.create_process_functions(c), files_of(c, memory)
 	local start = M.new({ c = c, memory = memory, architecture = architecture, root = root, socket = socket, now_ms = process.now_ms }).start
 	local context = { create_disk_folders = function(is_low)
 		--: is(is_low, Boolean)
@@ -93,7 +92,7 @@ function M.inside(c, memory, parent, architecture, root)
 	end, lower_priority = function()
 		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.get_file_system(), random_bytes = files.random, now_ms = process.now_ms, now_unix_seconds = process.unix_time, wait = socket.wait, schedule = socket.schedule, parent_stream = connections(c, memory, socket)(fd) }
+	end, memory = memory, files = files.get_file_system(), random_bytes = files.random, now_ms = process.now_ms, now_unix_seconds = process.now_unix_seconds, wait = socket.wait_for_events, schedule = socket.schedule, parent_stream = connections.create_connection_factory(c, memory, socket)(fd) }
 	--: is(context, worker_processes.WorkerContext)
 	return context, socket
 end

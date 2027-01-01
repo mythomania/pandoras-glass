@@ -155,7 +155,7 @@ lua/applications/desktop_entries.lua Place: folder path
 lua/applications/desktop_entries.lua Options: tools folders languages find_program start
 lua/applications/icon_files.lua Options: list read_file find_file_type
 lua/applications/icon_files.lua Names: icon ids
-lua/applications/on_linux.lua Options: event_loop spawn getenv find_file_type read_file get_folder
+lua/applications/on_linux.lua Options: event_loop getenv find_file_type read_file get_folder
 lua/backdrop/backdrop_renderer.lua BackdropArea: corner_radius_px effects
 lua/backdrop/backdrop_renderer.lua Known: back key
 lua/backdrop/effect_interface.lua Value: name least most first is_whole about
@@ -479,7 +479,7 @@ lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video wait_for_events set_termination_deferred
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -570,7 +570,7 @@ lua/dbus/connection.lua Listening: rule heard text
 lua/dbus/connection.lua Owner: name is_known tells stops
 lua/dbus/connection.lua Teller: tell
 lua/dbus/connection.lua Waiting: done expire
-lua/dbus/connection.lua Sending: bytes fds
+lua/dbus/connection.lua Sending: bytes
 lua/dbus/connection.lua Call: message body reply refuse
 lua/dbus/description.lua Arg: name signature docs notes
 lua/dbus/description.lua Key: name signature docs is_result
@@ -2255,13 +2255,12 @@ lua/linux/commands.lua Options: c memory socket now_ms environment
 lua/linux/commands.lua Seen: size mtime mtime_nsec
 lua/linux/commands.lua Snapshot: files is_whole
 lua/linux/worker_process.lua Options: c memory architecture root socket now_ms
-lua/linux/descriptors.lua Pipe: read write
 lua/linux/desktops.lua Files: read_file list_directory
 lua/linux/desktops.lua Options: c memory socket getenv files now_ms bus log
 lua/linux/desktops.lua Desktops: hyprland other windows stands set_hidden
 lua/linux/tcp_client.lua Options: c memory socket now_ms read_file random_bytes
 lua/linux/drives.lua Options: c memory socket now_ms bus
-lua/linux/termination_signals.lua Ending: hold spawn
+lua/linux/termination_signals.lua TerminationSignals: set_termination_deferred
 lua/linux/fonts.lua Options: c hb memory locale getenv kept_in log
 lua/linux/gnome_desktop.lua Options: bus
 lua/linux/kwin_desktop.lua Files: replace_file remove_file_or_link
@@ -2294,9 +2293,9 @@ lua/linux/file_system_info.lua Mount: path source
 lua/linux/program_names.lua Options: getenv read_file
 lua/linux/luajit_processes.lua Options: c memory architecture root socket now_ms
 lua/linux/running_rows.lua Options: c memory socket now_ms root
-lua/linux/socket_files.lua Options: c memory socket now_ms
-lua/linux/sockets.lua Received: data fds
-lua/linux/stdio_stream.lua Options: c memory socket now_ms
+lua/linux/socket_files.lua SocketFileDependencies: c memory socket now_ms
+lua/linux/sockets.lua ReceivedData: data
+lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory socket now_ms
 lua/linux/steam_plays.lua Options: c memory
 lua/linux/steam_plays.lua Seen: app_id process_id
 lua/linux/power_supplies.lua Machine: devices look
@@ -2311,7 +2310,7 @@ lua/sandboxed_process/child.lua ReadableFile: size read
 lua/sandboxed_process/child.lua SharedMemoryWriter: write
 lua/sandboxed_process/child.lua OpenedLibraries: c memory architecture libraries
 lua/sandboxed_process/child.lua ModulePlatform: memory input_file readable_files shared_memory now_ms write_bytes libraries
-lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable_files shared_memory now_ms write_bytes
+lua/sandboxed_process/child.lua ChildProcessPlatform: memory input_file readable_files shared_memory now_ms write_bytes create_shared_memory
 lua/sandboxed_process/message.lua Message: numbers text
 lua/sandboxed_process/process.lua SandboxLimits: max_memory_bytes
 lua/sandboxed_process/process.lua ProcessHandle: read write close
@@ -4821,3 +4820,9 @@ lua/text/harfbuzz.lua PaintColorStop: offset color
 lua/text/harfbuzz.lua PaintSolid: discriminator color
 lua/ui/user_preferences.lua ScaledFonts: fonts
 lua/unicode/bidi.lua UnresolvedLevelRun: first_index
+lua/linux/connections.lua SocketConnection: fd
+lua/linux/descriptors.lua SharedMemory: fd size write free
+lua/linux/descriptors.lua DescriptorFunctions: close create_shared_memory write
+lua/linux/processes.lua ProcessFunctions: now_ms now_unix_seconds
+lua/linux/sockets.lua Socket: fd send receive close
+lua/linux/sockets.lua SocketEventLoop: schedule wait_for_events

@@ -25,7 +25,7 @@ local function inside(sys, parent, limits, paths)
 	if c.getppid() ~= parent then return nil end
 
 	local fd = assert((c.dup(3)), "there is no socket")
-	local socket = sockets(c, memory, function() end).socket(fd)
+	local socket = sockets.create_socket_event_loop(c, memory, function() end).socket_from_descriptor(fd)
 	local place = assert((c.memfd_create("locked", c.MFD_CLOEXEC)), "cannot create shared memory")
 	-- FFmpeg's own copies have the same place in the file.
 	local film_file = assert((c.dup(0)), "there is no film")

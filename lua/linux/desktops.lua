@@ -24,9 +24,9 @@ local stands = require("window.desktop_window_positions")
 local sway = require("wayland.sway")
 local wire = require("wayland.wire_format")
 
---: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
+--: extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }) }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
 --: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
 -- What is read of an answer at most.
@@ -43,12 +43,12 @@ local function desktops(o)
 	--: is(o, Options)
 	--: returns(Desktops)
 	local c, socket, env = o.c, o.socket, o.getenv
-	local connect_stream = connections(c, o.memory, socket)
+	local connect_stream = connections.create_connection_factory(c, o.memory, socket)
 
 	local function connect(at)
 		--: is(at, String)
 		--: returns(Optional(streams.Stream))
-		local own = socket.connect(at, false)
+		local own = socket.connect_to_path(at)
 		local fd = own and own.fd
 		if not fd then return nil end
 		c.fcntl_F_SETFL(fd, c.O_NONBLOCK)

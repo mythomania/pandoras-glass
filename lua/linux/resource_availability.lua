@@ -13,7 +13,7 @@ local results = require("results")
 local sockets = require("linux.sockets")
 local supplies = require("linux.power_supplies")
 
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
 
 return function(o)
 	--: is(o, Options)

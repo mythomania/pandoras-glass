@@ -15,8 +15,8 @@ local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true })
 local c = sys.c
 
 if arg[1] == "orphan" then
-	local socket = require("linux.sockets")(c, sys.memory, print)
-	local now_ms = require("linux.processes")(c).now_ms
+	local socket = require("linux.sockets").create_socket_event_loop(c, sys.memory, print)
+	local now_ms = require("linux.processes").create_process_functions(c).now_ms
 	local pid
 	local noting = setmetatable({ posix_spawn = function(...)
 		pid = c.posix_spawn(...)
@@ -29,8 +29,8 @@ if arg[1] == "orphan" then
 	local is_there = false
 	process:send_request({ 1 }, "echo", 5000, function(answer) is_there = answer ~= nil end)
 	local one = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
-	local idle = socket.socket(one)
-	while not is_there and not process:find_exit_error_message() do idle:recv(1, 100) end
+	local idle = socket.socket_from_descriptor(one)
+	while not is_there and not process:find_exit_error_message() do idle:receive(1, 100) end
 	io.write(process:find_exit_error_message() or pid, "\n")
 	io.flush()
 	c.kill(c.getpid(), c.SIGKILL)

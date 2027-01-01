@@ -18,13 +18,12 @@ local streams = require("net.streams")
 --: KeptForAll = { serve_connection = Function({ streams.Stream, Function({}, {}) }, {}), end_all_kept = Function({}, {}) }
 --: KeeperPlace = { private_directory = String, stays_ms = Number, keeper_numbers = List(Number) }
 
---: extends(connections.Connection, streams.Stream)
 
 -- How many can wait to be taken.
 local WAITING = 32
 
 return function(c, memory, place, say, begin)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(place, KeeperPlace); is(say, Function({ String }, {})); is(begin, Function({ sockets.M, results.EventLoop, Function({ Number }, {}) }, { KeptForAll }))
+	--: is(c, libc.Library); is(memory, memories.Memory); is(place, KeeperPlace); is(say, Function({ String }, {})); is(begin, Function({ sockets.SocketEventLoop, results.EventLoop, Function({ Number }, {}) }, { KeptForAll }))
 	local files = linux_files(c, memory)
 	-- Its own session, so that nothing that ends the one it was started from ends this, too.
 	c.setsid()
@@ -37,13 +36,13 @@ return function(c, memory, place, say, begin)
 	if not lock then return say("the directory is closed") end
 	if not c.flock(lock, c.LOCK_EX + c.LOCK_NB) then return say("there") end
 
-	local process = processes(c)
+	local process = processes.create_process_functions(c)
 	-- Nobody reads what goes wrong in a handler, which isn't called again then.
-	local socket = sockets(c, memory, function() end)
+	local socket = sockets.create_socket_event_loop(c, memory, function() end)
 	local tools = { now_ms = process.now_ms, schedule = socket.schedule } --: is(tools, results.EventLoop)
 	local count, connected, quiet_since = 0, 0, process.now_ms()
 	local kept = begin(socket, tools, function(now) count, quiet_since = now, process.now_ms() end)
-	local connection, path = connections(c, memory, socket), place.private_directory .. "/socket"
+	local connection, path = connections.create_connection_factory(c, memory, socket), place.private_directory .. "/socket"
 
 	local function take(from)
 		--: is(from, libc.Descriptor)
@@ -72,7 +71,7 @@ return function(c, memory, place, say, begin)
 			return nil, "cannot listen at " .. path .. ": " .. (what and c.strerror(what) or "")
 		end
 		local own = fd
-		socket.watch(own, function() take(own) end)
+		socket.watch_descriptor(own, function() take(own) end)
 		return own
 	end
 
@@ -80,12 +79,12 @@ return function(c, memory, place, say, begin)
 	if not listener then return say(problem or "") end
 	say("there")
 	while true do
-		socket.wait(math.min(1000, place.stays_ms))
+		socket.wait_for_events(math.min(1000, place.stays_ms))
 		if count == 0 and connected == 0 and process.now_ms() - quiet_since >= place.stays_ms then
 			-- Nobody finds it from now on. Who came just before still gets in, and then it stays.
 			files.remove_file_or_link(path)
 			local is_any = take(listener)
-			socket.watch(listener, nil)
+			socket.watch_descriptor(listener, nil)
 			c.close(listener)
 			if not is_any then break end
 			listener, problem = listen()

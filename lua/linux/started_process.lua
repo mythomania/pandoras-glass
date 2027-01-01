@@ -1,11 +1,11 @@
--- What a process of the app does once it has opened the C library. Entry points call these functions instead of C, because the type checker compares what typed files do with it.
+-- What a process of the app does after opening the C library. Entry points call these functions instead of c, because the type checker
+-- checks the use of c only in files with types.
 local libc = require("c.libc")
-
 
 local M = {}
 
--- Sets the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names).
-function M.set_name(c, name)
+-- Sets the name that the kernel displays for this process. Linux truncates it to 15 bytes (pdog.startup.process_names).
+function M.set_process_name(c, name)
 	--: is(c, libc.Library); is(name, String)
 	--: returns()
 	c.prctl_PR_SET_NAME(name)

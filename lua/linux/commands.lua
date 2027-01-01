@@ -26,7 +26,7 @@ local words = require("commands.argument_list")
 --: local On = running.ProcessListener
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall), watch_process = Optional(Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) })) }
 --: Seen = { size = Number, mtime = Number, mtime_nsec = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
@@ -51,8 +51,8 @@ end
 return function(opts)
 	--: is(opts, Options)
 	local c, socket = opts.c, opts.socket
-	local ending = require("linux.termination_signals")(c)
-	local descriptors = descriptors_of(c, opts.memory, socket.watch)
+	local ending = require("linux.termination_signals").create_termination_signals(c)
+	local descriptors = descriptors_of.create_descriptor_functions(c, opts.memory, socket.watch_descriptor)
 	local files = files_of(c, opts.memory)
 	local places = places_of()
 	local M = {}
@@ -173,13 +173,13 @@ return function(opts)
 				self.queued = self.queued - n
 				if n == #first then table.remove(self.queue, 1) else self.queue[1] = first:sub(n + 1) end
 			elseif reason == c.EAGAIN then
-				return socket.watch(fd, function() send(self) end, "write")
+				return socket.watch_descriptor(fd, function() send(self) end, "write")
 			elseif reason ~= c.EINTR then
 				-- It doesn't read any more, which is no failure: `head` does that.
 				self.queue, self.queued, self.is_input_done = {}, 0, true
 			end
 		end
-		socket.watch(fd, nil, nil)
+		socket.watch_descriptor(fd, nil, nil)
 		if self.is_input_done then
 			c.close(fd)
 			self.to = nil
@@ -214,7 +214,7 @@ return function(opts)
 				got = got + n
 				if told then told(room:text(0, n)) end
 			elseif n == 0 or reason ~= c.EAGAIN and reason ~= c.EINTR then
-				socket.watch(fd, nil, nil)
+				socket.watch_descriptor(fd, nil, nil)
 				c.close(fd)
 				self.from[which] = nil
 				self.look_ms = FIRST_LOOK
@@ -225,12 +225,12 @@ return function(opts)
 
 	function Run:pause_reading()
 		self.is_held = true
-		for _, fd in pairs(self.from) do socket.watch(fd, nil, nil) end
+		for _, fd in pairs(self.from) do socket.watch_descriptor(fd, nil, nil) end
 	end
 	function Run:resume_reading()
 		if not self.is_held then return end
 		self.is_held = false
-		for which, fd in pairs(self.from) do socket.watch(fd, function() take(self, which) end) end
+		for which, fd in pairs(self.from) do socket.watch_descriptor(fd, function() take(self, which) end) end
 		-- If it ended meanwhile, what is left in its pipes is only read now.
 		self.ended_at = opts.now_ms()
 		socket.schedule(self.look, self.ended_at)
@@ -333,7 +333,7 @@ return function(opts)
 		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.process_working_directory.path) end
 		local began = opts.now_ms()
 		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = ending.spawn(start, actions, attributes, arguments, environment) end
+		if ok then pid, why = ending.spawn_with_unblocked_signals(start, actions, attributes, arguments, environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
 		if not pid then return give_up(why, "cannot start " .. self.name) end
@@ -387,7 +387,7 @@ return function(opts)
 			run.is_over = true
 			socket.schedule(run.look, nil)
 			for _, fd in pairs(run.from) do
-				socket.watch(fd, nil, nil)
+				socket.watch_descriptor(fd, nil, nil)
 				c.close(fd)
 			end
 			run.from = {}
@@ -396,8 +396,8 @@ return function(opts)
 			if before and told then told.file_changes = compare(before, snapshot(writable)) end
 			if told then on.on_exit(told) end
 		end
-		socket.watch(out_read, function() take(run, 1) end)
-		socket.watch(said_read, function() take(run, 2) end)
+		socket.watch_descriptor(out_read, function() take(run, 1) end)
+		socket.watch_descriptor(said_read, function() take(run, 2) end)
 		if opts.watch_process then stop_watching = opts.watch_process(id, run.look) end
 		socket.schedule(run.look, began + FIRST_LOOK)
 		return run

@@ -23,7 +23,7 @@ local tls = require("net.tls")
 -- Debian and its kin, Arch, NixOS, Alpine; Fedora and its kin; openSUSE.
 local CERTIFICATES = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem" }
 
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.ContentDecoder }), tls = Optional(c_tls.Library) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }), decoder = Function({}, { net_http.ContentDecoder }), tls = Optional(c_tls.Library) }
 
 --: local Tools = networks.NetworkClientDependencies
 --: extends(Tools, routes.HttpServiceDependencies)
@@ -48,7 +48,7 @@ return function(opts)
 		end
 		return nil, "this system has no trusted root certificates"
 	end
-	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, create_program_connector = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, create_program_connector = speaking.create_program_connector_factory({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
 		create_tls_connector = function(host, port, is_allowed)
 			--: is(host, String)
 			--: is(port, Number)

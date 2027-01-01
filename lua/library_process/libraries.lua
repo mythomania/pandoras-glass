@@ -46,7 +46,7 @@ local values = require("library_process.protocol")
 --: Heard = Function({ List(Value) }, { Optional(Value) })
 --: HeardLater = Function({ List(Value), Function({ Value }, {}) }, {})
 --: Changed = Function({ String, Optional(String) }, {})
---: LibraryStarterOptions = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: LibraryStarterOptions = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local M = {}
 
@@ -166,7 +166,7 @@ local function flush(self)
 	local fd, connection = self.fd, self.connection
 	while fd and connection and #self.out > 0 do
 		local first = self.out[1] or ""
-		local sent, why = connection:offer(self.opts.memory.view(first):view(self.sent, #first - self.sent))
+		local sent, why = connection:send_without_waiting(self.opts.memory.view(first):view(self.sent, #first - self.sent))
 		if not sent then return self.opts.log(why or "") end
 		if sent == 0 then break end
 		self.sent = self.sent + sent
@@ -176,7 +176,7 @@ local function flush(self)
 		end
 	end
 	-- What doesn't fit now goes once there's room: a library that works doesn't read.
-	if fd then self.opts.socket.watch(fd, self.on_ready, #self.out > 0 and "both" or "read") end
+	if fd then self.opts.socket.watch_descriptor(fd, self.on_ready, #self.out > 0 and "both" or "read") end
 end
 
 local function say(self, word, id, name, list)
@@ -270,11 +270,11 @@ local function receive(self)
 	local connection = self.connection
 	if not connection then return end
 	if #self.out > 0 then flush(self) end
-	local got = connection:recv(ROOM, 0)
+	local got = connection:receive(ROOM, 0)
 	if not got then
 		-- It closed the socket, and most likely ends now, or has, which says more.
 		local fd = self.fd
-		if fd then self.opts.socket.watch(fd, nil) end
+		if fd then self.opts.socket.watch_descriptor(fd, nil) end
 		self.programs.reap(self.pid, self.opts.now_ms() + LEAVE_MS, function(how) forget_all(self, self.refusal or how) end)
 		self.pid = 0
 		return
@@ -305,7 +305,7 @@ local function start(self)
 		c.close(ours)
 		return why or ""
 	end
-	self.pid, self.fd, self.connection, self.read, self.refusal = pid, ours, self.opts.socket.socket(ours), values.reader(), nil
+	self.pid, self.fd, self.connection, self.read, self.refusal = pid, ours, self.opts.socket.socket_from_descriptor(ours), values.reader(), nil
 	self.sent, self.messages = 0, 0
 	self.on_ready = function() receive(self) end
 	local environment, more = {}, {}

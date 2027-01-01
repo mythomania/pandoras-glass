@@ -11,7 +11,7 @@ local function wait_for(sockets, is_done)
 	local give_up = support.now_ms() + 20000
 	while not is_done() do
 		assert(support.now_ms() < give_up, "nothing happens")
-		sockets.wait(20)
+		sockets.wait_for_events(20)
 	end
 end
 
@@ -115,7 +115,7 @@ function tests.files_that_change_are_heard_of()
 	local count = #heard
 	stop()
 	directory.write("three", "")
-	for _ = 1, 3 do sockets.wait(10) end
+	for _ = 1, 3 do sockets.wait_for_events(10) end
 	eq(#heard, count)
 	eq(watching.file(directory.path .. "/none", function() end), nil)
 	watching.close()

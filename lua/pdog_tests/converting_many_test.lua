@@ -24,7 +24,7 @@ local function wait_until(is_done)
 	local give_up = support.now_ms() + 60000
 	while not is_done() do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 20)
+		idle:receive(16, 20)
 	end
 end
 local JPEG, PNG = assert(picture_formats.read("jpeg")), assert(picture_formats.read("png"))
@@ -191,7 +191,7 @@ end
 -- The same over the connection to another process, though both sides are in this one.
 function T.what_is_told_over_a_connection()
 	local apart, c = require("image.conversion_process"), support.libc
-	local connect = require("linux.connections")(c, memory, sockets)
+	local connect = require("linux.connections").create_connection_factory(c, memory, sockets)
 	local sides = {}
 	local function start()
 		return apart.create_conversion_client(function()
@@ -252,7 +252,7 @@ end
 
 function T.many_get_another_width_over_a_connection()
 	local apart = require("image.conversion_process")
-	local connect = require("linux.connections")(support.libc, memory, sockets)
+	local connect = require("linux.connections").create_connection_factory(support.libc, memory, sockets)
 	local function start()
 		return apart.create_conversion_client(function()
 			local c = support.libc

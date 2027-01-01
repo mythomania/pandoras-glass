@@ -19,7 +19,7 @@ local folders = require("folders.folder")
 --: Options = {
 --:   c = libc.Library,
 --:   memory = memories.Memory,
---:   socket = sockets.M,
+--:   socket = sockets.SocketEventLoop,
 --:   now_ms = Function({}, { Number }),
 --:   bus = Function({}, { services.Bus }),
 --: }

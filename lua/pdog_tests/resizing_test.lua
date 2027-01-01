@@ -108,7 +108,7 @@ local function wait(ask)
 	local give_up = support.now_ms() + 60000
 	while not is_done do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 20)
+		idle:receive(16, 20)
 	end
 	return value, why
 end

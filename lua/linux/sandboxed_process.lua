@@ -11,7 +11,7 @@ local sockets = require("linux.sockets")
 -- What times in /proc/<pid>/stat are counted in: 100 a second for every program (USER_HZ in include/asm-generic/param.h).
 local TICK_MS = 10
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
 
 return function(opts)
 	--: is(opts, Options)
@@ -34,17 +34,17 @@ return function(opts)
 			c.close(own)
 			return nil, why
 		end
-		local id, conn = pid, opts.socket.socket(own)
+		local id, conn = pid, opts.socket.socket_from_descriptor(own)
 		local place, came = nil, {} --: is(place, Optional(libc.Descriptor)); is(came, List(libc.Descriptor))
 		local function drop()
 			for _, fd in ipairs(came) do c.close(fd) end
 			came = {}
 		end
 
-		local other = { set_readable_handler = function(handler) opts.socket.watch(own, handler) end, read = function(max)
-			local got = conn:recv(max, 0)
+		local other = { set_readable_handler = function(handler) opts.socket.watch_descriptor(own, handler) end, read = function(max)
+			local got = conn:receive(max, 0)
 			if not got then return nil end
-			for _, fd in ipairs(got.fds) do came[#came + 1] = fd end
+			for _, fd in ipairs(got.received_descriptors) do came[#came + 1] = fd end
 			return got.data
 		end, write = function(bytes) conn:send(bytes) end, accept_message_attachments = function(kind)
 			if kind == "p" and not place and #came == 1 then

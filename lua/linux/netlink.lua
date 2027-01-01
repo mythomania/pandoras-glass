@@ -28,7 +28,7 @@ local values = require("library_process.protocol")
 --: Listened = Function({ Optional(Trouble) }, {})
 --: Waiting = { answers = List(Fields), done = Done }
 --: Question = { name = String, how = String, fields = Map(String, Value), done = Done }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, read = Function({ String }, { Optional(String) }) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, read = Function({ String }, { Optional(String) }) }
 --: Connection = { family = Family, fd = Optional(Descriptor), kind = Number, last = Number, waiting = Map(Number, Waiting), queue = List(Question), heard = List(Heard), on_ready = List(Function({}, {})),
 --:     groups = Map(String, Number), is_ready = Boolean, trouble = Optional(Trouble) }
 
@@ -145,7 +145,7 @@ return function(opts)
 		local fd = self.fd
 		if not fd then return end
 		self.fd = nil
-		opts.socket.watch(fd, nil)
+		opts.socket.watch_descriptor(fd, nil)
 		c.close(fd)
 		local why = self.trouble or trouble("gone", "it was closed", 0)
 		for number in pairs(self.waiting) do finish(self, number, why) end
@@ -213,7 +213,7 @@ return function(opts)
 		for group, number in pairs(family.groups) do
 			if number > 0 then self.groups[group] = number end
 		end
-		opts.socket.watch(fd, function() receive(self) end)
+		opts.socket.watch_descriptor(fd, function() receive(self) end)
 		if self.is_ready then return self end
 		-- Its number is only known to the running kernel.
 		local control, trouble_ = M.connect("nlctrl")
@@ -249,7 +249,7 @@ return function(opts)
 		-- Group 1 is the kernel's; 2 is udev's, once it has done its part.
 		local fd, reason = open(c.NETLINK_KOBJECT_UEVENT, 1)
 		if not fd then return nil, c.strerror(reason ?? 0) end
-		opts.socket.watch(fd, function()
+		opts.socket.watch_descriptor(fd, function()
 			local room = memory.Bytes(ROOM)
 			local count, why = c.read(fd, room)
 			if not count then
@@ -263,7 +263,7 @@ return function(opts)
 			if action then heard(action, path ?? "", facts) end
 		end)
 		return function()
-			opts.socket.watch(fd, nil)
+			opts.socket.watch_descriptor(fd, nil)
 			c.close(fd)
 		end
 	end

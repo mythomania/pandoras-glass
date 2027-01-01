@@ -23,7 +23,7 @@ local starting = require("terminals.starting")
 -- code: what it returned, or nil if a signal ended it
 --: local Ending = starting.ExitStatus
 --: local On = starting.TerminalProcessListener
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }), watch = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
 
 local CHUNK, MOST_WAITING = 65536, 16 * 1048576
 -- How much is read before others have their turn, and how long what it has left behind can go on writing after its end.
@@ -33,8 +33,8 @@ return function(options)
 	--: is(options, Options)
 	local c, socket, memory = options.c, options.socket, options.memory
 	local files = require("linux.files")(c, memory)
-	local ending = require("linux.termination_signals")(c)
-	local descriptors = require("linux.descriptors")(c, memory, socket.watch)
+	local ending = require("linux.termination_signals").create_termination_signals(c)
+	local descriptors = require("linux.descriptors").create_descriptor_functions(c, memory, socket.watch_descriptor)
 	local room = memory.Bytes(CHUNK)
 
 	local function found(command)
@@ -70,8 +70,8 @@ return function(options)
 	function Program:watch()
 		local fd = self.fd
 		if not fd then return end
-		if self.is_held and #self.queue == 0 then return socket.watch(fd, nil, nil) end
-		socket.watch(fd, function()
+		if self.is_held and #self.queue == 0 then return socket.watch_descriptor(fd, nil, nil) end
+		socket.watch_descriptor(fd, function()
 			if not self.is_held then self:read() end
 			self:send()
 		end, #self.queue == 0 and "read" or self.is_held and "write" or "both")
@@ -91,7 +91,7 @@ return function(options)
 				-- EIO: nobody has the other side open any more, which can change until the program has ended.
 				if reason ~= c.EAGAIN and not self.is_silent then
 					self.is_silent = true
-					socket.watch(fd, nil, nil)
+					socket.watch_descriptor(fd, nil, nil)
 				end
 				return true
 			end
@@ -154,7 +154,7 @@ return function(options)
 		local fd = self.fd
 		self.fd, self.queue, self.waiting = nil, {}, 0
 		if fd then
-			socket.watch(fd, nil, nil)
+			socket.watch_descriptor(fd, nil, nil)
 			c.close(fd)
 		end
 	end
@@ -208,7 +208,7 @@ return function(options)
 		-- `fd` and `peers` came after that list, and O_CLOEXEC closes them.
 		if ok then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, command.directory) end
 		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = ending.spawn(path, actions, attributes, command.program_and_arguments, command.environment) end
+		if ok then pid, why = ending.spawn_with_unblocked_signals(path, actions, attributes, command.program_and_arguments, command.environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
 		let_go()

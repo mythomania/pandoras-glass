@@ -87,9 +87,9 @@ function T.a_bus_that_refuses_or_is_silent()
 			if path == "/none" then return nil, "no such socket" end
 			eq(abstract, path == "name")
 			return { fd = -1, send = function() return true end, close = function() closed = closed + 1 end,
-				recv = function(_, _, timeout)
+				receive = function(_, _, timeout)
 					now = now + timeout
-					return { data = answer, fds = {}, served = false }
+					return { data = answer, received_descriptors = {}, has_served_others = false }
 				end }
 		end })
 	answer = "REJECTED EXTERNAL\r\n"
@@ -202,8 +202,8 @@ local function served(received)
 		connect = function()
 			return { fd = -1, close = function() closed[1] = true end,
 				send = function(_, bytes) sent[#sent + 1] = bytes return true end,
-				recv = function()
-					return { data = table.remove(greeting, 1) or table.remove(received, 1) or "", fds = {}, served = false }
+				receive = function()
+					return { data = table.remove(greeting, 1) or table.remove(received, 1) or "", received_descriptors = {}, has_served_others = false }
 				end }
 		end })
 	return assert(bus.connect("unix:path=/bus", 100)), sent

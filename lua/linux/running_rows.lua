@@ -19,7 +19,7 @@ local watching = require("linux.watcher")
 --: Options = {
 --:   c = libc.Library,
 --:   memory = memories.Memory,
---:   socket = sockets.M,
+--:   socket = sockets.SocketEventLoop,
 --:   now_ms = Function({}, { Number }),
 --:   root = String,
 --: }

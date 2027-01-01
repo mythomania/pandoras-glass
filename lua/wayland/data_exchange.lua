@@ -4,7 +4,7 @@
 --
 --   selections(conn, seat, pipes, later) -> selections
 --     conn: wayland.connection; seat: its wl_seat
---     pipes: linux.descriptors' pipe, close, read_all and write_all
+--     pipes: linux.descriptors' DescriptorFunctions
 --     later(fn): runs fn from within the window's poll
 --   selections:offer(which, offered, serial): as "clipboard" or "primary", until another program replaces it; nil withdraws it. serial: of
 --     the input event that caused it
@@ -103,14 +103,14 @@ local function read(self, sel, offer, mime, fn, most)
 		answer(nil)
 		return stop
 	end
-	local pipe = self.pipes.pipe()
+	local pipe = self.pipes.create_pipe()
 	if not pipe then
 		answer(nil)
 		return stop
 	end
-	self.conn:send(offer, sel.kind.receive, wire.string(mime), { pipe.write })
-	self.pipes.close(pipe.write)
-	close = self.pipes.read_all(pipe.read, answer, most)
+	self.conn:send(offer, sel.kind.receive, wire.string(mime), { pipe.write_end })
+	self.pipes.close(pipe.write_end)
+	close = self.pipes.read_all_and_close(pipe.read_end, answer, most)
 	return stop
 end
 
@@ -245,7 +245,7 @@ local function source_of(self, sel, offered, ended, event)
 			offered.provide_data(read_string(payload, 0), function(bytes)
 				if is_over then return end
 				is_over = true
-				if bytes then self.pipes.write_all(fd, bytes) else self.pipes.close(fd) end
+				if bytes then self.pipes.write_all_and_close(fd, bytes) else self.pipes.close(fd) end
 			end)
 		elseif opcode == k.ev_cancelled then
 			conn:destroy(source, 1)
@@ -376,7 +376,7 @@ end
 
 function M.new(conn, seat, pipes, later)
 	--: is(conn, Connection)
-	--: is(pipes, descriptors.M)
+	--: is(pipes, descriptors.DescriptorFunctions)
 	--: is(later, Function({ Function({}, {}) }, {}))
 	--: returns(Selections)
 	local all = {}
@@ -389,7 +389,7 @@ function M.new(conn, seat, pipes, later)
 end
 
 function M.of_desktop(conn, seat, pipes, later, in_front)
-	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.M); is(later, Function({ Function({}, {}) }, {})); is(in_front, Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }))
+	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.DescriptorFunctions); is(later, Function({ Function({}, {}) }, {})); is(in_front, Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }))
 	--: returns(Optional(system_clipboard.SystemClipboard))
 	local all = {} --: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, is_meant = nil, on_drag = function() end, keys = function() return nil end }, Selections)

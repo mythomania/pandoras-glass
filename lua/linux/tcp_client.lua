@@ -22,14 +22,13 @@ local NEXT_MS, ASK_MS, GIVE_UP_MS = 250, 2000, 30000
 local ANSWER = 65536
 local DNS_PORT = 53
 
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }) }
---: extends(connections.Connection, streams.Stream)
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }) }
 --: Allowed = Optional(Function({ String }, { Boolean }))
 
 return function(opts)
 	--: is(opts, Options)
 	local c, socket, memory, now_ms = opts.c, opts.socket, opts.memory, opts.now_ms
-	local connection = connections(c, memory, socket)
+	local connection = connections.create_connection_factory(c, memory, socket)
 
 	local function reason_of(reason)
 		--: is(reason, Optional(Number))
@@ -68,7 +67,7 @@ return function(opts)
 		local servers = dns.list_name_servers(opts.read_file("/etc/resolv.conf") or "")
 		if #servers == 0 then servers = { "\127\0\0\1" } end
 		local open_ones = {}
-		--: is(open_ones, List(connections.Connection))
+		--: is(open_ones, List(connections.SocketConnection))
 		local at, is_done, waiting, found, last_why = 0, false, 2, {}, nil
 		--: is(found, List(String))
 		--: is(last_why, Optional(String))
@@ -155,13 +154,13 @@ return function(opts)
 		--: is(done, streams.StreamCallback)
 		--: returns(Function({}, {}))
 		local tried, is_done, at, going, addresses = {}, false, 0, 0, {}
-		--: is(tried, List(connections.Connection))
+		--: is(tried, List(connections.SocketConnection))
 		--: is(addresses, List(String))
 		local why = "no address"
 		local function next_one() end
 		local function give_up() end
 		local function finish(stream, trouble)
-			--: is(stream, Optional(connections.Connection))
+			--: is(stream, Optional(connections.SocketConnection))
 			--: is(trouble, Optional(String))
 			--: returns()
 			if is_done then return end

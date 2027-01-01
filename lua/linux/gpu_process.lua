@@ -49,7 +49,7 @@ local values = require("library_process.protocol")
 --: Modifier = { modifier_hi = Number, modifier_lo = Number }
 --: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, max_width_px = Number, max_height_px = Number }
 --: Exported = Function({ Optional(Export) }, {})
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }),
 --:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String, Boolean }, {}),
 --:     new_writer = Optional(Function({ solid.Costs }, { Writer })), starts_after_ms = Optional(Number) }
 -- What writes orders in place of draw.gpu_painter, for a process that doesn't draw windows.
@@ -150,8 +150,8 @@ function Card:start()
 		c.close(ours)
 		return trouble
 	end
-	self.pid, self.fd, self.connection, self.read = pid, ours, opts.socket.socket(ours), values.reader()
-	opts.socket.watch(ours, self.on_ready)
+	self.pid, self.fd, self.connection, self.read = pid, ours, opts.socket.socket_from_descriptor(ours), values.reader()
+	opts.socket.watch_descriptor(ours, self.on_ready)
 	local kept_in = opts.kept_in()
 	local environment = { HOME = opts.getenv("HOME") or "/" }
 	--: is(environment, Map(String, Value))
@@ -263,9 +263,9 @@ end
 function Card:receive()
 	local connection = self.connection
 	if not connection then return end
-	local got = connection:recv(ROOM, 0)
+	local got = connection:receive(ROOM, 0)
 	if not got then return self:lose("its process ended", false) end
-	for _, fd in ipairs(got.fds) do self.fds[#self.fds + 1] = fd end
+	for _, fd in ipairs(got.received_descriptors) do self.fds[#self.fds + 1] = fd end
 	if got.data == "" then return end
 	local messages = self.read(got.data) or {}
 	for _, message in ipairs(messages) do

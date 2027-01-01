@@ -1,6 +1,6 @@
 -- The conversation with one virtual machine of QEMU, by QMP (docs/interop/qmp-spec.rst in QEMU's source).
 --
---   qmp(tools, reach) -> a Conversation. reach: to its socket, as linux.socket_files has it. QEMU talks to one at a time on a socket and lets others wait, so all that is to use a machine
+--   qmp(tools, reach) -> a Conversation. reach: to its socket, as linux.socket_files makes it. QEMU talks to one at a time on a socket and lets others wait, so all that is to use a machine
 --     share one Conversation. It's opened once something is asked
 --   ask(steps, command, arguments, is_change, fail, next): next(what it returned), or fail(Trouble)
 --   follow(heard, lost) -> stop: heard(event, data) for each, such as "SHUTDOWN"; lost(why): nothing is heard any more, until somebody asks again

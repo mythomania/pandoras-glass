@@ -100,8 +100,8 @@ return function(o)
 			end
 		end
 		local carried
-		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes")(c).unix_time, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
-		local socket = require("linux.sockets")(c, memory, log)
+		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes").create_process_functions(c).now_unix_seconds, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
+		local socket = require("linux.sockets").create_socket_event_loop(c, memory, log)
 		local await, answer, is_started, left = require("linux.request_socket").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
 		local function quoted(text)
 			--: is(text, String)
@@ -147,7 +147,7 @@ return function(o)
 				turn = turn + 1
 				local is_waiting = not answer and on_disk.find_file_type(carried) ~= nil
 				if is_waiting then
-					socket.wait(AGAIN_MS)
+					socket.wait_for_events(AGAIN_MS)
 					left, within = left - AGAIN_MS, within - AGAIN_MS
 				end
 			until not is_waiting or trouble ~= "nobody is there" or within <= 0

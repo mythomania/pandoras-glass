@@ -12,7 +12,7 @@ local idle, other_end = pair()
 
 local function pump()
 	assert(other_end.fd)
-	repeat until not idle:recv(16, 0).served
+	repeat until not idle:receive(16, 0).has_served_others
 end
 
 local function be(v) return string.char(math.floor(v / 2 ^ 24) % 256, math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256) end
@@ -85,10 +85,10 @@ function Server:handle(command, tag, rest)
 end
 
 function Server:read()
-	local got, why = self.socket:recv(65536, 0)
+	local got, why = self.socket:receive(65536, 0)
 	if not got then
 		self.ended = why
-		return sockets.watch(self.socket.fd, nil)
+		return sockets.watch_descriptor(self.socket.fd, nil)
 	end
 	self.input = self.input .. got.data
 	while #self.input >= 20 do
@@ -115,7 +115,7 @@ local function server(given)
 		if self.is_away then return nil, "nobody is there" end
 		local theirs, ours = pair()
 		self.socket, self.input = theirs, ""
-		if not self.is_deaf then sockets.watch(theirs.fd, function() self:read() end) end
+		if not self.is_deaf then sockets.watch_descriptor(theirs.fd, function() self:read() end) end
 		return ours
 	end
 	return self
@@ -125,7 +125,7 @@ end
 local function program(one, key)
 	local self = { log = {}, now = 1000 }
 	local wakes = {}
-	self.out = output.create_sound_output({ connect = function() return one.connect() end, read_cookie = function() return key end, watch = sockets.watch,
+	self.out = output.create_sound_output({ connect = function() return one.connect() end, read_cookie = function() return key end, watch = sockets.watch_descriptor,
 		schedule = function(handler, time) wakes[handler] = time end, now_ms = function() return self.now end, memory = memory,
 		log = function(message) self.log[#self.log + 1] = message end, app_name = "Test", app_id = "org.example.Test" })
 	function self.later(ms)
@@ -501,7 +501,7 @@ function T.a_server_that_doesnt_answer()
 	p = program(s)
 	local one = p.out:play({ samples_per_second = 48000, channels = 8, read_samples = function(_, count) return memory.Floats(count * 8) end })
 	p.later(0)
-	sockets.watch(s.socket.fd, nil)
+	sockets.watch_descriptor(s.socket.fd, nil)
 	s:wants(s.created[1], 2 ^ 31)
 	p.later(10)
 	for _ = 1, 100 do
@@ -510,10 +510,10 @@ function T.a_server_that_doesnt_answer()
 	end
 	eq(p.out.error_message, nil)
 	-- It wakes up, and what waited goes on.
-	sockets.watch(s.socket.fd, function() s:read() end)
+	sockets.watch_descriptor(s.socket.fd, function() s:read() end)
 	p.later(10)
 	eq(#s.created[1].data, 48000 * 32 + s.created[1].length)
-	sockets.watch(s.socket.fd, nil)
+	sockets.watch_descriptor(s.socket.fd, nil)
 	one:get_position_samples()
 	p.later(7000)
 	has(p.log[1], "doesn't answer")

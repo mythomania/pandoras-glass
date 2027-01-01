@@ -23,7 +23,7 @@ lua/applications/on_linux.lua: Options
 lua/backdrop/backdrop_renderer.lua: Known
 lua/backdrop/effect_interface.lua: Value Effect Rect Kind
 lua/bind/bind.lua: Opened Outside
-lua/bind/lifetimes.lua: Ending Kind Cell Kept Held Waiting Made Shown Outside
+lua/bind/lifetimes.lua: Kind Cell Kept Held Waiting Made Shown Outside
 lua/bind/argument_checks.lua: Address
 lua/bind/claims.lua: Trouble Argument Reading
 lua/bind/conventions.lua: Library Function_
@@ -480,7 +480,6 @@ lua/linux/worker_process.lua: Options
 lua/linux/desktops.lua: Files Options
 lua/linux/tcp_client.lua: Options Allowed Found
 lua/linux/drives.lua: Options
-lua/linux/termination_signals.lua: Ending
 lua/linux/fonts.lua: Options
 lua/linux/gnome_desktop.lua: Options
 lua/linux/kwin_desktop.lua: Files Options Asked
@@ -497,8 +496,6 @@ lua/linux/file_system_info.lua: Mount
 lua/linux/program_names.lua: Options
 lua/linux/luajit_processes.lua: Options
 lua/linux/running_rows.lua: Options
-lua/linux/socket_files.lua: Options
-lua/linux/stdio_stream.lua: Options
 lua/linux/steam_plays.lua: Options Seen
 lua/linux/power_supplies.lua: Machine
 lua/linux/system.lua: Options Which

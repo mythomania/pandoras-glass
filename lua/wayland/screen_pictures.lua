@@ -113,7 +113,7 @@ local function take_all(o, with_pointer, told)
 			elseif event == 1 then output.is_upside_down = read_u32(content, 0) % 2 == 1 -- flags
 			elseif event == 2 then -- ready
 				local offer, room = output.offer, output.room
-				local channels, px = offer and FORMATS[offer.format], room and room:map()
+				local channels, px = offer and FORMATS[offer.format], room and room:map_pixels()
 				if not offer or not channels or not px then return finish(nil, "the screenshot can't be read") end
 				output.picture = upright(o.memory, px, offer, channels, output.turn, output.is_upside_down)
 				look_if_done()

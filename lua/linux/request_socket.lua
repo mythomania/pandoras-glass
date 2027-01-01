@@ -29,7 +29,7 @@ local function address(c, path)
 end
 
 function M.answering(c, memory, socket, log)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.M); is(log, Function({ String }, {}))
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.SocketEventLoop); is(log, Function({ String }, {}))
 	return function(path, came)
 		--: is(path, String); is(came, Function({ String, RequestConnection }, {}))
 		if #path > 107 then return nil, "the path of the socket is too long: " .. path end
@@ -46,7 +46,7 @@ function M.answering(c, memory, socket, log)
 		local function take(new)
 			--: is(new, libc.Descriptor)
 			--: returns()
-			local one, line, heard, is_over = socket.socket(new), "", nil, false
+			local one, line, heard, is_over = socket.socket_from_descriptor(new), "", nil, false
 			--: is(heard, Optional(Function({}, {})))
 			local process = nil --: is(process, Optional(Number))
 			-- A struct ucred: three numbers of 32 bits, the lowest byte first on what this runs on; the first is the process. 0: it's in a namespace that this one doesn't see.
@@ -65,8 +65,8 @@ function M.answering(c, memory, socket, log)
 				one:close()
 			end, set_disconnect_callback = function(fn) heard = fn end } --: is(waiter, RequestConnection)
 			local is_asked = false
-			socket.watch(new, function()
-				local got, trouble = one:recv(LINE, 0)
+			socket.watch_descriptor(new, function()
+				local got, trouble = one:receive(LINE, 0)
 				if got then
 					if is_asked or got.data == "" then return end
 					line = line .. got.data
@@ -87,7 +87,7 @@ function M.answering(c, memory, socket, log)
 				if heard then heard() end
 			end)
 		end
-		socket.watch(fd, function()
+		socket.watch_descriptor(fd, function()
 			for _ = 1, WAITING do
 				local new = c.accept4(fd, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
 				if not new then break end
@@ -95,7 +95,7 @@ function M.answering(c, memory, socket, log)
 			end
 		end)
 		return function()
-			socket.watch(fd, nil)
+			socket.watch_descriptor(fd, nil)
 			c.close(fd)
 			c.unlink(path)
 		end
@@ -103,16 +103,16 @@ function M.answering(c, memory, socket, log)
 end
 
 function M.awaiting(c, memory, socket)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.M)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.SocketEventLoop)
 	return function(path, line, within_ms)
 		--: is(path, String); is(line, String); is(within_ms, Number)
 		local one = nil --: is(one, Optional(sockets.Socket))
 		local left = within_ms
 		while not one do
-			one = socket.connect(path)
+			one = socket.connect_to_path(path)
 			if not one then
 				if left <= 0 then return nil, "nobody is there" end
-				socket.wait(AGAIN_MS)
+				socket.wait_for_events(AGAIN_MS)
 				left = left - AGAIN_MS
 			end
 		end
@@ -123,7 +123,7 @@ function M.awaiting(c, memory, socket)
 		end
 		local all = {} --: is(all, List(String))
 		while true do
-			local got, trouble = one:recv(65536, -1)
+			local got, trouble = one:receive(65536, -1)
 			if not got then
 				one:close()
 				if trouble ~= "closed" then return nil, trouble end

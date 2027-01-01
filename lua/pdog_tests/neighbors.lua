@@ -27,16 +27,16 @@ function M.new(support)
 	local c, memory = support.libc, support.memory
 	local problems, closing, count = {}, {}, 0
 	local sockets = support.connections(function(text) problems[#problems + 1] = text end)
-	local processes = require("linux.processes")(c)
+	local processes = require("linux.processes").create_process_functions(c)
 	local function random(size)
 		local file = assert(support.files.open_file_for_reading("/dev/urandom"))
 		local bytes = assert(file:read(size))
 		file:close()
 		return bytes
 	end
-	local tools = { now_ms = processes.now_ms, now_unix_seconds = processes.unix_time, schedule = sockets.schedule, decoder = support.zlib.create_decoder, random_bytes = random }
+	local tools = { now_ms = processes.now_ms, now_unix_seconds = processes.now_unix_seconds, schedule = sockets.schedule, decoder = support.zlib.create_decoder, random_bytes = random }
 	local dial = require("linux.tcp_client")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random_bytes = random })
-	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
+	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream").create_program_connector_factory({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	-- What a log has of all that is wrapped with this watcher: call_observer.CallLogEntry, but no content.
 	world.log = {}
@@ -137,7 +137,7 @@ function M.new(support)
 		local last = processes.now_ms() + PATIENCE_MS
 		while not is_done() do
 			if processes.now_ms() > last then error("it doesn't end" .. (what and ": " .. what() or ""), 2) end
-			sockets.wait(50)
+			sockets.wait_for_events(50)
 			assert(#problems == 0, problems[1])
 		end
 	end

@@ -13,13 +13,13 @@ local sockets = require("linux.sockets")
 -- Until a process that was told to end is gone, it's asked about this often (ms).
 local REAP_MS = 10
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }) }
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
 
 return function(opts)
 	--: is(opts, Options)
 	local c = opts.c
 	local files = require("linux.files")(c, opts.memory)
-	local ending = require("linux.termination_signals")(c)
+	local ending = require("linux.termination_signals").create_termination_signals(c)
 	local bin = opts.root .. "/bin/"
 	local loader = bin .. "ld-musl-" .. opts.architecture .. ".so.1"
 	local luajit = bin .. (opts.architecture == "aarch64" and "luajit-aarch64-bin" or "luajit-bin")
@@ -55,7 +55,7 @@ return function(opts)
 			if ok and fd > 3 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
 		local pid
-		if ok then pid, reason = ending.spawn(glibc or loader, actions, nil, arguments, {}) end
+		if ok then pid, reason = ending.spawn_with_unblocked_signals(glibc or loader, actions, nil, arguments, {}) end
 		c.posix_spawn_file_actions_destroy(actions)
 		return pid, not pid and "cannot start a process: " .. (reason and c.strerror(reason) or "") or nil
 	end

@@ -40,7 +40,7 @@ local function wait_for(is_done)
 	local give_up = support.now_ms() + 30000
 	while not is_done() do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 end
 
@@ -186,7 +186,7 @@ T.whoever_waits_is_not_ended = function()
 	local answer, why
 	process:send_request({ 7 }, "echo", 50, function(...) answer, why = ... end)
 	local go_on = support.now_ms() + 1300 -- longer than it takes until it's looked after
-	while support.now_ms() < go_on do idle:recv(16, 50) end
+	while support.now_ms() < go_on do idle:receive(16, 50) end
 	eq(answer, nil)
 	eq(why, nil)
 	c.kill(pids[process], c.SIGCONT)
