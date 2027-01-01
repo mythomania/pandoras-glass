@@ -80,6 +80,16 @@ return function(c, memory, log)
 		end, set_accepted_type = do_nothing, finish_reading = do_nothing }
 	end
 
+	-- new_source: nil if the clipboard has no data of this program anymore.
+	local function set_clipboard_source(new_source)
+		--: is(new_source, Optional(FormattedDataSource))
+		--: returns()
+		local previous_source = clipboard_source
+		clipboard_source = new_source
+		local on_offer_ended = previous_source and previous_source.data_source.on_offer_ended
+		if on_offer_ended then on_offer_ended("replaced") end
+	end
+
 	local function handle_native_event(event)
 		--: is(event, NativeWindowEvent)
 		--: returns()
@@ -99,7 +109,7 @@ return function(c, memory, log)
 				bytes = length and buffer:text(0, length)
 			end
 			if callback then callback(bytes) end
-		elseif event_type == c.WIN_OFFER_GONE then clipboard_source = nil
+		elseif event_type == c.WIN_OFFER_GONE then set_clipboard_source(nil)
 		elseif event_type == c.WIN_DRAG_ENDED then
 			local formatted_source, callback = dragged_source, on_drag_ended
 			dragged_source, on_drag_ended = nil, do_nothing
@@ -114,7 +124,7 @@ return function(c, memory, log)
 		--: is(formatted_source, Optional(FormattedDataSource))
 		--: returns()
 		local has_succeeded = c.win_offer(create_format_ids_buffer(formatted_source and formatted_source.formats or {}))
-		if has_succeeded then clipboard_source = formatted_source else log("another program holds on to the clipboard") end
+		if has_succeeded then set_clipboard_source(formatted_source) else log("another program holds on to the clipboard") end
 	end
 
 	local data_exchange = {
