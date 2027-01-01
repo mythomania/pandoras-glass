@@ -625,6 +625,25 @@ function M.find_faults(style, questions)
 	end
 
 	local gaps = {} --: is(gaps, Map(String, PositionAnswers))
+	-- By the text of a condition: the kinds of nodes with a gap or a depth that asks for it.
+	local asking_kinds = {} --: is(asking_kinds, Map(String, Set(String)))
+	local function note_conditions(answers, kind)
+		--: is(answers, Optional(PositionAnswers)); is(kind, String)
+		--: returns()
+		for _, case in ipairs(M.list_answer_cases(answers)) do
+			for _, asked_condition in ipairs(case.conditions) do
+				local function note(one)
+					--: is(one, Condition)
+					--: returns()
+					local text = format_condition(one)
+					local kinds = asking_kinds[text] or {}
+					kinds[kind], asking_kinds[text] = true, kinds
+					for _, inner in ipairs(one.inner_conditions) do note(inner) end
+				end
+				note(asked_condition)
+			end
+		end
+	end
 	for _, known in ipairs(questions.places) do
 		local place = known.position
 		local neighbors = { next = known.next, last = known.last } --: is(neighbors, NeighborKinds)
@@ -636,11 +655,24 @@ function M.find_faults(style, questions)
 			end)
 		end
 		if gap then gaps[place.inside .. "\t" .. place.after .. "\t" .. place.before] = gap end
-		if known.can_line then ask("depth", place, describe_position(place), neighbors, nil) end
+		note_conditions(gap, place.inside)
+		if known.can_line then note_conditions(ask("depth", place, describe_position(place), neighbors, nil), place.inside) end
+	end
+	-- By kind: the kinds whose nodes can be joined to one of it, or one of it to them. A condition is about all nodes that are joined.
+	local joined_kinds = {} --: is(joined_kinds, Map(String, Set(String)))
+	local function note_join(kind, other)
+		--: is(kind, String); is(other, String)
+		--: returns()
+		local kinds = joined_kinds[kind] or {}
+		kinds[other], joined_kinds[kind] = true, kinds
 	end
 	for _, join in ipairs(questions.child_positions) do
 		local own = ask("run", { inside = join.parent, after = join.field, before = join.child }, "of " .. join.child .. " as " .. join.field .. " of " .. join.parent, { next = nil, last = nil }, nil)
 		for _, case in ipairs(M.list_answer_cases(own)) do
+			if case.answer == "joined" then
+				note_join(join.parent, join.child)
+				note_join(join.child, join.parent)
+			end
 			local only = case.conditions[1]
 			if only and (#case.conditions > 1 or only.discriminator ~= "same operator" or case.answer ~= "joined") then
 				add_fault("not allowed", "whether " .. join.child .. " as " .. join.field .. " of " .. join.parent .. " is joined to it depends on something, and only same_operator() can join two")
@@ -713,6 +745,20 @@ function M.find_faults(style, questions)
 		end
 	end
 
+	-- Returns whether something in a node of this kind, or in one that can be joined to it, depends on the condition.
+	local function is_asked_in(kind, condition_text)
+		--: is(kind, String); is(condition_text, String)
+		--: returns(Boolean)
+		local kinds, reached, is_reached = asking_kinds[condition_text] or {}, { kind }, { [kind] = true } --: is(reached, List(String)); is(is_reached, Set(String))
+		for _, one in ipairs(reached) do
+			if kinds[one] then return true end
+			for other in pairs(joined_kinds[one] or {}) do
+				if not is_reached[other] then reached[#reached + 1], is_reached[other] = other, true end
+			end
+		end
+		return false
+	end
+
 	-- A condition may only depend on the author's line break at a gap if formatting keeps that gap as it was.
 	local asked = {} --: is(asked, Set(String))
 	local function check_broken(one)
@@ -727,8 +773,11 @@ function M.find_faults(style, questions)
 				if gap then
 					for_each_condition_values({ gap }, { next = known.next, last = known.last }, function(truth)
 						local own = decide(gap, truth)
-						if own and own.answer ~= "keep" and is_line(own) ~= (truth[text] or false) then
-							add_fault("unstable", "whether the author has a line " .. describe_position(known.position) .. " decides something, but the gap itself is " .. own.answer .. " when " .. format_condition_values(truth))
+						-- An answer that doesn't depend on the line break is the same with and without one.
+						local is_changed = truth[text] == nil and is_asked_in(known.position.inside, text) or truth[text] ~= nil and own ~= nil and is_line(own) ~= truth[text]
+						if own and own.answer ~= "keep" and is_changed then
+							local condition_text = format_condition_values(truth)
+							add_fault("unstable", "whether the author has a line " .. describe_position(known.position) .. " decides something, but the gap itself is " .. own.answer .. (condition_text ~= "" and " when " .. condition_text or ""))
 							return true
 						end
 						return false
