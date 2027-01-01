@@ -43,7 +43,7 @@ local M = {}
 -- outliner: another one, with writing.outlines' languages, which outlined() gives.
 -- of(at): of the file at this address, as files.previous_versions has it. later(f): runs f soon.
 --: Since = { of = Function({ String, earlier.PreviousContentCallback }, { Optional(Function({}, {})) }), later = Function({ Function({}, {}) }, {}) }
---: Coloring = { since = Optional(Since), outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
+--: Coloring = { since = Optional(Since), outliner = Optional(colorers.SyntaxHighlighter), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.SyntaxHighlighter, language = Optional(String) }
 -- is_shared: other windows of the file show the same text, with the same changes.
 --: Text = { is_shared = Boolean, tools = Optional(List(way.Tool)), field = fields.Field, page = Function({ looks.StyleSheet, List(things.PageElement) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.StyleSheet }, { List(things.PageElement) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
@@ -55,7 +55,7 @@ local M = {}
 -- starts_over: it reads otherwise now, so nothing that was done to it can be undone. is_recoded: the earlier version may read otherwise, too. is_again: it's to be read once it's written.
 -- hearers: of the next reading. closers: hear once nothing more is going to be written.
 --: File = { at = String, waiting = List(Function({}, {})), views = List(View_), state = Optional(State) }
---: State = { given = Version, form = text_files.Form, coming = Optional(Version), theirs = Optional(Version), trouble = Optional(String), is_again = Boolean, is_unwritable = Boolean, starts_over = Boolean, version = Optional(String), hearers = List(Function({ Optional(String) }, {})), closers = List(Function({}, {})), is_recoded = Boolean, encoding = encoded.Encoded, noted = changes.Changes, applying = Optional(way.Applying) }
+--: State = { given = Version, form = text_files.Form, coming = Optional(Version), theirs = Optional(Version), trouble = Optional(String), is_again = Boolean, is_unwritable = Boolean, starts_over = Boolean, version = Optional(String), hearers = List(Function({ Optional(String) }, {})), closers = List(Function({}, {})), is_recoded = Boolean, encoding = encoded.Encoded, noted = changes.ChangeLog, applying = Optional(way.Applying) }
 
 -- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
 -- shortened the file, reading the missing part would end this program, and if it changed the file, what is typed would belong to another text.
@@ -355,25 +355,25 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local own_view = { around = around, field = on, show = function() if is_comparing and not since_commit then show_difference() end end, mark = mark, is_changed = is_changed, recoded = recoded, look_again = look_again } --: is(own_view, View_)
 	file.views[#file.views + 1] = own_view
-		local language, outer = languages.find_by_file(coloring.languages, around.resource.name, begins)
+		local language, outer = languages.find_language_by_file(coloring.languages, around.resource.name, begins)
 	if language then
 		local name, around_it = language.name, outer and outer.name
-		on:set_highlighting_session(coloring.colorer.open(name, function(most) return fields.find_text_up_to(on:get_content(), most) end, around_it))
+		on:set_highlighting_session(coloring.colorer.open_session(name, function(most) return fields.find_text_up_to(on:get_content(), most) end, around_it))
 		colors_of = function(content)
 			--: is(content, Version)
 			--: returns(Optional(colorers.HighlightingSession))
-			return coloring.colorer.open(name, function(most) return fields.find_text_up_to(content, most) end, around_it)
+			return coloring.colorer.open_session(name, function(most) return fields.find_text_up_to(content, most) end, around_it)
 		end
 	end
 	local is_code = language ~= nil and not PROSE[language.name]
 	if language and is_code then
-		local code = { line_comment_marker = language.line, block_comment_markers = language.block_comment_markers, default_indentation = nil, block_words = language.blocks } --: is(code, fields.CodeOptions)
+		local code = { line_comment_marker = language.line_comment_marker, block_comment_markers = language.block_comment_markers, default_indentation = nil, block_words = language.block_words } --: is(code, fields.CodeOptions)
 		on:set_code_options(code)
 	end
 	local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
-	if outliner and outlined and name_here and languages.find_by_name(outlined(), name_here) then
-		local reader = outliner --: is(reader, colorers.Colorer)
-		on:set_outline_reader(function(told) return outlines.read(reader, name_here, on:get_text(), on:get_byte_count(), told) end)
+	if outliner and outlined and name_here and languages.find_language_by_name(outlined(), name_here) then
+		local reader = outliner --: is(reader, colorers.SyntaxHighlighter)
+		on:set_outline_reader(function(told) return outlines.request_outline(reader, name_here, on:get_text(), on:get_byte_count(), told) end)
 	end
 	local folding, folds = on.folding, own.folds
 	-- Only where the text is what it was then.
@@ -434,14 +434,14 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	local function top(sheet)
 		--: is(sheet, looks.StyleSheet)
 		--: returns(List(things.PageElement))
-		noted:read("trouble")
+		noted:record_read("trouble")
 		local out, now = s.encoding.top(sheet.trouble), s.trouble --: is(out, List(things.PageElement))
 		local why = applied and applied.problem()
 		if why then out[#out + 1] = { discriminator = "text", key = "problem", style_rule = sheet.trouble, text = why } end
 		if now then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = now, live_region_politeness = "alert" } end
 		local choices = {} --: is(choices, List(String))
 		if s.theirs then
-			noted:read("unsaved")
+			noted:record_read("unsaved")
 			choices[1], choices[2] = "keep_mine", "take_theirs"
 			if not against then choices[#choices + 1] = is_comparing and "hide_changes" or "show_changes" end
 		end
@@ -468,7 +468,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if not old or old.should_wrap_lines ~= now.should_wrap_lines or old.has_indentation_guides ~= now.has_indentation_guides or old.has_visible_whitespace ~= now.has_visible_whitespace or old.has_selection_match_highlights ~= now.has_selection_match_highlights or old.is_cursor_position_visible ~= now.is_cursor_position_visible or old.is_cursor_position_always_visible ~= now.is_cursor_position_always_visible then shows = now end
 		return { title = around.resource.name, style_sheet = sheet, header_elements = above, main_element = { discriminator = "field", key = "text", accessible_name = around.resource.name, text_field = on, font_family = is_code and "fixed" or nil, tab_width = is_code and TAB or nil, should_indent_wrapped_lines = is_code, has_line_numbers = numbers, display_options = shows } }
 	end, is_troubled = function()
-		noted:read("trouble")
+		noted:record_read("trouble")
 		return s.trouble ~= nil or #s.encoding.top(nil) > 0
 	end, bytes = function() return text_files.write(on:get_text(), s.form) end, file_bytes = function() return text_files.write(fields.get_version_text(s.given), s.form) end, now = function(file, mine)
 		--: is(file, String); is(mine, String)
@@ -502,8 +502,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 		settled()
 	end, unsaved = function()
-		noted:read("unsaved")
-		noted:read("trouble")
+		noted:record_read("unsaved")
+		noted:record_read("trouble")
 		return is_changed()
 	end, out = function(out)
 		--: is(out, Map(String, json.Json))
@@ -523,7 +523,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if now then out.coming = text_files.digest_of(now) end
 		return { discriminator = "object", fields = out }
 	end, actions = function()
-		noted:read("unsaved")
+		noted:record_read("unsaved")
 		local other, out, is_unsaved = s.theirs, {}, is_changed()
 		--: is(out, List(invoking.Action))
 		local function add(id, run)
@@ -646,7 +646,7 @@ function open(around, coloring, join, told, given_encoding)
 			return go_on()
 		end
 		local file = begun or { at = shares and at or "", waiting = {}, views = {}, state = nil } --: is(file, File)
-		local state = { given = read.content, form = read.form, coming = nil, theirs = nil, trouble = nil, is_again = false, is_unwritable = false, starts_over = false, version = around.version and around.version() or nil, hearers = {}, closers = {}, is_recoded = false, encoding = encoding, noted = changes.new(), applying = nil } --: is(state, State)
+		local state = { given = read.content, form = read.form, coming = nil, theirs = nil, trouble = nil, is_again = false, is_unwritable = false, starts_over = false, version = around.version and around.version() or nil, hearers = {}, closers = {}, is_recoded = false, encoding = encoding, noted = changes.create_change_log(), applying = nil } --: is(state, State)
 		file.state = state
 		if not given_encoding then
 			encoding.on(function() if file.views[1] then file.views[1].recoded() end end, function() return file.views[1] ~= nil and file.views[1].is_changed() end)

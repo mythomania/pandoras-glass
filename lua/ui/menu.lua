@@ -33,7 +33,7 @@ local function create_menu(options)
 	--: returns(Menu)
 	local subs = {}
 	--: is(subs, Map(String, Menu))
-	return setmetatable({ menu_options = options, items = options.list_items, changes = change_tracking.new(), is_menu_open = false, open_x = nil, open_y = nil, active_key = nil, is_focus_requested = false,
+	return setmetatable({ menu_options = options, items = options.list_items, changes = change_tracking.create_change_log(), is_menu_open = false, open_x = nil, open_y = nil, active_key = nil, is_focus_requested = false,
 		parent_menu = nil, submenus = subs, type_ahead = type_ahead.new(), timer = nil, pending_item_key = nil, previous_pointer = nil, key_with_closed_submenu = nil, parent_item_key = nil }, Menu)
 end
 M.new = create_menu
@@ -42,7 +42,7 @@ M.new = create_menu
 -- menu must call this.
 function Menu:get_open_state()
 	--: returns(Boolean, Optional(Number), Optional(Number))
-	self.changes:read("open")
+	self.changes:record_read("open")
 	return self.is_menu_open, self.open_x, self.open_y
 end
 
@@ -316,7 +316,7 @@ function Menu:get_item_control(item)
 	--: is(item, MenuItem)
 	--: returns(controls.ControlProperties)
 	local key = item.key
-	self.changes:read(key)
+	self.changes:record_read(key)
 	local submenu, is_submenu_open = item.list_submenu_items and self:get_submenu(item), nil
 	--: is(is_submenu_open, Optional(Boolean))
 	if submenu then is_submenu_open = submenu:get_open_state() end

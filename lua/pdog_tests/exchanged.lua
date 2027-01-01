@@ -4,8 +4,8 @@ local M = {}
 local function text_of(support, name) return support.read(support.root .. "/data/net/" .. name) end
 function M.format(support, kind)
 	local module = require("net.content_lines")
-	if kind == "contacts" then return module.read(text_of(support, "vcard.abnf")) end
-	return module.read(text_of(support, "icalendar.abnf") .. text_of(support, "icalendar.added.abnf"))
+	if kind == "contacts" then return module.format_from_grammar(text_of(support, "vcard.abnf")) end
+	return module.format_from_grammar(text_of(support, "icalendar.abnf") .. text_of(support, "icalendar.added.abnf"))
 end
 -- From data/tests/times/zoneinfo: some files of the IANA database, 2026f, as zic made them.
 function M.zones_of(support)

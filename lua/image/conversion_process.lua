@@ -91,7 +91,7 @@ function M.create_conversion_client(open_stream)
 		is_closed = true
 		if link then link:close() end
 	end, on_converter_exit = nil } --: is(converter, batch_conversion.ImageConverter)
-	link = streams.link(stream, { on_data = function(data)
+	link = streams.create_link(stream, { on_data = function(data)
 		for _, message in ipairs(decode_messages(data)) do if not is_closed then handle_message(message_protocol.decode_texts(message)) end end
 	end, on_ended = function(exit_error_message)
 		local on_converter_exit = converter.on_converter_exit
@@ -140,7 +140,7 @@ function M.serve_conversions(stream, converter)
 			end)
 		end
 	end
-	link = streams.link(stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do handle_message(message_protocol.decode_texts(message)) end end, on_ended = function() is_over = true end })
+	link = streams.create_link(stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do handle_message(message_protocol.decode_texts(message)) end end, on_ended = function() is_over = true end })
 	return function() return is_over end
 end
 

@@ -1,58 +1,57 @@
--- A language server (Language Server Protocol 3.17) for any Helper: what an editor of others speaks with. lsp.lua is the other side.
+-- A server of the Language Server Protocol (3.17) for editors that gets its answers from a language assistant. writing.language_client is
+-- the other side.
 --
---   language_server.serve(tools, helper, folder, options) -> hear(bytes): what the editor sends
---     helper: a helper.Helper of a folder. folder: its path, for an editor that doesn't say which one it has open. options:
---       send_bytes(bytes): to the editor
---       files_changed(names): the editor says that files of the folder were changed, added or removed; also a folder with all that was in it
---       read_unopened(name, told): what the Helper takes for the content of a file that isn't open, as places in it are lines for an editor
---       editor_left(is_good, why): once, when the editor is done with the server. is_good: it said so before ("shutdown"). why: what went wrong, if something did
+-- The content of an open file is what the editor has sent. After each change of a text or of files in the folder, the problems of all open
+-- texts are requested again, those of the changed text first, and sent with the version that they are for.
 --
--- What counts of a file that is open is what the editor sends. After every change, and after every file that changed in the folder, the problems of all open texts are asked for anew, those of the
--- changed one first, and told with the version that they are about. A Helper tells nothing of files that aren't open, so neither does this.
--- A question about a text that changes before it's answered is refused (ContentModified), as its places would be others.
--- Files outside of the folder have no answers.
-local helpers = require("writing.language_assistant")
+-- A request is answered with ContentModified if its text changes before the answer. There are no answers for files outside of the folder.
+local language_assistants = require("writing.language_assistant")
 local json = require("web.json")
-local lsp_texts = require("writing.lsp_texts")
+local language_server_protocol = require("writing.language_server_protocol")
 local results = require("results")
-local rpc = require("net.rpc")
-local schema = require("net.schema")
+local rpc = require("net.json_rpc_peer")
+local schema = require("net.json_schema")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Running = results.Operation
---: LanguageServing = { files_changed = Function({ List(String) }, {}), read_unopened = Function({ String, results.ResultCallback(results.Content(String)) }, { Running }), send_bytes = Function({ String }, {}), editor_left = Function({ Boolean, Optional(String) }, {}) }
--- A text as lines. line_starts: of lsp_texts.lines. is_unreadable: it can't be read
---: Lined = { whole_text = String, line_starts = List(Number), is_unreadable = Optional(Boolean) }
--- A file that is open, or was until now. wanted_text: what the editor has; nil once it's closed. editor_uri, told_version: as the editor says them. helper_text: what the Helper has;
--- is_changing: it's about to have another one. is_refused: the Helper doesn't take it. once_followed: called when the Helper has what is wanted, or never will
---: EditorText = { edited_name = String, editor_uri = String, told_version = Optional(Number), wanted_text = Optional(Lined), helper_text = Optional(helpers.OpenText), is_changing = Boolean, is_refused = Boolean, once_followed = List(Function({}, {})), problem_search = Optional(Running) }
+-- on_files_changed(relative_paths): The editor has reported that files or folders were changed, added or deleted.
+-- read_unopened_text(relative_path, callback): Returns the content of a file that isn't open, as the assistant sees it. It's needed to
+-- convert byte offsets to lines.
+-- send_bytes(bytes): Sends data to the editor.
+-- on_editor_disconnected(is_expected, error_message): Called once. is_expected: The editor has sent "shutdown" before.
+--: LanguageServerListener = { on_files_changed = Function({ List(String) }, {}), read_unopened_text = Function({ String, results.ResultCallback(results.Content(String)) }, { results.Operation }), send_bytes = Function({ String }, {}), on_editor_disconnected = Function({ Boolean, Optional(String) }, {}) }
+-- line_starts: As language_server_protocol.list_line_starts returns them. is_unreadable: The file couldn't be read.
+--: IndexedText = { full_text = String, line_starts = List(Number), is_unreadable = Optional(Boolean) }
+-- A file that is open in the editor or was until now. editor_text: The content in the editor, or nil after it was closed. editor_version:
+-- As the editor has sent it. assistant_text: What the assistant has. is_changing: A change is being sent to the assistant. is_rejected: The
+-- assistant can't open the file. on_assistant_text_current: Called when the assistant has the content of the editor or can't get it.
+--: EditorText = { relative_path = String, editor_uri = String, editor_version = Optional(Number), editor_text = Optional(IndexedText), assistant_text = Optional(language_assistants.OpenText), is_changing = Boolean, is_rejected = Boolean, on_assistant_text_current = List(Function({}, {})), problem_request = Optional(results.Operation) }
 
--- "Response Message" and "Error Codes"
-local INVALID_REQUEST, NOT_READY, FAILED, CHANGED, CANCELLED = -32600, -32002, -32803, -32801, -32800
--- What to wait before the Helper is asked again if it doesn't say so itself.
-local AGAIN_MS = 1000
+-- Error codes of the protocol: InvalidRequest, ServerNotInitialized, RequestFailed, ContentModified, RequestCancelled.
+local INVALID_REQUEST, SERVER_NOT_INITIALIZED, REQUEST_FAILED, CONTENT_MODIFIED, REQUEST_CANCELLED = -32600, -32002, -32803, -32801, -32800
+-- The delay before a retry if the assistant doesn't say when to try again.
+local RETRY_DELAY_MS = 1000
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
-local NOTHING = {} --: is(NOTHING, Fields)
-local NULL = { discriminator = "null" } --: is(NULL, Json)
-local SEVERITIES = { mistake = 1, doubt = 2, hint = 4 }
-local function object(fields)
+local get_fields, get_items, get_text, get_number = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
+local NO_FIELDS = {} --: is(NO_FIELDS, Fields)
+local JSON_NULL = { discriminator = "null" } --: is(JSON_NULL, Json)
+local SEVERITY_NUMBERS = { mistake = 1, doubt = 2, hint = 4 }
+local function json_object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
 	return { discriminator = "object", fields = fields }
 end
-local function list(items)
+local function json_list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
 	return { discriminator = "list", items = items }
 end
 
--- JSON only has valid UTF-8, and a file can have anything.
-local function valid(text)
+-- Replaces invalid UTF-8, which JSON can't contain.
+local function replace_invalid_utf8(text)
 	--: is(text, String)
 	--: returns(String)
 	if json.is_utf8(text) then return text end
@@ -60,400 +59,402 @@ local function valid(text)
 	for i, code in ipairs((utf8.decode_lossy(text))) do parts[i] = utf8.encode_code_point(code) end
 	return table.concat(parts)
 end
-local function lined(content)
+local function index_lines(content)
 	--: is(content, String)
-	--: returns(Lined)
-	return { whole_text = content, line_starts = lsp_texts.lines(content), is_unreadable = nil }
+	--: returns(IndexedText)
+	return { full_text = content, line_starts = language_server_protocol.list_line_starts(content), is_unreadable = nil }
 end
 
-function M.serve(tools, helper, folder, options)
-	--: is(tools, results.EventLoop); is(helper, helpers.LanguageAssistant); is(folder, String); is(options, LanguageServing)
+-- folder_path: The folder of the assistant. The editor can set another one when it initializes the server.
+-- Returns a function that takes the bytes from the editor.
+function M.create_language_server(event_loop, language_assistant, folder_path, listener)
+	--: is(event_loop, results.EventLoop); is(language_assistant, language_assistants.LanguageAssistant); is(folder_path, String); is(listener, LanguageServerListener)
 	--: returns(Function({ String }, {}))
-	local root = "file://" .. lsp_texts.escaped((folder:gsub("/$", ""))) .. "/"
-	-- "new": before "initialize"; "ready"; "done": after "shutdown"; "over": after "exit"
-	local state, is_utf8, has_markdown, can_watch = "new", false, true, false
-	--: is(state, OneOf("new", "ready", "done", "over"))
-	local all = {} --: is(all, Map(String, EditorText))
-	local asked = {} --: is(asked, Map(Json, Running))
-	local latest = nil --: is(latest, Optional(String))
-	local peer = nil --: is(peer, Optional(rpc.Peer))
-	local function note(method, params)
+	local root_uri = "file://" .. language_server_protocol.percent_encode_path((folder_path:gsub("/$", ""))) .. "/"
+	-- server_state: "new" before "initialize", "done" after "shutdown", "over" after "exit".
+	local server_state, is_utf8, has_markdown, can_watch = "new", false, true, false
+	--: is(server_state, OneOf("new", "ready", "done", "over"))
+	local editor_texts = {} --: is(editor_texts, Map(String, EditorText))
+	local running_requests = {} --: is(running_requests, Map(Json, results.Operation))
+	local last_changed_path = nil --: is(last_changed_path, Optional(String))
+	local current_peer = nil --: is(current_peer, Optional(rpc.JsonRpcPeer))
+	local function send_notification(method, params)
 		--: is(method, String); is(params, Fields)
 		--: returns()
-		local own = peer
-		if own and state ~= "over" then own.send_notification(method, params) end
+		local known_peer = current_peer
+		if known_peer and server_state ~= "over" then known_peer.send_notification(method, params) end
 	end
 
-	local function name_of(uri)
+	local function relative_path_from_uri(uri)
 		--: is(uri, String)
 		--: returns(Optional(String))
-		local whole, start = lsp_texts.plain(uri), lsp_texts.plain(root)
-		return whole:sub(1, #start) == start and #whole > #start and whole:sub(#start + 1) or nil
+		local decoded_uri, decoded_root_uri = language_server_protocol.percent_decode_uri(uri), language_server_protocol.percent_decode_uri(root_uri)
+		return decoded_uri:sub(1, #decoded_root_uri) == decoded_root_uri and #decoded_uri > #decoded_root_uri and decoded_uri:sub(#decoded_root_uri + 1) or nil
 	end
-	local function uri_of(name)
-		--: is(name, String)
+	local function uri_from_relative_path(relative_path)
+		--: is(relative_path, String)
 		--: returns(String)
-		local own = all[name]
-		return own and own.wanted_text and own.editor_uri or root .. lsp_texts.escaped(name)
+		local editor_text = editor_texts[relative_path]
+		return editor_text and editor_text.editor_text and editor_text.editor_uri or root_uri .. language_server_protocol.percent_encode_path(relative_path)
 	end
-	local function range_of(text, from_byte, to_byte)
-		--: is(text, Lined); is(from_byte, Number); is(to_byte, Number)
+	local function json_range_from_byte_range(indexed_text, start_byte, end_byte)
+		--: is(indexed_text, IndexedText); is(start_byte, Number); is(end_byte, Number)
 		--: returns(Json)
-		local function position(byte)
-			--: is(byte, Number)
+		local function json_position_from_byte_offset(byte_offset)
+			--: is(byte_offset, Number)
 			--: returns(Json)
-			local line, character = lsp_texts.position_of(text.whole_text, text.line_starts, byte, is_utf8)
-			return object({ line = line, character = character })
+			local line, character = language_server_protocol.position_from_byte_offset(indexed_text.full_text, indexed_text.line_starts, byte_offset, is_utf8)
+			return json_object({ line = line, character = character })
 		end
-		return object({ start = position(from_byte), ["end"] = position(to_byte) })
+		return json_object({ start = json_position_from_byte_offset(start_byte), ["end"] = json_position_from_byte_offset(end_byte) })
 	end
-	local function byte_at(text, position)
-		--: is(text, Lined); is(position, Optional(Json))
+	local function byte_offset_from_json_position(indexed_text, position)
+		--: is(indexed_text, IndexedText); is(position, Optional(Json))
 		--: returns(Number)
-		local own = fields_of(position) or NOTHING
-		return lsp_texts.byte_of(text.whole_text, text.line_starts, number_of(own.line) or 0, number_of(own.character) or 0, is_utf8)
+		local position_fields = get_fields(position) or NO_FIELDS
+		return language_server_protocol.byte_offset_from_position(indexed_text.full_text, indexed_text.line_starts, get_number(position_fields.line) or 0, get_number(position_fields.character) or 0, is_utf8)
 	end
 
-	-- Places as Locations. steps: what this belongs to. next_(locations): in the same order; nil for a file that can't be read
-	local function locate(places, steps, next_)
-		--: is(places, List(helpers.TextPlace)); is(steps, results.OperationSequence); is(next_, Function({ List(Json) }, {}))
+	-- Converts the ranges to Locations, in the same order. Leaves out files that can't be read.
+	local function create_locations(file_ranges, operations, callback)
+		--: is(file_ranges, List(language_assistants.FileTextRange)); is(operations, results.OperationSequence); is(callback, Function({ List(Json) }, {}))
 		--: returns()
-		local texts, out = {}, {}
-		--: is(texts, Map(String, Lined)); is(out, List(Json))
-		local function go(i)
-			--: is(i, Number)
+		local unopened_texts, locations = {}, {}
+		--: is(unopened_texts, Map(String, IndexedText)); is(locations, List(Json))
+		local function add_locations_from(index)
+			--: is(index, Number)
 			--: returns()
-			local one = places[i]
-			if one == nil then return next_(out) end
-			local open = all[one.name]
-			local text = open and open.wanted_text or texts[one.name]
-			if text == nil then
-				return steps.set_current_operation(options.read_unopened(one.name, function(result)
-					texts[one.name] = result.discriminator == "done" and lined(result.value) or { whole_text = "", line_starts = {}, is_unreadable = true }
-					if steps.is_canceled() then return next_(out) end
-					go(i)
+			local file_range = file_ranges[index]
+			if file_range == nil then return callback(locations) end
+			local editor_text = editor_texts[file_range.relative_path]
+			local indexed_text = editor_text and editor_text.editor_text or unopened_texts[file_range.relative_path]
+			if indexed_text == nil then
+				return operations.set_current_operation(listener.read_unopened_text(file_range.relative_path, function(result)
+					unopened_texts[file_range.relative_path] = result.discriminator == "done" and index_lines(result.value) or { full_text = "", line_starts = {}, is_unreadable = true }
+					if operations.is_canceled() then return callback(locations) end
+					add_locations_from(index)
 				end))
 			end
-			if text.is_unreadable ~= true then out[#out + 1] = object({ uri = uri_of(one.name), range = range_of(text, one.from_byte, one.to_byte) }) end
-			go(i + 1)
+			if indexed_text.is_unreadable ~= true then locations[#locations + 1] = json_object({ uri = uri_from_relative_path(file_range.relative_path), range = json_range_from_byte_range(indexed_text, file_range.start_byte, file_range.end_byte) }) end
+			add_locations_from(index + 1)
 		end
-		go(1)
+		add_locations_from(1)
 	end
 
 	-- Problems --------------------------------------------------------------------------------
-	local look
-	local function publish(own, problems, locations)
-		--: is(own, EditorText); is(problems, List(helpers.Problem)); is(locations, List(Json))
+	local request_problems
+	local function send_diagnostics(editor_text, problems, locations)
+		--: is(editor_text, EditorText); is(problems, List(language_assistants.TextProblem)); is(locations, List(Json))
 		--: returns()
-		local text = own.wanted_text
-		if not text then return end
-		local out, at = {}, 0
-		--: is(out, List(Json))
-		for i, one in ipairs(problems) do
-			local related = {} --: is(related, List(Json))
-			for _, place in ipairs(one.related_places or {}) do
-				at = at + 1
-				related[#related + 1] = object({ location = locations[at] or NULL, message = valid(place.how_related) })
+		local indexed_text = editor_text.editor_text
+		if not indexed_text then return end
+		local diagnostics, location_index = {}, 0
+		--: is(diagnostics, List(Json))
+		for i, problem in ipairs(problems) do
+			local related_information = {} --: is(related_information, List(Json))
+			for _, related_location in ipairs(problem.related_locations or {}) do
+				location_index = location_index + 1
+				related_information[#related_information + 1] = json_object({ location = locations[location_index] or JSON_NULL, message = replace_invalid_utf8(related_location.relation_description) })
 			end
-			local fields = { range = range_of(text, one.from_byte, one.to_byte), severity = SEVERITIES[one.diagnostic_severity], message = valid(one.message) } --: is(fields, Fields)
-			if #related > 0 then fields.relatedInformation = list(related) end
-			out[i] = object(fields)
+			local fields = { range = json_range_from_byte_range(indexed_text, problem.start_byte, problem.end_byte), severity = SEVERITY_NUMBERS[problem.diagnostic_severity], message = replace_invalid_utf8(problem.message) } --: is(fields, Fields)
+			if #related_information > 0 then fields.relatedInformation = json_list(related_information) end
+			diagnostics[i] = json_object(fields)
 		end
-		note("textDocument/publishDiagnostics", { uri = own.editor_uri, version = own.told_version, diagnostics = list(out) })
+		send_notification("textDocument/publishDiagnostics", { uri = editor_text.editor_uri, version = editor_text.editor_version, diagnostics = json_list(diagnostics) })
 	end
-	function look(own)
-		--: is(own, EditorText)
+	function request_problems(editor_text)
+		--: is(editor_text, EditorText)
 		--: returns()
-		local before, text, wanted = own.problem_search, own.helper_text, own.wanted_text
-		own.problem_search = nil
-		if before then before.cancel() end
-		if not text or not wanted or text.content ~= wanted.whole_text or own.is_changing then return end
-		local steps = results.create_operation_sequence()
-		own.problem_search = steps.operation
-		local function is_current() return own.problem_search == steps.operation and own.wanted_text == wanted end
-		steps.set_current_operation(text.list_problems(function(result)
+		local previous_request, open_text, indexed_text = editor_text.problem_request, editor_text.assistant_text, editor_text.editor_text
+		editor_text.problem_request = nil
+		if previous_request then previous_request.cancel() end
+		if not open_text or not indexed_text or open_text.content ~= indexed_text.full_text or editor_text.is_changing then return end
+		local operations = results.create_operation_sequence()
+		editor_text.problem_request = operations.operation
+		local function is_current() return editor_text.problem_request == operations.operation and editor_text.editor_text == indexed_text end
+		operations.set_current_operation(open_text.list_problems(function(result)
 			if not is_current() then return end
 			if result.discriminator == "not now" then
-				tools.schedule(function() if is_current() then look(own) end end, tools.now_ms() + (result.retry_after_ms or AGAIN_MS))
+				event_loop.schedule(function() if is_current() then request_problems(editor_text) end end, event_loop.now_ms() + (result.retry_after_ms or RETRY_DELAY_MS))
 				return
 			end
 			if result.discriminator ~= "done" then return end
-			local places = {} --: is(places, List(helpers.TextPlace))
-			for _, one in ipairs(result.value) do for _, place in ipairs(one.related_places or {}) do places[#places + 1] = place.related_place end end
+			local file_ranges = {} --: is(file_ranges, List(language_assistants.FileTextRange))
+			for _, problem in ipairs(result.value) do for _, related_location in ipairs(problem.related_locations or {}) do file_ranges[#file_ranges + 1] = related_location.related_location end end
 			local problems = result.value
-			locate(places, steps, function(locations) if is_current() and #locations == #places then publish(own, problems, locations) end end)
+			create_locations(file_ranges, operations, function(locations) if is_current() and #locations == #file_ranges then send_diagnostics(editor_text, problems, locations) end end)
 		end))
 	end
-	local function look_at_all()
-		local names = {} --: is(names, List(String))
-		for name in pairs(all) do names[#names + 1] = name end
-		table.sort(names, function(a, b)
-			if (a == latest) ~= (b == latest) then return a == latest end
-			return a < b
+	local function request_all_problems()
+		local relative_paths = {} --: is(relative_paths, List(String))
+		for relative_path in pairs(editor_texts) do relative_paths[#relative_paths + 1] = relative_path end
+		table.sort(relative_paths, function(first, second)
+			if (first == last_changed_path) ~= (second == last_changed_path) then return first == last_changed_path end
+			return first < second
 		end)
-		for _, name in ipairs(names) do
-			local own = all[name]
-			if own then look(own) end
+		for _, relative_path in ipairs(relative_paths) do
+			local editor_text = editor_texts[relative_path]
+			if editor_text then request_problems(editor_text) end
 		end
 	end
 
-	-- What the Helper has ---------------------------------------------------------------------
-	-- Brings the Helper to what the editor has: one step at a time, as each needs the OpenText of the one before. Versions that are out of date by then are left out.
-	-- has_changed: whether it has another text than before, on which those of others can depend.
-	local function follow(own, has_changed)
-		--: is(own, EditorText); is(has_changed, Boolean)
+	-- Sends the assistant the content of the editor, one change at a time, since each needs the previous OpenText. Skips versions that are
+	-- already outdated. has_changed: The assistant has another text than before, so the problems of the other texts can be different, too.
+	local function update_assistant(editor_text, has_changed)
+		--: is(editor_text, EditorText); is(has_changed, Boolean)
 		--: returns()
-		if own.is_changing then return end
-		local text, wanted = own.helper_text, own.wanted_text
-		local took = function(result)
-			own.is_changing = false
+		if editor_text.is_changing then return end
+		local open_text, indexed_text = editor_text.assistant_text, editor_text.editor_text
+		local handle_opened = function(result)
+			editor_text.is_changing = false
 			if result.discriminator == "done" then
-				own.helper_text = result.value
-				return follow(own, true)
+				editor_text.assistant_text = result.value
+				return update_assistant(editor_text, true)
 			end
-			-- It's gone, or never was.
-			own.helper_text = nil
-			if result.discriminator == "failed" and not text then
-				own.is_refused = true
-				return follow(own, false)
+			-- The assistant has closed the text or couldn't open it.
+			editor_text.assistant_text = nil
+			if result.discriminator == "failed" and not open_text then
+				editor_text.is_rejected = true
+				return update_assistant(editor_text, false)
 			end
-			tools.schedule(function() follow(own, true) end, tools.now_ms() + (result.discriminator == "not now" and result.retry_after_ms or AGAIN_MS))
-		end --: is(took, results.ResultCallback(helpers.OpenText))
-		if wanted and not own.is_refused and (not text or text.content ~= wanted.whole_text) then
-			own.is_changing = true
-			if text then text.change(wanted.whole_text, took) else helper.open({ name = own.edited_name, content = wanted.whole_text }, took) end
+			event_loop.schedule(function() update_assistant(editor_text, true) end, event_loop.now_ms() + (result.discriminator == "not now" and result.retry_after_ms or RETRY_DELAY_MS))
+		end --: is(handle_opened, results.ResultCallback(language_assistants.OpenText))
+		if indexed_text and not editor_text.is_rejected and (not open_text or open_text.content ~= indexed_text.full_text) then
+			editor_text.is_changing = true
+			if open_text then open_text.replace_content(indexed_text.full_text, handle_opened) else language_assistant.open({ relative_path = editor_text.relative_path, content = indexed_text.full_text }, handle_opened) end
 			return
-		elseif not wanted and text then
-			own.is_changing, own.helper_text = true, nil
-			text.close(function()
-				own.is_changing = false
-				follow(own, true)
+		elseif not indexed_text and open_text then
+			editor_text.is_changing, editor_text.assistant_text = true, nil
+			open_text.close(function()
+				editor_text.is_changing = false
+				update_assistant(editor_text, true)
 			end)
 			return
 		end
-		if not wanted then all[own.edited_name] = nil end
-		local waiting = own.once_followed
-		own.once_followed = {}
-		for _, one in ipairs(waiting) do one() end
-		if has_changed then look_at_all() end
+		if not indexed_text then editor_texts[editor_text.relative_path] = nil end
+		local callbacks = editor_text.on_assistant_text_current
+		editor_text.on_assistant_text_current = {}
+		for _, callback in ipairs(callbacks) do callback() end
+		if has_changed then request_all_problems() end
 	end
 
-	local function opened(params)
+	local function handle_did_open(params)
 		--: is(params, Fields)
 		--: returns()
-		local about = fields_of(params.textDocument) or NOTHING
-		local uri = text_of(about.uri) or ""
-		local name = name_of(uri)
-		if not name then return end
-		local own = all[name] or { edited_name = name, editor_uri = uri, told_version = nil, wanted_text = nil, helper_text = nil, is_changing = false, is_refused = false, once_followed = {}, problem_search = nil }
-		--: is(own, EditorText)
-		own.editor_uri, own.told_version, own.wanted_text, own.is_refused = uri, number_of(about.version), lined(text_of(about.text) or ""), false
-		all[name], latest = own, name
-		follow(own, true)
+		local document = get_fields(params.textDocument) or NO_FIELDS
+		local uri = get_text(document.uri) or ""
+		local relative_path = relative_path_from_uri(uri)
+		if not relative_path then return end
+		local editor_text = editor_texts[relative_path] or { relative_path = relative_path, editor_uri = uri, editor_version = nil, editor_text = nil, assistant_text = nil, is_changing = false, is_rejected = false, on_assistant_text_current = {}, problem_request = nil }
+		--: is(editor_text, EditorText)
+		editor_text.editor_uri, editor_text.editor_version, editor_text.editor_text, editor_text.is_rejected = uri, get_number(document.version), index_lines(get_text(document.text) or ""), false
+		editor_texts[relative_path], last_changed_path = editor_text, relative_path
+		update_assistant(editor_text, true)
 	end
-	local function open_one(params)
+	local function find_editor_text(params)
 		--: is(params, Fields)
 		--: returns(Optional(EditorText))
-		local own = all[name_of(text_of((fields_of(params.textDocument) or NOTHING).uri) or "") or ""]
-		return own and own.wanted_text and own or nil
+		local editor_text = editor_texts[relative_path_from_uri(get_text((get_fields(params.textDocument) or NO_FIELDS).uri) or "") or ""]
+		return editor_text and editor_text.editor_text and editor_text or nil
 	end
-	local function changed(params)
+	local function handle_did_change(params)
 		--: is(params, Fields)
 		--: returns()
-		local own = open_one(params)
-		if not own then return end
-		for _, one in ipairs(items_of(params.contentChanges) or {}) do
-			local change, text = fields_of(one) or NOTHING, own.wanted_text
-			local new, range = text_of(change.text) or "", fields_of(change.range)
-			if text and range then
-				-- Each is about the text after the one before it.
-				local from, to = byte_at(text, range.start), byte_at(text, range["end"])
-				own.wanted_text = lined(text.whole_text:sub(1, from) .. new .. text.whole_text:sub(math.max(from, to) + 1))
-			else own.wanted_text = lined(new) end
+		local editor_text = find_editor_text(params)
+		if not editor_text then return end
+		for _, json_change in ipairs(get_items(params.contentChanges) or {}) do
+			local change, indexed_text = get_fields(json_change) or NO_FIELDS, editor_text.editor_text
+			local new_text, range = get_text(change.text) or "", get_fields(change.range)
+			if indexed_text and range then
+				-- The range of each change is for the text after the previous change.
+				local start_byte, end_byte = byte_offset_from_json_position(indexed_text, range.start), byte_offset_from_json_position(indexed_text, range["end"])
+				editor_text.editor_text = index_lines(indexed_text.full_text:sub(1, start_byte) .. new_text .. indexed_text.full_text:sub(math.max(start_byte, end_byte) + 1))
+			else editor_text.editor_text = index_lines(new_text) end
 		end
-		own.told_version, latest = number_of((fields_of(params.textDocument) or NOTHING).version), own.edited_name
-		-- Also if it's what it was before, as the version is another one.
-		follow(own, true)
+		editor_text.editor_version, last_changed_path = get_number((get_fields(params.textDocument) or NO_FIELDS).version), editor_text.relative_path
+		-- Also if the content is the same, because the diagnostics have to be sent with the new version.
+		update_assistant(editor_text, true)
 	end
-	local function closed(params)
+	local function handle_did_close(params)
 		--: is(params, Fields)
 		--: returns()
-		local own = open_one(params)
-		if not own then return end
-		own.wanted_text, own.told_version = nil, nil
-		local looking = own.problem_search
-		own.problem_search = nil
-		if looking then looking.cancel() end
-		note("textDocument/publishDiagnostics", { uri = own.editor_uri, diagnostics = list({}) })
-		follow(own, false)
+		local editor_text = find_editor_text(params)
+		if not editor_text then return end
+		editor_text.editor_text, editor_text.editor_version = nil, nil
+		local previous_request = editor_text.problem_request
+		editor_text.problem_request = nil
+		if previous_request then previous_request.cancel() end
+		send_notification("textDocument/publishDiagnostics", { uri = editor_text.editor_uri, diagnostics = json_list({}) })
+		update_assistant(editor_text, false)
 	end
-	-- An editor can send one message for each of hundreds of files, so they are told together: once all is read that came, or before the next question.
-	local changed_names = {} --: is(changed_names, List(String))
-	local function tell_changes()
-		local names = changed_names
-		if #names == 0 or state == "over" then return end
-		changed_names = {}
-		options.files_changed(names)
-		look_at_all()
+	-- An editor can send a separate notification for each of hundreds of files. They are reported together, after all received messages
+	-- were processed or before the next request.
+	local changed_paths = {} --: is(changed_paths, List(String))
+	local function report_changed_files()
+		local relative_paths = changed_paths
+		if #relative_paths == 0 or server_state == "over" then return end
+		changed_paths = {}
+		listener.on_files_changed(relative_paths)
+		request_all_problems()
 	end
-	local function files_changed(params)
+	local function handle_changed_files(params)
 		--: is(params, Fields)
 		--: returns()
-		local is_first = #changed_names == 0
-		for _, one in ipairs(items_of(params.changes) or {}) do changed_names[#changed_names + 1] = name_of(text_of((fields_of(one) or NOTHING).uri) or "") end
-		if is_first and #changed_names > 0 then tools.schedule(tell_changes, tools.now_ms()) end
+		local is_first = #changed_paths == 0
+		for _, file_event in ipairs(get_items(params.changes) or {}) do changed_paths[#changed_paths + 1] = relative_path_from_uri(get_text((get_fields(file_event) or NO_FIELDS).uri) or "") end
+		if is_first and #changed_paths > 0 then event_loop.schedule(report_changed_files, event_loop.now_ms()) end
 	end
 
-	-- Questions -------------------------------------------------------------------------------
-	-- Asks the Helper about a place once it has the text as the editor has it now. next_(text, at_byte, steps): asks. give(answer), fail(trouble): what came of it, of which only the first counts
-	local function ask(question, next_)
-		--: is(question, rpc.SlowQuestion); is(next_, Function({ helpers.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
+	-- Calls callback(open_text, byte_offset, operations, respond, fail) once the assistant has the current text. Only the first call of
+	-- respond or fail has an effect.
+	local function answer_request(request, callback)
+		--: is(request, rpc.DeferredRequest); is(callback, Function({ language_assistants.OpenText, Number, results.OperationSequence, Function({ Json }, {}), Function({ results.ErrorResult }, {}) }, {}))
 		--: returns()
-		local own = open_one(question.params)
-		local wanted = own and own.wanted_text
-		if not own or not wanted then return question.respond(NULL) end
-		tell_changes()
-		local at_byte, steps, is_over = byte_at(wanted, question.params.position), results.create_operation_sequence(), false
-		local id = question.id
+		local editor_text = find_editor_text(request.params)
+		local indexed_text = editor_text and editor_text.editor_text
+		if not editor_text or not indexed_text then return request.send_result(JSON_NULL) end
+		report_changed_files()
+		local byte_offset, operations, is_over = byte_offset_from_json_position(indexed_text, request.params.position), results.create_operation_sequence(), false
+		local request_id = request.id
 		local function finish(reply)
 			--: is(reply, Function({}, {}))
 			--: returns()
 			if is_over then return end
-			is_over, asked[id] = true, nil
-			if own.wanted_text ~= wanted then return question.fail_with(CHANGED, "the text was changed") end
+			is_over, running_requests[request_id] = true, nil
+			if editor_text.editor_text ~= indexed_text then return request.send_error(CONTENT_MODIFIED, "the text was changed") end
 			reply()
 		end
-		asked[id] = { cancel = function()
+		running_requests[request_id] = { cancel = function()
 			if is_over then return end
-			is_over, asked[id] = true, nil
-			steps.operation.cancel()
-			question.fail_with(CANCELLED, "it was cancelled")
+			is_over, running_requests[request_id] = true, nil
+			operations.operation.cancel()
+			request.send_error(REQUEST_CANCELLED, "it was cancelled")
 		end }
-		own.once_followed[#own.once_followed + 1] = function()
-			local text = own.helper_text
+		editor_text.on_assistant_text_current[#editor_text.on_assistant_text_current + 1] = function()
+			local open_text = editor_text.assistant_text
 			if is_over then return end
-			if own.wanted_text ~= wanted or not text then return finish(function() question.respond(NULL) end) end
-			next_(text, at_byte, steps, function(answer) finish(function() question.respond(answer) end) end, function(trouble)
-				finish(function() question.fail_with(FAILED, valid(results.error_message_from_result(trouble))) end)
+			if editor_text.editor_text ~= indexed_text or not open_text then return finish(function() request.send_result(JSON_NULL) end) end
+			callback(open_text, byte_offset, operations, function(answer) finish(function() request.send_result(answer) end) end, function(error_result)
+				finish(function() request.send_error(REQUEST_FAILED, replace_invalid_utf8(results.error_message_from_result(error_result))) end)
 			end)
 		end
-		follow(own, false)
+		update_assistant(editor_text, false)
 	end
 
-	local QUESTIONS = { ["textDocument/hover"] = function(question)
-		ask(question, function(text, at_byte, steps, give, fail)
-			if not text.explain then return give(NULL) end
-			steps.set_current_operation(text.explain(at_byte, function(result)
+	local REQUEST_HANDLERS = { ["textDocument/hover"] = function(request)
+		answer_request(request, function(open_text, byte_offset, operations, respond, fail)
+			if not open_text.explain then return respond(JSON_NULL) end
+			operations.set_current_operation(open_text.explain(byte_offset, function(result)
 				if result.discriminator ~= "done" then return fail(result) end
-				if result.value == "" then return give(NULL) end
-				give(object({ contents = object({ kind = has_markdown and "markdown" or "plaintext", value = valid(result.value) }) }))
+				if result.value == "" then return respond(JSON_NULL) end
+				respond(json_object({ contents = json_object({ kind = has_markdown and "markdown" or "plaintext", value = replace_invalid_utf8(result.value) }) }))
 			end))
 		end)
-	end, ["textDocument/definition"] = function(question)
-		ask(question, function(text, at_byte, steps, give, fail)
-			if not text.find_definitions then return give(NULL) end
-			steps.set_current_operation(text.find_definitions(at_byte, function(result)
+	end, ["textDocument/definition"] = function(request)
+		answer_request(request, function(open_text, byte_offset, operations, respond, fail)
+			if not open_text.find_definitions then return respond(JSON_NULL) end
+			operations.set_current_operation(open_text.find_definitions(byte_offset, function(result)
 				if result.discriminator ~= "done" then return fail(result) end
-				locate(result.value, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
+				create_locations(result.value, operations, function(locations) respond(#locations > 0 and json_list(locations) or JSON_NULL) end)
 			end))
 		end)
-	end, ["textDocument/references"] = function(question)
-		local wants_definition = (fields_of(question.params.context) or NOTHING).includeDeclaration ~= false
-		ask(question, function(text, at_byte, steps, give, fail)
-			local find_uses, find_definitions = text.find_uses, text.find_definitions
-			if not find_uses then return give(NULL) end
-			local function tell(places)
-				--: is(places, List(helpers.TextPlace))
+	end, ["textDocument/references"] = function(request)
+		local wants_definition = (get_fields(request.params.context) or NO_FIELDS).includeDeclaration ~= false
+		answer_request(request, function(open_text, byte_offset, operations, respond, fail)
+			local find_references, find_definitions = open_text.find_references, open_text.find_definitions
+			if not find_references then return respond(JSON_NULL) end
+			local function respond_with_locations(file_ranges)
+				--: is(file_ranges, List(language_assistants.FileTextRange))
 				--: returns()
-				locate(places, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
+				create_locations(file_ranges, operations, function(locations) respond(#locations > 0 and json_list(locations) or JSON_NULL) end)
 			end
-			steps.set_current_operation(find_uses(at_byte, function(result)
+			operations.set_current_operation(find_references(byte_offset, function(result)
 				if result.discriminator ~= "done" then return fail(result) end
-				if wants_definition or not find_definitions then return tell(result.value) end
-				local uses = result.value
-				steps.set_current_operation(find_definitions(at_byte, function(found)
-					if found.discriminator ~= "done" then return fail(found) end
-					local is_there, others = {}, {}
-					--: is(is_there, Set(String)); is(others, List(helpers.TextPlace))
-					for _, one in ipairs(found.value) do is_there[one.name .. "\0" .. one.from_byte] = true end
-					for _, one in ipairs(uses) do if not is_there[one.name .. "\0" .. one.from_byte] then others[#others + 1] = one end end
-					tell(others)
+				if wants_definition or not find_definitions then return respond_with_locations(result.value) end
+				local references = result.value
+				operations.set_current_operation(find_definitions(byte_offset, function(definitions_result)
+					if definitions_result.discriminator ~= "done" then return fail(definitions_result) end
+					local definition_keys, other_references = {}, {}
+					--: is(definition_keys, Set(String)); is(other_references, List(language_assistants.FileTextRange))
+					for _, definition in ipairs(definitions_result.value) do definition_keys[definition.relative_path .. "\0" .. definition.start_byte] = true end
+					for _, reference in ipairs(references) do if not definition_keys[reference.relative_path .. "\0" .. reference.start_byte] then other_references[#other_references + 1] = reference end end
+					respond_with_locations(other_references)
 				end))
 			end))
 		end)
 	end }
-	--: is(QUESTIONS, Map(String, Function({ rpc.SlowQuestion }, {})))
+	--: is(REQUEST_HANDLERS, Map(String, Function({ rpc.DeferredRequest }, {})))
 
-	local function begin(params)
+	local function initialize(params)
 		--: is(params, Fields)
 		--: returns(Json)
-		local can = fields_of(params.capabilities) or NOTHING
-		local first = fields_of((items_of(params.workspaceFolders) or {})[1])
-		local uri = first and text_of(first.uri) or text_of(params.rootUri)
-		if uri then root = uri:gsub("/$", "") .. "/" end
-		for _, one in ipairs(items_of((fields_of(can.general) or NOTHING).positionEncodings) or {}) do is_utf8 = is_utf8 or one == "utf-8" end
-		local formats = items_of((fields_of((fields_of(can.textDocument) or NOTHING).hover) or NOTHING).contentFormat)
+		local client_capabilities = get_fields(params.capabilities) or NO_FIELDS
+		local first_folder = get_fields((get_items(params.workspaceFolders) or {})[1])
+		local uri = first_folder and get_text(first_folder.uri) or get_text(params.rootUri)
+		if uri then root_uri = uri:gsub("/$", "") .. "/" end
+		for _, encoding in ipairs(get_items((get_fields(client_capabilities.general) or NO_FIELDS).positionEncodings) or {}) do is_utf8 = is_utf8 or encoding == "utf-8" end
+		local formats = get_items((get_fields((get_fields(client_capabilities.textDocument) or NO_FIELDS).hover) or NO_FIELDS).contentFormat)
 		has_markdown = formats == nil
-		for _, one in ipairs(formats or {}) do has_markdown = has_markdown or one == "markdown" end
-		can_watch = (fields_of((fields_of(can.workspace) or NOTHING).didChangeWatchedFiles) or NOTHING).dynamicRegistration == true
-		state = "ready"
-		return object({ serverInfo = object({ name = "pdog" }), capabilities = object({ positionEncoding = is_utf8 and "utf-8" or "utf-16", hoverProvider = true, definitionProvider = true, referencesProvider = true,
-			-- 2: only what changed is sent.
-			textDocumentSync = object({ openClose = true, change = 2 }) }) })
+		for _, format in ipairs(formats or {}) do has_markdown = has_markdown or format == "markdown" end
+		can_watch = (get_fields((get_fields(client_capabilities.workspace) or NO_FIELDS).didChangeWatchedFiles) or NO_FIELDS).dynamicRegistration == true
+		server_state = "ready"
+		return json_object({ serverInfo = json_object({ name = "pdog" }), capabilities = json_object({ positionEncoding = is_utf8 and "utf-8" or "utf-16", hoverProvider = true, definitionProvider = true, referencesProvider = true,
+			-- TextDocumentSyncKind.Incremental
+			textDocumentSync = json_object({ openClose = true, change = 2 }) }) })
 	end
 
-	local function finish(is_good, why)
-		--: is(is_good, Boolean); is(why, Optional(String))
+	local function end_connection(is_expected, error_message)
+		--: is(is_expected, Boolean); is(error_message, Optional(String))
 		--: returns()
-		if state == "over" then return end
-		state = "over"
-		helper.close(function() options.editor_left(is_good, why) end)
+		if server_state == "over" then return end
+		server_state = "over"
+		language_assistant.close(function() listener.on_editor_disconnected(is_expected, error_message) end)
 	end
-	local NOTES = { ["textDocument/didOpen"] = opened, ["textDocument/didChange"] = changed, ["textDocument/didClose"] = closed, ["workspace/didChangeWatchedFiles"] = files_changed,
+	local NOTIFICATION_HANDLERS = { ["textDocument/didOpen"] = handle_did_open, ["textDocument/didChange"] = handle_did_change, ["textDocument/didClose"] = handle_did_close, ["workspace/didChangeWatchedFiles"] = handle_changed_files,
 		["$/cancelRequest"] = function(params)
 			local id = params.id
-			local running = id ~= nil and asked[id]
-			if running then running.cancel() end
+			local running_request = id ~= nil and running_requests[id]
+			if running_request then running_request.cancel() end
 		end, initialized = function()
-			local own = peer
-			if not can_watch or not own then return end
-			-- Folders, too: one that is removed or renamed takes its files with it.
-			local watchers = list({ object({ globPattern = "**/*" }) })
-			own.ask("client/registerCapability", { registrations = list({ object({ id = "files", method = "workspace/didChangeWatchedFiles", registerOptions = object({ watchers = watchers }) }) }) }, function() end)
+			local known_peer = current_peer
+			if not can_watch or not known_peer then return end
+			-- Also reports folders, because their files are gone when they are deleted or renamed.
+			local watchers = json_list({ json_object({ globPattern = "**/*" }) })
+			known_peer.call("client/registerCapability", { registrations = json_list({ json_object({ id = "files", method = "workspace/didChangeWatchedFiles", registerOptions = json_object({ watchers = watchers }) }) }) }, function() end)
 		end }
-	--: is(NOTES, Map(String, Function({ Fields }, {})))
+	--: is(NOTIFICATION_HANDLERS, Map(String, Function({ Fields }, {})))
 
-	local own_peer = rpc.peer(function(message) options.send_bytes(lsp_texts.frame(message)) end, function(method, params)
-		if method == "exit" then return finish(state == "done", nil) end
-		local heard = NOTES[method]
-		if state == "ready" and heard then heard(params) end
-	end, function() return nil end, function(question)
-		if state == "new" and question.method == "initialize" then
-			question.respond(begin(question.params))
+	local peer = rpc.create_peer(function(message) listener.send_bytes(language_server_protocol.encode_message(message)) end, function(method, params)
+		if method == "exit" then return end_connection(server_state == "done", nil) end
+		local handle_notification = NOTIFICATION_HANDLERS[method]
+		if server_state == "ready" and handle_notification then handle_notification(params) end
+	end, function() return nil end, function(request)
+		if server_state == "new" and request.method == "initialize" then
+			request.send_result(initialize(request.params))
 			return true
-		elseif state == "new" then
-			question.fail_with(NOT_READY, "initialize comes first")
+		elseif server_state == "new" then
+			request.send_error(SERVER_NOT_INITIALIZED, "initialize comes first")
 			return true
-		elseif state ~= "ready" or question.method == "initialize" then
-			question.fail_with(INVALID_REQUEST, state == "ready" and "it was initialized before" or "it was shut down")
+		elseif server_state ~= "ready" or request.method == "initialize" then
+			request.send_error(INVALID_REQUEST, server_state == "ready" and "it was initialized before" or "it was shut down")
 			return true
-		elseif question.method == "shutdown" then
-			state = "done"
-			question.respond(NULL)
+		elseif request.method == "shutdown" then
+			server_state = "done"
+			request.send_result(JSON_NULL)
 			return true
 		end
-		local answer = QUESTIONS[question.method]
-		if answer then answer(question) end
-		return answer ~= nil
+		local handle_request = REQUEST_HANDLERS[request.method]
+		if handle_request then handle_request(request) end
+		return handle_request ~= nil
 	end)
-	peer = own_peer
-	return lsp_texts.framed(function(message)
-		if state == "over" then return end
-		local worked, why = pcall(function()
-			own_peer.handle_message(message)
+	current_peer = peer
+	return language_server_protocol.create_message_decoder(function(message)
+		if server_state == "over" then return end
+		local is_handled, error_message = pcall(function()
+			peer.handle_message(message)
 		end)
-		if not worked then finish(false, why) end
-	end, function() finish(false, "a message without its length") end)
+		if not is_handled then end_connection(false, error_message) end
+	end, function() end_connection(false, "a message without its length") end)
 end
 
 return M

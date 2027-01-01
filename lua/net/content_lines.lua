@@ -1,502 +1,506 @@
--- Calendars (iCalendar, RFC 5545) and contacts (vCard, RFC 6350): text whose lines are "NAME;PARAMETER=...:value". Which properties there are, what is in them,
--- how often each comes and in which component comes from the grammars in the RFCs, as data/net/icalendar.abnf and data/net/vcard.abnf have them.
+-- Reads and writes calendars (iCalendar, RFC 5545) and contacts (vCard, RFC 6350), which consist of content lines
+-- "NAME;PARAMETER=...:value". The grammars in the RFCs, extracted to data/net/icalendar.abnf and data/net/vcard.abnf, define the
+-- properties, their values, how often each can occur, and in which component.
 --
---   content_lines.read(text) -> a Format, from either of these files
---   content_lines.parse(format, text) -> values, notes, names. A list, one for each "VCALENDAR" or "VCARD" in it. notes: what isn't as the grammar says.
---     names: which component each of the values is, as some hand around a lone "VEVENT"
---   content_lines.write(format, value, name) -> text. name: which component it is, or nil for the outermost
---   Format: names: its Types (net.service_types), by the names of the components. top: which component is the outermost
+-- A component is a record. Its properties are fields { value, parameters }, or lists of them if the property can be repeated. The
+-- components in it are lists. A value is a text without escapes, a number, or the original text, such as "20260102T100000". Values
+-- separated by commas are a list, and those separated by semicolons a list of their parts in the order of the RFC. A recurrence rule is a
+-- record.
 --
--- A component is a record. Its properties are fields under their own names, { value, parameters }, and a list of these if there can be several; the
--- components in it are lists. The value is a text without its escapes, a number, or as it's written: "20260102T100000". What the grammar separates with
--- commas is a list, and with semicolons a list of its parts, in the order of the RFC. A recurrence is a record by its keywords.
--- Properties that the grammar doesn't have are kept, as lists.
+-- Properties that aren't in the grammar are kept, as lists.
 local abnf = require("net.abnf")
 local json = require("web.json")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Type = types.Type
---: Kind = OneOf("text", "number", "raw", "pairs")
--- parts: separated by ";". list: by ",".
---: Property = { kind = Kind, has_parts = Boolean, has_list = Boolean }
---: Often = { is_required = Boolean, is_many = Boolean }
---: Component = { properties = Map(String, Often), inner = Map(String, Boolean) }
---: Format = { top = String, properties = Map(String, Property), components = Map(String, Component), names = types.Names }
+--: local Type = types.DataType
+--: ValueEncoding = OneOf("text", "number", "raw", "pairs")
+-- is_structured: The value has parts separated by ";". has_list: Items are separated by ",".
+--: PropertyFormat = { encoding = ValueEncoding, is_structured = Boolean, has_list = Boolean }
+--: Cardinality = { is_required = Boolean, is_many = Boolean }
+--: ComponentFormat = { properties = Map(String, Cardinality), inner_components = Map(String, Boolean) }
+-- named_types: The types of the components (net.service_types), by component name.
+--: ContentLineFormat = { outermost_component = String, properties = Map(String, PropertyFormat), components = Map(String, ComponentFormat), named_types = types.NamedTypes }
 
-local NONE = {}
---: is(NONE, Fields)
-local OTHER = { kind = "raw", has_parts = false, has_list = false }
---: is(OTHER, Property)
--- Rules behind which nothing has to be looked for, and what they are.
-local LEAVES = { text = "text", component = "text", integer = "number", float = "number", ["date-time"] = "raw", date = "raw", time = "raw", uri = "raw", ["cal-address"] = "raw", ["dur-value"] = "raw",
+local NO_FIELDS = {}
+--: is(NO_FIELDS, Fields)
+local UNKNOWN_PROPERTY = { encoding = "raw", is_structured = false, has_list = false }
+--: is(UNKNOWN_PROPERTY, PropertyFormat)
+-- The encoding of the rules at which the search in the grammar ends.
+local ENCODING_BY_RULE = { text = "text", component = "text", integer = "number", float = "number", ["date-time"] = "raw", date = "raw", time = "raw", uri = "raw", ["cal-address"] = "raw", ["dur-value"] = "raw",
 	["utc-offset"] = "raw", timestamp = "raw", ["date-and-or-time"] = "raw", period = "raw", boolean = "raw", binary = "raw", ["language-tag"] = "raw", recur = "pairs", ["iana-token"] = "raw", ["x-name"] = "raw", language = "raw" }
---: is(LEAVES, Map(String, Kind))
--- A line is folded after so many bytes (RFC 5545, section 3.1; RFC 6350, section 3.2).
-local WIDTH = 75
+--: is(ENCODING_BY_RULE, Map(String, ValueEncoding))
+-- Longer lines are folded (RFC 5545, section 3.1; RFC 6350, section 3.2).
+local MAX_LINE_BYTES = 75
 
-local function type_of(property)
-	--: is(property, Property)
+local function type_from_property(property)
+	--: is(property, PropertyFormat)
 	--: returns(Type)
-	local own = property.kind == "number" and { discriminator = "number", is_integer = false } or property.kind == "pairs" and { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "text" } } or { discriminator = "text" }
-	--: is(own, Type)
-	if property.has_list then own = { discriminator = "list", element_type = own } end
-	if property.has_parts then return { discriminator = "list", element_type = own } end
-	return own
+	local value_type = property.encoding == "number" and { discriminator = "number", is_integer = false } or property.encoding == "pairs" and { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "text" } } or { discriminator = "text" }
+	--: is(value_type, Type)
+	if property.has_list then value_type = { discriminator = "list", element_type = value_type } end
+	if property.is_structured then return { discriminator = "list", element_type = value_type } end
+	return value_type
 end
 
-function M.read(text)
+-- abnf_text: The content of data/net/icalendar.abnf or data/net/vcard.abnf.
+function M.format_from_grammar(text)
 	--: is(text, String)
-	--: returns(Format)
-	local grammar = abnf.read(text)
+	--: returns(ContentLineFormat)
+	local grammar = abnf.parse_grammar(text)
 	local rules = grammar.rules
-	-- What a rule says in comments is lost in the grammar: whether its properties have to be there, and how often.
-	local sources, name = {}, ""
-	--: is(sources, Map(String, List(String)))
+	-- The comments of the grammar say whether a property is required and how often it can occur. abnf drops comments, so the source lines
+	-- are searched for them.
+	local source_lines_by_rule, name = {}, ""
+	--: is(source_lines_by_rule, Map(String, List(String)))
 	local cardinality = {}
 	--: is(cardinality, Map(String, String))
 	for line in text:gmatch("[^\n]+") do
 		--: is(line, String)
-		local property, often = line:match("^; cardinality (%S+) (%S+)$")
-		if property and often then cardinality[property] = often end
-		local own, rest = line:match("^([%a][%w-]*)%s*=/?(.*)$")
-		if own then
-			name = own:lower()
-			sources[name] = { rest or "" }
+		local property, cardinality_text = line:match("^; cardinality (%S+) (%S+)$")
+		if property and cardinality_text then cardinality[property] = cardinality_text end
+		local rule_name, definition = line:match("^([%a][%w-]*)%s*=/?(.*)$")
+		if rule_name then
+			name = rule_name:lower()
+			source_lines_by_rule[name] = { definition or "" }
 		else
-			local list = sources[name]
-			if list then list[#list + 1] = line end
+			local source_lines = source_lines_by_rule[name]
+			if source_lines then source_lines[#source_lines + 1] = line end
 		end
 	end
 
-	local function look(node, found, depth)
+	local function inspect_node(node, property, depth)
 		--: is(node, abnf.Node)
-		--: is(found, Property)
+		--: is(property, PropertyFormat)
 		--: is(depth, Number)
 		--: returns()
 		if node.discriminator == "text" then
-			if node.text == ";" then found.has_parts = true elseif node.text == "," then found.has_list = true end
-		elseif node.discriminator == "row" or node.discriminator == "one of" then for _, one in ipairs(node.nodes) do look(one, found, depth) end
-		elseif node.discriminator == "again" then look(node.node, found, depth)
+			if node.text == ";" then property.is_structured = true elseif node.text == "," then property.has_list = true end
+		elseif node.discriminator == "row" or node.discriminator == "one of" then for _, inner_node in ipairs(node.nodes) do inspect_node(inner_node, property, depth) end
+		elseif node.discriminator == "again" then inspect_node(node.node, property, depth)
 		elseif node.discriminator == "rule" then
-			local leaf, own = LEAVES[node.name], rules[node.name]
-			if leaf then
-				-- One of several that is a text makes it one, as the others have nothing to escape.
-				if found.kind == "raw" or leaf == "text" then found.kind = leaf end
-			elseif own and depth < 6 then look(own, found, depth + 1) end
+			local encoding, definition = ENCODING_BY_RULE[node.name], rules[node.name]
+			if encoding then
+				-- If one alternative is a text, the whole value is read as one, because the other alternatives contain nothing that needs
+				-- escapes.
+				if property.encoding == "raw" or encoding == "text" then property.encoding = encoding end
+			elseif definition and depth < 6 then inspect_node(definition, property, depth + 1) end
 		else return end
 	end
-	local function property_of(node)
+	local function property_from_node(node)
 		--: is(node, abnf.Node)
-		--: returns(Property)
-		local found = { kind = "raw", has_parts = false, has_list = false }
-		--: is(found, Property)
-		look(node, found, 0)
-		return found
+		--: returns(PropertyFormat)
+		local property = { encoding = "raw", is_structured = false, has_list = false }
+		--: is(property, PropertyFormat)
+		inspect_node(node, property, 0)
+		return property
 	end
-	local function text_in(node)
+	local function get_literal_text(node)
 		--: is(node, Optional(abnf.Node))
 		--: returns(Optional(String))
 		if node and node.discriminator == "text" then return node.text else return nil end
 	end
-	-- "BEGIN" ":" "VEVENT"
-	local function begun_by(rule)
+	-- The name in "BEGIN" ":" "VEVENT".
+	local function get_component_name(rule)
 		--: is(rule, String)
 		--: returns(Optional(String))
 		local node = rules[rule]
-		if node and node.discriminator == "row" and text_in(node.nodes[1]) == "BEGIN" then return text_in(node.nodes[3]) else return nil end
+		if node and node.discriminator == "row" and get_literal_text(node.nodes[1]) == "BEGIN" then return get_literal_text(node.nodes[3]) else return nil end
 	end
-	local word_at
-	function word_at(node)
+	local get_property_name
+	function get_property_name(node)
 		--: is(node, Optional(abnf.Node))
 		--: returns(Optional(String), Optional(List(abnf.Node)))
 		if not node then return nil end
-		if node.discriminator == "one of" then return word_at(node.nodes[1]) elseif node.discriminator == "row" then
-			local text = text_in(node.nodes[1])
+		if node.discriminator == "one of" then return get_property_name(node.nodes[1]) elseif node.discriminator == "row" then
+			local text = get_literal_text(node.nodes[1])
 			if text and text:find("^%u[%u-]+$") then return text, node.nodes end
 			return nil
 		else return nil end
 	end
 
-	local properties, components, by_rule = {}, {}, {}
-	--: is(properties, Map(String, Property)); is(components, Map(String, Component)); is(by_rule, Map(String, String))
-	local top = "VCALENDAR"
+	local properties, components, property_by_rule = {}, {}, {}
+	--: is(properties, Map(String, PropertyFormat)); is(components, Map(String, ComponentFormat)); is(property_by_rule, Map(String, String))
+	local outermost_component = "VCALENDAR"
 	if next(cardinality) then
-		-- vCard: "FN-value = text", and no other components.
-		top = "VCARD"
-		local own = { properties = {}, inner = {} }
-		--: is(own, Component)
-		for called, often in pairs(cardinality) do
-			local node = rules[called:lower() .. "-value"]
-			if called ~= "BEGIN" and called ~= "END" then
-				properties[called] = node and property_of(node) or OTHER
-				own.properties[called] = { is_required = often:sub(1, 1) == "1", is_many = often:sub(-1) == "*" }
+		-- The grammar of vCard has rules such as "FN-value = text", and only one component.
+		outermost_component = "VCARD"
+		local component = { properties = {}, inner_components = {} }
+		--: is(component, ComponentFormat)
+		for property_name, cardinality_text in pairs(cardinality) do
+			local node = rules[property_name:lower() .. "-value"]
+			if property_name ~= "BEGIN" and property_name ~= "END" then
+				properties[property_name] = node and property_from_node(node) or UNKNOWN_PROPERTY
+				component.properties[property_name] = { is_required = cardinality_text:sub(1, 1) == "1", is_many = cardinality_text:sub(-1) == "*" }
 			end
 		end
-		components[top] = own
+		components[outermost_component] = component
 	else
-		for _, rule in ipairs(grammar.order) do
-			local called, nodes = word_at(rules[rule])
-			if called and nodes and called ~= "BEGIN" and rule:sub(-5) ~= "param" then
-				-- Where a parameter has "=", a property has ":".
-				local at = nil
-				--: is(at, Optional(Number))
+		for _, rule in ipairs(grammar.rule_names) do
+			local property_name, nodes = get_property_name(rules[rule])
+			if property_name and nodes and property_name ~= "BEGIN" and rule:sub(-5) ~= "param" then
+				-- A property has ":" where a parameter has "=".
+				local colon_index = nil
+				--: is(colon_index, Optional(Number))
 				local is_property = false
-				for i, one in ipairs(nodes) do
-					if text_in(one) == ":" then at, is_property = i, true
-					elseif one.discriminator == "rule" then is_property = is_property or one.name:find("param$") ~= nil
+				for i, node in ipairs(nodes) do
+					if get_literal_text(node) == ":" then colon_index, is_property = i, true
+					elseif node.discriminator == "rule" then is_property = is_property or node.name:find("param$") ~= nil
 					else is_property = is_property end
 				end
-				if called == "TRIGGER" then is_property = true end
+				if property_name == "TRIGGER" then is_property = true end
 				if is_property then
-					local rest = {}
-					--: is(rest, List(abnf.Node))
-					for i = (at or #nodes) + 1, #nodes do
-						local one = nodes[i]
-						if one then rest[#rest + 1] = one end
+					local value_nodes = {}
+					--: is(value_nodes, List(abnf.Node))
+					for i = (colon_index or #nodes) + 1, #nodes do
+						local node = nodes[i]
+						if node then value_nodes[#value_nodes + 1] = node end
 					end
-					properties[called] = at and property_of({ discriminator = "row", nodes = rest }) or OTHER
-					by_rule[rule] = called
+					properties[property_name] = colon_index and property_from_node({ discriminator = "row", nodes = value_nodes }) or UNKNOWN_PROPERTY
+					property_by_rule[rule] = property_name
 				end
 			end
 		end
-		local function often_in(rule, own)
+		local function read_cardinalities(rule, component)
 			--: is(rule, String)
-			--: is(own, Component)
+			--: is(component, ComponentFormat)
 			--: returns()
-			local said, is_said = "", false
-			-- One of these groups, as in "(audioprop / dispprop / emailprop)": only what all of them require is required.
-			local groups = {}
-			--: is(groups, List(Component))
-			for _, line in ipairs(sources[rule] or {}) do
+			local comments, is_comment_used = "", false
+			-- For a choice between groups, such as "(audioprop / dispprop / emailprop)", only what all groups require is required.
+			local referenced_groups = {}
+			--: is(referenced_groups, List(ComponentFormat))
+			for _, line in ipairs(source_lines_by_rule[rule] or {}) do
 				local comment = line:match("^%s*;(.*)$")
 				if comment then
-					if is_said then said, is_said = "", false end
-					said = said .. " " .. comment
+					if is_comment_used then comments, is_comment_used = "", false end
+					comments = comments .. " " .. comment
 				else
-					for used in line:gsub('"[^"]*"', ""):gmatch("[%a][%w-]*") do
-						--: is(used, String)
-						local key = used:lower()
-						local property, inner = by_rule[key], begun_by(key)
+					for referenced_rule in line:gsub('"[^"]*"', ""):gmatch("[%a][%w-]*") do
+						--: is(referenced_rule, String)
+						local key = referenced_rule:lower()
+						local property, inner = property_by_rule[key], get_component_name(key)
 						if property then
-							is_said = true
-							own.properties[property] = { is_required = said:find("REQUIRED", 1, true) ~= nil and not said:find("OPTIONAL", 1, true) and not said:find(" if ", 1, true),
-								is_many = said:find("MAY occur more", 1, true) ~= nil and not said:find("NOT occur more", 1, true) }
-						elseif inner then own.inner[inner] = true
-						elseif key ~= rule and rules[key] and (key == "component" or not LEAVES[key]) and key ~= "crlf" and key ~= "x-prop" and key ~= "iana-prop" then
-							local group = { properties = {}, inner = {} }
-							--: is(group, Component)
-							often_in(key, group)
-							groups[#groups + 1] = group
+							is_comment_used = true
+							component.properties[property] = { is_required = comments:find("REQUIRED", 1, true) ~= nil and not comments:find("OPTIONAL", 1, true) and not comments:find(" if ", 1, true),
+								is_many = comments:find("MAY occur more", 1, true) ~= nil and not comments:find("NOT occur more", 1, true) }
+						elseif inner then component.inner_components[inner] = true
+						elseif key ~= rule and rules[key] and (key == "component" or not ENCODING_BY_RULE[key]) and key ~= "crlf" and key ~= "x-prop" and key ~= "iana-prop" then
+							local group = { properties = {}, inner_components = {} }
+							--: is(group, ComponentFormat)
+							read_cardinalities(key, group)
+							referenced_groups[#referenced_groups + 1] = group
 						end
 					end
 				end
 			end
-			local is_choice = #groups > 1 and rule ~= "icalobject" and rule ~= "icalbody"
-			for _, group in ipairs(groups) do
-				for inner in pairs(group.inner) do own.inner[inner] = true end
+			local is_choice = #referenced_groups > 1 and rule ~= "icalobject" and rule ~= "icalbody"
+			for _, group in ipairs(referenced_groups) do
+				for component_name in pairs(group.inner_components) do component.inner_components[component_name] = true end
 				for property, often in pairs(group.properties) do
 					local is_required, is_many = often.is_required, often.is_many
 					if is_choice then
-						for _, other in ipairs(groups) do
-							local its = other.properties[property]
-							is_required, is_many = is_required and its ~= nil and its.is_required, is_many or its ~= nil and its.is_many
+						for _, other in ipairs(referenced_groups) do
+							local other_cardinality = other.properties[property]
+							is_required, is_many = is_required and other_cardinality ~= nil and other_cardinality.is_required, is_many or other_cardinality ~= nil and other_cardinality.is_many
 						end
 					end
-					own.properties[property] = { is_required = is_required, is_many = is_many }
+					component.properties[property] = { is_required = is_required, is_many = is_many }
 				end
 			end
 		end
-		for _, rule in ipairs(grammar.order) do
-			local called = begun_by(rule)
-			if called then
-				local own = { properties = {}, inner = {} }
-				--: is(own, Component)
-				often_in(rule, own)
-				components[called] = own
+		for _, rule in ipairs(grammar.rule_names) do
+			local component_name = get_component_name(rule)
+			if component_name then
+				local component = { properties = {}, inner_components = {} }
+				--: is(component, ComponentFormat)
+				read_cardinalities(rule, component)
+				components[component_name] = component
 			end
 		end
 	end
 
-	local names = {}
-	--: is(names, types.Names)
-	local PARAMETERS = { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "either", types = { { discriminator = "text" }, { discriminator = "list", element_type = { discriminator = "text" } } } } }
-	--: is(PARAMETERS, Type)
-	names.parameters = PARAMETERS
-	for called, component in pairs(components) do
+	local named_types = {}
+	--: is(named_types, types.NamedTypes)
+	local PARAMETERS_TYPE = { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "any_of", member_types = { { discriminator = "text" }, { discriminator = "list", element_type = { discriminator = "text" } } } } }
+	--: is(PARAMETERS_TYPE, Type)
+	named_types.parameters = PARAMETERS_TYPE
+	for component_name, component in pairs(components) do
 		local fields = {}
 		--: is(fields, List(types.Field))
-		for property, often in pairs(component.properties) do
-			local own = { discriminator = "record", fields = { { name = "value", data_type = type_of(properties[property] or OTHER), is_required = true }, { name = "parameters", data_type = { discriminator = "named", name = "parameters" }, is_required = false } }, additional_fields_type = nil }
-			--: is(own, Type)
-			local listed = { discriminator = "list", element_type = own }
-			--: is(listed, Type)
-			fields[#fields + 1] = { name = property, data_type = often.is_many and listed or own, is_required = often.is_required }
+		for property, occurrence in pairs(component.properties) do
+			local property_type = { discriminator = "record", fields = { { name = "value", data_type = type_from_property(properties[property] or UNKNOWN_PROPERTY), is_required = true }, { name = "parameters", data_type = { discriminator = "named", name = "parameters" }, is_required = false } }, additional_fields_type = nil }
+			--: is(property_type, Type)
+			local property_list_type = { discriminator = "list", element_type = property_type }
+			--: is(property_list_type, Type)
+			fields[#fields + 1] = { name = property, data_type = occurrence.is_many and property_list_type or property_type, is_required = occurrence.is_required }
 		end
-		for inner in pairs(component.inner) do
-			local own = { discriminator = "named", name = inner }
-			--: is(own, Type)
-			fields[#fields + 1] = { name = inner, data_type = { discriminator = "list", element_type = own }, is_required = false }
+		for inner_component_name in pairs(component.inner_components) do
+			local component_type = { discriminator = "named", name = inner_component_name }
+			--: is(component_type, Type)
+			fields[#fields + 1] = { name = inner_component_name, data_type = { discriminator = "list", element_type = component_type }, is_required = false }
 		end
 		table.sort(fields, function(a, b) return a.name < b.name end)
-		names[called] = { discriminator = "record", fields = fields, additional_fields_type = types.anything("properties that no RFC has") }
+		named_types[component_name] = { discriminator = "record", fields = fields, additional_fields_type = types.create_any_type("properties that no RFC has") }
 	end
-	return { top = top, properties = properties, components = components, names = names }
+	return { outermost_component = outermost_component, properties = properties, components = components, named_types = named_types }
 end
 
--- At every `mark` without a "\" before it.
-local function split(text, mark)
+-- Splits the text at each separator that has no backslash before it.
+local function split_unescaped(text, separator)
 	--: is(text, String)
-	--: is(mark, String)
+	--: is(separator, String)
 	--: returns(List(String))
-	local parts, from, at = {}, 1, 1
+	local parts, part_start, search_position = {}, 1, 1
 	--: is(parts, List(String))
 	while true do
-		local found = text:find("[\\" .. mark .. "]", at)
-		if not found then break end
-		if text:sub(found, found) == "\\" then at = found + 2
+		local position = text:find("[\\" .. separator .. "]", search_position)
+		if not position then break end
+		if text:sub(position, position) == "\\" then search_position = position + 2
 		else
-			parts[#parts + 1] = text:sub(from, found - 1)
-			from, at = found + 1, found + 1
+			parts[#parts + 1] = text:sub(part_start, position - 1)
+			part_start, search_position = position + 1, position + 1
 		end
 	end
-	parts[#parts + 1] = text:sub(from)
+	parts[#parts + 1] = text:sub(part_start)
 	return parts
 end
-local PLAIN = { n = "\n", N = "\n" }
---: is(PLAIN, Map(String, String))
+local CHARACTER_BY_ESCAPE = { n = "\n", N = "\n" }
+--: is(CHARACTER_BY_ESCAPE, Map(String, String))
 
-local function value_of(property, text)
-	--: is(property, Property)
+local function value_from_text(property, text)
+	--: is(property, PropertyFormat)
 	--: is(text, String)
 	--: returns(Json)
-	local function one(own)
-		--: is(own, String)
+	local function read_single_value(item_text)
+		--: is(item_text, String)
 		--: returns(Json)
-		if property.kind == "number" then return tonumber(own) or own end
-		if property.kind == "text" then return (own:gsub("\\(.)", function(c)
-			--: is(c, String)
-			return PLAIN[c] or c
+		if property.encoding == "number" then return tonumber(item_text) or item_text end
+		if property.encoding == "text" then return (item_text:gsub("\\(.)", function(escaped)
+			--: is(escaped, String)
+			return CHARACTER_BY_ESCAPE[escaped] or escaped
 		end)) end
-		return own
+		return item_text
 	end
-	local function several(own)
-		--: is(own, String)
+	local function read_list(list_text)
+		--: is(list_text, String)
 		--: returns(Json)
-		if not property.has_list then return one(own) end
+		if not property.has_list then return read_single_value(list_text) end
 		local items = {}
 		--: is(items, List(Json))
-		for _, each in ipairs(split(own, ",")) do items[#items + 1] = one(each) end
+		for _, item_text in ipairs(split_unescaped(list_text, ",")) do items[#items + 1] = read_single_value(item_text) end
 		return { discriminator = "list", items = items }
 	end
-	if property.kind == "pairs" then
+	if property.encoding == "pairs" then
 		local fields = {}
 		--: is(fields, Fields)
-		for key, own in text:gmatch("([%w-]+)=([^;]*)") do fields[key:upper()] = own end
+		for key, field_text in text:gmatch("([%w-]+)=([^;]*)") do fields[key:upper()] = field_text end
 		return { discriminator = "object", fields = fields }
 	end
-	if not property.has_parts then return several(text) end
+	if not property.is_structured then return read_list(text) end
 	local items = {}
 	--: is(items, List(Json))
-	for _, each in ipairs(split(text, ";")) do items[#items + 1] = several(each) end
+	for _, part_text in ipairs(split_unescaped(text, ";")) do items[#items + 1] = read_list(part_text) end
 	return { discriminator = "list", items = items }
 end
 
-function M.parse(format, text)
-	--: is(format, Format)
+-- Returns the outermost components, the deviations from the grammar, and the name of each component. The names matter because some programs
+-- pass on a "VEVENT" without a calendar around it.
+function M.parse_components(format, text)
+	--: is(format, ContentLineFormat)
 	--: is(text, String)
 	--: returns(List(Json), List(String), List(String))
-	local notes, whole, called = {}, {}, {}
-	--: is(notes, List(String)); is(whole, List(Json)); is(called, List(String))
-	-- repeated: the items of those fields that can come more than once.
-	--: Open = { name = String, fields = Fields, repeated = Map(String, List(Json)) }
-	local stack = {}
-	--: is(stack, List(Open))
-	local number = 0
-	local function note(what)
-		--: is(what, String)
+	local deviations, component_values, component_names = {}, {}, {}
+	--: is(deviations, List(String)); is(component_values, List(Json)); is(component_names, List(String))
+	-- items_by_field: The items of the fields that can occur several times.
+	--: OpenComponent = { name = String, fields = Fields, repeated_items_by_field = Map(String, List(Json)) }
+	local open_components = {}
+	--: is(open_components, List(OpenComponent))
+	local line_number = 0
+	local function add_deviation(description)
+		--: is(description, String)
 		--: returns()
-		notes[#notes + 1] = "line " .. number .. ": " .. what
+		deviations[#deviations + 1] = "line " .. line_number .. ": " .. description
 	end
-	local function put(open, name, value, is_many)
-		--: is(open, Open)
+	local function add_field(component, name, value, is_many)
+		--: is(component, OpenComponent)
 		--: is(name, String)
 		--: is(value, Json)
 		--: is(is_many, Boolean)
 		--: returns()
-		local items = open.repeated[name]
+		local items = component.repeated_items_by_field[name]
 		if is_many and items then items[#items + 1] = value
 		elseif is_many then
-			local new = { value } --: is(new, List(Json))
-			open.repeated[name], open.fields[name] = new, { discriminator = "list", items = new }
+			local new_items = { value } --: is(new_items, List(Json))
+			component.repeated_items_by_field[name], component.fields[name] = new_items, { discriminator = "list", items = new_items }
 		else
-			if open.fields[name] ~= nil then note(name .. " again in " .. open.name) end
-			open.repeated[name], open.fields[name] = nil, value
+			if component.fields[name] ~= nil then add_deviation(name .. " again in " .. component.name) end
+			component.repeated_items_by_field[name], component.fields[name] = nil, value
 		end
 	end
 	for line in (text:gsub("\r?\n[ \t]", "") .. "\n"):gmatch("([^\n]*)\n") do
 		--: is(line, String)
-		number = number + 1
+		line_number = line_number + 1
 		line = line:gsub("\r$", "")
 		if line == "" then continue end
-		-- "item1.EMAIL": what belongs together has the same group.
-		local group, name, at = line:match("^([%w-]+)%.([%w-]+)()")
-		if not group then name, at = line:match("^([%w-]+)()") end
-		if not name or not at then note("no property") continue end
+		-- Properties that belong together have the same group, such as "item1.EMAIL".
+		local group, name, position = line:match("^([%w-]+)%.([%w-]+)()")
+		if not group then name, position = line:match("^([%w-]+)()") end
+		if not name or not position then add_deviation("no property") continue end
 		name = name:upper()
-		local parameters, has_some = {}, false
+		local parameters, has_parameters = {}, false
 		--: is(parameters, Fields)
-		if group then parameters.group, has_some = group, true end
-		while line:sub(at, at) == ";" do
-			local key, stop = line:match("^;([%w-]+)=?()", at)
-			if not key or not stop then break end
+		if group then parameters.group, has_parameters = group, true end
+		while line:sub(position, position) == ";" do
+			local key, next_position = line:match("^;([%w-]+)=?()", position)
+			if not key or not next_position then break end
 			local values = {}
 			--: is(values, List(Json))
-			at = stop
+			position = next_position
 			repeat
-				local quoted, after = line:match('^"([^"]*)"()', at)
-				if not quoted then quoted, after = line:match('^([^",;:]*)()', at) end
-				values[#values + 1] = quoted or ""
-				at = after or at
-				local is_more = line:sub(at, at) == ","
-				if is_more then at = at + 1 end
+				local parameter_value, value_end = line:match('^"([^"]*)"()', position)
+				if not parameter_value then parameter_value, value_end = line:match('^([^",;:]*)()', position) end
+				values[#values + 1] = parameter_value or ""
+				position = value_end or position
+				local is_more = line:sub(position, position) == ","
+				if is_more then position = position + 1 end
 			until not is_more
-			has_some = true
-			-- "TYPE=home;TYPE=fax" is "TYPE=home,fax" (RFC 2426, section 4).
-			local before = parameters[key:upper()]
-			if before ~= nil then
-				local all = {}
-				--: is(all, List(Json))
-				for _, one in ipairs(schema.items(before) or { before }) do all[#all + 1] = one end
-				for _, one in ipairs(values) do all[#all + 1] = one end
-				values = all
+			has_parameters = true
+			-- "TYPE=home;TYPE=fax" means the same as "TYPE=home,fax" (RFC 2426, section 4).
+			local earlier_value = parameters[key:upper()]
+			if earlier_value ~= nil then
+				local all_values = {}
+				--: is(all_values, List(Json))
+				for _, earlier_item in ipairs(schema.items_from_json(earlier_value) or { earlier_value }) do all_values[#all_values + 1] = earlier_item end
+				for _, new_value in ipairs(values) do all_values[#all_values + 1] = new_value end
+				values = all_values
 			end
 			local first = values[1]
 			if #values == 1 and first ~= nil then parameters[key:upper()] = first else parameters[key:upper()] = { discriminator = "list", items = values } end
 		end
-		if line:sub(at, at) ~= ":" then note("no value for " .. name) continue end
-		local content = line:sub(at + 1)
-		local open = stack[#stack]
+		if line:sub(position, position) ~= ":" then add_deviation("no value for " .. name) continue end
+		local content = line:sub(position + 1)
+		local open_component = open_components[#open_components]
 		if name == "BEGIN" then
-			stack[#stack + 1] = { name = content:upper(), fields = {}, repeated = {} }
+			open_components[#open_components + 1] = { name = content:upper(), fields = {}, repeated_items_by_field = {} }
 		elseif name == "END" then
-			if not open or open.name ~= content:upper() then note("END:" .. content .. " without its BEGIN") continue end
-			table.remove(stack)
-			local own, around = { discriminator = "object", fields = open.fields }, stack[#stack]
-			--: is(own, Json)
-			if around then put(around, open.name, own, true) else whole[#whole + 1], called[#called + 1] = own, open.name end
-		elseif not open then note(name .. " outside of everything")
+			if not open_component or open_component.name ~= content:upper() then add_deviation("END:" .. content .. " without its BEGIN") continue end
+			table.remove(open_components)
+			local component_value, enclosing_component = { discriminator = "object", fields = open_component.fields }, open_components[#open_components]
+			--: is(component_value, Json)
+			if enclosing_component then add_field(enclosing_component, open_component.name, component_value, true) else component_values[#component_values + 1], component_names[#component_names + 1] = component_value, open_component.name end
+		elseif not open_component then add_deviation(name .. " outside of everything")
 		else
-			local property, component = format.properties[name], format.components[open.name]
-			local often = component and component.properties[name]
-			-- "VALUE=DATE" and the like say that it isn't the usual, and so nothing that has escapes.
-			local own_property = property or OTHER
-			local own = { value = value_of(own_property, content) }
-			--: is(own, Fields)
-			if has_some then own.parameters = { discriminator = "object", fields = parameters } end
-			put(open, name, { discriminator = "object", fields = own }, not often or often.is_many)
+			local property, component = format.properties[name], format.components[open_component.name]
+			local cardinality = component and component.properties[name]
+			-- Only the property determines the encoding. A parameter such as VALUE=DATE doesn't change it.
+			local known_property = property or UNKNOWN_PROPERTY
+			local property_fields = { value = value_from_text(known_property, content) }
+			--: is(property_fields, Fields)
+			if has_parameters then property_fields.parameters = { discriminator = "object", fields = parameters } end
+			add_field(open_component, name, { discriminator = "object", fields = property_fields }, not cardinality or cardinality.is_many)
 		end
 	end
-	for _, one in ipairs(stack) do note(one.name .. " doesn't end") end
-	return whole, notes, called
+	for _, unclosed in ipairs(open_components) do add_deviation(unclosed.name .. " doesn't end") end
+	return component_values, deviations, component_names
 end
 
-function M.write(format, value, name)
-	--: is(format, Format)
+-- name: The component that the value is, or nil for the outermost one of the format.
+function M.format_component(format, value, name)
+	--: is(format, ContentLineFormat)
 	--: is(value, Json)
 	--: is(name, Optional(String))
 	--: returns(String)
-	local lines = {}
-	--: is(lines, List(String))
-	local function add(line)
+	local output_lines = {}
+	--: is(output_lines, List(String))
+	local function add_folded(line)
 		--: is(line, String)
 		--: returns()
-		-- Not in the middle of a character, which RFC 6350 forbids.
-		local at, width = 1, WIDTH
-		while #line - at + 1 > width do
-			local stop = at + width
-			while stop > at + 1 and (line:byte(stop) or 0) >= 0x80 and (line:byte(stop) or 0) < 0xC0 do stop = stop - 1 end
-			lines[#lines + 1] = (at > 1 and " " or "") .. line:sub(at, stop - 1)
-			at, width = stop, WIDTH - 1
+		-- RFC 6350 forbids folding in the middle of a character.
+		local position, max_bytes = 1, MAX_LINE_BYTES
+		while #line - position + 1 > max_bytes do
+			local line_end = position + max_bytes
+			while line_end > position + 1 and (line:byte(line_end) or 0) >= 0x80 and (line:byte(line_end) or 0) < 0xC0 do line_end = line_end - 1 end
+			output_lines[#output_lines + 1] = (position > 1 and " " or "") .. line:sub(position, line_end - 1)
+			position, max_bytes = line_end, MAX_LINE_BYTES - 1
 		end
-		lines[#lines + 1] = (at > 1 and " " or "") .. line:sub(at)
+		output_lines[#output_lines + 1] = (position > 1 and " " or "") .. line:sub(position)
 	end
-	local function text_of(property, own)
-		--: is(property, Property)
-		--: is(own, Json)
+	local function text_from_value(property, json_value)
+		--: is(property, PropertyFormat)
+		--: is(json_value, Json)
 		--: returns(String)
-		local function one(each)
-			--: is(each, Json)
+		local function format_single_value(item)
+			--: is(item, Json)
 			--: returns(String)
-			local text = type(each) == "number" and json.serialize_number(each) or type(each) == "string" and each or type(each) == "boolean" and tostring(each):upper() or ""
-			if property.kind == "text" then return (text:gsub("[\\,;]", "\\%0"):gsub("\r?\n", "\\n")) end
+			local text = type(item) == "number" and json.serialize_number(item) or type(item) == "string" and item or type(item) == "boolean" and tostring(item):upper() or ""
+			if property.encoding == "text" then return (text:gsub("[\\,;]", "\\%0"):gsub("\r?\n", "\\n")) end
 			return (text:gsub("[\r\n]", ""))
 		end
-		local function several(each)
-			--: is(each, Json)
+		local function format_list(list_value)
+			--: is(list_value, Json)
 			--: returns(String)
-			local items, parts = schema.items(each), {}
+			local items, parts = schema.items_from_json(list_value), {}
 			--: is(parts, List(String))
-			if not items then return one(each) end
-			for i, item in ipairs(items) do parts[i] = one(item) end
+			if not items then return format_single_value(list_value) end
+			for i, item in ipairs(items) do parts[i] = format_single_value(item) end
 			return table.concat(parts, ",")
 		end
-		local fields, items, parts = schema.fields(own), schema.items(own), {}
+		local fields, items, parts = schema.fields_from_json(json_value), schema.items_from_json(json_value), {}
 		--: is(parts, List(String))
 		if fields then
-			-- FREQ has to come first (RFC 5545, section 3.3.10).
-			if fields.FREQ ~= nil then parts[1] = "FREQ=" .. one(fields.FREQ or "") end
-			for _, key in ipairs(schema.sorted(fields)) do if key ~= "FREQ" then parts[#parts + 1] = key .. "=" .. several(fields[key] or "") end end
+			-- FREQ must come first (RFC 5545, section 3.3.10).
+			if fields.FREQ ~= nil then parts[1] = "FREQ=" .. format_single_value(fields.FREQ or "") end
+			for _, key in ipairs(schema.list_sorted_names(fields)) do if key ~= "FREQ" then parts[#parts + 1] = key .. "=" .. format_list(fields[key] or "") end end
 			return table.concat(parts, ";")
 		end
-		if not items or not property.has_parts then return several(own) end
-		for i, item in ipairs(items) do parts[i] = several(item) end
+		if not items or not property.is_structured then return format_list(json_value) end
+		for i, item in ipairs(items) do parts[i] = format_list(item) end
 		return table.concat(parts, ";")
 	end
-	local function component(name, own)
+	local function write_component(name, component_fields)
 		--: is(name, String)
-		--: is(own, Fields)
+		--: is(component_fields, Fields)
 		--: returns()
-		add("BEGIN:" .. name)
-		local keys, after = {}, {}
-		--: is(keys, List(String)); is(after, List(String))
-		-- VERSION comes right after BEGIN in a vCard, and what is in a component after its own properties.
-		if own.VERSION ~= nil then keys[1] = "VERSION" end
-		for _, key in ipairs(schema.sorted(own)) do
-			local first = (schema.items(own[key]) or {})[1]
-			local is_inner = format.components[key] ~= nil or first ~= nil and (schema.fields(first) or NONE).value == nil
-			if key ~= "VERSION" then if is_inner then after[#after + 1] = key else keys[#keys + 1] = key end end
+		add_folded("BEGIN:" .. name)
+		local keys, inner_component_names = {}, {}
+		--: is(keys, List(String)); is(inner_component_names, List(String))
+		-- In a vCard, VERSION must follow BEGIN. Inner components come after the properties.
+		if component_fields.VERSION ~= nil then keys[1] = "VERSION" end
+		for _, key in ipairs(schema.list_sorted_names(component_fields)) do
+			local first_item = (schema.items_from_json(component_fields[key]) or {})[1]
+			local is_inner = format.components[key] ~= nil or first_item ~= nil and (schema.fields_from_json(first_item) or NO_FIELDS).value == nil
+			if key ~= "VERSION" then if is_inner then inner_component_names[#inner_component_names + 1] = key else keys[#keys + 1] = key end end
 		end
 		for _, key in ipairs(keys) do
-			local property, all = format.properties[key] or OTHER, own[key]
-			for _, each in ipairs(schema.items(all) or { all or false }) do
-				local fields = schema.fields(each) or NONE
-				local parameters, said = schema.fields(fields.parameters) or NONE, key
+			local property, property_value = format.properties[key] or UNKNOWN_PROPERTY, component_fields[key]
+			for _, occurrence in ipairs(schema.items_from_json(property_value) or { property_value or false }) do
+				local fields = schema.fields_from_json(occurrence) or NO_FIELDS
+				local parameters, line = schema.fields_from_json(fields.parameters) or NO_FIELDS, key
 				local group = parameters.group
-				if type(group) == "string" then said = group .. "." .. key end
-				for _, called in ipairs(schema.sorted(parameters)) do
-					if called ~= "group" then
+				if type(group) == "string" then line = group .. "." .. key end
+				for _, parameter_name in ipairs(schema.list_sorted_names(parameters)) do
+					if parameter_name ~= "group" then
 						local values = {}
 						--: is(values, List(String))
-						for _, one in ipairs(schema.items(parameters[called]) or { parameters[called] or "" }) do
-							local text = type(one) == "string" and one:gsub('["\r\n]', "") or ""
+						for _, parameter_value in ipairs(schema.items_from_json(parameters[parameter_name]) or { parameters[parameter_name] or "" }) do
+							local text = type(parameter_value) == "string" and parameter_value:gsub('["\r\n]', "") or ""
 							values[#values + 1] = text:find("[,;:]") and '"' .. text .. '"' or text
 						end
-						said = said .. ";" .. called .. "=" .. table.concat(values, ",")
+						line = line .. ";" .. parameter_name .. "=" .. table.concat(values, ",")
 					end
 				end
-				add(said .. ":" .. text_of(property, fields.value or ""))
+				add_folded(line .. ":" .. text_from_value(property, fields.value or ""))
 			end
 		end
-		for _, key in ipairs(after) do for _, each in ipairs(schema.items(own[key]) or {}) do component(key, schema.fields(each) or NONE) end end
-		add("END:" .. name)
+		for _, key in ipairs(inner_component_names) do for _, inner_component in ipairs(schema.items_from_json(component_fields[key]) or {}) do write_component(key, schema.fields_from_json(inner_component) or NO_FIELDS) end end
+		add_folded("END:" .. name)
 	end
-	component(name or format.top, schema.fields(value) or NONE)
-	return table.concat(lines, "\r\n") .. "\r\n"
+	write_component(name or format.outermost_component, schema.fields_from_json(value) or NO_FIELDS)
+	return table.concat(output_lines, "\r\n") .. "\r\n"
 end
 
 return M

@@ -12,13 +12,13 @@ local kept = require("agent_sessions.persistent_sessions")
 local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 local rpc_talking = require("persistent_processes.json_rpc_client")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 local talking = require("persistent_processes.message_client")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -33,7 +33,7 @@ local M = {}
 -- One program. fails: those who wait for something of it
 --: AcpHelper = { its_abilities = Optional(AcpAbilities), its_talk = Optional(rpc_talking.RpcTalk), its_loadings = Map(String, AcpLoading), fails = Set(Function({ results.ErrorResult }, {})), began_waiting = List(Function({ AcpHelper, AcpAbilities }, {})), leave_helper = Function({}, {}), used_count = Number }
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local NONE = {} --: is(NONE, Fields)
 local IDLE_MS, STARTING_MS = 60000, 60000
 -- Of what it may keep of the messages, what is heard already.
@@ -217,7 +217,7 @@ function M.new(tools, known, options, helper_program)
 					local own = fields_of(one) or NONE
 					local id, directory, stamp = text_of(own.sessionId), text_of(own.cwd), text_of(own.updatedAt)
 					if id and directory then
-						local session = { key = id, about = { program_name = options.people_call_it, title = text_of(own.title), directory = directory, changed_at_unix_seconds = stamp and times.seconds(stamp) }, list_entries = function(hear) return list_saved_entries(id, directory, hear) end } --: is(session, sessions.Session)
+						local session = { key = id, about = { program_name = options.people_call_it, title = text_of(own.title), directory = directory, changed_at_unix_seconds = stamp and rfc3339.unix_seconds_from_timestamp(stamp) }, list_entries = function(hear) return list_saved_entries(id, directory, hear) end } --: is(session, sessions.Session)
 						known.session(id, session)
 						all[#all + 1] = session
 					else losses[#losses + 1] = { lost_item_description = "a session", reason = "the agent didn't say which it is and where" } end

@@ -23,18 +23,8 @@ case "$1" in --files-id=*)
 	[ -n "$new" ] && [ "$new" != $NONE ] && printf %s "$new" > "$to.part" && mv -f "$to.part" "$to"
 	exit ;;
 esac
-# The program was called "everything", and so were its folders. They're moved before anything is created under the new name;
-# what can't be moved is used where it is (lua/files/former_app_name.lua). TODO: goes with that file.
 CACHES=${XDG_CACHE_HOME:-$HOME/.cache}
-for one in "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" "$CACHES" "${XDG_STATE_HOME:-$HOME/.local/state}"; do
-	if [ -d "$one/everything" ]; then
-		unmoved=$("$DIR/luajit" "$ROOT/lua/pdog/start.lua" start=pdog.startup.folder_migration)
-		[ -z "$unmoved" ] || set -- "--unmoved=$unmoved" "$@"
-		break
-	fi
-done
 CACHE=$CACHES/pdog/program
-[ -e "$CACHES/pdog" ] || [ ! -e "$CACHES/everything" ] || CACHE=$CACHES/everything/program
 
 # Prints the path of the copy, which is made if there is none; nothing if it can't be used.
 copied() {

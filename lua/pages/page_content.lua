@@ -18,7 +18,7 @@ local M = {}
 --: FormPart = { discriminator = "field", field = pages.Field }
 --: Fixed = { discriminator = "fixed", pair = Pair }
 -- at: by which of these a browser finds it again: the number of the form, in the order of the page
---: SeenForm = { at = Number, name = String, button = String, method = String, address = addresses.Address, media = String, fields = List(pages.Field), parts = List(OneOf(FormPart, Fixed)) }
+--: SeenForm = { at = Number, name = String, button = String, method = String, address = addresses.Url, media = String, fields = List(pages.Field), parts = List(OneOf(FormPart, Fixed)) }
 --: Seen = { title = String, language = String, text = String, links = List(SeenLink), feeds = List(pages.Feed), facts = List(facts_of.StructuredDataItem), forms = List(SeenForm) }
 
 local FEEDS = { ["application/rss+xml"] = true, ["application/atom+xml"] = true, ["application/feed+json"] = true }
@@ -27,8 +27,8 @@ local KINDS = { password = "secret", checkbox = "yes or no", radio = "choice", f
 --: is(KINDS, Map(String, String))
 
 local function form_of(element, base, labels, at)
-	--: is(element, xml.Element)
-	--: is(base, addresses.Address)
+	--: is(element, xml.XmlElement)
+	--: is(base, addresses.Url)
 	--: is(labels, Map(String, String))
 	--: is(at, Number)
 	--: returns(SeenForm)
@@ -49,7 +49,7 @@ local function form_of(element, base, labels, at)
 		parts[#parts + 1] = { discriminator = "fixed", pair = { name = name, value = value, is_hidden = true } }
 	end
 	local function look(inner, label)
-		--: is(inner, xml.Element)
+		--: is(inner, xml.XmlElement)
 		--: is(label, String)
 		--: returns()
 		html.visit_descendant_elements(inner, function(one)
@@ -115,12 +115,12 @@ local function form_of(element, base, labels, at)
 end
 
 function M.extract(root, address)
-	--: is(root, xml.Element)
-	--: is(address, addresses.Address)
+	--: is(root, xml.XmlElement)
+	--: is(address, addresses.Url)
 	--: returns(Seen)
 	local seen = { title = "", language = "", text = html.get_visible_text(root), links = {}, feeds = {}, facts = facts_of.extract_items(root), forms = {} } --: is(seen, Seen)
 	local base, labels, forms = address, {}, {}
-	--: is(labels, Map(String, String)); is(forms, List(xml.Element))
+	--: is(labels, Map(String, String)); is(forms, List(xml.XmlElement))
 	html.visit_descendant_elements(root, function(one)
 		local own = one.attributes
 		if one.name == "base" and own.href then base = addresses.resolve_reference(address, own.href) or base
@@ -133,9 +133,9 @@ function M.extract(root, address)
 		if one.name == "html" then seen.language = own.lang or ""
 		elseif one.name == "title" and seen.title == "" then seen.title = html.get_visible_text(one)
 		elseif (one.name == "a" or one.name == "area") and leads_to then
-			seen.links[#seen.links + 1] = { text = one.name == "a" and html.get_visible_text(one) or own.alt or "", address = addresses.write(leads_to), relation = (own.rel or ""):lower() }
+			seen.links[#seen.links + 1] = { text = one.name == "a" and html.get_visible_text(one) or own.alt or "", address = addresses.serialize_url(leads_to), relation = (own.rel or ""):lower() }
 		elseif one.name == "link" and leads_to and FEEDS[(own.type or ""):lower()] and (" " .. (own.rel or ""):lower() .. " "):find(" alternate ", 1, true) then
-			seen.feeds[#seen.feeds + 1] = { title = own.title or "", address = addresses.write(leads_to) }
+			seen.feeds[#seen.feeds + 1] = { title = own.title or "", address = addresses.serialize_url(leads_to) }
 		elseif one.name == "form" then forms[#forms + 1] = one
 		-- A picture of a title isn't the page's.
 		elseif one.name == "svg" then return true end

@@ -45,56 +45,56 @@ end
 
 -- The text at a path of names in it, or "".
 local function at(element, ...)
-	--: is(element, xml.Element)
+	--: is(element, xml.XmlElement)
 	--: is(..., String)
 	--: returns(String)
 	local own = element
 	for _, name in ipairs({ ... }) do
 		--: is(name, String)
-		local inner = xml.child(own, name, nil)
+		local inner = xml.find_child_element(own, name, nil)
 		if not inner then return "" end
 		own = inner
 	end
-	return trimmed(xml.text(own))
+	return trimmed(xml.get_text_content(own))
 end
 
 local function camt(text)
 	--: is(text, String)
 	--: returns(List(Statement))
-	local root, why = xml.read(text)
+	local root, why = xml.parse(text)
 	if not root then error(why or "", 0) end
 	local all = {}
 	--: is(all, List(Statement))
-	local top = xml.child(root, "BkToCstmrStmt", nil) or xml.child(root, "BkToCstmrAcctRpt", nil)
+	local top = xml.find_child_element(root, "BkToCstmrStmt", nil) or xml.find_child_element(root, "BkToCstmrAcctRpt", nil)
 	if not top then error("it's no statement of an account", 0) end
 	for _, kind in ipairs({ "Stmt", "Rpt" }) do
-		for _, one in ipairs(xml.children(top, kind, nil)) do
+		for _, one in ipairs(xml.get_child_elements(top, kind, nil)) do
 			local iban = at(one, "Acct", "Id", "IBAN")
 			local own = { account = iban ~= "" and iban or at(one, "Acct", "Id", "Othr", "Id"), balance = nil, bookings = {} } --: is(own, Statement)
 			local function money(element, is_turned)
-				--: is(element, xml.Element)
+				--: is(element, xml.XmlElement)
 				--: is(is_turned, Boolean)
 				--: returns(Amount)
-				local amount = xml.child(element, "Amt", nil)
+				local amount = xml.find_child_element(element, "Amt", nil)
 				if not amount then error("an amount is missing", 0) end
-				return amount_of(amount.attributes.Ccy or "", trimmed(xml.text(amount)), (at(element, "CdtDbtInd") == "DBIT") ~= is_turned)
+				return amount_of(amount.attributes.Ccy or "", trimmed(xml.get_text_content(amount)), (at(element, "CdtDbtInd") == "DBIT") ~= is_turned)
 			end
-			for _, balance in ipairs(xml.children(one, "Bal", nil)) do
+			for _, balance in ipairs(xml.get_child_elements(one, "Bal", nil)) do
 				if at(balance, "Tp", "CdOrPrtry", "Cd") == "CLBD" then own.balance = { amount = money(balance, false), on = day_of(at(balance, "Dt", "Dt") .. at(balance, "Dt", "DtTm")) } end
 			end
-			for _, entry in ipairs(xml.children(one, "Ntry", nil)) do
+			for _, entry in ipairs(xml.get_child_elements(one, "Ntry", nil)) do
 				-- CdtDbtInd says which way it goes, also of what is taken back.
 				local amount = money(entry, false)
 				local texts, names = {}, {}
 				--: is(texts, List(String)); is(names, List(String))
-				for _, details in ipairs(xml.children(entry, "NtryDtls", nil)) do
-					for _, inner in ipairs(xml.children(details, "TxDtls", nil)) do
-						local parties, side = xml.child(inner, "RltdPties", nil), amount.units < 0 and "Cdtr" or "Dbtr"
+				for _, details in ipairs(xml.get_child_elements(entry, "NtryDtls", nil)) do
+					for _, inner in ipairs(xml.get_child_elements(details, "TxDtls", nil)) do
+						local parties, side = xml.find_child_element(inner, "RltdPties", nil), amount.units < 0 and "Cdtr" or "Dbtr"
 						-- Newer versions have a "Pty" around it.
 						local name = parties and (at(parties, side, "Nm") .. at(parties, side, "Pty", "Nm")) or ""
 						if name ~= "" then names[#names + 1] = name end
-						local remittance = xml.child(inner, "RmtInf", nil)
-						for _, line in ipairs(remittance and xml.children(remittance, "Ustrd", nil) or {}) do texts[#texts + 1] = trimmed(xml.text(line)) end
+						local remittance = xml.find_child_element(inner, "RmtInf", nil)
+						for _, line in ipairs(remittance and xml.get_child_elements(remittance, "Ustrd", nil) or {}) do texts[#texts + 1] = trimmed(xml.get_text_content(line)) end
 					end
 				end
 				local more, status = at(entry, "AddtlNtryInf"), at(entry, "Sts", "Cd")

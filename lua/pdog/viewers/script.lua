@@ -59,12 +59,12 @@ local function command_of(o, path)
 	--: returns(Optional(List(String)), Optional(String))
 	local start = o.read_start(path)
 	if not start then return nil, "the file can't be read" end
-	local line = shebang.read(start)
+	local line = shebang.parse_shebang(start)
 	if not line then
 		if o.installed.get_program_state(path) == "runs" then return { path }, nil end
 		return nil, "no #! line, and the file isn't executable"
 	end
-	local program, before = shebang.find_interpreter(line, o.installed)
+	local program, before = shebang.find_started_program(line, o.installed)
 	if not program or not before then return nil, "“" .. (line.name or line.interpreter).text .. "” not found" end
 	local words = { program } --: is(words, List(String))
 	for _, word in ipairs(before) do words[#words + 1] = word end
@@ -76,7 +76,7 @@ end
 function M.fits(installed, path, start)
 	--: is(installed, installs.InstalledPrograms); is(path, String); is(start, Optional(String))
 	--: returns(Boolean)
-	return start ~= nil and shebang.read(start) ~= nil or installed.get_program_state(path) == "runs"
+	return start ~= nil and shebang.parse_shebang(start) ~= nil or installed.get_program_state(path) == "runs"
 end
 
 local function said_of(ending)
@@ -100,7 +100,7 @@ function M.new(o)
 		if not path then return told(nil) end
 		local file, name = path, around.resource.name
 		local folder = file:match("^(.+)/[^/]*$") or "/"
-		local noted = changes.new()
+		local noted = changes.create_change_log()
 		local saved = around.saved_state
 		-- has_run: this window has started it before, also before a restart. trouble: why nothing runs.
 		local has_run = type(saved) == "table" and saved.discriminator == "object" and saved.fields.ran == true
@@ -210,7 +210,7 @@ function M.new(o)
 		local AGAIN = { id = "run_again", required_parameters = {}, run = begin } --: is(AGAIN, invoking.Action)
 
 		local view = { page = function()
-			noted:read("state")
+			noted:record_read("state")
 			local sheet = around.get_theme("unknown", around.resource).unknown
 			if part then return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "document", key = "terminal", document_name = "terminal", accessible_name = name } } end
 			return { title = name, style_sheet = sheet, header_elements = {}, main_element = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
@@ -219,7 +219,7 @@ function M.new(o)
 			if not now then error("nothing runs", 0) end
 			return setmetatable({ part = now, scroll_bar_state = now.scroll_bar_state, searchable_content = now.searchable_content, has_fixed_size = nil }, Seen)
 		end, notes = function()
-			noted:read("state")
+			noted:record_read("state")
 			local ended = ending
 			if ended then return said_of(ended), true end
 			if terminal then return is_told_to_end and "Stopping…" or "Running", true end
@@ -239,7 +239,7 @@ function M.new(o)
 			local out = { discriminator = "object", fields = { ran = true } } --: is(out, json.Json)
 			return out
 		end, check_for_changes = ignore_look, actions = function()
-			noted:read("state")
+			noted:record_read("state")
 			if is_starting then return {} end
 			return { terminal and not ending and STOP or AGAIN }
 		end } --: is(view, way.View)

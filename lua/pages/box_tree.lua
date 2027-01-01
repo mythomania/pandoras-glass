@@ -21,7 +21,7 @@ local floor = math.floor
 --: ReplacedElement = { discriminator = "replaced", replaced_kind = OneOf("picture", "formula", "checkbox", "empty"), element = Element, label = String }
 --: BlockContent = { discriminator = "block", boxes = List(Box) }
 -- text_block_index: in BoxTree.text_blocks.
---: InlineContent = { discriminator = "inline", items = List(InlineItem), text_block_index = Number }
+--: InlineLevelContent = { discriminator = "inline", items = List(InlineItem), text_block_index = Number }
 --: Cell = { box = Box, column_span = Number, row_span = Number }
 --: Row = { style = Style, element = Optional(Element), cells = List(Cell) }
 --: RowGroup = { style = Style, element = Optional(Element), rows = List(Row), display = OneOf("table-header-group", "table-row-group", "table-footer-group") }
@@ -29,11 +29,11 @@ local floor = math.floor
 --: TableContent = { discriminator = "table", captions = List(Box), columns = List(Column), row_groups = List(RowGroup) }
 -- element: nil for anonymous boxes and pseudo-elements. has_own_style: false if only the inherited properties of `style` apply to this box,
 -- as the others belong to an enclosing box.
---: Box = { style = Style, element = Optional(Element), has_own_style = Boolean, content = OneOf(BlockContent, InlineContent, TableContent, ReplacedElement), marker = Optional(Marker) }
+--: Box = { style = Style, element = Optional(Element), has_own_style = Boolean, content = OneOf(BlockContent, InlineLevelContent, TableContent, ReplacedElement), marker = Optional(Marker) }
 --: AtomicInlineItem = { discriminator = "atomic_inline", style = Style, element = Optional(Element), box = Box }
 --: InlineItem = OneOf(inline_formatting.TextItem, inline_formatting.BoxStartItem, inline_formatting.BoxEndItem, inline_formatting.ForcedBreakItem, AtomicInlineItem)
 -- A block container with inline content.
---: TextBlockBox = { box = Box, content = InlineContent }
+--: TextBlockBox = { box = Box, content = InlineLevelContent }
 -- text_blocks: in document order.
 --: BoxTree = { root = Box, text_blocks = List(TextBlockBox) }
 -- is_details_open: overrides the `open` attribute of <details>.
@@ -215,9 +215,9 @@ function M.create(page, styling, options)
 
 	local function create_anonymous_inline_box(style, items)
 		--: is(style, Style); is(items, List(InlineItem))
-		--: returns(Box, InlineContent)
+		--: returns(Box, InlineLevelContent)
 		local content = { discriminator = "inline", items = items, text_block_index = 0 }
-		--: is(content, InlineContent)
+		--: is(content, InlineLevelContent)
 		local box = { style = style, element = nil, has_own_style = false, content = content, marker = nil }
 		--: is(box, Box)
 		return box, content
@@ -296,7 +296,7 @@ function M.create(page, styling, options)
 				return { style = style, element = element, has_own_style = true, content = empty_content, marker = nil }
 			end
 			local inline_content = { discriminator = "inline", items = items, text_block_index = 0 }
-			--: is(inline_content, InlineContent)
+			--: is(inline_content, InlineLevelContent)
 			return { style = style, element = element, has_own_style = true, content = inline_content, marker = nil }
 		end
 		finish_inline_content(builder)

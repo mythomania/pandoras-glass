@@ -35,6 +35,9 @@ function put_colors(host, document) {
 	for (const name of /** @type {const} */ (["pale", "line", "accent", "raised"])) host.style.setProperty(`--${name}`, css(document[name]));
 }
 
+/** Whether an attribute for a size is in pixels, as opposed to missing, in percent, or invalid. @param {HTMLImageElement} image @param {"width" | "height"} name */
+const has_pixels = (image, name) => /^\s*\+?\d+(\.\d*)?(?![\d.%])/.test(image.getAttribute(name) ?? "");
+
 /** Rules for previews, which have a given size and don't react to the pointer. They override those for documents. */
 const STILL = new CSSStyleSheet();
 STILL.replaceSync(`
@@ -171,6 +174,15 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			});
 			image.replaceWith(link);
 		}
+		/**
+		 * Lets the height shrink along if the window limits the width. Without this, max-width would distort an image that has both sizes.
+		 * @param {HTMLImageElement} image
+		 */
+		function keep_shape(image) {
+			if (!has_pixels(image, "width") || !has_pixels(image, "height")) return;
+			const [width, height] = [image.getAttribute("width"), image.getAttribute("height")].map((size) => parseFloat(size ?? ""));
+			Object.assign(image.style, { height: "auto", aspectRatio: `${width} / ${height}` });
+		}
 		/** @param {HTMLImageElement} image */
 		function load(image) {
 			let is_over = false, stop = () => {}, revoke = () => {};
@@ -198,8 +210,8 @@ export default function drawing_documents({ documents, color, language_of, pictu
 					if (!found) return;
 					revoke = () => URL.revokeObjectURL(found.address);
 					if (is_over) return revoke();
-					// A width in the document has precedence over that of the file.
-					if (!image.hasAttribute("width")) image.width = found.width;
+					// A size in the document has precedence over that of the file. With only a height in pixels, the browser derives the width.
+					if (!image.hasAttribute("width") && !has_pixels(image, "height")) image.width = found.width;
 					image.src = found.address;
 				});
 			});
@@ -235,8 +247,10 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				else if (!to.startsWith("#")) link.href = "#";
 			}
 			for (const one of template.content.querySelectorAll("img[data-src], pre > code")) {
-				if (one instanceof HTMLImageElement) once_near(one, () => load(one));
-				else if (one instanceof HTMLElement) once_near(one, () => color_code(one));
+				if (one instanceof HTMLImageElement) {
+					keep_shape(one);
+					once_near(one, () => load(one));
+				} else if (one instanceof HTMLElement) once_near(one, () => color_code(one));
 			}
 			inside.append(template.content);
 			if (after === undefined) return;

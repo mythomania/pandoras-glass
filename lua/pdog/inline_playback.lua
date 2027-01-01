@@ -130,7 +130,7 @@ end
 function M.new(around, voices, host, stage)
 	--: is(around, way.ViewerContext); is(voices, Voices); is(host, Host); is(stage, one_playing.Stage)
 	--: returns(Playing)
-	local noted, current, is_closed = changes.new(), nil, false --: is(current, Optional(Current)); is(is_closed, Boolean)
+	local noted, current, is_closed = changes.create_change_log(), nil, false --: is(current, Optional(Current)); is(is_closed, Boolean)
 
 	local function keep(now)
 		--: is(now, Current)
@@ -336,7 +336,7 @@ function M.new(around, voices, host, stage)
 	local function label(id)
 		--: is(id, String)
 		--: returns(Optional(String))
-		noted:read("now")
+		noted:record_read("now")
 		local now = current
 		if id == "play_pause" then
 			local key = target()
@@ -407,8 +407,8 @@ function M.new(around, voices, host, stage)
 	local next_frame = each_frame.new(around.timers, function() noted:record_change("position") end)
 	local function share_now()
 		--: returns(Number)
-		noted:read("now")
-		noted:read("position")
+		noted:record_read("now")
+		noted:record_read("position")
 		local now = current
 		local whole = now and length(now) or 0
 		if not now or whole <= 0 then return 0 end
@@ -444,12 +444,12 @@ function M.new(around, voices, host, stage)
 	-- Only what draws them reads "levels" (ui.toolbar's `levels`), so nothing else is made anew with them.
 	local function levels_now()
 		-- "now": after a pause nothing moves, until it plays again.
-		noted:read("now")
-		noted:read("levels")
+		noted:record_read("now")
+		noted:record_read("levels")
 		return moving.values()
 	end
 	local bar = { id = "player", label = "Player", is_idle_hidden = function() return false end, list_items = function()
-		noted:read("now")
+		noted:record_read("now")
 		local now = current
 		if not now then return {} end
 		local whole = clock(length(now))
@@ -468,7 +468,7 @@ function M.new(around, voices, host, stage)
 	end } --: is(bar, toolbars.Toolbar)
 	local function actions()
 		--: returns(List(invoking.Action))
-		noted:read("now")
+		noted:record_read("now")
 		local out = {} --: is(out, List(invoking.Action))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
@@ -491,7 +491,7 @@ function M.new(around, voices, host, stage)
 
 	local own = { control = function(key)
 		if not M.is_sound(key) then return nil end
-		noted:read("now")
+		noted:record_read("now")
 		local now = current
 		local is_here = now ~= nil and now.key == key and not now.is_ended
 		local is_on = now ~= nil and is_here and is_playing(now)
@@ -503,7 +503,7 @@ function M.new(around, voices, host, stage)
 		local voice = now.voice
 		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end, wave = voice and voice.peaks() or nil, live = share_now }
 	end, toolbars = function()
-		noted:read("now")
+		noted:record_read("now")
 		return current and { bar } or {}
 	end, actions = actions, label = label, close = function()
 		stop()

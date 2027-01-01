@@ -148,7 +148,7 @@ local function parameters(value)
 					local own, rest = one:match("^([^']*)'[^']*'(.*)$")
 					if own and rest then set, one = own:lower(), rest end
 				end
-				one = http.unescape(one)
+				one = http.percent_decode(one)
 			end
 			all = all .. one
 		end
@@ -308,7 +308,7 @@ local function parameter(text)
 	--: returns(String)
 	text = clean(text)
 	if not text:find('[^%w%-._ ]') then return '="' .. text .. '"' end
-	return "*=utf-8''" .. http.escape(text)
+	return "*=utf-8''" .. http.percent_encode(text)
 end
 
 local DAYS = { "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed" }

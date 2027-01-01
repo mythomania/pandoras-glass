@@ -271,7 +271,7 @@ Shown.__index = Shown
 function Drawing:showing(active)
 	--: is(active, Optional(graphs.Node))
 	--: returns(Shown)
-	return setmetatable({ changes = changes.new(), drawing = self, active = active }, Shown)
+	return setmetatable({ changes = changes.create_change_log(), drawing = self, active = active }, Shown)
 end
 
 function Shown:draw(list, w, _, seen, _)

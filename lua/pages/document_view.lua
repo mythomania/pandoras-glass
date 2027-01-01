@@ -39,7 +39,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: LoadPicture = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
 -- request_highlighting: called when a code block is drawn for the first time. Calls its callback once or never.
 -- get_color: returns the color of a range with this name, or nil for the color of the text.
---: SyntaxHighlighting = { request_highlighting = Function({ documents.Code, Function({ List(syntax_highlighter.HighlightedRange) }, {}) }, {}), get_color = Function({ String }, { Optional(Number) }) }
+--: SyntaxHighlighting = { request_highlighting = Function({ documents.CodeBlock, Function({ List(syntax_highlighter.HighlightedRange) }, {}) }, {}), get_color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, text = String, id = String }
 -- load_resource: loads what a page asks for. Without it, nothing is loaded. It's never asked for scripts, frames, audio or video.
 -- decode_picture: decodes the bytes of a picture. Without it, no picture is drawn.
@@ -48,9 +48,9 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- get_text_halo: returns the halo around all text.
 -- has_transparent_canvas: a page without a background gets a transparent canvas instead of a white one.
 -- open_link: opens a link that leads out of the document. Its URL has no scheme or one of http, https and mailto.
---: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_picture = Optional(LoadPicture), load_picture = Optional(LoadPicture), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.Code }, { Optional(syntax.Node) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
+--: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_picture = Optional(LoadPicture), load_picture = Optional(LoadPicture), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
 -- text_block_index: index in BoxTree.text_blocks.
---: TextPosition = { text_block_index = Number, byte_offset = Number }
+--: TextBlockPosition = { text_block_index = Number, byte_offset = Number }
 -- A link, or the <summary> of a <details>, which has is_expanded instead of url. rectangles: relative to the leaf.
 --: Activatable = { element = Element, url = Optional(String), accessible_name = String, rectangles = List(inline_formatting.Rectangle), is_expanded = Optional(Boolean) }
 -- role: an ARIA role.
@@ -62,7 +62,8 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Viewport = { width = Number, height = Number, screen_width = Number, screen_height = Number, device_pixel_ratio = Number }
 --: SearchMatch = { text_block_index = Number, start_byte = Number, end_byte = Number }
 -- image, bytes: nil while they load and if loading fails.
---: LoadedPicture = { image = Optional(pixel_images.PixelImage), bytes = Optional(String) }
+-- has_load_failed: The image can't be loaded or decoded.
+--: LoadedPicture = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
 
 local SELECTION_COLOR, SEARCH_MATCH_COLOR = 0x663584E4, 0x66F5C211
 
@@ -80,10 +81,10 @@ function M.create(options)
 	--: is(text_by_block_index, Map(Number, String)); is(leaf_layouts, Map(String, LeafLayout)); is(pictures, Map(String, LoadedPicture)); is(previous_pictures, Map(String, LoadedPicture)); is(loaded_style_sheets, Map(String, String)); is(is_expanded_by_details, Map(Element, Boolean)); is(pending_operations, List(results.Operation)); is(previous_leaf_keys, List(String)); is(search_matches, List(SearchMatch)); is(matches_by_text_block, Map(Number, List(SearchMatch)))
 	local viewport = { width = 600, height = 400, screen_width = 600, screen_height = 400, device_pixel_ratio = 1 }
 	--: is(viewport, Viewport)
-	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.Block)); is(text_colors_by_code, Map(documents.Code, List(page_painter.TextColorRange)))
-	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.new(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, pictures = pictures, previous_pictures = previous_pictures, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
+	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock)); is(text_colors_by_code, Map(documents.CodeBlock, List(page_painter.TextColorRange)))
+	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.create_change_log(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, pictures = pictures, previous_pictures = previous_pictures, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
 		viewport = viewport, layout_state = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
-	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextPosition)); is(self.selection_focus, Optional(TextPosition)); is(self.report, Optional(unsupported_features.Report))
+	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
 	return self
 end
 
@@ -107,9 +108,9 @@ local function decode_data_url(url)
 	return data
 end
 
--- Calls on_loaded at most once, and never if loading fails.
-local function request_resource(self, url, resource_type, on_loaded)
-	--: is(self, ViewedDocument); is(url, String); is(resource_type, OneOf("picture", "style")); is(on_loaded, Function({ String }, {}))
+-- Calls on_loaded at most once, and on_missing instead if the resource can't be loaded.
+local function request_resource(self, url, resource_type, on_loaded, on_missing)
+	--: is(self, ViewedDocument); is(url, String); is(resource_type, OneOf("picture", "style")); is(on_loaded, Function({ String }, {})); is(on_missing, Function({}, {}))
 	--: returns()
 	local load_resource, source = self.options.load_resource, self.source
 	local data_url_content = decode_data_url(url)
@@ -117,28 +118,29 @@ local function request_resource(self, url, resource_type, on_loaded)
 	local function callback(result)
 		--: is(result, results.Result(results.Content(String)))
 		-- The resource belongs to the source that asked for it.
-		if result.discriminator == "done" then if self.source == source then on_loaded(result.value) end else end
+		if self.source ~= source then return end
+		if result.discriminator == "done" then on_loaded(result.value) elseif result.discriminator ~= "stopped" then on_missing() else end
 	end
 	--: is(callback, results.ResultCallback(results.Content(String)))
 	local request = { url = url, resource_type = resource_type }
 	--: is(request, unsupported_features.RequestedResource)
 	if source and resource_type == "picture" then
 		local read_picture = nil
-		--: is(read_picture, Optional(Function({ documents.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })))
-		if source.discriminator == "document" then read_picture = source.document.read_picture else end
+		--: is(read_picture, Optional(Function({ documents.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+		if source.discriminator == "document" then read_picture = source.document.read_embedded_image else end
 		if read_picture then
-			local picture = { discriminator = "picture", from_byte = 0, to_byte = 0, address = url, title = nil }
-			--: is(picture, documents.Picture)
+			local picture = { discriminator = "image", start_byte = 0, end_byte = 0, destination = url, title = nil }
+			--: is(picture, documents.ImageMark)
 			self.pending_operations[#self.pending_operations + 1] = read_picture(picture, function(result)
 				--: is(result, results.Result(results.Content(String)))
 				if result.discriminator == "done" then callback(result) else
-					if load_resource and self.source == source then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) end
+					if load_resource and self.source == source then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else callback(result) end
 				end
 			end)
 			return
 		end
 	end
-	if load_resource then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) end
+	if load_resource then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else on_missing() end
 end
 
 local function get_picture(self, element)
@@ -149,9 +151,19 @@ local function get_picture(self, element)
 	if known_picture then return known_picture.image end
 	-- The picture of the previous version stays until the new one is loaded, so that the layout doesn't jump.
 	local previous_picture = self.previous_pictures[url]
-	local loaded_picture = { image = previous_picture and previous_picture.image, bytes = previous_picture and previous_picture.bytes }
+	local loaded_picture = { image = previous_picture and previous_picture.image, bytes = previous_picture and previous_picture.bytes, has_load_failed = url == "" }
 	--: is(loaded_picture, LoadedPicture)
 	self.pictures[url] = loaded_picture
+	-- Until get_picture returns, the layout that calls it isn't stored yet, and takes the new state into account itself.
+	local is_starting = true
+	local function set_missing()
+		--: returns()
+		if self.pictures[url] ~= loaded_picture then return end
+		loaded_picture.has_load_failed = true
+		if is_starting then return end
+		self.layout_state, self.leaf_layouts = nil, {}
+		record_new_version(self)
+	end
 	local function show_image(image)
 		--: is(image, pixel_images.PixelImage)
 		--: returns()
@@ -164,7 +176,7 @@ local function get_picture(self, element)
 	if load_picture and url ~= "" and not url:find("^%s*[dD][aA][tT][aA]:") then
 		self.pending_operations[#self.pending_operations + 1] = load_picture(url, function(result)
 			--: is(result, results.Result(pixel_images.PixelImage))
-			if result.discriminator == "done" then show_image(result.value) else end
+			if result.discriminator == "done" then show_image(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 		end)
 	elseif url ~= "" then
 		request_resource(self, url, "picture", function(bytes)
@@ -173,10 +185,11 @@ local function get_picture(self, element)
 			if not decode_picture then return record_new_version(self) end
 			self.pending_operations[#self.pending_operations + 1] = decode_picture(bytes, function(result)
 				--: is(result, results.Result(pixel_images.PixelImage))
-				if result.discriminator == "done" then show_image(result.value) else end
+				if result.discriminator == "done" then show_image(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 			end)
-		end)
+		end, set_missing)
 	end
+	is_starting = false
 	return loaded_picture.image
 end
 
@@ -267,13 +280,18 @@ local function update_layout(self)
 		end
 		return layout
 	end
-	local layout = page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", get_formula_layout = get_formula_layout, get_natural_size = function(element)
+	local source = self.source
+	local layout = page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", scales_limited_pictures = source ~= nil and source.discriminator == "document", get_formula_layout = get_formula_layout, get_natural_size = function(element)
 		--: is(element, Element)
 		local image = get_picture(self, element)
 		if not image then return nil end
 		local size = { image.width, image.height }
 		--: is(size, page_layout.NaturalSize)
 		return size
+	end, is_picture_missing = function(element)
+		--: is(element, Element)
+		local picture = self.pictures[element.attributes.src or ""]
+		return picture ~= nil and picture.has_load_failed
 	end })
 	local flow = layout.layout_flow(viewport.width, viewport.height)
 	local canvas_color, canvas_background_element = page_painter.find_canvas_background(self.page, styling)
@@ -339,7 +357,7 @@ function ViewedDocument:set_source(source, is_new_version)
 	local old_layout_state, old_anchor, old_focus = self.layout_state, self.selection_anchor, self.selection_focus
 	--: SavedPosition = { leaf_key = String, text_block_offset = Number, byte_offset = Number, text = String }
 	local function save_position(position)
-		--: is(position, Optional(TextPosition))
+		--: is(position, Optional(TextBlockPosition))
 		--: returns(Optional(SavedPosition))
 		if not position or not old_layout_state then return nil end
 		for i, leaf in ipairs(old_layout_state.flow.leaves) do
@@ -361,7 +379,7 @@ function ViewedDocument:set_source(source, is_new_version)
 	--: is(is_expanded_by_index, Map(Number, Boolean))
 	if is_same_source or is_new_version then for i, details in ipairs(list_details_elements(self)) do is_expanded_by_index[i] = self.is_expanded_by_details[details] end end
 	self.is_expanded_by_details = {}
-	local blocks_by_element = {} --: is(blocks_by_element, Map(Element, documents.Block))
+	local blocks_by_element = {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock))
 	if source.discriminator == "page" then self.page, self.document_style_sheet = html.parse_page(source.html), ""
 	else
 		self.page, blocks_by_element = from_document.create_page(source.document, { get_syntax_tree = self.options.get_syntax_tree, get_image_replacement = self.options.get_image_replacement })
@@ -380,13 +398,13 @@ function ViewedDocument:set_source(source, is_new_version)
 			self.previous_leaf_keys = self.layout_state and self.layout_state.leaf_keys or self.previous_leaf_keys
 			reload_style_sheets(self)
 			record_new_version(self)
-		end)
+		end, function() end)
 	end
 	if saved_anchor and saved_focus then
 		local new_layout_state = update_layout(self)
 		local function restore_position(saved_position)
 			--: is(saved_position, SavedPosition)
-			--: returns(Optional(TextPosition))
+			--: returns(Optional(TextBlockPosition))
 			local leaf = new_layout_state.flow.leaves[new_layout_state.leaf_index_by_key[saved_position.leaf_key] or 0]
 			local text_block_index = leaf and leaf.first_text_block_index + saved_position.text_block_offset or 0
 			if not leaf or text_block_index > leaf.last_text_block_index or get_text(self, text_block_index) ~= saved_position.text then return nil end
@@ -401,7 +419,7 @@ end
 
 function ViewedDocument:get_source()
 	--: returns(Optional(Source))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.source
 end
 
@@ -410,7 +428,7 @@ end
 -- Returns the keys of the leaves in the order of the page. A leaf keeps its key as long as its text stays the same.
 function ViewedDocument:list_leaf_keys()
 	--: returns(List(String))
-	self.changes:read("")
+	self.changes:record_read("")
 	return update_layout(self).leaf_keys
 end
 
@@ -524,7 +542,7 @@ end
 function ViewedDocument:get_leaf_layout(key)
 	--: is(key, String)
 	--: returns(Optional(LeafLayout))
-	self.changes:read("")
+	self.changes:record_read("")
 	local layout_state = update_layout(self)
 	local known_layout = self.leaf_layouts[key]
 	if known_layout then return known_layout end
@@ -603,8 +621,8 @@ end
 
 -- Returns the two positions in the order of the page.
 local function order_positions(a, b)
-	--: is(a, TextPosition); is(b, TextPosition)
-	--: returns(TextPosition, TextPosition)
+	--: is(a, TextBlockPosition); is(b, TextBlockPosition)
+	--: returns(TextBlockPosition, TextBlockPosition)
 	if b.text_block_index < a.text_block_index or b.text_block_index == a.text_block_index and b.byte_offset < a.byte_offset then return b, a end
 	return a, b
 end
@@ -646,8 +664,8 @@ local function get_text_colors(self, text_block_index)
 		if not self.text_colors_by_code[code] then return end
 		local text_colors = {} --: is(text_colors, List(page_painter.TextColorRange))
 		for _, highlighted_range in ipairs(highlighted_ranges) do
-			local color = syntax_highlighting.get_color(highlighted_range.name)
-			if color then text_colors[#text_colors + 1] = { start_byte = highlighted_range.from_byte, end_byte = highlighted_range.to_byte, color = color } end
+			local color = syntax_highlighting.get_color(highlighted_range.highlight_name)
+			if color then text_colors[#text_colors + 1] = { start_byte = highlighted_range.start_byte, end_byte = highlighted_range.end_byte, color = color } end
 		end
 		self.text_colors_by_code[code] = text_colors
 		record_new_version(self)
@@ -669,7 +687,7 @@ end
 
 function ViewedDocument:get_canvas_color()
 	--: returns(Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	local color = update_layout(self).canvas_color
 	return color >= 0x1000000 and color or self.options.has_transparent_canvas and 0 or 0xFFFFFFFF
 end
@@ -678,8 +696,8 @@ end
 function ViewedDocument:get_leaf_version(key)
 	--: is(key, String)
 	--: returns(List(Number))
-	self.changes:read("")
-	self.changes:read("selection")
+	self.changes:record_read("")
+	self.changes:record_read("selection")
 	local leaf_layout, selection_start, selection_end = self:get_leaf_layout(key), self.selection_anchor, self.selection_focus
 	if not leaf_layout then return { 0 } end
 	local version_numbers = { self.version }
@@ -699,7 +717,7 @@ end
 -- Returns the text position nearest to a point in the leaf, or nil if the leaf has no text.
 function ViewedDocument:find_position_at_point(key, x, y)
 	--: is(key, String); is(x, Number); is(y, Number)
-	--: returns(Optional(TextPosition))
+	--: returns(Optional(TextBlockPosition))
 	local leaf_layout = self:get_leaf_layout(key)
 	if not leaf_layout then return nil end
 	local placed_texts, best, nearest = {}, nil, huge
@@ -725,7 +743,7 @@ function ViewedDocument:find_activatable_at_point(key, x, y)
 end
 
 function ViewedDocument:set_selection(anchor, focus)
-	--: is(anchor, TextPosition); is(focus, TextPosition)
+	--: is(anchor, TextBlockPosition); is(focus, TextBlockPosition)
 	--: returns()
 	self.selection_anchor, self.selection_focus = anchor, focus
 	self.changes:record_change("selection")
@@ -739,7 +757,7 @@ function ViewedDocument:clear_selection()
 end
 
 function ViewedDocument:select_word(position)
-	--: is(position, TextPosition)
+	--: is(position, TextBlockPosition)
 	--: returns()
 	local text = get_text(self, position.text_block_index)
 	local code_points, offsets = utf8.decode_lossy(text)
@@ -754,7 +772,7 @@ function ViewedDocument:select_word(position)
 end
 
 function ViewedDocument:select_text_block(position)
-	--: is(position, TextPosition)
+	--: is(position, TextBlockPosition)
 	--: returns()
 	self:set_selection({ text_block_index = position.text_block_index, byte_offset = 0 }, { text_block_index = position.text_block_index, byte_offset = #get_text(self, position.text_block_index) })
 end
@@ -783,7 +801,7 @@ end
 -- Returns "" if nothing is selected.
 function ViewedDocument:get_selected_text()
 	--: returns(String)
-	self.changes:read("selection")
+	self.changes:record_read("selection")
 	local selection_start, selection_end = self.selection_anchor, self.selection_focus
 	if not selection_start or not selection_end then return "" end
 	selection_start, selection_end = order_positions(selection_start, selection_end)
@@ -822,17 +840,17 @@ end
 function ViewedDocument:continue_search()
 	--: returns(Boolean)
 	local text_blocks, blocks, text_block_index_by_block = update_layout(self).page_boxes.text_blocks, {}, {}
-	--: is(blocks, List(documents.Block)); is(text_block_index_by_block, Map(documents.TextBlock, Number))
+	--: is(blocks, List(documents.DocumentBlock)); is(text_block_index_by_block, Map(documents.TextBlock, Number))
 	if self.search_text == "" or self.searched_text_block_count >= #text_blocks then return true end
 	local last_index, previous_match_count = min(self.searched_text_block_count + TEXT_BLOCKS_PER_STEP, #text_blocks), #self.search_matches
 	for text_block_index = self.searched_text_block_count + 1, last_index do
 		local block = { discriminator = "paragraph", text = get_text(self, text_block_index), marks = {} }
-		--: is(block, documents.Paragraph)
+		--: is(block, documents.ParagraphBlock)
 		blocks[#blocks + 1], text_block_index_by_block[block] = block, text_block_index
 	end
-	for _, text_range in ipairs(documents.find_text(blocks, self.search_text, self.ignores_case)) do
+	for _, text_range in ipairs(documents.list_matching_passages(blocks, self.search_text, self.ignores_case)) do
 		local text_block_index = text_block_index_by_block[text_range.block] or 0
-		local match, text_block_matches = { text_block_index = text_block_index, start_byte = text_range.from_byte, end_byte = text_range.to_byte }, self.matches_by_text_block[text_block_index] or {}
+		local match, text_block_matches = { text_block_index = text_block_index, start_byte = text_range.start_byte, end_byte = text_range.end_byte }, self.matches_by_text_block[text_block_index] or {}
 		--: is(match, SearchMatch)
 		self.search_matches[#self.search_matches + 1], text_block_matches[#text_block_matches + 1], self.matches_by_text_block[text_block_index] = match, match, text_block_matches
 	end
@@ -864,7 +882,7 @@ end
 
 -- Returns whether the search has already found a match that starts at the position or after it.
 function ViewedDocument:has_match_from(position)
-	--: is(position, TextPosition)
+	--: is(position, TextBlockPosition)
 	--: returns(Boolean)
 	local last_match = self.search_matches[#self.search_matches]
 	return last_match ~= nil and (last_match.text_block_index > position.text_block_index or last_match.text_block_index == position.text_block_index and last_match.start_byte >= position.byte_offset)
@@ -872,7 +890,7 @@ end
 
 -- Returns the index of the first match that starts at the position or after it, or #search_matches + 1.
 local function find_match_index_from(self, position)
-	--: is(self, ViewedDocument); is(position, TextPosition)
+	--: is(self, ViewedDocument); is(position, TextBlockPosition)
 	--: returns(Number)
 	local low, high = 1, #self.search_matches + 1
 	while low < high do
@@ -884,7 +902,7 @@ local function find_match_index_from(self, position)
 end
 
 function ViewedDocument:get_selection_start()
-	--: returns(Optional(TextPosition))
+	--: returns(Optional(TextBlockPosition))
 	local anchor, focus = self.selection_anchor, self.selection_focus
 	if not anchor or not focus then return nil end
 	return (order_positions(anchor, focus))
@@ -904,8 +922,8 @@ end
 -- Returns the number of matches found so far, the index of the selected match, and whether the search is complete.
 function ViewedDocument:get_search_state()
 	--: returns(Number, Optional(Number), Boolean)
-	self.changes:read("")
-	self.changes:read("selection")
+	self.changes:record_read("")
+	self.changes:record_read("selection")
 	return #self.search_matches, get_selected_match_index(self), self.search_text == "" or self.searched_text_block_count >= #update_layout(self).page_boxes.text_blocks
 end
 
@@ -942,8 +960,8 @@ end
 --: Direction = OneOf("before", "after", "above", "below", "first", "last")
 -- Returns nil at the end of the document.
 function ViewedDocument:find_adjacent_position(position, direction)
-	--: is(position, TextPosition); is(direction, Direction)
-	--: returns(Optional(TextPosition))
+	--: is(position, TextBlockPosition); is(direction, Direction)
+	--: returns(Optional(TextBlockPosition))
 	local text_block_count = #update_layout(self).page_boxes.text_blocks
 	local text = get_text(self, position.text_block_index)
 	if direction == "before" or direction == "after" then
@@ -985,7 +1003,7 @@ end
 -- offset: 1 selects the next match, -1 the previous one, and 0 the first match from start_position on.
 -- start_position: where the search starts if nothing is selected. Without it, the start of the document.
 function ViewedDocument:select_match(offset, start_position)
-	--: is(offset, Number); is(start_position, Optional(TextPosition))
+	--: is(offset, Number); is(start_position, Optional(TextBlockPosition))
 	--: returns(Optional(String))
 	local match_count, anchor, focus = #self.search_matches, self.selection_anchor, self.selection_focus
 	if match_count == 0 then return nil end
@@ -1094,7 +1112,7 @@ end
 
 function ViewedDocument:find_unsupported_features()
 	--: returns(unsupported_features.Report)
-	self.changes:read("")
+	self.changes:record_read("")
 	local known_report = self.report
 	if not known_report then
 		known_report = unsupported_features.find(self.page, self.style_sheets, { environment = get_media_environment(self), checks_all_widths = true, checks_both_color_schemes = true })
@@ -1137,7 +1155,7 @@ end
 -- Returns a new tree of the whole document with its style sheets and pictures in it, for pages.sandboxed_iframe or a web engine.
 function ViewedDocument:create_page()
 	--: returns(dom_tree.Page)
-	self.changes:read("")
+	self.changes:record_read("")
 	local page, source = { root = dom_tree.create_element("html", {}, -1), quirks_mode = "no" }, self.source
 	--: is(page, dom_tree.Page)
 	if source then

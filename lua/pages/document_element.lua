@@ -51,7 +51,7 @@ function M.create(viewed_document, options)
 	--: is(elements_by_key, Map(String, elements.Element))
 	local control_properties = {} --: is(control_properties, List(ui_control.ControlProperties))
 	local self = setmetatable({ has_fixed_size = false, requests_focus = false, controls = control_properties, scroll_bar_state = options.engine_element and options.engine_element.scroll_bar_state or scroll_bars.new(), elements_by_key = elements_by_key, viewed_document = viewed_document, options = options, leaf_positions = leaf_positions, draw_functions = draw_functions, leaf_layout_managers = leaf_layout_managers, sideways_layouts = sideways_layouts, view_height = 0, drag_start = nil, autoscroll_timer = nil, pending_search_start = nil, search_start = nil, search_timer = nil, searchable_content = nil }, ScrollableDocument)
-	--: is(self.has_fixed_size, Optional(Boolean)); is(self.drag_start, Optional(document_view.TextPosition)); is(self.autoscroll_timer, Optional(timers.Timer)); is(self.pending_search_start, Optional(document_view.TextPosition)); is(self.search_start, Optional(document_view.TextPosition)); is(self.search_timer, Optional(timers.Timer)); is(self.searchable_content, Optional(ui_search.SearchableContent))
+	--: is(self.has_fixed_size, Optional(Boolean)); is(self.drag_start, Optional(document_view.TextBlockPosition)); is(self.autoscroll_timer, Optional(timers.Timer)); is(self.pending_search_start, Optional(document_view.TextBlockPosition)); is(self.search_start, Optional(document_view.TextBlockPosition)); is(self.search_timer, Optional(timers.Timer)); is(self.searchable_content, Optional(ui_search.SearchableContent))
 	self.searchable_content = create_searchable_content(self)
 	return self
 end
@@ -128,7 +128,7 @@ end
 -- Returns the text position nearest to a point in the view.
 local function find_position_at_point(self, x, y)
 	--: is(self, ScrollableDocument); is(x, Number); is(y, Number)
-	--: returns(Optional(document_view.TextPosition))
+	--: returns(Optional(document_view.TextBlockPosition))
 	local nearest_key, nearest_distance, leaf_y = nil, huge, 0
 	--: is(nearest_key, Optional(String))
 	for key, leaf_position in pairs(self.leaf_positions) do
@@ -251,10 +251,10 @@ end
 -- Returns the start of the selection, or else of the first visible text.
 local function find_search_start(self)
 	--: is(self, ScrollableDocument)
-	--: returns(document_view.TextPosition)
+	--: returns(document_view.TextBlockPosition)
 	local viewed_document = self.viewed_document
 	local position = viewed_document:get_selection_start() or { text_block_index = 1, byte_offset = 0 }
-	--: is(position, document_view.TextPosition)
+	--: is(position, document_view.TextBlockPosition)
 	if viewed_document:get_selection_start() then return position end
 	local scroll_position = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
 	local keys, first = viewed_document:list_leaf_keys(), scroll_position.item_key and viewed_document:find_leaf_index(scroll_position.item_key) or 1
@@ -318,7 +318,7 @@ function create_searchable_content(self)
 		if leaf_key then self:scroll_into_view(leaf_key) end
 	end, get_state = function()
 		local web_element, engine_content = self.options.engine_element, get_engine_content()
-		if web_element then web_element.changes:read("") end
+		if web_element then web_element.changes:record_read("") end
 		if engine_content ~= previous_engine_content then
 			-- The web engine has just become ready or has ended.
 			previous_engine_content = engine_content

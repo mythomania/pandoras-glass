@@ -3,7 +3,7 @@
 --   acp_forms.read(message_text) -> a AskedForm, or nil: it has something that isn't known here. message_text: the whole message, as only there the fields have an order
 --   AskedForm: form_questions, for people. fill_form(answers) -> what the agent gets as `content`, or nil, and why not
 local json = require("web.json")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -15,7 +15,7 @@ local M = {}
 --: FormChoice = { choice_shown = sessions.Choice, choice_value = Json }
 --: FormField = { field_name = String, field_kind = String, field_is_required = Boolean, field_choices = Optional(List(FormChoice)), field_about = Fields }
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local DEEPEST = 256
 local ASKS_FOR = { number = "a number", integer = "a whole number" }

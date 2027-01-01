@@ -17,7 +17,7 @@ local M = {}
 --: local Doc = language.Doc
 --: local Entry = language.Entry
 --: local Inside = language.ContainerContent
---: local Type = types.Type
+--: local Type = types.DataType
 --: Found = { at = Number, why = String, entry = Optional(Entry), type = Optional(Type) }
 --: Rules = { within = Function({ Doc, Inside, Optional(Type) }, { Optional(Type) }), child = Function({ Inside, Optional(Type), Optional(String) }, { Optional(Type), Optional(String) }), missing = Function({ Doc, Entry, Optional(Type) }, { Optional(String) }), said = Function({ Doc, Inside, Optional(Type), Entry }, { Optional(Type), Optional(String), Optional(String) }), top = Function({}, { Optional(Type) }), mistakes = Function({ Doc, Function({}, {}) }, { List(Found) }) }
 
@@ -27,7 +27,7 @@ local MANY = 1000
 function M.new(spoken, description)
 	--: is(spoken, language.Language); is(description, Optional(descriptions.Description))
 	--: returns(Rules)
-	local names = description and description.names or {} --: is(names, types.Names)
+	local names = description and description.names or {} --: is(names, types.NamedTypes)
 	local function within_of(now, inside, type_)
 		--: is(now, Doc); is(inside, Inside); is(type_, Optional(Type))
 		--: returns(Optional(Type))

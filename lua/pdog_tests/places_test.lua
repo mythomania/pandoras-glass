@@ -23,8 +23,8 @@ local TOWN = [[<?xml version="1.0" encoding="UTF-8"?><osm version="0.6">
 local A, B = { latitude = 50, longitude = 8 }, { latitude = 50.01, longitude = 8.01 }
 
 local function connect(world, port, description)
-	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
-	return require("net.routes").connect(world.tools, world.to(port), read.service_description, read.routes, { base = "", headers = {} })
+	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
+	return require("net.routes").connect(world.tools, world.to(port), read.service_description, read.routes, { base_path = "", headers = {} })
 end
 local function answer_json(text) return 200, { ["Content-Type"] = "application/json" }, text end
 local function town() return assert(map.read(TOWN)) end

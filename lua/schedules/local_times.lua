@@ -33,11 +33,11 @@ local function civil(days)
 	--: returns(Number, Number, Number)
 	-- The first guess is at most one off.
 	local year = math.floor(days / 365.2425) + 1970
-	while http.days(year, 1, 1) > days do year = year - 1 end
-	while http.days(year + 1, 1, 1) <= days do year = year + 1 end
+	while http.unix_day_from_date(year, 1, 1) > days do year = year - 1 end
+	while http.unix_day_from_date(year + 1, 1, 1) <= days do year = year + 1 end
 	local month = 12
-	while http.days(year, month, 1) > days do month = month - 1 end
-	return year, month, days - http.days(year, month, 1) + 1
+	while http.unix_day_from_date(year, month, 1) > days do month = month - 1 end
+	return year, month, days - http.unix_day_from_date(year, month, 1) + 1
 end
 
 -- "[+-]hh[:mm[:ss]]", from there on
@@ -69,9 +69,9 @@ local function rule_of(text)
 	local m, w, d = tonumber(month or ""), tonumber(week or ""), tonumber(weekday or "")
 	if m and w and d then
 		return function(year)
-			local first = http.days(year, m, 1)
+			local first = http.unix_day_from_date(year, m, 1)
 			local day = first + (d - (first + 4) % 7) % 7 + (w - 1) * 7
-			local following = m == 12 and http.days(year + 1, 1, 1) or http.days(year, m + 1, 1)
+			local following = m == 12 and http.unix_day_from_date(year + 1, 1, 1) or http.unix_day_from_date(year, m + 1, 1)
 			while day >= following do day = day - 7 end
 			return day * DAY + after
 		end
@@ -81,9 +81,9 @@ local function rule_of(text)
 	if not number then return nil end
 	local count = number
 	return function(year)
-		local first = http.days(year, 1, 1)
+		local first = http.unix_day_from_date(year, 1, 1)
 		-- With J, the 29th of February isn't counted.
-		if julian == "J" then return (first + count - 1 + ((count >= 60 and http.days(year, 3, 1) - first == 60) and 1 or 0)) * DAY + after end
+		if julian == "J" then return (first + count - 1 + ((count >= 60 and http.unix_day_from_date(year, 3, 1) - first == 60) and 1 or 0)) * DAY + after end
 		return (first + count) * DAY + after
 	end
 end
@@ -164,7 +164,7 @@ return function(bytes)
 		local rest = shown - days * DAY
 		return { year = year, month = month, day = day, hour = math.floor(rest / 3600), minute = math.floor(rest / 60) % 60, second = rest % 60, weekday = (days + 4) % 7 }
 	end, seconds = function(date)
-		local shown = http.days(date.year, date.month, 1) * DAY + (date.day - 1) * DAY + date.hour * 3600 + date.minute * 60 + date.second
+		local shown = http.unix_day_from_date(date.year, date.month, 1) * DAY + (date.day - 1) * DAY + date.hour * 3600 + date.minute * 60 + date.second
 		-- No clock changes twice within two days.
 		local before, later = offset_seconds(shown - DAY), offset_seconds(shown + DAY)
 		if offset_seconds(shown - before) == before then return shown - before, true end

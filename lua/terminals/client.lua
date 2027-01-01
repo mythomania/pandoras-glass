@@ -4,7 +4,7 @@
 --     environment: what each program that is started from here gets, before what NewTerminal says
 -- If the way breaks, what was typed or done and isn't answered is "unclear", as it can have arrived, and who follows hears again once it's mended. If then other terminals are
 -- there than before, as that process was started anew, the earlier ones have an end of which nobody knows more.
-local lasting = require("net.reconnecting_message_stream")
+local message_streams = require("net.reconnecting_message_stream")
 local messages = require("object_store.length_prefixed_messages")
 local results = require("results")
 local streams = require("net.streams")
@@ -30,11 +30,11 @@ return function(options)
 	local questions, owns, listening, waiting = {}, {}, {}, {}
 	--: is(questions, Map(Number, Question)); is(owns, List(Own)); is(listening, List(Listener)); is(waiting, List(Function({ results.Result(List(Terminal)) }, {})))
 	local own_of = weak_map() --: is(own_of, Map(Terminal, Own))
-	local way = nil --: is(way, Optional(lasting.ReconnectingMessageStream))
+	local way = nil --: is(way, Optional(message_streams.ReconnectingMessageStream))
 	local function say(out)
 		--: is(out, wire.Out)
 		--: returns()
-		if way then way.send_framed(messages.framed(out:bytes())) end
+		if way then way.send_encoded_message(messages.encode_message(out:bytes())) end
 	end
 
 	local function send(id, one)
@@ -89,7 +89,7 @@ return function(options)
 		for _, told in ipairs(asked) do told({ discriminator = "not now", error_message = why, retry_after_ms = nil }) end
 		for _, one in ipairs(listening) do one.follower.on_interrupted(why) end
 	end
-	local function open() if way then way.open_way() end end
+	local function open() if way then way.open_if_needed() end end
 
 	local function ask(question)
 		--: is(question, Question)
@@ -97,7 +97,7 @@ return function(options)
 		last = last + 1
 		local id = last
 		questions[id] = question
-		if way and way.is_way_open() then send(id, question) else open() end
+		if way and way.is_stream_open() then send(id, question) else open() end
 		return { cancel = function()
 			if questions[id] ~= question then return end
 			if question.is_sent and not question.follows then
@@ -318,7 +318,7 @@ return function(options)
 		one.take(from, nil)
 	end
 
-	way = lasting(tools, options.reach, { is_connection_needed = is_wanted, on_framed_message = heard, on_connection_failed = broke }, "what keeps the terminals has gone")
+	way = message_streams.create_message_stream(tools, options.reach, { is_connection_needed = is_wanted, on_message = heard, on_connection_failed = broke }, "what keeps the terminals has gone")
 
 	local terminals = {
 		list = function(told)
@@ -371,7 +371,7 @@ return function(options)
 	}
 	--: is(terminals, terminal.Terminals)
 	return terminals, function()
-		if way then way.close_way() end
+		if way then way.close_stream() end
 		questions, listening, waiting = {}, {}, {}
 	end
 end

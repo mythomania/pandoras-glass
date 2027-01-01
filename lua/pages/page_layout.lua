@@ -23,7 +23,10 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- Width and height in CSS pixels.
 --: NaturalSize = { Number, Number }
 -- get_natural_size: nil if the element's image isn't available (yet).
---: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }) }
+-- scales_limited_pictures: If max-width limits a picture that has a width and a height, its height shrinks along, instead of staying as in
+-- browsers.
+-- is_picture_missing: Whether the picture of an element can't be loaded, as opposed to not having arrived yet.
+--: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, scales_limited_pictures = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), is_picture_missing = Function({ Element }, { Boolean }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }) }
 -- A box around leaves. space_before_first_leaf: from the box's top edge to the leaf's. space_after_last_leaf: from the leaf's bottom edge
 -- to the box's.
 --: Container = { style = Style, element = Optional(Element), has_own_style = Boolean, x = Number, width = Number, space_before_first_leaf = Number, space_after_last_leaf = Number, first_leaf_index = Number, last_leaf_index = Number }
@@ -92,7 +95,7 @@ local function create_label_box(box, content)
 	local label_style = properties.create_inherited_style(box.style)
 	label_style.display = "block"
 	local inline_content = { discriminator = "inline", items = { { discriminator = "text", text = content.label, style = label_style, element = box.element, is_wbr = false } }, text_block_index = 0 }
-	--: is(inline_content, box_tree.InlineContent)
+	--: is(inline_content, box_tree.InlineLevelContent)
 	return { style = label_style, element = nil, has_own_style = false, content = inline_content, marker = nil }
 end
 
@@ -120,13 +123,13 @@ function M.create(page_boxes, options)
 	--: is(page_boxes, box_tree.BoxTree); is(options, Options)
 	--: returns(PageLayout)
 	local formatting_contexts = weak_map()
-	--: is(formatting_contexts, Map(box_tree.InlineContent, inline_formatting.InlineFormattingContext))
+	--: is(formatting_contexts, Map(box_tree.InlineLevelContent, inline_formatting.InlineFormattingContext))
 	local fragments_by_atomic_inline = weak_map()
 	--: is(fragments_by_atomic_inline, Map(inline_formatting.AtomicInline, BoxFragment))
 	local layout_contents, create_atomic_inline, measure_block, measure_contents, create_replaced_fragment
 
 	local function get_formatting_context(box, content)
-		--: is(box, Box); is(content, box_tree.InlineContent)
+		--: is(box, Box); is(content, box_tree.InlineLevelContent)
 		--: returns(inline_formatting.InlineFormattingContext)
 		local known_context = formatting_contexts[content]
 		if known_context then return known_context end
@@ -185,6 +188,8 @@ function M.create(page_boxes, options)
 		local content_width = width and resolve_border_box_size(style, width, available_width, horizontal_edges) - horizontal_edges or nil
 		local content_height = height and resolve_border_box_size(style, height, 0, vertical_edges) - vertical_edges or nil
 		if not natural_size then
+			-- The HTML standard, "Images": the alternative text of a picture that can't be loaded is laid out like other text, so the size meant for the picture doesn't apply.
+			if content.replaced_kind == "picture" and content.label ~= "" and options.is_picture_missing(content.element) then content_width, content_height = nil, nil end
 			-- The label determines the size.
 			if not content_width or not content_height then
 				local label = layout_contents(create_label_box(box, content), max(0, content_width or available_width - horizontal_edges))
@@ -216,7 +221,7 @@ function M.create(page_boxes, options)
 		elseif aspect_ratio and not has_width then
 			content_height = max(min_content_height, min(content_height, max_content_height))
 			content_width = content_height * aspect_ratio
-		end
+		elseif options.scales_limited_pictures and content.replaced_kind == "picture" and content_width > max_content_width then content_height = content_height * max_content_width / content_width end
 		return max(min_content_width, min(content_width, max_content_width)) + horizontal_edges, max(min_content_height, min(content_height, max_content_height)) + vertical_edges
 	end
 

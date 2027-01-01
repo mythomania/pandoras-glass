@@ -12,8 +12,8 @@
 -- notes of 4 KB: 1,000 take 3.5 s and 0.5 GB, 10,000 over 20 s and 2 GB, about 50 times their size. `find` lists the folder, puts the links of all notes together and makes the plain text of each, every time.
 -- That is what links, renaming and undoing need of a notebook. Whoever only wants to find notes asks the files instead (pdog.note_files).
 local days = require("times.days")
-local html = require("documents.html")
 local documents = require("documents.document")
+local nested_markup = require("documents.nested_markup")
 local joining = require("documents.text_merge")
 local keepings = require("notes.notebook_backend")
 local changes = require("search.change_detection")
@@ -54,7 +54,7 @@ local function text_there(read, at, text, to_byte)
 	--: returns(Optional(documents.TextBlock))
 	local found, count, start = nil, 0, text:sub(1, to_byte)
 	--: is(found, Optional(documents.TextBlock))
-	for i, one in ipairs(documents.texts(read.document.blocks)) do
+	for i, one in ipairs(documents.list_text_blocks(read.document.blocks)) do
 		if one.text:sub(1, to_byte) == start then
 			if i == at then return one end
 			found, count = one, count + 1
@@ -69,27 +69,27 @@ local TIMES = 4
 
 -- The block that is in `now` where `wanted` is in `before`: both were read from the same content.
 local function twin(before, now, wanted)
-	--: is(before, List(documents.Block)); is(now, List(documents.Block)); is(wanted, documents.Block)
-	--: returns(Optional(documents.Block))
+	--: is(before, List(documents.DocumentBlock)); is(now, List(documents.DocumentBlock)); is(wanted, documents.DocumentBlock)
+	--: returns(Optional(documents.DocumentBlock))
 	for i, block in ipairs(before) do
 		local other = now[i]
 		if not other then return nil end
 		if block == wanted then return other end
 		local go = twin
-		local found = go(documents.get_child_blocks(block), documents.get_child_blocks(other), wanted)
+		local found = go(documents.list_child_blocks(block), documents.list_child_blocks(other), wanted)
 		if found then return found end
 	end
 	return nil
 end
 
 local function by_place(a, b)
-	--: is(a, source.Edit); is(b, source.Edit)
+	--: is(a, source.SourceEdit); is(b, source.SourceEdit)
 	--: returns(Boolean)
 	return a.source_start_byte < b.source_start_byte
 end
 -- edits: of one text, none in another.
 local function edited(text, edits)
-	--: is(text, String); is(edits, List(source.Edit))
+	--: is(text, String); is(edits, List(source.SourceEdit))
 	--: returns(String)
 	table.sort(edits, by_place)
 	local out, at = {}, 0
@@ -134,10 +134,10 @@ local function written(writes)
 	--: is(writes, List(Write))
 	--: returns(String)
 	local all = {}
-	--: is(all, Map(OneOf(String, Number), plain.Value))
+	--: is(all, Map(OneOf(String, Number), plain.SerializableValue))
 	for i, one in ipairs(writes) do
 		local own = {}
-		--: is(own, Map(OneOf(String, Number), plain.Value))
+		--: is(own, Map(OneOf(String, Number), plain.SerializableValue))
 		local key, before, after, new_key = one.key, one.before, one.after, one.new_key
 		if key then own.key = key end
 		if before then own.before = before end
@@ -145,16 +145,16 @@ local function written(writes)
 		if new_key then own.new_key = new_key end
 		all[i] = own
 	end
-	return plain.write(all)
+	return plain.serialize_value(all)
 end
 local function read_writes(text)
 	--: is(text, String)
 	--: returns(Optional(List(Write)))
-	local value, all = plain.read(text), {}
+	local value, all = plain.parse_value(text), {}
 	--: is(all, List(Write))
 	if type(value) ~= "table" then return nil end
 	local function text_of(own)
-		--: is(own, Optional(plain.Value))
+		--: is(own, Optional(plain.SerializableValue))
 		--: returns(Optional(String))
 		return type(own) == "string" and own or nil
 	end
@@ -677,13 +677,13 @@ return function(options)
 		local steps = results.create_operation_sequence()
 		load(steps, told, function(before)
 			local items, by_key, losses, made = {}, {}, {}, {}
-			--: is(made, Map(List(documents.Block), Item))
+			--: is(made, Map(List(documents.DocumentBlock), Item))
 			-- As index_now makes it, as long as no note has another name.
 			local current = nil
 			--: is(current, Optional(Index))
 			--: is(items, List(Item)); is(by_key, Map(String, Item)); is(losses, List(results.DataLoss))
 			local function lose(what, why, content) losses[#losses + 1] = { lost_item_description = what, identifying_content = content, reason = why } end
-			--: is(lose, html.DataLossCallback)
+			--: is(lose, nested_markup.DataLossCallback)
 			local function item_of(head)
 				--: is(head, Head)
 				--: returns(Item)
@@ -739,24 +739,24 @@ return function(options)
 
 			-- blocks: as they were told, edit.block among them.
 			local function put_link(item, blocks, edit)
-				--: is(item, Item); is(blocks, List(documents.Block)); is(edit, notebooks.NewNoteLink)
+				--: is(item, Item); is(blocks, List(documents.DocumentBlock)); is(edit, notebooks.NewNoteLink)
 				--: returns(Optional(String))
 				local read = item.read
 				-- The block that the page was told with, in the content as it is.
 				local number, block = nil, nil
 				--: is(number, Optional(Number)); is(block, Optional(documents.TextBlock))
-				for i, one in ipairs(documents.texts(blocks)) do if one == edit.block then number = i end end
+				for i, one in ipairs(documents.list_text_blocks(blocks)) do if one == edit.block then number = i end end
 				if number then block = text_there(read, number, edit.block.text, edit.to_byte) end
-				local place = block and read.reading.texts[block]
+				local place = block and read.reading.text_places[block]
 				if not block or not place then return "an earlier one of these edits changes the same text" end
-				local problem = documents.problem_of_span(block, edit.from_byte, edit.to_byte)
+				local problem = documents.find_range_error(block, edit.from_byte, edit.to_byte)
 				if problem then return problem end
 				local meaning, to = nil, edit.to
 				--: is(meaning, Optional(keepings.Meaning))
 				local named = ""
 				if to.discriminator == "note" or to.discriminator == "new note" then
 					local goal, trouble, goal_blocks, goal_content = nil, nil, {}, nil
-					--: is(goal, Optional(Item)); is(trouble, Optional(String)); is(goal_blocks, List(documents.Block)); is(goal_content, Optional(String))
+					--: is(goal, Optional(Item)); is(trouble, Optional(String)); is(goal_blocks, List(documents.DocumentBlock)); is(goal_content, Optional(String))
 					if to.discriminator == "note" then
 						goal, trouble = find(notes_told[to.page.note], false)
 						goal_blocks, goal_content = to.page.document.blocks, to.page.document.content
@@ -767,10 +767,10 @@ return function(options)
 					--: is(part, Optional(String))
 					if wanted then
 						-- The one that was told may have been read another time.
-						local other, at, wanted_text = nil, 0, documents.text_block(wanted)
-						--: is(other, Optional(documents.Block))
+						local other, at, wanted_text = nil, 0, documents.text_block_from_block(wanted)
+						--: is(other, Optional(documents.DocumentBlock))
 						if goal.content == goal_content then other = twin(goal_blocks, goal.read.document.blocks, wanted) end
-						for i, one in ipairs(documents.texts(goal_blocks)) do if one == wanted_text then at = i end end
+						for i, one in ipairs(documents.list_text_blocks(goal_blocks)) do if one == wanted_text then at = i end end
 						if wanted_text then other = text_there(goal.read, at, wanted_text.text, #wanted_text.text) or other end
 						if not other then return "an earlier one of these edits changes the same note" end
 						local content, name, no = nil, nil, nil
@@ -784,7 +784,7 @@ return function(options)
 							if goal == item then
 								-- Its places are others now.
 								read, block = goal.read, text_there(goal.read, number or 0, edit.block.text, edit.to_byte)
-								place = block and read.reading.texts[block]
+								place = block and read.reading.text_places[block]
 								if not block or not place then return "the link can't point there" end
 							end
 						end
@@ -804,11 +804,11 @@ return function(options)
 				local from, till = nil, nil
 				--: is(from, Optional(Number)); is(till, Optional(Number))
 				if is_there then
-					local pieces = source.covered(place, edit.from_byte, edit.to_byte)
+					local pieces = source.list_source_segments(place, edit.from_byte, edit.to_byte)
 					local first, last = pieces[1], pieces[#pieces]
 					if first and last then from, till = first.source_start_byte, last.source_end_byte end
 				else
-					from = source.find_source_position(place, edit.from_byte) or place.empty_at
+					from = source.find_source_position(place, edit.from_byte) or place.insertion_byte
 					till = from
 				end
 				if not from or not till then return "nothing can be inserted there" end
@@ -887,9 +887,9 @@ return function(options)
 					local known = notes_told[edit.page.note]
 					local head = known and before.by_key[keys[known.who] or ""]
 					if edit.should_merge and known and head and head.content ~= known.content and not by_key[head.key] then
-						local both, conflicts = joining.join(known.content, edit.document.content, head.content)
+						local both, conflicts = joining.merge_texts(known.content, edit.document.content, head.content)
 						local first = conflicts[1]
-						if not both then return next_("the same text was also changed elsewhere: " .. (first and (first.theirs ~= "" and first.theirs or first.was) or "")) end
+						if not both then return next_("the same text was also changed elsewhere: " .. (first and (first.theirs ~= "" and first.theirs or first.original) or "")) end
 						local own = item_of(head)
 						own.is_goal = true
 						return next_(put(own, { key = own.key, content = both }, nil))
@@ -925,20 +925,20 @@ return function(options)
 					return next_(put(item, content and { key = item.key, content = content }, no))
 				else
 					local item, why = find(notes_told[edit.page.note], true)
-					local do_change = edit.page.document.change
+					local do_change = edit.page.document.create_changed_document
 					if not item or not do_change then return next_(why or "it can't be changed") end
 					local block = edit.block
 					if block.discriminator ~= "heading" then return next_("this isn't a heading") end
 					local number = 0
-					for i, one in ipairs(documents.texts(edit.page.document.blocks)) do if one == block then number = i end end
-					local all = { { discriminator = "new text", block = block, from_byte = 0, to_byte = #block.text, text = edit.text } }
-					--: is(all, List(documents.Change))
+					for i, one in ipairs(documents.list_text_blocks(edit.page.document.blocks)) do if one == block then number = i end end
+					local all = { { discriminator = "replace text", block = block, start_byte = 0, end_byte = #block.text, replacement_text = edit.text } }
+					--: is(all, List(documents.DocumentChange))
 					steps.set_current_operation(do_change(all, function(result)
 						if result.discriminator ~= "done" then return next_(results.error_message_from_result(result)) end
 						for _, loss in ipairs(result.value.data_losses) do lose(loss.lost_item_description, loss.reason, loss.identifying_content) end
 						local bad = put(item, { key = item.key, content = result.value.value.content }, nil)
 						if bad then return next_(bad) end
-						local now = documents.texts(item.read.document.blocks)[number]
+						local now = documents.list_text_blocks(item.read.document.blocks)[number]
 						local part = now and notation.name_part(item.content, item.read, now)
 						if part then item.renamed[number] = part end
 						next_(nil)
@@ -958,7 +958,7 @@ return function(options)
 				if goal.is_gone or not key then return nil end
 				local block, now = part and was and notation.find_part(was.read, part), nil
 				--: is(now, Optional(String))
-				if block and was then for i, one in ipairs(documents.texts(was.read.document.blocks)) do if one == documents.text_block(block) then now = goal.renamed[i] end end end
+				if block and was then for i, one in ipairs(documents.list_text_blocks(was.read.document.blocks)) do if one == documents.text_block_from_block(block) then now = goal.renamed[i] end end end
 				return { discriminator = "note", key = key, part = now or part }
 			end
 
@@ -979,7 +979,7 @@ return function(options)
 					local item = by_key[head.key]
 					if not item or not item.is_gone then
 						local key, read, content, changes, had = item and item.key or head.key, item and item.read or head.read, item and item.content or head.content, {}, {}
-						--: is(changes, List(source.Edit)); is(had, Set(String))
+						--: is(changes, List(source.SourceEdit)); is(had, Set(String))
 						local wanted = {}
 						--: is(wanted, Map(Number, keepings.Meaning))
 						for _, link in ipairs(head.read.links) do had[link.address] = true end
@@ -1116,7 +1116,7 @@ return function(options)
 	local function text_of(head)
 		--: is(head, Head)
 		--: returns(property.Property)
-		return { discriminator = "text", name = "text", text = documents.plain(head.read.document.blocks) }
+		return { discriminator = "text", name = "text", text = documents.plain_text_from_blocks(head.read.document.blocks) }
 	end
 	local own = { name = options.name, change = change, foresee = foresee, find_items = function(wanted, told)
 		--: is(wanted, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(Note)))

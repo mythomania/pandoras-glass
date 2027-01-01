@@ -88,7 +88,7 @@ local desktop_stillness = require("ui.desktop_reduced_motion")
 local folder = require("folders.folder")
 local places = require("window.window_role")
 local tagged = require("wayland.toplevel_tag_pinning")
-local tree_colors = require("writing.tree_colors")
+local tree_sitter_highlighter = require("writing.tree_sitter_highlighter")
 local lasting = require("wayland.reconnecting_window")
 local connections_to = require("wayland.connection")
 local window = require("wayland.window")
@@ -104,7 +104,7 @@ local BUS_MS = 250
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
---: extends(inflate.Decoder, http.Decoder)
+--: extends(inflate.Decoder, http.ContentDecoder)
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
@@ -426,7 +426,7 @@ return function(opts)
 		reading = { start = start, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms } })
 
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
+	local open_store = sqlite and keepers({ start_worker_process = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
 		random_bytes = random, now_unix_seconds = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
@@ -490,14 +490,14 @@ return function(opts)
 		read_3d_model = of_models.read,
 		set_3d_model_limits = of_models.limit,
 		model_gpu_process = of_models.drawing,
-		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
+		syntax_languages = languages.list_built_in_languages(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start, files = on_disk, memory = memory, root = opts.root, get_folder = at, schedule = socket.schedule, now_ms = process.now_ms, log = log })
 		end,
 		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, languages = list, log = log })
+			return tree_sitter_highlighter.create_tree_sitter_highlighter({ files = on_disk, memory = memory, root = opts.root, start = start, schedule = socket.schedule, now_ms = process.now_ms, list_languages = list, log = log })
 		end,
 		play_video = players({ memory = memory, sound_output = output, schedule = socket.schedule, now_ms = process.now_ms }),
 		wait_for_events = socket.wait,

@@ -57,7 +57,7 @@ local KINDS = {
 	page = function(_, text) return { discriminator = "page", html = text or HTML } end,
 	document = function(world, text)
 		local own = samples.FORMATS.markdown(world)
-		return { discriminator = "document", document = world.value(function(told) return own.reader.read({ content = text or MARKDOWN, format = assert(documents.format(own.reader.formats, own.format)) }, told) end).value }
+		return { discriminator = "document", document = world.value(function(told) return own.reader.read_document({ content = text or MARKDOWN, format = assert(documents.find_format_by_name(own.reader.supported_formats, own.format)) }, told) end).value }
 	end,
 }
 
@@ -242,6 +242,50 @@ function CHECKS.as_a_web_page(world, source, eq)
 	eq(links[1], "https://example.org/bulbs", "a link")
 	eq(text:find("https://example.org/bulbs", 1, true), nil, "which isn't in the text")
 	eq(text:find("Winter storage</h1>", 1, true) ~= nil, true, "the text is there")
+end
+
+-- A picture has the size that the page says. If it can't be loaded, its alternative text is shown in full, whatever that size is.
+function CHECKS.sized_pictures(world, source, eq)
+	local text = 'a <img src="b.png" width="16" height="8" alt="Bulbs in sand"> c'
+	local green_pixels = support.memory.UInt32s(64 * 64)
+	for i = 0, 64 * 64 - 1 do green_pixels:set(i, 0xFF00FF00) end
+	local function pixels_with(load)
+		return pixels(shown(world, KINDS[source.discriminator](world, text), { load = load, picture = function(_, told)
+			told({ discriminator = "done", value = { pixels = green_pixels, width = 64, height = 64 } })
+			return { cancel = function() end }
+		end }))
+	end
+	local function answer(result) return function(_, told)
+		told(result)
+		return { cancel = function() end }
+	end end
+	local green = 0
+	for _, pixel in ipairs(pixels_with(answer({ discriminator = "done", value = "bytes" }))) do if pixel == 0xFF00FF00 then green = green + 1 end end
+	eq(green, 16 * 8, "its size")
+	local missing, as_text = pixels_with(answer({ discriminator = "failed", error_message = "no" })), pixels(shown(world, KINDS[source.discriminator](world, "a Bulbs in sand c"), {}))
+	eq(differing(missing, as_text), 0, "like text")
+end
+
+-- Where the window limits the width of a picture, a document's picture keeps the shape that its sizes give it. A page does what its rules say, as in browsers, which only limit the width.
+function CHECKS.limited_pictures(world, source, eq)
+	local text = '<img src="b.png" width="4000" height="1000" style="max-width: 100%">'
+	local green_pixels = support.memory.UInt32s(64 * 64)
+	for i = 0, 64 * 64 - 1 do green_pixels:set(i, 0xFF00FF00) end
+	local own = shown(world, KINDS[source.discriminator](world, text), { h = 3000, load = function(_, told)
+		told({ discriminator = "done", value = "bytes" })
+		return { cancel = function() end }
+	end, picture = function(_, told)
+		told({ discriminator = "done", value = { pixels = green_pixels, width = 64, height = 64 } })
+		return { cancel = function() end }
+	end })
+	local columns, rows, surface = {}, {}, own.trial.surface
+	for i, pixel in ipairs(pixels(own)) do if pixel == 0xFF00FF00 then columns[(i - 1) % surface.width], rows[math.floor((i - 1) / surface.width)] = true, true end end
+	local width, height = 0, 0
+	for _ in pairs(columns) do width = width + 1 end
+	for _ in pairs(rows) do height = height + 1 end
+	eq(width > 100 and width < 4000, true, "limited: " .. width)
+	if source.discriminator == "page" then eq(height, 1000, "as in browsers")
+	else eq(math.abs(height - width / 4) <= 1, true, ("in shape: %d × %d"):format(width, height)) end
 end
 
 -- A web engine instead: ours until it is there, and again when it's gone.

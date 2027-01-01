@@ -5,7 +5,7 @@ local json = require("web.json")
 local types = require("net.service_types")
 
 --: local Json = json.Json
---: local Type = types.Type
+--: local Type = types.DataType
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
@@ -29,9 +29,9 @@ local function of(type_)
 	elseif type_.discriminator == "boolean" then out.type = "boolean"
 	elseif type_.discriminator == "list" then
 		out.type, out.items, out.minItems, out.maxItems = "array", object(of(type_.element_type)), type_.min_items, type_.max_items
-	elseif type_.discriminator == "either" then
+	elseif type_.discriminator == "any_of" then
 		local items = {} --: is(items, List(Json))
-		for i, one in ipairs(type_.types) do items[i] = object(of(one)) end
+		for i, one in ipairs(type_.member_types) do items[i] = object(of(one)) end
 		out.anyOf = { discriminator = "list", items = items }
 	elseif type_.discriminator == "record" then
 		local fields, required = {}, {} --: is(fields, Map(String, Json)); is(required, List(Json))

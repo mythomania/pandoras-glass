@@ -84,7 +84,7 @@ function M.new(options, saved_state, linked_field)
 	local edited_text = other_field and other_field.edited_text:create_linked_text() or text_edit.new({ text = options.text, content = options.content, password = options.is_password, multiline = options.is_multiline, can_change = options.is_editable, now_ms = options.now_ms, saved_state = saved_text_state })
 	local linked_fields = other_field and other_field.linked_fields or {} --: is(linked_fields, List(Field))
 	local coloring = nil
-	--: is(coloring, Optional(live_highlighting.Coloring))
+	--: is(coloring, Optional(live_highlighting.LiveHighlighting))
 	local code = nil
 	--: is(code, Optional(CodeOptions))
 	local comparison = nil
@@ -101,7 +101,7 @@ function M.new(options, saved_state, linked_field)
 	local read_outline = nil
 	--: is(read_outline, Optional(ReadOutlineFunction))
 	local token_provider = nil --: is(token_provider, Optional(editor.TokenProvider))
-	local field = setmetatable({ edited_text = edited_text, linked_fields = linked_fields, read_outline = read_outline, help = help, token_provider = token_provider, comparison = comparison, change_marks = change_marks, cancel_change_marking = cancel_change_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.new(), on_text_changed = options.on_text_changed, last_recorded_content = edited_text.content,
+	local field = setmetatable({ edited_text = edited_text, linked_fields = linked_fields, read_outline = read_outline, help = help, token_provider = token_provider, comparison = comparison, change_marks = change_marks, cancel_change_marking = cancel_change_marking, code_options = code, folding = folding, edit_revision = 0, live_highlighting = coloring, stop_following_edits = unfollow, highlight_revision = 0, changes = change_tracking.create_change_log(), on_text_changed = options.on_text_changed, last_recorded_content = edited_text.content,
 		is_focus_requested = false, is_caret_reveal_requested = false, styled_editor = styled_editor, open_search = open_search, try_begin_editing = try_begin_editing, initial_scroll_position = initial_scroll_position }, Field)
 	linked_fields = field.linked_fields
 	if other_field and #linked_fields == 0 then linked_fields[1] = other_field end
@@ -240,7 +240,7 @@ end
 function Field:can_undo_or_redo(is_forth)
 	--: is(is_forth, Boolean)
 	--: returns(Boolean)
-	self.changes:read("")
+	self.changes:record_read("")
 	return #(is_forth and self.edited_text.redo_stack or self.edited_text.undo_stack) > 0
 end
 
@@ -264,7 +264,7 @@ end
 
 function Field:is_editable()
 	--: returns(Boolean)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.edited_text.can_change
 end
 
@@ -401,9 +401,9 @@ function Field:list_mark_locations(highlighted_ranges, max_bytes)
 	--: returns(List(LocatedTextRange))
 	local content, located_text_ranges = self.edited_text.content, {} --: is(located_text_ranges, List(LocatedTextRange))
 	for i, highlighted_range in ipairs(highlighted_ranges) do
-		local text = piece_tree.get_text_range(content, highlighted_range.from_byte, math.min(highlighted_range.to_byte, highlighted_range.from_byte + max_bytes)):gsub("%s+$", "")
-		local quoted_text_range = { from_byte = highlighted_range.from_byte, to_byte = highlighted_range.from_byte + #text, text = text } --: is(quoted_text_range, QuotedTextRange)
-		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.get_measured_values_before(content, highlighted_range.from_byte, piece_tree.line_and_utf16_measure)[1] or 0) + 1 }
+		local text = piece_tree.get_text_range(content, highlighted_range.start_byte, math.min(highlighted_range.end_byte, highlighted_range.start_byte + max_bytes)):gsub("%s+$", "")
+		local quoted_text_range = { from_byte = highlighted_range.start_byte, to_byte = highlighted_range.start_byte + #text, text = text } --: is(quoted_text_range, QuotedTextRange)
+		located_text_ranges[i] = { text_range = quoted_text_range, line_number = (piece_tree.get_measured_values_before(content, highlighted_range.start_byte, piece_tree.line_and_utf16_measure)[1] or 0) + 1 }
 	end
 	return located_text_ranges
 end
@@ -532,7 +532,7 @@ function Field:set_highlighting_session(highlighting_session)
 	if highlighting_session then
 		local new_highlighting = live_highlighting.new(highlighting_session, on_colors_changed)
 		self.live_highlighting = new_highlighting
-		self.stop_following_edits = self.edited_text:subscribe_to_changes(function(start_byte, end_byte, text) new_highlighting:replaced(start_byte, end_byte, text) end)
+		self.stop_following_edits = self.edited_text:subscribe_to_changes(function(start_byte, end_byte, text) new_highlighting:on_text_replaced(start_byte, end_byte, text) end)
 	end
 	on_colors_changed()
 end
@@ -540,7 +540,7 @@ end
 -- Returns a number that changes when only the highlighting has changed.
 function Field:get_highlight_revision()
 	--: returns(Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.highlight_revision
 end
 
@@ -554,7 +554,7 @@ end
 -- Returns a number that changes with each edit.
 function Field:get_edit_revision()
 	--: returns(Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.edit_revision
 end
 

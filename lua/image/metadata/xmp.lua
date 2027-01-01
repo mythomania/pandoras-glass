@@ -18,14 +18,14 @@ local MAX_SHOWN_LENGTH, MAX_DEPTH = 100000, 12
 --: XmpMetadata = { xmp_properties = List(XmpProperty) }
 
 local function read_value(element, name, depth)
-	--: is(element, xml.Element); is(name, String); is(depth, Number)
+	--: is(element, xml.XmlElement); is(name, String); is(depth, Number)
 	--: returns(metadata_entries.MetadataEntry, String)
 	if depth > MAX_DEPTH then return metadata_entries.create_text_entry(name, "…"), "" end
 	for _, list_type in ipairs({ "Alt", "Bag", "Seq" }) do
-		local list = xml.child(element, list_type, RDF)
+		local list = xml.find_child_element(element, list_type, RDF)
 		if list then
 			local texts, item_entries, has_only_texts = {}, {}, true --: is(texts, List(String)); is(item_entries, List(metadata_entries.MetadataEntry))
-			for i, item in ipairs(xml.children(list, "li", RDF)) do
+			for i, item in ipairs(xml.get_child_elements(list, "li", RDF)) do
 				local entry, text = read_value(item, tostring(i), depth + 1)
 				if entry.child_entries then has_only_texts = false end
 				item_entries[i], texts[i] = entry, text
@@ -35,7 +35,7 @@ local function read_value(element, name, depth)
 		end
 	end
 	-- A structure. Its fields are elements or attributes, either directly in it or in an rdf:Description.
-	local structure, fields = xml.child(element, "Description", RDF) or element, {} --: is(fields, List(metadata_entries.MetadataEntry))
+	local structure, fields = xml.find_child_element(element, "Description", RDF) or element, {} --: is(fields, List(metadata_entries.MetadataEntry))
 	local names = {} --: is(names, List(String))
 	for qualified_name in pairs(structure.attributes) do names[#names + 1] = qualified_name end
 	table.sort(names)
@@ -43,20 +43,20 @@ local function read_value(element, name, depth)
 		local namespace, local_name = qualified_name:match("^{(.*)}(.*)$")
 		if namespace and local_name and namespace ~= RDF and not namespace:find("XML/1998", 1, true) then metadata_entries.add_text(fields, tag_labels.label_from_tag_name(local_name), structure.attributes[qualified_name]) end
 	end
-	for _, field in ipairs(xml.children(structure, nil, nil)) do fields[#fields + 1] = (read_value(field, tag_labels.label_from_tag_name(field.name), depth + 1)) end
+	for _, field in ipairs(xml.get_child_elements(structure, nil, nil)) do fields[#fields + 1] = (read_value(field, tag_labels.label_from_tag_name(field.name), depth + 1)) end
 	if #fields > 0 then return metadata_entries.create_group_entry(name, fields), "" end
-	local text = element.attributes["{" .. RDF .. "}resource"] or xml.text(element):gsub("^%s+", ""):gsub("%s+$", "")
+	local text = element.attributes["{" .. RDF .. "}resource"] or xml.get_text_content(element):gsub("^%s+", ""):gsub("%s+$", "")
 	if #text > MAX_SHOWN_LENGTH then return metadata_entries.create_text_entry(name, #text .. " characters"), "" end
 	return metadata_entries.create_text_entry(name, (text:find("^%d%d%d%d%-%d%d%-%d%d") and exif_tags.format_exif_date(text) or text)), text
 end
 
 local function parse_packet(packet)
 	--: is(packet, String)
-	--: returns(xml.Element)
+	--: returns(xml.XmlElement)
 	if packet:sub(1, 2) == "\254\255" or packet:sub(1, 2) == "\255\254" then packet = byte_functions.utf8_from_utf16(packet, false) end
 	-- The packet can be padded, even with zero bytes.
 	packet = packet:gsub("%z+$", "")
-	local root, error_message = xml.read(packet)
+	local root, error_message = xml.parse(packet)
 	if not root then error("it isn't valid XML (" .. (error_message or "") .. ")", 0) end
 	return root
 end
@@ -66,9 +66,9 @@ function M.parse_xmp(packet)
 	--: is(packet, String)
 	--: returns(XmpMetadata)
 	local root = parse_packet(packet)
-	local rdf = root.name == "RDF" and root or xml.child(root, "RDF", RDF)
+	local rdf = root.name == "RDF" and root or xml.find_child_element(root, "RDF", RDF)
 	local xmp = { xmp_properties = {} } --: is(xmp, XmpMetadata)
-	for _, description in ipairs(rdf and xml.children(rdf, "Description", RDF) or {}) do
+	for _, description in ipairs(rdf and xml.get_child_elements(rdf, "Description", RDF) or {}) do
 		local names = {} --: is(names, List(String))
 		for qualified_name in pairs(description.attributes) do names[#names + 1] = qualified_name end
 		table.sort(names)
@@ -79,9 +79,9 @@ function M.parse_xmp(packet)
 				xmp.xmp_properties[#xmp.xmp_properties + 1] = { namespace_prefix = PREFIXES[namespace] or "", name = name, text = text, shown_entry = metadata_entries.create_text_entry(tag_labels.label_from_tag_name(name), #text > MAX_SHOWN_LENGTH and #text .. " characters" or text:find("^%d%d%d%d%-%d%d%-%d%d") and exif_tags.format_exif_date(text) or text) }
 			end
 		end
-		for _, element in ipairs(xml.children(description, nil, nil)) do
+		for _, element in ipairs(xml.get_child_elements(description, nil, nil)) do
 			local entry, text = read_value(element, tag_labels.label_from_tag_name(element.name), 1)
-			xmp.xmp_properties[#xmp.xmp_properties + 1] = { namespace_prefix = PREFIXES[element.space] or "", name = element.name, text = text, shown_entry = entry }
+			xmp.xmp_properties[#xmp.xmp_properties + 1] = { namespace_prefix = PREFIXES[element.xml_namespace] or "", name = element.name, text = text, shown_entry = entry }
 		end
 	end
 	return xmp
@@ -131,29 +131,29 @@ function M.crop_xmp(packet, w, h, report_removed)
 		return nil
 	end
 	local function get_element_removal_reason(element)
-		--: is(element, xml.Element)
+		--: is(element, xml.XmlElement)
 		--: returns(Optional(String))
-		local first_reason = PICTURE_NAMESPACES[element.space] or STALE_PROPERTIES[element.name] --: is(first_reason, Optional(String))
+		local first_reason = PICTURE_NAMESPACES[element.xml_namespace] or STALE_PROPERTIES[element.name] --: is(first_reason, Optional(String))
 		for qualified_name, text in pairs(element.attributes) do
 			local namespace, name = qualified_name:match("^{(.*)}(.*)$")
-			first_reason = first_reason or get_removal_reason(name or qualified_name, namespace or element.space, text)
+			first_reason = first_reason or get_removal_reason(name or qualified_name, namespace or element.xml_namespace, text)
 		end
 		local texts = {} --: is(texts, List(String))
 		for _, node in ipairs(element.nodes) do if node.discriminator == "text" then texts[#texts + 1] = node.text else first_reason = first_reason or get_element_removal_reason(node.element) end end
 		local text = table.concat(texts)
 		-- List items are always in the RDF namespace, whatever property they belong to.
-		return first_reason or (element.space == RDF and byte_functions.has_encoded_data(text) and "unknown data" or element.space ~= RDF and get_removal_reason(element.name, element.space, text)) or nil
+		return first_reason or (element.xml_namespace == RDF and byte_functions.has_encoded_data(text) and "unknown data" or element.xml_namespace ~= RDF and get_removal_reason(element.name, element.xml_namespace, text)) or nil
 	end
 	local function get_updated_value(name, old_value)
 		--: is(name, String); is(old_value, String)
 		--: returns(String)
 		return name == "Orientation" and "1" or DIMENSION_PROPERTIES[name] == "w" and tostring(w) or DIMENSION_PROPERTIES[name] == "h" and tostring(h) or old_value
 	end
-	local rdf = root.name == "RDF" and root or xml.child(root, "RDF", RDF)
-	local new_rdf = xml.element("RDF", RDF)
+	local rdf = root.name == "RDF" and root or xml.find_child_element(root, "RDF", RDF)
+	local new_rdf = xml.create_element("RDF", RDF)
 	local is_empty = true
-	for _, description in ipairs(rdf and xml.children(rdf, "Description", RDF) or {}) do
-		local new_description = xml.element("Description", RDF)
+	for _, description in ipairs(rdf and xml.get_child_elements(rdf, "Description", RDF) or {}) do
+		local new_description = xml.create_element("Description", RDF)
 		for qualified_name, text in pairs(description.attributes) do
 			local namespace, name = qualified_name:match("^{(.*)}(.*)$")
 			local removal_reason = namespace and name and get_removal_reason(name, namespace, text)
@@ -164,15 +164,15 @@ function M.crop_xmp(packet, w, h, report_removed)
 				is_empty = is_empty and namespace == RDF
 			end
 		end
-		for _, property_element in ipairs(xml.children(description, nil, nil)) do
+		for _, property_element in ipairs(xml.get_child_elements(description, nil, nil)) do
 			local removal_reason = get_element_removal_reason(property_element)
 			if removal_reason then
 				if removal_reason ~= "" then report_removed(removal_reason) end
 			else
-				local text = xml.text(property_element)
+				local text = xml.get_text_content(property_element)
 				local new_text = get_updated_value(property_element.name, text)
 				if new_text ~= text then
-					local new_property_element = xml.element(property_element.name, property_element.space)
+					local new_property_element = xml.create_element(property_element.name, property_element.xml_namespace)
 					xml.append_text(new_property_element, new_text)
 					property_element = new_property_element
 				end
@@ -183,9 +183,9 @@ function M.crop_xmp(packet, w, h, report_removed)
 		xml.append_element(new_rdf, new_description)
 	end
 	if is_empty then return nil end
-	local meta = xml.element("xmpmeta", "adobe:ns:meta/")
+	local meta = xml.create_element("xmpmeta", "adobe:ns:meta/")
 	xml.append_element(meta, new_rdf)
-	return '<?xpacket begin="\239\187\191" id="W5M0MpCehiHzreSzNTczkc9d"?>' .. xml.write(meta):gsub("^<%?xml.-%?>", "") .. '<?xpacket end="w"?>'
+	return '<?xpacket begin="\239\187\191" id="W5M0MpCehiHzreSzNTczkc9d"?>' .. xml.serialize(meta):gsub("^<%?xml.-%?>", "") .. '<?xpacket end="w"?>'
 end
 
 return M

@@ -8,7 +8,7 @@ local readers = require("boards.reader")
 local json_items = require("boards.json_items")
 local json = require("web.json")
 local json_places = require("boards.json_places")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local M = {}
 
@@ -29,12 +29,12 @@ local HOLDS = { "text", "file", "address", "group", "line", "color", "order" } -
 local function text_in(fields, name)
 	--: is(fields, schema.Fields); is(name, String)
 	--: returns(Optional(String))
-	return schema.text(fields[name])
+	return schema.text_from_json(fields[name])
 end
 local function number_in(fields, name)
 	--: is(fields, schema.Fields); is(name, String)
 	--: returns(Number)
-	return schema.number(fields[name]) or 0
+	return schema.number_from_json(fields[name]) or 0
 end
 local function look_in(place)
 	--: is(place, schema.Fields)
@@ -133,7 +133,7 @@ local function read_all(content, pause)
 		--: returns(Function({ Number, Json }, {}))
 		return function(_, value)
 			--: is(value, Json)
-			local fields = schema.fields(value)
+			local fields = schema.fields_from_json(value)
 			if fields then all[#all + 1] = fields else is_wrong = true end
 		end
 	end

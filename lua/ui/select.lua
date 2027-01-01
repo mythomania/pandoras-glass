@@ -22,21 +22,21 @@ Select.__index = Select
 function M.new(options)
 	--: is(options, SelectOptions)
 	--: returns(Select)
-	return setmetatable({ select_options = options, source = options.item_source, changes = change_tracking.new(), is_list_open = false, active_key = nil, scroll_request_id = 0, is_focus_requested = false,
+	return setmetatable({ select_options = options, source = options.item_source, changes = change_tracking.create_change_log(), is_list_open = false, active_key = nil, scroll_request_id = 0, is_focus_requested = false,
 		type_ahead = type_ahead.new() }, Select)
 end
 
 -- Must be called by the part that creates the list.
 function Select:is_open()
 	--: returns(Boolean)
-	self.changes:read("open")
+	self.changes:record_read("open")
 	return self.is_list_open
 end
 
 function Select:is_active(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	self.changes:read("active")
+	self.changes:record_read("active")
 	return self.active_key == key
 end
 
@@ -117,7 +117,7 @@ end
 
 function Select:get_list_control()
 	--: returns(controls.ControlProperties)
-	self.changes:read("active")
+	self.changes:record_read("active")
 	local select_options = self.select_options
 	return {
 		role = "listbox", name = select_options.name, is_focusable = true, active_item_key = self.active_key, scroll_request_id = self.scroll_request_id, is_focus_requested = self.is_focus_requested,

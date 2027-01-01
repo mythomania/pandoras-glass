@@ -109,7 +109,7 @@ local function boxes(count, kept, place)
 	--: is(kept, keeping.UiState)
 	--: is(place, Optional(String))
 	--: returns(Boxes)
-	local heights, noted = {}, changes.new()
+	local heights, noted = {}, changes.create_change_log()
 	--: is(heights, Map(String, Number))
 	local source = {
 		count_items = function() return count end,
@@ -121,7 +121,7 @@ local function boxes(count, kept, place)
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
-		noted:read(key)
+		noted:record_read(key)
 		if heights[key] == -1 then error("broken", 0) end
 		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = heights[key] or 40 }
 	end
@@ -150,9 +150,9 @@ local T = {}
 function T.a_button_by_mouse_and_keyboard()
 	--: returns()
 	local pressed, off = 0, false
-	local noted = changes.new()
+	local noted = changes.create_change_log()
 	local t = start(function()
-		noted:read("off")
+		noted:record_read("off")
 		return column({ control("b", behaviors.create_button_control({ name = "Go", is_disabled = off, press = function() pressed = pressed + 1 end })) })
 	end)
 	t:press_element("button", "Go") eq(pressed, 1, "mouse")
@@ -170,9 +170,9 @@ end
 
 function T.a_text_drawn_larger_covers_a_button()
 	--: returns()
-	local pressed, larger, noted = 0, 1.5, changes.new()
+	local pressed, larger, noted = 0, 1.5, changes.create_change_log()
 	local t = start(function()
-		noted:read("larger")
+		noted:record_read("larger")
 		return column({ control("b", behaviors.create_button_control({ name = "Go", press = function() pressed = pressed + 1 end })),
 			{ discriminator = "group", key = "over", layout_manager = COLUMN, effects = { scale = larger }, children = { words("Some words") } } })
 	end)
@@ -219,9 +219,9 @@ end
 function T.tab_goes_on_from_what_was_disabled()
 	--: returns()
 	local off = false
-	local noted = changes.new()
+	local noted = changes.create_change_log()
 	local t = start(function()
-		noted:read("off")
+		noted:record_read("off")
 		local all = {}
 		--: is(all, List(elements.Element))
 		for i, name in ipairs({ "a", "b", "c" }) do
@@ -587,10 +587,10 @@ end
 -- Items that come later: something stands for them, and nothing seen moves when they come.
 function T.items_that_are_not_here_yet()
 	--: returns()
-	local here, noted, asked = 100, changes.new(), {}
+	local here, noted, asked = 100, changes.create_change_log(), {}
 	--: is(asked, Map(Number, Boolean))
 	local source = { count_items = function() return 1000 end, find_key_at = function(i)
-		noted:read("")
+		noted:record_read("")
 		if i <= here then return "k" .. i end
 		asked[i] = true
 		return nil
@@ -735,7 +735,7 @@ function T.beside_a_view_as_high_as_its_items()
 	local source = { count_items = function() return 2 end, find_key_at = function(i) return ({ "a", "b" })[i] end, find_index_of = function(key) return key == "b" and 2 or 1, true end,
 		get_name = function(key) return key end }
 	--: is(source, controls.ItemSource)
-	local high, told = 20, changes.new()
+	local high, told = 20, changes.create_change_log()
 	local function item()
 		--: returns(elements.Element)
 		return words("item")
@@ -743,7 +743,7 @@ function T.beside_a_view_as_high_as_its_items()
 	local bar, inner_bar = bars.new(), bars.new()
 	local function grower()
 		--: returns(elements.Element)
-		told:read("high")
+		told:record_read("high")
 		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = high }
 	end
 	local column = arrange.create_column_layout(0)
@@ -762,10 +762,10 @@ end
 -- What is below something that gets higher stays where it is in the window, wherever it was scrolled to, and also if all of it is one thing.
 function T.what_is_above_a_view_moves_nothing_in_it()
 	--: returns()
-	local high, told, sheet = 20, changes.new(), looks.create_style_sheet({})
+	local high, told, sheet = 20, changes.create_change_log(), looks.create_style_sheet({})
 	local function above()
 		--: returns(elements.Element)
-		told:read("high")
+		told:record_read("high")
 		return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = high }
 	end
 	for _, most in ipairs({ 100, 1000 }) do
@@ -773,14 +773,14 @@ function T.what_is_above_a_view_moves_nothing_in_it()
 		local more = 0
 		local function item()
 			--: returns(elements.Element)
-			told:read("item")
+			told:record_read("item")
 			return { discriminator = "drawing", draw = box, draw_arguments = {}, width = 0, height = most + more }
 		end
 		local source = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function() return 1, true end, get_name = function(key) return key end }
 		--: is(source, controls.ItemSource)
 		local column = arrange.create_column_layout(0, { 0, 1 })
 		local t = start(function()
-			told:read("all")
+			told:record_read("all")
 			return { discriminator = "group", layout_manager = column, children = { elements.create_part("above", above, ""),
 				{ discriminator = "view", key = "v", item_source = source, create_item_element = item, scrolling_layout = arrange.scrolling_list_layout, anchored_style_sheet = sheet } } }
 		end)
@@ -828,9 +828,9 @@ end
 -- As a result of a query does, which is asked for when it's read, and may be there at once.
 function T.what_grows_in_a_view_after_it_changed_while_it_was_filled()
 	--: returns()
-	local change, count, is_asked, bar, inner_bar = changes.new(), 0, false, bars.new(), bars.new()
+	local change, count, is_asked, bar, inner_bar = changes.create_change_log(), 0, false, bars.new(), bars.new()
 	local source = { count_items = function()
-		change:read("")
+		change:record_read("")
 		if is_asked then
 			is_asked, count = false, 1
 			change:record_change("")

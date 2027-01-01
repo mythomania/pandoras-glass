@@ -9,11 +9,11 @@ local dom_tree = require("pages.dom_tree")
 local M = {}
 
 --: local Element = dom_tree.Element
---: local Block = documents.Block
---: local Mark = documents.Mark
+--: local Block = documents.DocumentBlock
+--: local Mark = documents.InlineMark
 -- get_syntax_tree: returns nil if the code can't be highlighted, or not yet.
 -- get_image_replacement: without it, all pictures are shown.
---: Options = { get_syntax_tree = Function({ documents.Code }, { Optional(syntax.Node) }), get_image_replacement = Optional(GetImageReplacement) }
+--: Options = { get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), get_image_replacement = Optional(GetImageReplacement) }
 -- Gets the address of a picture. Returns what to show instead of it, or nil to show the picture.
 --: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
 -- label: comes after the text alternative of the picture. target_url: without it, the replacement is plain text.
@@ -79,7 +79,7 @@ function M.create_page(document, options)
 	--: returns(dom_tree.Page, Map(Element, Block))
 	local blocks_by_element, notes, is_name_used = {}, {}, {}
 	--: is(is_name_used, Set(String))
-	--: is(blocks_by_element, Map(Element, Block)); is(notes, List(documents.Note))
+	--: is(blocks_by_element, Map(Element, Block)); is(notes, List(documents.FootnoteMark))
 	local add_blocks
 	local target_blocks_by_link, ids_by_block = {}, {} --: is(target_blocks_by_link, Map(Mark, documents.TextBlock)); is(ids_by_block, Map(Block, String))
 	for _, link_target in ipairs(document.link_targets or {}) do target_blocks_by_link[link_target.link] = link_target.block end
@@ -120,29 +120,31 @@ function M.create_page(document, options)
 	local function create_mark_element(mark, text)
 		--: is(mark, Mark); is(text, String)
 		--: returns(Element, Boolean)
-		if mark.discriminator == "look" then return mark.text_style == "spoken" and create_element("span", { class = "spoken" }) or create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span"), false
+		if mark.discriminator == "style" then return mark.text_style == "spoken" and create_element("span", { class = "spoken" }) or create_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span"), false
 		-- data-written: pages.document_view and page/pdog/drawing_documents.js copy this text instead of the element's text.
-		elseif mark.discriminator == "substituted" then return create_element("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
+		elseif mark.discriminator == "placeholder" then return create_element("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
 		elseif mark.discriminator == "code" then return create_element("code"), false
 		elseif mark.discriminator == "link" then
 			local title = mark.title
 			local target_block = target_blocks_by_link[mark]
-			local attributes = { href = target_block and "#" .. get_block_id(target_block) or mark.address }
+			local attributes = { href = target_block and "#" .. get_block_id(target_block) or mark.destination }
 			--: is(attributes, Map(String, String))
 			if title then attributes.title = title end
 			return create_element("a", attributes), false
-		elseif mark.discriminator == "picture" then
+		elseif mark.discriminator == "image" then
 			local title, get_image_replacement = mark.title, options.get_image_replacement
-			local replacement = get_image_replacement and get_image_replacement(mark.address)
+			local replacement = get_image_replacement and get_image_replacement(mark.destination)
 			if replacement then
 				local target_url = replacement.target_url
-				local link = target_url and create_element("a", { href = target_url, title = mark.address }) or create_element("span", { class = "said", title = mark.address })
+				local link = target_url and create_element("a", { href = target_url, title = mark.destination }) or create_element("span", { class = "said", title = mark.destination })
 				dom_tree.append_child(link, dom_tree.create_text((text ~= "" and text .. " · " or "") .. replacement.label))
 				return link, true
 			end
-			local attributes = { src = mark.address, alt = text }
+			local attributes, width, height = { src = mark.destination, alt = text }, mark.html_width, mark.html_height
 			--: is(attributes, Map(String, String))
 			if title then attributes.title = title end
+			if width then attributes.width = width end
+			if height then attributes.height = height end
 			return create_element("img", attributes), true
 		elseif mark.discriminator == "formula" then
 			local source = mark.source
@@ -152,7 +154,7 @@ function M.create_page(document, options)
 			local code = create_element("code")
 			dom_tree.append_child(code, dom_tree.create_text(source))
 			return code, true
-		elseif mark.discriminator == "note" then
+		elseif mark.discriminator == "footnote" then
 			notes[#notes + 1] = mark
 			local note_number = ("%d"):format(#notes)
 			local superscript, link = create_element("sup"), create_element("a", { href = "#note-" .. note_number, id = "note-back-" .. note_number, role = "doc-noteref" })
@@ -162,7 +164,7 @@ function M.create_page(document, options)
 		elseif mark.discriminator == "citation" then
 			local citation_texts = {}
 			--: is(citation_texts, List(String))
-			for i, citation in ipairs(mark.cited) do
+			for i, citation in ipairs(mark.cited_sources) do
 				local prefix, suffix = citation.prefix, citation.suffix
 				citation_texts[i] = (prefix ~= "" and prefix .. " " or "") .. citation.key .. (suffix ~= "" and " " .. suffix or "")
 			end
@@ -173,7 +175,7 @@ function M.create_page(document, options)
 		elseif mark.discriminator == "deletion" then return create_element("del"), false
 		elseif mark.discriminator == "comment" then return create_element("span", { class = "comment-on", title = mark.text }), false
 		elseif mark.discriminator == "tag" then return create_element("span", { class = "said", title = mark.name }), false
-		elseif mark.discriminator == "embedded" then return create_element("span", { class = "said", title = mark.address }), false
+		elseif mark.discriminator == "embed" then return create_element("span", { class = "said", title = mark.destination }), false
 		else return create_element("span", { class = "said", title = mark.description }), false end
 	end
 
@@ -204,8 +206,8 @@ function M.create_page(document, options)
 		add_boundary(0)
 		add_boundary(#text)
 		for _, mark in ipairs(marks) do
-			add_boundary(mark.from_byte)
-			add_boundary(mark.to_byte)
+			add_boundary(mark.start_byte)
+			add_boundary(mark.end_byte)
 		end
 		table.sort(boundaries)
 		-- Outer marks come before the marks in them.
@@ -214,8 +216,8 @@ function M.create_page(document, options)
 		for i, mark in ipairs(marks) do ordered_marks[i], mark_index[mark] = mark, i end
 		table.sort(ordered_marks, function(first, second)
 			--: is(first, Mark); is(second, Mark)
-			if first.from_byte ~= second.from_byte then return first.from_byte < second.from_byte end
-			if first.to_byte ~= second.to_byte then return first.to_byte > second.to_byte end
+			if first.start_byte ~= second.start_byte then return first.start_byte < second.start_byte end
+			if first.end_byte ~= second.end_byte then return first.end_byte > second.end_byte end
 			return (mark_index[first] or 0) < (mark_index[second] or 0)
 		end)
 		--: OpenMark = { mark = Mark, element = Element }
@@ -226,21 +228,21 @@ function M.create_page(document, options)
 			-- An element can only continue if all elements around it do.
 			local kept_count = 0
 			for k, open_mark in ipairs(open_marks) do
-				if open_mark.mark.to_byte > start_byte then if kept_count == k - 1 then kept_count = k end end
+				if open_mark.mark.end_byte > start_byte then if kept_count == k - 1 then kept_count = k end end
 			end
 			for k = #open_marks, kept_count + 1, -1 do open_marks[k] = nil end
 			local is_open = {}
 			--: is(is_open, Set(Mark))
 			for _, open_mark in ipairs(open_marks) do is_open[open_mark.mark] = true end
 			for _, mark in ipairs(ordered_marks) do
-				local is_empty = mark.from_byte == mark.to_byte and mark.from_byte == start_byte
-				if is_empty or mark.from_byte <= start_byte and mark.to_byte > start_byte and not is_open[mark] then
+				local is_empty = mark.start_byte == mark.end_byte and mark.start_byte == start_byte
+				if is_empty or mark.start_byte <= start_byte and mark.end_byte > start_byte and not is_open[mark] then
 					local last_open_mark = open_marks[#open_marks]
 					local parent = last_open_mark and last_open_mark.element or container
 					if start_byte >= replaced_end then
-						local element, replaces_text = create_mark_element(mark, text:sub(mark.from_byte + 1, mark.to_byte))
+						local element, replaces_text = create_mark_element(mark, text:sub(mark.start_byte + 1, mark.end_byte))
 						dom_tree.append_child(parent, element)
-						if replaces_text then replaced_end = math.max(replaced_end, mark.to_byte) elseif not is_empty then open_marks[#open_marks + 1] = { mark = mark, element = element } end
+						if replaces_text then replaced_end = math.max(replaced_end, mark.end_byte) elseif not is_empty then open_marks[#open_marks + 1] = { mark = mark, element = element } end
 					end
 				end
 			end
@@ -252,7 +254,7 @@ function M.create_page(document, options)
 	end
 
 	local function add_highlighted_code(parent, text, syntax_node)
-		--: is(parent, Element); is(text, String); is(syntax_node, syntax.Node)
+		--: is(parent, Element); is(text, String); is(syntax_node, syntax.SyntaxNode)
 		--: returns()
 		local end_of_added = 0
 		local function add_span(start_byte, end_byte, class)
@@ -266,16 +268,16 @@ function M.create_page(document, options)
 			end_of_added = end_byte
 		end
 		local function walk(descendant, depth)
-			--: is(descendant, syntax.Node); is(depth, Number)
+			--: is(descendant, syntax.SyntaxNode); is(depth, Number)
 			--: returns()
-			if descendant.node_type == "text" or descendant.node_type == "number" or descendant.node_type == "comment" then add_span(descendant.from_byte, descendant.to_byte, "s-" .. descendant.node_type) return end
+			if descendant.node_type == "text" or descendant.node_type == "number" or descendant.node_type == "comment" then add_span(descendant.start_byte, descendant.end_byte, "s-" .. descendant.node_type) return end
 			if descendant.node_type == "function" or descendant.node_type == "type" then
 				local defined_name = descendant.name and descendant.name
-				local name_position = defined_name and defined_name ~= "" and text:find(defined_name, descendant.from_byte + 1, true)
-				if defined_name and name_position and name_position + #defined_name - 1 <= descendant.to_byte then add_span(name_position - 1, name_position - 1 + #defined_name, "s-name") end
+				local name_position = defined_name and defined_name ~= "" and text:find(defined_name, descendant.start_byte + 1, true)
+				if defined_name and name_position and name_position + #defined_name - 1 <= descendant.end_byte then add_span(name_position - 1, name_position - 1 + #defined_name, "s-name") end
 			end
 			-- Limits the recursion. Code written by hand isn't nested this deeply.
-			if depth < 200 then for _, child_node in ipairs(descendant.nodes) do walk(child_node, depth + 1) end end
+			if depth < 200 then for _, child_node in ipairs(descendant.child_nodes) do walk(child_node, depth + 1) end end
 		end
 		walk(syntax_node, 0)
 		if end_of_added < #text then dom_tree.append_child(parent, dom_tree.create_text(text:sub(end_of_added + 1))) end
@@ -301,8 +303,8 @@ function M.create_page(document, options)
 			local text, node = block.text, options.get_syntax_tree(block)
 			if node and #block.marks == 0 then add_highlighted_code(code, text, node) else add_text(code, text, block.marks) end
 		elseif block.discriminator == "list" then
-			element = create_element(block.is_numbered and "ol" or "ul")
-			if block.is_numbered and block.first_number ~= 1 then element.attributes.start = ("%d"):format(block.first_number) end
+			element = create_element(block.is_ordered and "ol" or "ul")
+			if block.is_ordered and block.first_item_number ~= 1 then element.attributes.start = ("%d"):format(block.first_item_number) end
 			-- A tight list, as in CommonMark: its items have no paragraphs of their own.
 			local is_tight = true
 			for _, item in ipairs(block.items) do
@@ -341,11 +343,11 @@ function M.create_page(document, options)
 				local tr = create_element("tr")
 				dom_tree.append_child(element, tr)
 				for _, cell in ipairs(row) do
-					local td = create_element(cell.is_heading and "th" or "td", { dir = "auto" })
+					local td = create_element(cell.is_header and "th" or "td", { dir = "auto" })
 					local align = cell.align
 					if align then td.attributes.align = align end
-					if cell.columns > 1 then td.attributes.colspan = ("%d"):format(cell.columns) end
-					if cell.rows > 1 then td.attributes.rowspan = ("%d"):format(cell.rows) end
+					if cell.column_span > 1 then td.attributes.colspan = ("%d"):format(cell.column_span) end
+					if cell.row_span > 1 then td.attributes.rowspan = ("%d"):format(cell.row_span) end
 					dom_tree.append_child(tr, td)
 					local only_block = cell.blocks[1]
 					if only_block and #cell.blocks == 1 and only_block.discriminator == "paragraph" then
@@ -354,7 +356,7 @@ function M.create_page(document, options)
 					else add_blocks(td, cell.blocks) end
 				end
 			end
-		elseif block.discriminator == "line" then element = create_element("hr")
+		elseif block.discriminator == "thematic break" then element = create_element("hr")
 		else
 			element = create_element("p", { class = "unknown" })
 			dom_tree.append_child(element, dom_tree.create_text(block.description))

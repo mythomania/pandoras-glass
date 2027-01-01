@@ -34,20 +34,20 @@ local function take_text_within_budget(text, budget)
 end
 
 local function create_highlighted_ranges(marks, length, name)
-	--: is(marks, List(document.Mark)); is(length, Number); is(name, Optional(String))
+	--: is(marks, List(document.InlineMark)); is(length, Number); is(name, Optional(String))
 	--: returns(List(syntax_highlighter.HighlightedRange))
 	local highlighted_ranges = {} --: is(highlighted_ranges, List(syntax_highlighter.HighlightedRange))
-	if name then highlighted_ranges[1] = { from_byte = 0, to_byte = length, name = name } return highlighted_ranges end
-	local sorted = {} --: is(sorted, List(document.Mark))
+	if name then highlighted_ranges[1] = { start_byte = 0, end_byte = length, highlight_name = name } return highlighted_ranges end
+	local sorted = {} --: is(sorted, List(document.InlineMark))
 	for i, mark in ipairs(marks) do sorted[i] = mark end
-	table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
+	table.sort(sorted, function(a, b) return a.start_byte < b.start_byte end)
 	local covered_end = 0
 	for _, mark in ipairs(sorted) do
-		local kind = mark.discriminator == "look" and HIGHLIGHT_NAMES_BY_STYLE[mark.text_style] or mark.discriminator == "code" and "text.literal" or mark.discriminator == "link" and "markup.link.url" or nil
+		local kind = mark.discriminator == "style" and HIGHLIGHT_NAMES_BY_STYLE[mark.text_style] or mark.discriminator == "code" and "text.literal" or mark.discriminator == "link" and "markup.link.url" or nil
 		-- The ranges must not overlap when they are drawn, so only the outermost ones count.
-		if kind and mark.from_byte >= covered_end and mark.from_byte < min(mark.to_byte, length) then
-			covered_end = min(mark.to_byte, length)
-			highlighted_ranges[#highlighted_ranges + 1] = { from_byte = mark.from_byte, to_byte = covered_end, name = kind }
+		if kind and mark.start_byte >= covered_end and mark.start_byte < min(mark.end_byte, length) then
+			covered_end = min(mark.end_byte, length)
+			highlighted_ranges[#highlighted_ranges + 1] = { start_byte = mark.start_byte, end_byte = covered_end, highlight_name = kind }
 		end
 	end
 	return highlighted_ranges
@@ -74,9 +74,9 @@ end
 local QUOTE_LAYOUT, BLOCKS_LAYOUT, LIST_LAYOUT = create_indented_layout(12, true), layout_functions.create_column_layout(6), layout_functions.create_column_layout(2)
 local list_item_layouts_by_width = {} --: is(list_item_layouts_by_width, Map(Number, elements.LayoutManager))
 
-local create_block_elements = nil --: is(create_block_elements, Optional(Function({ List(document.Block), MarkdownElementsOptions, ByteBudget }, { List(elements.Element) })))
+local create_block_elements = nil --: is(create_block_elements, Optional(Function({ List(document.DocumentBlock), MarkdownElementsOptions, ByteBudget }, { List(elements.Element) })))
 local function create_group_element(blocks, options, budget, layout_manager)
-	--: is(blocks, List(document.Block)); is(options, MarkdownElementsOptions); is(budget, ByteBudget); is(layout_manager, elements.LayoutManager)
+	--: is(blocks, List(document.DocumentBlock)); is(options, MarkdownElementsOptions); is(budget, ByteBudget); is(layout_manager, elements.LayoutManager)
 	--: returns(elements.Element)
 	local block_elements = create_block_elements
 	return { discriminator = "group", layout_manager = layout_manager, children = block_elements and block_elements(blocks, options, budget) or {} }
@@ -85,7 +85,7 @@ end
 create_block_elements = function(blocks, options, budget)
 	local block_elements, user_preferences = {}, options.user_preferences --: is(block_elements, List(elements.Element))
 	local function add_text(text, text_marks, highlight_name, text_size_px, font_family)
-		--: is(text, String); is(text_marks, List(document.Mark)); is(highlight_name, Optional(String)); is(text_size_px, Number); is(font_family, Optional(String))
+		--: is(text, String); is(text_marks, List(document.InlineMark)); is(highlight_name, Optional(String)); is(text_size_px, Number); is(font_family, Optional(String))
 		--: returns()
 		if not text:find("%S") then return end
 		local find_text_style_in_font, shown_text = user_preferences.find_text_style_in_font, take_text_within_budget(text, budget)
@@ -97,18 +97,18 @@ create_block_elements = function(blocks, options, budget)
 		if block.discriminator == "paragraph" then add_text(block.text, block.marks, nil, options.text_size_px, nil)
 		elseif block.discriminator == "heading" then add_text(block.text, block.marks, "text.strong", options.text_size_px + max(0, 3 - block.level), nil)
 		elseif block.discriminator == "code" then add_text(block.text:gsub("\n+$", ""), block.marks, nil, options.text_size_px - 1, "fixed")
-		elseif block.discriminator == "line" then block_elements[#block_elements + 1] = { discriminator = "drawing", width = 0, height = 1, draw = draw_bar, draw_arguments = { options.line_color } }
+		elseif block.discriminator == "thematic break" then block_elements[#block_elements + 1] = { discriminator = "drawing", width = 0, height = 1, draw = draw_bar, draw_arguments = { options.line_color } }
 		elseif block.discriminator == "quote" then
 			block_elements[#block_elements + 1] = { discriminator = "group", layout_manager = QUOTE_LAYOUT, children = { { discriminator = "drawing", width = 0, height = 0, draw = draw_bar, draw_arguments = { options.line_color } }, create_group_element(block.blocks, options, budget, BLOCKS_LAYOUT) } }
 		elseif block.discriminator == "group" then block_elements[#block_elements + 1] = create_group_element(block.blocks, options, budget, BLOCKS_LAYOUT)
 		elseif block.discriminator == "list" then
-			local width = options.text_size_px * (block.is_numbered and 1.5 + 0.5 * #tostring(block.first_number + #block.items) or LIST_INDENT_EM * 0.75)
+			local width = options.text_size_px * (block.is_ordered and 1.5 + 0.5 * #tostring(block.first_item_number + #block.items) or LIST_INDENT_EM * 0.75)
 			local layout_manager = list_item_layouts_by_width[width] or create_indented_layout(width, false)
 			list_item_layouts_by_width[width] = layout_manager
 			local rows = {} --: is(rows, List(elements.Element))
 			for i, item in ipairs(block.items) do
 				if budget.remaining_bytes <= 0 then break end
-				local marker_text = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or block.is_numbered and (block.first_number + i - 1) .. "." or "•"
+				local marker_text = item.is_checked ~= nil and (item.is_checked and "☑" or "☐") or block.is_ordered and (block.first_item_number + i - 1) .. "." or "•"
 				rows[i] = { discriminator = "group", layout_manager = layout_manager, children = { { discriminator = "text", text = marker_text, style = user_preferences.get_text_style(options.text_size_px), color = options.text_color, text_halo = options.text_halo, is_single_line = true }, create_group_element(item.blocks, options, budget, LIST_LAYOUT) } }
 			end
 			block_elements[#block_elements + 1] = { discriminator = "group", layout_manager = LIST_LAYOUT, children = rows }
@@ -116,7 +116,7 @@ create_block_elements = function(blocks, options, budget)
 			-- Each table row is a line of text, because the popups are too narrow for more.
 			for _, row in ipairs(block.rows) do
 				local cells, is_heading = {}, false --: is(cells, List(String)); is(is_heading, Boolean)
-				for i, cell in ipairs(row) do cells[i], is_heading = document.plain(cell.blocks):gsub("\n", " "), is_heading or cell.is_heading end
+				for i, cell in ipairs(row) do cells[i], is_heading = document.plain_text_from_blocks(cell.blocks):gsub("\n", " "), is_heading or cell.is_header end
 				add_text(table.concat(cells, " · "), {}, is_heading and "text.strong" or nil, options.text_size_px, nil)
 			end
 		else end
@@ -129,7 +129,7 @@ function M.create_elements(markdown, options)
 	--: is(markdown, String); is(options, MarkdownElementsOptions)
 	--: returns(List(elements.Element))
 	local block_elements = create_block_elements
-	return block_elements and block_elements(short_markdown.blocks(markdown), options, { remaining_bytes = options.max_bytes }) or {}
+	return block_elements and block_elements(short_markdown.parse_blocks(markdown), options, { remaining_bytes = options.max_bytes }) or {}
 end
 
 

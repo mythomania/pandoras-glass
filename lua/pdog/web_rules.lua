@@ -70,18 +70,18 @@ function M.rules_json(rules)
 end
 
 local function condition(name, type_, about)
-	--: is(name, String); is(type_, types.Type); is(about, String)
+	--: is(name, String); is(type_, types.DataType); is(about, String)
 	--: returns(types.Field)
 	return { name = name, data_type = type_, is_required = false, description = about }
 end
-local TEXT = { discriminator = "text" } --: is(TEXT, types.Type)
+local TEXT = { discriminator = "text" } --: is(TEXT, types.DataType)
 local RULES = { discriminator = "list", element_type = { discriminator = "record", fields = {
 	condition("scheme", { discriminator = "text", choices = { "https", "http" } }, "https: only encrypted."),
 	condition("host", TEXT, "One host, such as img.example.org."),
 	condition("domain", TEXT, "A domain with all hosts below it, such as example.org."),
 	condition("path", TEXT, "A path prefix of whole segments, such as /badges."),
 	condition("kind", { discriminator = "text", choices = { "picture", "schema" } }, "What is loaded."),
-} } } --: is(RULES, types.Type)
+} } } --: is(RULES, types.DataType)
 local function told(wrong)
 	--: is(wrong, Function({ String }, {}))
 	--: returns(Function({ String }, {}))

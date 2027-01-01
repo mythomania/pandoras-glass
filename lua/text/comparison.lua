@@ -35,7 +35,7 @@ Comparison.__index = Comparison
 local function create_from_regions(edited_text, base, options, on_display_changed, compared_content, regions)
 	--: is(edited_text, edits.Text); is(base, pieces.PieceTree); is(options, difference.DifferenceOptions); is(on_display_changed, Function({}, {})); is(compared_content, pieces.PieceTree); is(regions, List(difference.Region))
 	--: returns(Comparison)
-	local coloring, max_compared_bytes = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(max_compared_bytes, Optional(Number))
+	local coloring, max_compared_bytes = nil, nil --: is(coloring, Optional(colorings.LiveHighlighting)); is(max_compared_bytes, Optional(Number))
 	local on_closed = nil --: is(on_closed, Optional(Function({}, {})))
 	local swap = nil --: is(swap, Optional(Function({}, {})))
 	local words_by_region, shown_run_starts, unsubscribe = weak_map(), {}, nil
@@ -160,7 +160,7 @@ function Comparison:replace_base_range(start_byte, end_byte, inserted_text)
 	--: returns()
 	self.base = pieces.replace_text_range(self.base, start_byte, end_byte, inserted_text)
 	local coloring = self.coloring
-	if coloring then coloring:replaced(start_byte, end_byte, inserted_text) end
+	if coloring then coloring:on_text_replaced(start_byte, end_byte, inserted_text) end
 	self:set_difference_options(self.difference_options)
 end
 

@@ -13,7 +13,7 @@ local M = {}
 --: local Element = browsers.Element
 --: local Tile = steps.MipmapTile
 -- Exactly one of the two: tiles: it comes in these. address: the browser has it as one file. part: what is seen of the original; nil: all. changes: "" is written there for anything new to draw.
---: Large = { width = Number, height = Number, part = Optional(image_orientation.ImageRectangle), changes = changes.Changes, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
+--: Large = { width = Number, height = Number, part = Optional(image_orientation.ImageRectangle), changes = changes.ChangeLog, tiles = Optional(stepped.TiledImage(String)), address = Optional(String) }
 --: Shown = { of = Large, draw = Function({ Element }, {}), stop = Function({}, {}) }
 --: One = { img = Element, tile = Tile, is_decoded = Boolean }
 

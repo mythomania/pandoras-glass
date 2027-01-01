@@ -44,9 +44,9 @@ function M.new(o)
 	local reach, work, own_folder = o.resource_client, o.work, o.own_folder
 
 	-- What was cut and hasn't been pasted yet, by its key.
-	local cut, cut_noted = nil, changes.new() --: is(cut, Optional(Cut))
+	local cut, cut_noted = nil, changes.create_change_log() --: is(cut, Optional(Cut))
 	local cutting = { has = function(at)
-		cut_noted:read("all")
+		cut_noted:record_read("all")
 		return cut ~= nil and cut.numbers[o.key(at)] ~= nil
 	end, begin = function(what)
 		local many = o.many and o.many.of(what)

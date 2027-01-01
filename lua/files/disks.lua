@@ -67,7 +67,7 @@ return function(opts)
 		if not stream then return nil, why end
 		local read = apart_values.reader()
 		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)
-		process.link = streams.link(stream, { on_data = function(data)
+		process.link = streams.create_link(stream, { on_data = function(data)
 			local messages = read(data)
 			if not messages then return end_(process) end
 			for _, message in ipairs(messages) do

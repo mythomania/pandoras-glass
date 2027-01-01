@@ -15,7 +15,7 @@ local places = require("commands.path_capabilities")
 local plans = require("change_plans.change_plan")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 --: Options = { tools = results.EventLoop, program = commands.Program, place = places.PathCapability, environment = List(String), make_memory_file = Function({ String }, { Optional(memory_file.MemoryFile), Optional(String) }) }
 
@@ -23,7 +23,7 @@ local NONE = {} --: is(NONE, schema.Fields)
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(schema.Fields)
-	return schema.fields(value) or NONE
+	return schema.fields_from_json(value) or NONE
 end
 
 local function is_nothing(value)
@@ -38,7 +38,7 @@ local function is_marked(value)
 	--: returns(Boolean)
 	if value == true then return true end
 	for _, one in pairs(fields_of(value)) do if is_marked(one) then return true end end
-	for _, one in ipairs(schema.items(value) or {}) do if is_marked(one) then return true end end
+	for _, one in ipairs(schema.items_from_json(value) or {}) do if is_marked(one) then return true end end
 	return false
 end
 
@@ -57,7 +57,7 @@ end
 local function differences(change)
 	--: is(change, schema.Fields)
 	--: returns(Optional(String), Optional(String))
-	local before, after, unknown = schema.fields(change.before), schema.fields(change.after), fields_of(change.after_unknown)
+	local before, after, unknown = schema.fields_from_json(change.before), schema.fields_from_json(change.after), fields_of(change.after_unknown)
 	local hidden_before, hidden_after = change.before_sensitive, change.after_sensitive
 	if not before and not after then
 		-- An output has one value.
@@ -127,7 +127,7 @@ return function(options)
 			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. file.path) }), { has_side_effects = false, network = true }, told_, function()
 				running.run_read_only(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(file.path) }), told_, function(shown)
 					local value, why = json.parse(shown)
-					local top = schema.fields(value)
+					local top = schema.fields_from_json(value)
 					if not top then return told_(results.failed(why or "the plan can't be read")) end
 					local changes, losses, unknowns = {}, {}, {}
 					--: is(changes, List(plans.PlannedChange)); is(losses, List(plans.IrreversibleLoss)); is(unknowns, List(String))
@@ -137,7 +137,7 @@ return function(options)
 						--: is(is_resource, Boolean)
 						--: returns()
 						local does = {} --: is(does, Set(String))
-						for _, one in ipairs(schema.items(change.actions) or {}) do does[schema.text(one) or ""] = true end
+						for _, one in ipairs(schema.items_from_json(change.actions) or {}) do does[schema.text_from_json(one) or ""] = true end
 						if does["no-op"] then return end
 						if does.read then
 							unknowns[#unknowns + 1] = what .. " is only read while it's carried out"
@@ -150,9 +150,9 @@ return function(options)
 						changes[#changes + 1] = { discriminator = kind, label = what, previous_value = from, new_value = to, requires_restart = false }
 						if is_resource and does.delete then losses[#losses + 1] = { lost_item_description = what, reason = does.create and "it's deleted and created again" or "it's deleted" } end
 					end
-					for _, one in ipairs(schema.items(top.resource_changes) or {}) do
+					for _, one in ipairs(schema.items_from_json(top.resource_changes) or {}) do
 						local fields = fields_of(one)
-						add(schema.text(fields.address) or "?", fields_of(fields.change), true)
+						add(schema.text_from_json(fields.address) or "?", fields_of(fields.change), true)
 					end
 					local outputs = {} --: is(outputs, List(String))
 					for output in pairs(fields_of(top.output_changes)) do outputs[#outputs + 1] = output end

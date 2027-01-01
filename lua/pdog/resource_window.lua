@@ -473,7 +473,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	-- What nests things in this window's view, once its options are made.
 	local nester = nil --: is(nester, Optional(presentations.Nester))
 	--: is(view, Optional(way.View)); is(view_way, Optional(way.Viewer)); is(own, Optional(ResourceWindow)); is(opened, Optional(presentations.Window))
-	local noted = changes.new()
+	local noted = changes.create_change_log()
 	local function look_key(at)
 		--: is(at, String)
 		--: returns(String)
@@ -487,7 +487,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: returns(seens.Theme)
 		local in_window = program.appearance.seen_in
 		if at ~= mine.address then return program.appearance.get_theme(id, look_key(at)) end
-		noted:read("over")
+		noted:record_read("over")
 		-- A web page's windows have no states.
 		if not in_window then return program.appearance.get_theme(id, look_key(at), least) end
 		local window, shown = opened, view
@@ -2059,10 +2059,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 
 	local function says_now()
 		--: returns(Optional(String))
-		noted:read("editing")
-		noted:read("refused")
+		noted:record_read("editing")
+		noted:record_read("refused")
 		if editing and editing.usage_hint ~= "" then return editing.usage_hint end
-		noted:read("saving")
+		noted:record_read("saving")
 		local now = view
 		if not now then return refused end
 		if is_saving then return "Saving…" end
@@ -2101,7 +2101,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			--: returns()
 			out[#out + 1] = { is_cut = is_cut, id = id, label = label, lines = {}, is_kept = is_kept, buttons = list, run = press_one }
 		end
-		noted:read("editing")
+		noted:record_read("editing")
 		local now_view, is_unsaved = view, view and view.unsaved and view.unsaved() or false
 		if now_view and editing then
 			add("tools", "Tools", true, function()
@@ -2115,7 +2115,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		if is_unsaved then
 			add("changes", "Unsaved changes", true, function()
-				noted:read("done")
+				noted:record_read("done")
 				local actions, all = actions_for({ mine }), {} --: is(all, List(rows.ButtonDescription))
 				for _, id in ipairs(program.buttons.changes) do if actions[id] then all[#all + 1] = button(id, nil) end end
 				return all
@@ -2130,7 +2130,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		if is_unsaved then for _, id in ipairs(program.buttons.changes) do has_own[id] = true end end
 		add("actions", "Actions", false, function()
-			noted:read("done")
+			noted:record_read("done")
 			local what, all = picked(), {} --: is(all, List(rows.ButtonDescription))
 			local actions, order = actions_for(what)
 			-- Next to a folder, "Move to trash" would look as if it meant what is in it.
@@ -2160,7 +2160,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local items_of, items_bar, items_end = nil, nil, nil --: is(items_of, Optional(neighbors.Stepping)); is(items_bar, Optional(toolbars.Toolbar)); is(items_end, Optional(Function({}, {})))
 	local function controls()
 		--: returns(List(presentations.Control))
-		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:read(what) end
+		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:record_read(what) end
 		local out, says_place, now = {}, program.says_of(mine.address), typed --: is(out, List(presentations.Control))
 		local placing, folder = program.save_location_prompt and program.save_location_prompt.now, thing.find_part_of_type(types, mine, KIND)
 		local into = folder and folder.versioned_address
@@ -2930,7 +2930,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if not window then return 0, 0 end
 			return window.size()
 		end, applied = program.find_live_config_file(mine.address), resource = mine, viewed_part = part, saved_state = own_fields.view, resource_client = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, show_message = say, did = add_done, get_theme = function(id, one) return seen_as(id, one.address, nil) end, tried_background = function()
-			noted:read("trying")
+			noted:record_read("trying")
 			return trying
 		end, on_state_changed = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)

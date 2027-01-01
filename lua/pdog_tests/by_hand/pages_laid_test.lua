@@ -56,7 +56,7 @@ local function laid_out(source, width, all, own_fonts)
 	local layer = laid.create(boxed, { fonts = own_fonts, has_quirky_line_height = page.quirks_mode ~= "no", is_quirks_mode = page.quirks_mode == "quirks", get_natural_size = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
-	end, get_formula_layout = formula })
+	end, is_picture_missing = function() return false end, scales_limited_pictures = false, get_formula_layout = formula })
 	local flow = layer.layout_flow(width, 600)
 	return page, layer.layout_page(flow, width), marks, styling, formula
 end

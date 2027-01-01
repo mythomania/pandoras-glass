@@ -62,8 +62,8 @@ local formats
 local function fetched(world, format)
 	local own = site(world, format)
 	local function text(name) return support.read(support.root .. "/data/net/" .. name) end
-	formats = formats or require("net.feeds").formats({ text("atom.rnc"), text("rss.added.rnc") })
-	local visitor = require("net.fetch_url")({ dependencies = world.tools, headers = {}, keeps_cookies = false, reach_of = function(_, _, port) return world.to(port) end })
+	formats = formats or require("net.feeds").formats_from_schemas({ text("atom.rnc"), text("rss.added.rnc") })
+	local visitor = require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = {}, has_cookies = false, get_allowed_connector = function(_, _, port) return world.to(port) end })
 	return { site = own, feed = require("feeds.feed_parser")({ tools = world.tools, visitor = visitor, formats = formats, address = own.address, read_html = require("pages.html").create_xml_tree_parser(text("html-entities.txt")), every_ms = 50 }) }
 end
 for format in pairs(WRITE) do IMPLS["as_" .. format] = function(world) return fetched(world, format) end end

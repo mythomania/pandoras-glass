@@ -47,16 +47,16 @@ local sound_lines = require("windows.sound_lines")
 local standing = require("windows.standing")
 local stands = require("window.desktop_window_positions")
 local system_fonts = require("text.system_fonts")
-local drawings = require("svg.drawings")
+local svg_image_renderer = require("svg.svg_image_renderer")
 local flattened_reading = require("image.flattened_reading")
 local texts = require("windows.buffer_strings")
 local indexed = require("search.indexed_source")
 local staying = require("files.permanent_drives")
 local thumbnails = require("image.thumbnails")
 local trash = require("windows.trash")
-local tree_colors = require("writing.tree_colors")
+local tree_sitter_highlighter = require("writing.tree_sitter_highlighter")
 local turns_of = require("windows.event_loop")
-local unpacking = require("writing.unpacking")
+local grammar_unpacker = require("writing.grammar_unpacker")
 local event_loops = require("event_loop")
 local watching = require("windows.file_watcher")
 local places = require("window.window_role")
@@ -72,7 +72,7 @@ local IN_USE = 32
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { collector = garbages.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.FontFile)
---: extends(inflate.Decoder, net_http.Decoder)
+--: extends(inflate.Decoder, net_http.ContentDecoder)
 
 -- A file of the IANA database with nothing but a rule, as time_zones.lua takes it (RFC 9636, section 3).
 local function zone_file(rule)
@@ -174,9 +174,9 @@ return function(opts)
 		end
 	end
 	local start_locked = locked({ start_process = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random_bytes = random, notes = notes, now_ms = now_ms, log = log }), schedule = turns.wake, now_ms = now_ms, log = log })
-	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = drawings({ fonts = { family_face = all_fonts.load_family_face, preferred_face = all_fonts.load_preferred_face, list = function(faces, more) return all_fonts.create_font_list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
+	local picture = pictures.create_image_reader({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms, vector_image_renderer = svg_image_renderer.create_svg_image_renderer({ fonts = { family_face = all_fonts.load_family_face, preferred_face = all_fonts.load_preferred_face, list = function(faces, more) return all_fonts.create_font_list(faces, more) end }, schedule = turns.wake, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = turns.wake, now_unix_seconds = unix_time, memory = memory }) })
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
+	local open_store = sqlite and keepers({ start_worker_process = start, memory = memory, library = sqlite, schedule = turns.wake, files = disk, random_bytes = random, now_unix_seconds = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = start, schedule = turns.wake, now_ms = now_ms, log = log })
 
@@ -197,7 +197,7 @@ return function(opts)
 		end)
 		return window.open(shown, o, where)
 	end
-	local unpack_languages = unpacking({ start = start, files = disk, log = log, folder = function()
+	local unpack_languages = grammar_unpacker.create_grammar_unpacker({ start = start, files = disk, log = log, get_destination_folder = function()
 		local own, why = own_directory("cache")
 		local folder = own and path.join(own, "languages")
 		if not folder then return nil, why end
@@ -253,14 +253,14 @@ return function(opts)
 		get_storage_properties = place_of,
 		sound_output_device = output,
 		open_video = films({ files = disk, memory = memory, root = opts.root, event_loop = socket, start_process = start_locked, now_ms = now_ms }),
-		syntax_languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
+		syntax_languages = languages.list_built_in_languages(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages", ".dll.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return require("repositories.git_commit")({ start = start_locked, files = disk, memory = memory, root = opts.root, get_folder = at, schedule = turns.wake, now_ms = now_ms, log = log })
 		end,
 		create_syntax_highlighter = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, languages = list, log = log, unpack_grammars = unpack_languages })
+			return tree_sitter_highlighter.create_tree_sitter_highlighter({ files = disk, memory = memory, root = opts.root, start = start_locked, schedule = turns.wake, now_ms = now_ms, list_languages = list, log = log, unpack_grammars = unpack_languages })
 		end,
 		pdf_support = require("pdf.open_pdf")({ start = start_locked, files = disk, memory = memory, root = opts.root, schedule = turns.wake, now_ms = now_ms, platform = "windows-x86_64", folder = (own_path("data")) and (own_path("data") or "") .. "/libraries" }),
 		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start_locked, files = disk, memory = memory, program_folder_path = opts.root, schedule = turns.wake, now_ms = now_ms }),

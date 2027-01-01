@@ -7,7 +7,7 @@ const [page, made, first, last, show] = process.argv.slice(2);
 const load = (name) => import(resolve(page, name));
 const { line } = await load("line.js");
 const { default: stand_ins } = await load("handed.js");
-const { reader, track_reads } = await load("object_store/change_tracking.js");
+const { create_change_reader, track_reads } = await load("object_store/change_tracking.js");
 
 const PLACES = [
 	["p", "p"], [7, "7"], [true, "true"],
@@ -37,7 +37,7 @@ async function run(seed) {
 	const { songs } = stand_ins(the_line);
 
 	let shown = ["a", "b"], seen, is_due = true;
-	const part = reader(() => {
+	const part = create_change_reader(() => {
 		is_due = true;
 		at(0, look);
 	});

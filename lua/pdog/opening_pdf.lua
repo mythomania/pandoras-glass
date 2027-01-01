@@ -12,7 +12,7 @@ local pdf_way = require("pdog.viewers.pdf")
 local results = require("results")
 local savings = require("files.save_queue")
 local views = require("pdf.view")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 --: extends(views.View, pdf_way.Shown)
 --: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(networks.Network), saving = savings.Saving, tools = libraries.PdfiumDownloadDependencies, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }
@@ -23,20 +23,20 @@ local MOST_SMALL = 256 * 2 ^ 20
 return function(o)
 	--: is(o, Options)
 	local reader, library, network = o.pdf.reader, o.pdf.library, o.network
-	local noted, running, trouble = changes.new(), nil, nil --: is(running, Optional(results.Operation)); is(trouble, Optional(String))
+	local noted, running, trouble = changes.create_change_log(), nil, nil --: is(running, Optional(results.Operation)); is(trouble, Optional(String))
 	local function fetch()
 		--: returns()
 		if not library or not network or running then return end
 		local web = network
 		trouble = nil
 		local no = nil --: is(no, Optional(String))
-		local visitor = visiting({ dependencies = web.dependencies, keeps_cookies = false, headers = {}, reach_of = function(scheme, host, port)
+		local visitor = visiting.create_url_fetcher({ dependencies = web.dependencies, has_cookies = false, headers = {}, get_allowed_connector = function(scheme, host, port)
 			if scheme ~= "https" then return nil end
-			local reach, why = web.secure(host, port, dns.is_public)
+			local reach, why = web.create_tls_connector(host, port, dns.is_public_address)
 			no = why
 			return reach
 		end, should_follow_redirect = function(address)
-			--: is(address, addresses.Address)
+			--: is(address, addresses.Url)
 			-- Where GitHub has its files. What comes is compared with what it has to be, wherever it's from.
 			return address.host == library.host or address.host:find("%.githubusercontent%.com$") ~= nil
 		end })
@@ -48,7 +48,7 @@ return function(o)
 		noted:record_change("")
 	end
 	local own = { changes = noted, state = function()
-		noted:read("")
+		noted:record_read("")
 		if not library then return "none", nil end
 		if library.path() then return "ready", nil end
 		return running and "fetching" or network and "missing" or "none", trouble

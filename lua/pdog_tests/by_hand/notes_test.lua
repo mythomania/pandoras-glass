@@ -38,10 +38,10 @@ local function called(world, notebook, title)
 end
 local function read(world, note) return world.value(note.read) end
 local function page_of(world, notebook, title) return read(world, called(world, notebook, title)) end
-local function plain(page) return documents.plain(page.document.blocks) end
+local function plain(page) return documents.plain_text_from_blocks(page.document.blocks) end
 local function only(page) return (plain(page):gsub("%s+$", "")) end
 local function text_block(page, text)
-	for _, one in ipairs(documents.texts(page.document.blocks)) do if one.text:find(text, 1, true) then return one end end
+	for _, one in ipairs(documents.list_text_blocks(page.document.blocks)) do if one.text:find(text, 1, true) then return one end end
 	error("no text has " .. text .. " in " .. page.document.content, 2)
 end
 local function link(page, text, to, is_embedded, block)
@@ -132,27 +132,27 @@ function IMPLS.our_store(world)
 		world.tools.schedule(function() end, ends)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
-	local open = require("object_store.open_store")({ start = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
+	local open = require("object_store.open_store")({ start_worker_process = support.companions(world.sockets), memory = support.memory, library = support.sqlite, schedule = world.sockets.schedule, files = support.files,
 		random_bytes = world.tools.random_bytes, now_unix_seconds = world.tools.now_unix_seconds, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))
 		world.finally(keeper.close)
 		-- As a program does it that shares its store: it looks before whatever it does.
 		local tools = { now_ms = world.tools.now_ms, schedule = function(f, at) world.tools.schedule(function()
-			keeper.notice()
+			keeper.detect_external_changes()
 			f()
 		end, at) end }
-		return require("notes.store_notebook").open({ tools = tools, clock = clock(), name = "made up", store = keeper.person }), keeper
+		return require("notes.store_notebook").open({ tools = tools, clock = clock(), name = "made up", store = keeper.user_store }), keeper
 	end
 	local own = { has_tasks = true, has_task_dates = true, has_headings_to_link = true, has_same_titles = true, parts_stay = true }
 	local keeper
 	own.notebook, keeper = start()
 	own.again = function() return (start()) end
 	own.raw = function()
-		keeper.notice()
+		keeper.detect_external_changes()
 		local all = {}
-		for _, id in ipairs(keeper.person.find_objects({ object_type = "note" }).ids()) do
-			local thing = keeper.person.find_object(id)
+		for _, id in ipairs(keeper.user_store.find_objects({ object_type = "note" }).ids()) do
+			local thing = keeper.user_store.find_object(id)
 			local said = { thing.text("title"), thing.text("day") or "", thing.text("text") }
 			for _, tag in ipairs(thing.links("tagged")) do said[#said + 1] = "tag " .. tag.text("title") end
 			for _, part in ipairs(thing.list_child_objects()) do said[#said + 1] = part.text("name") .. " " .. tostring(part.text("text") or part.number("number")) end
@@ -162,10 +162,10 @@ function IMPLS.our_store(world)
 		return all
 	end
 	own.type = function(title, text)
-		keeper.notice()
-		for _, id in ipairs(keeper.person.find_objects({ object_type = "note" }).ids()) do
-			local thing = keeper.person.find_object(id)
-			if thing.text("title") == title then return keeper.person.change({ "typed" }, function() thing.set("text", thing.text("text") .. "\n" .. text .. "\n") end) end
+		keeper.detect_external_changes()
+		for _, id in ipairs(keeper.user_store.find_objects({ object_type = "note" }).ids()) do
+			local thing = keeper.user_store.find_object(id)
+			if thing.text("title") == title then return keeper.user_store.change({ "typed" }, function() thing.set("text", thing.text("text") .. "\n" .. text .. "\n") end) end
 		end
 		error("no " .. title)
 	end
@@ -178,8 +178,8 @@ function IMPLS.notion(world)
 	local columns = { Name = "title", Tags = "multi_select", Kind = "rich_text", When = "date", Stage = "select", Count = "number", Done = "checkbox", Site = "url" }
 	local there = require("pdog_tests.notion_server").new(world.tools, "made-up", columns, function() return NOW end)
 	local json, module, beside = require("web.json"), require("notes.notion"), world.directory()
-	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
-	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base = "", headers = module.HEADERS, sign = module.sign("made-up") })
+	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/notion.json"), 100))))
+	local connection = require("net.routes").connect(world.tools, there.reach, read.service_description, read.routes, { base_path = "", headers = module.HEADERS, sign_request = module.sign("made-up") })
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
@@ -268,7 +268,7 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 		spot = world.value(part.open)
 		eq(spot.block.text, "Second part", "a heading")
 		spot = world.value(this.open)
-		eq(documents.plain({ spot.block }):gsub("%s+$", ""), own.only_headings and "First" or "The paragraph that is meant.", "a paragraph")
+		eq(documents.plain_text_from_blocks({ spot.block }):gsub("%s+$", ""), own.only_headings and "First" or "The paragraph that is meant.", "a paragraph")
 	end
 	local here = world.value(called(world, book, "Goal").list_links_here)
 	eq(#here, 3, "links here")
@@ -334,7 +334,7 @@ function CHECKS.renaming_a_heading(world, own, eq)
 	own.type("Goal", "end")
 	goal = page_of(world, book, "Goal")
 	local block = text_block(goal, "Other")
-	local done = world.value(function(told) return goal.document.change({ { discriminator = "new text", block = block, from_byte = 0, to_byte = 5, text = "Gone" } }, told) end).value
+	local done = world.value(function(told) return goal.document.create_changed_document({ { discriminator = "replace text", block = block, start_byte = 0, end_byte = 5, replacement_text = "Gone" } }, told) end).value
 	change(world, book, { { discriminator = "new content", page = goal, document = done } })
 	local spot = world.value(page_of(world, book, "Start").links[2].to.open)
 	assert(spot.is_part_lost or own.parts_stay and spot.block.text == "Gone", "lost")
@@ -369,7 +369,7 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	local theirs = page_of(world, other, "Two")
 	own.type("Two", "from somebody else")
 	local before = own.raw()
-	local function edit(page, text) return world.value(function(told) return page.document.change({ { discriminator = "new text", block = text_block(page, ""), from_byte = 0, to_byte = 0, text = text } }, told) end).value end
+	local function edit(page, text) return world.value(function(told) return page.document.create_changed_document({ { discriminator = "replace text", block = text_block(page, ""), start_byte = 0, end_byte = 0, replacement_text = text } }, told) end).value end
 	local mine = { { discriminator = "new content", page = one, document = edit(one, "mine ") }, { discriminator = "new content", page = two, document = edit(two, "mine ") } }
 	eq(world.ask(function(told) return book.change(mine, told) end).discriminator, "failed", "one of them was changed")
 	same_raw(eq, own.raw(), before, "so none is")
@@ -388,7 +388,7 @@ function CHECKS.joining(world, own, eq)
 	local book = own.notebook
 	add(world, book, "Both", { paragraph("one two three"), paragraph("last") })
 	local page = page_of(world, book, "Both")
-	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { discriminator = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
+	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.create_changed_document({ { discriminator = "replace text", block = text_block(own_page, find), start_byte = 0, end_byte = #find, replacement_text = new } }, told) end).value end
 	local mine = edit(page, "one", "1")
 	local other = own.again()
 	local theirs = page_of(world, other, "Both")
@@ -560,7 +560,7 @@ function CHECKS_OF.obsidian(world, own, eq)
 		else
 			local spot = world.value(one.to.open)
 			local where = values(spot.page.note, "folder") .. "/" .. spot.page.note.title
-			goals[i] = where .. (one.to.part and ":" .. (spot.block and documents.plain({ spot.block }):gsub("%s+", " "):gsub(" $", "") or "lost") or "")
+			goals[i] = where .. (one.to.part and ":" .. (spot.block and documents.plain_text_from_blocks({ spot.block }):gsub("%s+", " "):gsub(" $", "") or "lost") or "")
 		end
 	end
 	eq(table.concat(goals, "\n"), table.concat({ "Notes/Goal", 'Notes/Goal:Two: the "second"?', "Notes/Goal:Two", "Notes/Goal:text bold", "Notes/Goal:item", "Notes/Goal:quoted", "Notes/Goal:a b 1 2", "/Goal", "/Goal", "Notes/Goal:Three", "/Goal", "/Goal",
@@ -606,7 +606,7 @@ function CHECKS_OF.canvases(world, own, eq)
 	assert(own.raw()["Plan.canvas"]:find('"subpath":"#Kinds"', 1, true) and own.raw()["Plan.canvas"]:find("[[Pears#Kinds|the", 1, true), "a heading")
 	-- Changed as a board, and as nothing else.
 	page = page_of(world, book, "Plan")
-	assert(not page.document.change, "it's no text")
+	assert(not page.document.create_changed_document, "it's no text")
 	local board = assert(canvas_reader(world).change(page.board.content, require("boards.dependent_edits").removed(page.board.board, { page.board.board.items[3].id })))
 	change(world, book, { { discriminator = "new board", page = page, board = board } })
 	eq(#page_of(world, own.again(), "Plan").board.board.items, 2, "one is gone")
@@ -682,7 +682,7 @@ function CHECKS_OF.org(world, own, eq)
 	for i, one in ipairs(other.links) do
 		if one.to.discriminator == "note" then
 			local spot = world.value(one.to.open)
-			goals[i] = spot.page.note.title .. (spot.block and ":" .. documents.plain({ spot.block }):gsub("%s+", " "):gsub(" $", "") or spot.is_part_lost and " lost" or "")
+			goals[i] = spot.page.note.title .. (spot.block and ":" .. documents.plain_text_from_blocks({ spot.block }):gsub("%s+", " "):gsub(" $", "") or spot.is_part_lost and " lost" or "")
 		else goals[i] = one.to.discriminator .. " " .. (one.to.title or one.to.address or "") end
 	end
 	eq(table.concat(goals, "\n"), table.concat({ "Fruit", "Fruit:Pick pears [1/2]", "Fruit:Twice", "Fruit:Twice", "Fruit:A paragraph.", "Fruit:a b", "Fruit", "nothing yet None", "nothing yet none", "other:Own", "unknown ", "address https://example.org", "file " }, "\n"), "goals")
@@ -712,7 +712,7 @@ function CHECKS_OF.org(world, own, eq)
 	local wanted = { "", "Plain part", "Same", "Same", "The paragraph", "* x", "\"" }
 	for i, letter in ipairs({ "a", "b", "c", "d", "e", "f" }) do
 		local goal, blocks = page_of(world, book, "Goal [1]: x"), nil
-		blocks = documents.texts(goal.document.blocks)
+		blocks = documents.list_text_blocks(goal.document.blocks)
 		local at = ({ 0, 1, 3, 4, 5, 6 })[i]
 		change(world, book, { link(page_of(world, book, "From here"), letter, { discriminator = "note", page = goal, block = blocks[at] }) })
 	end
@@ -756,7 +756,7 @@ function CHECKS_OF.notion(world, own, eq)
 	eq(page.links[2].to.address, "https://example.org", "an address")
 	eq(values(page.note, "When") .. values(page.note, "Count") .. values(page.note, "Done"), "2026-12-263true", "what it says")
 	eq(values(called(world, book, "Spans"), "When"), "", "a span is no day")
-	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { discriminator = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
+	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.create_changed_document({ { discriminator = "replace text", block = text_block(own_page, find), start_byte = 0, end_byte = #find, replacement_text = new } }, told) end).value end
 	change(world, book, { { discriminator = "new content", page = page, document = edit(page, "Last", "The *end*, <b>") } })
 	eq(there.pages["00000002-1111-4111-8111-000000000002"].text, (text:gsub("Last%.$", "The \\*end\\*, \\<b>.")), "only this was changed")
 	eq(plain(page_of(world, book, "Main")):match("The .*$"):gsub("%s+$", ""), "The *end*, <b>.", "and it's read so")
@@ -764,13 +764,13 @@ function CHECKS_OF.notion(world, own, eq)
 	local function set(title, one) return world.ask(function(told) return notebooks.set(book, called(world, book, title), one, told) end) end
 	for _, one in ipairs({ { discriminator = "text", name = "When", text = "2026-02-30" }, { discriminator = "text", name = "Count", text = "3" }, { discriminator = "text", name = "Stage", text = "a, b" }, { discriminator = "text", name = "nowhere", text = "x" } }) do eq(set("Sub", one).discriminator, "failed", one.name) end
 	set("Sub", { discriminator = "time", name = "When", unix_seconds = NOW })
-	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.timestamps").write(NOW), "a time")
+	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.timestamps").serialize(NOW), "a time")
 	local long = ("ä"):rep(3000)
 	eq(set("Sub", { discriminator = "text", name = "Kind", text = long }).discriminator, "done", "a long text")
 	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.Kind, long, "all of it")
 	-- A page inside of another goes only if somebody says so to Notion.
 	page = page_of(world, book, "Main")
-	local short = world.value(function(told) return page.document.change({ { discriminator = "removal", block = page.links[3].block } }, told) end)
+	local short = world.value(function(told) return page.document.create_changed_document({ { discriminator = "remove block", block = page.links[3].block } }, told) end)
 	local result = world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = short.value } }, told) end)
 	eq(result.discriminator, "failed", "it would be lost")
 	assert(result.error_message:find("child pages", 1, true), result.error_message)

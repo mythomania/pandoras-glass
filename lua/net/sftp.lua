@@ -1,16 +1,14 @@
--- Files on another machine, over SSH: version 3 of the protocol, which is what OpenSSH and nearly all others have
--- (draft-ietf-secsh-filexfer-02). Its requests, their fields, and the errors come from the draft, as data/net/sftp.packets has them.
+-- An SFTP client for version 3 of the protocol (draft-ietf-secsh-filexfer-02), which OpenSSH and nearly all other servers speak.
 --
---   sftp.service(text) -> a Read: what data/net/sftp.packets says
---   sftp.connect(tools, reach, read) -> a Connection (net.service), which opens its session by itself, and again after it has ended. reach: something
---     that speaks it, such as linux.stdio_stream's of `ssh -s <host> sftp`, whose keys and settings are then the user's own
---
--- Its requests are operations under their own names. By hand there are "get", "put" and "list" besides, as a server gives and takes only a
--- piece at a time, and "rename-over", which only servers with posix-rename@openssh.com have. Handles belong to a session, so they are gone with it. Names and contents are bytes.
+-- The requests, their fields and the errors come from data/net/sftp.packets, which is extracted from the draft. Each request is an
+-- operation of the same name. Written by hand are "get", "put" and "list", because a server transfers only a part per request, and
+-- "rename-over", which needs the extension posix-rename@openssh.com. File names and contents are bytes. Handles are only valid in the
+-- session that opened them.
 local json = require("web.json")
-local keeping = require("net.reconnecting_session")
-local packets = require("net.packets")
-local schema = require("net.schema")
+local reconnecting_session = require("net.reconnecting_session")
+local packets = require("net.ssh_packets")
+local results = require("results")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local streams = require("net.streams")
 local types = require("net.service_types")
@@ -18,464 +16,466 @@ local types = require("net.service_types")
 local M = {}
 
 --: local Json = json.Json
---: local Tools = keeping.EventLoop
---: ProtocolDescription = { service_description = services.Service, description = packets.Description, others = packets.Others, answers = Map(String, String) }
+--: SftpDescription = { service_description = services.Service, packet_descriptions = packets.PacketDescriptions, codecs = packets.PacketFieldCodecs, result_packets = Map(String, String) }
 
-local MARK = "SSH_FXP_"
--- What a server has to take at least (section 3, "at least 34000 bytes"), without the header; and how many requests are under way at once.
-local PIECE, AT_ONCE = 32768, 16
--- Longer than any packet should be: then it isn't SFTP that is spoken, but somebody greets, as a shell does.
-local LONGEST = 1024 * 1024
-local SILENT_MS = 60000
+local PACKET_PREFIX = "SSH_FXP_"
+-- How much data a server has to accept per packet at least (section 3: 34000 bytes with the header), and how many requests are sent before
+-- the first is answered.
+local MAX_TRANSFER_BYTES, MAX_CONCURRENT_REQUESTS = 32768, 16
+-- No SFTP packet should be this long. A greeting that a login shell prints would look like an enormous length.
+local MAX_PACKET_BYTES = 1024 * 1024
+local IDLE_TIMEOUT_MS = 60000
 
-local BYTES, NOTHING, NUMBER = { discriminator = "bytes" }, { discriminator = "null" }, { discriminator = "number", is_integer = true, min_value = 0 }
---: is(BYTES, types.Type); is(NOTHING, types.Type); is(NUMBER, types.Type)
-local NONE, NULL = {}, { discriminator = "null" }
---: is(NONE, packets.Values); is(NULL, Json)
--- "each": a second time it fails, or does something else. A handle is used up when it's closed.
-local EFFECTS = { open = "each", close = "once", read = "none", write = "once", lstat = "none", fstat = "none", stat = "none", setstat = "once", fsetstat = "once", opendir = "none", readdir = "each",
-	remove = "once", mkdir = "once", rmdir = "once", realpath = "none", rename = "each", readlink = "none", symlink = "once" }
---: is(EFFECTS, Map(String, OneOf("none", "once", "each", "unknown")))
+local BYTES_TYPE, NULL_TYPE, SIZE_TYPE = { discriminator = "bytes" }, { discriminator = "null" }, { discriminator = "number", is_integer = true, min_value = 0 }
+--: is(BYTES_TYPE, types.DataType); is(NULL_TYPE, types.DataType); is(SIZE_TYPE, types.DataType)
+local NO_VALUES, JSON_NULL = {}, { discriminator = "null" }
+--: is(NO_VALUES, packets.FieldValues); is(JSON_NULL, Json)
+-- The effect of repeating a request (net.service, Operation). "non_idempotent": The second time fails or does something else. A handle can't be
+-- used after closing it.
+local EFFECTS = { open = "non_idempotent", close = "idempotent", read = "read_only", write = "idempotent", lstat = "read_only", fstat = "read_only", stat = "read_only", setstat = "idempotent", fsetstat = "idempotent", opendir = "read_only", readdir = "non_idempotent",
+	remove = "idempotent", mkdir = "idempotent", rmdir = "idempotent", realpath = "read_only", rename = "non_idempotent", readlink = "read_only", symlink = "idempotent" }
+--: is(EFFECTS, Map(String, OneOf("read_only", "idempotent", "non_idempotent", "unknown")))
 
-function M.service(text)
+-- text: data/net/sftp.packets.
+function M.parse_description(text)
 	--: is(text, String)
-	--: returns(ProtocolDescription)
-	local description = packets.read(text)
-	local numbers = description.numbers
-	-- The fields of a file, for which the draft has no name but where it uses them: the ones with "flags" first.
-	local attributes = {}
-	--: is(attributes, List(packets.Field))
-	local own_attributes = description.packets["?"]
-	for _, field in ipairs(own_attributes and own_attributes.all or {}) do if field.flag and field.name ~= "extended_count" then attributes[#attributes + 1] = field end end
-	local function bit_of(field)
-		--: is(field, packets.Field)
+	--: returns(SftpDescription)
+	local packet_descriptions = packets.parse_descriptions(text)
+	local numbers = packet_descriptions.numbers
+	-- The attributes of a file. The draft gives this structure no name where it defines it.
+	local attribute_fields = {}
+	--: is(attribute_fields, List(packets.PacketField))
+	local attribute_packet = packet_descriptions.fields_by_packet["?"]
+	for _, field in ipairs(attribute_packet and attribute_packet.fixed_fields or {}) do if field.flag and field.name ~= "extended_count" then attribute_fields[#attribute_fields + 1] = field end end
+	local function get_flag_bit(field)
+		--: is(field, packets.PacketField)
 		--: returns(Number)
-		-- The draft calls one of them by two names: SSH_FILEXFER_ACMODTIME and SSH_FILEXFER_ATTR_ACMODTIME.
+		-- The draft uses two names for the same flag: SSH_FILEXFER_ACMODTIME and SSH_FILEXFER_ATTR_ACMODTIME.
 		local name = field.flag or ""
 		return numbers[name] or numbers[(name:gsub("^SSH_FILEXFER_", "SSH_FILEXFER_ATTR_"))] or 0
 	end
-	local function has(flags, one)
+	local function has_flag(flags, flag_bit)
 		--: is(flags, Number)
-		--: is(one, Number)
+		--: is(flag_bit, Number)
 		--: returns(Boolean)
-		return one > 0 and math.floor(flags / one) % 2 == 1
+		return flag_bit > 0 and math.floor(flags / flag_bit) % 2 == 1
 	end
-	local EXTENDED = numbers.SSH_FILEXFER_ATTR_EXTENDED or 0
-	local fields = packets.record_type_from_fields(attributes, {}).fields
-	local others = { ATTRS = { type = { discriminator = "named", name = "ATTRS" }, write = function(value)
-		local own, flags = schema.fields(value) or NONE, 0
-		local there = {}
-		--: is(there, List(packets.Field))
-		for _, field in ipairs(attributes) do if own[field.name] ~= nil and not has(flags, bit_of(field)) then flags = flags + bit_of(field) end end
-		for _, field in ipairs(attributes) do if has(flags, bit_of(field)) then there[#there + 1] = field end end
-		return packets.number(flags, 4) .. packets.write(there, own, {})
-	end, take = function(bytes, at)
-		local flags = packets.decode_integer(bytes, at, 4)
-		if not flags then return nil, at end
-		at = at + 4
-		local own = {}
-		--: is(own, packets.Values)
-		for _, field in ipairs(attributes) do
-			if has(flags, bit_of(field)) then
-				local value, stop = packets.take_one(field.type, bytes, at, {})
-				if value == nil then return nil, at end
-				own[field.name], at = value, stop
+	local EXTENDED_FLAG = numbers.SSH_FILEXFER_ATTR_EXTENDED or 0
+	local service_fields = packets.record_type_from_fields(attribute_fields, {}).fields
+	local codecs = { ATTRS = { service_type = { discriminator = "named", name = "ATTRS" }, encode = function(value)
+		local values, flags = schema.fields_from_json(value) or NO_VALUES, 0
+		local present_fields = {}
+		--: is(present_fields, List(packets.PacketField))
+		for _, field in ipairs(attribute_fields) do if values[field.name] ~= nil and not has_flag(flags, get_flag_bit(field)) then flags = flags + get_flag_bit(field) end end
+		for _, field in ipairs(attribute_fields) do if has_flag(flags, get_flag_bit(field)) then present_fields[#present_fields + 1] = field end end
+		return packets.encode_integer(flags, 4) .. packets.encode_fields(present_fields, values, {})
+	end, decode = function(bytes, position)
+		local flags = packets.decode_integer(bytes, position, 4)
+		if not flags then return nil, position end
+		position = position + 4
+		local values = {}
+		--: is(values, packets.FieldValues)
+		for _, field in ipairs(attribute_fields) do
+			if has_flag(flags, get_flag_bit(field)) then
+				local value, next_position = packets.decode_field(field.type, bytes, position, {})
+				if value == nil then return nil, position end
+				values[field.name], position = value, next_position
 			end
 		end
-		if has(flags, EXTENDED) then
-			local count = packets.decode_integer(bytes, at, 4) or 0
-			at = at + 4
+		if has_flag(flags, EXTENDED_FLAG) then
+			local count = packets.decode_integer(bytes, position, 4) or 0
+			position = position + 4
 			for _ = 1, count * 2 do
-				local value, stop = packets.take_one("string", bytes, at, {})
-				if value == nil then return nil, at end
-				at = stop
+				local value, next_position = packets.decode_field("string", bytes, position, {})
+				if value == nil then return nil, position end
+				position = next_position
 			end
 		end
-		return { discriminator = "object", fields = own }, at
+		return { discriminator = "object", fields = values }, position
 	end } }
-	--: is(others, packets.Others)
+	--: is(codecs, packets.PacketFieldCodecs)
 
-	local flags = {}
-	--: is(flags, List(String))
-	for name in pairs(numbers) do if name:find("^SSH_FXF_") then flags[#flags + 1] = name:sub(9):lower() end end
-	table.sort(flags)
-	local names = { ATTRS = { discriminator = "record", fields = fields, additional_fields_type = nil }, Flags = { discriminator = "list", element_type = { discriminator = "text", choices = flags } } }
-	--: is(names, types.Names)
-	local entry_fields = description.packets[MARK .. "NAME"]
-	local entries = { discriminator = "list", element_type = packets.record_type_from_fields(entry_fields and entry_fields.each or {}, others) }
-	--: is(entries, types.Type)
-	local gives = { HANDLE = BYTES, DATA = BYTES, NAME = entries, ATTRS = { discriminator = "named", name = "ATTRS" }, STATUS = NOTHING }
-	--: is(gives, Map(String, types.Type))
-	local operations, answers = {}, {}
-	--: is(operations, List(services.Operation)); is(answers, Map(String, String))
-	for full in pairs(description.packets) do
-		local name = full:sub(#MARK + 1)
-		local answer = nil
-		--: is(answer, Optional(String))
-		local is_answered = false
-		for _, one in ipairs(description.after[full] or {}) do
-			local short = one:sub(#MARK + 1)
-			if short == "STATUS" then is_answered = true elseif gives[short] and not answer then answer = short end
+	local open_flags = {}
+	--: is(open_flags, List(String))
+	for name in pairs(numbers) do if name:find("^SSH_FXF_") then open_flags[#open_flags + 1] = name:sub(9):lower() end end
+	table.sort(open_flags)
+	local names = { ATTRS = { discriminator = "record", fields = service_fields, additional_fields_type = nil }, Flags = { discriminator = "list", element_type = { discriminator = "text", choices = open_flags } } }
+	--: is(names, types.NamedTypes)
+	local name_packet = packet_descriptions.fields_by_packet[PACKET_PREFIX .. "NAME"]
+	local entry_list_type = { discriminator = "list", element_type = packets.record_type_from_fields(name_packet and name_packet.repeated_fields or {}, codecs) }
+	--: is(entry_list_type, types.DataType)
+	local result_types = { HANDLE = BYTES_TYPE, DATA = BYTES_TYPE, NAME = entry_list_type, ATTRS = { discriminator = "named", name = "ATTRS" }, STATUS = NULL_TYPE }
+	--: is(result_types, Map(String, types.DataType))
+	local operations, result_packets = {}, {}
+	--: is(operations, List(services.Operation)); is(result_packets, Map(String, String))
+	for packet_name in pairs(packet_descriptions.fields_by_packet) do
+		local short_name = packet_name:sub(#PACKET_PREFIX + 1)
+		local result_packet = nil
+		--: is(result_packet, Optional(String))
+		local is_request = false
+		for _, response in ipairs(packet_descriptions.responses_by_packet[packet_name] or {}) do
+			local response_name = response:sub(#PACKET_PREFIX + 1)
+			if response_name == "STATUS" then is_request = true elseif result_types[response_name] and not result_packet then result_packet = response_name end
 		end
-		local own = description.packets[full]
-		-- "extended" has whatever its extension says in it. The answers themselves aren't asked.
-		if full:sub(1, #MARK) == MARK and own and is_answered and not gives[name] and name ~= "EXTENDED" and name ~= "EXTENDED_REPLY" then
-			local called = name:lower()
-			local takes = {}
-			--: is(takes, List(types.Field))
-			for _, field in ipairs(packets.record_type_from_fields(own.all, others).fields) do
-				if field.name == "pflags" then takes[#takes + 1] = { name = field.name, data_type = { discriminator = "named", name = "Flags" }, is_required = field.is_required }
-				elseif field.name ~= "id" then takes[#takes + 1] = field end
+		local packet = packet_descriptions.fields_by_packet[packet_name]
+		-- The content of "extended" depends on the extension. Responses aren't operations.
+		if packet_name:sub(1, #PACKET_PREFIX) == PACKET_PREFIX and packet and is_request and not result_types[short_name] and short_name ~= "EXTENDED" and short_name ~= "EXTENDED_REPLY" then
+			local operation_name = short_name:lower()
+			local argument_fields = {}
+			--: is(argument_fields, List(types.Field))
+			for _, field in ipairs(packets.record_type_from_fields(packet.fixed_fields, codecs).fields) do
+				if field.name == "pflags" then argument_fields[#argument_fields + 1] = { name = field.name, data_type = { discriminator = "named", name = "Flags" }, is_required = field.is_required }
+				elseif field.name ~= "id" then argument_fields[#argument_fields + 1] = field end
 			end
-			answers[called] = answer or "STATUS"
-			operations[#operations + 1] = { name = called, about = "", takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = gives[answer or "STATUS"] or NOTHING, effect = EFFECTS[called] or "unknown", is_in_parts = false, is_old = false }
+			result_packets[operation_name] = result_packet or "STATUS"
+			operations[#operations + 1] = { name = operation_name, documentation = "", argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = result_types[result_packet or "STATUS"] or NULL_TYPE, effect = EFFECTS[operation_name] or "unknown", has_partial_results = false, is_deprecated = false }
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
-	local path = { name = "path", data_type = BYTES, is_required = true }
-	--: is(path, types.Field)
-	local function add(name, about, takes, own_gives, effect, is_in_parts)
+	local path_field = { name = "path", data_type = BYTES_TYPE, is_required = true }
+	--: is(path_field, types.Field)
+	local function add_operation(name, operation_description, argument_fields, result_type, effect, has_partial_results)
 		--: is(name, String)
-		--: is(about, String)
-		--: is(takes, List(types.Field))
-		--: is(own_gives, types.Type)
-		--: is(effect, OneOf("none", "once", "each", "unknown"))
-		--: is(is_in_parts, Boolean)
+		--: is(operation_description, String)
+		--: is(argument_fields, List(types.Field))
+		--: is(result_type, types.DataType)
+		--: is(effect, OneOf("read_only", "idempotent", "non_idempotent", "unknown"))
+		--: is(has_partial_results, Boolean)
 		--: returns()
-		operations[#operations + 1] = { name = name, about = about, takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = own_gives, effect = effect, is_in_parts = is_in_parts, is_old = false }
+		operations[#operations + 1] = { name = name, documentation = operation_description, argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = result_type, effect = effect, has_partial_results = has_partial_results, is_deprecated = false }
 	end
-	add("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path, { name = "offset", data_type = NUMBER, is_required = false }, { name = "count", data_type = NUMBER, is_required = false } }, BYTES, "none", true)
-	add("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path, { name = "content", data_type = BYTES, is_required = true }, { name = "offset", data_type = NUMBER, is_required = false }, { name = "attrs", data_type = { discriminator = "named", name = "ATTRS" }, is_required = false } }, NOTHING, "once", false)
-	add("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", data_type = BYTES, is_required = true }, { name = "newpath", data_type = BYTES, is_required = true } }, NOTHING, "each", false)
-	add("list", "All that is in a directory.", { path }, entries, "none", true)
-	return { service_description = { name = "SFTP", description = "", operations = operations, names = names, gaps = {} }, description = description, others = others, answers = answers }
+	add_operation("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path_field, { name = "offset", data_type = SIZE_TYPE, is_required = false }, { name = "count", data_type = SIZE_TYPE, is_required = false } }, BYTES_TYPE, "read_only", true)
+	add_operation("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path_field, { name = "content", data_type = BYTES_TYPE, is_required = true }, { name = "offset", data_type = SIZE_TYPE, is_required = false }, { name = "attrs", data_type = { discriminator = "named", name = "ATTRS" }, is_required = false } }, NULL_TYPE, "idempotent", false)
+	add_operation("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", data_type = BYTES_TYPE, is_required = true }, { name = "newpath", data_type = BYTES_TYPE, is_required = true } }, NULL_TYPE, "non_idempotent", false)
+	add_operation("list", "All that is in a directory.", { path_field }, entry_list_type, "read_only", true)
+	return { service_description = { name = "SFTP", description = "", operations = operations, named_types = names, gaps = {} }, packet_descriptions = packet_descriptions, codecs = codecs, result_packets = result_packets }
 end
 
---: Reply = { discriminator = String, values = packets.Values }
---: Then = Function({ Optional(services.CallOutcome), Json }, {})
---: Question = { name = String, next = Then }
---: Session = { ask = Function({ String, packets.Values, Then }, {}), can = Function({ String }, { Boolean }), close = Function({}, {}) }
---: Opened = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
+--: SftpResponseCallback = Function({ Optional(services.CallOutcome), Json }, {})
+--: PendingSftpRequest = { sftp_operation = String, callback = SftpResponseCallback }
+--: SftpSession = { send_sftp_request = Function({ String, packets.FieldValues, SftpResponseCallback }, {}), has_extension = Function({ String }, { Boolean }), close = Function({}, {}) }
 
-local function open(tools, reach, read)
-	--: is(tools, Tools)
-	--: is(reach, streams.Connector)
-	--: is(read, ProtocolDescription)
-	--: returns(Function({ Opened, Function({ String }, {}) }, { Function({}, {}) }))
-	local description, others = read.description, read.others
-	local numbers, kinds, codes = description.numbers, {}, {}
-	--: is(kinds, Map(Number, String)); is(codes, Map(Number, String))
+local function create_session_opener(event_loop, connector, sftp_description)
+	--: is(event_loop, results.EventLoop)
+	--: is(connector, streams.Connector)
+	--: is(sftp_description, SftpDescription)
+	--: returns(reconnecting_session.SessionOpener(SftpSession))
+	local packet_descriptions, codecs = sftp_description.packet_descriptions, sftp_description.codecs
+	local numbers, packet_names, status_names = packet_descriptions.numbers, {}, {}
+	--: is(packet_names, Map(Number, String)); is(status_names, Map(Number, String))
 	for name, number in pairs(numbers) do
-		if name:sub(1, #MARK) == MARK then kinds[number] = name:sub(#MARK + 1) end
-		if name:find("^SSH_FX_") then codes[number] = name:sub(8) end
+		if name:sub(1, #PACKET_PREFIX) == PACKET_PREFIX then packet_names[number] = name:sub(#PACKET_PREFIX + 1) end
+		if name:find("^SSH_FX_") then status_names[number] = name:sub(8) end
 	end
-	return function(done, lost)
-		--: is(done, Opened)
-		--: is(lost, Function({ String }, {}))
-		local link, buffer, waiting, last = nil, "", {}, 0
-		--: is(link, Optional(streams.Link)); is(waiting, Map(Number, Question))
-		local is_open, is_over, is_theirs, extensions = false, false, false, ""
-		local give_up
-		local function finish(why)
-			--: is(why, String)
+	return function(on_opened, on_lost)
+		--: is(on_opened, reconnecting_session.SessionOpenedCallback(SftpSession))
+		--: is(on_lost, Function({ String }, {}))
+		local link, received, pending_requests, last_id = nil, "", {}, 0
+		--: is(link, Optional(streams.Link)); is(pending_requests, Map(Number, PendingSftpRequest))
+		local is_open, has_ended, is_openssh, version_body = false, false, false, ""
+		local on_timeout
+		local function finish(error_message)
+			--: is(error_message, String)
 			--: returns()
-			if is_over then return end
-			is_over = true
-			tools.schedule(give_up, nil)
-			local own = link
-			if own then own:close() end
-			local all = waiting
-			waiting = {}
-			for _, one in pairs(all) do one.next({ discriminator = "unclear", error_message = why }, NULL) end
-			if is_open then lost(why) else done(nil, why, nil) end
+			if has_ended then return end
+			has_ended = true
+			event_loop.schedule(on_timeout, nil)
+			local open_link = link
+			if open_link then open_link:close() end
+			local requests = pending_requests
+			pending_requests = {}
+			for _, request in pairs(requests) do request.callback({ discriminator = "unclear", error_message = error_message }, JSON_NULL) end
+			if is_open then on_lost(error_message) else on_opened(nil, error_message, nil) end
 		end
-		function give_up() finish("no answer for " .. SILENT_MS / 1000 .. " s") end
-		local function send(name, body)
-			--: is(name, String)
+		function on_timeout() finish("no answer for " .. IDLE_TIMEOUT_MS / 1000 .. " s") end
+		local function send_packet(packet_name, body)
+			--: is(packet_name, String)
 			--: is(body, String)
 			--: returns()
-			local own = link
-			if own then own:send(packets.number(#body + 1, 4) .. string.char(numbers[MARK .. name] or 0) .. body) end
+			local open_link = link
+			if open_link then open_link:send(packets.encode_integer(#body + 1, 4) .. string.char(numbers[PACKET_PREFIX .. packet_name] or 0) .. body) end
 		end
-		local function ask(name, values, next_)
-			--: is(name, String)
-			--: is(values, packets.Values)
-			--: is(next_, Then)
+		local function send_sftp_request(operation_name, values, callback)
+			--: is(operation_name, String)
+			--: is(values, packets.FieldValues)
+			--: is(callback, SftpResponseCallback)
 			--: returns()
-			local fields = description.packets[MARK .. name:upper()]
-			if is_over or not fields then return next_({ discriminator = "not now", error_message = "the session has ended", after_ms = nil }, NULL) end
-			last = last % 2 ^ 31 + 1
-			local own = { id = last }
-			--: is(own, packets.Values)
-			for key, value in pairs(values) do own[key] = value end
-			local flags = schema.items(values.pflags)
-			if flags then
-				local sum = 0
-				for _, one in ipairs(flags) do sum = sum + (type(one) == "string" and numbers["SSH_FXF_" .. one:upper()] or 0) end
-				own.pflags = sum
+			local packet_fields = packet_descriptions.fields_by_packet[PACKET_PREFIX .. operation_name:upper()]
+			if has_ended or not packet_fields then return callback({ discriminator = "not now", error_message = "the session has ended", retry_after_ms = nil }, JSON_NULL) end
+			last_id = last_id % 2 ^ 31 + 1
+			local packet_values = { id = last_id }
+			--: is(packet_values, packets.FieldValues)
+			for key, value in pairs(values) do packet_values[key] = value end
+			local open_flags = schema.items_from_json(values.pflags)
+			if open_flags then
+				local flag_sum = 0
+				for _, flag_name in ipairs(open_flags) do flag_sum = flag_sum + (type(flag_name) == "string" and numbers["SSH_FXF_" .. flag_name:upper()] or 0) end
+				packet_values.pflags = flag_sum
 			end
-			-- What an extension takes comes after its name (section 8).
-			local more = values["request-specific data"]
-			own["request-specific data"] = nil
-			-- OpenSSH has these two the other way round, and says so in its own description (PROTOCOL, section 4.1).
-			if name == "symlink" and is_theirs then own.linkpath, own.targetpath = own.targetpath, own.linkpath end
-			local question = { name = name, next = next_ }
-			--: is(question, Question)
-			waiting[last] = question
-			send(name:upper(), packets.write(fields.all, own, others) .. (type(more) == "string" and more or ""))
-			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
+			-- The data of an extension follows its name (section 8).
+			local extension_data = values["request-specific data"]
+			packet_values["request-specific data"] = nil
+			-- OpenSSH expects these two in the opposite order, and documents it (PROTOCOL, section 4.1).
+			if operation_name == "symlink" and is_openssh then packet_values.linkpath, packet_values.targetpath = packet_values.targetpath, packet_values.linkpath end
+			local pending_request = { sftp_operation = operation_name, callback = callback }
+			--: is(pending_request, PendingSftpRequest)
+			pending_requests[last_id] = pending_request
+			send_packet(operation_name:upper(), packets.encode_fields(packet_fields.fixed_fields, packet_values, codecs) .. (type(extension_data) == "string" and extension_data or ""))
+			event_loop.schedule(on_timeout, event_loop.now_ms() + IDLE_TIMEOUT_MS)
 		end
-		local function heard(kind, body)
-			--: is(kind, String)
+		local function handle_packet(packet_name, body)
+			--: is(packet_name, String)
 			--: is(body, String)
-			if kind == "VERSION" then
-				is_theirs, extensions = body:find("@openssh.com", 1, true) ~= nil, body
+			if packet_name == "VERSION" then
+				is_openssh, version_body = body:find("@openssh.com", 1, true) ~= nil, body
 				is_open = true
-				tools.schedule(give_up, nil)
-				return done({ ask = ask, can = function(extension) return extensions:find(packets.number(#extension, 4) .. extension, 1, true) ~= nil end, close = function() finish("closed") end }, nil, nil)
+				event_loop.schedule(on_timeout, nil)
+				return on_opened({ send_sftp_request = send_sftp_request, has_extension = function(extension) return version_body:find(packets.encode_integer(#extension, 4) .. extension, 1, true) ~= nil end, close = function() finish("closed") end }, nil, nil)
 			end
-			local fields = description.packets[MARK .. kind]
-			local values = fields and packets.decode_fields(fields, body, others)
+			local packet_fields = packet_descriptions.fields_by_packet[PACKET_PREFIX .. packet_name]
+			local values = packet_fields and packets.decode_fields(packet_fields, body, codecs)
 			local id = values and values.id
-			local one = type(id) == "number" and waiting[id]
-			if not values or type(id) ~= "number" or not one then return finish("an answer that isn't one: " .. kind) end
-			waiting[id] = nil
-			tools.schedule(give_up, next(waiting) ~= nil and tools.now_ms() + SILENT_MS or nil)
-			if kind == "STATUS" then
-				local number, why = values["error-status-code"], values["error-message"]
-				local code, text = codes[type(number) == "number" and number or 4] or "FAILURE", type(why) == "string" and why or ""
-				if code == "OK" then return one.next(nil, NULL) end
-				if code == "NO_CONNECTION" or code == "CONNECTION_LOST" then return one.next({ discriminator = "not now", error_message = text, after_ms = nil }, NULL) end
-				return one.next({ discriminator = "refused", code = code, error_message = text, value = NULL }, NULL)
+			local request = type(id) == "number" and pending_requests[id]
+			if not values or type(id) ~= "number" or not request then return finish("an answer that isn't one: " .. packet_name) end
+			pending_requests[id] = nil
+			event_loop.schedule(on_timeout, next(pending_requests) ~= nil and event_loop.now_ms() + IDLE_TIMEOUT_MS or nil)
+			if packet_name == "STATUS" then
+				local status, status_message = values["error-status-code"], values["error-message"]
+				local status_name, error_message = status_names[type(status) == "number" and status or 4] or "FAILURE", type(status_message) == "string" and status_message or ""
+				if status_name == "OK" then return request.callback(nil, JSON_NULL) end
+				if status_name == "NO_CONNECTION" or status_name == "CONNECTION_LOST" then return request.callback({ discriminator = "not now", error_message = error_message, retry_after_ms = nil }, JSON_NULL) end
+				return request.callback({ discriminator = "refused", code = status_name, error_message = error_message, value = JSON_NULL }, JSON_NULL)
 			end
-			if kind ~= read.answers[one.name] then return finish(one.name .. " was answered with " .. kind) end
-			one.next(nil, values.each or values.handle or values.data or values.attrs or NULL)
+			if packet_name ~= sftp_description.result_packets[request.sftp_operation] then return finish(request.sftp_operation .. " was answered with " .. packet_name) end
+			request.callback(nil, values.each or values.handle or values.data or values.attrs or JSON_NULL)
 		end
-		local cancel = reach.open(function(stream, why)
-			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { on_data = function(piece)
-				--: is(piece, String)
-				buffer = buffer .. piece
-				while not is_over do
-					local length = packets.decode_integer(buffer, 1, 4)
+		local cancel = connector.open(function(stream, error_message)
+			if not stream then return finish(error_message or "it can't be reached") end
+			link = streams.create_link(stream, { on_data = function(bytes)
+				--: is(bytes, String)
+				received = received .. bytes
+				while not has_ended do
+					local length = packets.decode_integer(received, 1, 4)
 					if not length then return end
-					if length == 0 or length > LONGEST then return finish("it isn't SFTP that is spoken there") end
-					if #buffer < 4 + length then return end
-					local kind, body = kinds[buffer:byte(5) or 0], buffer:sub(6, 4 + length)
-					buffer = buffer:sub(5 + length)
-					heard(kind or "?", body)
+					if length == 0 or length > MAX_PACKET_BYTES then return finish("it isn't SFTP that is spoken there") end
+					if #received < 4 + length then return end
+					local packet_name, body = packet_names[received:byte(5) or 0], received:sub(6, 4 + length)
+					received = received:sub(5 + length)
+					handle_packet(packet_name or "?", body)
 				end
 			end, on_ended = function(reason) finish(reason == "closed" and "the other side has ended it" or reason) end, on_bytes_sent = function()
-				if next(waiting) ~= nil then tools.schedule(give_up, tools.now_ms() + SILENT_MS) end
+				if next(pending_requests) ~= nil then event_loop.schedule(on_timeout, event_loop.now_ms() + IDLE_TIMEOUT_MS) end
 			end })
-			send("INIT", packets.number(3, 4))
-			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
+			send_packet("INIT", packets.encode_integer(3, 4))
+			event_loop.schedule(on_timeout, event_loop.now_ms() + IDLE_TIMEOUT_MS)
 		end)
 		return function()
-			is_over = true
-			tools.schedule(give_up, nil)
+			has_ended = true
+			event_loop.schedule(on_timeout, nil)
 			cancel()
-			local own = link
-			if own then own:close() end
+			local open_link = link
+			if open_link then open_link:close() end
 		end
 	end
 end
 
---: Job = { session = Session, arguments = services.Arguments, hearing = services.Hearing, ended = Function({ services.CallOutcome }, {}), is_over = Function({}, { Boolean }) }
--- Whether it's only the end of what is read.
-local function is_end(trouble)
-	--: is(trouble, Optional(services.CallOutcome))
+--: SftpTransfer = { session = SftpSession, arguments = services.Arguments, hearing = services.CallHandlers, finish = Function({ services.CallOutcome }, {}), has_ended = Function({}, { Boolean }) }
+-- Whether the request failed only because there is nothing more to read.
+local function is_end_of_file(failure)
+	--: is(failure, Optional(services.CallOutcome))
 	--: returns(Boolean)
-	return trouble ~= nil and trouble.discriminator == "refused" and trouble.code == "EOF"
+	return failure ~= nil and failure.discriminator == "refused" and failure.code == "EOF"
 end
 
-local function get(job)
-	--: is(job, Job)
+local function download_file(transfer)
+	--: is(transfer, SftpTransfer)
 	--: returns()
-	local session, part, progress = job.session, job.hearing.on_partial_result, job.hearing.progress
-	session.ask("open", { filename = job.arguments.path, pflags = { discriminator = "list", items = { "read" } } }, function(trouble, handle)
-		if trouble then return job.ended(trouble) end
-		local from, most = job.arguments.offset, job.arguments.count
-		local asked, told, stop_at, size = type(from) == "number" and from or 0, 1, nil, nil
-		local limit = type(most) == "number" and asked + most or nil
-		--: is(stop_at, Optional(Number)); is(size, Optional(Number))
-		local pieces, whole, count, is_done, done_bytes = {}, {}, 0, false, 0
-		--: is(pieces, Map(Number, String)); is(whole, List(String))
+	local session, on_partial_result, on_progress = transfer.session, transfer.hearing.on_partial_result, transfer.hearing.on_progress
+	session.send_sftp_request("open", { filename = transfer.arguments.path, pflags = { discriminator = "list", items = { "read" } } }, function(open_failure, handle)
+		if open_failure then return transfer.finish(open_failure) end
+		local offset_argument, count_argument = transfer.arguments.offset, transfer.arguments.count
+		local next_offset, next_piece, last_piece, file_size = type(offset_argument) == "number" and offset_argument or 0, 1, nil, nil
+		local end_offset = type(count_argument) == "number" and next_offset + count_argument or nil
+		--: is(last_piece, Optional(Number)); is(file_size, Optional(Number))
+		local received_pieces, content_parts, requested_pieces, has_finished, delivered_bytes = {}, {}, 0, false, 0
+		--: is(received_pieces, Map(Number, String)); is(content_parts, List(String))
 		local function finish(outcome)
 			--: is(outcome, services.CallOutcome)
 			--: returns()
-			if is_done then return end
-			is_done = true
-			session.ask("close", { handle = handle }, function() end)
-			job.ended(outcome)
+			if has_finished then return end
+			has_finished = true
+			session.send_sftp_request("close", { handle = handle }, function() end)
+			transfer.finish(outcome)
 		end
-		local function more() end
-		-- wanted: how many bytes from there on this piece has unless the file ends
-		local function fill(index, offset, before, wanted)
+		local function request_more() end
+		-- byte_count: How many bytes this piece has unless the file ends in it.
+		local function request_piece(index, offset, received, byte_count)
 			--: is(index, Number)
 			--: is(offset, Number)
-			--: is(before, String)
-			--: is(wanted, Number)
+			--: is(received, String)
+			--: is(byte_count, Number)
 			--: returns()
-			session.ask("read", { handle = handle, offset = offset, len = wanted - #before }, function(failure, data)
-				if is_done then return end
-				if job.is_over() then return finish({ discriminator = "stopped", was_sent = true }) end
-				local own = type(data) == "string" and data or ""
-				if failure and not is_end(failure) then return finish(failure) end
-				before = before .. own
-				-- Less than was asked for doesn't have to be the end (section 6.4).
-				if not failure and #before < wanted and #own > 0 then return fill(index, offset + #own, before, wanted) end
-				pieces[index] = before
-				if #before < wanted then stop_at = math.min(stop_at or index, index) end
-				while pieces[told] do
-					local piece = pieces[told] or ""
-					pieces[told] = nil
-					done_bytes = done_bytes + #piece
-					if piece ~= "" then if part then part(piece) else whole[#whole + 1] = piece end end
-					if progress then progress(done_bytes, size) end
-					if stop_at and told >= stop_at then return finish({ discriminator = "answer", value = table.concat(whole), notes = {} }) end
-					told = told + 1
+			session.send_sftp_request("read", { handle = handle, offset = offset, len = byte_count - #received }, function(failure, data)
+				if has_finished then return end
+				if transfer.has_ended() then return finish({ discriminator = "stopped", was_sent = true }) end
+				local bytes = type(data) == "string" and data or ""
+				if failure and not is_end_of_file(failure) then return finish(failure) end
+				received = received .. bytes
+				-- A short read isn't necessarily the end of the file (section 6.4).
+				if not failure and #received < byte_count and #bytes > 0 then return request_piece(index, offset + #bytes, received, byte_count) end
+				received_pieces[index] = received
+				if #received < byte_count then last_piece = math.min(last_piece or index, index) end
+				while received_pieces[next_piece] do
+					local piece = received_pieces[next_piece] or ""
+					received_pieces[next_piece] = nil
+					delivered_bytes = delivered_bytes + #piece
+					if piece ~= "" then if on_partial_result then on_partial_result(piece) else content_parts[#content_parts + 1] = piece end end
+					if on_progress then on_progress(delivered_bytes, file_size) end
+					if last_piece and next_piece >= last_piece then return finish({ discriminator = "answer", value = table.concat(content_parts), deviations = {} }) end
+					next_piece = next_piece + 1
 				end
-				more()
+				request_more()
 			end)
 		end
-		function more()
-			while not stop_at and count - told + 1 < AT_ONCE do
-				count = count + 1
-				local offset, wanted = asked, PIECE
-				if limit and limit - asked <= PIECE then wanted, stop_at = limit - asked, count end
-				asked = asked + wanted
-				fill(count, offset, "", wanted)
+		function request_more()
+			while not last_piece and requested_pieces - next_piece + 1 < MAX_CONCURRENT_REQUESTS do
+				requested_pieces = requested_pieces + 1
+				local piece_offset, byte_count = next_offset, MAX_TRANSFER_BYTES
+				if end_offset and end_offset - next_offset <= MAX_TRANSFER_BYTES then byte_count, last_piece = end_offset - next_offset, requested_pieces end
+				next_offset = next_offset + byte_count
+				request_piece(requested_pieces, piece_offset, "", byte_count)
 			end
 		end
-		if limit == asked then return finish({ discriminator = "answer", value = "", notes = {} }) end
-		session.ask("fstat", { handle = handle }, function(_, attributes)
-			local own = (schema.fields(attributes) or NONE).size
-			size = type(own) == "number" and math.max(0, math.min(own, limit or own) - asked) or nil
-			more()
+		if end_offset == next_offset then return finish({ discriminator = "answer", value = "", deviations = {} }) end
+		session.send_sftp_request("fstat", { handle = handle }, function(_, attributes)
+			local reported_size = (schema.fields_from_json(attributes) or NO_VALUES).size
+			file_size = type(reported_size) == "number" and math.max(0, math.min(reported_size, end_offset or reported_size) - next_offset) or nil
+			request_more()
 		end)
 	end)
 end
 
-local function put(job)
-	--: is(job, Job)
+local function upload_file(transfer)
+	--: is(transfer, SftpTransfer)
 	--: returns()
-	local session, progress = job.session, job.hearing.progress
-	local content = job.arguments.content
-	local text = type(content) == "string" and content or ""
-	local from = job.arguments.offset
-	local base, flags = 0, { "write", "creat", "trunc" }
-	--: is(flags, List(Json))
-	if type(from) == "number" then base, flags = from, { "write" } end
-	session.ask("open", { filename = job.arguments.path, pflags = { discriminator = "list", items = flags }, attrs = job.arguments.attrs or { discriminator = "object", fields = {} } }, function(trouble, handle)
-		if trouble then return job.ended(trouble) end
-		local at, left, is_done, written = 1, 0, false, 0
+	local session, on_progress = transfer.session, transfer.hearing.on_progress
+	local content = transfer.arguments.content
+	local bytes = type(content) == "string" and content or ""
+	local offset_argument = transfer.arguments.offset
+	local start_offset, open_flags = 0, { "write", "creat", "trunc" }
+	--: is(open_flags, List(Json))
+	if type(offset_argument) == "number" then start_offset, open_flags = offset_argument, { "write" } end
+	session.send_sftp_request("open", { filename = transfer.arguments.path, pflags = { discriminator = "list", items = open_flags }, attrs = transfer.arguments.attrs or { discriminator = "object", fields = {} } }, function(open_failure, handle)
+		if open_failure then return transfer.finish(open_failure) end
+		local position, pending_writes, has_finished, written_bytes = 1, 0, false, 0
 		local function finish(outcome)
 			--: is(outcome, services.CallOutcome)
 			--: returns()
-			if is_done then return end
-			is_done = true
-			-- Some errors come only now.
-			session.ask("close", { handle = handle }, function(failure) job.ended(outcome.discriminator == "answer" and failure or outcome) end)
+			if has_finished then return end
+			has_finished = true
+			-- Some errors are only reported when the file is closed.
+			session.send_sftp_request("close", { handle = handle }, function(close_failure) transfer.finish(outcome.discriminator == "answer" and close_failure or outcome) end)
 		end
-		local function more()
-			while not is_done and left < AT_ONCE and at <= #text do
-				local piece = text:sub(at, at + PIECE - 1)
-				local offset = base + at - 1
-				at, left = at + #piece, left + 1
-				session.ask("write", { handle = handle, offset = offset, data = piece }, function(failure)
-					left, written = left - 1, written + #piece
+		local function write_more()
+			while not has_finished and pending_writes < MAX_CONCURRENT_REQUESTS and position <= #bytes do
+				local piece = bytes:sub(position, position + MAX_TRANSFER_BYTES - 1)
+				local offset = start_offset + position - 1
+				position, pending_writes = position + #piece, pending_writes + 1
+				session.send_sftp_request("write", { handle = handle, offset = offset, data = piece }, function(failure)
+					pending_writes, written_bytes = pending_writes - 1, written_bytes + #piece
 					if failure then return finish(failure) end
-					if job.is_over() then return finish({ discriminator = "stopped", was_sent = true }) end
-					if progress then progress(written, #text) end
-					more()
+					if transfer.has_ended() then return finish({ discriminator = "stopped", was_sent = true }) end
+					if on_progress then on_progress(written_bytes, #bytes) end
+					write_more()
 				end)
 			end
-			if left == 0 and at > #text then finish({ discriminator = "answer", value = NULL, notes = {} }) end
+			if pending_writes == 0 and position > #bytes then finish({ discriminator = "answer", value = JSON_NULL, deviations = {} }) end
 		end
-		more()
+		write_more()
 	end)
 end
 
-local function list(job)
-	--: is(job, Job)
+local function list_directory(transfer)
+	--: is(transfer, SftpTransfer)
 	--: returns()
-	local session, part = job.session, job.hearing.on_partial_result
-	session.ask("opendir", { path = job.arguments.path }, function(trouble, handle)
-		if trouble then return job.ended(trouble) end
-		local all = {}
-		--: is(all, List(Json))
+	local session, on_partial_result = transfer.session, transfer.hearing.on_partial_result
+	session.send_sftp_request("opendir", { path = transfer.arguments.path }, function(open_failure, handle)
+		if open_failure then return transfer.finish(open_failure) end
+		local collected_entries = {}
+		--: is(collected_entries, List(Json))
 		local function finish(outcome)
 			--: is(outcome, services.CallOutcome)
 			--: returns()
-			session.ask("close", { handle = handle }, function() end)
-			job.ended(outcome)
+			session.send_sftp_request("close", { handle = handle }, function() end)
+			transfer.finish(outcome)
 		end
-		local function step()
+		local function read_next()
 			--: returns()
-			session.ask("readdir", { handle = handle }, function(failure, entries)
-				if job.is_over() then return finish({ discriminator = "stopped", was_sent = true }) end
-				if is_end(failure) then return finish({ discriminator = "answer", value = { discriminator = "list", items = all }, notes = {} }) end
+			session.send_sftp_request("readdir", { handle = handle }, function(failure, batch)
+				if transfer.has_ended() then return finish({ discriminator = "stopped", was_sent = true }) end
+				if is_end_of_file(failure) then return finish({ discriminator = "answer", value = { discriminator = "list", items = collected_entries }, deviations = {} }) end
 				if failure then return finish(failure) end
-				local own = {}
-				--: is(own, List(Json))
-				for _, one in ipairs(schema.items(entries) or {}) do
-					local name = (schema.fields(one) or NONE).filename
-					if name ~= "." and name ~= ".." then own[#own + 1] = one end
+				local visible_entries = {}
+				--: is(visible_entries, List(Json))
+				for _, entry in ipairs(schema.items_from_json(batch) or {}) do
+					local name = (schema.fields_from_json(entry) or NO_VALUES).filename
+					if name ~= "." and name ~= ".." then visible_entries[#visible_entries + 1] = entry end
 				end
-				if part then part({ discriminator = "list", items = own }) else for _, one in ipairs(own) do all[#all + 1] = one end end
-				step()
+				if on_partial_result then on_partial_result({ discriminator = "list", items = visible_entries }) else for _, entry in ipairs(visible_entries) do collected_entries[#collected_entries + 1] = entry end end
+				read_next()
 			end)
 		end
-		step()
+		read_next()
 	end)
 end
 -- OpenSSH's PROTOCOL, section 4.3.
-local RENAME_OVER = "posix-rename@openssh.com"
-local function rename_over(job)
-	--: is(job, Job)
+local POSIX_RENAME_EXTENSION = "posix-rename@openssh.com"
+local function replace_by_rename(transfer)
+	--: is(transfer, SftpTransfer)
 	--: returns()
-	local session, from, to = job.session, job.arguments.oldpath, job.arguments.newpath
-	if type(from) ~= "string" or type(to) ~= "string" then return end
-	if not session.can(RENAME_OVER) then return job.ended({ discriminator = "refused", code = "OP_UNSUPPORTED", error_message = "the server can't replace a file in one step", value = NULL }) end
-	session.ask("extended", { extended = RENAME_OVER, ["request-specific data"] = packets.number(#from, 4) .. from .. packets.number(#to, 4) .. to }, function(trouble)
-		job.ended(trouble or { discriminator = "answer", value = NULL, notes = {} })
+	local session, old_path, new_path = transfer.session, transfer.arguments.oldpath, transfer.arguments.newpath
+	if type(old_path) ~= "string" or type(new_path) ~= "string" then return end
+	if not session.has_extension(POSIX_RENAME_EXTENSION) then return transfer.finish({ discriminator = "refused", code = "OP_UNSUPPORTED", error_message = "the server can't replace a file in one step", value = JSON_NULL }) end
+	session.send_sftp_request("extended", { extended = POSIX_RENAME_EXTENSION, ["request-specific data"] = packets.encode_integer(#old_path, 4) .. old_path .. packets.encode_integer(#new_path, 4) .. new_path }, function(failure)
+		transfer.finish(failure or { discriminator = "answer", value = JSON_NULL, deviations = {} })
 	end)
 end
-local BY_HAND = { get = get, put = put, list = list, ["rename-over"] = rename_over }
---: is(BY_HAND, Map(String, Function({ Job }, {})))
+local COMPOSED_OPERATIONS = { get = download_file, put = upload_file, list = list_directory, ["rename-over"] = replace_by_rename }
+--: is(COMPOSED_OPERATIONS, Map(String, Function({ SftpTransfer }, {})))
 
-function M.connect(tools, reach, read)
-	--: is(tools, Tools)
-	--: is(reach, streams.Connector)
-	--: is(read, ProtocolDescription)
+-- Opens a session when it's needed, and again after it has ended. connector: Leads to an SFTP server, for example through `ssh -s HOST
+-- sftp` (linux.stdio_stream), which uses the keys and settings of the user.
+function M.connect(event_loop, connector, sftp_description)
+	--: is(event_loop, results.EventLoop)
+	--: is(connector, streams.Connector)
+	--: is(sftp_description, SftpDescription)
 	--: returns(services.Connection)
-	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, read))
-	return { service_description = read.service_description, call = function(name, arguments, hearing)
-		local is_over, was_sent = false, false
-		local function ended(outcome)
+	local session_keeper = reconnecting_session.create_reconnecting_session(event_loop, create_session_opener(event_loop, connector, sftp_description))
+	return { service_description = sftp_description.service_description, call = function(name, arguments, handlers)
+		local has_ended, was_sent = false, false
+		local function finish(outcome)
 			--: is(outcome, services.CallOutcome)
 			--: returns()
-			if not is_over then is_over = true hearing.on_ended(outcome) end
+			if not has_ended then has_ended = true handlers.on_ended(outcome) end
 		end
-		local problems = services.check_arguments(read.service_description, name, arguments)
-		if problems then tools.schedule(function() ended({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
+		local problems = services.check_arguments(sftp_description.service_description, name, arguments)
+		if problems then event_loop.schedule(function() finish({ discriminator = "wrong", problems = problems }) end, event_loop.now_ms())
 		else
-			kept.with(function(session)
-				if is_over then return end
+			session_keeper.with_session(function(session)
+				if has_ended then return end
 				was_sent = true
-				local own = BY_HAND[name]
-				if own then return own({ session = session, arguments = arguments, hearing = hearing, ended = ended, is_over = function() return is_over end }) end
-				session.ask(name, arguments, function(trouble, value) ended(trouble or { discriminator = "answer", value = value, notes = {} }) end)
-			end, function(why, again_ms, outcome)
-				--: is(why, String)
-				--: is(again_ms, Number)
+				local composed_operation = COMPOSED_OPERATIONS[name]
+				if composed_operation then return composed_operation({ session = session, arguments = arguments, hearing = handlers, finish = finish, has_ended = function() return has_ended end }) end
+				session.send_sftp_request(name, arguments, function(failure, value) finish(failure or { discriminator = "answer", value = value, deviations = {} }) end)
+			end, function(error_message, retry_after_ms, outcome)
+				--: is(error_message, String)
+				--: is(retry_after_ms, Number)
 				--: is(outcome, Optional(services.CallOutcome))
-				ended(outcome or { discriminator = "not now", error_message = why, after_ms = again_ms })
+				finish(outcome or { discriminator = "not now", error_message = error_message, retry_after_ms = retry_after_ms })
 			end)
 		end
-		return { cancel = function() ended({ discriminator = "stopped", was_sent = was_sent }) end }
-	end, close = function() kept.close(function(session) session.close() end) end }
+		return { cancel = function() finish({ discriminator = "stopped", was_sent = was_sent }) end }
+	end, close = function() session_keeper.close_session(function(session) session.close() end) end }
 end
 
 return M

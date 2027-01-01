@@ -8,7 +8,7 @@ local pw_cli = require("commands.made.pw_cli")
 local pw_dump = require("commands.made.pw_dump")
 local pw_metadata = require("commands.made.pw_metadata")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sound_devices = require("audio_io.sound_devices")
 local sound_server_commands = require("audio_io.sound_server_commands")
 local wpctl = require("commands.made.wpctl")
@@ -45,21 +45,21 @@ return function(options)
 			local objects, error_message = json.parse(output:find("%S") and output or "[]", MAX_JSON_DEPTH)
 			if objects == nil then return on_error(results.failed("pw-dump told something else than what there is: " .. (error_message or ""))) end
 			local state = { nodes = {}, default_node_names = {}, device_parameters_by_id = {}, active_links = {} } --: is(state, PipewireServerState)
-			for _, item in ipairs(schema.items(objects) or {}) do
-				local fields = schema.fields(item) or NO_FIELDS
-				local info, interface_type, id = schema.fields(fields.info) or NO_FIELDS, schema.text(fields.type), schema.number(fields.id)
-				local properties = schema.fields(info.props) or NO_FIELDS
-				local serial = schema.number(properties["object.serial"])
+			for _, item in ipairs(schema.items_from_json(objects) or {}) do
+				local fields = schema.fields_from_json(item) or NO_FIELDS
+				local info, interface_type, id = schema.fields_from_json(fields.info) or NO_FIELDS, schema.text_from_json(fields.type), schema.number_from_json(fields.id)
+				local properties = schema.fields_from_json(info.props) or NO_FIELDS
+				local serial = schema.number_from_json(properties["object.serial"])
 				if interface_type == "PipeWire:Interface:Node" and id and serial then
-					state.nodes[#state.nodes + 1] = { id = id, serial = serial, media_class = schema.text(properties["media.class"]) or "", properties = properties, parameters = schema.fields(info.params) or NO_FIELDS }
-				elseif interface_type == "PipeWire:Interface:Device" and id then state.device_parameters_by_id[id] = schema.fields(info.params) or NO_FIELDS
-				elseif interface_type == "PipeWire:Interface:Link" and schema.text(info.state) == "active" then
-					local output_node_id, input_node_id = schema.number(info["output-node-id"]), schema.number(info["input-node-id"])
+					state.nodes[#state.nodes + 1] = { id = id, serial = serial, media_class = schema.text_from_json(properties["media.class"]) or "", properties = properties, parameters = schema.fields_from_json(info.params) or NO_FIELDS }
+				elseif interface_type == "PipeWire:Interface:Device" and id then state.device_parameters_by_id[id] = schema.fields_from_json(info.params) or NO_FIELDS
+				elseif interface_type == "PipeWire:Interface:Link" and schema.text_from_json(info.state) == "active" then
+					local output_node_id, input_node_id = schema.number_from_json(info["output-node-id"]), schema.number_from_json(info["input-node-id"])
 					if output_node_id and input_node_id then state.active_links[#state.active_links + 1] = { output_node_id = output_node_id, input_node_id = input_node_id } end
-				elseif interface_type == "PipeWire:Interface:Metadata" and schema.text((schema.fields(fields.props) or NO_FIELDS)["metadata.name"]) == "default" then
-					for _, entry_item in ipairs(schema.items(fields.metadata) or {}) do
-						local entry = schema.fields(entry_item) or NO_FIELDS
-						local key, node_name = schema.text(entry.key), schema.text((schema.fields(entry.value) or NO_FIELDS).name)
+				elseif interface_type == "PipeWire:Interface:Metadata" and schema.text_from_json((schema.fields_from_json(fields.props) or NO_FIELDS)["metadata.name"]) == "default" then
+					for _, entry_item in ipairs(schema.items_from_json(fields.metadata) or {}) do
+						local entry = schema.fields_from_json(entry_item) or NO_FIELDS
+						local key, node_name = schema.text_from_json(entry.key), schema.text_from_json((schema.fields_from_json(entry.value) or NO_FIELDS).name)
 						if key and node_name then state.default_node_names[key] = node_name end
 					end
 				end
@@ -90,10 +90,10 @@ return function(options)
 	local function read_channel_factors(node)
 		--: is(node, Node)
 		--: returns(List(Number), Number)
-		local properties, channel_factors, max_factor = schema.fields((schema.items(node.parameters.Props) or {})[1]) or NO_FIELDS, {}, 0
+		local properties, channel_factors, max_factor = schema.fields_from_json((schema.items_from_json(node.parameters.Props) or {})[1]) or NO_FIELDS, {}, 0
 		--: is(channel_factors, List(Number))
-		for index, value in ipairs(schema.items(properties.channelVolumes) or {}) do
-			local channel_factor = schema.number(value) or 0
+		for index, value in ipairs(schema.items_from_json(properties.channelVolumes) or {}) do
+			local channel_factor = schema.number_from_json(value) or 0
 			channel_factors[index], max_factor = channel_factor, math.max(max_factor, channel_factor)
 		end
 		return channel_factors, max_factor
@@ -106,7 +106,7 @@ return function(options)
 			--: is(callback, results.ResultCallback(sound_devices.VolumeState))
 			local operation_sequence = results.create_operation_sequence()
 			read_node(operation_sequence, serial, callback, function(node)
-				local properties = schema.fields((schema.items(node.parameters.Props) or {})[1]) or NO_FIELDS
+				local properties = schema.fields_from_json((schema.items_from_json(node.parameters.Props) or {})[1]) or NO_FIELDS
 				local _, max_factor = read_channel_factors(node)
 				-- WirePlumber's volumes are the cube roots of the factors, too.
 				local volume_state = { volume = max_factor ^ (1 / 3), is_muted = properties.mute == true } --: is(volume_state, sound_devices.VolumeState)
@@ -118,7 +118,7 @@ return function(options)
 			if not (volume >= 0) then return results.deliver_later(event_loop, callback, results.failed("a volume can't be less than 0")) end
 			local operation_sequence = results.create_operation_sequence()
 			read_node(operation_sequence, serial, callback, function(node)
-				local device_id, profile_device = schema.number(node.properties["device.id"]), schema.number(node.properties["card.profile.device"])
+				local device_id, profile_device = schema.number_from_json(node.properties["device.id"]), schema.number_from_json(node.properties["card.profile.device"])
 				-- wpctl would set all channels to the same volume, so this uses pw-cli to keep the balance. A device's volume is set in its route, which saves it.
 				local function set_channel_factors(device_parameters)
 					--: is(device_parameters, Fields)
@@ -128,10 +128,10 @@ return function(options)
 					for index, channel_factor in ipairs(channel_factors) do new_factors[index] = ("%.6f"):format(volume ^ 3 * (max_factor > 0 and channel_factor / max_factor or 1)) end
 					local node_properties = "{ channelVolumes = [ " .. table.concat(new_factors, " ") .. " ] }"
 					local object_id, parameter_name, parameter_value = node.id, "Props", node_properties
-					for _, item in ipairs(schema.items(device_parameters.Route) or {}) do
-						local route = schema.fields(item) or NO_FIELDS
-						local route_index = schema.number(route.index)
-						if device_id and profile_device and route_index and schema.number(route.device) == profile_device then
+					for _, item in ipairs(schema.items_from_json(device_parameters.Route) or {}) do
+						local route = schema.fields_from_json(item) or NO_FIELDS
+						local route_index = schema.number_from_json(route.index)
+						if device_id and profile_device and route_index and schema.number_from_json(route.device) == profile_device then
 							object_id, parameter_name, parameter_value = device_id, "Route", ("{ index = %d device = %d props = %s save = true }"):format(route_index, profile_device, node_properties)
 						end
 					end
@@ -152,24 +152,24 @@ return function(options)
 	local function list_ports(node, state)
 		--: is(node, Node); is(state, PipewireServerState)
 		--: returns(List(sound_devices.DevicePort))
-		local ports, device_parameters = {}, state.device_parameters_by_id[schema.number(node.properties["device.id"]) or -1]
+		local ports, device_parameters = {}, state.device_parameters_by_id[schema.number_from_json(node.properties["device.id"]) or -1]
 		--: is(ports, List(sound_devices.DevicePort))
-		local profile_device = schema.number(node.properties["card.profile.device"])
+		local profile_device = schema.number_from_json(node.properties["card.profile.device"])
 		if not device_parameters or not profile_device then return ports end
 		local active_route_indexes = {} --: is(active_route_indexes, Set(Number))
-		for _, item in ipairs(schema.items(device_parameters.Route) or {}) do
-			local route = schema.fields(item) or NO_FIELDS
-			local route_index = schema.number(route.index)
-			if route_index and schema.number(route.device) == profile_device then active_route_indexes[route_index] = true end
+		for _, item in ipairs(schema.items_from_json(device_parameters.Route) or {}) do
+			local route = schema.fields_from_json(item) or NO_FIELDS
+			local route_index = schema.number_from_json(route.index)
+			if route_index and schema.number_from_json(route.device) == profile_device then active_route_indexes[route_index] = true end
 		end
-		for _, item in ipairs(schema.items(device_parameters.EnumRoute) or {}) do
-			local route, belongs_to_node = schema.fields(item) or NO_FIELDS, false
-			local route_index, availability = schema.number(route.index), schema.text(route.available)
-			for _, route_device in ipairs(schema.items(route.devices) or {}) do belongs_to_node = belongs_to_node or schema.number(route_device) == profile_device end
+		for _, item in ipairs(schema.items_from_json(device_parameters.EnumRoute) or {}) do
+			local route, belongs_to_node = schema.fields_from_json(item) or NO_FIELDS, false
+			local route_index, availability = schema.number_from_json(route.index), schema.text_from_json(route.available)
+			for _, route_device in ipairs(schema.items_from_json(route.devices) or {}) do belongs_to_node = belongs_to_node or schema.number_from_json(route_device) == profile_device end
 			if not route_index or not belongs_to_node then continue end
 			local is_available = nil --: is(is_available, Optional(Boolean))
 			if availability == "yes" then is_available = true elseif availability == "no" then is_available = false end
-			ports[#ports + 1] = { name = schema.text(route.description) or schema.text(route.name) or tostring(route_index), is_available = is_available, is_active = active_route_indexes[route_index] == true, activate = function(callback)
+			ports[#ports + 1] = { name = schema.text_from_json(route.description) or schema.text_from_json(route.name) or tostring(route_index), is_available = is_available, is_active = active_route_indexes[route_index] == true, activate = function(callback)
 				--: is(callback, results.ResultCallback(results.NoValue))
 				return run_for_node(options.wpctl, node.serial, function(id) return wpctl.set_route.call({ wpctl.set_route.raw(id), wpctl.set_route.raw(tostring(route_index)) }) end, callback)
 			end }
@@ -186,8 +186,8 @@ return function(options)
 			local devices = {} --: is(devices, List(sound_devices.SoundDevice))
 			for _, node in ipairs(state.nodes) do
 				if not media_classes[node.media_class] then continue end
-				local node_name = schema.text(node.properties["node.name"]) or ""
-				local device = { name = schema.text(node.properties["node.description"]) or node_name, is_default = state.default_node_names[default_metadata_key] == node_name, ports = list_ports(node, state), volume_control = create_volume_control(node.serial), make_default = function(default_callback)
+				local node_name = schema.text_from_json(node.properties["node.name"]) or ""
+				local device = { name = schema.text_from_json(node.properties["node.description"]) or node_name, is_default = state.default_node_names[default_metadata_key] == node_name, ports = list_ports(node, state), volume_control = create_volume_control(node.serial), make_default = function(default_callback)
 					--: is(default_callback, results.ResultCallback(results.NoValue))
 					return run_for_node(options.wpctl, node.serial, function(id) return wpctl.set_default.call({ wpctl.set_default.raw(id) }) end, default_callback)
 				end } --: is(device, sound_devices.SoundDevice)
@@ -220,8 +220,8 @@ return function(options)
 				for _, source_node in ipairs(source_nodes_by_id[node.id] or {}) do
 					if not OUTPUT_DEVICE_CLASSES[source_node.media_class] and not INPUT_DEVICE_CLASSES[source_node.media_class] and node.media_class ~= CAPTURE_STREAM_CLASS then continue end
 					local properties = node.properties
-					streams[#streams + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), stream_description = schema.text(properties["media.name"]),
-						device_name = schema.text(source_node.properties["node.description"]) or schema.text(source_node.properties["node.name"]), is_monitor = not INPUT_DEVICE_CLASSES[source_node.media_class], stop = function(stop_callback)
+					streams[#streams + 1] = { program_name = schema.text_from_json(properties["application.name"]) or schema.text_from_json(properties["node.name"]), stream_description = schema.text_from_json(properties["media.name"]),
+						device_name = schema.text_from_json(source_node.properties["node.description"]) or schema.text_from_json(source_node.properties["node.name"]), is_monitor = not INPUT_DEVICE_CLASSES[source_node.media_class], stop = function(stop_callback)
 							--: is(stop_callback, results.ResultCallback(results.NoValue))
 							return run_for_node(options.pw_cli, node.serial, function(id) return pw_cli.itself.call({ pw_cli.itself.raw("destroy"), pw_cli.itself.raw(id) }) end, stop_callback)
 						end }
@@ -241,7 +241,7 @@ return function(options)
 			for _, node in ipairs(state.nodes) do
 				if node.media_class ~= PLAYBACK_STREAM_CLASS then continue end
 				local properties = node.properties
-				streams[#streams + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), stream_description = schema.text(properties["media.name"]), volume_control = create_volume_control(node.serial), move_to = function(device, move_callback)
+				streams[#streams + 1] = { program_name = schema.text_from_json(properties["application.name"]) or schema.text_from_json(properties["node.name"]), stream_description = schema.text_from_json(properties["media.name"]), volume_control = create_volume_control(node.serial), move_to = function(device, move_callback)
 					--: is(device, sound_devices.SoundDevice); is(move_callback, results.ResultCallback(results.NoValue))
 					local device_serial = output_serial_by_device[device]
 					if not device_serial then return results.deliver_later(event_loop, move_callback, results.failed("this isn't an output of the same server")) end

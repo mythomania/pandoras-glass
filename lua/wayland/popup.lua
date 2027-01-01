@@ -25,8 +25,8 @@
 --   or unknown
 --   popups:find(surface) -> the popup of a wl_surface, or nil. popups:own(popup) -> the same popup with this module's type, or nil
 --   popups:close(told): closes all; told: whether to send "popup_done" for each
---   popups:may_be_misplaced(): the window may have moved or changed: asks the compositor to place them again until nothing changes any more. popups.is_carried: the
---     window may be moving all the time, so that goes on
+--   popups:may_be_misplaced(): the window may have moved or changed: asks the compositor to place them again until nothing changes any
+--     more, and then once a second. popups.is_carried: the window may be moving all the time, so it goes on asking as often
 --   popups:run(now), popups:next_ms() -> when to call that, or nil
 --   popup:offset() -> x, y: from the window's top left corner, in logical pixels
 --   popup.surface: its wayland.surface
@@ -54,8 +54,8 @@ local u32, read_i32, read_u32 = wire.u32, wire.read_i32, wire.read_u32
 
 -- The compositor moves popups along with their window, but it only fits them to the screen when they're placed. set_reactive asks for doing so again
 -- after moves; Hyprland 0.57 ignores that, and while it animates a window, it fits them to where that is at the moment. So they're placed again: at
--- this distance (ms), until this many answers in a row have been the same. RECHECK_MS: while one of them isn't where it was asked to be because of
--- the edge of the screen, or the window lies on several monitors, as a move away from there may come with no event at all.
+-- this distance (ms), until this many answers in a row have been the same. After that every RECHECK_MS, as long as one is open: a move by a
+-- key binding or a command, or a change of the monitors or panels, may come with no event at all.
 local AGAIN_MS, SAME, RECHECK_MS = 120, 4, 1000
 
 local Popups = {}
@@ -258,6 +258,14 @@ local function fitted_to_monitors(place, w, h, scale, work_areas)
 	return floor(x + 0.5), floor(y + 0.5)
 end
 
+-- Returns whether this module fits a popup of the window to the monitors, and not the compositor. What can span monitors always is, so that
+-- predict_position() gives the position that it gets.
+local function is_fitted_here(place, surroundings)
+	--: is(place, Place); is(surroundings, PopupSurroundings)
+	--: returns(Boolean)
+	return place.can_span_monitors or #surroundings.work_areas > 1
+end
+
 -- Creates an xdg_positioner for a popup of surface `on`, whose margin is `around` in logical
 -- pixels. The caller has to destroy it.
 function Popups:positioner(on, around, place)
@@ -267,8 +275,8 @@ function Popups:positioner(on, around, place)
 	--: returns(Number, Boolean)
 	local conn, wm, scale = self.shared.conn, self.wm, on.scale
 	local surroundings = self.surroundings
-	if on == self.surface and surroundings and #surroundings.work_areas > 1 then
-		-- Without adjustments, so that the compositor doesn't move it back to a single monitor.
+	if on == self.surface and surroundings and is_fitted_here(place, surroundings) then
+		-- Without adjustments, so that the compositor doesn't move it.
 		local at_x, at_y = fitted_to_monitors(place, logical(place.w, scale), logical(place.h, scale), scale, surroundings.work_areas)
 		place = { rect = { x = 0, y = 0, w = 1, h = 1 }, w = place.w, h = place.h, anchor = "top_left", gravity = "bottom_right", dx = at_x * scale, dy = at_y * scale }
 	end
@@ -319,6 +327,7 @@ function Popups:open_attached(place, subcompositor)
 	end)
 	self.list[#self.list + 1] = popup
 	popup:settle()
+	if not self.again_at then self:may_be_misplaced() end
 	-- The window takes it with a commit, also if it's where it would be anyway.
 	on:commit()
 	surface:resized()
@@ -403,6 +412,7 @@ function Popups:open(parent, place)
 	end)
 	if place.grab and seat and serial then conn:send(id, 1, u32(seat) .. u32(serial)) end -- grab
 	self.list[#self.list + 1] = popup
+	if not self.again_at then self:may_be_misplaced() end
 	surface:commit()
 	return popup
 end
@@ -466,12 +476,11 @@ function Popups:set_surroundings(surroundings)
 	end
 	local old_areas, areas = before and before.work_areas or {}, surroundings and surroundings.work_areas or {}
 	if are_same_rects(old_areas, areas) then return end
-	-- The compositor fits popups while the window is on a single monitor.
-	local are_popups_affected, is_moved = #old_areas > 1 or #areas > 1, false
+	local is_moved = false
 	for _, p in ipairs(self.list) do
 		if p.is_attached then
 			if p:settle() then is_moved = true end
-		elseif are_popups_affected and not p.parent then p:move(p.place) end
+		elseif not p.parent and (before and is_fitted_here(p.place, before) or surroundings and is_fitted_here(p.place, surroundings)) then p:move(p.place) end
 	end
 	if is_moved then self.surface:commit() end
 	-- The window is moving, possibly still.
@@ -493,23 +502,16 @@ function Popups:run(now)
 	if self.is_asked then self.is_asked, self.again_at = false, min(self.again_at or math.huge, now + AGAIN_MS) end
 	local at = self.again_at
 	if not at or now < at then return end
-	-- Nothing has happened to the window that it knows of: only the wait for a move away from the edge.
-	local is_recheck = self.left == 0 and not self.is_carried
-	local is_hindered, asks = false, false
-	for _, p in ipairs(self.list) do
-		if not p.parent and not p.is_popup_closed and p.surface.shown_w and p:move(p.place) then
-			local around = p.around
-			local x, y = unhindered(p.place, p.surface.logical_w - around.left - around.right, p.surface.logical_h - around.top - around.bottom, self.surface.scale)
-			-- The compositor works with whole pixels.
-			local is_off = math.abs(x - p.x) > 2 or math.abs(y - p.y) > 2
-			is_hindered, asks = is_hindered or is_off, asks or is_off and p.is_attached
-		end
-	end
-	local look, surroundings = self.look, self.surroundings
-	local is_across = #self.list > 0 and surroundings ~= nil and #surroundings.work_areas > 1
-	if look and #self.list > 0 and (not is_recheck or asks or is_across) then look() end
 	self.left = max(0, self.left - 1)
-	self.again_at = #self.list > 0 and (self.left > 0 or self.is_carried) and now + AGAIN_MS or (is_hindered or is_across) and now + RECHECK_MS or nil
+	if #self.list == 0 then
+		self.again_at = nil
+		return
+	end
+	for _, p in ipairs(self.list) do
+		if not p.parent and not p.is_popup_closed and p.surface.shown_w then p:move(p.place) end
+	end
+	if self.look then self.look() end
+	self.again_at = now + ((self.left > 0 or self.is_carried) and AGAIN_MS or RECHECK_MS)
 end
 
 function Popups:next_ms()
@@ -591,6 +593,16 @@ function Popup:get_position()
 	local x, y = self:offset()
 	local scale = self.popups.surface.scale
 	return x * scale, y * scale
+end
+
+function Popup:predict_position(place)
+	--: is(place, Place)
+	--: returns(Optional(Number), Number)
+	local all = self.popups
+	local surroundings, scale = all.surroundings, all.surface.scale
+	if not surroundings or self.parent or not (self.is_attached or is_fitted_here(place, surroundings)) then return nil, 0 end
+	local x, y = fitted_to_monitors(place, logical(place.w, scale), logical(place.h, scale), scale, surroundings.work_areas)
+	return (x - self.around.left) * scale, (y - self.around.top) * scale
 end
 
 function Popup:can_draw_frame() return self.configured and not self.is_popup_closed and self.surface:ready() end

@@ -14,7 +14,7 @@ local floor = math.floor
 function M.day_number_from_day(day)
 	--: is(day, Day)
 	--: returns(Number)
-	return http.days(day.year, day.month, day.day)
+	return http.unix_day_from_date(day.year, day.month, day.day)
 end
 
 -- Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms", civil_from_days.

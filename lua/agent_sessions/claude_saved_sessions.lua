@@ -13,7 +13,7 @@ local known_ones = require("agent_sessions.known")
 local lines = require("agent_sessions.jsonl_files")
 local listing = require("agent_sessions.saved_session_list")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 --: local Running = results.Operation
@@ -24,7 +24,7 @@ local sessions = require("agent_sessions.session")
 --: Delegated = Map(String, sessions.Session)
 --: Use = { input = Number, cached = Number, output = Number }
 
-local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
+local fields_of, text_of, number_of = schema.fields_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 local AT_ONCE = 20
 local BEGINNING = 262144

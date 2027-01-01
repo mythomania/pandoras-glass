@@ -7,7 +7,7 @@
 --     properties: Said.discriminator: "text", or "thing": a Fact in it
 local json = require("web.json")
 local html = require("pages.html")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local xml = require("net.xml")
 
 local M = {}
@@ -30,11 +30,11 @@ local function from_json(value, depth)
 	--: is(depth, Number)
 	--: returns(StructuredDataItem)
 	local own = { kinds = {}, properties = {} } --: is(own, StructuredDataItem)
-	for _, one in ipairs(schema.items(value["@type"]) or { value["@type"] or false }) do if type(one) == "string" then own.kinds[#own.kinds + 1] = kind_of(one) end end
-	for _, name in ipairs(schema.sorted(value)) do
+	for _, one in ipairs(schema.items_from_json(value["@type"]) or { value["@type"] or false }) do if type(one) == "string" then own.kinds[#own.kinds + 1] = kind_of(one) end end
+	for _, name in ipairs(schema.list_sorted_names(value)) do
 		if name:sub(1, 1) == "@" and name ~= "@id" then continue end
-		for _, one in ipairs(schema.items(value[name]) or { value[name] or false }) do
-			local inner = schema.fields(one)
+		for _, one in ipairs(schema.items_from_json(value[name]) or { value[name] or false }) do
+			local inner = schema.fields_from_json(one)
 			if inner and inner["@value"] ~= nil then
 				local plain = inner["@value"]
 				if type(plain) == "string" then own.properties[#own.properties + 1] = { discriminator = "text", name = name, text = plain } end
@@ -51,7 +51,7 @@ end
 local VALUES = { meta = "content", audio = "src", embed = "src", iframe = "src", img = "src", source = "src", track = "src", video = "src", a = "href", area = "href", link = "href", object = "data", data = "value", meter = "value", time = "datetime" }
 --: is(VALUES, Map(String, String))
 local function from_microdata(element, depth)
-	--: is(element, xml.Element)
+	--: is(element, xml.XmlElement)
 	--: is(depth, Number)
 	--: returns(StructuredDataItem)
 	local own = { kinds = {}, properties = {} } --: is(own, StructuredDataItem)
@@ -70,15 +70,15 @@ local function from_microdata(element, depth)
 end
 
 function M.extract_items(root)
-	--: is(root, xml.Element)
+	--: is(root, xml.XmlElement)
 	--: returns(List(StructuredDataItem))
 	local all, graph = {}, { kinds = {}, properties = {} }
 	--: is(all, List(StructuredDataItem)); is(graph, StructuredDataItem)
 	local function add(value)
 		--: is(value, json.Json)
 		--: returns()
-		for _, one in ipairs(schema.items(value) or { value }) do
-			local fields = schema.fields(one)
+		for _, one in ipairs(schema.items_from_json(value) or { value }) do
+			local fields = schema.fields_from_json(one)
 			local inner = fields and fields["@graph"]
 			if inner ~= nil then add(inner) elseif fields then all[#all + 1] = from_json(fields, 1) end
 		end

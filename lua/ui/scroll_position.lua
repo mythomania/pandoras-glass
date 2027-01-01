@@ -16,7 +16,7 @@ function M.new(anchor)
 	--: is(anchor, Optional(ScrollAnchor))
 	--: returns(ScrollPosition)
 	return setmetatable({ item_key = anchor and anchor.item_key, item_index = anchor and anchor.item_index or 1, item_offset_px = anchor and anchor.item_offset_px or 0, horizontal_offset_px = anchor and anchor.horizontal_offset_px,
-		changes = change_tracking.new() }, ScrollPosition)
+		changes = change_tracking.create_change_log() }, ScrollPosition)
 end
 
 function ScrollPosition:set_scroll_anchor(anchor)

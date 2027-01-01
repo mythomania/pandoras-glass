@@ -18,7 +18,7 @@ local repositories = require("repositories.repository")
 local results = require("results")
 local running = require("repositories.command_queue")
 local svn = require("commands.made.svn")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 local words = require("commands.argument_list")
 local xml = require("net.xml")
 
@@ -68,11 +68,11 @@ local function here(path)
 	return words.create_raw_argument("./" .. path .. "@")
 end
 local function text_in(element, name)
-	--: is(element, Optional(xml.Element))
+	--: is(element, Optional(xml.XmlElement))
 	--: is(name, String)
 	--: returns(String)
-	local child = element and xml.child(element, name)
-	return child and xml.text(child) or ""
+	local child = element and xml.find_child_element(element, name)
+	return child and xml.get_text_content(child) or ""
 end
 
 return function(options)
@@ -109,10 +109,10 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(what, words.Call)
 		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ xml.Element }, {}))
+		--: is(next_, Function({ xml.XmlElement }, {}))
 		--: returns()
 		ask(steps, what, false, fail, function(output)
-			local element, why = xml.read(output)
+			local element, why = xml.parse(output)
 			if element then next_(element) else fail(results.failed("svn told something else than XML: " .. (why or ""))) end
 		end)
 	end
@@ -131,8 +131,8 @@ return function(options)
 		--: is(next_, Function({ Info }, {}))
 		--: returns()
 		read(steps, svn.info.call({ svn.info.xml(), svn.info.text(".") }), fail, function(told)
-			local entry = xml.child(told, "entry")
-			local root = text_in(entry and xml.child(entry, "repository"), "root")
+			local entry = xml.find_child_element(told, "entry")
+			local root = text_in(entry and xml.find_child_element(entry, "repository"), "root")
 			local revision = tonumber(entry and entry.attributes.revision or "")
 			if root == "" or not revision then return fail(results.failed("svn told something else than what this folder is of")) end
 			next_({ root = root, at = text_in(entry, "relative-url"):gsub("^%^", ""):gsub("/$", ""), revision = revision })
@@ -176,14 +176,14 @@ return function(options)
 			read(steps, call("log", arguments), fail, function(told)
 				local all, place = {}, decoded(at)
 				--: is(all, List(Logged))
-				for _, entry in ipairs(xml.children(told, "logentry")) do
+				for _, entry in ipairs(xml.get_child_elements(told, "logentry")) do
 					local own = tonumber(entry.attributes.revision or "") or 0
-					if own > 0 then all[#all + 1] = { revision = own, found = { id = id_of(encoded(place), own), description = text_in(entry, "msg"), author_name = text_in(entry, "author"), saved_at_unix_seconds = times.seconds(text_in(entry, "date")) or 0 } } end
+					if own > 0 then all[#all + 1] = { revision = own, found = { id = id_of(encoded(place), own), description = text_in(entry, "msg"), author_name = text_in(entry, "author"), saved_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(text_in(entry, "date")) or 0 } } end
 					-- Before it was copied to where it is, it was somewhere else.
-					local paths, longest, from = xml.child(entry, "paths"), "", nil
+					local paths, longest, from = xml.find_child_element(entry, "paths"), "", nil
 					--: is(from, Optional(String))
-					for _, one in ipairs(paths and xml.children(paths, "path") or {}) do
-						local path, source = xml.text(one), one.attributes["copyfrom-path"]
+					for _, one in ipairs(paths and xml.get_child_elements(paths, "path") or {}) do
+						local path, source = xml.get_text_content(one), one.attributes["copyfrom-path"]
 						if source and #path > #longest and (place == path or place:sub(1, #path + 1) == path .. "/") then longest, from = path, source end
 					end
 					if from then place = from .. place:sub(#longest + 1) end
@@ -211,9 +211,9 @@ return function(options)
 		if id == "" then return next_({}) end
 		address(steps, id, nil, fail, function(url)
 			read(steps, call("list", { words.create_raw_argument("--xml"), words.create_raw_argument("--recursive"), words.create_raw_argument(url) }), fail, function(told)
-				local all, list = {}, xml.child(told, "list")
+				local all, list = {}, xml.find_child_element(told, "list")
 				--: is(all, List(String))
-				for _, entry in ipairs(list and xml.children(list, "entry") or {}) do if entry.attributes.kind == "file" then all[#all + 1] = text_in(entry, "name") end end
+				for _, entry in ipairs(list and xml.get_child_elements(list, "entry") or {}) do if entry.attributes.kind == "file" then all[#all + 1] = text_in(entry, "name") end end
 				next_(all)
 			end)
 		end)
@@ -225,10 +225,10 @@ return function(options)
 		--: is(next_, Function({ List(Status) }, {}))
 		--: returns()
 		read(steps, svn.status.call({ svn.status.xml(), svn.status.text(".") }), fail, function(told)
-			local all, target = {}, xml.child(told, "target")
+			local all, target = {}, xml.find_child_element(told, "target")
 			--: is(all, List(Status))
-			for _, entry in ipairs(target and xml.children(target, "entry") or {}) do
-				local status = xml.child(entry, "wc-status")
+			for _, entry in ipairs(target and xml.get_child_elements(target, "entry") or {}) do
+				local status = xml.find_child_element(entry, "wc-status")
 				local what = status and status.attributes.item or ""
 				-- An "external" is of another repository.
 				if status and what ~= "external" then
@@ -336,8 +336,8 @@ return function(options)
 		--: returns()
 		info(steps, fail, function(now)
 			read(steps, call("info", { words.create_raw_argument("--xml"), words.create_raw_argument(now.root .. now.at .. "@HEAD") }), fail, function(told)
-				local entry = xml.child(told, "entry")
-				local commit = entry and xml.child(entry, "commit")
+				local entry = xml.find_child_element(told, "entry")
+				local commit = entry and xml.find_child_element(entry, "commit")
 				if (tonumber(commit and commit.attributes.revision or "") or 0) > now.revision then return fail(results.failed("others have saved since, which has to be taken in first")) end
 				next_(now)
 			end)
@@ -392,11 +392,11 @@ return function(options)
 		--: returns()
 		address(steps, before, nil, fail, function(old) address(steps, after, nil, fail, function(new)
 			read(steps, call("diff", { words.create_raw_argument("--summarize"), words.create_raw_argument("--xml"), words.create_raw_argument("--old=" .. old), words.create_raw_argument("--new=" .. new) }), fail, function(told)
-				local all, by_path, paths = {}, {}, xml.child(told, "paths")
+				local all, by_path, paths = {}, {}, xml.find_child_element(told, "paths")
 				--: is(all, List(keeping.Differing)); is(by_path, Map(String, keeping.Differing))
 				local up = old:gsub("@%d+$", "") .. "/"
-				for _, one in ipairs(paths and xml.children(paths, "path") or {}) do
-					local text, item = xml.text(one), one.attributes.item
+				for _, one in ipairs(paths and xml.get_child_elements(paths, "path") or {}) do
+					local text, item = xml.get_text_content(one), one.attributes.item
 					if one.attributes.kind == "file" and text:sub(1, #up) == up then
 						local path = decoded(text:sub(#up + 1))
 						local own = by_path[path]
@@ -422,15 +422,15 @@ return function(options)
 		--: is(next_, Function({ Boolean, List(keeping.OpenConflict) }, {}))
 		--: returns()
 		read(steps, call("info", { words.create_raw_argument("--xml"), here(path) }), fail, function(told)
-			local entry = xml.child(told, "entry")
+			local entry = xml.find_child_element(told, "entry")
 			local own = { path = path, before = nil, ours = nil, theirs = nil }
 			--: is(own, keeping.OpenConflict)
 			local is_merge, unsaved_file, is_folder = true, "", false
-			for _, conflict in ipairs(entry and xml.children(entry) or {}) do
+			for _, conflict in ipairs(entry and xml.get_child_elements(entry) or {}) do
 				if conflict.name == "conflict" or conflict.name == "tree-conflict" then
 					is_merge = is_merge and conflict.attributes.operation == "merge"
 					unsaved_file = text_in(conflict, "prev-wc-file")
-					for _, version in ipairs(xml.children(conflict, "version")) do
+					for _, version in ipairs(xml.get_child_elements(conflict, "version")) do
 						local there, revision = version.attributes["path-in-repos"] or "", tonumber(version.attributes.revision or "")
 						is_folder = is_folder or version.attributes.kind == "dir"
 						if revision then
@@ -441,7 +441,7 @@ return function(options)
 					end
 				end
 			end
-			local up = text_in(entry and xml.child(entry, "wc-info"), "wcroot-abspath") .. "/"
+			local up = text_in(entry and xml.find_child_element(entry, "wc-info"), "wcroot-abspath") .. "/"
 			if not is_merge and unsaved_file:sub(1, #up) == up then
 				-- What wasn't saved is in no version, only in a file beside it, until it's settled.
 				own.ours = { id = nil, path = unsaved_file:sub(#up + 1) }
@@ -622,21 +622,21 @@ return function(options)
 				--: is(all, List(keeping.FoundBranch))
 				local function add(name, entry)
 					--: is(name, String)
-					--: is(entry, xml.Element)
+					--: is(entry, xml.XmlElement)
 					--: returns()
-					local at, commit = place_of(name), xml.child(entry, "commit")
+					local at, commit = place_of(name), xml.find_child_element(entry, "commit")
 					local revision = tonumber(commit and commit.attributes.revision or "")
 					all[#all + 1] = { name = name, newest = revision and id_of(at, revision) or nil, is_current = now.at == at, is_own = true }
 				end
 				read(steps, call("info", { words.create_raw_argument("--xml"), words.create_raw_argument(now.root .. "/" .. encoded(own.main) .. "@HEAD") }), fail, function(main)
-					local entry = xml.child(main, "entry")
+					local entry = xml.find_child_element(main, "entry")
 					if entry then add(own.main:match("[^/]*$") or own.main, entry) end
 					read(steps, call("list", { words.create_raw_argument("--xml"), words.create_raw_argument(now.root .. "/" .. encoded(own.folder) .. "@HEAD") }), function(trouble)
 						-- svn_error_codes.h: SVN_ERR_FS_NOT_FOUND, as before the first branch.
 						if results.error_message_from_result(trouble):find("W160013", 1, true) then next_(all) else fail(trouble) end
 					end, function(told)
-						local found = xml.child(told, "list")
-						for _, one in ipairs(found and xml.children(found, "entry") or {}) do if one.attributes.kind == "dir" then add(text_in(one, "name"), one) end end
+						local found = xml.find_child_element(told, "list")
+						for _, one in ipairs(found and xml.get_child_elements(found, "entry") or {}) do if one.attributes.kind == "dir" then add(text_in(one, "name"), one) end end
 						next_(all)
 					end)
 				end)
@@ -738,12 +738,12 @@ return function(options)
 					read(steps, call("log", { words.create_raw_argument("--xml"), words.create_raw_argument(url) }), fail, function(versions)
 						local descriptions, texts, all = {}, {}, {}
 						--: is(descriptions, Map(String, String)); is(texts, List(String)); is(all, List(repositories.Line))
-						for _, one in ipairs(xml.children(versions, "logentry")) do descriptions[one.attributes.revision or ""] = text_in(one, "msg"):match("^[^\n]*") end
+						for _, one in ipairs(xml.get_child_elements(versions, "logentry")) do descriptions[one.attributes.revision or ""] = text_in(one, "msg"):match("^[^\n]*") end
 						for line in (content:gsub("\n$", "") .. "\n"):gmatch("([^\n]*)\n") do texts[#texts + 1] = line end
-						local target = xml.child(told, "target")
-						for i, entry in ipairs(target and xml.children(target, "entry") or {}) do
-							local by = xml.child(entry, "commit")
-							all[i] = { text = texts[i] or "", author_name = text_in(by, "author"), saved_at_unix_seconds = times.seconds(text_in(by, "date")) or 0, description = by and descriptions[by.attributes.revision or ""] or "" }
+						local target = xml.find_child_element(told, "target")
+						for i, entry in ipairs(target and xml.get_child_elements(target, "entry") or {}) do
+							local by = xml.find_child_element(entry, "commit")
+							all[i] = { text = texts[i] or "", author_name = text_in(by, "author"), saved_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(text_in(by, "date")) or 0, description = by and descriptions[by.attributes.revision or ""] or "" }
 						end
 						next_(all)
 					end)

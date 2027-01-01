@@ -18,8 +18,8 @@ local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
-local times = require("services.times")
+local schema = require("net.json_schema")
+local rfc3339 = require("services.rfc3339")
 local words = require("commands.argument_list")
 
 --: Author = { name = String, address = String }
@@ -49,7 +49,7 @@ local function read_lines(output)
 	--: is(all, List(schema.Fields))
 	for line in output:gmatch("[^\n]+") do
 		--: is(line, String)
-		local fields = schema.fields((json.parse(line)))
+		local fields = schema.fields_from_json((json.parse(line)))
 		if not fields then return nil end
 		all[#all + 1] = fields
 	end
@@ -126,9 +126,9 @@ return function(options)
 			local found, all = {}, read_lines(output)
 			--: is(found, List(keeping.Found))
 			for i, fields in ipairs(all or {}) do
-				local author, id = schema.fields(fields.author), schema.text(fields.commit_id)
+				local author, id = schema.fields_from_json(fields.author), schema.text_from_json(fields.commit_id)
 				if not author or not id then return fail(results.failed("jj told something else than its log")) end
-				found[i] = { id = id, author_name = schema.text(author.name) or "", saved_at_unix_seconds = times.seconds(schema.text(author.timestamp) or "") or 0, description = schema.text(fields.description) or "" }
+				found[i] = { id = id, author_name = schema.text_from_json(author.name) or "", saved_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(schema.text_from_json(author.timestamp) or "") or 0, description = schema.text_from_json(fields.description) or "" }
 			end
 			if not all then return fail(results.failed("jj told something else than its log")) end
 			next_(found)
@@ -174,9 +174,9 @@ return function(options)
 			local found, all = {}, read_lines(output)
 			--: is(found, List(Bookmark))
 			for _, fields in ipairs(all or {}) do
-				local name, source, targets = schema.text(fields.name), schema.text(fields.remote), schema.items(fields.target)
+				local name, source, targets = schema.text_from_json(fields.name), schema.text_from_json(fields.remote), schema.items_from_json(fields.target)
 				-- jj's own copy for git, and those that are gone.
-				if name and targets and source ~= "git" and #targets > 0 then found[#found + 1] = { name = name, source = source, id = #targets == 1 and schema.text(targets[1]) or nil } end
+				if name and targets and source ~= "git" and #targets > 0 then found[#found + 1] = { name = name, source = source, id = #targets == 1 and schema.text_from_json(targets[1]) or nil } end
 			end
 			if not all then return fail(results.failed("jj told something else than its bookmarks")) end
 			next_(found)
@@ -474,12 +474,12 @@ return function(options)
 				--: is(all, List(repositories.Line)); is(parts, List(String))
 				for part in output:gmatch("[^\n]+") do parts[#parts + 1] = part end
 				for i = 1, #parts - 2, 3 do
-					local author, description, content = schema.fields((json.parse(parts[i] or ""))), schema.text((json.parse(parts[i + 1] or ""))), json.parse(parts[i + 2] or "")
+					local author, description, content = schema.fields_from_json((json.parse(parts[i] or ""))), schema.text_from_json((json.parse(parts[i + 1] or ""))), json.parse(parts[i + 2] or "")
 					if not author then return fail(results.failed("jj told something else than who wrote the lines")) end
-					local text = schema.text(content) or ""
+					local text = schema.text_from_json(content) or ""
 					-- It tells bytes, each as a number.
-					for _, byte in ipairs(schema.items(content) or {}) do text = text .. string.char(schema.number(byte) or 0) end
-					all[#all + 1] = { text = text:gsub("\n$", ""), author_name = schema.text(author.name) or "", saved_at_unix_seconds = times.seconds(schema.text(author.timestamp) or "") or 0, description = description or "" }
+					for _, byte in ipairs(schema.items_from_json(content) or {}) do text = text .. string.char(schema.number_from_json(byte) or 0) end
+					all[#all + 1] = { text = text:gsub("\n$", ""), author_name = schema.text_from_json(author.name) or "", saved_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(schema.text_from_json(author.timestamp) or "") or 0, description = description or "" }
 				end
 				next_(all)
 			end)
@@ -513,9 +513,9 @@ return function(options)
 				local all, ids, names = read_lines(output), {}, {}
 				--: is(ids, List(String)); is(names, List(String))
 				for _, fields in ipairs(all or {}) do
-					local name, target = schema.text(fields.name), schema.items(fields.target)
-					local id = target and #target == 1 and schema.text(target[1])
-					if name and id and not schema.text(fields.remote) then names[#names + 1], ids[#ids + 1] = name, id end
+					local name, target = schema.text_from_json(fields.name), schema.items_from_json(fields.target)
+					local id = target and #target == 1 and schema.text_from_json(target[1])
+					if name and id and not schema.text_from_json(fields.remote) then names[#names + 1], ids[#ids + 1] = name, id end
 				end
 				if not all then return fail(results.failed("jj told something else than its tags")) end
 				if #ids == 0 then return next_({}) end

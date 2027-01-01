@@ -44,10 +44,10 @@ local TAG, FOLDER, CONFLICT = property.names.tag, notebooks.names.folder, "confl
 
 function M.sign(token)
 	--: is(token, String)
-	--: returns(Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) }))
+	--: returns(Function({ http.ClientRequest, List(List(String)) }, { Optional(http.ClientRequest), Optional(String) }))
 	return function(request)
 		local target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. "token=" .. noted.encoded(token)
-		return { method = request.method, target = target, headers = request.headers, body = request.body, silent_ms = request.silent_ms }, nil
+		return { method = request.method, target = target, headers = request.headers, body = request.body, idle_timeout_ms = request.idle_timeout_ms }, nil
 	end
 end
 
@@ -59,7 +59,7 @@ local function slug(text)
 	return (said:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[%s%-]+", "-"))
 end
 
-local OWN = { serialize_mark = noted.delimiters_from_mark, guard = function(text)
+local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	return (text:gsub("==", "\\=\\="))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
 local PARTS = noted.create_syntax_rules({}, { noted.highlight("==") }, OWN, true)
@@ -123,7 +123,7 @@ function M.open(options, told)
 		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Folders }, {}))
 		--: returns()
 		all_of(steps, fail, function(page, heard)
-			return service.list_folders(connection, { fields = "id,parent_id,title", page = page, limit = MOST, order_by = "title" }, outcomes.expect(false, fail, function(answer) heard(answer.items, answer.has_more) end))
+			return service.list_folders(connection, { fields = "id,parent_id,title", page = page, limit = MOST, order_by = "title" }, outcomes.create_response_callback(false, fail, function(answer) heard(answer.items, answer.has_more) end))
 		end, function(items)
 			local folders = { by_id = {}, first = nil } --: is(folders, Folders)
 			for _, one in ipairs(items) do
@@ -140,7 +140,7 @@ function M.open(options, told)
 		local of, ids = {}, {}
 		--: is(of, Map(String, List(String))); is(ids, Map(String, String))
 		all_of(steps, fail, function(page, heard)
-			return service.list_tags(connection, { fields = "id,title", page = page, limit = MOST }, outcomes.expect(false, fail, function(answer) heard(answer.items, answer.has_more) end))
+			return service.list_tags(connection, { fields = "id,title", page = page, limit = MOST }, outcomes.create_response_callback(false, fail, function(answer) heard(answer.items, answer.has_more) end))
 		end, function(tags)
 			local at = 0
 			local function go_on()
@@ -151,7 +151,7 @@ function M.open(options, told)
 				local id, title = tag.id or "", tag.title or ""
 				ids[title] = id
 				all_of(steps, fail, function(page, heard)
-					return service.list_notes_with_tag(connection, { id = id, fields = "id", page = page, limit = MOST }, outcomes.expect(false, fail, function(answer) heard(answer.items, answer.has_more) end))
+					return service.list_notes_with_tag(connection, { id = id, fields = "id", page = page, limit = MOST }, outcomes.create_response_callback(false, fail, function(answer) heard(answer.items, answer.has_more) end))
 				end, function(notes)
 					for _, note in ipairs(notes) do
 						local own = of[note.id or ""] or {}
@@ -176,7 +176,7 @@ function M.open(options, told)
 			end
 			list_folders(steps, fail, function(folders)
 				all_of(steps, fail, function(page, heard)
-					return service.list_tags_of_note(connection, { id = id, fields = "id,title", page = page, limit = MOST }, outcomes.expect(false, fail, function(answer) heard(answer.items, answer.has_more) end))
+					return service.list_tags_of_note(connection, { id = id, fields = "id,title", page = page, limit = MOST }, outcomes.create_response_callback(false, fail, function(answer) heard(answer.items, answer.has_more) end))
 				end, function(tags)
 					local names = {}
 					--: is(names, List(String))
@@ -194,10 +194,10 @@ function M.open(options, told)
 		list_folders(steps, heard, function(folders)
 			list_tags(steps, heard, function(tags_of)
 				all_of(steps, heard, function(page, next_)
-					return service.list_notes(connection, { fields = WITHOUT_BODY, page = page, limit = MOST, order_by = "id", include_conflicts = "1" }, outcomes.expect(false, heard, function(answer) next_(answer.items, answer.has_more) end))
+					return service.list_notes(connection, { fields = WITHOUT_BODY, page = page, limit = MOST, order_by = "id", include_conflicts = "1" }, outcomes.create_response_callback(false, heard, function(answer) next_(answer.items, answer.has_more) end))
 				end, function(notes)
 					all_of(steps, heard, function(page, next_)
-						return service.list_resources(connection, { fields = "id,title", page = page, limit = MOST }, outcomes.expect(false, heard, function(answer) next_(answer.items, answer.has_more) end))
+						return service.list_resources(connection, { fields = "id,title", page = page, limit = MOST }, outcomes.create_response_callback(false, heard, function(answer) next_(answer.items, answer.has_more) end))
 					end, function(resources)
 						local all = {}
 						--: is(all, List(keepings.Listed))
@@ -213,7 +213,7 @@ function M.open(options, told)
 						end
 						for _, resource in ipairs(resources) do
 							local id = resource.id
-							if id then all[#all + 1] = { key = id, is_note = false, version = "", name = resource.title, read = function(told_) return service.get_file_of_resource(connection, { id = id }, outcomes.expect(false, told_, function(bytes) told_(results.success(bytes)) end)) end } end
+							if id then all[#all + 1] = { key = id, is_note = false, version = "", name = resource.title, read = function(told_) return service.get_file_of_resource(connection, { id = id }, outcomes.create_response_callback(false, told_, function(bytes) told_(results.success(bytes)) end)) end } end
 						end
 						heard(results.success(all))
 					end)
@@ -232,7 +232,7 @@ function M.open(options, told)
 		local function add(parent)
 			--: is(parent, String)
 			--: returns()
-			steps.set_current_operation(service.add_folder(connection, { body = { title = name or path, parent_id = parent } }, outcomes.expect(true, fail, function(folder)
+			steps.set_current_operation(service.add_folder(connection, { body = { title = name or path, parent_id = parent } }, outcomes.create_response_callback(true, fail, function(folder)
 				folders.by_id[folder.id or ""] = folder
 				next_(folder.id or "")
 			end)))
@@ -246,7 +246,7 @@ function M.open(options, told)
 	local function cursor(steps, fail, next_)
 		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
 		--: returns()
-		steps.set_current_operation(service.list_events(connection, {}, outcomes.expect(false, fail, function(answer) next_(answer.cursor) end)))
+		steps.set_current_operation(service.list_events(connection, {}, outcomes.create_response_callback(false, fail, function(answer) next_(answer.cursor) end)))
 	end
 
 	-- Joplin notes what was changed a moment later, with a number that counts up, and keeps only the last one of each note. So a number that isn't there any more is of a note that was changed twice.
@@ -254,7 +254,7 @@ function M.open(options, told)
 	local function settle(steps, key, since, written_at, times, fail, next_)
 		--: is(steps, results.OperationSequence); is(key, String); is(since, String); is(written_at, Number); is(times, Number); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Boolean }, {}))
 		--: returns()
-		steps.set_current_operation(service.list_events(connection, { cursor = since }, outcomes.expect(false, fail, function(answer)
+		steps.set_current_operation(service.list_events(connection, { cursor = since }, outcomes.create_response_callback(false, fail, function(answer)
 			local expected, is_alone = (tonumber(since) or 0) + 1, true
 			for _, one in ipairs(answer.items) do
 				if one.id ~= expected then is_alone = false end
@@ -329,7 +329,7 @@ function M.open(options, told)
 						steps.set_current_operation(service.take_tag_off_note(connection, { id = tag, note_id = key }, done))
 					elseif tag then steps.set_current_operation(service.put_tag_on_note(connection, { id = tag, body = { id = key } }, done))
 					else
-						steps.set_current_operation(service.add_tag(connection, { body = { title = one.name } }, outcomes.expect(true, unclear, function(new)
+						steps.set_current_operation(service.add_tag(connection, { body = { title = one.name } }, outcomes.create_response_callback(true, unclear, function(new)
 							steps.set_current_operation(service.put_tag_on_note(connection, { id = new.id or "", body = { id = key } }, done))
 						end)))
 					end
@@ -340,8 +340,8 @@ function M.open(options, told)
 		if folder == "" then return heard(results.failed("notes in Joplin have to be in a folder")) end
 		folder_at(steps, folders, folder, heard, function(parent)
 			fields.parent_id = parent
-			if id then steps.set_current_operation(service.change_note(connection, { id = id, body = fields }, outcomes.expect(true, heard, function(note) put_tags(id, note.updated_time or 0) end)))
-			else steps.set_current_operation(service.add_note(connection, { body = fields }, outcomes.expect(true, heard, function(note) put_tags(note.id or "", note.updated_time or 0) end))) end
+			if id then steps.set_current_operation(service.change_note(connection, { id = id, body = fields }, outcomes.create_response_callback(true, heard, function(note) put_tags(id, note.updated_time or 0) end)))
+			else steps.set_current_operation(service.add_note(connection, { body = fields }, outcomes.create_response_callback(true, heard, function(note) put_tags(note.id or "", note.updated_time or 0) end))) end
 		end)
 	end
 
@@ -373,7 +373,7 @@ function M.open(options, told)
 	local keeping = { list = list, write = write, write_all = nil, add_file = function(file, heard)
 		--: is(file, notebooks.NewFile); is(heard, results.ResultCallback(String))
 		local props = { discriminator = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.JsonTableValue)
-		return service.add_resource(connection, { body = { data = file.content, props = json.serialize(props) } }, outcomes.expect(true, heard, function(resource) heard(results.success(resource.id or "")) end))
+		return service.add_resource(connection, { body = { data = file.content, props = json.serialize(props) } }, outcomes.create_response_callback(true, heard, function(resource) heard(results.success(resource.id or "")) end))
 	end, is_heard_late = true, follow = function(tell, fail)
 		--: is(tell, Function({ Optional(String) }, {})); is(fail, Function({ results.ErrorResult }, {}))
 		local steps, last = results.create_operation_sequence(), nil
@@ -381,7 +381,7 @@ function M.open(options, told)
 		local function look()
 			--: returns()
 			if steps.is_canceled() then return end
-			steps.set_current_operation(service.list_events(connection, { cursor = last }, outcomes.expect(false, function(trouble)
+			steps.set_current_operation(service.list_events(connection, { cursor = last }, outcomes.create_response_callback(false, function(trouble)
 				if trouble.discriminator ~= "not now" then return fail(trouble) end
 				tools.schedule(look, tools.now_ms() + options.poll_ms)
 			end, function(answer)

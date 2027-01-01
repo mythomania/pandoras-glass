@@ -93,16 +93,16 @@ function M.new(options)
 	--: is(chosen, edit_sets.SelectedEntryIndices); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, ReviewRow))
 	--: is(index_of, Map(String, Number)); is(by_text, List(List(ReviewRow)))
 	for i in ipairs(options.edit_set.entries) do chosen[i] = true end
-	local change_tracker, list_selection, field, previewed_text_index, reader, previewed_text, error_message = change_tracking.new(), list_selections.new(nil), nil, nil, nil, nil, nil
+	local change_tracker, list_selection, field, previewed_text_index, reader, previewed_text, error_message = change_tracking.create_change_log(), list_selections.new(nil), nil, nil, nil, nil, nil
 	--: is(field, Optional(text_fields.Field)); is(previewed_text_index, Optional(Number)); is(reader, Optional(change_tracking.ChangeReader))
 	--: is(previewed_text, Optional(String)); is(error_message, Optional(String))
 	local self = setmetatable({ options = options, edit_set = options.edit_set, selected_entries = chosen, collapsed_texts = closed, row_keys = keys, rows_by_key = rows, row_index_by_key = index_of, rows_by_text = by_text, is_proposal = options.is_proposal ~= false, previewed_text = "", changes = change_tracker, list_selection = list_selection, preview_field = field, previewed_text_index = previewed_text_index, change_reader = reader, previewed_row_key = previewed_text, error_message = error_message }, EditReview)
 	index_rows(self)
 	local source = {
-		count_items = function() change_tracker:read("rows") return #self.row_keys end,
-		find_key_at = function(index) change_tracker:read("rows") return self.row_keys[index] end,
+		count_items = function() change_tracker:record_read("rows") return #self.row_keys end,
+		find_key_at = function(index) change_tracker:record_read("rows") return self.row_keys[index] end,
 		find_index_of = function(key)
-			change_tracker:read("rows")
+			change_tracker:record_read("rows")
 			local index = self.row_index_by_key[key]
 			return index or 1, index ~= nil
 		end,
@@ -127,7 +127,7 @@ function M.new(options)
 		end
 		return false
 	end, get_tree_position = function(key)
-		change_tracker:read("rows")
+		change_tracker:record_read("rows")
 		local row = self.rows_by_key[key]
 		if not row then return nil, nil end
 		local level = { depth = row.entry_index and 2 or 1, sibling_index = row.sibling_index, sibling_count = row.sibling_count } --: is(level, controls.TreePosition)
@@ -138,7 +138,7 @@ function M.new(options)
 	local function row(key)
 		--: is(key, String)
 		--: returns(List(page_description.TableCell))
-		self.changes:read("proposes")
+		self.changes:record_read("proposes")
 		local review_row = self.rows_by_key[key]
 		local label = self:get_row_label(key)
 		if not self.is_proposal then
@@ -152,7 +152,7 @@ function M.new(options)
 	end
 	-- Keep the function, because the table is created again if its function changes.
 	self.row = row
-	self.change_reader = change_tracking.reader(function() self:preview_active_row() end)
+	self.change_reader = change_tracking.create_change_reader(function() self:preview_active_row() end)
 	self:select_row(self.row_keys[2] or self.row_keys[1])
 	self:preview_active_row()
 	return self
@@ -164,7 +164,7 @@ function EditReview:preview_active_row()
 	local reader, choice, active = self.change_reader, self.list_selection, nil --: is(active, Optional(String))
 	if not reader then return end
 	change_tracking.track_reads(reader, function()
-		choice.changes:read("active")
+		choice.changes:record_read("active")
 		active = choice.active_key
 	end)
 	if active and active ~= self.previewed_row_key then
@@ -199,7 +199,7 @@ end
 function EditReview:get_checked_state(row_key)
 	--: is(row_key, String)
 	--: returns(controls.CheckedState)
-	self.changes:read("chosen")
+	self.changes:record_read("chosen")
 	local entry_indices, count = self:list_entry_indices(row_key), 0
 	for _, index in ipairs(entry_indices) do if self.selected_entries[index] then count = count + 1 end end
 	return count == 0 and "false" or count == #entry_indices and "true" or "mixed"
@@ -228,7 +228,7 @@ end
 -- Returns the entry of the active row, or nil.
 function EditReview:get_active_entry_index()
 	--: returns(Optional(Number))
-	self.list_selection.changes:read("active")
+	self.list_selection.changes:record_read("active")
 	local active = self.list_selection.active_key
 	local row = active and self.rows_by_key[active]
 	return row and row.entry_index
@@ -237,7 +237,7 @@ end
 -- Returns the entries that would be applied. At first, these are all.
 function EditReview:get_selected_entries()
 	--: returns(edit_sets.SelectedEntryIndices)
-	self.changes:read("chosen")
+	self.changes:record_read("chosen")
 	return self.selected_entries
 end
 
@@ -381,9 +381,9 @@ end
 -- Returns a text such as "3 of 5 changes in 2 files".
 function EditReview:get_status_text()
 	--: returns(String)
-	self.changes:read("chosen")
-	self.changes:read("rows")
-	self.changes:read("proposes")
+	self.changes:record_read("chosen")
+	self.changes:record_read("rows")
+	self.changes:record_read("proposes")
 	local entry_count, total_count, text_count, is_counted = 0, #self.edit_set.entries, 0, {} --: is(is_counted, Set(Number))
 	for i, entry in ipairs(self.edit_set.entries) do
 		if self.selected_entries[i] or not self.is_proposal then
@@ -401,13 +401,13 @@ end
 -- Returns why the selected entries can't be applied, or nil.
 function EditReview:find_error_message()
 	--: returns(Optional(String))
-	self.changes:read("shown")
+	self.changes:record_read("shown")
 	return self.error_message
 end
 
 function EditReview:create_preview_element()
 	--: returns(page_description.PageElement)
-	self.changes:read("shown")
+	self.changes:record_read("shown")
 	local field, index = self.preview_field, self.previewed_text_index
 	local text = index and self.edit_set.texts[index]
 	if not field or not index or not text then return { discriminator = "text", key = "none", text = "No changes" } end
@@ -419,7 +419,7 @@ end
 function EditReview:create_side_panel(row_style_rule)
 	--: is(row_style_rule, Optional(style_sheets.StyleRule))
 	--: returns(Optional(page_description.GroupElement))
-	self.changes:read("shown")
+	self.changes:record_read("shown")
 	if not self.preview_field then return nil end
 	local child_elements, list_box, row = {}, self.list, self.row --: is(child_elements, List(page_description.PageElement))
 	if list_box and row then child_elements[1] = { discriminator = "table", key = "list", accessible_name = self.edit_set.title, columns = { { name = "Change" } }, item_source = list_box.list_options.item_source, create_row_cells = row, row_style_rule = row_style_rule, list_box = list_box } end

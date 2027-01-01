@@ -351,7 +351,8 @@ end
 
 function T.across_several_monitors()
 	local left, right = { x = -200, y = -100, w = 250, h = 300 }, { x = 50, y = -100, w = 250, h = 300 }
-	eq(place_on({ left }, above({ w = 60 })), "3: 0 -5", "on a single monitor, the compositor fits it")
+	eq(place_on({ left }, above({ w = 60 })), "0: -10 -25", "on a single monitor, it ends at its edge")
+	eq(place_on({ left }, above({ w = 60, is_on_one = true })), "3: 0 -5", "the compositor fits a menu there")
 	eq(place_on({ left, right }, above({ w = 60 })), "0: 0 -25", "across the border")
 	eq(place_on({ left, right }, above({ w = 60, dx = 270 })), "0: 240 -25", "it stops at the outer edge")
 	eq(place_on({ left, right }, above({ w = 200, dx = 150, reserved = 140 })), "0: 100 -25", "with the space that is reserved for what follows")
@@ -383,12 +384,15 @@ function T.moved_across_a_border()
 	local popup = assert(win:open_popup(above({ w = 60 })))
 	win:poll(-1)
 	draw(popup)
-	eq(ints(comp.popups[1].placed[5]), "3")
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "0: -10 -25", "it ends at the border")
+	eq((popup:predict_position(above({ w = 40 }))), 0) eq((popup:predict_position(above({ w = 40, is_on_one = true }))), nil)
 	win.popups:set_surroundings({ work_areas = { one.work_areas[1], { x = 50, y = -100, w = 250, h = 300 } }, is_attaching = false })
 	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "0: 0 -25")
 	eq(win:get_available_popup_size(true), 500) eq((win:get_available_popup_size(false)), nil)
 	win.popups:set_surroundings(one)
-	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "3: 0 -5", "the compositor fits it again")
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "0: -10 -25", "on one again")
+	win.popups:set_surroundings(nil)
+	eq(ints(comp.popups[1].placed[5]) .. ": " .. ints(comp.popups[1].placed[6]), "3: 0 -5", "the compositor fits it if the position isn't known")
 end
 
 function T.the_monitors_that_a_window_lies_on()

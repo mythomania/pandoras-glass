@@ -36,11 +36,11 @@ function M.create_html_reader(tools)
 end
 
 function M.create_document_reader(reader, format)
-	--: is(reader, documents.DocumentReader); is(format, documents.Format)
+	--: is(reader, documents.DocumentReader); is(format, documents.DocumentFormat)
 	--: returns(ReadContent)
 	return function(content, callback)
 		--: is(content, String); is(callback, results.ResultCallback(ReadResult))
-		return reader.read({ content = content, format = format }, function(result)
+		return reader.read_document({ content = content, format = format }, function(result)
 			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
 			if result.discriminator ~= "done" then return callback(result) end
 			local read_result = { source = { discriminator = "document", document = result.value.value }, data_losses = result.value.data_losses }
@@ -112,7 +112,7 @@ end
 function M.open(options)
 	--: is(options, Options)
 	--: returns(WatchedFile)
-	local self = setmetatable({ options = options, changes = change_tracking.new(), reload_operation = nil, subscription = nil, needs_reload = false, is_closed = false, content = nil, error_message = nil, data_losses = {}, change_count = 0 }, WatchedFile)
+	local self = setmetatable({ options = options, changes = change_tracking.create_change_log(), reload_operation = nil, subscription = nil, needs_reload = false, is_closed = false, content = nil, error_message = nil, data_losses = {}, change_count = 0 }, WatchedFile)
 	--: is(self.reload_operation, Optional(results.Operation)); is(self.subscription, Optional(results.Operation)); is(self.content, Optional(String)); is(self.error_message, Optional(String)); is(self.data_losses, List(results.DataLoss))
 	local function schedule_reload()
 		self.change_count = self.change_count + 1
@@ -133,13 +133,13 @@ end
 -- Returns why the file isn't shown, or why the version shown isn't the newest.
 function WatchedFile:get_error_message()
 	--: returns(Optional(String))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.error_message
 end
 
 function WatchedFile:get_data_losses()
 	--: returns(List(results.DataLoss))
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.data_losses
 end
 

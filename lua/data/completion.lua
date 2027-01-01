@@ -1,6 +1,6 @@
 -- Help while somebody writes a file with data as text: what is wrong in it, which names and values can be there, and what they are for.
 --
---   helping.new({ tools, description }) -> a helper.Helper for the files that data.languages knows. description(name, doc): what is known of what can be in that file (data.description), which is read as doc (data.language), or nil; asked anew each time, as a schema can come later
+--   helping.new({ tools, description }) -> a LanguageAssistant for the files that data.languages knows. description(name, doc): what is known of what can be in that file (data.description), which is read as doc (data.language), or nil; asked anew each time, as a schema can come later
 --
 -- It works in slices of SLICE_MS. All names and choices that begin with what is typed are told, however many there are.
 local descriptions = require("data.description")
@@ -18,7 +18,7 @@ local M = {}
 --: Options = { event_loop = results.EventLoop, description = Function({ String, language.Doc }, { Optional(descriptions.Description) }) }
 --: local Doc = language.Doc
 --: local Entry = language.Entry
---: local Type = types.Type
+--: local Type = types.DataType
 --: local Pause = Function({}, {})
 -- What is known of a place: the entry there, what it's in and what that may have, and what it may be itself.
 --: Known = { entry = Entry, inside = language.ContainerContent, within = Optional(Type), type = Optional(Type), about = Optional(String) }
@@ -54,7 +54,7 @@ local function difference(a, b)
 	end
 	local from = same(function(n) return a:sub(1, n) == b:sub(1, n) end, most)
 	local behind = same(function(n) return a:sub(#a - n + 1) == b:sub(#b - n + 1) end, most - from)
-	return { from_byte = from, to_byte = #a - behind, text = b:sub(from + 1, #b - behind) }
+	return { start_byte = from, end_byte = #a - behind, new_text = b:sub(from + 1, #b - behind) }
 end
 
 function M.new(o)
@@ -113,7 +113,7 @@ function M.new(o)
 		end
 		local function problem_of(one)
 			--: is(one, rules.Found)
-			--: returns(helpers.Problem)
+			--: returns(helpers.TextProblem)
 			local entry, type_ = one.entry, one.type
 			local from, to = one.at, one.at
 			if not entry then
@@ -125,14 +125,14 @@ function M.new(o)
 				elseif not language.holds_others(entry) then from, to = entry.value_from, entry.value_to end
 			end
 			from, to = place(from, to)
-			local choices, fixes = type_ and descriptions.choices(type_) or nil, {} --: is(fixes, List(helpers.Fix))
+			local choices, fixes = type_ and descriptions.choices(type_) or nil, {} --: is(fixes, List(helpers.ProblemFix))
 			if choices and type_ and entry and #choices <= MOST_FIXES then
 				for _, choice in ipairs(choices) do
 					local source = spoken.source_of(choice, descriptions.node_type_from_data_type(type_))
-					if source then fixes[#fixes + 1] = { title = "Change to " .. choice, changes = { { name = name, from_byte = entry.value_from, to_byte = entry.value_to, text = source } } } end
+					if source then fixes[#fixes + 1] = { title = "Change to " .. choice, file_edits = { { relative_path = name, start_byte = entry.value_from, end_byte = entry.value_to, new_text = source } } } end
 				end
 			end
-			return { from_byte = from, to_byte = to, diagnostic_severity = one.entry and "doubt" or "mistake", message = one.why, list_fixes = function(told) return results.deliver_later(tools, told, results.success(fixes)) end }
+			return { start_byte = from, end_byte = to, diagnostic_severity = one.entry and "doubt" or "mistake", message = one.why, list_fixes = function(told) return results.deliver_later(tools, told, results.success(fixes)) end }
 		end
 
 		-- Which bytes a name or value takes the place of that is chosen at this byte: the one there, or as much of a word as there is.
@@ -169,7 +169,7 @@ function M.new(o)
 				--: is(label, String); is(source, String); is(about, Optional(String))
 				--: returns()
 				if label:sub(1, #typed):lower() ~= typed then return end
-				out[#out + 1] = { label = label, explanation = about, changes = { { name = name, from_byte = from, to_byte = to, text = source } } }
+				out[#out + 1] = { label = label, explanation = about, file_edits = { { relative_path = name, start_byte = from, end_byte = to, new_text = source } } }
 			end
 			local function look(source, wants_name, behind)
 				--: is(source, String); is(wants_name, Boolean); is(behind, String)
@@ -237,27 +237,27 @@ function M.new(o)
 				local new, by = doc.content, 0
 				for i = #edits, 1, -1 do
 					local one = edits[i]
-					if one then new, by = pieces.replace_text_range(new, one.from_byte, one.to_byte, one.text), by + #one.text - (one.to_byte - one.from_byte) end
+					if one then new, by = pieces.replace_text_range(new, one.start_byte, one.end_byte, one.new_text), by + #one.new_text - (one.end_byte - one.start_byte) end
 				end
-				local read = spoken.read(new, { doc = doc, from = first.from_byte, to = last.to_byte, by = by }, pause)
+				local read = spoken.read(new, { doc = doc, from = first.start_byte, to = last.end_byte, by = by }, pause)
 				return results.success(text_of(name, format, new_content or pieces.get_text(new), read))
 			end, told)
 		end
-		return { name = name, content = content, list_problems = function(told)
+		return { relative_path = name, content = content, list_problems = function(told)
 			if is_old then return refused(told) end
 			return sliced(function(pause)
-				local out = {} --: is(out, List(helpers.Problem))
+				local out = {} --: is(out, List(helpers.TextProblem))
 				for i, one in ipairs(rules_now().mistakes(doc, pause)) do
 					out[i] = problem_of(one)
 					pause()
 				end
-				table.sort(out, function(a, b) return a.from_byte < b.from_byte end)
+				table.sort(out, function(a, b) return a.start_byte < b.start_byte end)
 				return results.success(out)
 			end, told)
-		end, change = function(new, told)
+		end, replace_content = function(new, told)
 			if is_old then return refused(told) end
 			return edited(new == content and {} or { difference(content, new) }, new, told)
-		end, edit = function(edits, told)
+		end, apply_text_edits = function(edits, told)
 			if is_old then return refused(told) end
 			return edited(edits, nil, told)
 		end, close = function(told)
@@ -269,12 +269,12 @@ function M.new(o)
 		end, explain = function(at, told)
 			if is_old then return refused(told) end
 			return sliced(function(_) return results.success(explanation(at)) end, told)
-		end, find_definitions = nil, find_uses = nil, rename = nil }
+		end, find_definitions = nil, find_references = nil, rename = nil }
 	end
 	return { open = function(new, told)
-		local format = languages.find_format_by_file_name(new.name:match("[^/]*$") or new.name)
+		local format = languages.find_format_by_file_name(new.relative_path:match("[^/]*$") or new.relative_path)
 		if is_closed or not format then return results.deliver_later(tools, told, { discriminator = "failed", error_message = is_closed and "it's closed" or "unsupported file name" }) end
-		return sliced(function(pause) return results.success(text_of(new.name, format, new.content, format.language.read(pieces.from_text(new.content), nil, pause))) end, told)
+		return sliced(function(pause) return results.success(text_of(new.relative_path, format, new.content, format.language.read(pieces.from_text(new.content), nil, pause))) end, told)
 	end, close = function(told)
 		is_closed = true
 		return results.deliver_later(tools, told, results.success_without_value)

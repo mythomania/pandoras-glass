@@ -13,7 +13,7 @@ local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
 local sys = dofile(root .. "/lua/linux.lua")({ root = root, libraries = { "sqlite" }, only_c = true })
 local stores = library.require("object_store.store")
-local contents = library.require("object_store.blob_files")
+local contents = library.require("object_store.content_files")
 local rows = library.require("object_store.sqlite_database")
 local files = library.require("linux.files")(sys.c, sys.memory)
 ffi.cdef([[
@@ -33,8 +33,8 @@ local function random(count)
 	return bytes
 end
 local function open(path, rows_library, files_used)
-	return stores.open({ contents = contents.open({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random_bytes = random, clock = os.time }),
-		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random_bytes = random, clock = os.time, now_ms = now,
+	return stores.open({ content_files = contents.open_content_files({ files = files_used or files, memory = sys.memory, directory = path .. "-contents", random_bytes = random, now_unix_seconds = os.time }),
+		 library = rows_library or sys.libraries.sqlite, memory = sys.memory, path = path, random_bytes = random, now_unix_seconds = os.time, now_ms = now,
 		log = function(message) io.stderr:write(message, "\n") end })
 end
 
@@ -72,45 +72,45 @@ local function write(directory, mistake)
 		return result, why
 	end }, { __index = real })
 	local keeper = assert(open(directory .. "/things", used, files_used))
-	keeper.settle(function() end)
+	keeper.sync(function() end)
 	ffi.C.mark(1, 0)
 	ffi.C.mark(2, 0)
-	local store, text = keeper.person, ""
+	local store, text = keeper.user_store, ""
 	for n = 1, CHANGES do
 		text = text_after(text, n)
-		local thing, book, content = store.named("thing " .. n % THINGS), store.named("book"), nil
+		local thing, book, content = store.get_named_object("thing " .. n % THINGS), store.get_named_object("book"), nil
 		if n % PICTURES == 0 then
-			local incoming, trouble = assert(store.receive()), nil
+			local incoming, trouble = assert(store.create_incoming_content()), nil
 			assert(incoming.write(picture(n)))
 			incoming.finish(function(one, why) content, trouble = one, why end)
 			while not content do
 				assert(not trouble, trouble)
-				keeper.work(1)
+				keeper.process_pending_work(1)
 			end
 		end
 		local is_large, is_ended, trouble = n % LARGE == 0, false, nil
-		stores.AMOUNTS.change_ms = is_large and 0 or math.huge
-		local is_done = store.change({ "change " .. n .. ": ", thing.after("title") }, function()
+		stores.WORK_LIMITS.max_change_run_ms = is_large and 0 or math.huge
+		local is_done = store.change({ "change " .. n .. ": ", thing.describe_value_after("title") }, function()
 			thing.set("title", "Title " .. n)
 			thing.set("kind", "thing")
-			thing.add_object_link("tags", store.named("tag " .. n), "a")
+			thing.add_object_link("tags", store.get_named_object("tag " .. n), "a")
 			book.set("text", text)
 			if content then book.set_content("image", content) end
 			for i = 1, is_large and CROWD or 0 do
-				local one = store.named("crowd " .. i)
+				local one = store.get_named_object("crowd " .. i)
 				one.set("kind", "crowd")
 				one.set("count", n)
 			end
 		end, function(why) is_ended, trouble = true, why end)
 		assert(is_done == not is_large)
 		while is_large and not is_ended do
-			keeper.work(0)
-			assert(is_ended or (store.named("crowd 1").number("count") or 0) == n - LARGE, "half a change can be seen")
+			keeper.process_pending_work(0)
+			assert(is_ended or (store.get_named_object("crowd 1").number("count") or 0) == n - LARGE, "half a change can be seen")
 		end
 		assert(not trouble, trouble)
 		ffi.C.mark(1, n)
 		if n % SETTLED == 0 then
-			keeper.settle(function() end)
+			keeper.sync(function() end)
 			ffi.C.mark(2, n)
 		end
 	end
@@ -245,24 +245,24 @@ local function cuts(directory, count, seed)
 			file:close()
 		end
 		local ok, trouble = pcall(function()
-			local database = assert(rows.open(sys.libraries.sqlite, directory .. "/left/things"))
-			local check = database:query("pragma integrity_check")
+			local database = assert(rows.open_database(sys.libraries.sqlite, directory .. "/left/things"))
+			local check = database:prepare("pragma integrity_check")
 			check:read_first_row({})
-			assert(check:text(1) == "ok", "damaged")
+			assert(check:get_text_or_blob(1) == "ok", "damaged")
 			database:close()
 			local keeper = assert(open(directory .. "/left/things"))
-			local store = keeper.person
-			local n = store.moment(math.huge)
+			local store = keeper.user_store
+			local n = store.find_last_change_until(math.huge)
 			assert(n >= settled, "a settled change is missing")
 			assert(n <= done + 1, "more than was done")
 			lost[#lost + 1] = math.max(done - n, 0)
 			for i = 0, THINGS - 1 do
 				local newest = n - (n - i) % THINGS
-				local thing = store.named("thing " .. i)
+				local thing = store.get_named_object("thing " .. i)
 				assert(thing.text("title") == (newest > 0 and "Title " .. newest or nil), "half a change: a title")
 				assert(#thing.links("tags") == math.floor((newest + THINGS - 1) / THINGS) or newest <= 0, "half a change: a tag")
 			end
-			local book = store.named("book")
+			local book = store.get_named_object("book")
 			assert(book.text("text") == texts[n], "half a change: the text")
 			assert(store.find_objects({ object_type = "thing" }).count_items() == math.min(n, THINGS), "half a change: the list")
 			for i = PICTURES, n, PICTURES do
@@ -271,13 +271,13 @@ local function cuts(directory, count, seed)
 			end
 			local large = n - n % LARGE
 			assert(store.find_objects({ object_type = "crowd" }).count_items() == (large > 0 and CROWD or 0), "half a large change: the list")
-			for i = 1, large > 0 and CROWD or 0 do assert(store.named("crowd " .. i).number("count") == large, "half a large change") end
+			for i = 1, large > 0 and CROWD or 0 do assert(store.get_named_object("crowd " .. i).number("count") == large, "half a large change") end
 			local earlier = math.random(0, n)
 			assert(book.at(earlier).text("text") == texts[earlier], "the past is another")
-			if n > 0 then assert(store.log(nil, 1)[1].says == "change " .. n .. ": Title " .. n, "half a change: the words") end
+			if n > 0 then assert(store.log(nil, 1)[1].description == "change " .. n .. ": Title " .. n, "half a change: the words") end
 			-- And it goes on.
 			store.change({ "x" }, function() book.set("text", "after it") end)
-			assert(store.moment(math.huge) == n + 1)
+			assert(store.find_last_change_until(math.huge) == n + 1)
 			keeper.close()
 		end)
 		if not ok then wrong, why = wrong + 1, why or trouble end
@@ -289,10 +289,10 @@ end
 
 local function other(directory, name, count)
 	local keeper = assert(open(directory .. "/things"))
-	local store = keeper.person
-	local counter = store.named("counter")
+	local store = keeper.user_store
+	local counter = store.get_named_object("counter")
 	for _ = 1, count do
-		store.change({ "count" }, function() counter.set("count", (counter.number("count") or 0) + 1) store.named(name).set("title", name) end)
+		store.change({ "count" }, function() counter.set("count", (counter.number("count") or 0) + 1) store.get_named_object(name).set("title", name) end)
 	end
 	-- Those that had to wait for the others' turn, too.
 	assert(keeper.close() == 0, "changes are lost")

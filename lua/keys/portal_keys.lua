@@ -3,7 +3,7 @@
 --   app_id: there has to be an application with this name, app_id.desktop, else GNOME refuses: by that it remembers the keys, and shows them in its settings
 --
 -- GNOME asks the person the first time and whenever there is a new wish. Hyprland gives no key by itself: the person writes one into its configuration.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local keys = require("keys.global_shortcuts")
 local problems = require("dbus.call_errors")
 local registry_made = require("dbus.made.org_freedesktop_host_portal_Registry")
@@ -15,7 +15,7 @@ local shortcuts_made = require("dbus.made.org_freedesktop_portal_GlobalShortcuts
 local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS } --: is(OPTIONS, services.CallOptions)
 -- The "XDG shortcuts" specification has the names of xkbcommon; these are the ones that differ.
 local NAMES = { tab = "Tab", enter = "Return", space = "space", escape = "Escape", backspace = "BackSpace", delete = "Delete", insert = "Insert", left = "Left", right = "Right", up = "Up", down = "Down",
 	page_up = "Page_Up", page_down = "Page_Down", home = "Home", ["end"] = "End", menu = "Menu", print = "Print" }
@@ -104,7 +104,7 @@ return function(tools, service, app_id)
 		local function why(problem)
 			--: is(problem, Optional(problems.Problem))
 			--: returns(String)
-			local trouble = bus_outcomes.error_result_from_problem(problem, false)
+			local trouble = results_from_bus_calls.error_result_from_problem(problem, false)
 			return results.error_message_from_result(trouble)
 		end
 		local function bind(path)

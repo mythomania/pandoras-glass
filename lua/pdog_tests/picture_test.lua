@@ -538,15 +538,15 @@ end
 function T.a_picture_of_a_store_is_opened_by_its_path()
 	local directory, now = support.directory(), 0
 	local keeper = assert(require("object_store.store").open({ library = support.sqlite, memory = memory, path = directory.path .. "/things", random_bytes = function(n) return ("r"):rep(n) end,
-		clock = function() return 1 end, log = fail, now_ms = function()
+		now_unix_seconds = function() return 1 end, log = fail, now_ms = function()
 			now = now + 1
 			return now
-		end, contents = require("object_store.blob_files").open({ files = support.files, memory = memory, directory = directory.path .. "/things-contents",
-			random_bytes = function(n) return ("r"):rep(n) end, clock = function() return 1 end }) }))
+		end, content_files = require("object_store.content_files").open_content_files({ files = support.files, memory = memory, directory = directory.path .. "/things-contents",
+			random_bytes = function(n) return ("r"):rep(n) end, now_unix_seconds = function() return 1 end }) }))
 	local content
-	keeper.take_in(path_of("four.jpg"), function(one, why) content = assert(one, why) end)
-	while keeper.work(5) do end
-	local picture = open({ path = keeper.path_of(content) })
+	keeper.import_file(path_of("four.jpg"), function(one, why) content = assert(one, why) end)
+	while keeper.process_pending_work(5) do end
+	local picture = open({ path = keeper.get_content_path(content) })
 	has(read(picture), "RGBW", "from the store")
 	picture:close()
 	keeper.close()

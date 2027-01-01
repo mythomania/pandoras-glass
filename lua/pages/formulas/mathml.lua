@@ -5,7 +5,7 @@ local source_mapped_xml = require("documents.source_mapped_xml")
 local dom_tree = require("pages.dom_tree")
 
 --: local Element = dom_tree.Element
---: local XmlElement = source_mapped_xml.Element
+--: local XmlElement = source_mapped_xml.SourceElement
 
 local M = {}
 
@@ -306,17 +306,17 @@ end
 function M.parse_mathml(source)
 	--: is(source, String)
 	--: returns(Optional(Element), Optional(String))
-	local root, error_message = source_mapped_xml.read(source, true, true)
+	local root, error_message = source_mapped_xml.parse(source, "XHTML")
 	if not root then return nil, error_message end
 	local function create_element_from_xml(xml_element)
 		--: is(xml_element, XmlElement)
 		--: returns(Element)
 		local element = dom_tree.create_element(xml_element.name, xml_element.attributes, -1, "math")
-		for _, node in ipairs(xml_element.nodes) do
+		for _, node in ipairs(xml_element.child_nodes) do
 			if node.discriminator == "text" then
 				local parts = {}
 				--: is(parts, List(String))
-				source_mapped_xml.decoded(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
+				source_mapped_xml.decode_text_segments(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
 				dom_tree.append_child(element, dom_tree.create_text(table.concat(parts)))
 			else dom_tree.append_child(element, create_element_from_xml(node)) end
 		end
@@ -325,7 +325,7 @@ function M.parse_mathml(source)
 	local function find_math_element(xml_element)
 		--: is(xml_element, XmlElement)
 		--: returns(Optional(XmlElement))
-		for _, node in ipairs(xml_element.nodes) do
+		for _, node in ipairs(xml_element.child_nodes) do
 			if node.discriminator == "element" then
 				local math_element = node.name == "math" and node or find_math_element(node)
 				if math_element then return math_element end

@@ -13,7 +13,7 @@ local on_disk = require("files.file_system")
 local results = require("results")
 local savings = require("files.save_queue")
 local streams = require("net.streams")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 local M = {}
 
@@ -82,17 +82,17 @@ function M.new(o)
 
 	-- One request with its redirects.
 	local function ask(goal, may, told)
-		--: is(goal, addresses.Address); is(may, May); is(told, Heard)
+		--: is(goal, addresses.Url); is(may, May); is(told, Heard)
 		--: returns(results.Operation)
 		local no = nil --: is(no, Optional(String))
-		local visitor = visiting({ dependencies = o.tools, keeps_cookies = false, headers = { { "Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" } }, reach_of = function(scheme, host, port)
-			if scheme == "http" then return o.to(host, port, dns.is_public) end
+		local visitor = visiting.create_url_fetcher({ dependencies = o.tools, has_cookies = false, headers = { { "Accept", "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" } }, get_allowed_connector = function(scheme, host, port)
+			if scheme == "http" then return o.to(host, port, dns.is_public_address) end
 			if scheme ~= "https" then return nil end
-			local reach, why = o.secure(host, port, dns.is_public)
+			local reach, why = o.secure(host, port, dns.is_public_address)
 			no = why
 			return reach
 		end, should_follow_redirect = function(address)
-			local is_fine = may(addresses.write(address))
+			local is_fine = may(addresses.serialize_url(address))
 			if not is_fine then no = "It redirects to " .. address.host .. ", which isn't allowed." end
 			return is_fine
 		end })
@@ -102,11 +102,11 @@ function M.new(o)
 	end
 
 	local function fetch(goal, may, told)
-		--: is(goal, addresses.Address); is(may, May); is(told, Heard)
+		--: is(goal, addresses.Url); is(may, May); is(told, Heard)
 		--: returns(Function({}, {}))
-		local tries, at, last = {}, 0, "Loading it isn't allowed." --: is(tries, List(addresses.Address)); is(at, Number); is(last, String)
+		local tries, at, last = {}, 0, "Loading it isn't allowed." --: is(tries, List(addresses.Url)); is(at, Number); is(last, String)
 		if goal.scheme == "http" and (goal.port or 80) == 80 then
-			local safe = addresses.read((addresses.write(goal):gsub("^http://([^/:?#]*):?%d*", "https://%1")))
+			local safe = addresses.parse_url((addresses.serialize_url(goal):gsub("^http://([^/:?#]*):?%d*", "https://%1")))
 			if safe then tries[1] = safe end
 		end
 		tries[#tries + 1] = goal
@@ -124,7 +124,7 @@ function M.new(o)
 			at = at + 1
 			local one = tries[at]
 			if not one then return finish(nil, last) end
-			if not may(addresses.write(one)) then return next_one() end
+			if not may(addresses.serialize_url(one)) then return next_one() end
 			running = ask(one, may, function(content, why)
 				if is_over then return end
 				if content then return finish(content, nil) end
@@ -157,7 +157,7 @@ function M.new(o)
 		if go then go() end
 	end
 	local function start(goal, one)
-		--: is(goal, addresses.Address); is(one, Fetching)
+		--: is(goal, addresses.Url); is(one, Fetching)
 		--: returns()
 		local path = path_of(one.address)
 		local function go()
@@ -180,7 +180,7 @@ function M.new(o)
 	end
 
 	local own = { get = function(text, wanted, told)
-		local goal, is_over, stop = addresses.read(text), false, function() end --: is(stop, Function({}, {}))
+		local goal, is_over, stop = addresses.parse_url(text), false, function() end --: is(stop, Function({}, {}))
 		local function hear(content, why)
 			--: is(content, Optional(String)); is(why, Optional(String))
 			if not is_over then
@@ -192,8 +192,8 @@ function M.new(o)
 		o.tools.schedule(function()
 			if is_over then return end
 			if not goal or goal.host == "" then return hear(nil, "It isn't a web URL.") end
-			goal.fragment, goal.login = nil, nil
-			local address = addresses.write(goal)
+			goal.fragment, goal.userinfo = nil, nil
+			local address = addresses.serialize_url(goal)
 			local path = path_of(address)
 			local known = path and o.files.status(path)
 			if path and known and o.now_unix_seconds() - known.mtime < FRESH then

@@ -5,7 +5,7 @@ local xml = require("net.xml")
 
 local M = {}
 
---: local Element = xml.Element
+--: local Element = xml.XmlElement
 
 local function create_name_set(words)
 	--: is(words, String)
@@ -86,7 +86,7 @@ function M.create_parser(character_reference_list)
 
 	return function(text)
 		--: is(text, String)
-		local root = xml.element("", "")
+		local root = xml.create_element("", "")
 		local open_elements, position = { root }, 1
 		--: is(open_elements, List(Element))
 		local function get_current_element()
@@ -129,7 +129,7 @@ function M.create_parser(character_reference_list)
 				local lowercase_name = (name or ""):lower()
 				if lowercase_name == "br" then
 					local nodes = get_current_element().nodes
-					nodes[#nodes + 1] = { discriminator = "element", element = xml.element("br", "") }
+					nodes[#nodes + 1] = { discriminator = "element", element = xml.create_element("br", "") }
 				end
 				for i = #open_elements, 2, -1 do
 					local open_element = open_elements[i]
@@ -142,7 +142,7 @@ function M.create_parser(character_reference_list)
 				end
 			elseif text:find("^<%a", tag_position) then
 				local name, name_end = text:match("^<([^%s/>]+)()", tag_position)
-				local element, is_complete = xml.element((name or ""):lower(), ""), false
+				local element, is_complete = xml.create_element((name or ""):lower(), ""), false
 				position = name_end or #text + 1
 				while true do
 					position = text:match("^[%s/]*()", position) or position

@@ -6,8 +6,8 @@ local worker_processes = require("worker_process")
 local converting_companion = require("image.conversion_worker")
 local films = require("video.video_reader")
 local flattened_reading = require("image.flattened_reading")
-local drawings = require("svg.drawings")
-local letters = require("svg.text_outlines")
+local svg_image_renderer = require("svg.svg_image_renderer")
+local text_outlines = require("svg.text_outlines")
 local libraries_of = require("video.ffmpeg_libraries")
 local pictures = require("image.image_reader")
 local picture_libraries = require("image.libraries")
@@ -19,13 +19,13 @@ return function(shared, architecture, folder, fonts, unix_time)
 	--: is(shared, films.VideoReaderOptions)
 	--: is(architecture, String)
 	--: is(folder, Optional(String))
-	--: is(fonts, letters.FontProvider)
+	--: is(fonts, text_outlines.FontProvider)
 	--: is(unix_time, Function({}, { Number }))
 	local libraries = libraries_of.find_libraries({ files = shared.files, root = shared.root, architecture = architecture, folder = folder })
 	local opts = { files = shared.files, memory = shared.memory, root = shared.root, event_loop = shared.event_loop, start_process = shared.start_process, now_ms = shared.now_ms, libraries = libraries }
 	--: is(opts, films.VideoReaderOptions)
 	local its = { files = shared.files, memory = shared.memory, root = shared.root, event_loop = shared.event_loop, start_process = shared.start_process, now_ms = shared.now_ms, libraries = libraries,
-		vector_image_renderer = drawings({ fonts = fonts, schedule = shared.event_loop.schedule, now_ms = shared.now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = shared.now_ms, schedule = shared.event_loop.schedule, now_unix_seconds = unix_time, memory = shared.memory }) }
+		vector_image_renderer = svg_image_renderer.create_svg_image_renderer({ fonts = fonts, schedule = shared.event_loop.schedule, now_ms = shared.now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = shared.now_ms, schedule = shared.event_loop.schedule, now_unix_seconds = unix_time, memory = shared.memory }) }
 	--: is(its, pictures.ImageReaderOptions)
 	local picture = pictures.create_image_reader(its)
 	local write_pictures = writing.create_image_encoder({ files = shared.files, memory = shared.memory, root = shared.root, start_process = shared.start_process,

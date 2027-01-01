@@ -5,7 +5,7 @@
 -- changes (org.freedesktop.systemd1(5)): PropertiesChanged of every unit through one rule, UnitNew and UnitRemoved. A bus lets a connection have a few hundred rules, so not one per unit.
 --   UnitRemoved: systemd has forgotten the unit, which it does with one that doesn't run. If it has a file, it's still a service, stopped; otherwise it's gone
 --   UnitFilesChanged and Reloading: what is enabled, or what the files say, can be other for any unit, and UnitFileState tells nobody: the follower is told to list again
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local calls = require("dbus.calls")
 local manager = require("dbus.made.org_freedesktop_systemd1_Manager")
 local messages = require("dbus.messages")
@@ -29,7 +29,7 @@ local PATH = "/org/freedesktop/systemd1"
 local PROPERTIES = "org.freedesktop.DBus.Properties"
 local ENDING = ".service"
 local PATTERNS = { "*" .. ENDING }
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS }
 --: is(OPTIONS, services.CallOptions)
 -- How many units are asked for their time at once.
 local AT_ONCE = 16
@@ -167,7 +167,7 @@ return function(tools, service)
 			told(trouble)
 		end
 		units.list_loaded(steps, PATTERNS, fail, function(loaded)
-			bus_outcomes.ask(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, PATTERNS, OPTIONS, done) end, fail, function(files)
+			results_from_bus_calls.run_call(steps, false, function(done) return manager.call.ListUnitFilesByPatterns(object, {}, PATTERNS, OPTIONS, done) end, fail, function(files)
 				local all, paths, running = {}, {}, {} --: is(all, Map(String, Known)); is(paths, Map(String, String)); is(running, List(Known))
 				local order = {} --: is(order, List(String))
 				for _, one in ipairs(loaded) do

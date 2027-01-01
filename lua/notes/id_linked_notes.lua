@@ -28,9 +28,9 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Scheme = { written = Function({ String, Boolean }, { String }), read = Function({ String }, { Optional(String) }), nothing = Optional(Function({ String }, { String })), title_in = Optional(Function({ String }, { Optional(String) })) }
---: Options = { tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
+--: Options = { tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
 
---: Called = { name = String, block = documents.Block }
+--: Called = { name = String, block = documents.DocumentBlock }
 
 M.names = { day = "day", is_to_do = "to do", due = "due", done_at = "done at" }
 
@@ -139,7 +139,7 @@ function M.notation(options)
 		--: returns(List(Called))
 		local all, known = {}, {}
 		--: is(all, List(Called)); is(known, Set(String))
-		for _, block in ipairs(documents.texts(read_.document.blocks)) do
+		for _, block in ipairs(documents.list_text_blocks(read_.document.blocks)) do
 			if block.discriminator ~= "heading" then continue end
 			local first = name_of(block.text)
 			local name, number = first, 2

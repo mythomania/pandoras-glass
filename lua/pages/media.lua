@@ -9,18 +9,18 @@ local M = {}
 -- prefers.
 -- get_zero_width_ratio: returns the advance of "0" in the font for these families, divided by the font size.
 --: MediaEnvironment = { viewport_width = Number, viewport_height = Number, screen_width = Number, screen_height = Number, device_pixel_ratio = Number, prefers_dark = Boolean, default_font_size = Number, get_zero_width_ratio = Function({ List(String) }, { Number }) }
--- "unknown" if the query uses a feature that we don't know.
---: QueryResult = OneOf("yes", "no", "unknown")
+-- The result of a media query or a condition of @supports: "unknown" if it uses a feature that we don't know.
+--: ConditionResult = OneOf("yes", "no", "unknown")
 
 local function negate(result)
-	--: is(result, QueryResult)
-	--: returns(QueryResult)
+	--: is(result, ConditionResult)
+	--: returns(ConditionResult)
 	if result == "yes" then return "no" elseif result == "no" then return "yes" end
 	return "unknown"
 end
 local function to_query_result(is_match)
 	--: is(is_match, Boolean)
-	--: returns(QueryResult)
+	--: returns(ConditionResult)
 	return is_match and "yes" or "no"
 end
 
@@ -89,7 +89,7 @@ local REVERSED_OPERATORS = { ["<"] = ">", [">"] = "<", ["<="] = ">=", [">="] = "
 -- Evaluates what is inside the parentheses of a media feature. width_breakpoints: receives the widths that it compares with.
 local function evaluate_media_feature(tokens, environment, width_breakpoints)
 	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
-	--: returns(QueryResult)
+	--: returns(ConditionResult)
 	tokens = css.trim_whitespace(tokens)
 	local first_token = tokens[1]
 	if not first_token then return "unknown" end
@@ -156,7 +156,7 @@ local evaluate_media_condition
 -- Evaluates one operand of a condition and returns the position after it.
 local function evaluate_media_in_parens(tokens, position, environment, width_breakpoints)
 	--: is(tokens, List(Token)); is(position, Number); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
-	--: returns(QueryResult, Number)
+	--: returns(ConditionResult, Number)
 	local token = tokens[position]
 	if not token then return "unknown", position + 1 end
 	if token.token_type ~= "(" then
@@ -175,9 +175,9 @@ end
 
 function evaluate_media_condition(tokens, environment, width_breakpoints)
 	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
-	--: returns(QueryResult)
+	--: returns(ConditionResult)
 	local result, position, operator, is_negated = nil, 1, "", false
-	--: is(result, Optional(QueryResult))
+	--: is(result, Optional(ConditionResult))
 	while position <= #tokens do
 		local token = tokens[position]
 		if not token then break end
@@ -200,11 +200,11 @@ end
 
 local function evaluate_media_query_list(tokens, environment, width_breakpoints)
 	--: is(tokens, List(Token)); is(environment, MediaEnvironment); is(width_breakpoints, Optional(List(Number)))
-	--: returns(QueryResult)
+	--: returns(ConditionResult)
 	tokens = css.trim_whitespace(tokens)
 	if #tokens == 0 then return "yes" end
 	local list_result = "no"
-	--: is(list_result, QueryResult)
+	--: is(list_result, ConditionResult)
 	for _, query_tokens in ipairs(css.split_tokens(tokens, ",")) do
 		local query, is_negated, media_type = css.trim_whitespace(query_tokens), false, nil
 		--: is(media_type, Optional(String))
@@ -229,7 +229,7 @@ local function evaluate_media_query_list(tokens, environment, width_breakpoints)
 			if token then condition_tokens[#condition_tokens + 1] = token end
 		end
 		local query_result = "yes"
-		--: is(query_result, QueryResult)
+		--: is(query_result, ConditionResult)
 		if media_type and media_type ~= "all" and media_type ~= "screen" then query_result = "no" end
 		if #condition_tokens > 0 then
 			-- Also evaluated for other media types, which only adds unneeded width breakpoints.
@@ -246,7 +246,7 @@ end
 -- An empty list matches.
 function M.evaluate(tokens, environment)
 	--: is(tokens, List(Token)); is(environment, MediaEnvironment)
-	--: returns(QueryResult)
+	--: returns(ConditionResult)
 	return evaluate_media_query_list(tokens, environment, nil)
 end
 

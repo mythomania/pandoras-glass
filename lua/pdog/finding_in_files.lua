@@ -59,7 +59,7 @@ return function(o)
 		--: is(around, way.ViewerContext); is(of_folder, way.Files); is(saved, Optional(Json)); is(close, Function({}, {}))
 		local texts, path = of_folder.texts, of_folder.path
 		local worked, was = pcall(function() return saved and values.expect_fields(saved) or {} end)
-		local noted, before = changes.new(), worked and was or {}
+		local noted, before = changes.create_change_log(), worked and was or {}
 		--: is(before, Map(String, Json))
 		local timer, shows, running = nil, nil, nil --: is(timer, Optional(timers.Timer)); is(shows, Optional(timers.Timer)); is(running, Optional(results.Operation))
 		local is_on, checks, typed = true, {}, {} --: is(checks, Map(String, Boolean)); is(typed, Map(String, fields.Field))
@@ -105,9 +105,9 @@ return function(o)
 			--: returns(Optional(Language))
 			local known, text = spoken[index], in_list[index]
 			if known or not text then return known end
-			local language, outer = languages.find_by_file(o.coloring.languages, text.address:match("[^/]*$") or "", text.content)
+			local language, outer = languages.find_language_by_file(o.coloring.languages, text.address:match("[^/]*$") or "", text.content)
 			local new = { name = language and language.name or "", outer = outer and outer.name, code = nil } --: is(new, Language)
-			if language and not PROSE[language.name] then new.code = { line_comment_marker = language.line, block_comment_markers = language.block_comment_markers, default_indentation = nil } end
+			if language and not PROSE[language.name] then new.code = { line_comment_marker = language.line_comment_marker, block_comment_markers = language.block_comment_markers, default_indentation = nil } end
 			spoken[index] = new
 			return new
 		end
@@ -158,7 +158,7 @@ return function(o)
 				review = edit_reviews.new({ edit_set = { title = "Matches", texts = new_texts, entries = entries, validate_content = nil }, is_proposal = replaces(), open_entry = open_match, now_ms = around.now_ms, ui_state = around.kept, get_text_name = function(address) return names[address] or address end, create_highlighting_session = function(index, read)
 					local language = language_of(index)
 					if not language or language.name == "" then return nil end
-					return o.coloring.colorer.open(language.name, read, language.outer)
+					return o.coloring.colorer.open_session(language.name, read, language.outer)
 				end, get_code_options = function(index)
 					local language = language_of(index)
 					return language and language.code
@@ -326,7 +326,7 @@ return function(o)
 		local function page(sheet)
 			--: is(sheet, looks.StyleSheet)
 			--: returns(things.Page)
-			noted:read("page")
+			noted:record_read("page")
 			local lines, options = {}, {} --: is(lines, List(things.PageElement)); is(options, List(things.PageElement))
 			for _, id in ipairs(TYPED) do
 				local field, label = typed[id], LABELS[id] or ""
@@ -395,7 +395,7 @@ return function(o)
 			for _, id in ipairs(CHECKS) do out[id] = checks[id] == true end
 			return { discriminator = "object", fields = out }
 		end, actions = function()
-			noted:read("page")
+			noted:record_read("page")
 			local out = {} --: is(out, List(invoking.Action))
 			local function add(id, run)
 				--: is(id, String); is(run, Function({}, {}))

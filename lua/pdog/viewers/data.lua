@@ -125,7 +125,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 		--: is(join, open_text.Join)
 		open_text.open(around, coloring, join, function(text)
 			if not text then return told(nil) end
-			local noted, saved, scale = changes.new(), text.saved, 1
+			local noted, saved, scale = changes.create_change_log(), text.saved, 1
 			local chosen = nil --: is(chosen, Optional(String))
 			for _, one in ipairs({ "text", "tree", "table", "graph" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
@@ -270,7 +270,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local one, level, unset, options = line.entry, line.level, line.unset, structure.can_change() and descriptions.choices(line.data_type) or nil
 				if one.node_type == "comment" then return { { style_rule = at_level("comment", level + 1, rule("comment").text_color), text = structure.shown(one) } } end
 				local typed = now and now.key == key and now or nil
-				noted:read("unfolded")
+				noted:record_read("unfolded")
 				local rendered = not typed and rendered_of(line) or nil
 				-- The name, or the position in a list.
 				local name_look, holds = at_level("name", level, nil), one.node_type == "record" or one.node_type == "list"
@@ -296,7 +296,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					for _, each in ipairs(options) do is_known = is_known or each == now end
 					out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", children = { { discriminator = "one_of", key = "one", accessible_name = one.name or "", item_source = options_of(options, not is_known and now or nil), selected_key = now, set_selected_key = function(text) if text ~= now then structure.pick(key, text) end end } } } }
 				elseif is_font then
-					noted:read("font list")
+					noted:record_read("font list")
 					local now, type_ = unset and unset.default_text or not unset and structure.typed_of(one) or nil, line.data_type
 					local is_known = false
 					for _, each in ipairs(families_of and families_of() or {}) do is_known = is_known or each.name == now end
@@ -386,7 +386,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					told_schema()
 				end)
 			end
-			-- In the text view, a Helper reads the text. read: what it has read last. described: what the tree goes by.
+			-- In the text view, a LanguageAssistant reads the text. read: what it has read last. described: what the tree goes by.
 			local read, described, remove_helper = nil, nil, nil --: is(read, Optional(language.Doc)); is(described, Optional(descriptions.Description)); is(remove_helper, Optional(Function({}, {})))
 			local function help_with_text(so)
 				--: is(so, Boolean)
@@ -395,7 +395,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				remove_helper, read = nil, nil
 				if remove then remove() end
 				if not so or around.is_derived then return end
-				remove_helper = text_help(around, tools, text.field, "data"):add_helper(helping.new({ event_loop = tools, description = function(_, doc)
+				remove_helper = text_help(around, tools, text.field, "data"):add_assistant(helping.new({ event_loop = tools, description = function(_, doc)
 					if read ~= doc then
 						read = doc
 						-- It may name another schema now.
@@ -684,10 +684,10 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			end
 
 			local made = { page = function()
-				noted:read("page")
+				noted:record_read("page")
 				local now = seen
 				if now then
-					now.grid.changes:read("about")
+					now.grid.changes:record_read("about")
 					local data_sheet = around.get_theme("data", around.resource).data(scale)
 					local top, path = text.top(data_sheet), structure.path()
 					top[#top + 1] = { discriminator = "text", key = "path", style_rule = data_sheet.path, text = path == "" and "Whole file" or path }
@@ -744,7 +744,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				text.field:set_help(nil)
 				text.close(tell)
 			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, notes = function()
-				noted:read("page")
+				noted:record_read("page")
 				if not is_text then return nil, false end
 				return text_place(around, text.field)
 			end, text = function()
@@ -875,7 +875,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				add("entry_down", function() structure.move(1) end)
 				return out
 			end, choosers = function()
-				noted:read("page")
+				noted:record_read("page")
 				return seen and seen.choosers() or {}
 			end, label = function(id)
 				local now = seen

@@ -39,7 +39,7 @@ local EXCERPT = 40
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Encoded)
-	local around, saved, noted = o.around, o.saved, changes.new()
+	local around, saved, noted = o.around, o.saved, changes.create_change_log()
 	-- id: the encoding of what was read last. is_guess: nobody has said it. chosen: the person has. is_asked: the choice is seen, also if it isn't a guess.
 	local id, is_guess, chosen, is_asked = "utf-8", false, nil, false --: is(chosen, Optional(String))
 	local written, next_written = text_files.unwritten("utf-8"), nil --: is(next_written, Optional(encodings.EncodingInfo))
@@ -210,7 +210,7 @@ function M.new(o)
 			if not bytes then around.show_message("Saved as UTF-8: " .. text_files.label(written.encoding_id) .. " can't encode all of its characters.") end
 			return bytes or content
 		end, on = function(changed_, is_unsaved_) changed, is_unsaved = changed_, is_unsaved_ end, top = function(rule)
-			noted:read("encoding")
+			noted:record_read("encoding")
 			local out = {} --: is(out, List(things.PageElement))
 			if not is_guess and not is_asked and written.invalid_code_unit_count == 0 then return out end
 			local count = written.invalid_code_unit_count
@@ -221,7 +221,7 @@ function M.new(o)
 			out[#out + 1] = { discriminator = "one_of", key = "encoding", accessible_name = "Encoding", item_source = source, selected_key = id, set_selected_key = choose }
 			return out
 		end, is_other = function()
-			noted:read("encoding")
+			noted:record_read("encoding")
 			return id ~= "utf-8" or written.invalid_code_unit_count > 0
 		end, to_utf8 = function() next_written = text_files.unwritten("utf-8") end, actions = function(add)
 			add("change_encoding", function()

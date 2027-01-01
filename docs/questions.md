@@ -313,7 +313,7 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Sourced files:** ShellCheck follows them only if its settings say so (`external-sources=true`). Taken: its own default.
 - **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
 - **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
-- **The web page** gets neither yet. The path exists (`pdog/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
+- **The web page** gets neither yet. The path exists (`pdog/device_helpers.lua` gives a LanguageAssistant by file name, `page/helped.js` marks what it finds). Needed: these LanguageAssistants added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
 - **Run starts a file with all that the person may do,** not shut in: a script is run to do something on this computer. So "Run…" is only an action, never what opening a file does, and it asks first. A setting to shut runs in?
 - **The question is asked once per version of a file** (its size and times), and again after the app restarts. Enter is on Cancel. Taken: agreement isn't kept on disk. The question isn't marked as dangerous yet: that marking (`is_destructive`, commit 7704509e) isn't in `together`.
 - **What runs is the file on disk.** With unsaved changes the question says so and its button is "Save and run"; nothing is saved without that.
@@ -694,7 +694,7 @@ The user said: "can be popups on compositors that arent wrong right". The adapte
 - **Everything beside or over a window that has no grab goes that way**, not only the controls: tips, notices, panels such as the filter's. Menus stay popups.
 - **The setting** is `controls_beside_windows` under `desktop`, with `by_desktop`, `popups` and `part_of_window`. `part_of_window` does something only where the desktop says where windows are, and was tried on sway only; on Hyprland it changes nothing, as a part outside of a window gets no pointer there.
 - **They're fitted to the workspace**, or to those of all monitors that the window lies on, not the whole screen as sway fits popups: a part of a window is under sway's bar.
-- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second only if a control was pushed in by an edge before or the window lies on several monitors; one that moves towards an edge that way stays cut off until the pointer or the focus enters or leaves.
+- **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second.
 
 ## Keys in hover texts
 

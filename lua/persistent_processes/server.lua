@@ -6,14 +6,14 @@ local json = require("web.json")
 local kept_programs = require("persistent_processes.persistent_process")
 local messages = require("object_store.length_prefixed_messages")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local streams = require("net.streams")
 local wire = require("persistent_processes.protocol")
 
 --: local KeptProgram = kept_programs.KeptProgram
 --: local Fields = schema.Fields
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 -- With more waiting to leave, whoever follows waits (bytes).
 local FULL = 1048576
 -- What isn't kept has so long to end by itself once nobody is there any more.
@@ -177,8 +177,8 @@ return function(kept, tools)
 			for _, one in ipairs(own_programs) do one.end_program(PATIENCE_MS, function() one.remove_program(function() end) end) end
 			ended()
 		end
-		local read = messages.reader()
-		link = streams.link(stream, { on_data = function(data)
+		local read = messages.create_message_decoder()
+		link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do if not is_over then heard(message) end end
 		end, on_ended = finish, on_bytes_sent = function()
 			if not link or link:get_buffered_byte_count() > FULL / 2 then return end

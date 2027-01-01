@@ -6,7 +6,7 @@ local dom_tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 --: local Element = dom_tree.Element
---: local XmlElement = source_mapped_xml.Element
+--: local XmlElement = source_mapped_xml.SourceElement
 
 local M = {}
 
@@ -33,7 +33,7 @@ end
 local function read_argument(reader, xml_element, name)
 	--: is(reader, Reader); is(xml_element, XmlElement); is(name, String)
 	--: returns(Element)
-	local child = source_mapped_xml.child(xml_element, name)
+	local child = source_mapped_xml.find_child_element(xml_element, name)
 	local elements = child and reader.read_children(reader, child) or {}
 	local first_element = elements[1]
 	return first_element and #elements == 1 and first_element or create_element_with_children("mrow", {}, elements)
@@ -43,10 +43,10 @@ end
 local function get_property(xml_element, properties_name, name)
 	--: is(xml_element, XmlElement); is(properties_name, String); is(name, String)
 	--: returns(Optional(String))
-	local properties_element = source_mapped_xml.child(xml_element, properties_name)
-	local property_element = properties_element and source_mapped_xml.child(properties_element, name)
+	local properties_element = source_mapped_xml.find_child_element(xml_element, properties_name)
+	local property_element = properties_element and source_mapped_xml.find_child_element(properties_element, name)
 	if not property_element then return nil end
-	return source_mapped_xml.attribute(property_element, "val") or ""
+	return source_mapped_xml.find_attribute_by_local_name(property_element, "val") or ""
 end
 local function is_property_on(xml_element, properties_name, name)
 	--: is(xml_element, XmlElement); is(properties_name, String); is(name, String)
@@ -63,7 +63,7 @@ local function read_run(reader, run_element, elements)
 	--: returns()
 	local parts = {}
 	--: is(parts, List(String))
-	for _, text_element in ipairs(source_mapped_xml.children(run_element, "t")) do parts[#parts + 1] = source_mapped_xml.plain(reader.source, text_element, false) end
+	for _, text_element in ipairs(source_mapped_xml.list_child_elements(run_element, "t")) do parts[#parts + 1] = source_mapped_xml.get_text_content(reader.source, text_element, false) end
 	local text = table.concat(parts)
 	if is_property_on(run_element, "rPr", "nor") then
 		if text ~= "" then elements[#elements + 1] = create_token("mtext", (text:gsub("^ ", "\194\160"):gsub(" $", "\194\160")), {}) end
@@ -139,7 +139,7 @@ function CONVERTERS.d(reader, xml_element)
 	local children = {}
 	--: is(children, List(Element))
 	if opening_delimiter ~= "" then children[1] = create_token("mo", opening_delimiter, { form = "prefix", stretchy = "true" }) end
-	for i, argument in ipairs(source_mapped_xml.children(xml_element, "e")) do
+	for i, argument in ipairs(source_mapped_xml.list_child_elements(xml_element, "e")) do
 		if i > 1 and separator ~= "" then children[#children + 1] = create_token("mo", separator, { form = "prefix", stretchy = "true" }) end
 		children[#children + 1] = create_element_with_children("mrow", {}, reader.read_children(reader, argument))
 	end
@@ -170,10 +170,10 @@ end
 function CONVERTERS.m(reader, xml_element)
 	local rows = {}
 	--: is(rows, List(Element))
-	for r, row_element in ipairs(source_mapped_xml.children(xml_element, "mr")) do
+	for r, row_element in ipairs(source_mapped_xml.list_child_elements(xml_element, "mr")) do
 		local cells = {}
 		--: is(cells, List(Element))
-		for c, argument in ipairs(source_mapped_xml.children(row_element, "e")) do cells[c] = create_element_with_children("mtd", {}, reader.read_children(reader, argument)) end
+		for c, argument in ipairs(source_mapped_xml.list_child_elements(row_element, "e")) do cells[c] = create_element_with_children("mtd", {}, reader.read_children(reader, argument)) end
 		rows[r] = create_element_with_children("mtr", {}, cells)
 	end
 	return create_element_with_children("mtable", {}, rows)
@@ -181,7 +181,7 @@ end
 function CONVERTERS.eqArr(reader, xml_element)
 	local rows = {}
 	--: is(rows, List(Element))
-	for r, argument in ipairs(source_mapped_xml.children(xml_element, "e")) do rows[r] = create_element_with_children("mtr", {}, { create_element_with_children("mtd", { style = "text-align: left; padding-left: 0; padding-right: 0" }, reader.read_children(reader, argument)) }) end
+	for r, argument in ipairs(source_mapped_xml.list_child_elements(xml_element, "e")) do rows[r] = create_element_with_children("mtr", {}, { create_element_with_children("mtd", { style = "text-align: left; padding-left: 0; padding-right: 0" }, reader.read_children(reader, argument)) }) end
 	return create_element_with_children("mtable", { displaystyle = "true" }, rows)
 end
 function CONVERTERS.box(reader, xml_element) return read_argument(reader, xml_element, "e") end
@@ -199,7 +199,7 @@ local function read_children(reader, xml_element)
 	--: returns(List(Element))
 	local elements = {}
 	--: is(elements, List(Element))
-	for _, node in ipairs(xml_element.nodes) do
+	for _, node in ipairs(xml_element.child_nodes) do
 		if node.discriminator == "element" then
 			local name, convert = node.name, CONVERTERS[node.name]
 			if name == "r" and node.prefix ~= "w" then read_run(reader, node, elements)
@@ -218,11 +218,11 @@ end
 function M.parse_omml(source)
 	--: is(source, String)
 	--: returns(Optional(Element), Optional(String))
-	local root, error_message = source_mapped_xml.read(source, false, false)
+	local root, error_message = source_mapped_xml.parse(source, "XML")
 	if not root then return nil, error_message end
 	local reader = { source = source, unsupported_element = nil, read_children = read_children }
 	--: is(reader, Reader)
-	local display_formula = source_mapped_xml.child(root, "oMathPara")
+	local display_formula = source_mapped_xml.find_child_element(root, "oMathPara")
 	local elements = read_children(reader, display_formula or root)
 	local unsupported_element = reader.unsupported_element
 	if unsupported_element then return nil, unsupported_element end

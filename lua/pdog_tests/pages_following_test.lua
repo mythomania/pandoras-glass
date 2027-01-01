@@ -35,7 +35,7 @@ end
 
 function CHECKS.a_file_that_others_write(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
-	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.format(markdown.reader.formats, markdown.format))), 1000)
+	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format))), 1000)
 	own.open()
 	world.run(function() return own.following:get_error_message() ~= nil end)
 	eq(own.text(), "")
@@ -100,8 +100,8 @@ end
 
 function CHECKS.colors_for_code(world, _, eq)
 	local markdown = samples.FORMATS.markdown(world)
-	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.format(markdown.reader.formats, markdown.format))))
-	local lua = require("documents.lua_syntax").reader(world.tools, support.load("../annotated_lua/parser.lua")(support.load("../annotated_lua/syntax.lua")))
+	local own = shown(world, "notes.md", watched_file.create_document_reader(markdown.reader, assert(documents.find_format_by_name(markdown.reader.supported_formats, markdown.format))))
+	local lua = require("documents.lua_syntax").create_reader(world.tools, support.load("../annotated_lua/parser.lua")(support.load("../annotated_lua/syntax.lua")))
 	local asked = {}
 	own.get_syntax_tree = code_highlighting.create(function(language)
 		asked[#asked + 1] = language

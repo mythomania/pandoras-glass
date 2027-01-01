@@ -103,7 +103,7 @@ return function(o)
 				--: is(area, Optional(turned.ImageRectangle))
 				--: returns(shown.LargeImage)
 				local own_picture = address and not area and picture_at(address, width, height) or nil
-				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.new(), tiles = tiles, address = address } --: is(large, tiled.Large)
+				local large = { width = width, height = height, part = area, changes = tiles and tiles.changes or changes.create_change_log(), tiles = tiles, address = address } --: is(large, tiled.Large)
 				return pictures.give({ picture = own_picture, large = not own_picture and large or nil })
 			end
 			-- The same one for all of it, so that the elements that show it stay.

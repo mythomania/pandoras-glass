@@ -45,7 +45,7 @@ local IMPLS, CHECKS = {}, {}
 
 local function in_folder(world, folder_of)
 	local own, there, kept = site(world), world.directory(), world.directory()
-	local visitor = require("net.fetch_url")({ dependencies = world.tools, headers = {}, keeps_cookies = false, reach_of = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
+	local visitor = require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = {}, has_cookies = false, get_allowed_connector = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
 	local function open() return world.value(function(told) return require("downloads.folder_download").open({ tools = world.tools, visitor = visitor, folder = world.folder(there.path), kept = world.folder(kept.path), piece_bytes = 100000, retry_ms = 50 }, told) end) end
 	local made = { site = own, there = there, downloads = open() }
 	made.start = function(name) return world.value(function(told) return made.downloads.start("http://127.0.0.1:" .. own.port .. "/" .. name, told) end) end
@@ -178,6 +178,30 @@ function tests.another_file_under_the_same_address()
 	local state = until_(world, heard, "complete")
 	eq(state.files[1].path, "a b.txt")
 	assert(own.there.read("a b.txt") == new, "it's a mix of both")
+	world.close()
+end
+
+-- net.downloader: a URL that it refuses is reported like any other failure, after the call has returned, and not at all once it is canceled.
+function tests.a_url_that_cannot_be_downloaded()
+	local world = neighbors.new(support)
+	local function refuse_connector() error("nothing may be opened for this") end
+	local download = require("net.downloader").create_downloader({ dependencies = world.tools, max_content_bytes = 1000, create_tcp_connector = refuse_connector, create_tls_connector = refuse_connector })
+	local messages, has_returned = {}, false
+	local function note(content, error_message)
+		assert(has_returned, "the callback was called before the call returned")
+		assert(content == nil)
+		messages[#messages + 1] = error_message
+	end
+	download("ftp://127.0.0.1/x", note)
+	has_returned = true
+	world.run(function() return #messages > 0 end)
+	eq(messages[1], "only http and https URLs can be downloaded")
+
+	local canceled_messages, is_later = {}, false
+	download("ftp://127.0.0.1/x", function(_, error_message) canceled_messages[#canceled_messages + 1] = error_message end).cancel()
+	world.tools.schedule(function() is_later = true end, world.tools.now_ms() + 20)
+	world.run(function() return is_later end)
+	eq(#canceled_messages, 0)
 	world.close()
 end
 

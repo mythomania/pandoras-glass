@@ -44,7 +44,7 @@ local SEARCH_OPTIONS = { { id = "case", text = "Match case" }, { id = "word", te
 function M.new(ui_state)
 	--: is(ui_state, persistent_state.UiState)
 	--: returns(Search)
-	local self = setmetatable({ ui_state = ui_state, changes = change_tracking.new(), content_name = "", searchable_content = nil, previous_focus_path = nil, mode = "find", restore_caret = nil, replacement_message = "" }, Search)
+	local self = setmetatable({ ui_state = ui_state, changes = change_tracking.create_change_log(), content_name = "", searchable_content = nil, previous_focus_path = nil, mode = "find", restore_caret = nil, replacement_message = "" }, Search)
 	--: is(self.searchable_content, Optional(SearchableContent)); is(self.mode, text_fields.SearchMode); is(self.previous_focus_path, Optional(String)); is(self.restore_caret, Optional(Function({}, {})))
 	return self
 end
@@ -161,7 +161,7 @@ end
 function Search:create_search_bar(style_sheet)
 	--: is(style_sheet, style_sheets.StyleSheet)
 	--: returns(Optional(page_description.GroupElement))
-	self.changes:read("")
+	self.changes:record_read("")
 	local searched = self.searchable_content
 	if not searched then return nil end
 	local field = get_search_field(self)

@@ -18,8 +18,8 @@ local function asked_for(request, name)
 end
 local function answer_json(text) return 200, { ["Content-Type"] = "application/json" }, text end
 local function connect(world, site, description, headers)
-	local read = assert(require("net.openapi").read(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
-	return require("net.routes").connect(world.tools, world.to(site.port), read.service_description, read.routes, { base = "", headers = headers or {} })
+	local read = assert(require("net.openapi").service_from_document(assert(json.parse(support.read(support.root .. "/data/net/" .. description), 100))))
+	return require("net.routes").connect(world.tools, world.to(site.port), read.service_description, read.routes, { base_path = "", headers = headers or {} })
 end
 local function reader() return require("pages.html").create_xml_tree_parser(support.read(support.root .. "/data/net/html-entities.txt")) end
 
@@ -64,7 +64,7 @@ function IMPLS.any_shop(world)
 		for _, one in ipairs(GOODS) do if request.target == "/thing/" .. one.id then return 200, page, "<h1>" .. one.title .. "</h1><p>" .. one.text .. "<br>and more" end end
 		return 404, page, ""
 	end)
-	local visitor = require("net.fetch_url")({ dependencies = world.tools, headers = {}, keeps_cookies = true, reach_of = function(_, _, port) return world.to(port) end })
+	local visitor = require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = {}, has_cookies = true, get_allowed_connector = function(_, _, port) return world.to(port) end })
 	local web = require("pages.fetched_page")({ tools = world.tools, visitor = visitor, read = reader(), most_bytes = 1e6 })
 	local address = "http://127.0.0.1:" .. site.port
 	return { site = site, store = require("app_stores.schema_org_products").store({ tools = world.tools, web = web, name = "A shop", search_page_address = address .. "/" }), page = address .. "/thing/11", currency = "EUR", says_makers = true }

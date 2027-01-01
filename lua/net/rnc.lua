@@ -1,341 +1,342 @@
--- XML as RELAX NG's compact form describes it (ISO/IEC 19757-2, annex C), as types (net.service_types) with the names that net.xml_values needs.
+-- Reads schemas in the compact syntax of RELAX NG (ISO/IEC 19757-2, annex C) into types (net.service_types) with the XML names that
+-- net.xml_values needs.
 --
---   rnc.read(text) -> starts, problems. starts: a Start for each element that a document can begin with: { space, name, type }
--- Left out is what types can't say: the order of elements, and what goes only together with what. Of several forms that an element can have, a field is
--- required if all have it. What can't be read is in problems. Not there: include, external, grammars in grammars, "|=" and "&=".
+-- The types don't express the order of elements or which elements require each other. If an element has several forms, a field is required
+-- if all forms require it. Not supported: include, external, nested grammars, "|=" and "&=".
 local types = require("net.service_types")
 
 local M = {}
 
---: local Type = types.Type
---: Start = { space = String, name = String, type = Type }
---: Token = { discriminator = OneOf("word", "text", "mark"), text = String }
--- Marks are ",", "&" and "|" for groups, "?", "*" and "+" for how often.
---: Pattern = { discriminator = OneOf("group", "often", "element", "attribute", "ref", "text", "words", "data", "empty"), mark = String, text = String, nodes = List(Pattern) }
---: Found = { fields = List(types.Field), texts = List(Type), is_open = Boolean }
+--: local Type = types.DataType
+--: RootElement = { xml_namespace = String, name = String, type = Type }
+--: RncToken = { discriminator = OneOf("word", "text", "mark"), text = String }
+-- pattern_operator: ",", "&" or "|" for groups, "?", "*" or "+" for repetition.
+--: RncPattern = { discriminator = OneOf("group", "often", "element", "attribute", "ref", "text", "words", "data", "empty"), pattern_operator = String, text = String, nodes = List(RncPattern) }
+--: ElementContent = { fields = List(types.Field), text_types = List(Type), allows_others = Boolean }
 
-local MOST_DEPTH = 24
+local MAX_DEPTH = 24
 
-local function tokens_of(text)
+local function tokenize(text)
 	--: is(text, String)
-	--: returns(List(Token))
-	local list, at = {}, 1
-	--: is(list, List(Token))
-	while at <= #text do
-		local space = text:match("^%s+()", at) or text:match("^#[^\n]*()", at)
-		if space then at = space continue end
-		local quoted, stop = text:match('^"([^"]*)"()', at)
-		if quoted and stop then list[#list + 1] = { discriminator = "text", text = quoted } at = stop continue end
-		local word, after = text:match("^([%a_][%w_.-]*:%*)()", at)
-		if not word then word, after = text:match("^\\?([%a_][%w_.:-]*)()", at) end
-		if word and after then list[#list + 1] = { discriminator = "word", text = word } at = after continue end
-		list[#list + 1] = { discriminator = "mark", text = text:sub(at, at) }
-		at = at + 1
+	--: returns(List(RncToken))
+	local list, position = {}, 1
+	--: is(list, List(RncToken))
+	while position <= #text do
+		local space = text:match("^%s+()", position) or text:match("^#[^\n]*()", position)
+		if space then position = space continue end
+		local quoted, quoted_end = text:match('^"([^"]*)"()', position)
+		if quoted and quoted_end then list[#list + 1] = { discriminator = "text", text = quoted } position = quoted_end continue end
+		local word, end_position = text:match("^([%a_][%w_.-]*:%*)()", position)
+		if not word then word, end_position = text:match("^\\?([%a_][%w_.:-]*)()", position) end
+		if word and end_position then list[#list + 1] = { discriminator = "word", text = word } position = end_position continue end
+		list[#list + 1] = { discriminator = "mark", text = text:sub(position, position) }
+		position = position + 1
 	end
 	return list
 end
 
-function M.read(text)
+-- Returns the elements that a document can start with, and the problems found in the schema.
+function M.parse_schema(text)
 	--: is(text, String)
-	--: returns(List(Start), List(String))
-	local tokens, at = tokens_of(text), 1
-	local problems, spaces, rules = {}, { xml = "http://www.w3.org/XML/1998/namespace" }, {}
-	--: is(problems, List(String)); is(spaces, Map(String, String)); is(rules, Map(String, Pattern))
-	local usual_space = ""
+	--: returns(List(RootElement), List(String))
+	local tokens, position = tokenize(text), 1
+	local problems, namespace_by_prefix, definitions = {}, { xml = "http://www.w3.org/XML/1998/namespace" }, {}
+	--: is(problems, List(String)); is(namespace_by_prefix, Map(String, String)); is(definitions, Map(String, RncPattern))
+	local default_namespace = ""
 
-	local function is_next(what)
-		--: is(what, String)
+	local function is_next(token_text)
+		--: is(token_text, String)
 		--: returns(Boolean)
-		local token = tokens[at]
-		return token ~= nil and token.discriminator ~= "text" and token.text == what
+		local token = tokens[position]
+		return token ~= nil and token.discriminator ~= "text" and token.text == token_text
 	end
-	local function take(what)
-		--: is(what, String)
+	local function skip_token(token_text)
+		--: is(token_text, String)
 		--: returns(Boolean)
-		if not is_next(what) then return false end
-		at = at + 1
+		if not is_next(token_text) then return false end
+		position = position + 1
 		return true
 	end
-	-- "[ ... ]": notes for other tools.
-	local function skip_notes()
-		while take("[") do
+	-- Annotations "[ ... ]" are for other tools.
+	local function skip_annotations()
+		while skip_token("[") do
 			local depth = 1
-			while depth > 0 and tokens[at] do
+			while depth > 0 and tokens[position] do
 				if is_next("[") then depth = depth + 1 elseif is_next("]") then depth = depth - 1 end
-				at = at + 1
+				position = position + 1
 			end
 		end
 	end
-	local pattern
-	local function braces()
-		--: returns(Pattern)
-		if not take("{") then
+	local parse_pattern
+	local function parse_braced_pattern()
+		--: returns(RncPattern)
+		if not skip_token("{") then
 			problems[#problems + 1] = "a { is missing"
-			return { discriminator = "empty", mark = "", text = "", nodes = {} }
+			return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} }
 		end
-		local own = pattern()
-		if not take("}") then problems[#problems + 1] = "a } is missing" end
-		return own
+		local inner_pattern = parse_pattern()
+		if not skip_token("}") then problems[#problems + 1] = "a } is missing" end
+		return inner_pattern
 	end
-	local function one()
-		--: returns(Pattern)
-		skip_notes()
-		local token = tokens[at]
-		at = at + 1
-		if not token then return { discriminator = "empty", mark = "", text = "", nodes = {} } end
-		if token.discriminator == "text" then return { discriminator = "words", mark = "", text = token.text, nodes = {} } end
+	local function parse_primary()
+		--: returns(RncPattern)
+		skip_annotations()
+		local token = tokens[position]
+		position = position + 1
+		if not token then return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} } end
+		if token.discriminator == "text" then return { discriminator = "words", pattern_operator = "", text = token.text, nodes = {} } end
 		if token.discriminator == "mark" then
 			if token.text ~= "(" then
 				problems[#problems + 1] = "can't be read: " .. token.text
-				return { discriminator = "empty", mark = "", text = "", nodes = {} }
+				return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} }
 			end
-			local own = pattern()
-			if not take(")") then problems[#problems + 1] = "a ) is missing" end
-			return own
+			local inner_pattern = parse_pattern()
+			if not skip_token(")") then problems[#problems + 1] = "a ) is missing" end
+			return inner_pattern
 		end
 		local word = token.text
 		if word == "element" or word == "attribute" then
-			-- Any name but some: "* - (a | b)", "atom:* - ...".
-			local name = tokens[at]
-			at = at + 1
-			local called = name and name.text or "*"
-			if called:sub(-1) == "*" or called == "(" then
-				called = "*"
-				while tokens[at] and not is_next("{") do at = at + 1 end
+			-- Name classes such as "* - (a | b)" and "atom:* - ..." are read as any name.
+			local name = tokens[position]
+			position = position + 1
+			local name_class = name and name.text or "*"
+			if name_class:sub(-1) == "*" or name_class == "(" then
+				name_class = "*"
+				while tokens[position] and not is_next("{") do position = position + 1 end
 			end
-			local inner = braces()
-			return { discriminator = word == "element" and "element" or "attribute", mark = "", text = called, nodes = { inner } }
-		elseif word == "text" or word == "string" or word == "token" then return { discriminator = "text", mark = "", text = "", nodes = {} }
-		elseif word == "empty" or word == "notAllowed" then return { discriminator = "empty", mark = "", text = "", nodes = {} }
+			local inner = parse_braced_pattern()
+			return { discriminator = word == "element" and "element" or "attribute", pattern_operator = "", text = name_class, nodes = { inner } }
+		elseif word == "text" or word == "string" or word == "token" then return { discriminator = "text", pattern_operator = "", text = "", nodes = {} }
+		elseif word == "empty" or word == "notAllowed" then return { discriminator = "empty", pattern_operator = "", text = "", nodes = {} }
 		elseif word == "mixed" or word == "list" then
-			local inner = braces()
-			return { discriminator = "group", mark = ",", text = "", nodes = { { discriminator = "text", mark = "", text = "", nodes = {} }, inner } }
+			local inner = parse_braced_pattern()
+			return { discriminator = "group", pattern_operator = ",", text = "", nodes = { { discriminator = "text", pattern_operator = "", text = "", nodes = {} }, inner } }
 		elseif word:find(":", 1, true) then
 			if is_next("{") then
-				while tokens[at] and not is_next("}") do at = at + 1 end
-				at = at + 1
+				while tokens[position] and not is_next("}") do position = position + 1 end
+				position = position + 1
 			end
-			return { discriminator = "data", mark = "", text = word:match(":(.*)$") or word, nodes = {} }
+			return { discriminator = "data", pattern_operator = "", text = word:match(":(.*)$") or word, nodes = {} }
 		end
-		return { discriminator = "ref", mark = "", text = word, nodes = {} }
+		return { discriminator = "ref", pattern_operator = "", text = word, nodes = {} }
 	end
-	local function often()
-		--: returns(Pattern)
-		local own = one()
-		for _, mark in ipairs({ "?", "*", "+" }) do if take(mark) then
-			local again = { discriminator = "often", mark = mark, text = "", nodes = { own } }
-			--: is(again, Pattern)
-			own = again
+	local function parse_repeated()
+		--: returns(RncPattern)
+		local repeated = parse_primary()
+		for _, mark in ipairs({ "?", "*", "+" }) do if skip_token(mark) then
+			local repetition = { discriminator = "often", pattern_operator = mark, text = "", nodes = { repeated } }
+			--: is(repetition, RncPattern)
+			repeated = repetition
 		end end
-		return own
+		return repeated
 	end
-	function pattern()
-		--: returns(Pattern)
-		local first = often()
+	function parse_pattern()
+		--: returns(RncPattern)
+		local first = parse_repeated()
 		local nodes, mark = { first }, ""
-		--: is(nodes, List(Pattern))
+		--: is(nodes, List(RncPattern))
 		while is_next(",") or is_next("&") or is_next("|") do
-			local token = tokens[at]
+			local token = tokens[position]
 			if token then mark = token.text end
-			at = at + 1
-			nodes[#nodes + 1] = often()
+			position = position + 1
+			nodes[#nodes + 1] = parse_repeated()
 		end
 		if #nodes == 1 then return first end
-		return { discriminator = "group", mark = mark, text = "", nodes = nodes }
+		return { discriminator = "group", pattern_operator = mark, text = "", nodes = nodes }
 	end
 
-	while tokens[at] do
-		skip_notes()
-		local token = tokens[at]
-		local word = token and token.text or ""
-		at = at + 1
-		if word == "namespace" or word == "default" or word == "datatypes" then
-			local is_usual = word == "default"
-			if is_usual then take("namespace") end
-			local name = tokens[at]
-			if name and name.text ~= "=" then at = at + 1 else name = nil end
-			take("=")
-			local value = tokens[at]
-			at = at + 1
-			if value and word ~= "datatypes" then
-				if name then spaces[name.text] = value.text end
-				if is_usual then usual_space = value.text end
+	while tokens[position] do
+		skip_annotations()
+		local keyword_token = tokens[position]
+		local keyword = keyword_token and keyword_token.text or ""
+		position = position + 1
+		if keyword == "namespace" or keyword == "default" or keyword == "datatypes" then
+			local is_default = keyword == "default"
+			if is_default then skip_token("namespace") end
+			local name = tokens[position]
+			if name and name.text ~= "=" then position = position + 1 else name = nil end
+			skip_token("=")
+			local value_token = tokens[position]
+			position = position + 1
+			if value_token and keyword ~= "datatypes" then
+				if name then namespace_by_prefix[name.text] = value_token.text end
+				if is_default then default_namespace = value_token.text end
 			end
-		elseif take("=") then rules[word] = pattern()
-		else problems[#problems + 1] = "can't be read: " .. word end
+		elseif skip_token("=") then definitions[keyword] = parse_pattern()
+		else problems[#problems + 1] = "can't be read: " .. keyword end
 	end
 
-	local function split(name)
+	local function split_qualified_name(name)
 		--: is(name, String)
 		--: returns(String, String)
-		local prefix, own = name:match("^([^:]*):(.*)$")
-		if not prefix or not own then return usual_space, name end
-		if not spaces[prefix] then problems[#problems + 1] = "no namespace " .. prefix end
-		return spaces[prefix] or "", own
+		local prefix, local_name = name:match("^([^:]*):(.*)$")
+		if not prefix or not local_name then return default_namespace, name end
+		if not namespace_by_prefix[prefix] then problems[#problems + 1] = "no namespace " .. prefix end
+		return namespace_by_prefix[prefix] or "", local_name
 	end
 
-	-- What is either of two, as one: the same element or attribute, in two forms.
-	local joined
-	function joined(a, b, depth)
+	-- Merges two forms of the same element or attribute into one type.
+	local merge_types
+	function merge_types(a, b, depth)
 		--: is(a, Type)
 		--: is(b, Type)
 		--: is(depth, Number)
 		--: returns(Type)
-		if depth > MOST_DEPTH then return a end
+		if depth > MAX_DEPTH then return a end
 		if a.discriminator == "text" and b.discriminator == "text" then
-			local ours, theirs = a.choices, b.choices
-			if not ours or not theirs then return { discriminator = "text" } end
-			local both, seen = {}, {}
-			--: is(both, List(String)); is(seen, Set(String))
-			for _, words in ipairs({ ours, theirs }) do for _, word in ipairs(words) do
-				if not seen[word] then both[#both + 1] = word end
-				seen[word] = true
+			local first_choices, second_choices = a.choices, b.choices
+			if not first_choices or not second_choices then return { discriminator = "text" } end
+			local choices, seen_choices = {}, {}
+			--: is(choices, List(String)); is(seen_choices, Set(String))
+			for _, choice_list in ipairs({ first_choices, second_choices }) do for _, choice in ipairs(choice_list) do
+				if not seen_choices[choice] then choices[#choices + 1] = choice end
+				seen_choices[choice] = true
 			end end
-			return { discriminator = "text", choices = both }
+			return { discriminator = "text", choices = choices }
 		end
-		local one, other = types.as_record(a), types.as_record(b)
-		if not one and not other then return a end
+		local first_record, second_record = types.as_record(a), types.as_record(b)
+		if not first_record and not second_record then return a end
 		local fields = {}
 		--: is(fields, List(types.Field))
-		-- A text beside a record is what is in the element.
-		local text_ = { { name = "", data_type = { discriminator = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } }
-		--: is(text_, List(types.Field))
-		local ours, theirs = one and one.fields or text_, other and other.fields or text_
-		for _, field in ipairs(ours) do
-			local its = nil
-			--: is(its, Optional(types.Field))
-			for _, each in ipairs(theirs) do if each.name == field.name then its = each end end
-			fields[#fields + 1] = { name = field.name, data_type = its and joined(field.data_type, its.data_type, depth + 1) or field.data_type, is_required = field.is_required and its ~= nil and its.is_required, xml = field.xml }
+		-- If one of the forms is a text, it becomes the field for the text of the element.
+		local text_fields = { { name = "", data_type = { discriminator = "text" }, is_required = false, xml_mapping = { name = "", is_attribute = false, is_flattened = false } } }
+		--: is(text_fields, List(types.Field))
+		local first_fields, second_fields = first_record and first_record.fields or text_fields, second_record and second_record.fields or text_fields
+		for _, field in ipairs(first_fields) do
+			local other_field = nil
+			--: is(other_field, Optional(types.Field))
+			for _, second_field in ipairs(second_fields) do if second_field.name == field.name then other_field = second_field end end
+			fields[#fields + 1] = { name = field.name, data_type = other_field and merge_types(field.data_type, other_field.data_type, depth + 1) or field.data_type, is_required = field.is_required and other_field ~= nil and other_field.is_required, xml_mapping = field.xml_mapping }
 		end
-		for _, each in ipairs(theirs) do
+		for _, second_field in ipairs(second_fields) do
 			local is_known = false
-			for _, field in ipairs(ours) do is_known = is_known or field.name == each.name end
-			if not is_known then fields[#fields + 1] = { name = each.name, data_type = each.data_type, is_required = false, xml = each.xml } end
+			for _, field in ipairs(first_fields) do is_known = is_known or field.name == second_field.name end
+			if not is_known then fields[#fields + 1] = { name = second_field.name, data_type = second_field.data_type, is_required = false, xml_mapping = second_field.xml_mapping } end
 		end
-		return { discriminator = "record", fields = fields, additional_fields_type = one and one.additional_fields_type or other and other.additional_fields_type or nil }
+		return { discriminator = "record", fields = fields, additional_fields_type = first_record and first_record.additional_fields_type or second_record and second_record.additional_fields_type or nil }
 	end
 
-	local type_of
-	local function look(node, found, is_required, is_many, depth)
-		--: is(node, Pattern)
-		--: is(found, Found)
+	local type_from_pattern
+	local function collect_content(node, content, is_required, is_many, depth)
+		--: is(node, RncPattern)
+		--: is(content, ElementContent)
 		--: is(is_required, Boolean)
 		--: is(is_many, Boolean)
 		--: is(depth, Number)
 		--: returns()
-		if depth > MOST_DEPTH then return end
+		if depth > MAX_DEPTH then return end
 		local function add(field)
 			--: is(field, types.Field)
 			--: returns()
-			for i, before in ipairs(found.fields) do
-				if before.name == field.name then
-					local listed = types.as_list(before.data_type)
-					if not listed and field.xml and not field.xml.is_attribute then
-						field.data_type, field.is_required = { discriminator = "list", element_type = field.data_type }, before.is_required or field.is_required
-						field.xml = { name = field.xml.name, space = field.xml.space, is_attribute = false, is_flat = true }
-						found.fields[i] = field
+			for i, earlier_field in ipairs(content.fields) do
+				if earlier_field.name == field.name then
+					local list_type = types.as_list(earlier_field.data_type)
+					if not list_type and field.xml_mapping and not field.xml_mapping.is_attribute then
+						field.data_type, field.is_required = { discriminator = "list", element_type = field.data_type }, earlier_field.is_required or field.is_required
+						field.xml_mapping = { name = field.xml_mapping.name, xml_namespace = field.xml_mapping.xml_namespace, is_attribute = false, is_flattened = true }
+						content.fields[i] = field
 					end
 					return
 				end
 			end
-			found.fields[#found.fields + 1] = field
+			content.fields[#content.fields + 1] = field
 		end
 		local first = node.nodes[1]
 		if node.discriminator == "group" then
-			if node.mark ~= "|" then
-				for _, each in ipairs(node.nodes) do look(each, found, is_required, is_many, depth + 1) end
+			if node.pattern_operator ~= "|" then
+				for _, inner_node in ipairs(node.nodes) do collect_content(inner_node, content, is_required, is_many, depth + 1) end
 				return
 			end
-			local words, all = {}, {}
-			--: is(words, List(String)); is(all, List(Found))
-			for _, each in ipairs(node.nodes) do
-				if each.discriminator == "words" then words[#words + 1] = each.text else
-					local own = { fields = {}, texts = {}, is_open = false }
-					--: is(own, Found)
-					look(each, own, is_required, is_many, depth + 1)
-					all[#all + 1] = own
+			local literal_texts, alternatives = {}, {}
+			--: is(literal_texts, List(String)); is(alternatives, List(ElementContent))
+			for _, inner_node in ipairs(node.nodes) do
+				if inner_node.discriminator == "words" then literal_texts[#literal_texts + 1] = inner_node.text else
+					local alternative = { fields = {}, text_types = {}, allows_others = false }
+					--: is(alternative, ElementContent)
+					collect_content(inner_node, alternative, is_required, is_many, depth + 1)
+					alternatives[#alternatives + 1] = alternative
 				end
 			end
-			if #words > 0 then found.texts[#found.texts + 1] = { discriminator = "text", choices = words } end
-			for i, own in ipairs(all) do
-				found.is_open = found.is_open or own.is_open
-				for _, text_ in ipairs(own.texts) do found.texts[#found.texts + 1] = text_ end
-				for _, field in ipairs(own.fields) do
-					local is_seen, count = false, 0
-					for j, other in ipairs(all) do
-						for _, its in ipairs(other.fields) do
-							if its.name == field.name then
+			if #literal_texts > 0 then content.text_types[#content.text_types + 1] = { discriminator = "text", choices = literal_texts } end
+			for i, alternative in ipairs(alternatives) do
+				content.allows_others = content.allows_others or alternative.allows_others
+				for _, text_type in ipairs(alternative.text_types) do content.text_types[#content.text_types + 1] = text_type end
+				for _, field in ipairs(alternative.fields) do
+					local is_seen, required_count = false, 0
+					for j, other_alternative in ipairs(alternatives) do
+						for _, other_field in ipairs(other_alternative.fields) do
+							if other_field.name == field.name then
 								if j < i then is_seen = true end
-								if its.is_required then count = count + 1 end
-								if j > i then field.data_type = joined(field.data_type, its.data_type, 0) end
+								if other_field.is_required then required_count = required_count + 1 end
+								if j > i then field.data_type = merge_types(field.data_type, other_field.data_type, 0) end
 							end
 						end
 					end
-					field.is_required = count == #all and #words == 0
+					field.is_required = required_count == #alternatives and #literal_texts == 0
 					if not is_seen then add(field) end
 				end
 			end
-		elseif node.discriminator == "often" and first then look(first, found, is_required and node.mark == "+", is_many or node.mark ~= "?", depth + 1)
+		elseif node.discriminator == "often" and first then collect_content(first, content, is_required and node.pattern_operator == "+", is_many or node.pattern_operator ~= "?", depth + 1)
 		elseif node.discriminator == "ref" then
-			local rule = rules[node.text]
-			if rule then look(rule, found, is_required, is_many, depth + 1) else problems[#problems + 1] = "no rule " .. node.text end
+			local definition = definitions[node.text]
+			if definition then collect_content(definition, content, is_required, is_many, depth + 1) else problems[#problems + 1] = "no rule " .. node.text end
 		elseif (node.discriminator == "element" or node.discriminator == "attribute") and first then
-			if node.text == "*" then found.is_open = true return end
-			local space, name = split(node.text)
-			local own, is_attribute = type_of(first, depth + 1), node.discriminator == "attribute"
+			if node.text == "*" then content.allows_others = true return end
+			local namespace, name = split_qualified_name(node.text)
+			local content_type, is_attribute = type_from_pattern(first, depth + 1), node.discriminator == "attribute"
 			if is_attribute then
-				if not node.text:find(":", 1, true) then space = "" end
-				-- As net.xml names them.
-				local called = space ~= "" and "{" .. space .. "}" .. name or name
-				add({ name = node.text, data_type = own, is_required = is_required, xml = { name = called, is_attribute = true, is_flat = false } })
+				if not node.text:find(":", 1, true) then namespace = "" end
+				-- The notation of net.xml for attributes with a namespace.
+				local attribute_name = namespace ~= "" and "{" .. namespace .. "}" .. name or name
+				add({ name = node.text, data_type = content_type, is_required = is_required, xml_mapping = { name = attribute_name, is_attribute = true, is_flattened = false } })
 			else
-				local listed = { discriminator = "list", element_type = own }
-				--: is(listed, Type)
-				add({ name = name, data_type = is_many and listed or own, is_required = is_required, xml = { name = name, space = space, is_attribute = false, is_flat = is_many } })
+				local list_type = { discriminator = "list", element_type = content_type }
+				--: is(list_type, Type)
+				add({ name = name, data_type = is_many and list_type or content_type, is_required = is_required, xml_mapping = { name = name, xml_namespace = namespace, is_attribute = false, is_flattened = is_many } })
 			end
-		elseif node.discriminator == "words" then found.texts[#found.texts + 1] = { discriminator = "text", choices = { node.text } }
-		elseif node.discriminator == "text" then found.texts[#found.texts + 1] = { discriminator = "text" }
+		elseif node.discriminator == "words" then content.text_types[#content.text_types + 1] = { discriminator = "text", choices = { node.text } }
+		elseif node.discriminator == "text" then content.text_types[#content.text_types + 1] = { discriminator = "text" }
 		elseif node.discriminator == "data" then
 			local name = node.text
-			if name:lower():find("integer$") or name == "int" or name == "long" or name == "short" then found.texts[#found.texts + 1] = { discriminator = "number", is_integer = true }
-			elseif name == "decimal" or name == "double" or name == "float" then found.texts[#found.texts + 1] = { discriminator = "number", is_integer = false }
-			elseif name == "boolean" then found.texts[#found.texts + 1] = { discriminator = "boolean" }
-			else found.texts[#found.texts + 1] = { discriminator = "text", format = name == "dateTime" and "date-time" or name ~= "string" and name or nil } end
+			if name:lower():find("integer$") or name == "int" or name == "long" or name == "short" then content.text_types[#content.text_types + 1] = { discriminator = "number", is_integer = true }
+			elseif name == "decimal" or name == "double" or name == "float" then content.text_types[#content.text_types + 1] = { discriminator = "number", is_integer = false }
+			elseif name == "boolean" then content.text_types[#content.text_types + 1] = { discriminator = "boolean" }
+			else content.text_types[#content.text_types + 1] = { discriminator = "text", format = name == "dateTime" and "date-time" or name ~= "string" and name or nil } end
 		end
 	end
-	function type_of(node, depth)
-		--: is(node, Pattern)
+	function type_from_pattern(node, depth)
+		--: is(node, RncPattern)
 		--: is(depth, Number)
 		--: returns(Type)
-		local found = { fields = {}, texts = {}, is_open = false }
-		--: is(found, Found)
-		look(node, found, true, false, depth)
-		local text_, one_ = found.texts[1], { discriminator = "text" }
-		--: is(one_, Type)
-		if #found.texts == 1 and text_ then one_ = text_ end
-		if #found.fields == 0 and text_ then return one_ end
-		if text_ then found.fields[#found.fields + 1] = { name = "", data_type = one_, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
-		return { discriminator = "record", fields = found.fields, additional_fields_type = found.is_open and types.anything("others can have more in it") or nil }
+		local content = { fields = {}, text_types = {}, allows_others = false }
+		--: is(content, ElementContent)
+		collect_content(node, content, true, false, depth)
+		local first_text_type, text_type = content.text_types[1], { discriminator = "text" }
+		--: is(text_type, Type)
+		if #content.text_types == 1 and first_text_type then text_type = first_text_type end
+		if #content.fields == 0 and first_text_type then return text_type end
+		if first_text_type then content.fields[#content.fields + 1] = { name = "", data_type = text_type, is_required = false, xml_mapping = { name = "", is_attribute = false, is_flattened = false } } end
+		return { discriminator = "record", fields = content.fields, additional_fields_type = content.allows_others and types.create_any_type("others can have more in it") or nil }
 	end
 
-	local starts = {}
-	--: is(starts, List(Start))
-	local function start(node, depth)
-		--: is(node, Pattern)
+	local document_elements = {}
+	--: is(document_elements, List(RootElement))
+	local function add_document_elements(node, depth)
+		--: is(node, RncPattern)
 		--: is(depth, Number)
 		--: returns()
 		local first = node.nodes[1]
 		if node.discriminator == "element" and first then
-			local space, name = split(node.text)
-			starts[#starts + 1] = { space = space, name = name, type = type_of(first, 0) }
-		elseif node.discriminator == "ref" and depth < MOST_DEPTH then
-			local rule = rules[node.text]
-			if rule then start(rule, depth + 1) end
-		else for _, each in ipairs(node.nodes) do start(each, depth + 1) end end
+			local namespace, name = split_qualified_name(node.text)
+			document_elements[#document_elements + 1] = { xml_namespace = namespace, name = name, type = type_from_pattern(first, 0) }
+		elseif node.discriminator == "ref" and depth < MAX_DEPTH then
+			local definition = definitions[node.text]
+			if definition then add_document_elements(definition, depth + 1) end
+		else for _, inner_node in ipairs(node.nodes) do add_document_elements(inner_node, depth + 1) end end
 	end
-	local begin = rules.start
-	if begin then start(begin, 0) else problems[#problems + 1] = "no start" end
-	return starts, problems
+	local start_pattern = definitions.start
+	if start_pattern then add_document_elements(start_pattern, 0) else problems[#problems + 1] = "no start" end
+	return document_elements, problems
 end
 
 return M

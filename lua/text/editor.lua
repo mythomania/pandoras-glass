@@ -225,7 +225,7 @@ function M.create_editor(edited_text, style)
 	--: returns(TextEditor)
 	local displayed_text, drawn_layout, virtualized_layout = create_displayed_text(edited_text, style, false, nil)
 	local highlighting = nil
-	--: is(highlighting, Optional(live_highlighting.Coloring))
+	--: is(highlighting, Optional(live_highlighting.LiveHighlighting))
 	local font_style_by_mark_name, displayed_marks = nil, nil
 	--: is(font_style_by_mark_name, Optional(Map(String, String)))
 	--: is(displayed_marks, Optional(List(syntax_highlighters.HighlightedRange)))
@@ -262,7 +262,7 @@ function TextEditor:list_marks(start_byte, end_byte, is_visible)
 	local text_end_byte = end_byte <= caret and end_byte or max(caret, end_byte - preedit_byte_count)
 	if is_visible then highlighting:request_range(text_start_byte, text_end_byte) end
 	local marks = highlighting:get_ranges_between(text_start_byte, text_end_byte)
-	return preedit and syntax_highlighters.apply_edits(marks, { { start_byte = caret, removed = 0, added = preedit.text } }) or marks
+	return preedit and syntax_highlighters.move_ranges_by_edits(marks, { { start_byte = caret, removed_byte_count = 0, added_text = preedit.text } }) or marks
 end
 
 function TextEditor:connect_emphasis()
@@ -276,8 +276,8 @@ function TextEditor:connect_emphasis()
 		--: is(emphasis_ranges, List(layouts.Emphasis))
 		if not font_style_by_mark_name then return emphasis_ranges end
 		for _, mark in ipairs(self:list_marks(start_byte, end_byte, false)) do
-			local font_style = find_by_mark_name(font_style_by_mark_name, mark.name)
-			if font_style then emphasis_ranges[#emphasis_ranges + 1] = { start_byte = mark.from_byte, end_byte = mark.to_byte, font_style = font_style } end
+			local font_style = find_by_mark_name(font_style_by_mark_name, mark.highlight_name)
+			if font_style then emphasis_ranges[#emphasis_ranges + 1] = { start_byte = mark.start_byte, end_byte = mark.end_byte, font_style = font_style } end
 		end
 		return emphasis_ranges
 	end
@@ -294,15 +294,15 @@ local function get_colored_ranges_by_line(lines, first_line_index, last_line_ind
 		local line, colored_ranges = lines[line_index], {}
 		--: is(colored_ranges, List(layouts.ColoredRange))
 		local mark = marks[mark_index]
-		while line and mark and mark.from_byte - layout_start_byte < line.end_byte do
-			local color = find_by_mark_name(color_by_mark_name, mark.name)
-			if color and mark.to_byte - layout_start_byte > line.start_byte then
+		while line and mark and mark.start_byte - layout_start_byte < line.end_byte do
+			local color = find_by_mark_name(color_by_mark_name, mark.highlight_name)
+			if color and mark.end_byte - layout_start_byte > line.start_byte then
 				local paragraph, paragraph_start = line.paragraph, line.start_byte - line.start_in_paragraph
-				local first_index, last_index = paragraph:get_code_point_index(max(mark.from_byte - layout_start_byte, line.start_byte) - paragraph_start), paragraph:get_code_point_index(min(mark.to_byte - layout_start_byte, line.end_byte) - 1 - paragraph_start)
+				local first_index, last_index = paragraph:get_code_point_index(max(mark.start_byte - layout_start_byte, line.start_byte) - paragraph_start), paragraph:get_code_point_index(min(mark.end_byte - layout_start_byte, line.end_byte) - 1 - paragraph_start)
 				colored_ranges[#colored_ranges + 1] = { first_code_point_offset = first_index - line.first_code_point_index, last_code_point_offset = last_index - line.first_code_point_index, color = color }
 			end
 			-- If it continues in the next line, it is needed there too.
-			if mark.to_byte - layout_start_byte > line.end_byte then break end
+			if mark.end_byte - layout_start_byte > line.end_byte then break end
 			mark_index = mark_index + 1
 			mark = marks[mark_index]
 		end
@@ -367,7 +367,7 @@ function TextEditor:set_visible_range(top, bottom)
 	--: returns(Number)
 	local virtualized_layout, highlighting = self.virtualized_layout, self.highlighting
 	if not virtualized_layout then return 0 end
-	local marks = highlighting and self.font_style_by_mark_name and highlighting.marks or nil
+	local marks = highlighting and self.font_style_by_mark_name and highlighting.ranges or nil
 	if marks ~= self.displayed_marks then
 		self.displayed_marks = marks
 		virtualized_layout:update_emphasis()
@@ -1080,11 +1080,11 @@ function TextEditor:list_problem_marks(first_line_index, last_line_index)
 	if not problem_provider or not first_line or not last_line or self.preedit then return problem_marks end
 	for _, located_problem in ipairs(problem_provider:list_problems_in_range(first_line.start_byte, last_line.end_byte)) do
 		-- The mark for folded lines is on the line that stays visible.
-		if located_problem.marked_end_byte >= first_line.start_byte and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(located_problem.from_byte)) then
+		if located_problem.marked_end_byte >= first_line.start_byte and (not self.virtualized_layout or self.virtualized_layout:is_laid_out(located_problem.start_byte)) then
 			local text_rectangles = {} --: is(text_rectangles, List(TextRectangle))
-			for i, rectangle in ipairs(self.displayed_text:list_selection_rectangles(located_problem.from_byte, max(located_problem.marked_end_byte, located_problem.from_byte), first_line_index, last_line_index)) do text_rectangles[i] = { x = rectangle.x, y = rectangle.y, width = rectangle.width, height = rectangle.height } end
-			if located_problem.marked_end_byte <= located_problem.from_byte then
-				local x, y, _, height = self.displayed_text:get_caret_rectangle(located_problem.from_byte, "down")
+			for i, rectangle in ipairs(self.displayed_text:list_selection_rectangles(located_problem.start_byte, max(located_problem.marked_end_byte, located_problem.start_byte), first_line_index, last_line_index)) do text_rectangles[i] = { x = rectangle.x, y = rectangle.y, width = rectangle.width, height = rectangle.height } end
+			if located_problem.marked_end_byte <= located_problem.start_byte then
+				local x, y, _, height = self.displayed_text:get_caret_rectangle(located_problem.start_byte, "down")
 				text_rectangles[1] = { x = x, y = y, width = 0, height = height }
 			end
 			problem_marks[#problem_marks + 1] = { problem_severity = located_problem.problem.diagnostic_severity, text_rectangles = text_rectangles }

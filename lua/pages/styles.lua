@@ -293,10 +293,10 @@ end
 
 local function evaluate_supports_condition(tokens)
 	--: is(tokens, List(Token))
-	--: returns(media.QueryResult)
+	--: returns(media.ConditionResult)
 	tokens = css.trim_whitespace(tokens)
 	local result, operator, is_negated, position = nil, "", false, 1
-	--: is(result, Optional(media.QueryResult))
+	--: is(result, Optional(media.ConditionResult))
 	while position <= #tokens do
 		local token = tokens[position]
 		if not token then break end
@@ -307,7 +307,7 @@ local function evaluate_supports_condition(tokens)
 		elseif token.token_type == "(" or token.token_type == "function" then
 			local block_tokens, next_position = css.get_block_contents(tokens, position)
 			local operand = "unknown"
-			--: is(operand, media.QueryResult)
+			--: is(operand, media.ConditionResult)
 			block_tokens = css.trim_whitespace(block_tokens)
 			local name_token, colon_token = block_tokens[1], block_tokens[2]
 			if token.token_type == "(" and name_token then
@@ -337,11 +337,11 @@ end
 -- Returns whether all conditions hold, and the text of the first one that we can't evaluate, or "".
 local function evaluate_conditions(conditions, environment)
 	--: is(conditions, List(Condition)); is(environment, media.MediaEnvironment)
-	--: returns(media.QueryResult, String)
+	--: returns(media.ConditionResult, String)
 	local unknown_condition = ""
 	for _, condition in ipairs(conditions) do
 		local result, condition_text = "unknown", ""
-		--: is(result, media.QueryResult)
+		--: is(result, media.ConditionResult)
 		if condition.discriminator == "media" then result, condition_text = media.evaluate(condition.condition_tokens, environment), "@media " .. css.serialize_tokens(css.trim_whitespace(condition.condition_tokens))
 		elseif condition.discriminator == "supports" then result, condition_text = evaluate_supports_condition(condition.condition_tokens), "@supports " .. css.serialize_tokens(css.trim_whitespace(condition.condition_tokens))
 		else condition_text = condition.text end
@@ -377,7 +377,7 @@ end
 
 -- The cascade --------------------------------------------------------------------------------------------------------------------
 
---: ActiveRule = { rule = CascadeRule, condition_result = media.QueryResult, unknown_condition = String }
+--: ActiveRule = { rule = CascadeRule, condition_result = media.ConditionResult, unknown_condition = String }
 --: RuleMatch = { active_rule = ActiveRule, match_result = selectors.MatchResult }
 
 local function add_rule_to_index(rules_by_key, key, active_rule)
@@ -398,7 +398,7 @@ function M.create_styling(sheets, environment)
 	--: is(rules_by_id, Map(String, List(ActiveRule))); is(rules_by_class, Map(String, List(ActiveRule))); is(rules_by_type, Map(String, List(ActiveRule))); is(other_rules, List(ActiveRule))
 	local is_quirks_mode = sheets.is_quirks_mode
 	local condition_results, unknown_conditions = {}, {}
-	--: is(condition_results, Map(List(Condition), media.QueryResult)); is(unknown_conditions, Map(List(Condition), String))
+	--: is(condition_results, Map(List(Condition), media.ConditionResult)); is(unknown_conditions, Map(List(Condition), String))
 	for _, rule in ipairs(sheets.rules) do
 		local condition_result = condition_results[rule.conditions]
 		if not condition_result then

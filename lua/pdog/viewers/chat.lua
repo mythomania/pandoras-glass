@@ -42,7 +42,7 @@ return function(o)
 			around.begins(function(begins)
 				if begins.discriminator ~= "done" then return told(nil) end
 				if not recognized.is(begins.value, "sillytavern_chat") then return told(nil) end
-				local noted, is_closed = changes.new(), false
+				local noted, is_closed = changes.create_change_log(), false
 				-- starts[i]: the byte at which piece i begins; before[i]: how many messages are before it. Known up to `scanned`; is_all: that is the end of the file.
 				local starts, before, scanned, is_all = {}, {}, 0, false --: is(starts, List(Number)); is(before, List(Number))
 				-- Of the line that the walk is in: where it begins, and whether anything is in it. messages: how many are known.
@@ -201,7 +201,7 @@ return function(o)
 						end
 						local page, close = view.page, view.close
 						view.page = function()
-							noted:read("pieces")
+							noted:record_read("pieces")
 							local own = page()
 							local top = {} --: is(top, List(things.PageElement))
 							for i, one in ipairs(own.header_elements) do top[i] = one end

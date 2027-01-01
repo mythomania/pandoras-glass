@@ -12,8 +12,8 @@ local function reader()
 	read_html = read_html or html.create_xml_tree_parser(support.read(support.root .. "/data/net/html-entities.txt"))
 	return read_html
 end
-local function visitor(world, port, keeps_cookies)
-	return require("net.fetch_url")({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
+local function visitor(world, port, has_cookies)
+	return require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, has_cookies = has_cookies, get_allowed_connector = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
 end
 
 local FRONT = [[<!DOCTYPE html><html lang="en"><head><meta charset=utf-8><title>News &amp; more</title>
@@ -164,15 +164,15 @@ end
 
 -- RFC 3986, section 5.4.
 function tests.addresses_within_addresses()
-	local base = addresses.read("http://a/b/c/d;p?q")
+	local base = addresses.parse_url("http://a/b/c/d;p?q")
 	for text, wanted in pairs({ g = "http://a/b/c/g", ["./g"] = "http://a/b/c/g", ["g/"] = "http://a/b/c/g/", ["/g"] = "http://a/g", ["//g"] = "http://g/", ["?y"] = "http://a/b/c/d;p?y", ["g?y"] = "http://a/b/c/g?y", ["#s"] = "http://a/b/c/d;p?q#s", ["g?y#s"] = "http://a/b/c/g?y#s",
 		[";x"] = "http://a/b/c/;x", [""] = "http://a/b/c/d;p?q", ["."] = "http://a/b/c/", ["./"] = "http://a/b/c/", [".."] = "http://a/b/", ["../g"] = "http://a/b/g", ["../.."] = "http://a/", ["../../g"] = "http://a/g", ["../../../g"] = "http://a/g", ["/./g"] = "http://a/g", ["/../g"] = "http://a/g",
 		["g."] = "http://a/b/c/g.", ["..g"] = "http://a/b/c/..g", ["./../g"] = "http://a/b/g", ["g/./h"] = "http://a/b/c/g/h", ["g/../h"] = "http://a/b/c/h", ["g?y/./x"] = "http://a/b/c/g?y/./x", ["mailto:x@y"] = "mailto:x@y", ["HTTPS://A:443/x y"] = "https://a/x%20y", ["http://a:81"] = "http://a:81/" }) do
-		eq(addresses.write(addresses.resolve_reference(base, text)), wanted, text)
+		eq(addresses.serialize_url(addresses.resolve_reference(base, text)), wanted, text)
 	end
-	for _, text in ipairs({ "", "a/b", "http://", "http:///x", "http://a b/", "https://[::1" }) do eq(addresses.read(text), nil, text) end
-	eq(addresses.read("http://[::1]:8080/").port, 8080)
-	eq(addresses.read("http://user:pass@a/").host, "a")
+	for _, text in ipairs({ "", "a/b", "http://", "http:///x", "http://a b/", "https://[::1" }) do eq(addresses.parse_url(text), nil, text) end
+	eq(addresses.parse_url("http://[::1]:8080/").port, 8080)
+	eq(addresses.parse_url("http://user:pass@a/").host, "a")
 end
 
 return tests

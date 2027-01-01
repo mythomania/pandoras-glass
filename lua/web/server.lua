@@ -397,7 +397,7 @@ local function find_base_url(self, request)
 	-- IP addresses are safe from DNS rebinding, because no other site can have one as its host name.
 	local ip_address = host:match("^%[([%x:.]+)%]") or host:match("^(%d+%.%d+%.%d+%.%d+)")
 	local port = host:match("[%]%d]:(%d+)$") or "80"
-	if self.is_reachable_from_network and ip_address and dns.address(ip_address) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, url_path_prefix = "" } end
+	if self.is_reachable_from_network and ip_address and dns.parse_ip_address(ip_address) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, url_path_prefix = "" } end
 	return nil
 end
 
@@ -922,8 +922,8 @@ function WebServer:host_site(site)
 		--: returns(String)
 		local bytes, sha256_digest = options.memory.Bytes(max(1, #text)), create_sha256(options.memory)
 		bytes:write_string(0, text)
-		sha256_digest.add(bytes, #text)
-		return sha256_digest.finish()
+		sha256_digest.add_memory_bytes(bytes, #text)
+		return sha256_digest.finish_hash()
 	end
 	local process_work, schedule_processing = function() end, function() end
 	--: is(process_work, Function({}, {}))

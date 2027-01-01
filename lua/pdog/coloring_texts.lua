@@ -11,16 +11,16 @@ local MOST = 4
 local LONGEST_MS, AGAIN_MS = 10000, 1000
 
 return function(colorer, outliner, tools)
-	--: is(colorer, colorers.Colorer); is(outliner, colorers.Colorer); is(tools, results.EventLoop)
+	--: is(colorer, colorers.SyntaxHighlighter); is(outliner, colorers.SyntaxHighlighter); is(tools, results.EventLoop)
 	local count = 0
 	local function read(by, what, told)
-		--: is(by, colorers.Colorer); is(what, text_colors.TextAnalysisRequest); is(told, results.ResultCallback(text_colors.Colors))
+		--: is(by, colorers.SyntaxHighlighter); is(what, text_colors.TextAnalysisRequest); is(told, results.ResultCallback(text_colors.Colors))
 		--: returns(results.Operation)
 		if count >= MOST then
 			local later = { discriminator = "not now", error_message = "Too many files are being highlighted.", retry_after_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
 			return results.deliver_later(tools, told, later)
 		end
-		local colored = by.open(what.language, function() return what.text end, what.host_language)
+		local colored = by.open_session(what.language, function() return what.text end, what.host_language)
 		if not colored then
 			local unknown = results.failed("No syntax highlighting for this language.") --: is(unknown, results.Result(text_colors.Colors))
 			return results.deliver_later(tools, told, unknown)
@@ -42,19 +42,19 @@ return function(colorer, outliner, tools)
 			finish(results.failed("Timed out."))
 		end
 		tools.schedule(too_long, tools.now_ms() + LONGEST_MS)
-		colored.ask(0, #what.text, function(marks, is_partial)
+		colored.request_highlights(0, #what.text, function(marks, is_partial)
 			--: is(marks, List(colorers.HighlightedRange)); is(is_partial, Optional(Boolean))
 			if is_partial then return end
 			local names, places, numbers = {}, {}, {}
 			--: is(names, List(String)); is(places, List(Number)); is(numbers, Map(String, Number))
 			for _, one in ipairs(marks) do
-				local number = numbers[one.name]
+				local number = numbers[one.highlight_name]
 				if not number then
 					number = #names + 1
-					names[number], numbers[one.name] = one.name, number
+					names[number], numbers[one.highlight_name] = one.highlight_name, number
 				end
 				local at = #places
-				places[at + 1], places[at + 2], places[at + 3] = one.from_byte, one.to_byte, number
+				places[at + 1], places[at + 2], places[at + 3] = one.start_byte, one.end_byte, number
 			end
 			local colors = { names = names, token_ranges = places } --: is(colors, text_colors.Colors)
 			finish(results.success(colors))

@@ -1,6 +1,6 @@
 -- Where the program keeps what is its own: in the folder that the system has for it, or, where nothing can be written there, in one that stands in for it on a file system in memory.
 -- Only the start asks this. Whatever keeps something is handed the path of the place, and works the same in either. What is only in a stand-in goes back to the folder at the next start that can write
--- there (files.fallback_folders, pdog.startup.fallback_folder_migration), so a stand-in with something in it is only removed after that.
+-- there (files.fallback_folders, pdog.startup.fallback_folder_merge), so a stand-in with something in it is only removed after that.
 --
 --   own_places.new(files, random, view, in_memory) -> choose; files: files.file_system's Files; random(count) -> bytes that nobody can guess; view: bind.memory's
 --     in_memory(number, is_made) -> the folders in which a stand-in can be made, best first, from 1 on; nil: there are no more. Each has to be one that only this user can write to, as the name of a stand-in can be guessed
@@ -16,7 +16,6 @@
 --     possible_paths() -> all paths at which the same folder can ever be, also this one
 --     left_over() -> the stand-in with what isn't in the folder yet, if this is the folder itself, or nil
 --     go_on_in(stand_in, why) -> the OwnPlace that is this stand-in, for when what is in it can't be put into the folder now
-local earlier_name = require("files.former_app_name")
 local on_disk = require("files.file_system")
 local memories = require("bind.memory")
 local paths = require("path")
@@ -53,7 +52,7 @@ end
 
 local M = {}
 
--- What a stand-in for the state folder begins with. Of it only the stores are written in place, but not their large contents, nor what was set apart (pdog.startup.fallback_folder_migration). What was asked for is handed over once (pdog.open_requests), and what is there
+-- What a stand-in for the state folder begins with. Of it only the stores are written in place, but not their large contents, nor what was set apart (pdog.startup.fallback_folder_merge). What was asked for is handed over once (pdog.open_requests), and what is there
 -- for a moment only is no part of it: a write that was cut off, and the memory that the connections to a database share.
 function M.begins_state(name)
 	--: is(name, String)
@@ -102,7 +101,7 @@ function M.new(files, random, view, in_memory)
 				number = number + 1
 				local folder = in_memory(number, false)
 				if not folder then return out end
-				if folder ~= "" then for _, name in ipairs({ earlier_name.NAME, earlier_name.EARLIER }) do out[#out + 1] = folder .. "/" .. name .. mark() end end
+				if folder ~= "" then out[#out + 1] = folder .. "/pdog" .. mark() end
 			end
 		end
 		local function others(than)
@@ -135,8 +134,7 @@ function M.new(files, random, view, in_memory)
 			number = number + 1
 			local folder = in_memory(number, true)
 			if not folder then break end
-			local own = folder .. "/" .. earlier_name.NAME .. mark()
-
+			local own = folder .. "/pdog" .. mark()
 			if files.find_file_type(folder) == "dir" and files.make_private(own) and not problem_with(own) then return stand_in(own, trouble) end
 		end
 		place.is_lasting, place.why_stood_in = false, trouble
