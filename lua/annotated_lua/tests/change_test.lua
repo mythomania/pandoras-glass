@@ -102,6 +102,13 @@ one("a global is that and no local of its name", "local function run(tostring, a
 one("nothing is found without a condition", body("\treturn a"), 'find = "$x", write = "b"', nil, { "'where' has to say which" })
 one("a name that no fact has", body("\treturn a"), 'find = "f($x)", where = "knd($x) == Call", write = "$x"', nil, { "is called 'knd'" })
 one("an open question that decides nothing", body("\treturn a"), 'find = "$x", where = [[text($x) == "a" and (wants($x, Number) or not wants($x, Number)) and kind($x) == String]], write = "b"', nil, { "0 places in 0 files, 0 left to look at" })
+local stated = "--: Small = { size = Number }\n--: Large = { size = String }; Other = { size = Boolean }\nlocal one = { size = 1 } --: is(one, Small)\nreturn { one = one }\n"
+one("one of several things that are stated", stated, 'find = "--: Large = $type", write = "--: Large = $type\\n--: Huge = { bytes = Number }"', (stated:gsub("String };", "String }\n--: Huge = { bytes = Number };")))
+one("something stated goes", stated, 'find = "--: Large = $type", write = ""', (stated:gsub("Large = { size = String }; ", "")))
+one("the last thing stated goes", stated, 'find = "--: Other = $type", write = ""', (stated:gsub("; Other = { size = Boolean }", "")))
+one("what is stated and still needed stays", stated, 'find = "--: Small = $type", write = ""', nil, { "'Small' would be another variable there" })
+one("the line goes with it", "--: Small = { size = Number }\n\treturn {}\n", 'find = "--: Small = $type", write = ""', "\treturn {}\n")
+one("a step that finds nothing", body("\treturn a"), 'find = "f($x)", write = "$x"', nil, { "step 1 has no place" })
 one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "it lies in text that another step replaces" })
 
 -- What names and types mean

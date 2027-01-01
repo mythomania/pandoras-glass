@@ -179,6 +179,17 @@ local function one_line(text, most)
 	text = text:gsub("%s+", " ")
 	return #text > most and text:sub(1, most - 3) .. "..." or text
 end
+-- Two texts in a line, without most of what is the same at their start
+local function before_and_after(old, new)
+	old, new = old:gsub("%s+", " "), new:gsub("%s+", " ")
+	local same = 0
+	while same < #old and old:byte(same + 1) == new:byte(same + 1) do same = same + 1 end
+	-- The start of a word or of a character is a place to begin.
+	local from = same > 60 and old:find("%f[%w_]", same - 30) or 1
+	local start = from > 1 and from <= same and "..." or ""
+	if start == "" then from = 1 end
+	return one_line(start .. old:sub(from), 100) .. " -> " .. one_line(start .. new:sub(from), 120)
+end
 local function line_at(source, from)
 	while from > 1 and source:byte(from - 1) ~= 10 do from = from - 1 end
 	return one_line(source:match("[^\n]*", from), 80)
@@ -240,7 +251,7 @@ local function look_at(path)
 			for _, part in ipairs(edit.parts) do shape[#shape + 1] = type(part) == "string" and part or "$" end
 		end
 		result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), shape = table.concat(shape, "|"),
-			text = one_line(source:sub(place.from, place.to), 100) .. " -> " .. one_line(rewrite.apply(source, place.edits, place.from, place.to), 120) }
+			text = before_and_after(source:sub(place.from, place.to), (rewrite.apply(source, place.edits, place.from, place.to))) }
 	end
 	if written[1] and new_source ~= source then result.source, result.pieces = new_source, pieces end
 	store.put(key, result)
@@ -564,6 +575,17 @@ else
 		outside.print(("%d of the files are made by programs, which have to write this from now on: %s"):format(generated_count, table.concat(programs, ", ", 1, math.min(#programs, 6)) .. (#programs > 6 and ", ..." or "")))
 	end
 	show("errors", "%d new errors:", 10)
+end
+
+-- A step without any place is a mistake, or has nothing left to do.
+do
+	local has_place = {}
+	for _, path in ipairs(concerned) do
+		for _, one in ipairs(results[path].places) do has_place[one.step] = true end
+	end
+	for _, step in ipairs(change.steps) do
+		if not has_place[step.index] then outside.print(("step %d has no place: %s"):format(step.index, one_line(step.find.text, 100))) end
+	end
 end
 
 local function save()

@@ -2,7 +2,7 @@
 --
 -- M.plan(write, find, modules, computed) -> plan. write, find: patterns (patterns.lua). modules: { [name] = true }: the names in `write` that stand for modules.
 --   computed: { ["$name"] = true }: the holes of `write` that `with` gives
--- M.edit(plan, place, context) -> edits, or nil and why it can't be written. place: { from, to, bound, node?, values = { ["$name"] = text } }. node: unless it's a run of statements
+-- M.edit(plan, place, context) -> edits, or nil and why it can't be written. place: { from, to, bound, node?, first, values = { ["$name"] = text } }. node: unless it's a run of statements. first: the node, or the first of the run
 --   context: { source, chunk, module_name(name) -> the local that stands for it in this file, parent_of(node), gives_one(call) -> whether it has one result }
 --   edit = { from, to, parts, place }: these bytes become the parts, each a text, or { from, to }: what becomes of these bytes of the source. place: a text for one that no place has
 -- M.apply(source, edits, from?, to?) -> the new source, or what becomes of these bytes of it, pieces, lost. pieces: { old_from, old_to, new_from }[]: what is still there, in the order of the new source
@@ -73,7 +73,7 @@ function M.plan(write, find, modules, computed)
 	end)
 	for index = 1, #write.kinds do
 		local kind, from, to = kind_names[write.kinds[index]], write.ends[index - 1] + 1, write.ends[index]
-		if not is_space[kind] then
+		if not is_space[kind] and not (find.is_stated and kind == "annotation" and not plan.units[1]) then
 			local text = write.text:sub(from, to)
 			local before = plan.units[#plan.units]
 			local unit = { text = text, before = before and write.text:sub(before.to + 1, from - 1) or "", to = to }
@@ -154,7 +154,10 @@ end
 
 function M.edit(plan, place, context)
 	local source, chunk, bound = context.source, context.chunk, place.bound
-	for index, name in ipairs(plan.find.names) do
+	-- What looks like a call in a type runs nothing.
+	local is_type, above = false, place.first
+	while above and not is_type do is_type, above = above.type == "Annotation", context.parent_of(above) end
+	for index, name in ipairs(is_type and {} or plan.find.names) do
 		local uses = plan.uses[index] or 0
 		if uses ~= 1 and has_call(bound[index]) then
 			return nil, uses == 0 and "a call in " .. name .. " would be gone" or "a call in " .. name .. " would run more than once"
@@ -245,7 +248,19 @@ function M.edit(plan, place, context)
 		local from, to = place.from, place.to
 		if source:sub(to + 1, to + 1) == ";" then to = to + 1 end
 		local after = source:match("^[ \t]*\n", to + 1)
-		if after and indentation == before_place then from, to = line_from, to + #after end
+		local is_alone = indentation == before_place
+		if plan.find.is_stated then
+			if to > place.to then
+				to = to + #source:match("^[ \t]*", to + 1)
+				after = nil
+			elseif before_place:find(";[ \t]*$") then from = from - #before_place:match(";[ \t]*$")
+			else
+				is_alone = before_place:find("^[ \t]*%-%-:[ \t]*$") ~= nil
+				-- What follows code in its line goes with the space before it.
+				if not is_alone then from = from - #(before_place:match("[ \t]*%-%-:[ \t]*$") or "") end
+			end
+		end
+		if after and is_alone then from, to = line_from, to + #after end
 		replace(from, to, {})
 	else
 		local matched = align(old, new, function(one, other)

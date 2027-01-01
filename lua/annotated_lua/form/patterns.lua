@@ -7,12 +7,13 @@
 --
 -- A pattern of several statements is a run of them, in any list of statements: a body, or what an annotation states. One that begins
 -- with a hole for a sequence begins where the list does, and one that ends with such a hole ends where the list does.
+-- One that is only an annotation is such a run of what it states, and matches in annotations only.
 --
 -- M.read(text, how?) -> pattern, or nil and a problem { message, from, to }: bytes of the text
 --   how: { symbol_of?, is_statement? }. symbol_of(names) -> what the name `names[1]`, or `names[1].names[2]`, and so on, stands for,
 --     or nil if it is only a name. is_statement: a call is the statement and not the expression
 --   pattern = { text, kind, names, is_sequence, index_of, uses, holes, root, node, sequences, is_run, symbols, kinds, ends }
---     kind: of the node at its root, or nil if it can have several: it is a hole, a symbol or a run. is_run: of statements
+--     kind: of the node at its root, or nil if it can have several: it is a hole, a symbol or a run. is_run: of statements. is_stated: and only of those in annotations
 --     symbols: what symbol_of gave, once for each place. kinds, ends: its tokens, as syntax.lua has them names[index]: its holes as they are written, "$a" or "$$a", in the order in
 --     which they first stand. is_sequence[index]. index_of[name]. uses[index]: how often it stands
 --     holes: { from, to, index }[] in the order of the text; index 0 for `$_` and `$$_`. node: as syntax.lua read it
@@ -147,6 +148,12 @@ function M.read(text, how)
 		kinds = read.kinds, ends = read.ends }
 	if how.is_statement and (read.node.type == "Call" or read.node.type == "MethodCall" or read.node.type == "Chain") then
 		pattern.node = { type = "CallStatement", from = read.node.from, to = read.node.to, call = read.node }
+	end
+	-- What an annotation states is found wherever it's stated, also among other things in the same comment.
+	if pattern.node.type == "Chunk" and #pattern.node.body == 1 then pattern.is_stated = pattern.node.body[1].type == "Annotation" else pattern.is_stated = pattern.node.type == "Annotation" end
+	if pattern.is_stated then
+		local annotation = pattern.node.type == "Annotation" and pattern.node or pattern.node.body[1]
+		pattern.node = { type = "Chunk", from = annotation.from, to = annotation.to, body = annotation.statements }
 	end
 	local holes_at = {}
 	-- Whether the holes of each name are for sequences.
@@ -432,9 +439,12 @@ for kind, fields in pairs(children) do
 	end
 end
 
+-- Whether a list of statements in this field can have a run of this pattern
+function M.has_runs(pattern, field) return STATEMENT_LISTS[field] and (not pattern.is_stated or field == "statements") or false end
+
 function M.each_run(pattern, node, text, accept, stands_for, found)
 	for _, field in ipairs(children[node.type]) do
-		local list = STATEMENT_LISTS[field] and node[field]
+		local list = M.has_runs(pattern, field) and node[field]
 		local first = 1
 		while list and first <= #list do
 			local bound_now, last = M.match_run(pattern, list, first, text, accept, stands_for)

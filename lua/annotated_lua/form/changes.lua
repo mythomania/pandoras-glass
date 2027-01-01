@@ -171,6 +171,9 @@ return function(meaning, world)
 				local name = one.write:sub(hole.from, hole.to)
 				if not find.index_of[name] and not computed[name] then add("neither 'find' nor 'with' has " .. name, where .. ", write", one.write, hole.from, hole.to) end
 			end
+			if write and find.is_stated and write.node.body and write.node.body[1] and not write.is_stated or write and find.is_stated and not write.node.body then
+				add("'find' is an annotation, so 'write' is one as well, or nothing", where)
+			end
 			if write and not find.is_run and find.kind and becomes_statement and not patterns.is_statement[find.kind] then
 				add("'find' is an expression, and 'write' a statement", where)
 			end
@@ -262,7 +265,7 @@ return function(meaning, world)
 				found.open[#found.open + 1] = { from = range.from, to = range.to, step = step, reason = reason }
 			elseif is_place then
 				if step.find.root.hole then is_covered[start_of(node)] = true end
-				local place = { step = step, from = range.from, to = range.to, bound = bound_copy, node = not run_copy and node or nil, values = {} }
+				local place = { step = step, from = range.from, to = range.to, bound = bound_copy, node = not run_copy and node or nil, first = run_list and run_list[node] or node, values = {} }
 				-- A hole for a key in quotes: the quotes stay.
 				if step.find.root.hole and node.type == "String" and node.to - node.from - 1 == #node.value and conditions.parent_of(node)
 					and (conditions.parent_of(node).key == node) and step.plan and step.plan.write.text:find("^[%w_$]+$") then
@@ -315,7 +318,7 @@ return function(meaning, world)
 				for _, field in ipairs(children[node.type]) do
 					local list = patterns.is_statement_list[field] and node[field]
 					for _, step in ipairs(list and of_runs or {}) do
-						local first = 1
+						local first = patterns.has_runs(step.find, field) and 1 or #list + 1
 						while first <= #list do first = (look(step, first, list) or first) + 1 end
 					end
 				end
