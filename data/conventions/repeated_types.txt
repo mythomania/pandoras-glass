@@ -11,7 +11,7 @@ lua/agent_sessions/jsonl_files.lua: Source Line Lines
 lua/agent_sessions/saved_session_list.lua: Found Made
 lua/agent_sessions/opencode_saved.lua: Options Message Tables
 lua/agent_sessions/running_session.lua: Options Reply Open Live
-lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Notice Unknown Entry Choice Question Chosen Waiting Ended State Added Writing Happening About Request Asked Asking Started
+lua/agent_sessions/session.lua: Written Part Changes Doing Speaker How Text Action Notice Unknown Entry Choice Question Chosen Waiting Ended State Added Happening About Request Asked Asking Started
 lua/agent_sessions/waiting_notifications.lua: Options Shown
 lua/library_process/libraries.lua: May Trouble Done Heard Changed
 lua/library_process/typelib.lua: Type Parameter Function_ Field Property Entry
@@ -26,7 +26,7 @@ lua/bind/lifetimes.lua: Kind Cell Kept Held Waiting Made Shown Outside
 lua/bind/argument_checks.lua: Address
 lua/bind/claims.lua: Trouble Argument Reading
 lua/bind/conventions.lua: Library Function_
-lua/bind/core.lua: Link Layout Memory Running Shown Region File Callable Value Raw Outside State Core Taken Lent
+lua/bind/core.lua: Link Layout Memory Running Shown Region File Callable Value Raw Outside State Core Lent
 lua/bind/declarations.lua: Attribute Function_ Place
 lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
@@ -227,7 +227,7 @@ lua/pdog/opening_pdf.lua: Options
 lua/pdog/opening_images.lua: Shared Options
 lua/pdog/download_origin.lua: Options
 lua/pdog/rate_limiter.lua: Tools
-lua/pdog/clipboard_actions.lua: Opened Options Copying Cut
+lua/pdog/clipboard_actions.lua: Opened Options Cut
 lua/pdog/remote_image_edits.lua: Area Wanted Made ToAdd Before
 lua/pdog/image_formats.lua: Format Step
 lua/pdog/inline_playback.lua: Wanted Playing Current
@@ -357,8 +357,6 @@ lua/feeds/feed.lua: About Entry Feed
 lua/feeds/feed_parser.lua: Options Read
 lua/feeds/yt_dlp.lua: Options Read
 lua/files/collection.lua: Collection
-lua/files/disk_worker_tasks.lua: Answer Writing Taken Copying
-lua/files/disks.lua: Done Options Disk Process
 lua/files/file.lua: Range File
 lua/files/formats/asar.lua: Entry Tree Directory
 lua/files/formats/libarchive_archives.lua: Kind Options Entry

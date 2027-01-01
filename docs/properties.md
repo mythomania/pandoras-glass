@@ -152,7 +152,7 @@ The action's id, then each argument as name, `=` and a word or a text in double 
 that was given. This is for every action with parameters, not only this one. `ui.input_bindings`' Binding carries what it runs (`runs`, `args`).
 
 **In the index.** Tried: a property set on a file of an indexed folder is found by the search at once. The first part's doubt didn't hold: an index knows a file again by
-its stamp, which has the file's status change time in it (`disk_work.version_of`), and writing an attribute changes that.
+its stamp, which has the file's status change time in it (`disk_worker_tasks.version_from_status`), and writing an attribute changes that.
 
 ### Not in it
 

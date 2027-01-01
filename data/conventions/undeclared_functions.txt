@@ -77,8 +77,6 @@ lua/extensions/listed_extensions.lua: return
 lua/feeds/feed_parser.lua: return
 lua/feeds/yt_dlp.lua: return
 lua/files/archive_writer.lua: return
-lua/files/disk_worker.lua: return
-lua/files/disks.lua: return
 lua/files/formats/asar.lua: return
 lua/files/formats/libarchive_archives.lua: return
 lua/files/formats/linux_program.lua: return

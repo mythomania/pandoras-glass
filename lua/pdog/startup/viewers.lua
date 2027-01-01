@@ -145,15 +145,15 @@ return function(o)
 	local read_names = require("pdog.list_sorting").read_names(require("pdog.list_sorting").FOLDER)
 	local cache = sys.find_app_folder_path("cache")
 	local values_at = cache and sys.files.create_private_directories(cache .. "/columns") and cache .. "/columns/values" or nil
-	local disk_work, changes = require("files.disk_worker_tasks"), require("search.change_detection")
+	local disk_worker_tasks, changes = require("files.disk_worker_tasks"), require("search.change_detection")
 	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
 	local function stamp_of(mark, unix_seconds)
 		--: is(mark, String); is(unix_seconds, Number)
 		--: returns(String)
-		local worked, status = pcall(function() return (disk_work.from_text(mark)) end)
+		local worked, status = pcall(function() return (disk_worker_tasks.status_from_text(mark)) end)
 		if not worked then status = nil end
 		if not status or status.file_type ~= "file" then return "" end
-		return changes.stamp_from_metadata(status.mtime + status.mtime_nsec / 1e9, status.size, disk_work.version_of(status), unix_seconds)
+		return changes.stamp_from_metadata(status.mtime + status.mtime_nsec / 1e9, status.size, disk_worker_tasks.version_from_status(status), unix_seconds)
 	end
 	local values = require("files.read_values").new({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, reader = properties, names = read_names, max_concurrent_reads = 4, most_kept = 100000, most_saved = 20000, find_file = function(at, name, give)
 		local path = on_disk.path_of(at)

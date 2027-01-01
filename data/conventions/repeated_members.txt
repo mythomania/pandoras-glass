@@ -1643,14 +1643,10 @@ lua/files/archive.lua ArchiveFormatOptions: event_loop codec
 lua/files/archive.lua ArchiveState: file listing problems
 lua/files/collection.lua NewCollectionFile: content properties
 lua/files/collection.lua Collection: add_file add_file_in_chunks
-lua/files/disk_worker_tasks.lua Measuring: device paths reading is_done
-lua/files/disk_worker_tasks.lua Writing: file folder name part status before folder_path
-lua/files/disk_worker_tasks.lua Taken: folder name status called count
-lua/files/disk_worker_tasks.lua Copying: takes all made missing undo go_on files bytes now lost why give_up path is_folder
-lua/files/disks.lua Options: start schedule now_ms
-lua/files/disks.lua Disk: ask release
-lua/files/disks.lua Process: link waiting last count rest ended
-lua/files/disks.lua -: name given done
+lua/files/disk_worker_tasks.lua RunningMeasurement: device_id is_done
+lua/files/disk_worker_tasks.lua TemporaryFile: status folder_path
+lua/files/disk_worker_tasks.lua CopiedItem: folder_path name status item_count
+lua/files/disk_worker_tasks.lua RunningCopy: data_losses error_message path is_folder
 lua/files/previous_versions.lua PreviousVersionSource: label subscribe
 lua/files/file.lua ExpectedContentSize: size_bytes
 lua/files/file.lua Range: from_byte byte_count
@@ -4785,3 +4781,7 @@ lua/pages/webdriver_page_loader.lua WebDriverPageLoaderOptions: event_loop conne
 lua/pages/page.lua PageFormField: discriminator name label value choices is_required
 lua/files/app_folders.lua AppFolder: initialize_fallback_folder path
 lua/files/fallback_folders.lua FallbackFolders: initialize_fallback_folder
+lua/files/disks.lua DiskClientOptions: now_ms schedule start_worker_process
+lua/files/disks.lua DiskClient: release
+lua/files/disks.lua TaskRequest: callback values
+lua/files/disks.lua DiskProcess: on_ended link
