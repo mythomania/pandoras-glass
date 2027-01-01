@@ -256,6 +256,19 @@ Search and indexes:
 | `fold_for_search` | converts a text to a form in which texts are equal that a search treats as the same: also without accents, and with Hiragana for Katakana |
 | `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
 
+Disks, with the terms of UDisks2 and the Linux manual pages:
+
+| Term | Meaning |
+|---|---|
+| `disk`, `volume` | a drive, or a file that is attached as one; a partition that can contain files, or a whole disk without a partition table |
+| `partitioning` | the partitions that a disk has or will have |
+| `mount_point` | the path of the folder in which a volume is mounted |
+| `volume_format` | the file system or encryption format of a volume, such as "ext4" |
+| `available_bytes` | what the user can still write, as `f_bavail` of statvfs(3) |
+| `is_locked` | a volume is encrypted and its passphrase is required |
+| `eject` | unmount all volumes of a disk so that it can be removed |
+| `contained_bytes` | the sum of the sizes of all files in a folder, at any depth |
+
 Commands and processes:
 
 | Term | Meaning |

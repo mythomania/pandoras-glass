@@ -165,7 +165,7 @@ lua/bind/bind.lua Opened: file digest kept
 lua/bind/bind.lua Outside: read platform provided
 lua/bind/lifetimes.lua Ending: symbol call
 lua/bind/lifetimes.lua Kind: name is_number registry
-lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked keeps users owners stale is_new is_shown is_loose is_writable is_held is_shared made waits places is_unknown
+lua/bind/lifetimes.lua Cell: pointer kind key ending count blocked users owners stale is_new is_shown is_loose is_writable is_held is_shared made waits places is_unknown
 lua/bind/lifetimes.lua Kept: before now
 lua/bind/lifetimes.lua Held: kept next
 lua/bind/lifetimes.lua Waiting: called name count
@@ -609,36 +609,33 @@ lua/declarative_configuration/memory_file.lua MemoryFile: path close
 lua/declarative_configuration/nixos.lua Options: tools nix nix_env open place environment profile current
 lua/declarative_configuration/opentofu.lua Options: tools program place environment
 lua/deflate.lua HuffmanNode: count symbol
-lua/disks/disk.lua Space: total_bytes
-lua/disks/disk.lua IsOpen: discriminator folder place
-lua/disks/disk.lua NeedsPassword: discriminator is_first go_on
-lua/disks/disk.lua Volume: id label format is_encrypted is_locked size_bytes place folder open close
-lua/disks/disk.lua Wanted: size_bytes label format keeps
-lua/disks/disk.lua Disk: id name kind size_bytes is_removable volumes take_out
-lua/disks/disk.lua Disks: list follow
-lua/disks/division.lua Part: volume offset_bytes size_bytes
-lua/disks/division.lua Piece: kept offset_bytes size_bytes label format
-lua/disks/division.lua Division: pieces
+lua/disks/disk.lua VolumeSpace: total_bytes
+lua/disks/disk.lua MountedVolume: discriminator folder
+lua/disks/disk.lua NeedsPassphrase: discriminator
+lua/disks/disk.lua Volume: id label volume_format is_encrypted is_locked size_bytes mount_point folder
+lua/disks/disk.lua RequestedVolume: size_bytes label volume_format
+lua/disks/disk.lua Disk: id name size_bytes is_removable volumes
+lua/disks/division.lua ExistingPartition: volume offset_bytes size_bytes
+lua/disks/division.lua PlannedPartition: offset_bytes size_bytes label volume_format
 lua/disks/drive_rows.lua Row: open_place
-lua/disks/drive_rows.lua Changes: changed_rows gone
+lua/disks/drive_rows.lua ListChanges: changed_rows deleted_keys
 lua/disks/drive_rows.lua Listing: list find_row_by_key subscribe_to_changes
-lua/disks/image_file.lua Options: tools makers directory image name size_bytes
-lua/disks/image_file.lua Found: number identity part
-lua/disks/image_file.lua Seen: found is_divided
-lua/disks/drive_list.lua Options: event_loop show_message
-lua/disks/drive_list.lua Known: row written
-lua/disks/drive_list.lua DriveListService: listing mount_image
-lua/disks/disk_usage.lua DiskUsageEntry: key is_folder bytes files unknown smaller_count smaller_bytes
-lua/disks/disk_usage.lua Node: name depth is_folder is_open bytes files unknown smaller_count smaller_bytes kept
-lua/disks/disk_usage.lua DiskUsageAccumulator: list_entries files bytes
-lua/disks/disk_usage.lua ListedItem: name is_folder bytes
-lua/disks/disk_usage.lua State: entries files bytes error_message is_finished
-lua/disks/disk_usage.lua Within: key all at
-lua/disks/udisks.lua FileSystemSpace: size free available
-lua/disks/udisks.lua Options: event_loop bus user_id get_folder open_image
-lua/disks/udisks.lua Mounted: path at
-lua/disks/udisks.lua Place: path identity part
-lua/disks/udisks.lua -: places is_divided is_open
+lua/disks/image_file.lua ImageFileDependencies: event_loop working_directory
+lua/disks/image_file.lua FoundPartition: partition_fingerprint existing_partition
+lua/disks/image_file.lua PartitionTableContent: has_partition_table
+lua/disks/drive_list.lua DriveListDependencies: event_loop show_message
+lua/disks/drive_list.lua ListedVolume: row
+lua/disks/drive_list.lua DriveListService: listing
+lua/disks/disk_usage.lua DiskUsageEntry: key is_folder contained_bytes contained_file_count unreadable_folder_count omitted_item_count omitted_bytes
+lua/disks/disk_usage.lua UsageNode: name depth is_folder is_open contained_bytes contained_file_count unreadable_folder_count omitted_item_count omitted_bytes child_nodes
+lua/disks/disk_usage.lua DiskUsageAccumulator: list_entries
+lua/disks/disk_usage.lua ListedItem: name is_folder size_bytes
+lua/disks/disk_usage.lua DiskUsageMeasurement: entries error_message is_finished
+lua/disks/disk_usage.lua MeasuredFolder: key
+lua/disks/udisks.lua UdisksDependencies: event_loop bus user_id get_folder
+lua/disks/udisks.lua MountedFileSystem: block_object_path mount_point
+lua/disks/udisks.lua DevicePartition: block_object_path partition_fingerprint existing_partition
+lua/disks/udisks.lua DiskContent: has_partition_table
 lua/documents/archive.lua ZipArchive: read write
 lua/documents/archive.lua MemoryFileContent: content
 lua/documents/chat_markdown.lua PlaceholderValues: names value_by_name
@@ -1355,7 +1352,7 @@ lua/pdog/palette_sources.lua Use: weight at
 lua/pdog/palette_sources.lua Uses: clock uses
 lua/pdog/palette_sources.lua State: typed order all
 lua/pdog/palette_sources.lua Chosen: choose
-lua/pdog/treemap.lua Area: size smaller_count
+lua/pdog/treemap.lua Area: size
 lua/pdog/treemap.lua Areas: area children parent name enter version
 lua/pdog/treemap.lua Options: plane choice list rule label written letter changed open size root
 lua/pdog/treemap.lua Squares: thing keep_still root pointed key_of leave
@@ -2371,7 +2368,7 @@ lua/resource_annotations/file_shelf.lua Form: read write add
 lua/resource_annotations/file_shelf.lua Options: tools folder file_name name kind form
 lua/resource_annotations/file_shelf.lua AsRead: text entries losses
 lua/resource_annotations/item_types.lua Some: pages messages files
-lua/resource_annotations/mark.lua Mark: properties open change take_out
+lua/resource_annotations/mark.lua Mark: properties open change
 lua/resource_annotations/mark.lua NewMark: thing properties
 lua/resource_annotations/mark.lua Shelf: name
 lua/resource_annotations/mark.lua Kind: name note find
@@ -3627,7 +3624,7 @@ lua/app_stores/schema_org_products.lua Options: tools web name
 lua/app_stores/steam.lua Options: tools connection read_html language country
 lua/app_stores/store.lua Price: amount usual
 lua/app_stores/store.lua Details: text tags
-lua/app_stores/store.lua Offer: title text makers page_address look
+lua/app_stores/store.lua Offer: title text page_address look
 lua/app_stores/store.lua Store: name search
 lua/svg/svg_image_renderer.lua SvgImageRendererOptions: fonts schedule now_ms
 lua/svg/filters.lua FilterCoordinates: uses_bounding_box_units reference_y
@@ -4415,7 +4412,7 @@ lua/wayland/reconnecting_window.lua System: connect open now_ms wait
 lua/wayland/reconnecting_window.lua Named: name place
 lua/wayland/layer.lua Place: conn manager version surface name output
 lua/wayland/other_windows.lua Window: title process_number application_id
-lua/wayland/frame_renderer.lua Pictures: available draw close go_on is_made
+lua/wayland/frame_renderer.lua Pictures: draw close go_on is_made
 lua/wayland/window_positions.lua Shown: id title tag is_own is_visible at workspace floats is_sticky
 lua/wayland/window_positions.lua Seen: screens on windows
 lua/wayland/window_positions.lua To: box workspace is_new on floats is_sticky

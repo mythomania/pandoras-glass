@@ -5,6 +5,7 @@
 --
 -- What uses a folder is read from /proc: the programs of this user whose working directory or open files are below it. Those of other users can't be seen, so a volume can be
 -- in use by nobody that is named.
+local disks = require("disks.disk")
 local libc = require("c.libc")
 local linux_files = require("linux.files")
 local machine = require("linux.proc_and_sys")
@@ -74,13 +75,13 @@ return function(o)
 	return function(folder_at)
 		--: is(folder_at, Function({ String }, { folders.Folder }))
 		local tools = { now_ms = o.now_ms, schedule = o.socket.schedule } --: is(tools, results.EventLoop)
-		return udisks({ event_loop = tools, bus = o.bus(), user_id = c.getuid(), get_folder = folder_at, room_at = function(path)
+		return udisks.create_udisks_disks({ event_loop = tools, bus = o.bus(), user_id = c.getuid(), get_folder = folder_at, read_file_system_space = function(path)
 			--: is(path, String)
 			local room, why = own.room(path)
 			if not room then return nil, why end
-			local as = { size = room.size, free = room.free, available = room.available } --: is(as, udisks.FileSystemSpace)
-			return as, nil
-		end, users_of = users_of, open_image = function(path)
+			local volume_space = { total_bytes = room.size, available_bytes = room.available } --: is(volume_space, disks.VolumeSpace)
+			return volume_space, nil
+		end, list_using_programs = users_of, open_image_file = function(path)
 			--: is(path, String)
 			if path:find("\0", 1, true) then return nil, "no file has a zero in its name" end
 			local fd, reason = c.open(path, c.O_RDONLY + c.O_CLOEXEC)

@@ -124,13 +124,8 @@ lua/dbus/xml.lua: Element
 lua/declarative_configuration/ansible.lua: Options Found
 lua/declarative_configuration/nixos.lua: Options
 lua/declarative_configuration/opentofu.lua: Options
-lua/disks/disk.lua: NeedsPassword Opened Wanted Kind Disk
-lua/disks/division.lua: Part Piece
-lua/disks/drive_rows.lua: Row Changes Listing
-lua/disks/image_file.lua: Options Found Seen
-lua/disks/drive_list.lua: Options Known
-lua/disks/disk_usage.lua: Node State Within Look
-lua/disks/udisks.lua: Options Place
+lua/disks/disk.lua: Disk
+lua/disks/drive_rows.lua: Row ListChanges Listing
 lua/documents/document.lua: Document
 lua/documents/docx.lua: Style
 lua/documents/markdown.lua: Marker
@@ -397,7 +392,7 @@ lua/files/permanent_drives.lua: Known Done
 lua/files/trashed.lua: Row Changes Listing
 lua/files/decompressed_random_access.lua: Tools Stream
 lua/search/indexed_source.lua: EventLoopWithUnixTime
-lua/search/item_list.lua: Row Listing
+lua/search/item_list.lua: Row ListChanges Listing
 lua/search/property.lua: Property Condition
 lua/folders/folder.lua: NewFile NewLink Folder Link Entry
 lua/folders/disk_folder.lua: DiskFolders

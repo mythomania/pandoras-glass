@@ -1,253 +1,260 @@
--- image_file(options) -> the disks.disk.Disks of one file that has all of a disk in it, as virtual computers use them. That needs no rights but those to the file.
+-- Implements disks.disk for one disk image file, such as that of a virtual machine, without special privileges.
 --
---   options: tools; sfdisk and blkid: these programs, as linux.commands opens them; makers: by format, the programs that can make it: mke2fs for "ext2", "ext3" and "ext4", mkfs.fat for "vfat". What
---     isn't in it can't be made; directory: where they run; image: the file, which nobody else may write to meanwhile; name: for people; size_bytes: of it
---
--- What is on its volumes can't be reached: only the kernel or a program for each format could do that, so `open` is nil. A virtual computer that runs with the same file would lose its
--- files, and nothing here can see that.
+-- Volumes can't be mounted, because that requires the kernel. Nothing here detects that a running virtual machine uses the file, which
+-- would damage its files.
 local blkid = require("commands.made.blkid")
-local commands = require("commands.process_runner")
+local process_runner = require("commands.process_runner")
 local disks = require("disks.disk")
-local division = require("disks.division")
+local partitioning = require("disks.division")
 local json = require("web.json")
 local mke2fs = require("commands.made.mke2fs")
 local mkfs_fat = require("commands.made.mkfs_fat")
-local places = require("commands.path_capabilities")
-local plans = require("change_plans.change_plan")
+local path_capabilities = require("commands.path_capabilities")
+local change_plans = require("change_plans.change_plan")
 local results = require("results")
-local running = require("repositories.command_queue")
-local schema = require("net.json_schema")
+local command_queue = require("repositories.command_queue")
+local json_schema = require("net.json_schema")
 local sfdisk = require("commands.made.sfdisk")
-local words = require("commands.argument_list")
+local argument_list = require("commands.argument_list")
 
---: Options = { tools = results.EventLoop, sfdisk = commands.Program, blkid = commands.Program, makers = Map(String, commands.Program), directory = places.PathCapability, image = places.PathCapability, name = String, size_bytes = Number }
--- number: in the table, nil for a disk that isn't divided
---: Found = { number = Optional(Number), identity = String, part = division.Part }
---: Seen = { found = List(Found), is_divided = Boolean, sector_bytes = Number, is_gpt = Boolean }
+-- mkfs_programs_by_format: mke2fs for "ext2", "ext3" and "ext4", mkfs.fat for "vfat". Other formats can't be created.
+-- image_file: No other program may write to it in the meantime.
+-- disk_name: For the user.
+--: ImageFileDependencies = { event_loop = results.EventLoop, sfdisk = process_runner.Program, blkid = process_runner.Program, mkfs_programs_by_format = Map(String, process_runner.Program), working_directory = path_capabilities.PathCapability, image_file = path_capabilities.PathCapability, disk_name = String, image_size_bytes = Number }
+-- partition_number: In the partition table. nil for a disk without one.
+--: FoundPartition = { partition_number = Optional(Number), partition_fingerprint = String, existing_partition = partitioning.ExistingPartition }
+--: PartitionTableContent = { found_partitions = List(FoundPartition), has_partition_table = Boolean, sector_bytes = Number, is_gpt = Boolean }
 
--- GUIDs and, for the older table, numbers of partition types: as in disks.udisks.
-local TYPES = { gpt = { windows = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", linux = "0FC63DAF-8483-4772-8E79-3D69D8477DE4" }, dos = { windows = "c", linux = "83" } }
--- FAT, and a partition in a GPT (36 characters of UTF-16).
-local MOST_FAT_LABEL, MOST_EXT_LABEL, MOST_NAME = 11, 16, 36
+-- GUIDs of partition types as in disks.udisks, and the numbers of the older partition table (MBR, which sfdisk calls "dos").
+local PARTITION_TYPES = { gpt = { windows = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", linux = "0FC63DAF-8483-4772-8E79-3D69D8477DE4" }, dos = { windows = "c", linux = "83" } }
+-- Limits of FAT, ext2 to ext4, and GPT. GPT allows 36 UTF-16 code units, so the limit in bytes is stricter than necessary for other
+-- characters than ASCII.
+local MAX_FAT_LABEL_BYTES, MAX_EXT_LABEL_BYTES, MAX_PARTITION_NAME_BYTES = 11, 16, 36
 
-return function(options)
-	--: is(options, Options)
-	local tools, image = options.tools, options.image
-	local function runner(program)
-		--: is(program, commands.Program)
-		--: returns(running.Runner)
-		return running.new({ event_loop = tools, program = program, working_directory = options.directory, environment = {}, is_busy_message = function(said) return said:find("Device or resource busy", 1, true) ~= nil end })
+local M = {}
+
+function M.create_image_file_disks(dependencies)
+	--: is(dependencies, ImageFileDependencies)
+	--: returns(disks.Disks)
+	local event_loop, image_file = dependencies.event_loop, dependencies.image_file
+	local function create_runner(program)
+		--: is(program, process_runner.Program)
+		--: returns(command_queue.Runner)
+		return command_queue.new({ event_loop = event_loop, program = program, working_directory = dependencies.working_directory, environment = {}, is_busy_message = function(stderr_text) return stderr_text:find("Device or resource busy", 1, true) ~= nil end })
 	end
-	local tabler, prober = runner(options.sfdisk), runner(options.blkid)
+	local sfdisk_runner, blkid_runner = create_runner(dependencies.sfdisk), create_runner(dependencies.blkid)
 
-	-- What is in one part of the file: format, label and id.
-	local function probe(steps, offset, size, fail, next_)
+	-- Returns the tags that blkid finds at a position in the file, such as TYPE, LABEL and UUID.
+	local function probe_content(steps, offset_bytes, size_bytes, on_error, continuation)
 		--: is(steps, results.OperationSequence)
-		--: is(offset, Number)
-		--: is(size, Number)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Map(String, String) }, {}))
+		--: is(offset_bytes, Number)
+		--: is(size_bytes, Number)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ Map(String, String) }, {}))
 		--: returns()
-		local none = {} --: is(none, Map(String, String))
-		running.run_read_only(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.text_from_number(offset)), blkid.itself.size(words.text_from_number(size)), blkid.itself.path(image) }), function(trouble)
-			-- blkid(8), "EXIT STATUS": nothing was found.
-			if trouble.discriminator == "failed" and trouble.error_message == options.blkid.name .. " ended with 2" then return next_(none) end
-			fail(trouble)
+		local no_tags = {} --: is(no_tags, Map(String, String))
+		command_queue.run_read_only(blkid_runner, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(argument_list.text_from_number(offset_bytes)), blkid.itself.size(argument_list.text_from_number(size_bytes)), blkid.itself.path(image_file) }), function(error_result)
+			-- blkid(8), "EXIT STATUS": 2 means that nothing was found.
+			if error_result.discriminator == "failed" and error_result.error_message == dependencies.blkid.name .. " ended with 2" then return continuation(no_tags) end
+			on_error(error_result)
 		end, function(output)
-			local all = {} --: is(all, Map(String, String))
-			for key, value in output:gmatch("([%w_]+)=([^\n]*)") do all[key] = value:gsub("\\(.)", "%1") end
-			next_(all)
+			local tags = {} --: is(tags, Map(String, String))
+			for key, value in output:gmatch("([%w_]+)=([^\n]*)") do tags[key] = value:gsub("\\(.)", "%1") end
+			continuation(tags)
 		end)
 	end
 
-	local function see(steps, fail, next_)
+	local function read_partition_table(steps, on_error, continuation)
 		--: is(steps, results.OperationSequence)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({ Seen }, {}))
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({ PartitionTableContent }, {}))
 		--: returns()
-		local found = {} --: is(found, List(Found))
-		local function add(number, offset, size, name, about)
-			--: is(number, Optional(Number))
-			--: is(offset, Number)
-			--: is(size, Number)
-			--: is(name, Optional(String))
-			--: is(about, Map(String, String))
+		local found_partitions = {} --: is(found_partitions, List(FoundPartition))
+		local function add_partition(partition_number, offset_bytes, size_bytes, partition_name, tags)
+			--: is(partition_number, Optional(Number))
+			--: is(offset_bytes, Number)
+			--: is(size_bytes, Number)
+			--: is(partition_name, Optional(String))
+			--: is(tags, Map(String, String))
 			--: returns()
-			local volume = { id = about.UUID or tostring(number or 0), label = about.LABEL or name ~= "" and name or nil, format = about.TYPE, is_encrypted = about.TYPE == "crypto_LUKS", is_locked = about.TYPE == "crypto_LUKS", size_bytes = size, place = nil, folder = nil, find_space = nil, open = nil, close = nil }
+			local volume = { id = tags.UUID or tostring(partition_number or 0), label = tags.LABEL or partition_name ~= "" and partition_name or nil, volume_format = tags.TYPE, is_encrypted = tags.TYPE == "crypto_LUKS", is_locked = tags.TYPE == "crypto_LUKS", size_bytes = size_bytes, mount_point = nil, folder = nil, read_space = nil, mount = nil, unmount_and_lock = nil }
 			--: is(volume, disks.Volume)
-			found[#found + 1] = { number = number, identity = ("%s %d %d %s %s"):format(number or "", offset, size, about.UUID or "", about.TYPE or ""), part = { volume = volume, offset_bytes = offset, size_bytes = size } }
+			found_partitions[#found_partitions + 1] = { partition_number = partition_number, partition_fingerprint = ("%s %d %d %s %s"):format(partition_number or "", offset_bytes, size_bytes, tags.UUID or "", tags.TYPE or ""), existing_partition = { volume = volume, offset_bytes = offset_bytes, size_bytes = size_bytes } }
 		end
-		running.run_read_only(tabler, steps, sfdisk.itself.call({ sfdisk.itself.json(image.path) }), function(trouble)
-			if trouble.discriminator ~= "failed" or not trouble.error_message:find("does not contain a recognized partition table", 1, true) then return fail(trouble) end
-			probe(steps, 0, options.size_bytes, fail, function(about)
-				add(nil, 0, options.size_bytes, nil, about)
-				next_({ found = found, is_divided = false, sector_bytes = 512, is_gpt = true })
+		command_queue.run_read_only(sfdisk_runner, steps, sfdisk.itself.call({ sfdisk.itself.json(image_file.path) }), function(error_result)
+			if error_result.discriminator ~= "failed" or not error_result.error_message:find("does not contain a recognized partition table", 1, true) then return on_error(error_result) end
+			probe_content(steps, 0, dependencies.image_size_bytes, on_error, function(tags)
+				add_partition(nil, 0, dependencies.image_size_bytes, nil, tags)
+				continuation({ found_partitions = found_partitions, has_partition_table = false, sector_bytes = 512, is_gpt = true })
 			end)
 		end, function(output)
-			local whole = schema.fields_from_json((json.parse(output)))
-			local own = schema.fields_from_json(whole and whole.partitiontable)
-			if not own then return fail(results.failed("sfdisk told something else than what is there")) end
-			local sector, left = schema.number_from_json(own.sectorsize) or 512, schema.items_from_json(own.partitions) or {}
-			local at = 0
-			local function next_one()
+			local sfdisk_output = json_schema.fields_from_json((json.parse(output)))
+			local partition_table = json_schema.fields_from_json(sfdisk_output and sfdisk_output.partitiontable)
+			if not partition_table then return on_error(results.failed("sfdisk told something else than what is there")) end
+			local sector_bytes, json_partitions = json_schema.number_from_json(partition_table.sectorsize) or 512, json_schema.items_from_json(partition_table.partitions) or {}
+			local index = 0
+			local function probe_next_partition()
 				--: returns()
-				at = at + 1
-				local one = schema.fields_from_json(left[at])
-				if not one then
-					table.sort(found, function(a, b) return a.part.offset_bytes < b.part.offset_bytes end)
-					return next_({ found = found, is_divided = true, sector_bytes = sector, is_gpt = schema.text_from_json(own.label) == "gpt" })
+				index = index + 1
+				local json_partition = json_schema.fields_from_json(json_partitions[index])
+				if not json_partition then
+					table.sort(found_partitions, function(partition, other_partition) return partition.existing_partition.offset_bytes < other_partition.existing_partition.offset_bytes end)
+					return continuation({ found_partitions = found_partitions, has_partition_table = true, sector_bytes = sector_bytes, is_gpt = json_schema.text_from_json(partition_table.label) == "gpt" })
 				end
-				local start, size, type_ = (schema.number_from_json(one.start) or 0) * sector, (schema.number_from_json(one.size) or 0) * sector, schema.text_from_json(one.type)
-				local digits = (schema.text_from_json(one.node) or ""):sub(#image.path + 1):match("%d+$")
-				local number = digits and tonumber(digits)
-				-- An extended partition of the older kind only has others in it.
-				if type_ == "5" or type_ == "f" or type_ == "85" then return next_one() end
-				probe(steps, start, size, fail, function(about)
-					add(number, start, size, schema.text_from_json(one.name), about)
-					next_one()
+				local offset_bytes, size_bytes, partition_type = (json_schema.number_from_json(json_partition.start) or 0) * sector_bytes, (json_schema.number_from_json(json_partition.size) or 0) * sector_bytes, json_schema.text_from_json(json_partition.type)
+				local digits = (json_schema.text_from_json(json_partition.node) or ""):sub(#image_file.path + 1):match("%d+$")
+				local partition_number = digits and tonumber(digits)
+				-- An extended partition (MBR types 5, f and 85) only contains other partitions.
+				if partition_type == "5" or partition_type == "f" or partition_type == "85" then return probe_next_partition() end
+				probe_content(steps, offset_bytes, size_bytes, on_error, function(tags)
+					add_partition(partition_number, offset_bytes, size_bytes, json_schema.text_from_json(json_partition.name), tags)
+					probe_next_partition()
 				end)
 			end
-			next_one()
+			probe_next_partition()
 		end)
 	end
-	local function identity_of(seen)
-		--: is(seen, Seen)
+	local function fingerprint_from_content(content)
+		--: is(content, PartitionTableContent)
 		--: returns(String)
-		local all = { tostring(seen.is_divided) } --: is(all, List(String))
-		for _, one in ipairs(seen.found) do all[#all + 1] = one.identity end
-		return table.concat(all, "\n")
+		local parts = { tostring(content.has_partition_table) } --: is(parts, List(String))
+		for _, found_partition in ipairs(content.found_partitions) do parts[#parts + 1] = found_partition.partition_fingerprint end
+		return table.concat(parts, "\n")
 	end
 
-	local function problem_of_piece(piece)
-		--: is(piece, division.Piece)
+	local function find_problem(planned_partition)
+		--: is(planned_partition, partitioning.PlannedPartition)
 		--: returns(Optional(String))
-		local format, label = piece.format, piece.label
-		if format and not options.makers[format] then return "creating " .. format .. " isn't supported" end
+		local volume_format, label = planned_partition.volume_format, planned_partition.label
+		if volume_format and not dependencies.mkfs_programs_by_format[volume_format] then return "creating " .. volume_format .. " isn't supported" end
 		if not label then return nil end
 		if label:find('["%c]') then return "a volume can't be called that" end
-		local most = format == "vfat" and MOST_FAT_LABEL or format and MOST_EXT_LABEL or MOST_NAME
-		if #label > most then return ("the name of a volume like this can have at most %d bytes"):format(most) end
+		local max_bytes = volume_format == "vfat" and MAX_FAT_LABEL_BYTES or volume_format and MAX_EXT_LABEL_BYTES or MAX_PARTITION_NAME_BYTES
+		if #label > max_bytes then return ("the name of a volume like this can have at most %d bytes"):format(max_bytes) end
 		return nil
 	end
 
-	local function make_format(steps, piece, seen, fail, next_)
+	local function create_file_system(steps, planned_partition, content, on_error, continuation)
 		--: is(steps, results.OperationSequence)
-		--: is(piece, division.Piece)
-		--: is(seen, Seen)
-		--: is(fail, Function({ results.ErrorResult }, {}))
-		--: is(next_, Function({}, {}))
+		--: is(planned_partition, partitioning.PlannedPartition)
+		--: is(content, PartitionTableContent)
+		--: is(on_error, Function({ results.ErrorResult }, {}))
+		--: is(continuation, Function({}, {}))
 		--: returns()
-		local format, label, blocks = piece.format, piece.label, words.text_from_number(math.floor(piece.size_bytes / 1024))
-		local maker = format and options.makers[format]
-		if not format or not maker then return next_() end
-		local call
-		if format == "vfat" then
-			local own = mkfs_fat.itself
-			local list = { own.offset(piece.offset_bytes / seen.sector_bytes) }
-			if label then list[#list + 1] = own.n(label) end
-			list[#list + 1] = own.path(image)
-			list[#list + 1] = own.text(blocks)
-			call = own.call(list)
+		local volume_format, label, size_kib_text = planned_partition.volume_format, planned_partition.label, argument_list.text_from_number(math.floor(planned_partition.size_bytes / 1024))
+		local mkfs_program = volume_format and dependencies.mkfs_programs_by_format[volume_format]
+		if not volume_format or not mkfs_program then return continuation() end
+		local command_call
+		if volume_format == "vfat" then
+			local mkfs_options = mkfs_fat.itself
+			local arguments = { mkfs_options.offset(planned_partition.offset_bytes / content.sector_bytes) }
+			if label then arguments[#arguments + 1] = mkfs_options.n(label) end
+			arguments[#arguments + 1] = mkfs_options.path(image_file)
+			arguments[#arguments + 1] = mkfs_options.text(size_kib_text)
+			command_call = mkfs_options.call(arguments)
 		else
-			local own = mke2fs.itself
-			local list = { own.F(), own.q(), own.t(format), own.E("offset=" .. words.text_from_number(piece.offset_bytes)) }
-			if label then list[#list + 1] = own.L(label) end
-			list[#list + 1] = own.path(image)
-			list[#list + 1] = own.text(blocks .. "k")
-			call = own.call(list)
+			local mkfs_options = mke2fs.itself
+			local arguments = { mkfs_options.F(), mkfs_options.q(), mkfs_options.t(volume_format), mkfs_options.E("offset=" .. argument_list.text_from_number(planned_partition.offset_bytes)) }
+			if label then arguments[#arguments + 1] = mkfs_options.L(label) end
+			arguments[#arguments + 1] = mkfs_options.path(image_file)
+			arguments[#arguments + 1] = mkfs_options.text(size_kib_text .. "k")
+			command_call = mkfs_options.call(arguments)
 		end
-		running.run(runner(maker), steps, call, fail, function() next_() end)
+		command_queue.run(create_runner(mkfs_program), steps, command_call, on_error, function() continuation() end)
 	end
 
-	local function carry_out(seen, plan, told)
-		--: is(seen, Seen)
-		--: is(plan, division.Division)
-		--: is(told, results.ResultCallback(results.NoValue))
+	local function apply_partitioning(planned_content, planned_partitioning, callback)
+		--: is(planned_content, PartitionTableContent)
+		--: is(planned_partitioning, partitioning.Partitioning)
+		--: is(callback, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
-		see(steps, told, function(now)
-			if identity_of(now) ~= identity_of(seen) then return told(results.failed("the disk isn't as it was when this was planned")) end
-			local how_far = nil --: is(how_far, Optional(String))
-			local function fail(trouble)
-				--: is(trouble, results.ErrorResult)
+		read_partition_table(steps, callback, function(current_content)
+			if fingerprint_from_content(current_content) ~= fingerprint_from_content(planned_content) then return callback(results.failed("the disk isn't as it was when this was planned")) end
+			local progress_message = nil --: is(progress_message, Optional(String))
+			local function fail(error_result)
+				--: is(error_result, results.ErrorResult)
 				--: returns()
-				local far = how_far
-				if far and trouble.discriminator ~= "unclear" then return told(results.failed(results.error_message_from_result(trouble) .. "; " .. far)) end
-				told(trouble)
+				local current_progress_message = progress_message
+				if current_progress_message and error_result.discriminator ~= "unclear" then return callback(results.failed(results.error_message_from_result(error_result) .. "; " .. current_progress_message)) end
+				callback(error_result)
 			end
-			local at = 0
-			local function format_next()
+			local index = 0
+			local function create_next_file_system()
 				--: returns()
-				at = at + 1
-				local piece = plan.pieces[at]
-				if not piece then return told(results.success_without_value) end
-				if piece.kept then return format_next() end
-				make_format(steps, piece, now, fail, format_next)
+				index = index + 1
+				local planned_partition = planned_partitioning.planned_partitions[index]
+				if not planned_partition then return callback(results.success_without_value) end
+				if planned_partition.kept_partition then return create_next_file_system() end
+				create_file_system(steps, planned_partition, current_content, fail, create_next_file_system)
 			end
-			local kinds = (plan.makes_table or now.is_gpt) and TYPES.gpt or TYPES.dos
-			local lines = {} --: is(lines, List(String))
-			if plan.makes_table then lines[1] = "label: gpt" end
-			local count = 0
-			for _, piece in ipairs(plan.pieces) do
-				if not piece.kept then
-					count = count + 1
-					local label = piece.label
-					lines[#lines + 1] = ("start=%d, size=%d, type=%s%s"):format(piece.offset_bytes / now.sector_bytes, piece.size_bytes / now.sector_bytes, piece.format == "vfat" and kinds.windows or kinds.linux,
-						label and (plan.makes_table or now.is_gpt) and (', name="%s"'):format(label) or "")
+			local partition_types = (planned_partitioning.creates_partition_table or current_content.is_gpt) and PARTITION_TYPES.gpt or PARTITION_TYPES.dos
+			local script_lines = {} --: is(script_lines, List(String))
+			if planned_partitioning.creates_partition_table then script_lines[1] = "label: gpt" end
+			local new_partition_count = 0
+			for _, planned_partition in ipairs(planned_partitioning.planned_partitions) do
+				if not planned_partition.kept_partition then
+					new_partition_count = new_partition_count + 1
+					local label = planned_partition.label
+					script_lines[#script_lines + 1] = ("start=%d, size=%d, type=%s%s"):format(planned_partition.offset_bytes / current_content.sector_bytes, planned_partition.size_bytes / current_content.sector_bytes, planned_partition.volume_format == "vfat" and partition_types.windows or partition_types.linux,
+						label and (planned_partitioning.creates_partition_table or current_content.is_gpt) and (', name="%s"'):format(label) or "")
 				end
 			end
-			local function add_all()
-				if count == 0 and not plan.makes_table then return told(results.success_without_value) end
-				local own = sfdisk.itself
-				-- What was there before would still be found in a new volume otherwise. With append, only the new ones are wiped.
-				local list = { own.quiet(), own.wipe_partitions("always"), own.wipe(plan.makes_table and "always" or "never") }
-				if not plan.makes_table then list[#list + 1] = own.append() end
-				list[#list + 1] = own.path(image)
-				running.ask(tabler, steps, own.call(list), { has_side_effects = true, input = table.concat(lines, "\n") .. "\n" }, fail, function()
-					how_far = "the volumes are there, but not all have their format"
-					format_next()
+			local function add_partitions()
+				if new_partition_count == 0 and not planned_partitioning.creates_partition_table then return callback(results.success_without_value) end
+				local sfdisk_options = sfdisk.itself
+				-- Wipes old signatures, which would otherwise be found in the new volumes. With append, sfdisk only wipes the new
+				-- partitions.
+				local arguments = { sfdisk_options.quiet(), sfdisk_options.wipe_partitions("always"), sfdisk_options.wipe(planned_partitioning.creates_partition_table and "always" or "never") }
+				if not planned_partitioning.creates_partition_table then arguments[#arguments + 1] = sfdisk_options.append() end
+				arguments[#arguments + 1] = sfdisk_options.path(image_file)
+				command_queue.ask(sfdisk_runner, steps, sfdisk_options.call(arguments), { has_side_effects = true, input = table.concat(script_lines, "\n") .. "\n" }, fail, function()
+					progress_message = "the volumes are there, but not all have their format"
+					create_next_file_system()
 				end)
 			end
-			if plan.makes_table or #plan.goes == 0 then return add_all() end
-			local numbers = {} --: is(numbers, List(String))
-			for _, one in ipairs(now.found) do
-				for _, part in ipairs(plan.goes) do if part.offset_bytes == one.part.offset_bytes and one.number then numbers[#numbers + 1] = words.text_from_number(one.number) end end
+			if planned_partitioning.creates_partition_table or #planned_partitioning.removed_partitions == 0 then return add_partitions() end
+			local removed_partition_numbers = {} --: is(removed_partition_numbers, List(String))
+			for _, found_partition in ipairs(current_content.found_partitions) do
+				for _, removed_partition in ipairs(planned_partitioning.removed_partitions) do if removed_partition.offset_bytes == found_partition.existing_partition.offset_bytes and found_partition.partition_number then removed_partition_numbers[#removed_partition_numbers + 1] = argument_list.text_from_number(found_partition.partition_number) end end
 			end
-			local own = sfdisk.itself
-			local list = { own.quiet(), own.raw("--delete"), own.path(image) }
-			for _, one in ipairs(numbers) do list[#list + 1] = own.text(one) end
-			running.run(tabler, steps, own.call(list), fail, function()
-				how_far = "what was to go is gone"
-				add_all()
+			local sfdisk_options = sfdisk.itself
+			local arguments = { sfdisk_options.quiet(), sfdisk_options.raw("--delete"), sfdisk_options.path(image_file) }
+			for _, partition_number in ipairs(removed_partition_numbers) do arguments[#arguments + 1] = sfdisk_options.text(partition_number) end
+			command_queue.run(sfdisk_runner, steps, sfdisk_options.call(arguments), fail, function()
+				progress_message = "what was to go is gone"
+				add_partitions()
 			end)
 		end)
 		return steps.operation
 	end
 
-	return { list = function(told)
-		--: is(told, results.ResultCallback(List(disks.Disk)))
+	local image_file_disks = { list_disks = function(callback)
 		local steps = results.create_operation_sequence()
-		see(steps, told, function(seen)
-			local volumes, parts = {}, {}
-			--: is(volumes, List(disks.Volume)); is(parts, List(division.Part))
-			for i, one in ipairs(seen.found) do volumes[i], parts[i] = one.part.volume, one.part end
-			local disk = { id = image.path, name = options.name, kind = "image", size_bytes = options.size_bytes, is_removable = false, volumes = volumes, take_out = nil, plan_division = function(wanted, tell)
-				--: is(tell, results.ResultCallback(plans.ChangePlan))
-				local own, why = division.calculate_division(options.size_bytes, parts, seen.is_divided, wanted)
-				if not own then return results.deliver_later(tools, tell, results.failed(why or "it can't be")) end
-				local plan = own
-				for _, piece in ipairs(plan.pieces) do
-					local problem = not piece.kept and problem_of_piece(piece)
-					if problem then return results.deliver_later(tools, tell, results.failed(problem)) end
+		read_partition_table(steps, callback, function(content)
+			local volumes, existing_partitions = {}, {}
+			--: is(volumes, List(disks.Volume)); is(existing_partitions, List(partitioning.ExistingPartition))
+			for index, found_partition in ipairs(content.found_partitions) do volumes[index], existing_partitions[index] = found_partition.existing_partition.volume, found_partition.existing_partition end
+			local disk = { id = image_file.path, name = dependencies.disk_name, disk_category = "image", size_bytes = dependencies.image_size_bytes, is_removable = false, volumes = volumes, eject = nil, plan_partitioning = function(requested_volumes, plan_callback)
+				--: is(plan_callback, results.ResultCallback(change_plans.ChangePlan))
+				local calculated_partitioning, error_message = partitioning.calculate_partitioning(dependencies.image_size_bytes, existing_partitions, content.has_partition_table, requested_volumes)
+				if not calculated_partitioning then return results.deliver_later(event_loop, plan_callback, results.failed(error_message or "it can't be")) end
+				local planned_partitioning = calculated_partitioning
+				for _, planned_partition in ipairs(planned_partitioning.planned_partitions) do
+					local partition_error_message = not planned_partition.kept_partition and find_problem(planned_partition)
+					if partition_error_message then return results.deliver_later(event_loop, plan_callback, results.failed(partition_error_message)) end
 				end
-				local changes, losses = division.plan_parts(plan, options.name)
-				local whole = { changes = changes, irreversible_losses = losses, unknown_effects = {}, download_size_bytes = nil, apply_changes = plans.create_single_use_apply(tools, function(done) return carry_out(seen, plan, done) end) }
-				--: is(whole, plans.ChangePlan)
-				return results.deliver_later(tools, tell, results.success(whole))
+				local changes, losses = partitioning.describe_partitioning(planned_partitioning, dependencies.disk_name)
+				local change_plan = { changes = changes, irreversible_losses = losses, unknown_effects = {}, download_size_bytes = nil, apply_changes = change_plans.create_single_use_apply(event_loop, function(apply_callback) return apply_partitioning(content, planned_partitioning, apply_callback) end) }
+				--: is(change_plan, change_plans.ChangePlan)
+				return results.deliver_later(event_loop, plan_callback, results.success(change_plan))
 			end }
 			--: is(disk, disks.Disk)
-			told(results.success({ disk }))
+			callback(results.success({ disk }))
 		end)
 		return steps.operation
-	end, follow = nil, add_image = nil }
+	end, subscribe_to_disks = nil, attach_image_read_only = nil } --: is(image_file_disks, disks.Disks)
+	return image_file_disks
 end
+
+return M

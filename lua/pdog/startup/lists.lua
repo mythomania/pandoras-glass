@@ -31,7 +31,7 @@ local histories = require("pdog.history")
 local history_rows = require("pdog.history_rows")
 local listing = require("search.item_list")
 local list_kinds = require("pdog.list_types")
-local listed_drives = require("disks.drive_list")
+local drive_list = require("disks.drive_list")
 local listed_services = require("schedules.listed_services")
 local listing_source = require("pdog.listing_source")
 local program_rows = require("processes.program_rows")
@@ -223,9 +223,9 @@ return function(o)
 	local disks_here = o.sys.open_disks
 	if disks_here then
 		-- Made when it's first asked for, as it connects to the system's bus.
-		local known = nil --: is(known, Optional(listed_drives.DriveListService))
+		local known = nil --: is(known, Optional(drive_list.DriveListService))
 		local function drives()
-			local made = known or listed_drives({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, disks = disks_here(o.folder), again_ms = DRIVES_AGAIN_MS, show_message = o.say })
+			local made = known or drive_list.create_drive_list_service({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, disks = disks_here(o.folder), drive_check_interval_ms = DRIVES_AGAIN_MS, show_message = o.say })
 			known = made
 			return made
 		end
@@ -237,7 +237,7 @@ return function(o)
 		end
 		add_source(DRIVES, list_kinds.drives, "Drive", { "mounted_at" }, list_drives, function(row) return row end)
 		mount_image = function(path, told)
-			local mount = drives().mount_image
+			local mount = drives().mount_image_read_only
 			if not mount then return told(nil, "Can't mount “" .. (path:match("[^/]*$") or path) .. "”: not supported on this computer.") end
 			mount(path, function(result)
 				--: is(result, results.Result(String))
@@ -247,7 +247,7 @@ return function(o)
 		end
 		watch_drives = function()
 			local rows_at = o.reach.create_read_result_address(DRIVES, "list", nil) .. "/"
-			drives().watch_new(function(key, name)
+			drives().subscribe_to_new_volumes(function(key, name)
 				if o.notifies_drives() then o.notify("“" .. name .. "” connected. Click to open.", function() o.open(rows_at .. key, name) end) end
 			end)
 		end

@@ -70,9 +70,6 @@ lua/declarative_configuration/memory_file.lua: return
 lua/declarative_configuration/nixos.lua: return
 lua/declarative_configuration/opentofu.lua: return
 lua/deflate.lua: return
-lua/disks/drive_list.lua: return
-lua/disks/image_file.lua: return
-lua/disks/udisks.lua: return
 lua/downloads/aria2.lua: return
 lua/downloads/saving.lua: return
 lua/downloads/transmission.lua: return
