@@ -2248,7 +2248,7 @@ lua/linux/proc_and_sys.lua Process: command arguments fields state
 lua/linux/socket_files.lua SocketFileDependencies: c memory now_ms socket_event_loop
 lua/linux/sockets.lua ReceivedData: data
 lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory now_ms socket_event_loop
-lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log mixer_name
+lua/linux/system.lua SystemOptions: collector index_keeping c memory architecture getenv root app_id name log mixer_name harfbuzz_library tls_library
 lua/linux/trash.lua Options: at files home data user zone now_unix_seconds later
 lua/linux/trash.lua Place: things notes top
 lua/sandboxed_process/child.lua InputFile: read
@@ -4785,7 +4785,7 @@ lua/linux/netlink.lua NetlinkConnection: close
 lua/linux/netlink.lua NetlinkClient: connect
 lua/linux/netlink.lua PendingNetlinkRequest: callback
 lua/linux/netlink.lua QueuedNetlinkRequest: fields callback
-lua/linux/network.lua NetworkDependencies: c memory socket_event_loop now_ms now_unix_seconds read_file random_bytes
+lua/linux/network.lua NetworkDependencies: c memory socket_event_loop now_ms now_unix_seconds read_file random_bytes tls_library
 lua/linux/panels.lua BacklightPanelSource: subscribe_to_changes
 lua/linux/power_supplies.lua KernelPowerSupplies: subscribe_to_changes
 lua/linux/proc_and_sys.lua KernelInfoDependencies: c memory

@@ -1,7 +1,7 @@
 -- "Hide all windows": the desktop takes the app's windows away and brings them back as they were, and what plays is paused meanwhile if the settings say so.
 --
 --   hiding.new({ set_hidden, stage, sound }) -> Hiding
---     set_hidden(is_hidden, done): the system's (linux.desktops' set_hidden); nil: this system has none
+--     set_hidden(is_hidden, done): the system's (linux.desktops' set_windows_hidden); nil: this system has none
 --     stage: pdog.exclusive_playback's. sound(): the setting sound.while_windows_hidden, "play" or "pause"
 --   Hiding.set(is_hidden, done): done(true), or done(false, why); why: for a person, as the end of "Can't hide windows: "; nil: unknown
 local one_playing = require("pdog.exclusive_playback")

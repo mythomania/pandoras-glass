@@ -2,9 +2,9 @@
 -- FFI and compiling to bind.bind, and the C libraries that it opens to linux.system, which makes everything else from them. Loaded by
 -- lua/platform.lua, outside the sandbox and unchecked.
 --
---   open(options) -> a computer.platform_interface Computer, as linux.system returns it
+--   open(options) -> a computer.platform_interface Computer, as linux.system creates it
 --
--- options: those of linux.system except c, hb, memory, getenv and architecture, which are set here, and:
+-- options: SystemOptions of linux.system without those that are set here, and:
 --   libraries: names of further libraries of native/ (bind.libraries) to open, or nil. "sqlite" is needed for open_store. NAME=PATH opens
 --     that file instead of the one in native/. With only_c, the result has them in `libraries`, by name.
 --   only_c: returns only c, memory, architecture and libraries, for a process that needs no more (sandboxed_process/child_start.lua)
@@ -34,9 +34,9 @@ return function(options)
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
-	local system_options = { c = open_library(libraries.libc), memory = binder.memory, share = binder.core.share, getenv = os.getenv, architecture = architecture }
+	local system_options = { c = open_library(libraries.libc), memory = binder.memory, map_shared_memory = binder.core.share, getenv = os.getenv, architecture = architecture }
 	if not options.only_c and not options.companion_of then
-		system_options.hb = open_library(libraries.harfbuzz, options.root .. "/native/linux-" .. architecture .. "/libharfbuzz.so")
+		system_options.harfbuzz_library = open_library(libraries.harfbuzz, options.root .. "/native/linux-" .. architecture .. "/libharfbuzz.so")
 	end
 	local requested_libraries = {}
 	for _, library_argument in ipairs(options.libraries or {}) do
@@ -61,6 +61,6 @@ return function(options)
 		return worker_context, requested_libraries, open_pictures
 	end
 	for key, value in pairs(options) do system_options[key] = value end
-	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls
-	return require("linux.system")(system_options)
+	system_options.sqlite_library, system_options.tls_library = requested_libraries.sqlite, requested_libraries.tls
+	return require("linux.system").create_computer(system_options)
 end

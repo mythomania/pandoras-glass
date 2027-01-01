@@ -135,7 +135,6 @@ lua/library_process/libraries.lua: M.no_permissions Library.on_ready Library.sta
 lua/library_process/loaders.lua: return
 lua/linux/app_folders.lua: return
 lua/linux/files.lua: return File.read File.seek File.size File.close
-lua/linux/system.lua: return
 lua/logs/syslog_files.lua: return
 lua/mail/imap.lua: mailbox
 lua/mail/smtp.lua: return

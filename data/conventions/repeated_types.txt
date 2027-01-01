@@ -472,7 +472,6 @@ lua/lens/window_lens.lua: Tool
 lua/lens/lens.lua: Amount Button
 lua/lens/desktop_lens.lua: Options Pane Popup Target
 lua/linux/proc_and_sys.lua: Process
-lua/linux/system.lua: Options Which
 lua/linux/trash.lua: Options Place
 lua/sandboxed_process/message.lua: Message
 lua/logs/journal.lua: Options Raw
@@ -786,7 +785,7 @@ lua/windows/data_exchange.lua: M Offer
 lua/windows/sound_lines.lua: Options
 lua/windows/standing.lua: System
 lua/windows/starting.lua: What Program
-lua/windows/system.lua: Which Options
+lua/windows/system.lua: Options
 lua/windows/trash.lua: Options
 lua/windows/event_loop.lua: Watched M
 lua/windows/file_watcher.lua: Options

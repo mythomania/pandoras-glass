@@ -269,6 +269,22 @@ Disks, with the terms of UDisks2 and the Linux manual pages:
 | `eject` | unmount all volumes of a disk so that it can be removed |
 | `contained_bytes` | the sum of the sizes of all files in a folder, at any depth |
 
+Linux, with the terms of its manual pages:
+
+| Term | Meaning |
+|---|---|
+| `descriptor` | a file descriptor, as a `libc.Descriptor`; `fd` for the field and for short scopes |
+| `errno` | the number of an error of a system call; an `error_message` is made from it |
+| `socket_event_loop` | waits for descriptors and times, and calls their handlers (`linux.sockets`) |
+| `process_id` | the number of a process |
+| `exit_status` | how a process ended: its exit code or the signal that ended it |
+| `daemon` | a process that keeps running without the app, one for each folder (`linux.daemon`) |
+| `kernel info` | what /proc and /sys say about the computer (`linux.proc_and_sys`) |
+| `sysfs attribute` | a file in /sys with one value |
+| `mount_source` | what is mounted: a device or a remote folder |
+| `compositor GPU` | the graphics card that the compositor draws with |
+| `format modifier` | how the pixels of an image are arranged in memory (drm_fourcc.h) |
+
 Commands and processes:
 
 | Term | Meaning |

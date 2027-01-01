@@ -1,6 +1,6 @@
 -- processes(options) -> the processes.running_program.RunningPrograms of this computer's kernel, and one(pid, began) -> the RunningProgram of the process with this number that began then
 -- (starttime of /proc/PID/stat); nil: it has ended. options:
---   tools; machine: linux.proc_and_sys; read_file(path) -> text or nil, for /proc alone; watch: linux.watcher's process; signal(pid, which) -> whether it was sent, and why not
+--   tools; machine: linux.proc_and_sys; read_file(path) -> text or nil, for /proc alone; watch: linux.watcher's watch_process; signal(pid, which) -> whether it was sent, and why not
 --   user_id, below: only those of this user, and only what this process has started, nil for any. Whoever has the RunningPrograms gets no others
 --
 -- A process is paused together with all that it has started. What it started and let go of (a daemon) belongs to nobody any more, and is on its own in the

@@ -302,7 +302,7 @@ end
 -- As a program without a window has it: its clock, its random bytes, and a device that comes in while it waits.
 function T.things_are_handed_out_without_a_window()
 	local said = {}
-	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
+	local sys = require("linux.system").create_computer({ c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) said[#said + 1] = message end })
 	local handing = assert(sys.web_server:host_site({ site_name = "test", port = 0, create_shared_objects = function() return {} end, page_build_id = "1",
 		get_base_urls = function(port) return { "http://localhost:" .. port } end,

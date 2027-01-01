@@ -153,7 +153,7 @@ local windows = require("window.window")
 -- popup_mode_selector.select_popup_mode(mode): How controls beside a window are displayed. "popups". "part_of_window": As part of the
 --   window, on desktops that provide the positions of windows. "by_desktop", the default: As "part_of_window" on desktops that draw popups
 --   above all windows (popups_over_windows in wayland.window_positions), otherwise as popups.
--- set_windows_hidden(is_hidden, callback): Hides all windows of this program, or shows them where they were (set_hidden of linux.desktops).
+-- set_windows_hidden(is_hidden, callback): Hides all windows of this program, or shows them where they were (linux.desktops).
 --   Calls callback(has_succeeded, error).
 -- list_desktop_windows(callback): Calls back with the windows of all programs, or with nil if the desktop doesn't provide them.
 -- capture_all_screens(callback): Calls callback(images by screen name), or callback(nil, error).
