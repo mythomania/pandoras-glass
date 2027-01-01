@@ -3,15 +3,18 @@
 -- changes(meaning, world) -> M. meaning: of meaning.lua. world: what that has, and
 --   outside: { load_text, limited, compile }. compare: of same.lua
 -- M.load(text, label) -> change, or nil and problems as in rules.lua
---   change = { asked?, steps = step[], symbols = symbol[] }. symbols: what `find` and refers_to name in it, each once
+--   change = { asked?, steps = step[], symbols = symbol[], old_names }. symbols: what `find` and refers_to name in it, each once
+--     old_names: { [name] = status }: the names that it does away with, as far as it says them. status: of old_names.lua
 -- M.may_concern(change, source) -> whether a file with this source can have any place of it
 -- M.scan(change, file) -> found, for a file as meaning.lua has it; throws meaning.NEEDS_FACTS
---   found = { places, open, uses }. places: { step, from, to, bound, node?, values }[]: where a step applies
+--   found = { places, open, uses, others }. places: { step, from, to, bound, node?, values }[]: where a step applies
 --     open: { from, to, step?, reason }[]: where that can't be decided
 --     uses: { from, to, symbol, reason? }[]: what refers to one of change.symbols and that no step looks at. reason: why even that isn't sure
+--     others: { [first byte] = true }: names like those of the symbols that surely are something else
 -- M.write(change, file, places) -> source, pieces, refused, written: the new source, with all places for which that gives the same names and a source that can be read
 --   refused: { from, to, step, reason }[]: the others. written: those of `places`. pieces: of rewrite.lua
 local conditions = require("annotated_lua.form.conditions")
+local old_names = require("annotated_lua.form.old_names")
 local patterns = require("annotated_lua.form.patterns")
 local rewrite = require("annotated_lua.form.rewrite")
 local syntax = require("annotated_lua.syntax")
@@ -63,7 +66,7 @@ return function(meaning, world)
 		if type(record.steps) ~= "table" or not record.steps[1] then add("'steps' is a list of { find, where, write }, and there is none") end
 		if problems[1] then return nil, problems end
 
-		local change = { asked = record.asked, steps = {}, symbols = {}, modules = record.modules or {} }
+		local change = { asked = record.asked, steps = {}, symbols = {}, modules = record.modules or {}, old_names = {} }
 		local names_of_modules, module_symbols = {}, {}
 		for name, module in pairs(change.modules) do
 			local path = type(module) == "string" and (world.resolve(label, module) or world.resolve("lua/", module))
@@ -121,7 +124,15 @@ return function(meaning, world)
 				local told, node = conditions.read(one.where, find, own, outside, where .. ", where")
 				for _, wrong in ipairs(told and {} or node) do problems[#problems + 1] = wrong end
 				if told then
-					step.where = told
+					step.where, step.where_node, step.where_symbols = told, node, {}
+					patterns.walk(node, function(inner)
+						if inner.type ~= "Call" or inner.callee.name ~= "refers_to" then return end
+						for place = 2, #inner.args do
+							local names = names_in(inner.args[place])
+							local symbol = names and symbol_of(names)
+							if symbol and symbol.names[1] and not symbol.global then table.insert(step.where_symbols, { argument = inner.args[1], name = symbol.names[#symbol.names] }) end
+						end
+					end)
 					-- What has to be so, whatever the rest of the condition says
 					local function visit(inner)
 						if inner.type == "Paren" then return visit(inner.expr) end
@@ -182,6 +193,7 @@ return function(meaning, world)
 			end
 			if problems[1] then return nil, problems end
 			step.plan = write and rewrite.plan(write, find, names_of_modules, computed)
+			old_names.of_step(step, names_of_modules, function(name, status) change.old_names[name] = old_names.stronger(change.old_names[name], status) end)
 			change.steps[#change.steps + 1] = step
 		end
 		if problems[1] then return nil, problems end
@@ -216,7 +228,7 @@ return function(meaning, world)
 	function M.scan(change, file)
 		meaning.open(file)
 		patterns.notes_rest = true
-		local found = { places = {}, open = {}, uses = {} }
+		local found = { places = {}, open = {}, uses = {}, others = {} }
 		-- is_covered[first byte]: a step looked at this name
 		local is_covered = {}
 		local touched
@@ -370,9 +382,14 @@ return function(meaning, world)
 						local does, reason = conditions.decide(function() return meaning.stands_for(node, symbol) end)
 						if does ~= false then
 							found.uses[#found.uses + 1] = { from = own.from, to = own.to, symbol = symbol, reason = reason }
+							found.others[own.from] = nil
 							break
 						end
+						found.others[own.from] = true
 					end
+				elseif node.type == "Id" and names[node.name] then
+					-- A local has the name for itself. One that is declared as the symbol is listed where it gets it.
+					found.others[node.from] = true
 				end
 			end
 		end
@@ -538,11 +555,12 @@ return function(meaning, world)
 			end
 		end
 		for _, place in ipairs(places) do
-			place.modules = {}
+			place.modules, place.module_locals = {}, {}
 			local good, edits, reason = pcall(rewrite.edit, place.step.plan, place, {
 				source = file.source, chunk = file.chunk, parent_of = conditions.parent_of,
 				module_name = function(name)
 					place.modules[name] = true
+					place.module_locals[file.module_names[name] or name] = true
 					return file.module_names[name] or name
 				end,
 				gives_one = function(call)

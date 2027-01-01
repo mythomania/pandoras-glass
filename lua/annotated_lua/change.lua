@@ -1,11 +1,12 @@
--- change.lua <change file> [--write] [--list changed|open|uses|errors|text] [--no-check] [--in <folder or file>]...: changes every place of the repository that a change is about.
+-- change.lua <change file> [--write] [--list changed|open|uses|text|similar|others|errors] [--no-check] [--in <folder or file>]...: changes every place of the repository that a change is about.
 -- docs/changing_code.md says how a change is written. Shows briefly what it would change, what it can't decide, and what the checker finds in the result.
 --   --write: saves all files, unless the checker finds new errors. Without it, nothing is written
 --   --list: prints all of one part, a line for each place, instead of a summary of everything
 --   --no-check: only shows the places, for trying out a pattern
 --   --in: only changes these files
--- The standard input lists the files of the repository, each followed by a zero byte: all Lua files, and any other texts in which names are looked for that go. All paths are from its
+-- The standard input lists the files of the repository, each followed by a zero byte: all Lua files, and all others in which an old name could be left. All paths are from its
 --   root, which is the current directory.
+-- It succeeds only if nothing is left to do: no new error, no old name, nothing to look at. With --write, the last line says whether it was saved.
 -- change.lua --found <key> and change.lua --overlay <key> --worker: the processes that it starts
 local outside = ...
 
@@ -27,6 +28,7 @@ require("annotated_lua.signatures_below")
 local find_names_of = require("annotated_lua.names")
 local new_changes = require("annotated_lua.form.changes")
 local new_meaning = require("annotated_lua.form.meaning")
+local old_names = require("annotated_lua.form.old_names")
 local rewrite = require("annotated_lua.form.rewrite")
 local same_of = require("annotated_lua.form.same")
 local source_file = require("annotated_lua.source_file")
@@ -66,8 +68,8 @@ do
 		elseif argument ~= "-" and not found_key then change_path = argument end
 		index = index + 1
 	end
-	-- Only the errors come from the checker, which takes longest.
-	if listed and listed ~= "errors" and not is_writing then has_check = false end
+	-- Only the errors, and the exceptions that go on under a new name, come from the checker, which takes longest.
+	if listed and listed ~= "errors" and listed ~= "text" and not is_writing then has_check = false end
 end
 local function hex(bytes) return (bytes:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end)) end
 local function shared_key(name) return store.entry_key("change.lua " .. name, own_version, outside.directory) end
@@ -144,8 +146,8 @@ if found_key then
 	if not given or given.key ~= found_key then return false end
 	change_text, change_label = given.text, given.label
 else
-	if not change_path or listed and not ({ changed = true, open = true, uses = true, errors = true, text = true })[listed] then
-		outside.print_error("change.lua <change file> [--write] [--list changed|open|uses|errors|text] [--no-check] [--in <folder or file>]... < files")
+	if not change_path or listed and not ({ changed = true, open = true, uses = true, errors = true, text = true, similar = true, others = true })[listed] then
+		outside.print_error("change.lua <change file> [--write] [--list changed|open|uses|text|similar|others|errors] [--no-check] [--in <folder or file>]... < files")
 		return false
 	end
 	for path in outside.input():gmatch("[^%z]+") do all_paths[#all_paths + 1] = path end
@@ -297,13 +299,24 @@ local function line_at(source, from)
 	while from > 1 and source:byte(from - 1) ~= 10 do from = from - 1 end
 	return one_line(source:match("[^\n]*", from), 80)
 end
+-- The same, but with what stands at `from` in it
+local function line_around(source, from)
+	local start = from
+	while start > 1 and source:byte(start - 1) ~= 10 do start = start - 1 end
+	if from - start < 50 then return line_at(source, from) end
+	local near = from - 30
+	-- No part of a character
+	while source:find("^[\128-\191]", near) do near = near + 1 end
+	return "..." .. one_line(source:match("[^\n]*", near), 77)
+end
 local function is_generated(source)
 	for _, pattern in ipairs(repository.generated_file_patterns) do if source:find(pattern) then return true end end
 	return false
 end
 
 -- What the change finds in a file, as data that another process can hand over:
---   { places = { step, line, text, shape }[], open = { reason, line, text }[], uses = { title, line, text }[], source?, pieces? }. source, pieces: the new one, if there is one, as in changes.lua
+--   { places = { step, line, text, shape }[], open = { reason, line, text, from, to }[], uses = { title, line, text, from, to }[], source?, pieces?, others, renamed }. source, pieces: the new one, if
+--   there is one, as in changes.lua. others: as there. renamed: { [name] = true }: of old_names.lua
 local change
 -- Stands for the change and for the modules that it names
 local change_id
@@ -314,8 +327,8 @@ local function look_at(path)
 	local source = world.read(path)
 	local file = { path = path, source = source, is_typed = world.is_typed(path), answers = store.get(answers_key(path)) or {} }
 	file.chunk = syntax.parse(source)
-	local result = { places = {}, open = {}, uses = {} }
-	local function leave(reason, from, to) table.insert(result.open, { reason = reason, line = line_of(source, from), text = one_line(source:sub(from, to), 80) }) end
+	local result = { places = {}, open = {}, uses = {}, others = {}, renamed = {} }
+	local function leave(reason, from, to) table.insert(result.open, { reason = reason, line = line_of(source, from), text = one_line(source:sub(from, to), 80), from = from, to = to }) end
 	if not file.chunk then
 		leave("the file can't be read as Lua", 1, 1)
 		return result
@@ -336,11 +349,18 @@ local function look_at(path)
 	end
 	if file.has_new_answers then store.put(answers_key(path), file.answers, true) end
 
-	for _, one in ipairs(found.open) do leave(one.reason, one.from, one.to) end
+	-- A name that a step can't decide about, or that no step has in this form, is settled if another one has replaced it.
+	local move = written[1] and changes.new_mover(pieces) or function(at) return at end
+	for _, one in ipairs(found.open) do
+		if not one.step.find.root.hole or move(one.from) then leave(one.reason, one.from, one.to) end
+	end
 	for _, one in ipairs(refused) do leave(one.reason, one.from, one.to) end
 	for _, one in ipairs(found.uses) do
-		result.uses[#result.uses + 1] = { title = one.reason and "perhaps " .. one.symbol.key .. ": " .. one.reason or one.symbol.key, line = line_of(source, one.from), text = line_at(source, one.from) }
+		if move(one.from) then
+			result.uses[#result.uses + 1] = { title = one.reason and "perhaps " .. one.symbol.key .. ": " .. one.reason or one.symbol.key, line = line_of(source, one.from), text = line_at(source, one.from), from = one.from, to = one.to }
+		end
 	end
+	result.others = found.others
 	for _, place in ipairs(found.places) do
 		if place.step.finds_only then
 			result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), text = one_line(source:sub(place.from, place.to), 100), shape = path }
@@ -353,6 +373,7 @@ local function look_at(path)
 		for _, edit in ipairs(place.edits) do
 			for _, part in ipairs(edit.parts) do shape[#shape + 1] = type(part) == "string" and part or "$" end
 		end
+		old_names.renamed(source, place.edits, place.module_locals, function(name) result.renamed[name] = true end)
 		result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), shape = table.concat(shape, "|"),
 			text = before_and_after(source:sub(place.from, place.to), (rewrite.apply(source, place.edits, place.from, place.to))) }
 	end
@@ -460,7 +481,7 @@ end
 local changed, moves, place_count, place_files = {}, {}, 0, 0
 -- groups[part] = { order, by_key = { [key] = { title, places = { text }[], count, files } } }
 local function new_groups() return { order = {}, by_key = {}, count = 0 } end
-local parts = { changed = new_groups(), open = new_groups(), uses = new_groups(), errors = new_groups(), text = new_groups() }
+local parts = { changed = new_groups(), open = new_groups(), uses = new_groups(), errors = new_groups(), text = new_groups(), similar = new_groups(), others = new_groups() }
 -- shape?: what is like in several places. The examples are of different shapes as far as there are any.
 local function add(part, title, path, line, detail, shape)
 	local groups = parts[part]
@@ -491,45 +512,6 @@ for _, path in ipairs(concerned) do
 		if is_generated(source) then
 			local program = source:match("^[^\n]*by (lua/[%w_/]+%.lua)") or "a program"
 			generators[program], generated_count = (generators[program] or 0) + 1, generated_count + 1
-		end
-	end
-end
-
--- Names that go: where else they stand as text
-local goes = {}
-for _, symbol in ipairs(change.symbols) do
-	local name, is_written, has_write = symbol.names[#symbol.names], false, false
-	for _, step in ipairs(change.steps) do
-		has_write = has_write or step.write ~= nil
-		is_written = is_written or step.write and name and step.write.text:find("%f[%w_]" .. name:gsub("%W", "%%%0") .. "%f[^%w_]") ~= nil
-	end
-	if name and has_write and not is_written then goes[name] = true end
-end
-if next(goes) then
-	local comment_kinds = {}
-	for kind, name in ipairs(syntax.kind_names) do if name == "comment" or name == "long_comment" then comment_kinds[kind] = true end end
-	for name in pairs(goes) do
-		local word = "%f[%w_]" .. name:gsub("%W", "%%%0") .. "%f[^%w_]"
-		for _, path in ipairs(files) do
-			local source = world.read(path)
-			if source:find(name, 1, true) then
-				local chunk = syntax.parse(source)
-				for token = 1, chunk and #chunk.kinds or 0 do
-					local from, to = chunk.ends[token - 1] + 1, chunk.ends[token]
-					local kind = syntax.kind_names[chunk.kinds[token]]
-					if comment_kinds[chunk.kinds[token]] then
-						if source:sub(from, to):find(word) then add("text", "'" .. name .. "' in comments", path, line_of(source, from), one_line(source:sub(from, to), 80)) end
-					elseif (kind == "string" or kind == "long_string") and to - from - 1 == #name and source:sub(from + 1, to - 1) == name then
-						add("text", "'" .. name .. "' as a whole string", path, line_of(source, from), one_line(source:match("[^\n]*", (source:sub(1, from):match(".*\n()") or 1)), 80))
-					end
-				end
-			end
-		end
-		for _, path in ipairs(other_texts) do
-			local text = world.read(path)
-			if not text:find("%z") then
-				for from in text:gmatch("()" .. word) do add("text", "'" .. name .. "' in files that aren't Lua", path, line_of(text, from)) end
-			end
 		end
 	end
 end
@@ -647,6 +629,95 @@ if has_check and next(changed) then
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- What still has an old name: looked for in the result, in every file that was given, whatever the change or the checker knows about it
+
+do
+	local goes, order = {}, {}
+	for name, status in pairs(change.old_names) do goes[name] = status end
+	for _, path in ipairs(concerned) do
+		-- A symbol can also be called what the change says, and another name only comes from here.
+		for name in pairs(results[path].renamed) do goes[name] = goes[name] == "symbol" and "symbol" or "name" end
+	end
+	for name in pairs(goes) do order[#order + 1] = name end
+	table.sort(order)
+	local new_words = {}
+	for _, step in ipairs(change.steps) do
+		for word in (step.write and step.write.text or ""):gmatch("[%w_]+") do new_words[word] = true end
+	end
+	local is_lua = {}
+	for _, path in ipairs(files) do is_lua[path] = true end
+
+	local function look_through(path)
+		local text, chunk, old_of, is_read = changed[path] or exception_lists[path] or world.read(path), nil, nil, false
+		local is_binary = text:find("%z") ~= nil
+		local result = results[path]
+		local listed_at = {}
+		for _, list in ipairs(result and { result.uses, result.open } or {}) do
+			for _, one in ipairs(list) do
+				if one.to - one.from < 80 then listed_at[#listed_at + 1] = one end
+			end
+		end
+		local function read_it()
+			if is_read then return end
+			is_read = true
+			chunk = is_lua[path] and syntax.parse(text) or nil
+			old_of = changed[path] and old_names.old_of(result.pieces) or function(at) return at end
+		end
+		for _, name in ipairs(order) do
+			local status, said = goes[name], "'" .. one_line(name, 40) .. "' "
+			if text:find(name, 1, true) then
+				old_names.each(name, text, function(from)
+					read_it()
+					local old, place = old_of(from), nil
+					for _, one in ipairs(listed_at) do
+						if old and one.from <= old and old <= one.to then return end
+					end
+					local part, is_something_else = "text", status == "value"
+					if is_binary then place = "in files that aren't text"
+					elseif not is_lua[path] then place = "in files that aren't Lua"
+					elseif not chunk then place = "in files that can't be read as Lua"
+					else
+						local token = old_names.token_at(chunk.ends, from)
+						local kind = syntax.kind_names[chunk.kinds[token]]
+						local start = chunk.ends[token - 1] + 1
+						-- Of a field in quotes as well
+						is_something_else = is_something_else or status == "symbol" and old and result and result.others[old_of(start) or 0] or false
+						if kind == "comment" or kind == "long_comment" then place = "in comments"
+						elseif kind == "string" or kind == "long_string" then place = chunk.ends[token] - start - 1 == #name and "as a whole string" or "within strings"
+						else place = "in code" end
+					end
+					if not old then place = place .. ", which the change writes" end
+					if is_something_else then part, place = "others", status == "value" and "as a value or a name of the language, " .. place or "for something else, as its type or its declaration says" end
+					add(part, said .. place, path, is_binary and "1" or line_of(text, from), not is_binary and line_around(text, from) or nil)
+				end)
+			end
+			if not is_binary and status ~= "value" then
+				old_names.each_similar(name, text, function(from, to)
+					read_it()
+					local first, last = from, to
+					while first > 1 and text:find("^[%w_]", first - 1) do first = first - 1 end
+					while text:find("^[%w_]", last + 1) do last = last + 1 end
+					if old_of(from) and not new_words[text:sub(first, last)] then add("similar", said .. "in a longer name or written differently", path, line_of(text, from), one_line(text:sub(first, last), 80)) end
+				end)
+			end
+		end
+	end
+	if order[1] then
+		for _, path in ipairs(all_paths) do
+			look_through(path)
+			for _, name in ipairs(order) do
+				if goes[name] ~= "value" then old_names.each(name, path, function() add("similar", "'" .. one_line(name, 40) .. "' in the name of a file", path, 1) end) end
+			end
+		end
+		for path in pairs(exception_lists) do
+			local is_given = false
+			for _, one in ipairs(other_texts) do is_given = is_given or one == path end
+			if not is_given then look_through(path) end
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- Showing and saving
 
 if listed then
@@ -679,7 +750,9 @@ else
 	show("changed", "%d places:", 8)
 	show("open", "%d places that are left as they are, and have to be looked at:", 8)
 	show("uses", "%d other uses of what the change names, in a form that no step has:", 8)
-	show("text", "%d times a name that goes stands in text:", 4)
+	show("text", "%d times an old name is left:", 10)
+	show("similar", "%d times an old name is a part of another name, or written differently:", 4)
+	show("others", "%d times an old name is left and means something else:", 3)
 	if generated_count > 0 then
 		local programs = {}
 		for program, count in pairs(generators) do programs[#programs + 1] = ("%s (%d)"):format(program, count) end
@@ -690,13 +763,17 @@ else
 end
 
 -- A step without any place is a mistake, or has nothing left to do.
+local idle_steps = 0
 do
 	local has_place = {}
 	for _, path in ipairs(concerned) do
 		for _, one in ipairs(results[path].places) do has_place[one.step] = true end
 	end
 	for _, step in ipairs(change.steps) do
-		if not has_place[step.index] then outside.print(("step %d has no place: %s"):format(step.index, one_line(step.find.text, 100))) end
+		if not has_place[step.index] then
+			idle_steps = idle_steps + 1
+			outside.print(("step %d has no place: %s"):format(step.index, one_line(step.find.text, 100)))
+		end
 	end
 end
 
@@ -726,6 +803,15 @@ end
 local is_saved = false
 if is_writing and next(changed) and has_check and new_error_count == 0 then is_saved = save() end
 local checked_text = not has_check and "not checked" or not next(changed) and "nothing to check" or ("%d new errors%s"):format(new_error_count, old_error_count > 0 and (", %d from before"):format(old_error_count) or "")
-outside.print(("change: %d places in %d files, %d left to look at, %d other uses, %s, %s"):format(place_count, place_files, parts.open.count, parts.uses.count, checked_text, is_saved and "saved" or "nothing written"))
+local has_write = false
+for _, step in ipairs(change.steps) do has_write = has_write or step.write ~= nil end
+-- A change that only finds has nothing to finish.
+local is_finished = new_error_count == 0 and (not has_write or parts.open.count + parts.uses.count + parts.text.count == 0)
+local more = {}
+if parts.similar.count > 0 then more[#more + 1] = ("%d similar names"):format(parts.similar.count) end
+if idle_steps > 0 then more[#more + 1] = ("%d steps without a place"):format(idle_steps) end
+more[#more + 1] = checked_text
+outside.print(("%s: %d places in %d files, %d left to look at, %d other uses, %d old names left, %s, %s"):format(is_finished and "change" or "change, not finished", place_count, place_files, parts.open.count,
+	parts.uses.count, parts.text.count, table.concat(more, ", "), is_saved and "saved" or "nothing written"))
 store.finish()
-return new_error_count == 0 and (is_saved or not is_writing)
+return is_finished and (is_saved or not is_writing or not next(changed))

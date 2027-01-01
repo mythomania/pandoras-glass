@@ -360,9 +360,9 @@ function M.apply(source, edits, from, to)
 			local edit = list[index]
 			index = index + 1
 			local before = last_written
-			-- Two ways in which a step fits the same place change some of it in the same way.
+			-- Two places can change some text in the same way: two ways in which a step fits, or two steps. What is only inserted is the same just if the whole places are.
 			if before and before.from == edit.from and before.to == edit.to and before.place ~= edit.place and type(edit.place) == "table" and type(before.place) == "table"
-				and before.place.from == edit.place.from and before.place.to == edit.place.to and M.key_of(before) == M.key_of(edit) then
+				and (edit.to >= edit.from or before.place.from == edit.place.from and before.place.to == edit.place.to) and M.key_of(before) == M.key_of(edit) then
 				written[edit] = true
 			elseif edit.from >= at and edit.to <= emit_to then
 				last_written = edit
