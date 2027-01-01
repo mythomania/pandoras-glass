@@ -372,16 +372,16 @@ for name, impl in pairs(IMPLS) do
 					world.open_runs[#world.open_runs + 1] = own
 					return own, why, refusal
 				end }
-				function world.last_pid() return last.pid end
+				function world.last_pid() return last.process_id end
 				run(world, impl.make(world, watched, world.commands.create_path_capability(world.directory().path, "write"), {}, world.need(impl.program, impl.variable)), support.eq, impl)
 			end, where)
 			-- Its folder can only be removed once it writes there no more.
 			for _, own in ipairs(world.open_runs or {}) do
 				own:stop()
-				world.run(function() return own.is_over end)
+				world.run(function() return own.is_finished end)
 			end
 			-- Its other processes were told to end with it, but nobody hears when they have. A signal 0 only asks whether there are any.
-			for _, own in ipairs(world.open_runs or {}) do world.run(function() return not support.libc.kill(-own.pid, 0) end) end
+			for _, own in ipairs(world.open_runs or {}) do world.run(function() return not support.libc.kill(-own.process_id, 0) end) end
 			local closed, why = xpcall(world.close, where)
 			if not ok then error(trouble, 0) end
 			if not closed then error(why, 0) end
@@ -444,7 +444,7 @@ function M.lets_nothing_out_of_a_frame()
 		wait(world, 500)
 		eq(table.concat(hostile_server.asked, "\n"), "")
 		browser.stop()
-		world.run(function() return is_over and not support.libc.kill(-run.pid, 0) end)
+		world.run(function() return is_over and not support.libc.kill(-run.process_id, 0) end)
 	end, function(e) return type(e) == "table" and e or support.traceback(e) end)
 	ours:close()
 	hostile_server.listener:close()
