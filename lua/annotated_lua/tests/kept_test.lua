@@ -73,6 +73,8 @@ local function new_store(entries, pause, is_lost)
 		end
 		return HEX:format(outside.sha256(table.concat(parts)):byte(1, 32))
 	end
+	function store.entry_key(name, ...) return store.key("entry", name, ...) end
+	function store.beside(key, ...) return store.key("beside", key, ...) end
 	function store.encode(list)
 		local parts = {}
 		for index = 1, #list do
@@ -116,8 +118,13 @@ local function new_store(entries, pause, is_lost)
 		end
 		return entries[key]
 	end
-	function store.has(key)
-		return find(key) ~= nil
+	function store.has(...)
+		for _, key in ipairs({ ... }) do
+			if find(key) == nil then
+				return false
+			end
+		end
+		return true
 	end
 	function store.get(key)
 		local found = find(key)
@@ -243,9 +250,9 @@ local function check_tree(tree, how)
 				finished = finished + 1
 			end
 			-- checker.lua: what is read of a file while only kept results are looked for is there when it is asked again.
-			local get, key_of, required, gets = store.get, store.key, {}, {}
-			function store.key(kind, ...)
-				local key = key_of(kind, ...)
+			local get, key_of, required, gets = store.get, store.entry_key, {}, {}
+			function store.entry_key(name, kind, ...)
+				local key = key_of(name, kind, ...)
 				required[key] = kind == "requires" or nil
 				return key
 			end

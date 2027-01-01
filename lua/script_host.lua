@@ -1,7 +1,7 @@
 -- Runs programs and changes files for the scripts that build, download, check and generate things. No shell is involved: a program receives
 -- its arguments unchanged. Runs outside the sandbox (lua/sandbox.lua); sandboxed code can be given what it returns.
 --
---   dofile(root .. "/lua/script_host.lua")(root, modules) -> script_host. modules: sandbox.modules() of root's lua/, which this installs
+--   dofile(root .. "/lua/script_host.lua")(root, modules, has_sqlite) -> script_host. modules: sandbox.modules() of root's lua/, which this installs
 --
 -- Functions raise an error if they fail, unless their comment says otherwise. A command is a list: the program, then its arguments.
 --
@@ -10,6 +10,7 @@
 --   files: files.file_system of this computer
 --   memory: bind.memory
 --   c: the C library; on Windows, the library win
+--   sqlite: c.sqlite, if has_sqlite: the scripts that build it have to run without it
 --   native_path_from_path(path): the path as other programs take it
 --   os, arch: jit.os and jit.arch
 --
@@ -27,15 +28,15 @@
 --   max_memory_bytes: only on Windows. On Linux, use limit_address_space
 local ffi = require("ffi")
 
-return function(native_root, modules)
+return function(native_root, modules, has_sqlite)
 	modules.install()
 	local is_windows = jit.os == "Windows"
-	local system = dofile(native_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = native_root, only_c = true, libraries = is_windows and { "win" } or nil })
+	local system = dofile(native_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = native_root, only_c = true, libraries = { is_windows and "win" or has_sqlite and "sqlite" or nil, is_windows and has_sqlite and "sqlite" or nil } })
 	local c, memory = is_windows and system.libraries.win or system.c, system.memory
 	local system_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
 	local files = is_windows and system_files.files or system_files.on_disk()
 	local path, hash = modules.require("path"), modules.require("web.hash")
-	local script_host = { files = files, memory = memory, c = c, native_path_from_path = files.native_path_from_path, os = jit.os, arch = jit.arch }
+	local script_host = { files = files, memory = memory, c = c, sqlite = system.libraries.sqlite, native_path_from_path = files.native_path_from_path, os = jit.os, arch = jit.arch }
 
 	local ScriptError = {}
 	ScriptError.__index = ScriptError

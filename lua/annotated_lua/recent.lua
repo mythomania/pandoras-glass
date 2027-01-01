@@ -1,7 +1,7 @@
 -- A store of cache.lua for a program that stays: what it used lately is in memory, and the one on the disk only gets what follows from saved files, so that not
 -- every letter that somebody types is written.
 --
--- recent(cache, most_bytes, is_saved) -> store. most_bytes: as in cache.lua, what was used last stays, up to twice as much. is_saved(): whether what is
+-- recent(cache, most_bytes, is_saved) -> store. most_bytes: what was used last stays, up to twice as much. is_saved(): whether what is
 --   put or used now follows from what is in files
 return function(cache, most_bytes, is_saved)
 	local store = {}
@@ -55,8 +55,13 @@ return function(cache, most_bytes, is_saved)
 		local entry = find(key)
 		return entry and entry[1]
 	end
-	function store.has(key)
-		return new[key] ~= nil or old[key] ~= nil or cache.has(key)
+	function store.has(...)
+		for _, key in ipairs({ ... }) do
+			if new[key] == nil and old[key] == nil and not cache.has(key) then
+				return false
+			end
+		end
+		return true
 	end
 	function store.put(key, value)
 		local is_kept = is_saved()

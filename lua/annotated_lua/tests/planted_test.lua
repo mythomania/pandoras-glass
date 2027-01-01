@@ -33,8 +33,8 @@ local own = setmetatable({
 	print_error = function(text) said[#said + 1] = text end,
 	-- check.lua asks for it once all of it is loaded, so what it kept for the other files is found here, too.
 	cache = function()
-		store = outside.cache({ ["tests/planted_test.lua"] = true })
-		key = store and store.key("planted", own_source, table.concat(folders, "\n"))
+		store = outside.cache({ ["tests/planted_test.lua"] = true }, "check.lua")
+		key = store and store.entry_key("planted", own_source, table.concat(folders, "\n"))
 		if key and store.has(key) then error(PASSED, 0) end
 		return store
 	end,
@@ -59,5 +59,8 @@ if failures == 0 and result then
 	outside.print("FAIL check.lua says that all is well")
 end
 outside.print(("planted: %d folders, %d failures"):format(count, failures))
-if failures == 0 and count > 0 and key then store.put(key, true) end
+if failures == 0 and count > 0 and key then
+	store.put(key, true)
+	store.finish()
+end
 return failures == 0 and count > 0

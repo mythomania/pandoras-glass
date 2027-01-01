@@ -82,6 +82,19 @@ function M.open_database(library, path)
 	return open(library, path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE, "pragma journal_mode = wal", OPENING_BUSY_TIMEOUT_MS)
 end
 
+-- As open_database, for what can be made again: it never waits for the disk, so a power failure can damage it, and what is stored is written once and not to
+-- a log first. busy_timeout_ms: how long a transaction waits for another process
+-- The size of a page is that of btrfs's own, which writes some of these for each piece of a file that changes: with SQLite's usual 4 KB, over twice as much
+-- reaches the disk. SQLite's usual 2 MB in memory would be too few of these.
+function M.open_cache_database(library, path, schema_sql, busy_timeout_ms)
+	--: is(library, c_sqlite.Library)
+	--: is(path, String); is(schema_sql, String); is(busy_timeout_ms, Number)
+	--: returns(Optional(Database), Optional(String))
+	local database, error_message = open(library, path, library.SQLITE_OPEN_READWRITE + library.SQLITE_OPEN_CREATE, "pragma page_size = 16384; pragma journal_mode = truncate; pragma synchronous = off; pragma cache_size = -32768; " .. schema_sql, busy_timeout_ms)
+	if database then database:set_busy_timeout_ms(busy_timeout_ms) end
+	return database, error_message
+end
+
 -- Returns the user_version of a database, or nil if the file can't be opened, such as when it doesn't exist. Returns nil and an error
 -- message if it can't be read. Changes neither the file nor its write-ahead log: SQLite moves the log into the file when the last
 -- connection is closed, but not from a connection that can only read.

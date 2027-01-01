@@ -43,14 +43,14 @@ end
 local function finish(changed, failures, last)
 	if cache then
 		if failures == 0 and (changed == 0 or writes) then
-			cache.put(cache.key("formatted", table.concat(last)), true)
+			cache.put(cache.entry_key("all formatted", table.concat(last)), true)
 		end
 		cache.finish()
 	end
 	outside.print(("format: %d files, %d %s, %d failures, %.2f s"):format(#paths, changed, writes and "changed" or "would change", failures, outside.clock() - start))
 	return failures == 0 and #paths > 0 and (writes or changed == 0)
 end
-if cache and cache.has(cache.key("formatted", table.concat(hashes))) then
+if cache and cache.has(cache.entry_key("all formatted", table.concat(hashes))) then
 	return finish(0, 0, hashes)
 end
 
@@ -81,7 +81,7 @@ end
 
 local changed, failures = 0, 0
 for index, path in ipairs(paths) do
-	local key = cache and cache.key("formatted", hashes[index])
+	local key = cache and cache.entry_key("formatted " .. path, hashes[index])
 	if not key or not cache.has(key) then
 		local source = sources[index]
 		local edits, text = edits_of(source)
@@ -109,7 +109,7 @@ for index, path in ipairs(paths) do
 			if good and (writes or text == source) then
 				hashes[index] = outside.sha256(text)
 				if cache then
-					cache.put(cache.key("formatted", hashes[index]), true)
+					cache.put(cache.entry_key("formatted " .. path, hashes[index]), true)
 				end
 			end
 		end

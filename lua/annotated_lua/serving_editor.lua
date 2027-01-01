@@ -6,7 +6,7 @@ return function(outside)
 		outside.write_error("the language server only runs on Linux so far\n")
 		return false
 	end
-	local few = outside.few()
+	local few = outside.computer({ root = outside.root, only_c = true, libraries = { "sqlite" } })
 	local socket = require("linux.sockets")(few.c, few.memory, function(why)
 		outside.write_error(why .. "\n")
 		outside.exit(1)
@@ -17,7 +17,7 @@ return function(outside)
 		if not is_good then outside.write_error((why or "the editor ended it without \"shutdown\"") .. "\n") end
 		outside.exit(is_good)
 	end
-	require("annotated_lua.starting")(outside, { program = "language_server.lua", arguments = {}, files = files, root = root, more = {
+	require("annotated_lua.starting")(outside, { program = "language_server.lua", arguments = {}, files = files, root = root, sqlite = few.libraries.sqlite, more = {
 		stream = require("linux.standard_streams")(few.c, few.memory, socket), ended = ended,
 		tools = { now_ms = require("linux.processes")(few.c).now_ms, schedule = socket.schedule } } })
 	while true do socket.wait(-1) end
