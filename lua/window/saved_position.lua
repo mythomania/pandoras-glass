@@ -15,7 +15,7 @@ local max, min, floor = math.max, math.min, math.floor
 -- panels. is_active: The screen that is in use.
 --: MonitorGeometry = { name = String, monitor_description = String, x = Number, y = Number, width = Number, height = Number, work_area = LogicalRect, is_active = Boolean }
 -- x, y: Relative to the screen, whose size was screen_width, screen_height.
--- w, h: 0 for a new window whose size isn't known yet. x, y are the window's center then.
+-- width, height: 0 for a new window whose size isn't known yet. x, y are the window's center then.
 -- visible_fraction: The fraction of the window's area that was visible, 0 to 1.
 -- workspace: In the format of the desktop `desktop_name`.
 -- is_sticky: The window is on all workspaces of its screen.
@@ -58,8 +58,8 @@ function M.placement_from_box(box, screens, screen, desktop_state)
 		is_floating = desktop_state.is_floating, is_sticky = desktop_state.is_sticky, desktop_name = desktop_state.desktop_name }
 end
 
--- Returns the placement of a new window with its center at this position, or as close to it as the whole window fits. It needs with_size_if_missing()
--- before it's used.
+-- Returns the placement of a new window with its center at this position, or as close to it as the whole window fits. It needs
+-- with_size_if_missing() before it's used.
 function M.placement_from_center_position(center_position)
 	--: is(center_position, ScreenPosition)
 	--: returns(WindowPlacement)
@@ -68,11 +68,11 @@ function M.placement_from_center_position(center_position)
 end
 
 -- Sets the size if the placement comes from placement_from_center_position(). Returns others unchanged.
-function M.with_size_if_missing(placement, w, h)
-	--: is(placement, WindowPlacement); is(w, Number); is(h, Number)
+function M.with_size_if_missing(placement, width, height)
+	--: is(placement, WindowPlacement); is(width, Number); is(height, Number)
 	--: returns(WindowPlacement)
 	if placement.width > 0 then return placement end
-	return { monitor_connector_name = placement.monitor_connector_name, saved_monitor_description = placement.saved_monitor_description, screen_width = placement.screen_width, screen_height = placement.screen_height, x = floor(placement.x - w / 2), y = floor(placement.y - h / 2), width = w, height = h, visible_fraction = placement.visible_fraction, workspace = placement.workspace,
+	return { monitor_connector_name = placement.monitor_connector_name, saved_monitor_description = placement.saved_monitor_description, screen_width = placement.screen_width, screen_height = placement.screen_height, x = floor(placement.x - width / 2), y = floor(placement.y - height / 2), width = width, height = height, visible_fraction = placement.visible_fraction, workspace = placement.workspace,
 		is_floating = placement.is_floating, is_sticky = placement.is_sticky, desktop_name = placement.desktop_name }
 end
 
@@ -111,8 +111,9 @@ function M.compute_target_box(placement, screens, screen)
 	if screen.width == placement.screen_width and screen.height == placement.screen_height and compute_visible_fraction(box, screens) >= placement.visible_fraction - 0.01 then return box end
 	local work_area = screen.work_area
 	local scale = min(1, work_area.width / max(1, box.width), work_area.height / max(1, box.height))
-	local w, h = floor(box.width * scale), floor(box.height * scale)
-	return { x = max(work_area.x, min(box.x, work_area.x + work_area.width - w)), y = max(work_area.y, min(box.y, work_area.y + work_area.height - h)), width = w, height = h }
+	local width, height = floor(box.width * scale), floor(box.height * scale)
+	return { x = max(work_area.x, min(box.x, work_area.x + work_area.width - width)),
+		y = max(work_area.y, min(box.y, work_area.y + work_area.height - height)), width = width, height = height }
 end
 
 function M.is_same_placement(placement, other_placement)

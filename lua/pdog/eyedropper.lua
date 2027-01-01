@@ -2,7 +2,7 @@
 -- below counts: another own window in the same way, and else the screen, where only the mixed color can be read.
 --
 --   eyedropper.new(options) -> pick(got). got(color, inside): 0xAARRGGBB, not premultiplied; nil: canceled. inside: the window that has the keyboard and still exists during this call, for the clipboard, or nil. A second call cancels the first one. options:
---     stands(): window.desktop_window_positions' Stands, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
+--     stands(): window.desktop_window_positions' DesktopWindowService, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
 --     pick_elsewhere(told): lets the desktop pick a mixed color with its own means: told(color), or told(nil, why); nil: not supported
 --     picture_of: as in pdog.desktop_presentation. style(size): for text (text.layout). colors(): ui.marking_menu's. write(color): as text
 --

@@ -1,10 +1,10 @@
 -- Popups (xdg_popup) such as menus: surfaces above the window that can extend beyond it. docs/screens.md, "Fingers, and popups", has the
 -- reasons.
 --
--- If the window's surroundings are known, popups without a grab and without a margin can be part of the window instead (wl_subsurface), so that
--- the compositor stacks them with the window. docs/screens.md, "Part of the window", has the reasons. This module fits these to the work areas
--- itself, because no compositor does that. If the window lies on several monitors, it also fits the window's popups, because compositors fit
--- them to only one: docs/screens.md, "Across several monitors". The compositor always fits popups of popups.
+-- If the window's surroundings are known, popups without a grab and without a margin can be part of the window instead (wl_subsurface), so
+-- that the compositor stacks them with the window. docs/screens.md, "Part of the window", has the reasons. This module fits these to the
+-- work areas itself, because no compositor does that. If the window lies on several monitors, it also fits the window's popups, because
+-- compositors fit them to only one: docs/screens.md, "Across several monitors". The compositor always fits popups of popups.
 local background_blurs = require("wayland.background_blur")
 local bit = require("bit")
 local display_lists = require("draw.display_list")
@@ -33,11 +33,11 @@ local u32, read_i32, read_u32 = wire.u32, wire.read_i32, wire.read_u32
 -- The events of a popup's surface that are passed on.
 local FORWARDED_EVENTS = { resize = "resize", scale = "scale", frame = "frame" } --: is(FORWARDED_EVENTS, Map(String, PopupEvent))
 
--- The compositor moves popups along with their window, but it only fits them to the screen when they're placed. set_reactive requests that it
--- does so after moves, too, but Hyprland 0.57 ignores that, and while it animates a window, it fits them to the current position of the
--- animation. So this module places them again every REPOSITION_INTERVAL_MS until EQUAL_ANSWER_COUNT answers in a row are the same. After that,
--- it does so every RECHECK_INTERVAL_MS while one is open, because there may be no event when a key binding or a command moves the window, or
--- when the monitors or panels change.
+-- The compositor moves popups along with their window, but it only fits them to the screen when they're placed. set_reactive requests that
+-- it does so after moves, too, but Hyprland 0.57 ignores that, and while it animates a window, it fits them to the current position of the
+-- animation. So this module places them again every REPOSITION_INTERVAL_MS until EQUAL_ANSWER_COUNT answers in a row are the same. After
+-- that, it does so every RECHECK_INTERVAL_MS while one is open, because there may be no event when a key binding or a command moves the
+-- window, or when the monitors or panels change.
 local REPOSITION_INTERVAL_MS, EQUAL_ANSWER_COUNT, RECHECK_INTERVAL_MS = 120, 4, 1000
 
 -- The popups of a window.
@@ -66,16 +66,16 @@ local function get_protocol_number(numbers, name, field_name)
 	return numbers[name] or error("a popup has no " .. field_name .. " " .. tostring(name), 0)
 end
 
--- Converts a size from device to logical pixels, rounded up. The scale is a rounded fraction, so the quotient can be slightly larger than the
--- integer that it should be. Subtracting 1e-6 corrects that.
+-- Converts a size from device to logical pixels, rounded up. The scale is a rounded fraction, so the quotient can be slightly larger than
+-- the integer that it should be. Subtracting 1e-6 corrects that.
 local function to_logical_size(device_size, scale)
 	--: is(device_size, Number); is(scale, Number)
 	--: returns(Number)
 	return max(1, ceil(device_size / scale - 1e-6))
 end
 
--- Converts the range [from, to) from device to logical pixels, and limits it to a parent of this size. The result is at least 1 long, because
--- otherwise the compositor ends the connection. Returns its start and end.
+-- Converts the range [from, to) from device to logical pixels, and limits it to a parent of this size. The result is at least 1 long,
+-- because otherwise the compositor ends the connection. Returns its start and end.
 local function to_logical_range_within(from, to, scale, parent_size)
 	--: is(from, Number); is(to, Number); is(scale, Number); is(parent_size, Number)
 	--: returns(Number, Number)
@@ -197,8 +197,8 @@ end
 
 -- Returns the position nearest to x, y at which as much as possible of a rectangle is in the work areas. Such a position always has its own
 -- coordinate or an edge at an edge of a work area on each axis.
--- gravity: As in xdg_positioner, a slide along the x axis goes in this direction if that covers as much, so that a row continues beyond a gap
--- between monitors and doesn't turn back onto itself.
+-- gravity: As in xdg_positioner, a slide along the x axis goes in this direction if that covers as much, so that a row continues beyond a
+-- gap between monitors and doesn't turn back onto itself.
 local function find_most_covered_position(work_areas, x, y, width, height, can_slide_x, can_slide_y, gravity)
 	--: is(work_areas, List(display_lists.LogicalRect)); is(x, Number); is(y, Number); is(width, Number); is(height, Number)
 	--: is(can_slide_x, Boolean); is(can_slide_y, Boolean); is(gravity, String)
@@ -263,8 +263,8 @@ local function fit_into_work_areas(placement, width, height, scale, work_areas)
 	return floor(x + 0.5), floor(y + 0.5)
 end
 
--- Returns whether this module fits a popup of the window to the monitors, and not the compositor. It always does that for popups that can span
--- monitors, so that predict_position returns the position that they get.
+-- Returns whether this module fits a popup of the window to the monitors, and not the compositor. It always does that for popups that can
+-- span monitors, so that predict_position returns the position that they get.
 local function should_fit_client_side(placement, surroundings)
 	--: is(placement, PopupPlacement); is(surroundings, PopupSurroundings)
 	--: returns(Boolean)
@@ -344,8 +344,8 @@ local function create_popup(all, parent, placement, surface, id, xdg_surface_id,
 	return popup
 end
 
--- Opens a popup as part of the window. Its wl_subsurface is desynchronized, so it can present frames by itself. Its position takes effect when
--- the window commits.
+-- Opens a popup as part of the window. Its wl_subsurface is desynchronized, so it can present frames by itself. Its position takes effect
+-- when the window commits.
 function Popups:open_attached(placement, subcompositor_id)
 	--: is(placement, PopupPlacement); is(subcompositor_id, Number)
 	--: returns(Popup)

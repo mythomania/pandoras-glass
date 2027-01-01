@@ -214,8 +214,8 @@ return function(context, width, height, scale, is_translucent)
 	local connection = context.connection
 	local id = connection:new_id()
 	connection:send(context.compositor_id, 0, u32(id)) -- create_surface
-	-- With fractional-scale-v1, the compositor sends the exact scale: the buffer has the resulting size, and a viewport shows it at the logical
-	-- size. Without it, the scale of a buffer is an integer.
+	-- With fractional-scale-v1, the compositor sends the exact scale: the buffer has the resulting size, and a viewport shows it at the
+	-- logical size. Without it, the scale of a buffer is an integer.
 	local fractional_scale_id, viewport_id = nil, nil --: is(fractional_scale_id, Optional(Number)); is(viewport_id, Optional(Number))
 	local fractional_scale_manager_id, viewporter_id = context.fractional_scale_manager_id, context.viewporter_id
 	if fractional_scale_manager_id and viewporter_id then

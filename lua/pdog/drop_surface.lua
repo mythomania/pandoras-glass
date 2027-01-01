@@ -1,7 +1,7 @@
 -- Takes what is dropped where no window is, with a transparent surface on each screen, below all windows.
 --
 --   drop_surface.new(options) -> { open, close }. options:
---     windows: ui.window's. stands(): window.desktop_window_positions' Stands, for the screens, or nil: one surface, on the screen that the desktop chooses
+--     windows: ui.window's. stands(): window.desktop_window_positions' DesktopWindowService, for the screens, or nil: one surface, on the screen that the desktop chooses
 --     seen(): the look, for the line around the screen while something is held over it. takes(given), take(given, spot): as pdog.program's
 --     problem(why): it can't be opened; also called later
 --   open(), close()

@@ -156,7 +156,7 @@ function TextInput:send_state()
 			sent.surrounding_text, is_changed = surrounding_text, true
 		end
 		local purpose = state.purpose == "password" and PURPOSE_PASSWORD or PURPOSE_NORMAL
-		local hint = (state.multiline and HINT_MULTILINE or 0) + (purpose == PURPOSE_PASSWORD and HINT_HIDDEN + HINT_SENSITIVE or 0)
+		local hint = (state.is_multiline and HINT_MULTILINE or 0) + (purpose == PURPOSE_PASSWORD and HINT_HIDDEN + HINT_SENSITIVE or 0)
 		local content_type = u32(hint) .. u32(purpose)
 		if sent.content_type ~= content_type then
 			connection:send(id, 5, content_type) -- set_content_type

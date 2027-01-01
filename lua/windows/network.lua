@@ -1,7 +1,8 @@
--- What leads out of this program, for the modules of net, as linux.network has it. Whoever has this can reach everything, so it's for the part of a program that decides who
--- may reach what.
+-- What leads out of this program, for the modules of net, as linux.network has it. Whoever has this can reach everything, so it's for the
+-- part of a program that decides who may reach what.
 --
---   network(opts) -> { to, secure, trust, tools, program, listen }; opts: as windows.system has them; tls: c.tls, or nil if the program was started without it
+--   network(opts) -> { to, secure, trust, tools, program, listen }; opts: as windows.system has them; tls: c.tls, or nil if the program was
+--   started without it
 --     listen(port, on_connection) -> a Listener, or nil and why, as linux.listeners: from this computer only
 -- Names are looked up by Windows, so all that it knows are found, also those of this network.
 local c_tls = require("c.tls")
@@ -75,9 +76,10 @@ return function(opts)
 			finish("it was stopped")
 		end
 	end
-	-- Connections with an address filter are refused. win_connect resolves the name and connects on a thread of its own, so the addresses never
-	-- get here, and a lookup before it could give other addresses than its own.
-	-- TODO: Give win.dll a function that resolves a name and one that connects to an address, and filter between them as linux.tcp_client does.
+	-- Connections with an address filter are refused. win_connect resolves the name and connects on a thread of its own, so the addresses
+	-- never get here, and a lookup before it could give other addresses than its own.
+	-- TODO: Give win.dll a function that resolves a name and one that connects to an address, and filter between them as linux.tcp_client
+	-- does.
 	local function to(host, port, is_allowed)
 		--: is(host, String); is(port, Number); is(is_allowed, Optional(Function({ String }, { Boolean })))
 		--: returns(streams.Connector)

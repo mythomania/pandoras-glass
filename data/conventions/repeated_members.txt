@@ -4164,7 +4164,7 @@ lua/ui/elements.lua ViewElement: discriminator key control scroll_bar_state item
 lua/ui/text_field.lua CodeOptions: block_comment_markers line_comment_marker block_words
 lua/ui/text_field.lua SavedFieldState: content anchor caret affinity
 lua/ui/text_field.lua StyledEditor: text_style editor
-lua/ui/text_field.lua TextFieldOptions: text content is_password now_ms
+lua/ui/text_field.lua TextFieldOptions: text content is_password now_ms is_multiline
 lua/ui/window_fade.lua FadedArea: x y width height
 lua/ui/window_styles.lua PictureBoxOptions: key control width height
 lua/ui/text_field.lua QuotedTextRange: from_byte to_byte text
@@ -4526,10 +4526,10 @@ lua/window/desktop_window_positions.lua DesktopScreen: name x y width height
 lua/window/desktop_window_positions.lua DesktopWindow: tag x y width height
 lua/window/desktop_window_positions.lua DesktopSnapshot: screens windows
 lua/window/desktop_window_positions.lua DesktopWindowService: subscribe_to_window_changes set_windows_hidden has_press_relative_pointer_positions focus_window has_popups_above_pinned_windows read_pointer_position
-lua/window/text_input.lua TextInputState: text cursor_byte anchor_byte caret_rect multiline purpose
+lua/window/text_input.lua TextInputState: text cursor_byte anchor_byte caret_rect purpose is_multiline
 lua/window/text_input.lua InputMethodEvent: discriminator
 lua/window/window.lua WindowOptions: title width height min_width min_height session prefers_floating
-lua/window/window.lua FocusedTextField: text cursor_byte anchor_byte caret_rect multiline purpose popup
+lua/window/window.lua FocusedTextField: text cursor_byte anchor_byte caret_rect purpose popup is_multiline
 lua/window/window.lua DragIcon: width height display_list
 lua/window/window.lua DataDragEvent: discriminator x y popup data_offer
 lua/window/window.lua TouchDownEvent: discriminator id x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup

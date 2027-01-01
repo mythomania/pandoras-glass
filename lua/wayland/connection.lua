@@ -21,8 +21,8 @@ local DISPLAY_ID, REGISTRY_ID = 1, 2
 -- descriptor_events: The opcodes of events that carry a file descriptor, which the handler has to close.
 --
 -- An id and its descriptor_events stay reserved until the compositor confirms that the object is gone (wl_display.delete_id), so that
--- descriptors for a destroyed object are still removed from the queue. After that, the id is reused, because libwayland's server refuses ids
--- above 15.7 million. The server also requires new ids in order: send the request that creates an object before you call new_id again.
+-- descriptors for a destroyed object are still removed from the queue. After that, the id is reused, because libwayland's server refuses
+-- ids above 15.7 million. The server also requires new ids in order: send the request that creates an object before you call new_id again.
 function Connection:new_id(handler, descriptor_events)
 	--: is(handler, Optional(EventHandler)); is(descriptor_events, Optional(Map(Number, Boolean)))
 	--: returns(Number)

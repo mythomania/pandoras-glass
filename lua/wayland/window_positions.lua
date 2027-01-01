@@ -1,6 +1,6 @@
 -- Reads and restores the positions of the program's windows on desktops with an interface of their own for that: sway over its socket, KWin
--- and GNOME over D-Bus. The adapters for these desktops only read and change windows, and the common logic is here. Hyprland needs more than
--- that, so wayland.hyprland_ipc implements the same functions itself.
+-- and GNOME over D-Bus. The adapters for these desktops only read and change windows, and the common logic is here. Hyprland needs more
+-- than that, so wayland.hyprland_ipc implements the same functions itself.
 local desktop_windows = require("window.desktop_window_positions")
 local display_lists = require("draw.display_list")
 local saved_positions = require("window.saved_position")
@@ -38,8 +38,8 @@ local M = {}
 --: }
 -- name: Identifies the desktop in saved placements.
 -- has_press_relative_pointer_positions, has_popups_above_pinned_windows, set_windows_hidden: As in window.desktop_window_positions.
--- has_popups_above_all_windows: Whether the popups of a window are above all windows, even if the window is behind another one. What belongs
---   beside such a window becomes part of it instead (set_surroundings in wayland.popup).
+-- has_popups_above_all_windows: Whether the popups of a window are above all windows, even if the window is behind another one. What
+--   belongs beside such a window becomes part of it instead (set_surroundings in wayland.popup).
 -- read_state(callback): callback receives nil if the state can't be read.
 -- focus_window(window_id): Also switches to its workspace.
 -- read_focused_program(callback): callback receives the app id of the focused window, or nil.

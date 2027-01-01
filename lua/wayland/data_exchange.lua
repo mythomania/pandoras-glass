@@ -132,8 +132,8 @@ function Selections:set_drag_handler(on_drag, get_pressed_modifiers)
 	self.on_drag, self.get_pressed_modifiers = on_drag, get_pressed_modifiers
 end
 
--- Sets a check for each drop. This is for Hyprland, where a drop outside of any surface arrives at the surface that the pointer left last. If
--- the pointer isn't on the surface, on_drag receives "leave" instead of "drop", and a drag from this program ends as "dropped outside".
+-- Sets a check for each drop. This is for Hyprland, where a drop outside of any surface arrives at the surface that the pointer left last.
+-- If the pointer isn't on the surface, on_drag receives "leave" instead of "drop", and a drag from this program ends as "dropped outside".
 function Selections:set_drop_target_check(check_drop_target)
 	--: is(check_drop_target, DropTargetCheck)
 	--: returns()

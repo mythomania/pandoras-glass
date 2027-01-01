@@ -1,5 +1,5 @@
--- The pointer image over the window: one of the compositor's shapes if it supports cursor-shape-v1, otherwise an image from the cursor theme
--- on a surface of its own.
+-- The pointer image over the window: one of the compositor's shapes if it supports cursor-shape-v1, otherwise an image from the cursor
+-- theme on a surface of its own.
 local connections = require("wayland.connection")
 local cursor_theme = require("wayland.cursor_theme")
 local descriptors = require("linux.descriptors")

@@ -242,7 +242,7 @@ One command, `program.find()`, which exists and opens the search window [C]. Thr
 | X11 | not built | an ordinary window, kept above |
 | Windows | topmost; focus once, lost with a click elsewhere (screens.md) | PowerToys Run notes that it "might not get focus when triggered from an elevated window" [S] |
 
-`windows:problem_with(where)` says what a desktop can't do, and then it opens as today. Which screen: the desktop decides unless a place names one; with several screens this isn't tried.
+`windows:find_window_role_error(window_role)` says what a desktop can't do, and then it opens as today. Which screen: the desktop decides unless a place names one; with several screens this isn't tried.
 
 **Pressing the key while it's open** closes it. Albert, Ulauncher and the reference's shell all toggle.
 

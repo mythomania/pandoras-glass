@@ -40,8 +40,8 @@ local region = require("draw.region")
 --:   reserved_right_device_width = Optional(Number), is_pointer_transparent = Optional(Boolean), can_span_monitors = Optional(Boolean),
 --: }
 --: local PixelBounds = region.PixelBounds
--- device_width, device_height, scale, can_draw_frame() and present_frame(list, changed_rects) are as for a window. can_draw_frame() returns
--- false until the first "resize" event, which sets the size including the margin.
+-- device_width, device_height, scale, can_draw_frame() and present_frame(display_list, changed_rects) are as for a window. can_draw_frame()
+-- returns false until the first "resize" event, which sets the size including the margin.
 -- margin: The actual margin, in device pixels.
 -- is_popup_closed: Closed by close() or by the system, which a "popup_closed" event reports.
 -- get_position(): Returns the x and y of the top left corner relative to the window's, in the window's device pixels.

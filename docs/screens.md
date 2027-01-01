@@ -643,7 +643,7 @@ no edge, above all, with all of the keyboard; a wallpaper lies at all four, behi
   one inside. That one looks like a new window to the compositor: popups are closed, and the keyboard comes back when the compositor gives it.
 - **A screen that goes takes what was pinned to it along.** If a certain one was asked for, the window waits, without being shown, and comes back with it. Else it goes to another. If the screen is still there, somebody closed it,
   and that is told as with any window.
-- **What a desktop can't do is said before**, by `windows:problem_with(where)`, and `open` and `put` fail with the same sentence.
+- **What a desktop can't do is said before**, by `windows:find_window_role_error(window_role)`, and `open_window` and `set_window_role` fail with the same sentence.
 - **Why no free coordinates:** a Wayland program isn't told where it is, and with several screens they'd be wrong as soon as one changes. An edge and a distance from it hold everywhere.
 
 | | Wayland with layer-shell | GNOME, with our extension | Windows | macOS |
@@ -657,7 +657,7 @@ no edge, above all, with all of the keyboard; a wallpaper lies at all four, behi
 
 The column for Windows is built (docs/windows.md); in Wine, `above all`, `keeps free` and `never` were seen.
 
-**Where it pinches:** `keeps free` can't be had on macOS, and `all` for the keyboard means less on both: there, `problem_with` has to say so. Nothing in the data is a word of one system. An icon in the menu bar or tray
+**Where it pinches:** `keeps free` can't be had on macOS, and `all` for the keyboard means less on both: there, `find_window_role_error` has to say so. Nothing in the data is a word of one system. An icon in the menu bar or tray
 (NSStatusItem, StatusNotifierItem) isn't a place for a window but something that the desktop draws, so it isn't in here.
 
 **In a page** it would be a place in the page: `position: fixed` with the same edges, gaps and level, and an element for the room that is kept free, as a padding of what is ordinary. `screen` and
@@ -676,7 +676,7 @@ GNOME has no layer-shell. Two ways were tried in a GNOME 51.1 in a VM:
 - **As a panel over X11**, through XWayland. Nothing has to be installed, it keeps room free, and a click doesn't take the focus. But at a scale of 125 % everything is drawn at 200 % and shrunk, so it's blurred; the
   X screen changes its size with each scale; and it needs a whole X11 client, 2,500–4,000 lines estimated. That's half good, so it isn't built. It would serve X11 desktops at the same time.
 - **An extension of ours**, `data/gnome/pinning@pdog`. This is what is built. A window says where it wants to be in its tag (`xdg_toplevel_tag_v1`, in GNOME since 49), and the extension puts it there. It reads tags that begin with "pinned " and
-  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `pdog.Pinning`; without it `problem_with` says which extension is missing.
+  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `pdog.Pinning`; without it `find_window_role_error` says which extension is missing.
 
 **How a person gets it:** copy the folder to `~/.local/share/gnome-shell/extensions/`, log out and in, as GNOME only looks for new ones at the start, and `gnome-extensions enable pinning@pdog`. Were it on extensions.gnome.org, GNOME would
 install it after one question, without a new login. It isn't published there.

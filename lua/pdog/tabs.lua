@@ -3,7 +3,7 @@
 --
 --   tabs.new(options) -> Tabs
 --     open(at, name, state, into, told, wanted, spot): opens the thing with this state, in that presentation if there is one; told(its window), or told(nil, why). spot: where a window of its own should be
---     stands(): window.desktop_window_positions' Stands, or nil: for where the pointer is when a tab is dropped on nothing
+--     stands(): window.desktop_window_positions' DesktopWindowService, or nil: for where the pointer is when a tab is dropped on nothing
 --     find(own): asks the person what to open as a new tab of that window. opens_in(thing, as_place): what the settings say about where it opens from another window; as_place: if it turns out to be gone through like a folder
 --     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere

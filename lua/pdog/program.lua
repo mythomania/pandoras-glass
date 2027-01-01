@@ -171,7 +171,7 @@ local M = {}
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: pdog.download_origin'. open_link(address, told): in the browser. told(why) if it can't. download: pdog.downloads'
 -- is_gone(at): pdog.address_resolution's: nothing was at this address when it was looked for last; nil: nobody looks
--- stands(): window.desktop_window_positions' Stands, or nil
+-- stands(): window.desktop_window_positions' DesktopWindowService, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
 -- loses_changes(): whether what is changed now is gone when the computer starts anew (pdog.startup.main)
 --: Options = {

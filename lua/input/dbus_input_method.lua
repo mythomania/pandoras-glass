@@ -32,7 +32,7 @@ local number, text_value, items = value.number, value.text, value.items
 
 -- caret_rect: In logical pixels, relative to the surface.
 -- scale: Device pixels per logical pixel.
---: ScaledTextInputState = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rect = display.LogicalRect, multiline = Optional(Boolean), purpose = Optional(OneOf("normal", "password")), scale = Number }
+--: ScaledTextInputState = { text = String, cursor_byte = Number, anchor_byte = Number, caret_rect = display.LogicalRect, is_multiline = Optional(Boolean), purpose = Optional(OneOf("normal", "password")), scale = Number }
 --: extends(ScaledTextInputState, text_inputs.TextInputState)
 -- keycode: An X keycode: evdev's + 8.
 --: InputMethodKeyEvent = { keysym = Number, keycode = Number, real_modifier_mask = Number, is_release = Boolean, time_ms = Number, is_repeat = Boolean }

@@ -22,11 +22,11 @@ local WindowStack = {}
 WindowStack.__index = WindowStack
 
 -- Creates an empty stack for an area of this size.
-function M.create_window_stack(w, h)
-	--: is(w, Number); is(h, Number)
+function M.create_window_stack(width, height)
+	--: is(width, Number); is(height, Number)
 	--: returns(WindowStack)
 	local windows = {} --: is(windows, List(StackedWindow))
-	return setmetatable({ w = w, h = h, windows = windows }, WindowStack)
+	return setmetatable({ width = width, height = height, windows = windows }, WindowStack)
 end
 
 function WindowStack:find_window(id)
@@ -44,20 +44,27 @@ function WindowStack:get_active_id()
 end
 
 -- Adds a window and makes it active. It's placed beside the previously active one if there is enough space, otherwise offset from it.
-function WindowStack:add_window(id, w, h)
-	--: is(id, String); is(w, Number); is(h, Number)
+function WindowStack:add_window(id, preferred_width, preferred_height)
+	--: is(id, String); is(preferred_width, Number); is(preferred_height, Number)
 	--: returns()
 	local active_window = self.windows[#self.windows]
-	w, h = clamp(w, MIN_WIDTH, math.max(MIN_WIDTH, self.w - 2 * GAP)), clamp(h, MIN_HEIGHT, math.max(MIN_HEIGHT, self.h - 2 * GAP))
-	local x, y = (self.w - w) / 2, (self.h - h) / 2
+	local width = clamp(preferred_width, MIN_WIDTH, math.max(MIN_WIDTH, self.width - 2 * GAP))
+	local height = clamp(preferred_height, MIN_HEIGHT, math.max(MIN_HEIGHT, self.height - 2 * GAP))
+	local x, y = (self.width - width) / 2, (self.height - height) / 2
 	if active_window then
-		if active_window.x + active_window.width + GAP + w + GAP <= self.w then x, y = active_window.x + active_window.width + GAP, active_window.y
-		elseif active_window.x - GAP - w >= GAP then x, y = active_window.x - GAP - w, active_window.y
-		else x, y = active_window.x + CASCADE_OFFSET, active_window.y + CASCADE_OFFSET end
-		if x + w > self.w then x = GAP end
-		if y + h > self.h then y = GAP end
+		if active_window.x + active_window.width + GAP + width + GAP <= self.width then
+			x, y = active_window.x + active_window.width + GAP, active_window.y
+		elseif active_window.x - GAP - width >= GAP then
+			x, y = active_window.x - GAP - width, active_window.y
+		else
+			x, y = active_window.x + CASCADE_OFFSET, active_window.y + CASCADE_OFFSET
+		end
+		if x + width > self.width then x = GAP end
+		if y + height > self.height then y = GAP end
 	end
-	local stacked_window = { id = id, x = math.floor(x), y = math.floor(y), width = math.floor(w), height = math.floor(h), is_filling = false } --: is(stacked_window, StackedWindow)
+	local stacked_window = { id = id, x = math.floor(x), y = math.floor(y), width = math.floor(width), height = math.floor(height),
+		is_filling = false }
+	--: is(stacked_window, StackedWindow)
 	self.windows[#self.windows + 1] = stacked_window
 end
 
@@ -86,15 +93,16 @@ function WindowStack:move_window(id, x, y)
 	if stacked_window then stacked_window.x, stacked_window.y, stacked_window.is_filling = x, y, false end
 end
 
-function WindowStack:resize_window(id, x, y, w, h)
-	--: is(id, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+function WindowStack:resize_window(id, x, y, width, height)
+	--: is(id, String); is(x, Number); is(y, Number); is(width, Number); is(height, Number)
 	--: returns()
 	local stacked_window = self:find_window(id)
 	if not stacked_window then return end
 	-- At the minimum size, the opposite edge stays in place.
-	if w < MIN_WIDTH and x ~= stacked_window.x then x = x - (MIN_WIDTH - w) end
-	if h < MIN_HEIGHT and y ~= stacked_window.y then y = y - (MIN_HEIGHT - h) end
-	stacked_window.x, stacked_window.y, stacked_window.width, stacked_window.height, stacked_window.is_filling = x, y, math.max(MIN_WIDTH, w), math.max(MIN_HEIGHT, h), false
+	if width < MIN_WIDTH and x ~= stacked_window.x then x = x - (MIN_WIDTH - width) end
+	if height < MIN_HEIGHT and y ~= stacked_window.y then y = y - (MIN_HEIGHT - height) end
+	stacked_window.x, stacked_window.y, stacked_window.is_filling = x, y, false
+	stacked_window.width, stacked_window.height = math.max(MIN_WIDTH, width), math.max(MIN_HEIGHT, height)
 end
 
 -- Maximizes a window until it's moved or resized, or restores it.
@@ -106,16 +114,16 @@ function WindowStack:set_filling(id, is_filling)
 end
 
 -- Changes the size of the area. If it shrinks and grows again, windows return to their previous positions.
-function WindowStack:set_area_size(w, h)
-	--: is(w, Number); is(h, Number)
+function WindowStack:set_area_size(width, height)
+	--: is(width, Number); is(height, Number)
 	--: returns()
-	self.w, self.h = w, h
+	self.width, self.height = width, height
 end
 
 -- Returns whether the area is too narrow for two windows beside each other. Then only the active one is shown, and it fills the area.
 function WindowStack:shows_single_window()
 	--: returns(Boolean)
-	return self.w < 2 * MIN_WIDTH + 3 * GAP
+	return self.width < 2 * MIN_WIDTH + 3 * GAP
 end
 
 function WindowStack:get_window_geometry(id)
@@ -124,8 +132,13 @@ function WindowStack:get_window_geometry(id)
 	local stacked_window, index = self:find_window(id)
 	if not stacked_window then return nil end
 	local is_single = self:shows_single_window()
-	if is_single or stacked_window.is_filling then return { x = 0, y = 0, width = self.w, height = self.h, order = index, is_filling = true, is_visible = not is_single or index == #self.windows } end
-	return { x = clamp(stacked_window.x, MIN_VISIBLE_LENGTH - stacked_window.width, self.w - MIN_VISIBLE_LENGTH), y = clamp(stacked_window.y, 0, math.max(0, self.h - MIN_VISIBLE_LENGTH)), width = stacked_window.width, height = stacked_window.height, order = index, is_filling = false, is_visible = true }
+	if is_single or stacked_window.is_filling then
+		return { x = 0, y = 0, width = self.width, height = self.height, order = index, is_filling = true,
+			is_visible = not is_single or index == #self.windows }
+	end
+	return { x = clamp(stacked_window.x, MIN_VISIBLE_LENGTH - stacked_window.width, self.width - MIN_VISIBLE_LENGTH),
+		y = clamp(stacked_window.y, 0, math.max(0, self.height - MIN_VISIBLE_LENGTH)), width = stacked_window.width,
+		height = stacked_window.height, order = index, is_filling = false, is_visible = true }
 end
 
 return M

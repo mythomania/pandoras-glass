@@ -1,7 +1,7 @@
 -- Computes the position of a popup, for systems where the program has to do that. Wayland compositors use the same rules (xdg_positioner).
 local popups = require("window.popup")
 
---: local Rect = popups.DeviceRect
+--: local DeviceRect = popups.DeviceRect
 --: local PopupPlacement = popups.PopupPlacement
 -- One axis. anchor_side: The anchor point on the rectangle. gravity_side: The side of that point on which the popup lies. Both are -1, 0 or
 -- 1.
@@ -47,11 +47,11 @@ local function fit_axis(axis, allowed_adjustments)
 	return math.floor(start + 0.5), math.floor(size + 0.5)
 end
 
--- Returns the x, y, w and h of the popup without its margin. All values, including those of the placement, are in screen pixels.
--- rect: The anchor rectangle, used instead of placement.rect.
-function M.compute_popup_rect(placement, rect, available_rect)
+-- Returns the x, y, width and height of the popup without its margin. All values, including those of the placement, are in screen pixels.
+-- anchor_rect: Used instead of placement.anchor_rect.
+function M.compute_popup_rect(placement, anchor_rect, available_rect)
 	--: is(placement, PopupPlacement)
-	--: is(rect, Rect); is(available_rect, Rect)
+	--: is(anchor_rect, DeviceRect); is(available_rect, DeviceRect)
 	--: returns(Number, Number, Number, Number)
 	local horizontal_adjustments, vertical_adjustments = {}, {}
 	--: is(horizontal_adjustments, Map(String, Boolean)); is(vertical_adjustments, Map(String, Boolean))
@@ -59,11 +59,11 @@ function M.compute_popup_rect(placement, rect, available_rect)
 		local adjustment, axis = name:match("^(%a+)_([xy])$")
 		if adjustment then (axis == "x" and horizontal_adjustments or vertical_adjustments)[adjustment] = true end
 	end
-	local x, w = fit_axis({ anchor_rect_start = rect.x, anchor_rect_size = rect.width, anchor_side = side_from_name(placement.anchor, "left", "right"), gravity_side = side_from_name(placement.gravity, "left", "right"), offset_px = placement.offset_x or 0, popup_size = placement.device_width,
+	local x, width = fit_axis({ anchor_rect_start = anchor_rect.x, anchor_rect_size = anchor_rect.width, anchor_side = side_from_name(placement.anchor, "left", "right"), gravity_side = side_from_name(placement.gravity, "left", "right"), offset_px = placement.offset_x or 0, popup_size = placement.device_width,
 		min_position = available_rect.x, max_position = available_rect.x + available_rect.width }, horizontal_adjustments)
-	local y, h = fit_axis({ anchor_rect_start = rect.y, anchor_rect_size = rect.height, anchor_side = side_from_name(placement.anchor, "top", "bottom"), gravity_side = side_from_name(placement.gravity, "top", "bottom"), offset_px = placement.offset_y or 0, popup_size = placement.device_height,
+	local y, height = fit_axis({ anchor_rect_start = anchor_rect.y, anchor_rect_size = anchor_rect.height, anchor_side = side_from_name(placement.anchor, "top", "bottom"), gravity_side = side_from_name(placement.gravity, "top", "bottom"), offset_px = placement.offset_y or 0, popup_size = placement.device_height,
 		min_position = available_rect.y, max_position = available_rect.y + available_rect.height }, vertical_adjustments)
-	return x, y, w, h
+	return x, y, width, height
 end
 
 return M

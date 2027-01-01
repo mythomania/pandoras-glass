@@ -194,7 +194,7 @@ local function text_input_from_field(input)
 	--: returns(windows.FocusedTextField)
 	local rect = input.caret_rectangle
 	return { text = input.text, cursor_byte = input.cursor_byte, anchor_byte = input.anchor_byte, caret_rect = { x = rect.x, y = rect.y, width = rect.width, height = rect.height },
-		multiline = input.multiline, purpose = input.purpose }
+		is_multiline = input.multiline, purpose = input.purpose }
 end
 
 -- A clipboard read that waits until the window has the keyboard focus, because Wayland doesn't reveal the clipboard before.

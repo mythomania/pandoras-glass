@@ -3,7 +3,7 @@
 --   desktops({ c, memory, socket, getenv, files, is_alive, now_ms, bus, scripts, log }) -> Desktops. bus(): a new connection to the bus of the session. scripts: the directory with what runs inside of desktops
 --     hyprland(again) -> wayland.hyprland_ipc, or nil. again: the compositor has been restarted
 --     other() -> another one, by wayland.window_positions, or nil
---     stands() -> window.desktop_window_positions' Stands of the one that runs, or nil
+--     stands() -> window.desktop_window_positions' DesktopWindowService of the one that runs, or nil
 --     set_hidden(is_hidden, done): as window.desktop_window_positions' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
 --       as the end of "Can't hide windows: "; nil: it's possible here and failed
 --     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do

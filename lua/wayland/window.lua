@@ -1811,7 +1811,7 @@ function Window:set_focused_text_field(text_field)
 			x, y = popup:get_logical_position()
 		end
 		state = { text = text_field.text, cursor_byte = text_field.cursor_byte, anchor_byte = text_field.anchor_byte,
-			multiline = text_field.multiline, purpose = text_field.purpose, scale = scale, caret_rect = { x = x + caret_rect.x / scale,
+			is_multiline = text_field.is_multiline, purpose = text_field.purpose, scale = scale, caret_rect = { x = x + caret_rect.x / scale,
 				y = y + caret_rect.y / scale, width = caret_rect.width / scale, height = caret_rect.height / scale } }
 	end
 	if self.seat and self.seat.text_input then return self.seat.text_input:set_state(state) end
@@ -1844,7 +1844,7 @@ function Window:update_input_method_state()
 	local x, y = popup:get_logical_position()
 	local caret_rect = text_field.caret_rect
 	local state = { text = text_field.text, cursor_byte = text_field.cursor_byte, anchor_byte = text_field.anchor_byte,
-		multiline = text_field.multiline, purpose = text_field.purpose, scale = text_field.scale,
+		is_multiline = text_field.is_multiline, purpose = text_field.purpose, scale = text_field.scale,
 		caret_rect = { x = caret_rect.x - x, y = caret_rect.y - y, width = caret_rect.width, height = caret_rect.height } }
 	--: is(state, ScaledTextInputState)
 	input_method:set_text_input_state(state)

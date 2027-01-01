@@ -13,8 +13,8 @@
 -- subscribe_to_window_changes(callback): Calls callback() from then on whenever windows open, close, or change their order or workspace.
 --   Not when a window is moved or resized.
 -- read_pointer_position(callback): Calls callback(x, y), or callback(nil) if it couldn't be read.
--- set_windows_hidden(is_hidden, callback): Hides all windows of this program without closing them, or shows them again on their workspaces, at
---   their positions, with the last used one focused. Calls callback(has_succeeded).
+-- set_windows_hidden(is_hidden, callback): Hides all windows of this program without closing them, or shows them again on their workspaces,
+--   at their positions, with the last used one focused. Calls callback(has_succeeded).
 -- has_press_relative_pointer_positions: While a button is pressed, pointer positions are relative to where the surface was when it was
 --   pressed, not to its current position.
 -- has_popups_above_pinned_windows: The popups of windows are above windows that are pinned "above all".

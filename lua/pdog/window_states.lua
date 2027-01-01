@@ -10,7 +10,7 @@
 --     look(): windows may be elsewhere now. move(): one may be moving, so it looks again and again until they have been still for STILL_MS
 --   State: names: the states it's in, as pdog.settings_schema names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
 --
--- Nothing looks while nothing happens: a look follows what the desktop tells (Stands' `changed`), and what the program's own windows hear.
+-- Nothing looks while nothing happens: a look follows what the desktop tells (DesktopWindowService's `subscribe_to_window_changes`), and what the program's own windows hear.
 local changes = require("object_store.change_tracking")
 local faded = require("ui.window_fade")
 local stands = require("window.desktop_window_positions")

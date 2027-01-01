@@ -1,5 +1,5 @@
--- Lets the compositor blur what is behind a translucent window, through ext-background-effect-v1 (wayland-protocols, staging) or KWin's older
--- org_kde_kwin_blur (plasma-wayland-protocols).
+-- Lets the compositor blur what is behind a translucent window, through ext-background-effect-v1 (wayland-protocols, staging) or KWin's
+-- older org_kde_kwin_blur (plasma-wayland-protocols).
 local connections = require("wayland.connection")
 local display_lists = require("draw.display_list")
 local popups = require("window.popup")
