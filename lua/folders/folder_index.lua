@@ -32,11 +32,11 @@ local M = {}
 --:     max_watched_folders = Number, read_text = Function({ String }, { Optional(String), String }), max_indexed_bytes = Number, max_searched_bytes = Number, read_properties = Optional(file_search.PropertyReader) }
 -- find_indexed_entries: Returns what matches according to the index, without hidden and ignored entries. Together with the matches among
 --   list_files_not_indexed, these are all matches.
--- list_files_not_indexed: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and large ones.
---   Returns nil if all files have to be read, because there are too many of them or the index isn't complete yet. Call it before
---   find_indexed_entries, because files can move from here into the index in the meantime.
--- find_paths_by_name_words(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name, according to
---   the index and without reading the disk. Without hidden and ignored entries.
+-- list_files_not_indexed: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and
+--   large ones. Returns nil if all files have to be read, because there are too many of them or the index isn't complete yet. Call it
+--   before find_indexed_entries, because files can move from here into the index in the meantime.
+-- find_paths_by_name_words(folder_prefix, words, max_keys, callback): Returns the paths of entries with one of these words in their name,
+--   according to the index and without reading the disk. Without hidden and ignored entries.
 -- find_entries_by_paths: Returns the current entries at these paths, in this order, without missing, hidden and ignored ones.
 -- read_indexed_items(folder_prefix, paths, names, callback): Returns what the index has for each path, without reading the disk.
 -- list_skipped_entries(folder_prefix, skip_reason, callback): skip_reason: "hidden" or "ignored". An entry can have both.

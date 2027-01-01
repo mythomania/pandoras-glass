@@ -111,7 +111,7 @@ function T.what_several_instances_share_stays_as_long_as_one_uses_it()
 	local last = assert(places(home, run, true).resolve_app_folder("data"))
 	eq(last.path, data) eq(support.files.find_file_type(shared), nil)
 	eq(support.files.read_file(data .. "/new.txt"), "made in memory") eq(support.files.read_file(data .. "/things.txt"), "on the disk") eq(support.files.read_file(data .. "/things 2.txt"), "changed in memory")
-	eq(require("files.fallback_folders").new(support.files.get_file_system(), support.memory.view).read_renamed_paths(data)[shared .. "/things.txt"], data .. "/things 2.txt")
+	eq(require("files.fallback_folders").create_fallback_folders(support.files.get_file_system(), support.memory.view).read_renamed_paths(data)[shared .. "/things.txt"], data .. "/things 2.txt")
 	own.remove()
 end
 
@@ -130,7 +130,7 @@ function T.what_cannot_be_read_in_a_fallback_folder_is_an_error()
 		if file and fails.size then file.size = function() return nil, "cannot seek in " .. path end end
 		return file, why
 	end }, { __index = real })
-	local fallback_folders = require("files.fallback_folders").new(files, support.memory.view)
+	local fallback_folders = require("files.fallback_folders").create_fallback_folders(files, support.memory.view)
 	fails.list = true
 	local changed_paths, why = fallback_folders.get_changes_since_initialization(folder, fallback).list_relative_paths()
 	eq(changed_paths, nil) eq(why, "cannot list " .. fallback .. "/notes")
@@ -147,7 +147,7 @@ function T.what_cannot_be_read_in_a_fallback_folder_is_an_error()
 end
 
 function T.without_any_folder_in_memory_there_is_still_a_path()
-	local choose = own_places.new(support.files.get_file_system(), support.files.random, support.memory.view, function() return nil end)
+	local choose = own_places.create_app_folder_chooser(support.files.get_file_system(), support.files.random, support.memory.view, function() return nil end)
 	local place = choose("/proc/none/pdog", function() return "nothing" end)
 	eq(place.path, "/proc/none/pdog") eq(place.is_persistent, false) eq(place.fallback_reason ~= nil, true)
 end

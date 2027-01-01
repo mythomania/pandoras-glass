@@ -2,9 +2,9 @@
 --
 -- get_folder gives access to every file, so only pass DiskFolders to the part of a program that grants access. Pass Folders to all others.
 --
--- Other processes access the disk (files.disks), one at a time for each folder from get_folder. Only the start of subscribe_to_changes blocks
--- this process. A change that was already sent can't be canceled, so on an unreachable disk its result comes when the disk is available
--- again.
+-- Other processes access the disk (files.disks), one at a time for each folder from get_folder. Only the start of subscribe_to_changes
+-- blocks this process. A change that was already sent can't be canceled, so on an unreachable disk its result comes when the disk is
+-- available again.
 --
 -- Operations apply to exactly the listed item; files.disk_worker_tasks lists the remaining race conditions. Writes go to a temporary file
 -- ".NAME.part-…" in the same folder, which remains if the program is killed. Replaced files keep their permissions, and new ones get 0644.
@@ -27,7 +27,8 @@ local disk_usage = require("disks.disk_usage")
 
 -- on_entry_found(path, status): Called for every entry that is listed or found.
 -- is_low_priority: For work in the background.
--- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't supported.
+-- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't
+--   supported.
 --: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.FileStatus }, {})), is_low_priority = Optional(Boolean), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch_folder = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Operation = results.Operation
 -- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
@@ -206,8 +207,8 @@ return function(options)
 			return { cancel = function() end }
 		end
 
-		-- task_name, arguments: The task of files.disk_worker_tasks that creates the temporary file: "start_new_file", or "start_replacement" to
-		--   replace one.
+		-- task_name, arguments: The task of files.disk_worker_tasks that creates the temporary file: "start_new_file", or
+		--   "start_replacement" to replace one.
 		local function open_writer(task_name, arguments, create_result, on_error, continuation)
 			--: is(task_name, OneOf("start_new_file", "start_replacement"))
 			--: is(arguments, List(Value))
@@ -625,8 +626,8 @@ return function(options)
 						run_task("list_items", { folder_path, folder_status }, false, finish, function(values)
 							local item_list = values[1]
 							local packed_texts = type(item_list) == "table" and item_list.discriminator == "items" and item_list.items or {} --: is(packed_texts, List(Value))
-							-- Creates entries in pages of at most MAX_TURN_MS, because each takes about 25 µs and 5 KB. A folder with many names would
-							-- block everything else otherwise.
+							-- Creates entries in pages of at most MAX_TURN_MS, because each takes about 25 µs and 5 KB. A folder with many
+							-- names would block everything else otherwise.
 							-- start_index: The position in the unpacked text where this page begins.
 							-- unpacked_values: The text at packed_text_index, if it's already unpacked.
 							local function create_page(packed_text_index, start_index, unpacked_values)
@@ -798,7 +799,8 @@ return function(options)
 					end
 					local state = { entries = usage_entries, measured_file_count = file_count, measured_bytes = bytes, is_finished = values[1] == true, error_message = nil } --: is(state, disk_usage.DiskUsageMeasurement)
 					if state.is_finished then return finish(state) end
-					-- Sent before the callback, and without requesting entries, so that the process can continue measuring during the callback.
+					-- Sent before the callback, and without requesting entries, so that the process can continue measuring during the
+					-- callback.
 					reported_at_ms = options.now_ms()
 					measure_next_step()
 					callback(state)

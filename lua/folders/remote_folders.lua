@@ -29,8 +29,8 @@ local M = {}
 --: ServerConnection = { token = String, current_state = ServerState, is_login_blocked = Boolean, login_connection = Optional(services.Connection), host = String }
 -- open_remote_folder(address_text, callback): Calls back with the folder once the server has confirmed that it exists. While logins are
 --   blocked, calls back immediately with a folder whose operations fail with the reason.
--- allow_login_to_address(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the user
---   isn't asked for a password without having requested it, for example by a window that is restored at the start.
+-- allow_login_to_address(address_text): Lets the next request to the server of this address log in. Until then no request does, so that the
+--   user isn't asked for a password without having requested it, for example by a window that is restored at the start.
 -- reconnect(server): Lets the next request log in again after a connection has ended. A window that refreshes itself doesn't do that.
 -- disconnect(server): Ends the login and blocks further ones.
 -- folder_from_address(address_text): Returns a folder without checking whether it exists, or nil if the address is invalid.

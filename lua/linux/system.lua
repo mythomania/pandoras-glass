@@ -525,7 +525,7 @@ function M.create_computer(options)
 		create_trash = function(get_folder)
 			--: is(get_folder, Function({ String }, { folder.Folder }))
 			local zone_data = read_time_zone_file()
-			return trash({ at = get_folder, files = files, home = home_folder_path, data = get_base_folder_path("data"), user = options.c.getuid(), zone = zone_data and time_zones.parse_tzif("here", zone_data) or time_zones.utc, now_unix_seconds = process_functions.now_unix_seconds, later = function(run) socket_event_loop.schedule(run, process_functions.now_ms()) end })
+			return trash({ get_folder = get_folder, files = files, home_path = home_folder_path, data_path = get_base_folder_path("data"), user_id = options.c.getuid(), time_zone = zone_data and time_zones.parse_tzif("here", zone_data) or time_zones.utc, now_unix_seconds = process_functions.now_unix_seconds, schedule = function(run) socket_event_loop.schedule(run, process_functions.now_ms()) end })
 		end,
 		subscribe_to_dark_mode = function(callback)
 			--: is(callback, Function({ Boolean }, {}))

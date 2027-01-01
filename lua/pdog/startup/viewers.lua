@@ -155,7 +155,7 @@ return function(o)
 		if not status or status.file_type ~= "file" then return "" end
 		return changes.stamp_from_metadata(status.mtime + status.mtime_nsec / 1e9, status.size, disk_worker_tasks.version_from_status(status), unix_seconds)
 	end
-	local values = require("files.read_values").new({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, reader = properties, names = read_names, max_concurrent_reads = 4, most_kept = 100000, most_saved = 20000, find_file = function(at, name, give)
+	local values = require("files.file_property_cache").create_file_property_cache({ event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, reader = properties, property_names = read_names, max_concurrent_reads = 4, max_cached_files = 100000, max_saved_files = 20000, find_file = function(at, name, give)
 		local path = on_disk.path_of(at)
 		if not path then return give(nil) end
 		disk.at(path).find_entry_by_name(name, function(found)
@@ -163,7 +163,7 @@ return function(o)
 			local entry = found.discriminator == "done" and found.value or nil
 			give(entry and entry.discriminator == "file" and entry.file or nil)
 		end)
-	end, indexed = function(at, wanted, told)
+	end, read_indexed_properties = function(at, wanted, told)
 		local path = on_disk.path_of(at)
 		local place = path and o.index_of(path)
 		if not place then return told(nil) end

@@ -37,7 +37,7 @@ An archive comes from strangers. Nothing is ever written outside of the target f
 
 | The archive has | What happens |
 |---|---|
-| names with `..`, absolute names, a zero byte | not shown, not unpacked, listed in `problems` (`files/archive.lua`, `clean`) |
+| names with `..`, absolute names, a zero byte | not shown, not unpacked, listed in `problems` (`files/archive.lua`, `normalize_path`) |
 | a link that leads outside of what is copied | not created, reported as a loss |
 | a link, and an entry below it | the folder counts and the link isn't shown; the disk never follows links when it writes (`files/disk_worker_tasks.lua`) |
 | devices, pipes, sockets | not created, reported as a loss |

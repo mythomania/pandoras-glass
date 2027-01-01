@@ -182,7 +182,7 @@ return function(outside, start)
 	local taken_over = {} --: is(taken_over, List(String))
 	do
 		local taking_over = require("pdog.startup.fallback_folder_merge")
-		local stands = require("files.fallback_folders").new(sys.files, sys.memory.view)
+		local stands = require("files.fallback_folders").create_fallback_folders(sys.files, sys.memory.view)
 		local left = state_place.find_unmerged_fallback_folder()
 		while left do
 			local tells, why_not = taking_over.merge_fallback_folder(sys, state, left, taking_over.list_moved_folders(stands, { place_for("data"), state_place }))

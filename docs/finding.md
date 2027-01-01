@@ -8,7 +8,7 @@ There is one format for saying things about files, mails, games, people and ever
 - **Condition**: an optional property name, a kind of match and a value. Without a name it applies to any property. In a list of conditions, all must hold. `property.conditions_from_search_text("invoice may")` turns typed text into conditions, one per word, and `property.matches_conditions(properties, conditions)` defines what they mean. Every implementation must follow that meaning, check the remaining conditions itself, or fail; it must never ignore a condition. Mail servers and web stores are the exception: their text search works in their own way, and their interfaces say so.
 - **UnreadText**: a property for text that is large or far away, consisting of a name and a function that reads it. It's only read if the result depends on it, after all other properties. If reading fails, that is a loss.
 - **File content** is an UnreadText. The caller passes in a `ReadText` that can extract it; `documents.searchable_text` builds one from the document and table readers. Files without text, such as pictures, have no `text` property, which isn't a loss. A damaged document is one.
-- **Properties from a file's content,** such as the camera of a photo, come from a `ReadProperties` (`lua/files/file_search.lua`), which the caller passes in. It has a version, which is part of the version of an indexed file. Those of images are in metadata.md.
+- **Properties from a file's content,** such as the camera of a photo, come from a `PropertyReader` (`lua/files/file_search.lua`), which the caller passes in. It has a version, which is part of the version of an indexed file. Those of images are in metadata.md.
 - **SearchableSource(T)** (`lua/search/searchable.lua`): anything with `find_items(conditions, callback)`, which returns results in parts. It says nothing about where the things are. Items that couldn't be examined are listed in the part's `losses`.
 - **Shelf(T)** (`lua/resource_annotations/mark.lua`): properties stored outside the thing, such as bookmarks, notes and tags. It's a SearchableSource too. `take_out` removes the entry from the shelf, not the thing itself.
 
@@ -16,7 +16,7 @@ There is one format for saying things about files, mails, games, people and ever
 
 - Mailboxes, shelves, file collections, notebooks and card decks are SearchableSources themselves.
 - Games, people, events, tasks, feed entries, bookings and offers get one from their interface's `findable`, which lists all items and checks each.
-- Folders: `folder_search.create_searchable_source(event_loop, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/file_search.lua` adds file content to any file collection.
+- Folders: `folder_search.create_searchable_source(event_loop, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `add_text_search` in `lua/files/file_search.lua` adds file content to any file collection.
 - Our own store accepts conditions in its queries (store.md).
 - `searchable.combine_sources` combines several SearchableSources. Results arrive as soon as any source has some, and a failing source is reported without stopping the others.
 
@@ -64,7 +64,7 @@ Scripts without spaces, and words over 24 bytes, are indexed as character pairs 
 - Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed_source.new` refuses. `sys.get_storage_properties` returns the properties of a folder's disk, and the user can mark a disk as staying with the computer (`sys.staying`).
 - If the user withdraws that consent, or says that a disk no longer stays with the computer, the caller must call `delete_index`, which deletes the file.
 - Passwords are never indexed.
-- By default, file content is only indexed in places that the user has opened as a source (`read_text_if_opened` in `lua/folders/folder_search.lua`).
+- By default, file content is only indexed in places that the user has opened as a source (`text_reader_if_opened` in `lua/folders/folder_search.lua`).
 
 ## Which conditions fit
 

@@ -33,7 +33,7 @@ local save_worker_tasks = require("files.save_worker_tasks")
 --: SaveCommand = { parameters = List(String), bytes = Number, done = Function({ String }, {}), on_answered = List(Function({}, {})) }
 -- next_replacement: What replaces the file after this.
 --: PendingReplacement = { bytes = String, next_replacement = Optional({ bytes = String, done = List(SaveCallback) }) }
---: UnsavedPart = { at = Number, text = String }
+--: UnsavedPart = { start_offset = Number, text = String }
 -- A file that is written in parts.
 -- size: Includes the unsaved parts.
 -- saved_byte_count: How much the worker process has confirmed. -1 until the file exists.
@@ -42,9 +42,10 @@ local save_worker_tasks = require("files.save_worker_tasks")
 -- How many processes may exit in a row without having answered a command.
 local MAX_FAILED_PROCESSES = 2
 
-return function(o)
-	--: is(o, SaveQueueOptions)
-	local perform = save_worker_tasks(o.files, o.memory)
+return function(options)
+	--: is(options, SaveQueueOptions)
+	--: returns(SaveQueue)
+	local run_save_task = save_worker_tasks(options.files, options.memory)
 	-- The commands from first_number to last_number aren't confirmed yet.
 	local command_by_number, first_number, last_number, unsaved_byte_count = {}, 1, 0, 0 --: is(command_by_number, Map(Number, SaveCommand))
 	local worker_link, failed_process_count, is_saving_here = nil, 0, false --: is(worker_link, Optional(streams.Link))
@@ -68,7 +69,7 @@ return function(o)
 		while true do
 			local command = command_by_number[first_number]
 			if not command then break end
-			handle_response(perform(command.parameters))
+			handle_response(run_save_task(command.parameters))
 		end
 		is_performing = false
 	end
@@ -82,7 +83,7 @@ return function(o)
 	local function continue_files()
 		for path, growing_file in pairs(growing_file_by_path) do
 			if growing_file.saved_byte_count >= 0 and not growing_file.error_message and not growing_file.is_removed then
-				local file = o.files.open_file_for_reading(path)
+				local file = options.files.open_file_for_reading(path)
 				local bytes = file and file:read_at(0, growing_file.saved_byte_count)
 				if file then file:close() end
 				if bytes then
@@ -94,10 +95,10 @@ return function(o)
 	end
 	function start_worker()
 		--: returns()
-		local stream, error_message = o.start("files/save_worker_start.lua", {})
+		local stream, error_message = options.start("files/save_worker_start.lua", {})
 		if not stream then
 			is_saving_here = true
-			o.log("Files are saved without a helper process: " .. (error_message or ""))
+			options.log("Files are saved without a helper process: " .. (error_message or ""))
 			return
 		end
 		local decode_messages, new_link = index_protocol.create_decoder(), nil --: is(new_link, Optional(streams.Link))
@@ -109,7 +110,7 @@ return function(o)
 		end, on_ended = function(reason)
 			if worker_link ~= new_link then return end
 			worker_link, failed_process_count = nil, failed_process_count + 1
-			o.log("The process that saves files has ended: " .. reason)
+			options.log("The process that saves files has ended: " .. reason)
 			if failed_process_count >= MAX_FAILED_PROCESSES then is_saving_here = true end
 			continue_files()
 			if not is_saving_here and first_number <= last_number then
@@ -142,7 +143,7 @@ return function(o)
 		--: returns()
 		if (is_failing_by_path[path] or false) == is_failing then return end
 		is_failing_by_path[path] = is_failing or nil
-		local on_changed = o.on_write_failure_changed
+		local on_changed = options.on_write_failure_changed
 		if on_changed then on_changed(path, is_failing) end
 	end
 	local function start_replacement(path, bytes, callbacks)
@@ -172,7 +173,7 @@ return function(o)
 		local parts, end_offset = {}, start_offset + byte_count --: is(parts, List(String))
 		local saved_part_byte_count = growing_file and math.min(end_offset, growing_file.saved_byte_count) - start_offset or byte_count
 		if not growing_file or saved_part_byte_count > 0 then
-			local file = o.files.open_file_for_reading(path)
+			local file = options.files.open_file_for_reading(path)
 			if not file then return nil end
 			local bytes = file:read_at(start_offset, saved_part_byte_count)
 			file:close()
@@ -182,7 +183,7 @@ return function(o)
 		if growing_file then
 			for i = growing_file.first_part_index, #growing_file.unsaved_parts do
 				local unsaved_part = growing_file.unsaved_parts[i]
-				if unsaved_part and unsaved_part.at < end_offset and unsaved_part.at + #unsaved_part.text > start_offset then parts[#parts + 1] = unsaved_part.text:sub(math.max(start_offset - unsaved_part.at, 0) + 1, end_offset - unsaved_part.at) end
+				if unsaved_part and unsaved_part.start_offset < end_offset and unsaved_part.start_offset + #unsaved_part.text > start_offset then parts[#parts + 1] = unsaved_part.text:sub(math.max(start_offset - unsaved_part.start_offset, 0) + 1, end_offset - unsaved_part.start_offset) end
 			end
 		end
 		return table.concat(parts)
@@ -197,7 +198,7 @@ return function(o)
 	end, read = function(path)
 		local replacement = pending_replacement_by_path[path]
 		if replacement then return replacement.next_replacement and replacement.next_replacement.bytes or replacement.bytes end
-		return (o.files.read_file(path))
+		return (options.files.read_file(path))
 	end, read_range = read_range, get_unsaved_byte_count = function() return unsaved_byte_count end, remove = function(path)
 		local removed_file = { size = 0, saved_byte_count = -1, unsaved_parts = {}, first_part_index = 1, error_message = nil, is_closed = true, is_removed = true } --: is(removed_file, GrowingFile)
 		growing_file_by_path[path] = removed_file
@@ -223,7 +224,7 @@ return function(o)
 				growing_file.saved_byte_count = size
 				-- Creating the empty file has no part.
 				if size > 0 then
-					growing_file.unsaved_parts[growing_file.first_part_index] = { at = 0, text = "" }
+					growing_file.unsaved_parts[growing_file.first_part_index] = { start_offset = 0, text = "" }
 					growing_file.first_part_index = growing_file.first_part_index + 1
 					if growing_file.first_part_index > #growing_file.unsaved_parts then growing_file.unsaved_parts, growing_file.first_part_index = {}, 1 end
 				end
@@ -234,7 +235,7 @@ return function(o)
 		return { append = function(text)
 			if text == "" or growing_file.error_message then return end
 			local offset = growing_file.size
-			growing_file.unsaved_parts[#growing_file.unsaved_parts + 1], growing_file.size = { at = offset, text = text }, offset + #text
+			growing_file.unsaved_parts[#growing_file.unsaved_parts + 1], growing_file.size = { start_offset = offset, text = text }, offset + #text
 			add_command({ "write", path, ("%.0f"):format(offset), text }, create_response_callback(growing_file.size))
 		end, call_when_written = function(callback)
 			local command = command_by_number[last_number]
@@ -245,7 +246,7 @@ return function(o)
 			add_command({ "close", path }, function() forget_saved_file(path, growing_file) end)
 		end }
 	end, finish = function()
-		while first_number <= last_number do o.wait(-1) end
+		while first_number <= last_number do options.wait(-1) end
 		local current_link = worker_link
 		worker_link = nil
 		if current_link then current_link:close() end

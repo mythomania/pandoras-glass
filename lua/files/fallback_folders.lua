@@ -53,7 +53,7 @@ local RENAMED_PATHS_FILE_NAME = ".renamed"
 -- The prefix of an incomplete copy. Files with this prefix are ignored, so it's one that the user doesn't choose.
 local TEMPORARY_FILE_PREFIX = ".pdog-taking-"
 
-function M.new(files, view)
+function M.create_fallback_folders(files, view)
 	--: is(files, file_system.FileSystem); is(view, Function({ String }, { memories.View }))
 	--: returns(FallbackFolders)
 	local function find_version_tag(path)

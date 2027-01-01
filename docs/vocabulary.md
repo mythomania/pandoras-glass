@@ -242,6 +242,19 @@ Folders and files:
 | `stamp` | an opaque text that changes whenever an item does, "" if unknown. An `entity_tag` is one |
 | `temporary_path` | the hidden `.NAME.part-…` that is renamed when it's complete |
 | `skip_reason` | why an entry isn't searched |
+| `permission_bits` | the lower nine bits of st_mode (inode(7)) |
+| `link_target` | the path that a symbolic link contains |
+| `item handle` | refers to one item on a disk, whatever happens to its path |
+| `extended attribute` | a named value that the file system stores with a file (xattr(7)) |
+| `app folder`, `fallback folder` | a folder with files of the app itself; the folder in memory that is used if it can't be written to |
+| `trash directory`, `info file`, `top directory` | as in the trash specification of freedesktop.org |
+| `container format` | a type of file that contains files, such as an archive or a program |
+| `embedded part` | a range of bytes in a file that can be opened as a file |
+| `archive item`, `archive listing` | one file, folder or link in an archive; all of them, with what the archive can't preserve when it's changed |
+| `archive segment` | bytes, or a range of the old archive, from which a changed archive is assembled |
+| `unpacked_bytes_before_…` | how much has to be unpacked before the content can be read |
+| `data_losses` | what an operation can't preserve, each with its item and the reason |
+| `property cache` | properties that were read from inside files, kept by folder, name and version |
 
 Search and indexes:
 
@@ -541,7 +554,7 @@ In all parts:
 
 ## Modules and files
 
-A module is named for what it provides: a noun, singular or plural, or `<noun>_<verb>ing` if it's a process. Based on the first line of each file, not on its code. These are proposals: no file has been renamed.
+A module is named for what it provides: a noun, singular or plural, or `<noun>_<verb>ing` if it's a process. Based on the first line of each file, not on its code. These are proposals. Files in folders that are cleaned up already have their new names.
 
 | Now | Term |
 |---|---|

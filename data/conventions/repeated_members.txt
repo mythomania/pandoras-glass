@@ -255,7 +255,7 @@ lua/bind/memory.lua Memory: view
 lua/bind/struct_calling_convention.lua Leaf: offset size
 lua/bind/call_plan.lua Size: of scale
 lua/bind/call_plan.lua Place: of path kind
-lua/bind/call_plan.lua Ask: how call through type place other value high fields values message is_not
+lua/bind/call_plan.lua Ask: how call through type place other value high fields values message
 lua/bind/call_plan.lua Piece: type offset
 lua/bind/call_plan.lua Slot: of name index
 lua/bind/call_plan.lua Param: how label index type lo hi masks part part_of values sizes memory least writes nullable kind keep keeper refers leads is_read callback reads wide is_new never pieces threads origin is_sealed
@@ -438,7 +438,7 @@ lua/clipboard/system_clipboard.lua Change: find_program
 lua/clipboard/system_clipboard.lua SystemClipboard: follow offer close
 lua/clipboard/system_clipboard.lua Clipboards: open
 lua/collections/s3_collection.lua Options: tools connection bucket key_property
-lua/collections/s3_collection.lua -: key about
+lua/collections/s3_collection.lua -: key object_properties
 lua/collections/store_collection.lua Options: tools store kind fields
 lua/collections/folder_collection.lua Options: tools folder name_new_file
 lua/collections/folder_collection.lua Seen: file before
@@ -1002,7 +1002,7 @@ lua/pdog/folder_neighbors.lua Options: list clock follow read
 lua/pdog/folder_neighbors.lua PlaceOptions: at_of seen
 lua/pdog/folder_neighbors.lua Places: read named
 lua/pdog/folder_watcher.lua Options: resource_client path_from_address now_ms schedule
-lua/pdog/folder_watcher.lua Folder: by_name names is_due is_begun waiting count running
+lua/pdog/folder_watcher.lua Folder: by_name names is_due waiting count running
 lua/pdog/path_watcher.lua Options: files follow at_of
 lua/pdog/font_inspector.lua Options: confirm say name_of shown
 lua/pdog/font_views.lua Section: name first count
@@ -1633,7 +1633,7 @@ lua/feeds/yt_dlp.lua Options: tools program environment address place folder eve
 lua/feeds/yt_dlp.lua Read: about entries
 lua/files/archive.lua ArchiveItem: path discriminator size_bytes changed_at_unix_seconds is_program link_target
 lua/files/archive.lua ArchiveListing: items problems
-lua/files/archive.lua ArchiveItemContent: read_part
+lua/files/archive.lua ArchiveItemContent: unpacked_bytes_before_item read_part
 lua/files/archive.lua KeptItem: item
 lua/files/archive.lua AddedItem: path discriminator link_target is_program size_bytes content
 lua/files/archive.lua ArchiveChange: file listing
@@ -1652,23 +1652,23 @@ lua/files/file.lua ExpectedContentSize: size_bytes
 lua/files/file.lua Range: from_byte byte_count
 lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version is_program read read_part replace list_properties set_property add_another_property remove_property
 lua/files/file_search.lua PropertyReader: read_properties
-lua/files/formats/asar.lua Entry: names fields offset size problem
-lua/files/formats/asar.lua Tree: fields files
-lua/files/formats/asar.lua Directory: fields
+lua/files/formats/asar.lua AsarEntry: fields content_offset size error_message
+lua/files/formats/asar.lua AsarFolderTree: fields files
+lua/files/formats/asar.lua AsarDirectory: fields
 lua/files/formats/gzip.lua GzipHeader: flags changed_at_unix_seconds
 lua/files/formats/gzip_packer.lua GzipCompressorDependencies: now_unix_seconds
 lua/files/formats/libarchive_single_file.lua LibarchiveCompressionOptions: event_loop libarchive
-lua/files/formats/libarchive_archives.lua Options: event_loop libarchive
-lua/files/formats/libarchive_archives.lua Entry: index first is_encrypted
+lua/files/formats/libarchive_archives.lua LibarchiveFormatOptions: event_loop libarchive
+lua/files/formats/libarchive_archives.lua ListedEntry: entry_index unpacked_bytes_before_item content_item is_encrypted
 lua/files/formats/tar.lua EventLoopWithUnixTime: now_unix_seconds
-lua/files/formats/tar.lua TarEntry: header next_entry_offset link_target
+lua/files/formats/tar.lua TarEntry: content_item content_offset header next_entry_offset link_target
 lua/files/formats/tar.lua TarBlock: item
-lua/files/formats/windows_program.lua Section: address from_byte
+lua/files/formats/windows_program.lua PeSection: from_byte
 lua/files/formats/zip.lua ZipFormatDependencies: now_unix_seconds
 lua/files/path_identities.lua PathIdentities: record_rename record_removal record_hard_link
-lua/files/gitignore.lua Token: discriminator is_not ranges
-lua/files/gitignore.lua Piece: tokens name
-lua/files/gitignore.lua Rule: pieces is_not is_whole
+lua/files/gitignore.lua NameToken: discriminator is_negated ranges
+lua/files/gitignore.lua PathSegment: tokens name
+lua/files/gitignore.lua IgnoreRule: segments is_negated
 lua/files/container_formats.lua SingleFileContent: discriminator file
 lua/files/container_formats.lua FolderContent: discriminator folder problems data_losses_on_inner_change
 lua/files/container_formats.lua CollectionContent: discriminator problems data_losses_on_inner_change
@@ -1699,26 +1699,25 @@ lua/files/embedded_parts.lua EmbeddedPart: from_byte byte_count properties
 lua/files/embedded_parts.lua EmbeddedPartList: parts problems
 lua/files/embedded_parts.lua EmbeddedPartsFormatOptions: event_loop name is_recognized
 lua/files/embedded_parts.lua EmbeddedFileOrigin: from_byte byte_count
-lua/files/temporary_files.lua Options: files now_unix_seconds directory
 lua/files/read_ahead.lua ReadAhead: callback result
-lua/files/read_values.lua Tools: now_ms schedule
-lua/files/read_values.lua Asked: name version_tag
-lua/files/read_values.lua Saved: read write
-lua/files/read_values.lua Options: event_loop reader names find_file
-lua/files/read_values.lua Entry: mark properties from
-lua/files/read_values.lua Folder: files count used
-lua/files/read_values.lua Wanted: id where name mark told is_first is_begun
-lua/files/s3_objects.lua Options: event_loop connection bucket key_property
-lua/files/s3_objects.lua S3ObjectSummary: name size changed_at_unix_seconds tag
-lua/files/s3_objects.lua S3ObjectProperties: tags metadata content_type
-lua/files/s3_objects.lua Headers: metadata content_type
-lua/files/s3_objects.lua -: key about
+lua/files/file_property_cache.lua SchedulingEventLoop: now_ms schedule
+lua/files/file_property_cache.lua FileNameAndVersion: name version_tag
+lua/files/file_property_cache.lua PropertyCacheStorage: read write
+lua/files/file_property_cache.lua PropertyCacheOptions: event_loop reader find_file
+lua/files/file_property_cache.lua CachedProperties: version_tag properties origin
+lua/files/file_property_cache.lua CachedFolder: files file_count last_use_number
+lua/files/file_property_cache.lua PropertyRequest: request_id name version_tag callback is_first
+lua/files/s3_objects.lua S3ObjectOptions: event_loop connection bucket key_property
+lua/files/s3_objects.lua S3ObjectSummary: name size changed_at_unix_seconds entity_tag
+lua/files/s3_objects.lua S3ObjectProperties: metadata content_type
+lua/files/s3_objects.lua S3UploadHeaders: metadata content_type
+lua/files/s3_objects.lua -: key object_properties
 lua/files/save_queue.lua FileWriter: close
 lua/files/save_queue.lua SaveQueueOptions: start files memory wait log
 lua/files/save_queue.lua SaveQueue: replace remove read finish
 lua/files/save_queue.lua SaveCommand: parameters bytes done
 lua/files/save_queue.lua PendingReplacement: bytes done
-lua/files/save_queue.lua UnsavedPart: at text
+lua/files/save_queue.lua UnsavedPart: start_offset text
 lua/files/save_queue.lua GrowingFile: size error_message is_closed is_removed
 lua/files/permanent_drives.lua PermanentDrive: disk_id name
 lua/files/permanent_drives.lua PermanentDrives: list add remove
@@ -2243,8 +2242,7 @@ lua/linux/socket_files.lua SocketFileDependencies: c memory now_ms socket_event_
 lua/linux/sockets.lua ReceivedData: data
 lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory now_ms socket_event_loop
 lua/linux/system.lua SystemOptions: collector index_keeping c memory architecture getenv root app_id name log mixer_name harfbuzz_library tls_library
-lua/linux/trash.lua Options: at files home data user zone now_unix_seconds later
-lua/linux/trash.lua Place: things notes top
+lua/linux/trash.lua TrashOptions: get_folder files user_id now_unix_seconds schedule
 lua/sandboxed_process/child.lua InputFile: read
 lua/sandboxed_process/child.lua ReadableFile: size read
 lua/sandboxed_process/child.lua SharedMemoryWriter: write
@@ -3963,7 +3961,7 @@ lua/object_store/fragment_selectors.lua TextPosition: from to before after
 lua/object_store/fragment_selectors.lua FragmentSelector: field area from to
 lua/object_store/sqlite_database.lua SqliteValue: discriminator bytes
 lua/object_store/sqlite_database.lua ColumnValue: discriminator digits
-lua/object_store/text_sorted_keys.lua TextFilter: is_stale
+lua/object_store/text_sorted_keys.lua TextFilter: last_use_number is_stale
 lua/object_store/store.lua Author: program version
 lua/object_store/store.lua AccessScope: database author
 lua/object_store/store.lua IssuedObject: scope id
@@ -4059,7 +4057,7 @@ lua/ui/window_styles.lua BoxMetrics: border_width min_width max_width min_height
 lua/ui/window_styles.lua BoxStructure: is_right_to_left has_background is_vertically_centered should_keep_content_height intrinsic_widths reserved_width em_px
 lua/ui/window_styles.lua -: base style
 lua/ui/edit_review.lua EditReviewOptions: now_ms ui_state
-lua/ui/edit_review.lua ReviewRow: sibling_index sibling_count
+lua/ui/edit_review.lua ReviewRow: entry_index sibling_index sibling_count
 lua/ui/elements.lua AvailableSpace: width height is_right_to_left horizontal_scroll_position max_overscroll_after max_overscroll_before
 lua/ui/elements.lua ClipBorder: corner_radius_px
 lua/ui/elements.lua DrawingElement: discriminator key control draw draw_arguments width height needs_visible_box
@@ -4693,7 +4691,7 @@ lua/media/image_savers.lua ToolImageEncoder: name formats encode decode
 lua/pages/inline_formatting.lua LineAlignedAtomicInline: is_top fragment
 lua/pdog/naming_rules.lua SymbolFacts: symbol_name
 lua/pdog/viewers/sound_pack.lua SoundPackDependencies: sound_output
-lua/persistent_processes/json_rpc_client.lua SaidRequest: request_name
+lua/persistent_processes/json_rpc_client.lua SaidRequest: request_id request_name
 lua/persistent_processes/message_client.lua TalkBasics: has_ended
 lua/players/mpd.lua ResponseField: key value
 lua/players/player.lua MediaPlayer: name play pause stop set_volume seek_to
@@ -4785,3 +4783,6 @@ lua/files/disks.lua DiskClientOptions: now_ms schedule start_worker_process
 lua/files/disks.lua DiskClient: release
 lua/files/disks.lua TaskRequest: callback values
 lua/files/disks.lua DiskProcess: on_ended link
+lua/extensions/vscode_package.lua ExtensionPackage: file_count
+lua/files/temporary_files.lua TemporaryFilesOptions: directory now_unix_seconds files
+lua/files/temporary_files.lua TemporaryFiles: create_file

@@ -76,18 +76,7 @@ lua/downloads/transmission.lua: return
 lua/extensions/listed_extensions.lua: return
 lua/feeds/feed_parser.lua: return
 lua/feeds/yt_dlp.lua: return
-lua/files/archive_writer.lua: return
-lua/files/formats/asar.lua: return
-lua/files/formats/libarchive_archives.lua: return
-lua/files/formats/linux_program.lua: return
-lua/files/formats/tar.lua: return
-lua/files/formats/windows_program.lua: return
-lua/files/formats/zip.lua: return
-lua/files/s3_objects.lua: S.new
-lua/files/save_queue.lua: return
-lua/files/save_worker.lua: return
-lua/files/save_worker_tasks.lua: return
-lua/files/temporary_files.lua: M.create_temporary_files
+lua/files/s3_objects.lua: M.create_s3_objects
 lua/games/built_in_games.lua: return
 lua/games/game_launcher.lua: return
 lua/games/itch.lua: return
@@ -125,7 +114,7 @@ lua/lens/window_lens.lua: return
 lua/library_process/libraries.lua: M.no_permissions Library.on_ready Library.state Library.start_again Library.close
 lua/library_process/loaders.lua: return
 lua/linux/app_folders.lua: return
-lua/linux/files.lua: return File.read File.seek File.close
+lua/linux/files.lua: return
 lua/logs/syslog_files.lua: return
 lua/mail/imap.lua: mailbox
 lua/mail/smtp.lua: return

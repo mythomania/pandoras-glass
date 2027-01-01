@@ -6,7 +6,7 @@ local path = require("path")
 local MAX_FOLDERS, MAX_AGE_SECONDS = 64, 86400
 
 -- directory: Must not be used by anything else.
---: Options = { files = file_system.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
+--: TemporaryFilesOptions = { files = file_system.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
 
 local M = {}
 
@@ -23,13 +23,14 @@ function M.sanitize_file_name(name)
 	return sanitized_name ~= "" and sanitized_name or "Untitled"
 end
 
--- Returns two functions:
--- put(name, bytes): Creates a file with this content, and with this name as far as that is possible. Returns its path, or nil and an error
---   message.
--- tidy(): Removes files that are older than a day. Programs don't say when they no longer need a file, and a clipboard can keep a path for
---   a long time.
+-- create_file(name, bytes): Creates a file with this content, and with this name as far as that is possible. Returns its path, or nil and
+--   an error message.
+-- delete_old_files(): Deletes files that are older than a day. Programs don't say when they no longer need a file, and a clipboard can keep
+--   a path for a long time.
+--: TemporaryFiles = { create_file = Function({ String, String }, { Optional(String), Optional(String) }), delete_old_files = Function({}, {}) }
 function M.create_temporary_files(options)
-	--: is(options, Options)
+	--: is(options, TemporaryFilesOptions)
+	--: returns(TemporaryFiles)
 	local files, last_folder_number = options.files, 0
 	local function get_folder_path(folder_number)
 		--: is(folder_number, Number)
@@ -52,7 +53,7 @@ function M.create_temporary_files(options)
 		--: returns()
 		for _, entry in ipairs(files.list_directory(get_folder_path(folder_number)) or {}) do files.remove_file_or_link(path.join(get_folder_path(folder_number), entry.name)) end
 	end
-	return { put = function(name, bytes)
+	return { create_file = function(name, bytes)
 			--: is(name, String)
 			--: is(bytes, String)
 			-- Use an empty folder, or else the one whose file is the oldest.
@@ -69,7 +70,7 @@ function M.create_temporary_files(options)
 			local is_written, error_message = files.replace_file_without_sync(file_path, bytes)
 			if not is_written then return nil, error_message end
 			return file_path
-		end, tidy = function()
+		end, delete_old_files = function()
 			for folder_number = 1, MAX_FOLDERS do if get_newest_file_age(folder_number) > MAX_AGE_SECONDS then remove_files(folder_number) end end
 		end }
 end

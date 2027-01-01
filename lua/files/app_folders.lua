@@ -81,10 +81,10 @@ end
 -- find_memory_folder(number, creates_folder): Returns a folder in which a fallback folder can be created, or "" if the one with this number
 --   isn't available. 1 is the best one. Returns nil if there are no more. Only this user may be able to write to it, because the name of
 --   the fallback folder can be guessed.
-function M.new(files, random, view, find_memory_folder)
+function M.create_app_folder_chooser(files, random, view, find_memory_folder)
 	--: is(files, file_system.FileSystem); is(random, Function({ Number }, { String })); is(view, Function({ String }, { memories.View })); is(find_memory_folder, Function({ Number, Boolean }, { Optional(String) }))
 	--: returns(ChooseAppFolder)
-	local fallback_operations = fallback_folders.new(files, view)
+	local fallback_operations = fallback_folders.create_fallback_folders(files, view)
 	-- Returns why the folder can't be created or written to, or nil if it can.
 	local function find_write_error(path)
 		--: is(path, String)

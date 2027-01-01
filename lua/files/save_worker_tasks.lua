@@ -13,6 +13,7 @@ local memories = require("bind.memory")
 
 return function(files, memory)
 	--: is(files, file_system.FileSystem); is(memory, memories.Memory)
+	--: returns(Function({ List(String) }, { String }))
 	local open_file_by_path = {} --: is(open_file_by_path, Map(String, file_system.OpenFile))
 	local function close_file(path)
 		--: is(path, String)

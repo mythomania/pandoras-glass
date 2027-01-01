@@ -1,78 +1,77 @@
--- Which files are left out by names with wildcards, as in .gitignore (gitignore(5)).
---
---   ignoring.parse(text) -> Rules: those of a .gitignore, one a line. ignoring.typed(text) -> Rules: those that somebody typed, separated by commas, in which {a,b} is either
---   ignoring.says(rules, path, is_folder) -> true: left out; false: one with "!" keeps it; nil: none is about it. path: relative to where the rules are from. The last one counts. Like Git, it doesn't look at
---     the folders that something is in, as whoever goes through the folders doesn't go into those that are left out
---   ignoring.is_in(rules, path, is_folder) -> whether it's true for this path or a folder that it's in
--- * is anything within a name, ? a character, [a-z] one of these, and **/ any number of folders. With a / that isn't at the end, a rule is about the whole path, and otherwise about any name.
+-- Matches paths with the patterns of .gitignore files (gitignore(5)).
 local M = {}
 
--- text: a byte, to be there as it is. any: "?". many: "*". set: one of `ranges`.
---: Token = { discriminator = String, byte = Number, is_not = Boolean, ranges = List(List(Number)) }
--- parts: nil for "**". names: the same as a text, if it has no wildcards.
---: Piece = { tokens = Optional(List(Token)), name = Optional(String) }
---: Rule = { pieces = List(Piece), is_not = Boolean, is_for_folders = Boolean, is_whole = Boolean }
---: Rules = List(Rule)
+-- discriminator: "text": exactly byte_value. "any": one character ("?"). "many": any text ("*"). "set": one character in one of the ranges,
+--   or in none of them if is_negated.
+--: NameToken = { discriminator = String, byte_value = Number, is_negated = Boolean, ranges = List(List(Number)) }
+-- tokens: nil for "**".
+-- name: The text, if it contains no wildcards.
+--: PathSegment = { tokens = Optional(List(NameToken)), name = Optional(String) }
+-- is_negated: The rule begins with "!", so what it matches isn't ignored.
+-- matches_whole_path: The rule contains a slash that isn't at its end. Otherwise it applies to the name in any folder.
+--: IgnoreRule = { segments = List(PathSegment), is_negated = Boolean, is_only_for_folders = Boolean, matches_whole_path = Boolean }
+--: Rules = List(IgnoreRule)
 
-local function piece_of(text)
+local function parse_segment(text)
 	--: is(text, String)
-	--: returns(Piece)
+	--: returns(PathSegment)
 	if text == "**" then return { tokens = nil, name = nil } end
-	local tokens, position, is_plain = {}, 1, true --: is(tokens, List(Token))
-	local function add(is_, byte, is_not, ranges)
-		--: is(is_, String); is(byte, Number); is(is_not, Boolean); is(ranges, List(List(Number)))
+	local tokens, position, has_no_wildcards = {}, 1, true --: is(tokens, List(NameToken))
+	local function add(discriminator, byte_value, is_negated, ranges)
+		--: is(discriminator, String); is(byte_value, Number); is(is_negated, Boolean); is(ranges, List(List(Number)))
 		--: returns()
-		tokens[#tokens + 1] = { discriminator = is_, byte = byte, is_not = is_not, ranges = ranges }
+		tokens[#tokens + 1] = { discriminator = discriminator, byte_value = byte_value, is_negated = is_negated, ranges = ranges }
 	end
 	while position <= #text do
-		local sign = text:sub(position, position)
-		local inner = sign == "[" and text:match("^%[([!^]?%]?[^%]]*)%]", position) or nil
-		if sign == "*" then
-			is_plain = false
-			local last = tokens[#tokens]
-			if not last or last.discriminator ~= "many" then add("many", 0, false, {}) end
-		elseif sign == "?" then
-			is_plain = false
+		local character = text:sub(position, position)
+		local character_set = character == "[" and text:match("^%[([!^]?%]?[^%]]*)%]", position) or nil
+		if character == "*" then
+			has_no_wildcards = false
+			local last_token = tokens[#tokens]
+			if not last_token or last_token.discriminator ~= "many" then add("many", 0, false, {}) end
+		elseif character == "?" then
+			has_no_wildcards = false
 			add("any", 0, false, {})
-		elseif type(inner) == "string" and inner:find("[^!^]") then
-			is_plain = false
-			position = position + #inner + 1
-			local is_not, ranges = inner:find("^[!^]") ~= nil, {} --: is(ranges, List(List(Number)))
-			if is_not then inner = inner:sub(2) end
-			local i = 1
-			while i <= #inner do
-				local from = inner:byte(i) or 0
-				local to = from
-				if inner:sub(i + 1, i + 1) == "-" and i + 2 <= #inner then to, i = inner:byte(i + 2) or 0, i + 2 end
-				ranges[#ranges + 1] = { from, to }
-				i = i + 1
+		elseif type(character_set) == "string" and character_set:find("[^!^]") then
+			has_no_wildcards = false
+			position = position + #character_set + 1
+			local is_negated, ranges = character_set:find("^[!^]") ~= nil, {} --: is(ranges, List(List(Number)))
+			if is_negated then character_set = character_set:sub(2) end
+			local index = 1
+			while index <= #character_set do
+				local first_byte = character_set:byte(index) or 0
+				local last_byte = first_byte
+				if character_set:sub(index + 1, index + 1) == "-" and index + 2 <= #character_set then last_byte, index = character_set:byte(index + 2) or 0, index + 2 end
+				ranges[#ranges + 1] = { first_byte, last_byte }
+				index = index + 1
 			end
-			add("set", 0, is_not, ranges)
+			add("set", 0, is_negated, ranges)
 		else
-			if sign == "\\" and position < #text then position = position + 1 end
+			if character == "\\" and position < #text then position = position + 1 end
 			add("text", text:byte(position) or 0, false, {})
 		end
 		position = position + 1
 	end
 	local name = {} --: is(name, List(String))
-	if is_plain then for i, token in ipairs(tokens) do name[i] = string.char(token.byte) end end
-	return { tokens = tokens, name = is_plain and table.concat(name) or nil }
+	if has_no_wildcards then for index, token in ipairs(tokens) do name[index] = string.char(token.byte_value) end end
+	return { tokens = tokens, name = has_no_wildcards and table.concat(name) or nil }
 end
 
-local function rule_of(line)
+local function parse_rule(line)
 	--: is(line, String)
-	--: returns(Optional(Rule))
+	--: returns(Optional(IgnoreRule))
 	local is_not = line:sub(1, 1) == "!"
 	if is_not then line = line:sub(2) end
 	local is_for_folders = line:sub(-1) == "/"
 	if is_for_folders then line = line:gsub("/+$", "") end
 	if line == "" then return nil end
 	local is_whole = line:find("/", 1, true) ~= nil
-	local pieces = {} --: is(pieces, List(Piece))
-	for part in line:gmatch("[^/]+") do pieces[#pieces + 1] = piece_of(part) end
-	return { pieces = pieces, is_not = is_not, is_for_folders = is_for_folders, is_whole = is_whole }
+	local segments = {} --: is(segments, List(PathSegment))
+	for segment_text in line:gmatch("[^/]+") do segments[#segments + 1] = parse_segment(segment_text) end
+	return { segments = segments, is_negated = is_not, is_only_for_folders = is_for_folders, matches_whole_path = is_whole }
 end
 
+-- Parses a .gitignore file.
 function M.parse(text)
 	--: is(text, String)
 	--: returns(Rules)
@@ -80,124 +79,129 @@ function M.parse(text)
 	for line in text:gmatch("[^\r\n]+") do
 		if line:sub(1, 1) ~= "#" then
 			-- Spaces at the end count only after a backslash.
-			local rule = rule_of((line:gsub("([^\\ ]) +$", "%1")))
+			local rule = parse_rule((line:gsub("([^\\ ]) +$", "%1")))
 			if rule then rules[#rules + 1] = rule end
 		end
 	end
 	return rules
 end
 
--- So many rules can come from one text with braces.
-local MOST_TYPED = 200
+-- Braces multiply, so a short text could become very many rules.
+local MAX_COMMA_SEPARATED_RULES = 200
 
+-- Parses rules that a user typed, separated by commas. {a,b} stands for either.
 function M.parse_comma_separated(text)
 	--: is(text, String)
 	--: returns(Rules)
-	local all, depth, from = {}, 0, 1 --: is(all, List(String))
+	local rule_texts, brace_depth, start_position = {}, 0, 1 --: is(rule_texts, List(String))
 	for position = 1, #text + 1 do
-		local sign = text:sub(position, position)
-		if sign == "{" then depth = depth + 1 elseif sign == "}" then depth = math.max(0, depth - 1)
-		elseif position > #text or sign == "," and depth == 0 then
-			all[#all + 1] = text:sub(from, position - 1):match("^%s*(.-)%s*$")
-			from = position + 1
+		local character = text:sub(position, position)
+		if character == "{" then brace_depth = brace_depth + 1 elseif character == "}" then brace_depth = math.max(0, brace_depth - 1)
+		elseif position > #text or character == "," and brace_depth == 0 then
+			rule_texts[#rule_texts + 1] = text:sub(start_position, position - 1):match("^%s*(.-)%s*$")
+			start_position = position + 1
 		end
 	end
-	local rules, i = {}, 1 --: is(rules, Rules)
-	while i <= #all and #all < MOST_TYPED do
-		local one = all[i] or ""
-		local before, inner, after = one:match("^(.-){([^{}]*)}(.*)$")
-		if type(before) == "string" and type(inner) == "string" and type(after) == "string" then
-			for part in (inner .. ","):gmatch("([^,]*),") do all[#all + 1] = before .. part .. after end
+	local rules, index = {}, 1 --: is(rules, Rules)
+	while index <= #rule_texts and #rule_texts < MAX_COMMA_SEPARATED_RULES do
+		local rule_text = rule_texts[index] or ""
+		local prefix, alternatives, suffix = rule_text:match("^(.-){([^{}]*)}(.*)$")
+		if type(prefix) == "string" and type(alternatives) == "string" and type(suffix) == "string" then
+			for alternative in (alternatives .. ","):gmatch("([^,]*),") do rule_texts[#rule_texts + 1] = prefix .. alternative .. suffix end
 		else
-			local rule = rule_of((one:gsub("^%./", "/")))
+			local rule = parse_rule((rule_text:gsub("^%./", "/")))
 			if rule then rules[#rules + 1] = rule end
 		end
-		i = i + 1
+		index = index + 1
 	end
 	return rules
 end
 
--- Goes back to the last * only, which is enough, so that it can't take long.
-local function fits(tokens, name)
-	--: is(tokens, List(Token)); is(name, String)
+-- Only goes back to the last "*", which is sufficient and keeps the time short.
+local function matches_tokens(tokens, name)
+	--: is(tokens, List(NameToken)); is(name, String)
 	--: returns(Boolean)
-	local position, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
+	local position, index, wildcard_index, wildcard_position = 1, 1, nil, 1 --: is(wildcard_index, Optional(Number))
 	while position <= #name do
-		local token, byte, size = tokens[i], name:byte(position) or 0, 0
+		local token, byte_value, matched_byte_count = tokens[index], name:byte(position) or 0, 0
 		if token and token.discriminator == "many" then
-			star, star_at, i = i, position, i + 1
+			wildcard_index, wildcard_position, index = index, position, index + 1
 		else
-			if token and token.discriminator == "text" then size = token.byte == byte and 1 or 0
+			if token and token.discriminator == "text" then matched_byte_count = token.byte_value == byte_value and 1 or 0
 			elseif token then
-				size = #(name:match("^[\192-\255]?[\128-\191]*", position) or "")
-				if size == 0 then size = 1 end
+				matched_byte_count = #(name:match("^[\192-\255]?[\128-\191]*", position) or "")
+				if matched_byte_count == 0 then matched_byte_count = 1 end
 				if token.discriminator == "set" then
-					local is_in = false
-					for _, range in ipairs(token.ranges) do if byte >= (range[1] or 0) and byte <= (range[2] or 0) then is_in = true end end
-					if is_in == token.is_not then size = 0 end
+					local is_in_set = false
+					for _, range in ipairs(token.ranges) do if byte_value >= (range[1] or 0) and byte_value <= (range[2] or 0) then is_in_set = true end end
+					if is_in_set == token.is_negated then matched_byte_count = 0 end
 				end
 			end
-			if size > 0 then position, i = position + size, i + 1
-			elseif star then
-				star_at = star_at + 1
-				position, i = star_at, star + 1
+			if matched_byte_count > 0 then position, index = position + matched_byte_count, index + 1
+			elseif wildcard_index then
+				wildcard_position = wildcard_position + 1
+				position, index = wildcard_position, wildcard_index + 1
 			else return false end
 		end
 	end
-	local last = tokens[i]
-	while last and last.discriminator == "many" do
-		i = i + 1
-		last = tokens[i]
+	local last_token = tokens[index]
+	while last_token and last_token.discriminator == "many" do
+		index = index + 1
+		last_token = tokens[index]
 	end
-	return last == nil
+	return last_token == nil
 end
-local function fits_piece(piece, name)
-	--: is(piece, Piece); is(name, String)
+local function matches_segment(segment, name)
+	--: is(segment, PathSegment); is(name, String)
 	--: returns(Boolean)
-	local tokens = piece.tokens
-	if piece.name then return piece.name == name end
-	return tokens ~= nil and fits(tokens, name)
+	local tokens = segment.tokens
+	if segment.name then return segment.name == name end
+	return tokens ~= nil and matches_tokens(tokens, name)
 end
--- Likewise for the names of a path, with ** in place of *.
-local function fits_path(pieces, names)
-	--: is(pieces, List(Piece)); is(names, List(String))
+-- Works like matches_tokens, for the names in a path and "**".
+local function matches_segments(segments, names)
+	--: is(segments, List(PathSegment)); is(names, List(String))
 	--: returns(Boolean)
-	local index, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
-	while index <= #names do
-		local piece = pieces[i]
-		if piece and not piece.tokens then
-			-- At the end it's what is in the folder, and not the folder itself.
-			if i == #pieces then return true end
-			star, star_at, i = i, index, i + 1
-		elseif piece and fits_piece(piece, names[index] or "") then index, i = index + 1, i + 1
-		elseif star then
-			star_at = star_at + 1
-			index, i = star_at, star + 1
+	local name_index, segment_index, wildcard_index, wildcard_position = 1, 1, nil, 1 --: is(wildcard_index, Optional(Number))
+	while name_index <= #names do
+		local segment = segments[segment_index]
+		if segment and not segment.tokens then
+			-- "**" at the end matches what is in the folder, but not the folder itself.
+			if segment_index == #segments then return true end
+			wildcard_index, wildcard_position, segment_index = segment_index, name_index, segment_index + 1
+		elseif segment and matches_segment(segment, names[name_index] or "") then name_index, segment_index = name_index + 1, segment_index + 1
+		elseif wildcard_index then
+			wildcard_position = wildcard_position + 1
+			name_index, segment_index = wildcard_position, wildcard_index + 1
 		else return false end
 	end
-	return i > #pieces
+	return segment_index > #segments
 end
 
+-- Returns true if the path is ignored, false if a rule with "!" excludes it from that, or nil if no rule matches. The last matching rule
+-- counts. path: Relative to the folder of the rules.
+-- Doesn't check the parent folders, because callers don't enter folders that are ignored.
 function M.match_path(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
 	--: returns(Optional(Boolean))
-	local name, names = path:match("[^/]*$") or path, nil --: is(names, Optional(List(String)))
-	for i = #rules, 1, -1 do
-		local rule = rules[i]
-		if rule and (is_folder or not rule.is_for_folders) then
-			local is_it, first = false, rule.pieces[1]
-			if rule.is_whole then
-				local all = names or {} --: is(all, List(String))
-				if not names then for part in path:gmatch("[^/]+") do all[#all + 1] = part end end
-				names = all
-				is_it = fits_path(rule.pieces, all)
-			elseif first then is_it = not first.tokens or fits_piece(first, name) end
-			if is_it then return not rule.is_not end
+	local name, known_names = path:match("[^/]*$") or path, nil --: is(known_names, Optional(List(String)))
+	for rule_index = #rules, 1, -1 do
+		local rule = rules[rule_index]
+		if rule and (is_folder or not rule.is_only_for_folders) then
+			local is_match, first_segment = false, rule.segments[1]
+			if rule.matches_whole_path then
+				local names = known_names or {} --: is(names, List(String))
+				if not known_names then for name_in_path in path:gmatch("[^/]+") do names[#names + 1] = name_in_path end end
+				known_names = names
+				is_match = matches_segments(rule.segments, names)
+			elseif first_segment then is_match = not first_segment.tokens or matches_segment(first_segment, name) end
+			if is_match then return not rule.is_negated end
 		end
 	end
 	return nil
 end
 
+-- Returns whether the path or one of its parent folders is ignored.
 function M.is_path_or_ancestor_matched(rules, path, is_folder)
 	--: is(rules, Rules); is(path, String); is(is_folder, Boolean)
 	--: returns(Boolean)

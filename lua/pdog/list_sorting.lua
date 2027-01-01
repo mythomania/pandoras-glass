@@ -6,7 +6,7 @@
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
 --     begins_down: people expect the newest and the largest first, but names from A
---     of: it's inside the files of these kinds (files.file_categories' ids, separated by spaces), so it's only known once a file was read (files.read_values); nil: the list says it of each.
+--     of: it's inside the files of these kinds (files.file_categories' ids, separated by spaces), so it's only known once a file was read (files.file_property_cache); nil: the list says it of each.
 --       An entry with a dot is an ending instead (".gguf"), for files that have no kind of their own.
 --     is_count: a count that can be large, written short: "7.24 B", "495 M"
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
@@ -39,7 +39,7 @@
 --     kind(base) -> the Kind with them, for one list. label(id): what the action "sort_by_" or "show_" with the id of such a part is called; nil: it isn't one
 --     open(kind, thing_of, came) -> an Opened, for a list that is shown. thing_of(key): the thing with this key of the list, or nil. came(key): what it has is known now
 --     Opened: supply(inner) -> the Supply that also has these parts. again(keys): these may have others now; nil: all. close()
---   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
+--   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.file_property_cache has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (pdog.folder_snapshot), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
 --   arranging.read_names(kind) -> the names of the properties that have to be read from inside files for its parts and groups

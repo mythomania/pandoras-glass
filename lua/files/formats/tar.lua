@@ -4,6 +4,7 @@
 -- A tar archive has no directory, so listing it reads all of it. Sparse files of GNU tar are listed, but cannot be read. Changing an
 -- archive drops what follows its end.
 local archives = require("files.archive")
+local container_formats = require("files.container_formats")
 local files = require("files.file")
 local tar_headers = require("files.formats.tar_headers")
 local results = require("results")
@@ -82,6 +83,7 @@ end
 
 return function(event_loop)
 	--: is(event_loop, EventLoopWithUnixTime)
+	--: returns(container_formats.ContainerFormat)
 	local blocks_by_listing = weak_map() --: is(blocks_by_listing, Map(archives.ArchiveListing, List(TarBlock)))
 	local entry_by_item = weak_map() --: is(entry_by_item, Map(archives.ArchiveItem, TarEntry))
 

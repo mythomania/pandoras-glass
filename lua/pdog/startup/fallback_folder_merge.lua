@@ -82,7 +82,7 @@ end
 function M.merge_fallback_folder(o, folder, stand_in, places)
 	--: is(o, abilities.Computer); is(folder, String); is(stand_in, String); is(places, List(joined_sessions.MovedFolder))
 	--: returns(Optional(List(String)), Optional(String))
-	local files, taking, tells = o.files, stand_ins.new(o.files, o.memory.view), {} --: is(tells, List(String))
+	local files, taking, tells = o.files, stand_ins.create_fallback_folders(o.files, o.memory.view), {} --: is(tells, List(String))
 	-- The marks (files.fallback_folders) that they had, by path. planned: the session that names them, once nothing else is missing.
 	local added, planned = {}, "" --: is(added, Map(String, String)); is(planned, String)
 	local function note_added()

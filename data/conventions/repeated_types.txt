@@ -358,16 +358,10 @@ lua/feeds/feed_parser.lua: Options Read
 lua/feeds/yt_dlp.lua: Options Read
 lua/files/collection.lua: Collection
 lua/files/file.lua: Range File
-lua/files/formats/asar.lua: Entry Tree Directory
-lua/files/formats/libarchive_archives.lua: Kind Options Entry
 lua/files/formats/tar.lua: EventLoopWithUnixTime
-lua/files/formats/windows_program.lua: Section
-lua/files/gitignore.lua: Token Piece Rule Rules
+lua/files/gitignore.lua: Rules
 lua/files/trash_list.lua: Options
 lua/files/move_items.lua: Options
-lua/files/temporary_files.lua: Options
-lua/files/read_values.lua: Tools Asked Saved Options Entry Folder Wanted
-lua/files/s3_objects.lua: Options Headers
 lua/search/indexed_source.lua: EventLoopWithUnixTime
 lua/search/item_list.lua: Row Listing ListChanges
 lua/search/property.lua: Property Condition
@@ -449,7 +443,6 @@ lua/lens/window_lens.lua: Tool
 lua/lens/lens.lua: Amount Button
 lua/lens/desktop_lens.lua: Options Pane Popup Target
 lua/linux/proc_and_sys.lua: Process
-lua/linux/trash.lua: Options Place
 lua/sandboxed_process/message.lua: Message
 lua/logs/journal.lua: Options Raw
 lua/logs/log.lua: Entry Field

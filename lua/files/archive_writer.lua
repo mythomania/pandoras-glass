@@ -38,6 +38,7 @@ local decompressed_random_access = require("files.decompressed_random_access")
 
 return function(options)
 	--: is(options, ArchiveWriterOptions)
+	--: returns(ArchivePacker)
 	local event_loop, libarchive = options.dependencies, options.libarchive
 	local deflate, crc32 = create_deflate(event_loop.memory), create_inflate(event_loop.memory).crc32
 

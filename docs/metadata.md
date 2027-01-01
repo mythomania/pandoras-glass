@@ -153,9 +153,9 @@ Metadata fits finding.md without changes to it: it becomes properties of the fil
 
 - **Words without a name** are searched in all of these, as in names and texts. `camera:` alone finds everything that has a camera.
 - **`lua/pdog/search_query.lua`** turns what was typed into conditions.
-- **`ReadProperties`** (`lua/files/file_search.lua`) is a function from a file to its properties, beside `ReadText`, with a version. `reading.properties` implements it for images.
+- **`PropertyReader`** (`lua/files/file_search.lua`) has a function from a file to its properties, beside `ReadText`, and a version. `reading.properties` implements it for images.
 - **Only parts of a file are read** (`metadata_segments.lua`): usually its first 64 KB, and for PNG the last 64 KB as well. TIFF, HEIC, AVIF and GIF are read whole, up to 32 MB.
-- **With an index,** a file is only read again if its size or time changed, or the version of `ReadProperties`. The palette doesn't use an index yet, so each search reads the images in the opened folders whose names don't match.
+- **With an index,** a file is only read again if its size or time changed, or the version of the `PropertyReader`. The palette doesn't use an index yet, so each search reads the images in the opened folders whose names don't match.
 - **Metadata hidden in the pixels isn't searched,** because every image would have to be decoded.
 - **Negative prompts aren't searched.** They say what isn't in the picture, and many contain the same words.
 - **The date taken is the camera's clock,** without a time zone, as most cameras don't store one.

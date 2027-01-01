@@ -3,7 +3,7 @@
 --
 --   list_view.new(o, around, feed) -> Shown. o: blank: an empty picture. draw_table(table, options): a small drawing of a table's first rows; nil: not supported here.
 --       search: finding and replacing in files (pdog.finding_in_files); nil: not supported here
---       values: what is read from inside files for their columns (files.read_values), for a Way that lists files; nil: nothing is
+--       values: what is read from inside files for their columns (files.file_property_cache), for a Way that lists files; nil: nothing is
 --       most_read(): to sort by what is inside files, more files than this are only read when the person asks for it ("read_all")
 --     feed: what the Way says of its list:
 --       kind: as pdog.list_sorting has it. Its sort, filter and layout are the settings' for lists of this kind (pdog.theme's lists), written by the window (way.Around's arrange). at_of(key): the address of the thing with this key. key_of(thing): the key of a thing of this list; nil: its name is. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
@@ -33,7 +33,7 @@ local arranged = require("pdog.sorted_filtered_list")
 local arranging = require("pdog.list_sorting")
 local bindings = require("ui.input_bindings")
 local pixel_images = require("draw.pixel_image")
-local read_values = require("files.read_values")
+local file_property_cache = require("files.file_property_cache")
 local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -75,7 +75,7 @@ local M = {}
 --:   search = Optional(Function({ way.ViewerContext, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })),
 --:   blank = pixel_images.PixelImage,
 --:   draw_table = Optional(Function({ tables.Table, Small }, { shown.DocumentView })),
---:   values = Optional(read_values.FilePropertyCache),
+--:   values = Optional(file_property_cache.FilePropertyCache),
 --:   most_read = Optional(Function({}, { Number })),
 --: }
 --: Feed = {

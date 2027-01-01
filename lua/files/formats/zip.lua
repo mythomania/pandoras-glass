@@ -5,6 +5,7 @@
 -- kept.
 local archives = require("files.archive")
 local create_deflate = require("deflate")
+local container_formats = require("files.container_formats")
 local files = require("files.file")
 local create_inflate = require("inflate")
 local memories = require("bind.memory")
@@ -134,6 +135,7 @@ end
 
 return function(event_loop)
 	--: is(event_loop, ZipFormatDependencies)
+	--: returns(container_formats.ContainerFormat)
 	local deflate, inflate = create_deflate(event_loop.memory), create_inflate(event_loop.memory)
 	local directory_by_listing = weak_map() --: is(directory_by_listing, Map(archives.ArchiveListing, CentralDirectory))
 	local entry_by_item = weak_map() --: is(entry_by_item, Map(archives.ArchiveItem, ZipEntry))
