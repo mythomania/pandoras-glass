@@ -190,7 +190,7 @@ local M = {}
 --:   open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   open_place = Optional(Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation })),
 --:   room = Function({ String }, { Optional(Number) }),
---:   packing = Optional(packings.Packing),
+--:   packing = Optional(packings.ArchivePacker),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   mount_image = Optional(Function({ String, Function({ Optional(String), String }, {}) }, {})),
@@ -2406,7 +2406,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.show_message(trouble) end
 				end)
 			end } or nil
-		end, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
+		end, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
 			local mount = o.mount_image
 			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
 		end or nil, drop_preview = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)

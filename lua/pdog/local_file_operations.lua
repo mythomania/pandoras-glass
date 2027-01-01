@@ -18,7 +18,7 @@ local trashes = require("files.trash")
 local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
 
---: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.Packing), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
 
@@ -194,14 +194,14 @@ return function(o)
 		--: is(all, List(thing.Resource)); is(folder_at, String); is(name, String); is(format, String); is(told, doing.Copied)
 		--: returns(Optional(results.Operation))
 		local packing, to = o.packing, disk.path_from_address(thing.strip_version(folder_at))
-		local writer = packing and packing.writer(format)
+		local writer = packing and packing.create_archive_writer(format)
 		if not packing or not writer or not to then return nil end
 		local steps, items, total, taken = results.create_operation_sequence_with_progress(), {}, 0, {}
-		--: is(items, List(packings.Item)); is(taken, Set(String))
+		--: is(items, List(packings.PackedItem)); is(taken, Set(String))
 		local function fail(why)
 			--: is(why, String)
 			--: returns()
-			writer.close()
+			writer.cancel_archive()
 			told(why, {}, nil)
 		end
 		local function write()
@@ -211,7 +211,7 @@ return function(o)
 			steps.set_current_operation(add({ name = name, size_bytes = nil }, function(begun)
 				if begun.discriminator ~= "done" then return fail(results.error_message_from_result(begun)) end
 				local writing = begun.value
-				local running = packing.write(writer, items, total, writing.write, function(written)
+				local running = packing.pack_items(writer, items, total, writing.write, function(written)
 					-- Not as one of the steps, which may have been stopped.
 					if written.discriminator ~= "done" then return writing.cancel(function() told(written.discriminator == "stopped" and "it was stopped" or results.error_message_from_result(written), {}, nil) end) end
 					steps.set_current_operation(writing.finish(function(finished)

@@ -870,7 +870,7 @@ lua/drawings/image_drawing.lua ImageDrawingOptions: plane get_origin apply_edits
 lua/drawings/drawing_tools.lua DrawingToolsOptions: color_dialog plane get_origin get_board apply_edits find_drag_binding_id create_id measure_text initial_line_width palette ask_for_text show_message pick_color saved_state
 lua/drawings/drawing_tools.lua DrawingTools: tools get_displayed_board draw change_line_width_by_steps list_choosers serialize_state paste create_text_item
 lua/drawings/drawing_tools.lua ItemDraft: points
-lua/files/formats/zip_parts.lua Entry: crc path flags method size comment outer next_at
+lua/files/formats/zip_parts.lua ZipEntry: crc path comment next_entry_offset
 lua/input/xkb.lua Decl: var modifiers type key modmap keycode
 lua/pdog/application_source.lua Options: id label scope tools load say
 lua/pdog/sorted_filtered_list.lua Contents: keys mark
@@ -1661,18 +1661,17 @@ lua/files/file.lua File: is_same_as size_bytes changed_at_unix_seconds version i
 lua/files/file_search.lua PropertyReader: read_properties
 lua/files/formats/asar.lua Entry: names fields offset size problem
 lua/files/formats/asar.lua Tree: fields files
-lua/files/formats/asar.lua Directory: content_at fields
+lua/files/formats/asar.lua Directory: fields
 lua/files/formats/gzip.lua GzipHeader: flags changed_at_unix_seconds
 lua/files/formats/gzip_packer.lua GzipCompressorDependencies: now_unix_seconds
 lua/files/formats/libarchive_single_file.lua LibarchiveCompressionOptions: event_loop libarchive
 lua/files/formats/libarchive_archives.lua Options: event_loop libarchive
 lua/files/formats/libarchive_archives.lua Entry: index first is_encrypted
 lua/files/formats/tar.lua EventLoopWithUnixTime: now_unix_seconds
-lua/files/formats/tar.lua Entry: header records at content_at count_bytes next_at path first problem leads_to
-lua/files/formats/tar.lua Block: item at count_bytes
-lua/files/formats/windows_program.lua Section: address from_byte count_bytes
+lua/files/formats/tar.lua TarEntry: header next_entry_offset link_target
+lua/files/formats/tar.lua TarBlock: item
+lua/files/formats/windows_program.lua Section: address from_byte
 lua/files/formats/zip.lua ZipFormatDependencies: now_unix_seconds
-lua/files/formats/zip.lua Directory: entries comment
 lua/files/path_identities.lua PathIdentities: record_rename record_removal record_hard_link
 lua/files/gitignore.lua Token: discriminator byte is_not ranges
 lua/files/gitignore.lua Piece: tokens name
@@ -1699,13 +1698,10 @@ lua/files/file_system.lua FileSystem: replace_file replace_file_without_sync sta
 lua/files/single_file_compression.lua CompressedFileInfo: size_bytes changed_at_unix_seconds
 lua/files/single_file_compression.lua CompressionFormatOptions: event_loop name is_recognized
 lua/files/archive_writer.lua ArchiveWriterDependencies: memory
-lua/files/archive_writer.lua Options: dependencies libarchive
-lua/files/archive_writer.lua Format: id label
-lua/files/archive_writer.lua Head: discriminator path seconds size_bytes is_program leads_to
-lua/files/archive_writer.lua Writer: add piece end_file finish close
-lua/files/archive_writer.lua Raw: add piece end_file finish
-lua/files/archive_writer.lua Item: path entry
-lua/files/archive_writer.lua Packing: formats writer write
+lua/files/archive_writer.lua ArchiveWriterOptions: dependencies libarchive
+lua/files/archive_writer.lua ArchiveFormat: format_label
+lua/files/archive_writer.lua PackedItemHeader: discriminator path changed_at_unix_seconds size_bytes is_program link_target
+lua/files/archive_writer.lua PackedItem: path entry
 lua/files/embedded_parts.lua EmbeddedPart: from_byte byte_count properties
 lua/files/embedded_parts.lua EmbeddedPartList: parts problems
 lua/files/embedded_parts.lua EmbeddedPartsFormatOptions: event_loop name is_recognized
@@ -3667,7 +3663,7 @@ lua/tables/html_cells.lua Cells: rows
 lua/tables/csv.lua Options: name separator has_names
 lua/tables/csv.lua Guess: name separator has_names
 lua/tables/csv.lua Field: from to
-lua/tables/csv.lua Line: from to next_at fields
+lua/tables/csv.lua Line: from to fields
 lua/tables/csv.lua Edits: parts called
 lua/tables/csv.lua Reading: at lines
 lua/tables/csv.lua Held: piece file separator marks count at is_whole trouble ensure from_byte content

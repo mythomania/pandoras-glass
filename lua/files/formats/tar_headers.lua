@@ -1,101 +1,95 @@
--- The headers of tar archives as they're written: POSIX ustar, with a pax header before what doesn't fit into it (IEEE Std 1003.1-2024, "pax"). For files.formats.tar, which changes
--- archives, and files.archive_writer, which writes new ones.
---
---   heads.new_header(kind, mode, size, seconds) -> a header without names and without its sum. kind: FILE, SAME_FILE, LINK or FOLDER. size above LARGEST is written as 0, and belongs into
---     the record "size" for write_head
---   heads.write_head(header, records, path, leads_to) -> the header with these names and its sum, after a pax header with the records and what of the names doesn't fit into it
---   heads.set(header, from, field) -> the header with this field from that byte on. heads.sum_of(header), heads.summed(header) -> with its sum
---   heads.padding(count) -> what fills content of so many bytes up to whole blocks
---   heads.write_records(records) -> the content of a pax header
+-- Encodes the headers of tar archives: POSIX ustar, with pax headers for what does not fit (IEEE Std 1003.1-2024, "pax").
 local M = {}
 
-M.BLOCK = 512
--- What 11 octal digits can say.
-M.LARGEST = 8 ^ 11 - 1
-M.FILE, M.SAME_FILE, M.LINK, M.FOLDER = "0", "1", "2", "5"
-local BLOCK, LARGEST = M.BLOCK, M.LARGEST
+M.BLOCK_BYTES = 512
+-- The largest number with 11 octal digits. A larger size belongs in the pax record "size".
+M.MAX_USTAR_SIZE = 8 ^ 11 - 1
+M.FILE_TYPE, M.HARD_LINK_TYPE, M.LINK_TYPE, M.FOLDER_TYPE = "0", "1", "2", "5"
+local BLOCK_BYTES, MAX_USTAR_SIZE = M.BLOCK_BYTES, M.MAX_USTAR_SIZE
 
-local function set(header, from, field)
-	--: is(header, String); is(from, Number); is(field, String)
+local function replace_field(header, field_offset, field_bytes)
+	--: is(header, String); is(field_offset, Number); is(field_bytes, String)
 	--: returns(String)
-	return header:sub(1, from) .. field .. header:sub(from + #field + 1)
+	return header:sub(1, field_offset) .. field_bytes .. header:sub(field_offset + #field_bytes + 1)
 end
-M.set = set
-local function sum_of(header)
+M.replace_field = replace_field
+local function calculate_checksum(header)
 	--: is(header, String)
 	--: returns(Number)
 	local sum = 8 * 32
-	for i = 1, BLOCK do if i <= 148 or i > 156 then sum = sum + (header:byte(i) or 0) end end
+	for i = 1, BLOCK_BYTES do if i <= 148 or i > 156 then sum = sum + (header:byte(i) or 0) end end
 	return sum
 end
-M.sum_of = sum_of
-local function summed(header)
+M.calculate_checksum = calculate_checksum
+local function header_with_checksum(header)
 	--: is(header, String)
 	--: returns(String)
-	return set(header, 148, ("%06o\0 "):format(sum_of(header)))
+	return replace_field(header, 148, ("%06o\0 "):format(calculate_checksum(header)))
 end
-M.summed = summed
-local function padding(count)
-	--: is(count, Number)
+M.header_with_checksum = header_with_checksum
+-- Returns what fills the last block after content of this size.
+local function create_padding(content_byte_count)
+	--: is(content_byte_count, Number)
 	--: returns(String)
-	return ("\0"):rep(-count % BLOCK)
+	return ("\0"):rep(-content_byte_count % BLOCK_BYTES)
 end
-M.padding = padding
+M.create_padding = create_padding
 
-local function write_records(records)
+local function encode_pax_records(records)
 	--: is(records, Map(String, String))
 	--: returns(String)
-	local names, all = {}, {}
-	--: is(names, List(String)); is(all, List(String))
-	for name in pairs(records) do names[#names + 1] = name end
-	table.sort(names)
-	for i, name in ipairs(names) do
-		local rest = " " .. name .. "=" .. (records[name] or "") .. "\n"
-		-- The length has its own digits in it.
-		local count = #rest + 1
-		while #tostring(count) + #rest > count do count = count + 1 end
-		all[i] = count .. rest
+	local record_names, encoded_records = {}, {}
+	--: is(record_names, List(String)); is(encoded_records, List(String))
+	for name in pairs(records) do record_names[#record_names + 1] = name end
+	table.sort(record_names)
+	for i, name in ipairs(record_names) do
+		local record_end = " " .. name .. "=" .. (records[name] or "") .. "\n"
+		-- The length includes its own digits.
+		local record_byte_count = #record_end + 1
+		while #tostring(record_byte_count) + #record_end > record_byte_count do record_byte_count = record_byte_count + 1 end
+		encoded_records[i] = record_byte_count .. record_end
 	end
-	return table.concat(all)
+	return table.concat(encoded_records)
 end
-M.write_records = write_records
+M.encode_pax_records = encode_pax_records
 
-local function new_header(kind, mode, size, seconds)
-	--: is(kind, String); is(mode, Number); is(size, Number); is(seconds, Number)
+-- Returns a header without names and without a checksum. A size above MAX_USTAR_SIZE is written as 0.
+local function create_header(type_flag, mode, size, changed_at_unix_seconds)
+	--: is(type_flag, String); is(mode, Number); is(size, Number); is(changed_at_unix_seconds, Number)
 	--: returns(String)
-	return ("\0"):rep(100) .. ("%07o\0"):format(mode) .. ("0000000\0"):rep(2) .. ("%011o\0"):format(size > LARGEST and 0 or size) .. ("%011o\0"):format(seconds) .. (" "):rep(8) .. kind .. ("\0"):rep(100) .. "ustar\0" .. "00" .. ("\0"):rep(247)
+	return ("\0"):rep(100) .. ("%07o\0"):format(mode) .. ("0000000\0"):rep(2) .. ("%011o\0"):format(size > MAX_USTAR_SIZE and 0 or size) .. ("%011o\0"):format(changed_at_unix_seconds) .. (" "):rep(8) .. type_flag .. ("\0"):rep(100) .. "ustar\0" .. "00" .. ("\0"):rep(247)
 end
-M.new_header = new_header
--- The header with these names, after a pax header with what doesn't fit into it.
-local function write_head(header, own, path, leads_to)
+M.create_header = create_header
+-- Returns the header with these names and its checksum. A pax header with the records, and with names that are too long, comes before it.
+local function encode_header(header, extended_records, path, link_target)
 	--: is(header, String)
-	--: is(own, Map(String, String))
-	--: is(path, String); is(leads_to, Optional(String))
+	--: is(extended_records, Map(String, String))
+	--: is(path, String); is(link_target, Optional(String))
 	--: returns(String)
 	local records = {}
 	--: is(records, Map(String, String))
-	for name, value in pairs(own) do if name ~= "path" and name ~= "linkpath" then records[name] = value end end
+	for name, value in pairs(extended_records) do if name ~= "path" and name ~= "linkpath" then records[name] = value end end
 	if #path > 100 then records.path = path end
-	if leads_to and #leads_to > 100 then records.linkpath = leads_to end
-	local function field(value)
+	if link_target and #link_target > 100 then records.linkpath = link_target end
+	local function encode_name_field(value)
 		--: is(value, String)
 		--: returns(String)
 		value = value:sub(1, 100)
 		return value .. ("\0"):rep(100 - #value)
 	end
-	header = set(header, 0, field(path))
-	header = set(header, 157, field(leads_to or ""))
-	-- GNU's own format has other things there, which mean nothing without the name.
-	if header:sub(258, 262) == "ustar" and header:sub(263, 263) ~= " " then header = set(header, 345, ("\0"):rep(155)) end
-	local before = ""
+	header = replace_field(header, 0, encode_name_field(path))
+	header = replace_field(header, 157, encode_name_field(link_target or ""))
+	-- In the GNU format these bytes are not part of the name.
+	if header:sub(258, 262) == "ustar" and header:sub(263, 263) ~= " " then header = replace_field(header, 345, ("\0"):rep(155)) end
+	local pax_header = ""
 	if next(records) ~= nil then
-		local content = write_records(records)
-		local name = path:gsub("/+$", ""):match("[^/]*$") or ""
-		local about = set(new_header("x", 420, #content, 0), 0, "PaxHeaders/" .. name:sub(1, 80))
-		before = summed(about) .. content .. padding(#content)
+		local content = encode_pax_records(records)
+		local base_name = path:gsub("/+$", ""):match("[^/]*$") or ""
+		local unnamed_pax_header = replace_field(create_header("x", 420, #content, 0), 0, "PaxHeaders/" .. base_name:sub(1, 80))
+		pax_header = header_with_checksum(unnamed_pax_header) .. content .. create_padding(#content)
 	end
-	return before .. summed(header)
+	return pax_header .. header_with_checksum(header)
 end
-M.write_head = write_head
+M.encode_header = encode_header
 
 return M

@@ -36,7 +36,7 @@ local M = {}
 --:   on_computer = abilities.Computer,
 --:   open_archive = Function({ openers.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   folder_on_disk = Function({ String }, { folders.Folder }),
---:   new_archives = packings.Packing,
+--:   new_archives = packings.ArchivePacker,
 --:   person_home = String,
 --:   shows_at = Function({ String, String }, {}),
 --:   address_on_disk = Function({ String }, { String }),
@@ -96,17 +96,17 @@ function M.start(o)
 		--: returns(results.Operation)
 		local real = sys.files.realpath(folder) or folder
 		local parent, name = folder_and_name(real)
-		local writer = o.new_archives.writer("zip")
+		local writer = o.new_archives.create_archive_writer("zip")
 		if not parent or not name or not writer then return results.deliver_later(tools, told, results.failed("no archive can be written")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(folders.get_entry_by_name(o.folder_on_disk(parent == "" and "/" or parent), name, function(found)
 			if found.discriminator ~= "done" then
-				writer.close()
+				writer.cancel_archive()
 				return told(found)
 			end
 			local entry = found.value
 			steps.set_current_operation(write_new(path, function(write, filled)
-				return o.new_archives.write(writer, { { path = "extension", entry = entry } }, nil, write, function(written)
+				return o.new_archives.pack_items(writer, { { path = "extension", entry = entry } }, nil, write, function(written)
 					if written.discriminator ~= "done" then return filled(written) end
 					local loss = written.value[1]
 					if loss then return filled(results.failed(loss.lost_item_description .. ": " .. loss.reason)) end

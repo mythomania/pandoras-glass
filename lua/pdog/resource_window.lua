@@ -262,7 +262,7 @@ M.LOSES = "Your changes will be lost when you restart."
 --:   open_represented_folder = Optional(Function({ Thing, Optional(Function({ String, Function({ String }, {}) }, {})), Function({ String }, {}), Function({ Thing }, {}) }, { Boolean })),
 --:   mount_image = Optional(Function({ String, Function({ String }, {}), Function({ Thing }, {}) }, {})),
 --:   pack = Optional(Function({ List(Thing), String, String, String, Optional(ResourceWindow), doing.Done }, {})),
---:   pack_formats = Optional(Function({}, { List(packings.Format) })),
+--:   pack_formats = Optional(Function({}, { List(packings.ArchiveFormat) })),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   follow_link = Optional(Function({ String, String, Function({ String }, {}) }, {})),
@@ -1437,7 +1437,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if pack and first_one and beside_at and #paths == #what then
 			local choices, endings = {}, {} --: is(choices, List(invoking.ParameterChoice)); is(endings, Map(String, String))
 			local formats = program.pack_formats
-			for i, one in ipairs(formats and formats() or {}) do choices[i], endings[one.id] = { value = one.id, label = one.label, secondary_text = one.archive_extension }, one.archive_extension end
+			for i, one in ipairs(formats and formats() or {}) do choices[i], endings[one.format_id] = { value = one.format_id, label = one.format_label, secondary_text = one.archive_extension }, one.archive_extension end
 			-- One is called as it is, without what says its kind, and several as the folder that they're in.
 			local _, around_name = thing.split_entry_address(beside_at)
 			local proposed = #what == 1 and (thing.find_part_of_type(types, first_one, KIND) and first_one.name or first_one.name:match("^(.+)%.[^.]+$") or first_one.name) or around_name or ""

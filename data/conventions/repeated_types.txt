@@ -368,14 +368,11 @@ lua/files/disks.lua: Done Options Disk Process
 lua/files/file.lua: Range File
 lua/files/formats/asar.lua: Entry Tree Directory
 lua/files/formats/libarchive_archives.lua: Kind Options Entry
-lua/files/formats/tar.lua: EventLoopWithUnixTime Entry Block
+lua/files/formats/tar.lua: EventLoopWithUnixTime
 lua/files/formats/windows_program.lua: Section
-lua/files/formats/zip.lua: Directory
-lua/files/formats/zip_parts.lua: Entry
 lua/files/gitignore.lua: Token Piece Rule Rules
 lua/files/trash_list.lua: Options
 lua/files/move_items.lua: Options
-lua/files/archive_writer.lua: Options Format Head Writer Raw Item
 lua/files/temporary_files.lua: Options
 lua/files/read_values.lua: Tools Asked Saved Options Entry Folder Wanted
 lua/files/s3_objects.lua: Options Headers
@@ -558,7 +555,7 @@ lua/notes/day_names.lua: Clock Names Token
 lua/notes/front_matter.lua: Rules Entry LinkThere
 lua/notes/note_folder.lua: Options Followed
 lua/notes/joplin.lua: Options
-lua/notes/notebook_backend.lua: Listed Keeping Doing Read Head Index Placed NewText Notation
+lua/notes/notebook_backend.lua: Listed Keeping Doing Read Index Placed NewText Notation
 lua/notes/notebook_implementation.lua: Options Told Seen Item
 lua/notes/logseq.lua: Settings Options Line Graph
 lua/notes/markdown.lua: Form Box
