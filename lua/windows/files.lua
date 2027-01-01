@@ -1,8 +1,8 @@
 -- Implements files.file_system on Windows.
--- Windows has access control lists instead of POSIX permissions. `permission_bits` therefore only contains whether the read-only attribute is
--- absent, and whether the file name has the extension of a program. set_permissions only changes the read-only attribute.
--- Attributes are alternate data streams, which only NTFS supports. Creating symbolic links requires Developer Mode or a privilege that
--- programs don't usually have.
+-- Windows has access control lists instead of POSIX permissions. `permission_bits` therefore only contains whether the read-only attribute
+-- is absent, and whether the file name has the extension of a program. set_permissions only changes the read-only attribute. Attributes are
+-- alternate data streams, which only NTFS supports. Creating symbolic links requires Developer Mode or a privilege that programs don't
+-- usually have.
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
 local path = require("path")
@@ -251,8 +251,8 @@ return function(c, memory)
 		return { file_type = file_type_code == c.WIN_FILE and "file" or file_type_code == c.WIN_FOLDER and "dir" or file_type_code == c.WIN_LINK and "link" or "other",
 			permission_bits = 256 + (file_info:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
 			-- An NTFS file id has 64 bits, more than a Number can represent exactly. Its upper 16 bits are a sequence number that changes
-			-- when the lower 48 are reused, so they are part of `birth_time`. The creation time isn't sufficient there: programs can change it,
-			-- and a new file inherits it from a file of the same name that was deleted shortly before.
+			-- when the lower 48 are reused, so they are part of `birth_time`. The creation time isn't sufficient there: programs can change
+			-- it, and a new file inherits it from a file of the same name that was deleted shortly before.
 			inode_number = file_info:get(7) % 65536 * 2 ^ 32 + file_info:get(6), device_id = file_info:get(5), hard_link_count = file_info:get(8), size = file_info:get(2), mtime = file_info:get(3), mtime_nsec = file_info:get(4), ctime = file_info:get(9), ctime_nsec = file_info:get(10),
 			birth_time = ("%.0f %.0f.%09.0f"):format(math.floor(file_info:get(7) / 65536), file_info:get(11), file_info:get(12)), is_hidden = file_info:get(14) ~= 0 or nil }
 	end

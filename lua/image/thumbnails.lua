@@ -233,8 +233,8 @@ function M.create_thumbnail_cache(options)
 		local disk_id = get_storage_permission(path)
 		if not disk_id then return end
 		temporary_file_count = temporary_file_count + 1
-		-- Create each folder separately, because the standard requires all of them to be private, and create_private_directories creates parent folders
-		-- that others can read.
+		-- Create each folder separately, because the standard requires all of them to be private, and create_private_directories creates
+		-- parent folders that others can read.
 		local ok, error_message = files.create_private_directories(root)
 		if ok and folder == failed_folder then ok, error_message = files.create_private_directories(root .. "/fail") end
 		if ok then ok, error_message = files.create_private_directories(root .. "/" .. folder) end

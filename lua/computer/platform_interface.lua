@@ -118,8 +118,8 @@ local windows = require("window.window")
 -- get_max_watched_folders(): Returns how many folders all programs of this user together can watch, or nil if unknown.
 -- open_disks(get_folder): The disks of this computer, from UDisks (linux.local_disks). Connects to the system bus.
 -- create_last_commit_source(get_folder): The content of files in the last commit of their Git repository.
--- open_object_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long operations run
---   in another process while the program waits (object_store.open_object_store).
+-- open_object_store(path): Returns the manager of an object store, or nil and the error. Creates the file, but not its folder. Long
+--   operations run in another process while the program waits (object_store.open_object_store).
 -- open_index(path): Opens an index file for search.indexed_source. It's as private as the indexed content, so it has to be in a folder of
 --   the user's cache that only the user can read. For content on an encrypted or removable disk, only create it if the user wants that
 --   (search.indexes).
@@ -127,8 +127,8 @@ local windows = require("window.window")
 -- open_database(path): Opens an SQLite database, which may be untrusted, in separate processes (linux.databases).
 --
 -- Images, video, documents and fonts:
--- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that need a
---   library.
+-- open_image_source, read_image: `open` and `read` of image.image_reader, for images of every type. image_encoder: For the formats that
+--   need a library.
 -- open_preview_cache(options): The stored previews of files (image.preview_cache), or nil and the error.
 -- open_video(source, callback): Opens a video or audio file (video.video_reader). The callback runs while the program waits.
 -- play_video(film, options): Plays it (video.video_player) through sound_output_device.
@@ -176,8 +176,8 @@ local windows = require("window.window")
 -- Sound:
 -- sound_output_device: The user's sound server, which is only connected when something is played: PULSE_SERVER, or the default socket of
 --   PulseAudio and PipeWire (audio_io.pulse_sound_output).
--- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through its
---   PulseAudio protocol (audio_io.pulse_peak_meters).
+-- sound_graph: The user's PipeWire server (audio_io.pipewire_sound_graph), which is only connected on first use. The levels come through
+--   its PulseAudio protocol (audio_io.pulse_peak_meters).
 --
 -- Network and D-Bus:
 -- connect_dbus(bus): Returns a new connection. Whether the bus can be reached is only known later, from its state and the errors of the
@@ -193,8 +193,8 @@ local windows = require("window.window")
 -- create_command_runner(bubblewrap_path): Starts programs in a sandbox (bubblewrap), where they can only read the system's programs and
 --   libraries and what they are given. nil: without a sandbox, with all permissions of the user.
 -- create_terminal_process_starter(): Starts programs in pseudoterminals, with all permissions of the user.
--- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.process_listing). get_interval_ms(): Returns the
---   time between two updates.
+-- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.process_listing). get_interval_ms(): Returns
+--   the time between two updates.
 -- find_power_supply(): Returns nil if the system doesn't provide it.
 --: Computer = {
 --:   now_ms = Function({}, { Number }),
