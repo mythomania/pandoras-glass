@@ -102,7 +102,7 @@ function Touch:event(opcode, m)
 		self.fingers[id] = finger
 		local shift, ctrl, alt, super = self.modifiers()
 		self:wait(finger, { discriminator = "touch_down", id = id, x = finger.x * surface.scale, y = finger.y * surface.scale,
-			time_ms = time, shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = popup })
+			time_ms = time, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = super, popup = popup })
 	elseif opcode == 1 then -- up
 		local time, finger = self:at(read_u32(m, 4)), self.fingers[read_i32(m, 8)]
 		if not finger then return end
@@ -110,7 +110,7 @@ function Touch:event(opcode, m)
 		local scale = finger.surface.scale
 		local shift, ctrl, alt, super = self.modifiers()
 		self:wait(finger, { discriminator = "touch_up", id = finger.id, x = finger.x * scale, y = finger.y * scale, time_ms = time,
-			shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = finger.popup })
+			is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = super, popup = finger.popup })
 		-- Some compositors send no frame after the last finger was lifted.
 		for _, other in pairs(self.fingers) do
 			if not other.up and not gone(other) then return end

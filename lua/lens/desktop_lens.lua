@@ -256,7 +256,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		end
 		local overlay = { uses_pointer = false, on_unhandled_key = function(e)
 			--: is(e, windows.KeyPressEvent)
-			if e.key ~= "escape" then return false end
+			if e.key_name ~= "escape" then return false end
 			close()
 			return true
 		end, choose_cursor_shape = function(wanted) return wanted end, filter_event = function(e)
@@ -517,7 +517,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			held = held + 1
 		elseif held == 0 then return end
 		local x, y = place_in(to)
-		to.inside.dispatch_event({ discriminator = "pointer_button", button = e.button, is_pressed = e.is_pressed, x = x, y = y, time_ms = e.time_ms, shift = e.shift, ctrl = e.ctrl, alt = e.alt, is_super_pressed = e.is_super_pressed, popup = nil })
+		to.inside.dispatch_event({ discriminator = "pointer_button", button = e.button, is_pressed = e.is_pressed, x = x, y = y, time_ms = e.time_ms, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, popup = nil })
 		if not e.is_pressed then
 			held = held - 1
 			if held == 0 then
@@ -557,9 +557,9 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 				local x, y = place_in(to)
 				-- By how the pointer's device counts, which is in the pixels of this window.
 				local by = to.inside.window.scale / win.scale
-				to.inside.dispatch_event({ discriminator = "scroll", x = x, y = y, dx = e.dx * by, dy = e.dy * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, stop_x = e.stop_x, stop_y = e.stop_y, time_ms = e.time_ms, popup = nil })
+				to.inside.dispatch_event({ discriminator = "scroll", x = x, y = y, delta_x = e.delta_x * by, delta_y = e.delta_y * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, has_ended_x = e.has_ended_x, has_ended_y = e.has_ended_y, time_ms = e.time_ms, popup = nil })
 			elseif lens:part_at(at_x, at_y) ~= "inside" then
-				lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED))
+				lens:strengthen(-(e.steps_y or e.delta_y / win.scale / lenses.SCROLLED))
 				moved()
 			end
 			return nil

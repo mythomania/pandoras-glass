@@ -2161,7 +2161,7 @@ lua/input/dbus_input_method.lua Waiting: answered
 lua/input/dbus_input_method.lua Context: kind conn path stops
 lua/input/dbus_input_method.lua Told: focus surrounding rect
 lua/input/dbus_input_method.lua Attribute: type value start finish
-lua/input/keyboard.lua InterpretedKeyPress: key text keysym
+lua/input/keyboard.lua InterpretedKeyPress: key_name text keysym
 lua/input/xkb_keymap.lua Modifier: name
 lua/input/xkb_keymap.lua KeyTypeEntry: declared_mask resolved_mask
 lua/input/xkb_keymap.lua KeyType: declared_mask resolved_mask entries
@@ -4462,7 +4462,7 @@ lua/wayland/window.lua Modifiers: group
 lua/wayland/window.lua Held: code at ahead
 lua/wayland/window.lua Remembered: manager id name
 lua/wayland/window.lua Pending: w h
-lua/wayland/window.lua Scrolling: x y steps_x steps_y source stop_x stop_y time
+lua/wayland/window.lua Scrolling: x y steps_x steps_y source time
 lua/wayland/window.lua Size: w h
 lua/wayland/window.lua Here: surface
 lua/wayland/window.lua Target: surface popup
@@ -4552,7 +4552,7 @@ lua/window/popup.lua Margin: top right bottom left
 lua/window/popup.lua PopupPlacement: anchor_rect device_width device_height anchor gravity offset_x offset_y constraint_adjustments has_grab margin is_pointer_transparent can_span_monitors
 lua/window/popup.lua Popup: device_width device_height scale margin can_draw_frame present_frame open_popup move set_background_blur close
 lua/window/data_exchange.lua DataSource: media_types
-lua/window/data_exchange.lua PressedModifiers: ctrl shift alt super
+lua/window/data_exchange.lua PressedModifiers: is_ctrl_pressed is_shift_pressed is_alt_pressed is_super_pressed
 lua/window/data_exchange.lua DataOffer: media_types read get_pressed_modifiers
 lua/window/window_stack.lua WindowGeometry: x y width height order is_filling is_visible
 lua/window/window_stack.lua StackedWindow: id x y width height is_filling
@@ -4566,8 +4566,8 @@ lua/window/window.lua WindowOptions: title width height min_width min_height ses
 lua/window/window.lua FocusedTextField: text cursor_byte anchor_byte caret_rect multiline purpose popup
 lua/window/window.lua DragIcon: width height display_list
 lua/window/window.lua DataDragEvent: discriminator x y popup
-lua/window/window.lua TouchDownEvent: discriminator id x y time_ms shift ctrl alt is_super_pressed popup
-lua/window/window.lua TouchUpEvent: discriminator id x y time_ms shift ctrl alt is_super_pressed popup
+lua/window/window.lua TouchDownEvent: discriminator id x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup
+lua/window/window.lua TouchUpEvent: discriminator id x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup
 lua/window/window.lua TouchMoveEvent: discriminator id x y time_ms popup
 lua/window/window.lua TouchCancelEvent: discriminator id popup
 lua/window/window.lua WindowResizeEvent: discriminator device_width device_height popup
@@ -4581,11 +4581,11 @@ lua/window/window.lua PinnedWindowOrigin: left top
 lua/window/window.lua PointerMoveEvent: discriminator origin x y time_ms popup
 lua/window/window.lua PointerLeaveEvent: discriminator popup
 lua/window/window.lua WindowMoveResponseEvent: discriminator popup
-lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms shift ctrl alt is_super_pressed popup is_pressed
-lua/window/window.lua PointerScrollEvent: discriminator x y dx dy steps_x steps_y source stop_x stop_y time_ms popup
-lua/window/window.lua KeyPressEvent: discriminator key text time_ms shift ctrl alt is_super_pressed
-lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key time_ms
-lua/window/window.lua KeyReleaseEvent: discriminator key time_ms
+lua/window/window.lua PointerButtonEvent: discriminator button x y time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed popup is_pressed
+lua/window/window.lua PointerScrollEvent: discriminator x y steps_x steps_y source time_ms popup
+lua/window/window.lua KeyPressEvent: discriminator key_name text time_ms is_shift_pressed is_ctrl_pressed is_alt_pressed is_super_pressed is_repeat
+lua/window/window.lua ModifierOrDeadKeyPressEvent: discriminator key_name time_ms
+lua/window/window.lua KeyReleaseEvent: discriminator key_name time_ms
 lua/window/window.lua VisiblePopup: has_grab display_list x y box
 lua/window/window.lua Window: move_and_resize tag switch_to_window device_width device_height scale uses_client_side_decorations can_blur set_background_blur can_draw_frame present_frame request_activation resize set_title open_popup close get_pressed_modifiers set_cursor_shape get_data_offer set_data_source discard_saved_position set_window_role start_drag
 lua/windows/commands.lua Options: c memory turns files random_bytes notes now_ms environment log

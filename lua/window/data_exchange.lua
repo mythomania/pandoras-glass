@@ -20,7 +20,7 @@ local latin1 = require("window.latin1")
 --: OfferEndReason = OneOf("accepted", "canceled", "dropped outside", "replaced")
 -- "primary": The selected text, which a middle click pastes. Not every system has it.
 --: SelectionName = OneOf("clipboard", "primary")
---: PressedModifiers = { ctrl = Boolean, shift = Boolean, alt = Boolean, super = Boolean }
+--: PressedModifiers = { is_ctrl_pressed = Boolean, is_shift_pressed = Boolean, is_alt_pressed = Boolean, is_super_pressed = Boolean }
 -- Data offered by any program. All callbacks run during the window's poll.
 -- read(media_type, callback): Calls callback(bytes), or callback(nil) if it failed.
 -- read_with_limit(media_type, max_byte_count, callback): Like read, but calls callback(nil) as soon as there is more data than that.

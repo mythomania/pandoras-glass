@@ -103,7 +103,7 @@ function M.given_of(browser, data, event)
 			if entry and entry.isDirectory then files[#files + 1] = folder_of(entry) elseif file then files[#files + 1] = { name = file.name, file = file, list = nil, is_bare = not event and file.name:find("^image%.%w+$") ~= nil and browser.Date.new().getTime() - file.lastModified < JUST_NOW_MS } end
 		end
 	end
-	local given = { media_types = types, read = function(mime, told) told(texts[mime]) end, set_accepted_type = nothing, finish_reading = nothing, get_pressed_modifiers = event and function() return { ctrl = event.ctrlKey, shift = event.shiftKey, alt = event.altKey, super = event.metaKey } end or nil, set_drop_effect = event and function(verb)
+	local given = { media_types = types, read = function(mime, told) told(texts[mime]) end, set_accepted_type = nothing, finish_reading = nothing, get_pressed_modifiers = event and function() return { is_ctrl_pressed = event.ctrlKey, is_shift_pressed = event.shiftKey, is_alt_pressed = event.altKey, is_super_pressed = event.metaKey } end or nil, set_drop_effect = event and function(verb)
 		if verb == "copy" or verb == "move" or verb == "link" then data.dropEffect = verb end
 	end or nil } --: is(given, Given)
 	came.set(given, files)

@@ -122,7 +122,7 @@ local function open(inside, kind, own)
 		--: returns(Optional(windows.WindowEvent))
 		local part = lens:part_at(e.x / win.scale, e.y / win.scale)
 		if held == 0 and is_own(part) then
-			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED)) end
+			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.delta_y / win.scale / lenses.SCROLLED)) end
 			return nil
 		end
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end

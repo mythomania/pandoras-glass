@@ -450,14 +450,14 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 	local function key_for_all(key_event)
 		--: is(key_event, windows.KeyPressEvent)
 		--: returns(Boolean)
-		if not data_transfer_callbacks or key_event.alt or key_event.is_super_pressed or not (key_event.ctrl or key_event.shift) then return false end
+		if not data_transfer_callbacks or key_event.is_alt_pressed or key_event.is_super_pressed or not (key_event.is_ctrl_pressed or key_event.is_shift_pressed) then return false end
 		local field = input:get_focused_text_field()
-		if key_event.ctrl and (key_event.key == "c" and not key_event.shift or key_event.key == "insert") then
+		if key_event.is_ctrl_pressed and (key_event.key_name == "c" and not key_event.is_shift_pressed or key_event.key_name == "insert") then
 			if field and field.edited_text:selected_text() then return false end
 			local offered = data_transfer_callbacks.create_clipboard_data_source()
 			if offered then set_data_source(window, on_data_copied, "clipboard", offered) end
 			return offered ~= nil
-		elseif key_event.ctrl and key_event.key == "v" or key_event.shift and not key_event.ctrl and key_event.key == "insert" then
+		elseif key_event.is_ctrl_pressed and key_event.key_name == "v" or key_event.is_shift_pressed and not key_event.is_ctrl_pressed and key_event.key_name == "insert" then
 			local data_offer = window:get_data_offer("clipboard")
 			if not data_offer or field and data_exchange.find_text_type(data_offer.media_types) or not data_transfer_callbacks.find_accepted_media_type(data_offer, false) then return false end
 			data_transfer_callbacks.on_drop_or_paste(data_offer)
@@ -532,7 +532,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			end
 		end
 		if button_event.is_pressed then
-			local is_menu_open = input:press_button(x, y, button_name, { device = "mouse", is_shift_pressed = button_event.shift, is_ctrl_pressed = button_event.ctrl, is_alt_pressed = button_event.alt, time_ms = button_event.time_ms })
+			local is_menu_open = input:press_button(x, y, button_name, { device = "mouse", is_shift_pressed = button_event.is_shift_pressed, is_ctrl_pressed = button_event.is_ctrl_pressed, is_alt_pressed = button_event.is_alt_pressed, time_ms = button_event.time_ms })
 			if button_name == "right" and not is_menu_open then
 				open_menu(button_event.x, button_event.y)
 				if extension then extension.on_unhandled_event(button_event) end
@@ -596,17 +596,17 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			handle_button(event)
 		elseif event.discriminator == "scroll" then
 			local steps, across, pressed = event.steps_y, event.steps_x, window:get_pressed_modifiers()
-			local shift, ctrl = pressed.shift, pressed.ctrl
-			local dx, dy = across and across * WHEEL_STEP_PX or event.dx / window.scale, steps and steps * WHEEL_STEP_PX or event.dy / window.scale
+			local shift, ctrl = pressed.is_shift_pressed, pressed.is_ctrl_pressed
+			local dx, dy = across and across * WHEEL_STEP_PX or event.delta_x / window.scale, steps and steps * WHEEL_STEP_PX or event.delta_y / window.scale
 			-- As in browsers, Shift makes the wheel scroll sideways.
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:scroll_wheel(event.x / window.scale, event.y / window.scale, dy, dx, ctrl)
 		elseif event.discriminator == "key" then
-			local key = { key_name = event.key, text = event.text, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.is_super_pressed, is_repeat = event["repeat"] or false, time_ms = event.time_ms }
+			local key = { key_name = event.key_name, text = event.text, is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, is_alt_pressed = event.is_alt_pressed, is_super_pressed = event.is_super_pressed, is_repeat = event.is_repeat or false, time_ms = event.time_ms }
 			--: is(key, controls.Key)
 			if not input:does_focused_element_capture_key(key) and key_for_all(event) then return end
 			local is_taken = input:press_key(key)
-			if not is_taken and (event.key == "menu" or event.key == "f10" and event.shift) and not key.is_repeat then open_menu(window.device_width / 2, window.device_height / 2) end
+			if not is_taken and (event.key_name == "menu" or event.key_name == "f10" and event.is_shift_pressed) and not key.is_repeat then open_menu(window.device_width / 2, window.device_height / 2) end
 			local current_overlay = overlay
 			if not is_taken and not (current_overlay and current_overlay.on_unhandled_key(event)) and extension then extension.on_unhandled_event(event) end
 		elseif event.discriminator == "ime" then

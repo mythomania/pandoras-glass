@@ -102,8 +102,7 @@ end
 -- Returns the tokens, or nil and an error message.
 local function tokenize(text)
 	--: is(text, String)
-	--: returns(KeymapTokens)
-	--: returns(nil, String)
+	--: returns(Optional(KeymapTokens), Optional(String))
 	local token_types, texts, token_count = {}, {}, 0
 	local position, byte_count = 1, #text
 	local find, sub, byte = string.find, string.sub, string.byte
@@ -1247,8 +1246,7 @@ end
 -- Returns nil and an error message if the keymap is invalid.
 function M.parse_keymap(keymap_text)
 	--: is(keymap_text, String)
-	--: returns(Keymap)
-	--: returns(nil, String)
+	--: returns(Optional(Keymap), Optional(String))
 	local tokens, error_message = tokenize(keymap_text)
 	if not tokens then return nil, error_message end
 	parse_error_message = nil

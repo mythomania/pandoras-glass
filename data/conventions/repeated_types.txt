@@ -119,7 +119,7 @@ lua/dbus/messages.lua: Message
 lua/dbus/call_errors.lua: Problem
 lua/dbus/service.lua: Rule Ask Service Name Limits
 lua/dbus/signature_types.lua: Type
-lua/dbus/variant_values.lua: NumberValue TextValue Variant Value
+lua/dbus/variant_values.lua: NumberValue TextValue Value
 lua/dbus/xml.lua: Element
 lua/declarative_configuration/ansible.lua: Options Found
 lua/declarative_configuration/nixos.lua: Options

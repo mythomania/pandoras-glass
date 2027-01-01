@@ -656,11 +656,11 @@ function Window:happened(event, pane, popup)
 	if kind == c.WIN_MOVED then push(queue, { discriminator = "pointer_move", x = x, y = y, time_ms = time, popup = popup, origin = not popup and self.origin or nil })
 	elseif kind == c.WIN_LEFT then push(queue, { discriminator = "pointer_leave", popup = popup })
 	elseif kind == c.WIN_BUTTON then
-		push(queue, { discriminator = "pointer_button", button = n[3] or 1, is_pressed = n[4] == 1, x = x, y = y, time_ms = time, shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = popup })
+		push(queue, { discriminator = "pointer_button", button = n[3] or 1, is_pressed = n[4] == 1, x = x, y = y, time_ms = time, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = super, popup = popup })
 	elseif kind == c.WIN_WHEEL then
 		local across, down = n[3] or 0, n[4] or 0
 		local is_whole = across % 1 == 0 and down % 1 == 0
-		push(queue, { discriminator = "scroll", x = x, y = y, dx = across * STEP * self.scale, dy = down * STEP * self.scale, steps_x = across ~= 0 and across or nil, steps_y = down ~= 0 and down or nil,
+		push(queue, { discriminator = "scroll", x = x, y = y, delta_x = across * STEP * self.scale, delta_y = down * STEP * self.scale, steps_x = across ~= 0 and across or nil, steps_y = down ~= 0 and down or nil,
 			-- Windows doesn't say what it was. Only a wheel makes whole steps each time.
 			source = is_whole and "wheel" or nil, time_ms = time, popup = popup })
 	elseif kind == c.WIN_FINGER then self:finger(event, popup)
@@ -700,10 +700,10 @@ function Window:finger(event, popup)
 	local n, queue, time = event.numbers, self.queue, event.time
 	local x, y, id, what = n[1] or 0, n[2] or 0, n[3] or 0, n[4]
 	if what == 0 then
-		push(queue, { discriminator = "touch_down", id = id, x = x, y = y, time_ms = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
+		push(queue, { discriminator = "touch_down", id = id, x = x, y = y, time_ms = time, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.super, popup = popup })
 	elseif what == 1 then push(queue, { discriminator = "touch_move", id = id, x = x, y = y, time_ms = time, popup = popup })
 	elseif what == 2 then
-		push(queue, { discriminator = "touch_up", id = id, x = x, y = y, time_ms = time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super, popup = popup })
+		push(queue, { discriminator = "touch_up", id = id, x = x, y = y, time_ms = time, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.super, popup = popup })
 	else push(queue, { discriminator = "touch_cancel", id = id, popup = popup }) end
 end
 
@@ -713,8 +713,8 @@ function Window:key(event)
 	local code, base = event.numbers[1] or 0, event.numbers[2] or 0
 	local key, text = NAMES[code] or base > 0 and utf8.encode_code_point(base):lower() or nil, event.text ~= "" and event.text or nil
 	if not key and not text then return end
-	push(self.queue, { discriminator = "key", key = key, text = text, time_ms = event.time, shift = event.shift, ctrl = event.ctrl, alt = event.alt, is_super_pressed = event.super,
-		["repeat"] = event.numbers[3] == 1 or nil })
+	push(self.queue, { discriminator = "key", key_name = key, text = text, time_ms = event.time, is_shift_pressed = event.shift, is_ctrl_pressed = event.ctrl, is_alt_pressed = event.alt, is_super_pressed = event.super,
+		is_repeat = event.numbers[3] == 1 or nil })
 end
 
 function Window:composed(event)
@@ -757,7 +757,7 @@ end
 function Window:get_pressed_modifiers()
 	--: returns(selections.PressedModifiers)
 	local held = self.sys.c.win_modifiers()
-	return { shift = bit.band(held, 1) ~= 0, ctrl = bit.band(held, 2) ~= 0, alt = bit.band(held, 4) ~= 0, super = bit.band(held, 8) ~= 0 }
+	return { is_shift_pressed = bit.band(held, 1) ~= 0, is_ctrl_pressed = bit.band(held, 2) ~= 0, is_alt_pressed = bit.band(held, 4) ~= 0, is_super_pressed = bit.band(held, 8) ~= 0 }
 end
 
 function Window:get_next_poll_deadline_ms()

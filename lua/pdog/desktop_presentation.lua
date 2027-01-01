@@ -879,7 +879,7 @@ local function open_window(o, options, over, is_added)
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
-			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms }
+			local key = { key_name = e.key_name, text = e.text, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, is_repeat = e.is_repeat or false, time_ms = e.time_ms }
 			--: is(key, controls.Key)
 			local name = bindings.input_from_key_event(key)
 			local event = { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, text = key.text, held_keys = holding, key_name = key.key_name, is_repeat = key.is_repeat } --: is(event, bindings.CommandEvent)
@@ -926,13 +926,13 @@ local function open_window(o, options, over, is_added)
 			--: is(e, windows.PointerScrollEvent); is(on, Optional(String))
 			--: returns(Boolean)
 			local pressed = win:get_pressed_modifiers()
-			local shift, ctrl, alt, super = pressed.shift, pressed.ctrl, pressed.alt, pressed.super
+			local shift, ctrl, alt, super = pressed.is_shift_pressed, pressed.is_ctrl_pressed, pressed.is_alt_pressed, pressed.is_super_pressed
 			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
 			if not on and ctrl and given.input:can_zoom_at(x, y) then
 				turned = 0
 				return false
 			end
-			local by = steps or e.dy / win.scale / WHEEL_STEP
+			local by = steps or e.delta_y / win.scale / WHEEL_STEP
 			if turned_on ~= (on or "") or turned * by < 0 then turned, turned_on = 0, on or "" end
 			turned = turned + by
 			local name = bindings.input_from_key_event({ key_name = (on and on .. ":" or "") .. (turned < 0 and "wheel:up" or "wheel:down"), text = nil, is_shift_pressed = shift, is_ctrl_pressed = ctrl, is_alt_pressed = alt, is_super_pressed = super, is_repeat = false, time_ms = 0 })
@@ -996,17 +996,17 @@ local function open_window(o, options, over, is_added)
 				end
 				return false
 			elseif e.discriminator == "key" then
-				if not e["repeat"] then tell_moved(e.kernel_number, true) end
+				if not e.is_repeat then tell_moved(e.kernel_number, true) end
 				return key_event(e)
 			elseif e.discriminator == "key_up" then
 				tell_moved(e.kernel_number, false)
-				bindings.release_keys(holding, e.key)
+				bindings.release_keys(holding, e.key_name)
 				return true
 			elseif e.discriminator == "modifier_or_dead_key" then
 				tell_moved(e.kernel_number, true)
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:find_attached_popup("typed") then return true end
-				options.press(e.key, given.input:does_text_field_take_key(nil), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, held_keys = holding, key_name = e.key, is_repeat = false })
+				options.press(e.key_name, given.input:does_text_field_take_key(nil), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, held_keys = holding, key_name = e.key_name, is_repeat = false })
 				return true
 			elseif e.discriminator == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.discriminator == "focus" then
@@ -1071,7 +1071,7 @@ local function open_window(o, options, over, is_added)
 			return shown_now:handle_event(e)
 		end, on_unhandled_event = function(e)
 			if e.discriminator ~= "key" then return end
-			local key = { key_name = e.key, text = e.text, is_shift_pressed = e.shift, is_ctrl_pressed = e.ctrl, is_alt_pressed = e.alt, is_super_pressed = e.is_super_pressed, is_repeat = e["repeat"] or false, time_ms = e.time_ms } --: is(key, controls.Key)
+			local key = { key_name = e.key_name, text = e.text, is_shift_pressed = e.is_shift_pressed, is_ctrl_pressed = e.is_ctrl_pressed, is_alt_pressed = e.is_alt_pressed, is_super_pressed = e.is_super_pressed, is_repeat = e.is_repeat or false, time_ms = e.time_ms } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.list_inputs_from_key_event(key)) do
 				if options.press(press, given.input:does_text_field_take_key(key), { pointer_x = nil, pointer_y = nil, is_button_pressed = false, control_id = nil, text = e.text, is_fallback_pass = true }) then return end
 			end
@@ -1166,7 +1166,7 @@ local function open_window(o, options, over, is_added)
 			local win = inside and inside.window
 			if win then
 				local pressed = win:get_pressed_modifiers()
-				for name, is_held in pairs({ shift = pressed.shift, ctrl = pressed.ctrl, alt = pressed.alt, super = pressed.super }) do
+				for name, is_held in pairs({ shift = pressed.is_shift_pressed, ctrl = pressed.is_ctrl_pressed, alt = pressed.is_alt_pressed, super = pressed.is_super_pressed }) do
 					if is_held and bindings.is_bound(o.bindings, "any shape", "resize", name) then return nil end
 				end
 			end
