@@ -1,64 +1,65 @@
--- The part shared by formats whose content is a set of ranges of the file, described by properties instead of paths: a Format of lua/files/container_formats.lua with a read-only Collection.
---
---   parts({ tools, name, recognize, list }) -> the Format. list(steps, file, size, fail, next_): next_(listing): the parts, and what changing the file would destroy. Each Part must lie within
---     the file
+-- Creates a ContainerFormat whose content is a read-only collection of ranges of the file, described by properties instead of paths.
 local collections = require("files.collection")
 local files = require("files.file")
-local insides = require("files.container_formats")
+local container_formats = require("files.container_formats")
 local property = require("search.property")
 local results = require("results")
 
---: local Running = results.Operation
---: Part = { from_byte = Number, count_bytes = Number, properties = List(property.Property) }
---: Listing = { parts = List(Part), problems = List(String), loses_if_changed = List(results.DataLoss) }
---: Options = { tools = results.EventLoop, name = String, recognize = Function({ files.File, results.ResultCallback(Boolean) }, { Running }), list = Function({ results.OperationSequence, files.File, Number, Function({ results.ErrorResult }, {}), Function({ Listing }, {}) }, {}) }
+--: local Operation = results.Operation
+-- Has to be within the file.
+--: EmbeddedPart = { from_byte = Number, byte_count = Number, properties = List(property.Property) }
+--: EmbeddedPartList = { parts = List(EmbeddedPart), problems = List(String), data_losses_on_part_change = List(results.DataLoss) }
+-- list_embedded_parts(operation_sequence, file, size_bytes, on_failed, continuation)
+--: EmbeddedPartsFormatOptions = { event_loop = results.EventLoop, name = String, is_recognized = Function({ files.File, results.ResultCallback(Boolean) }, { Operation }), list_embedded_parts = Function({ results.OperationSequence, files.File, Number, Function({ results.ErrorResult }, {}), Function({ EmbeddedPartList }, {}) }, {}) }
 
 return function(options)
-	--: is(options, Options)
-	local tools = options.tools
-	--: Known = { outer = files.File, from_byte = Number, count_bytes = Number }
-	local known = weak_map() --: is(known, Map(files.File, Known))
+	--: is(options, EmbeddedPartsFormatOptions)
+	--: returns(container_formats.ContainerFormat)
+	local event_loop = options.event_loop
+	--: EmbeddedFileOrigin = { outer_file = files.File, from_byte = Number, byte_count = Number }
+	local origin_by_file = weak_map() --: is(origin_by_file, Map(files.File, EmbeddedFileOrigin))
 
-	local function file_of(outer, part)
-		--: is(outer, files.File)
-		--: is(part, Part)
+	local function embedded_file_from_part(outer_file, part)
+		--: is(outer_file, files.File)
+		--: is(part, EmbeddedPart)
 		--: returns(files.File)
-		local before = outer.unpacks_before_bytes
-		local file = { is_same_as = function(other)
-			local own = known[other]
-			return own ~= nil and own.from_byte == part.from_byte and own.count_bytes == part.count_bytes and outer.is_same_as(own.outer)
-		end, size_bytes = part.count_bytes, changed_at_unix_seconds = nil, is_program = nil, unpacks_before_bytes = before and before + part.from_byte, data_losses_on_change = {}, read = function() error("it's set below") end, read_part = function(range, told)
-			local count = math.max(0, math.min(range.count_bytes, part.count_bytes - range.from_byte))
-			return outer.read_part({ from_byte = part.from_byte + (count > 0 and range.from_byte or 0), count_bytes = count }, function(got)
-				if got.discriminator == "done" and #got.value ~= count then told(results.failed("the file is shorter than expected")) else told(got) end
+		local outer_unpacked_bytes_before = outer_file.unpacked_bytes_before_start
+		local file = { is_same_as = function(other_file)
+			local other_origin = origin_by_file[other_file]
+			return other_origin ~= nil and other_origin.from_byte == part.from_byte and other_origin.byte_count == part.byte_count and outer_file.is_same_as(other_origin.outer_file)
+		end, size_bytes = part.byte_count, changed_at_unix_seconds = nil, is_program = nil, unpacked_bytes_before_start = outer_unpacked_bytes_before and outer_unpacked_bytes_before + part.from_byte, data_losses_on_change = {}, read = function() error("it's set below") end, read_part = function(range, callback)
+			local available_byte_count = math.max(0, math.min(range.byte_count, part.byte_count - range.from_byte))
+			return outer_file.read_part({ from_byte = part.from_byte + (available_byte_count > 0 and range.from_byte or 0), byte_count = available_byte_count }, function(result)
+				if result.discriminator == "done" and #result.value ~= available_byte_count then callback(results.failed("the file is shorter than expected")) else callback(result) end
 			end)
-		end, list_properties = function(told) return results.deliver_later(tools, told, results.success(part.properties)) end } --: is(file, files.File)
-		file.read = function(told) return files.read_whole(file, told) end
-		known[file] = { outer = outer, from_byte = part.from_byte, count_bytes = part.count_bytes }
+		end, list_properties = function(callback) return results.deliver_later(event_loop, callback, results.success(part.properties)) end } --: is(file, files.File)
+		file.read = function(callback) return files.read_whole_file(file, callback) end
+		origin_by_file[file] = { outer_file = outer_file, from_byte = part.from_byte, byte_count = part.byte_count }
 		return file
 	end
 
-	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
-		local steps = results.create_operation_sequence()
-		steps.set_current_operation(files.find_size(file, function(size)
-			if size.discriminator ~= "done" then return told(size) end
-			options.list(steps, file, size.value, told, function(listing)
-				local all = {}
-				--: is(all, List(files.File))
-				for i, part in ipairs(listing.parts) do all[i] = file_of(file, part) end
-				local function list(list_told)
-					--: is(list_told, results.ResultCallback(results.ListPage(files.File)))
-					--: returns(Running)
-					return results.deliver_later(tools, list_told, results.success_with_list_page(all, nil))
+	return { name = options.name, is_recognized = options.is_recognized, read_inner_content = function(file, callback)
+		local operation_sequence = results.create_operation_sequence()
+		operation_sequence.set_current_operation(files.find_file_size(file, function(size_result)
+			if size_result.discriminator ~= "done" then return callback(size_result) end
+			options.list_embedded_parts(operation_sequence, file, size_result.value, callback, function(part_list)
+				local embedded_files = {}
+				--: is(embedded_files, List(files.File))
+				for i, part in ipairs(part_list.parts) do embedded_files[i] = embedded_file_from_part(file, part) end
+				local function list_files(list_callback)
+					--: is(list_callback, results.ResultCallback(results.ListPage(files.File)))
+					--: returns(Operation)
+					return results.deliver_later(event_loop, list_callback, results.success_with_list_page(embedded_files, nil))
 				end
-				local collection = { find_items = function(conditions, find_told) return collections.filter(list, conditions, find_told) end, list_property_names = function(names_told) return collections.list_names(list, names_told) end } --: is(collection, collections.Collection)
-				local loses = {}
-				--: is(loses, List(results.DataLoss))
-				for _, one in ipairs(file.data_losses_on_change) do loses[#loses + 1] = one end
-				for _, one in ipairs(listing.loses_if_changed) do loses[#loses + 1] = one end
-				told(results.success({ discriminator = "files", collection = collection, problems = listing.problems, loses_if_changed = loses }))
+				local collection = { find_items = function(conditions, find_callback) return collections.find_matching_files(list_files, conditions, find_callback) end, list_property_names = function(names_callback) return collections.list_property_names_of_files(list_files, names_callback) end } --: is(collection, collections.Collection)
+				local data_losses = {}
+				--: is(data_losses, List(results.DataLoss))
+				for _, data_loss in ipairs(file.data_losses_on_change) do data_losses[#data_losses + 1] = data_loss end
+				for _, data_loss in ipairs(part_list.data_losses_on_part_change) do data_losses[#data_losses + 1] = data_loss end
+				local inner_content = { discriminator = "files", collection = collection, problems = part_list.problems, data_losses_on_inner_change = data_losses } --: is(inner_content, container_formats.InnerContent)
+				callback(results.success(inner_content))
 			end)
 		end))
-		return steps.operation
+		return operation_sequence.operation
 	end }
 end

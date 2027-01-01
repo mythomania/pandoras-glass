@@ -30,7 +30,7 @@ local M = {}
 -- written_block: what `block` was in the file, which is written back, as it can have mistakes and nothing here changes it.
 --: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule), written_block = Optional(Json) }
 --: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.ChangeLog }
---: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, path = String, log = Function({ String }, {}) }
+--: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.FileSystem, saving = savings.SaveQueue, path = String, log = Function({ String }, {}) }
 
 function M.properties(text, kind)
 	--: is(text, String); is(kind, Kind)
@@ -127,7 +127,7 @@ function M.new(o)
 		local at_path = nil --: is(at_path, Optional(Entry))
 		for _, one in ipairs(entries) do
 			if one.is_folder ~= is_folder then continue end
-			if one.device == status.device and one.number == status.number and one.born == status.born then
+			if one.device == status.device_id and one.number == status.inode_number and one.born == status.birth_time then
 				if one.path ~= path then
 					one.path = path
 					save(log_failure)
@@ -137,7 +137,7 @@ function M.new(o)
 			if one.path == path then at_path = one end
 		end
 		if at_path then
-			at_path.device, at_path.number, at_path.born = status.device, status.number, status.born
+			at_path.device, at_path.number, at_path.born = status.device_id, status.inode_number, status.birth_time
 			save(log_failure)
 		end
 		return at_path
@@ -193,7 +193,7 @@ function M.new(o)
 		if not status then return done("it no longer exists") end
 		if entry then entry.allow = { {} }
 		else
-			local new = { is_folder = is_folder, path = path, device = status.device, number = status.number, born = status.born, allow = { {} }, block = {} } --: is(new, Entry)
+			local new = { is_folder = is_folder, path = path, device = status.device_id, number = status.inode_number, born = status.birth_time, allow = { {} }, block = {} } --: is(new, Entry)
 			entries[#entries + 1] = new
 		end
 		save(done)

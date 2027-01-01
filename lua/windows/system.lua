@@ -27,6 +27,7 @@ local memories = require("bind.memory")
 local mixed_sound_output = require("audio_io.mixed_sound_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
+local app_folders = require("files.app_folders")
 local file_system = require("files.file_system")
 local glyph_rasterizers = require("text.glyph_rasterizer")
 local native_windows = require("windows.native_window")
@@ -65,12 +66,11 @@ local GLYPH_CACHE_BYTES = 32 * 1024 * 1024
 -- ERROR_SHARING_VIOLATION
 local ERROR_SHARING_VIOLATION = 32
 
---: AppFolderName = OneOf("state", "cache", "data", "settings")
 -- root: The folder of this program, as a path of lua/path.lua.
 -- name: The name of the folder that the app stores its files in; nil if it stores none.
 -- index_keeping: The script of the worker process that maintains search indexes.
 --: SystemOptions = { collector = garbage_collection.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
---: extends(file_system.File, font_file.FontFile)
+--: extends(file_system.OpenFile, font_file.FontFile)
 --: extends(inflate.Decoder, net_http.ContentDecoder)
 
 -- Returns a TZif file that only contains a rule (RFC 9636, section 3), which is the format that lua/time_zones.lua reads. posix_rule: In
@@ -103,7 +103,7 @@ return function(options)
 	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings are in the folder that Windows can synchronize to
 	-- the user's other computers.
 	local function find_app_folder_path(app_folder_name)
-		--: is(app_folder_name, AppFolderName)
+		--: is(app_folder_name, app_folders.AppFolderKind)
 		--: returns(Optional(String), Optional(String))
 		local base_path = file_access.read_system_value(app_folder_name == "settings" and c.WIN_SHARED_DATA or c.WIN_LOCAL_DATA)
 		if not options.name or not base_path then return nil, "this app has no directories of its own" end
@@ -111,11 +111,11 @@ return function(options)
 		return app_folder_name == "settings" and app_path or path.join(app_path, app_folder_name)
 	end
 	local function create_app_folder(app_folder_name)
-		--: is(app_folder_name, AppFolderName)
+		--: is(app_folder_name, app_folders.AppFolderKind)
 		--: returns(Optional(String), Optional(String))
 		local folder_path, path_error = find_app_folder_path(app_folder_name)
 		if not folder_path then return nil, path_error end
-		local has_succeeded, error_message = disk_files.make_private(folder_path)
+		local has_succeeded, error_message = disk_files.create_private_directories(folder_path)
 		return has_succeeded and folder_path or nil, error_message
 	end
 	local function read_time_zone_file()
@@ -127,7 +127,7 @@ return function(options)
 	local function open_font(font_path)
 		--: is(font_path, String)
 		--: returns(Optional(font_file.FontFile), Optional(String))
-		local font, error_message = disk_files.open(font_path)
+		local font, error_message = disk_files.open_file_for_reading(font_path)
 		if not font then return nil, error_message end
 		return font
 	end
@@ -146,20 +146,20 @@ return function(options)
 		return (content:gsub("<fontconfig>", (configuration_start:gsub("%%", "%%%%")), 1)), nil
 	end
 	local font_configuration, config_error = fontconfig.load_configuration({ cwd = nil, default_directory = path.dirname(font_configuration_path), getenv = function() return nil end,
-		files = { read_file = read_font_configuration_file, find_file_type = disk_files.find_file_type, is_link = disk_files.is_link, list = disk_files.list, realpath = disk_files.realpath } })
+		files = { read_file = read_font_configuration_file, find_file_type = disk_files.find_file_type, is_link = disk_files.is_link, list_directory = disk_files.list_directory, realpath = disk_files.realpath } })
 	local installed_fonts = nil
 	if font_configuration then
 		local cache_folder_path = options.name and create_app_folder("cache")
 		local font_cache_path = cache_folder_path and path.join(cache_folder_path, "fonts")
 		installed_fonts = system_fonts({ harfbuzz = harfbuzz_library, memory = memory, config = font_configuration,
-			files = { list = disk_files.list, find_file_type = disk_files.find_file_type, stat = disk_files.stat, realpath = disk_files.realpath, open = function(font_path) return (open_font(font_path)) end },
+			files = { list_directory = disk_files.list_directory, find_file_type = disk_files.find_file_type, stat = disk_files.stat, realpath = disk_files.realpath, open_file_for_reading = function(font_path) return (open_font(font_path)) end },
 			cache = font_cache_path and { read_cache = function() return (disk_files.read_file(font_cache_path)) end, write_cache = function(serialized_cache)
 				local has_succeeded, error_message = disk_files.replace_file(font_cache_path, serialized_cache)
 				if not has_succeeded then log("cannot keep the font cache: " .. tostring(error_message)) end
 			end } })
 	else log("no system fonts: " .. tostring(config_error)) end
 	local locale = file_access.read_system_value(c.WIN_LANGUAGE) or "C"
-	local all_fonts = fonts({ harfbuzz = harfbuzz_library, files = { open = open_font }, locale = locale, system_fonts = installed_fonts })
+	local all_fonts = fonts({ harfbuzz = harfbuzz_library, files = { open_file_for_reading = open_font }, locale = locale, system_fonts = installed_fonts })
 
 	local network, listen = networks({ c = c, memory = memory, event_loop = event_loop, now_ms = now_ms, now_unix_seconds = now_unix_seconds, certificates = function() return file_access.read_system_value(c.WIN_CERTIFICATES) end, random_bytes = random_bytes, decoder = inflater.create_decoder, tls = options.tls, log = log })
 	local waitable_event_loop = { schedule = event_loop.schedule, wait = event_loop.wait } --: is(waitable_event_loop, event_loops.WaitableEventLoop)
@@ -169,9 +169,9 @@ return function(options)
 	-- instance has open cause a sharing violation.
 	local state_folder_path, container_records_path = options.name and create_app_folder("state"), ""
 	if state_folder_path then
-		local has_succeeded, error_message = disk_files.make_private(path.join(state_folder_path, "containers"))
+		local has_succeeded, error_message = disk_files.create_private_directories(path.join(state_folder_path, "containers"))
 		if has_succeeded then container_records_path = path.join(state_folder_path, "containers") else log("what shuts programs in can't be written down: " .. tostring(error_message)) end
-		for _, directory_entry in ipairs(has_succeeded and disk_files.list(container_records_path) or {}) do
+		for _, directory_entry in ipairs(has_succeeded and disk_files.list_directory(container_records_path) or {}) do
 			local is_cleared, error_code = c.win_clear_shut(path.join(container_records_path, directory_entry.name))
 			if not is_cleared and math.abs(error_code or 0) ~= ERROR_SHARING_VIOLATION then log("the container " .. directory_entry.name .. " is still there: " .. error_message_from_code(error_code)) end
 		end
@@ -205,7 +205,7 @@ return function(options)
 		local cache_folder_path, error_message = create_app_folder("cache")
 		local languages_folder_path = cache_folder_path and path.join(cache_folder_path, "languages")
 		if not languages_folder_path then return nil, error_message end
-		local has_succeeded, create_error = disk_files.make_private(languages_folder_path)
+		local has_succeeded, create_error = disk_files.create_private_directories(languages_folder_path)
 		if not has_succeeded then return nil, create_error end
 		-- Sandboxed processes load the languages.
 		local is_access_granted, error_code = c.win_let_ours_read(languages_folder_path)
@@ -228,10 +228,10 @@ return function(options)
 		local real_source_path, real_storage_path = disk_files.realpath(source_path), disk_files.realpath(storage_folder_path)
 		local source_status, storage_status = real_source_path and disk_files.status(real_source_path), real_storage_path and disk_files.status(real_storage_path)
 		local storage_properties = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk_id = nil } --: is(storage_properties, indexed_sources.StorageProperties)
-		if not source_status or not storage_status or source_status.device ~= storage_status.device then return storage_properties end
+		if not source_status or not storage_status or source_status.device_id ~= storage_status.device_id then return storage_properties end
 		storage_properties.is_removable, storage_properties.needs_password = false, false
-		local is_encrypted = disk_files.is_encrypted(source_path)
-		if is_encrypted ~= nil then storage_properties.is_encrypted = is_encrypted and not disk_files.is_encrypted(storage_folder_path) end
+		local is_encrypted = disk_files.is_encrypted_individually(source_path)
+		if is_encrypted ~= nil then storage_properties.is_encrypted = is_encrypted and not disk_files.is_encrypted_individually(storage_folder_path) end
 		return storage_properties
 	end
 	--: is(get_storage_properties, indexed_sources.GetStorageProperties)
@@ -253,6 +253,7 @@ return function(options)
 		find_window_role_error = find_window_role_error,
 		get_desktop_window_service = get_desktop_window_service,
 		replace_file = disk_files.replace_file,
+		replace_file_without_sync = disk_files.replace_file_without_sync,
 		open_object_store = open_store,
 		open_index = index.open,
 		get_storage_properties = get_storage_properties,

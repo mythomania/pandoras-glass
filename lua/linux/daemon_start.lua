@@ -1,21 +1,23 @@
--- The process of linux.daemon: LuaJIT, started anew. It is outside (sandbox.lua) and only names are checked in it, so it only puts together what others do.
--- linux.daemon_launcher starts it, with these arguments:
+-- The main file of a daemon (linux.daemon), which linux.daemon_launcher starts as a new LuaJIT process. It runs outside of the sandbox
+-- (sandbox.lua) and isn't type-checked, so it only connects other modules.
 --
---   daemon_start.lua ROOT KEEPS DIRECTORY LEAVE_MS [NUMBER ...]: descriptor 3 is a socket to who started it, which hears one message
--- What is started has to require all that it will ever need at once: the files can belong to a later version by the time that it would load more.
-local root, keeps, directory, stays_ms = ...
-local numbers = {}
-for i = 5, select("#", ...) do numbers[i - 4] = tonumber((select(i, ...))) end
+--   daemon_start.lua ROOT KEPT_ITEMS DAEMON_FOLDER_PATH EXIT_WHEN_IDLE_MS MAX_KEPT_BYTES
+--
+-- KEPT_ITEMS: "programs" or "terminals". Descriptor 3 is a socket to the process that started this one. It gets one message: empty if a
+-- daemon accepts connections, or an error message.
+--
+-- Everything that the daemon ever needs has to be required at the start, because the files can be those of a later version afterwards.
+local root, kept_items, daemon_folder_path, exit_when_idle_ms, max_kept_bytes = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("pdog.startup.process_names").name(keeps == "programs" and "linux/process_daemon" or "linux/terminal_daemon") })
-local messages = require("object_store.length_prefixed_messages")
-local socket = require("linux.sockets")(sys.c, sys.memory, function() end)
-local own = socket.socket(require("linux.started_process").duplicate_inherited_socket(sys.c))
-local keeper = keeps == "programs" and require("linux.process_daemon") or require("linux.terminal_daemon")
-local ok, why = pcall(keeper, sys.c, sys.memory, { private_directory = directory, stays_ms = tonumber(stays_ms), keeper_numbers = numbers }, function(word)
-	own:send(messages.encode_message(word))
-	own:close()
+local system = dofile(root .. "/lua/linux.lua")({ root = root, only_c = true, process_name = require("pdog.startup.process_names").name(kept_items == "programs" and "linux/process_daemon" or "linux/terminal_daemon") })
+local length_prefixed_messages = require("object_store.length_prefixed_messages")
+local socket_event_loop = require("linux.sockets").create_socket_event_loop(system.c, system.memory, function() end)
+local start_socket = socket_event_loop.socket_from_descriptor(require("linux.process_startup").duplicate_inherited_socket(system.c))
+local run_daemon = kept_items == "programs" and require("linux.process_daemon").run_process_daemon or require("linux.terminal_daemon").run_terminal_daemon
+local has_succeeded, run_error = pcall(run_daemon, system.c, system.memory, { daemon_folder_path = daemon_folder_path, exit_when_idle_ms = tonumber(exit_when_idle_ms), max_kept_bytes = tonumber(max_kept_bytes) }, function(error_message)
+	start_socket:send(length_prefixed_messages.encode_message(error_message == "" and "unknown error" or error_message or ""))
+	start_socket:close()
 end)
-if not ok then own:send(messages.encode_message(tostring(why))) end
+if not has_succeeded then start_socket:send(length_prefixed_messages.encode_message(tostring(run_error))) end

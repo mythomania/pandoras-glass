@@ -20,7 +20,7 @@ return function(files, architecture)
 	local function asks(file)
 		--: is(file, linux_files.File)
 		local function bytes(at, count)
-			local view = file:bytes(at, count)
+			local view = file:read_at(at, count)
 			return view and view:text(0, view:size()) or ""
 		end
 		local function number(text, at, size)
@@ -70,7 +70,7 @@ return function(files, architecture)
 	local function find(path)
 		--: is(path, String)
 		--: returns(Optional(String), Optional(String))
-		local file = path:sub(1, 1) == "/" and files.open(path) or nil
+		local file = path:sub(1, 1) == "/" and files.open_file_for_reading(path) or nil
 		if file then
 			local said = asks(file)
 			file:close()

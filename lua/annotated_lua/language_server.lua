@@ -9,7 +9,7 @@ local results = outside.library("results")
 local streams = outside.library("net.streams")
 
 -- A folder can be removed while they are listed.
-local files = { list = function(path) return outside.files.list(path) or {} end }
+local files = { list_directory = function(path) return outside.files.list_directory(path) or {} end }
 local function list()
 	local all = {}
 	for path in listed(files, outside.root, function(path) return path:find("%.lua$") ~= nil end):gmatch("[^%z]+") do

@@ -7,7 +7,7 @@ local property_observer = require("search.property_observer")
 local file = require("files.file")
 local file_observer = require("files.file_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "FileContentWriter.write", "NewFile.content", "NewFileWriter.write", "TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: NewFile = { name = String, content = call_observer.ObservedContent }
 --: NewFileWriter_write = { does = "folder.NewFileWriter.write", on = folder.NewFileWriter, given = call_observer.ObservedContent, result = Optional(results.Result(results.NoValue)) }
 --: NewFileWriter_finish = { does = "folder.NewFileWriter.finish", on = folder.NewFileWriter, result = Optional(results.Result(folder.FileEntry)) }
@@ -40,9 +40,9 @@ local file_observer = require("files.file_observer")
 --: SubfolderOnlyFields_remove_if_empty = { does = "folder.SubfolderOnlyFields.remove_if_empty", on = folder.SubfolderOnlyFields, result = Optional(results.Result(results.NoValue)) }
 --: SubfolderOnlyFields_rename = { does = "folder.SubfolderOnlyFields.rename", on = folder.SubfolderOnlyFields, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: SubfolderOnlyFields_move_to = { does = "folder.SubfolderOnlyFields.move_to", on = folder.SubfolderOnlyFields, given = folder.EntryDestination, result = Optional(results.Result(folder.Subfolder)) }
---: Call = OneOf(NewFileWriter_write, NewFileWriter_finish, NewFileWriter_cancel, FileEntry_remove, FileEntry_rename, FileEntry_move_to, FileEntry_break_hard_link, Folder_list, Folder_find_entry_by_name, Folder_add_file, Folder_add_file_in_chunks, Folder_add_hard_link, Folder_add_folder, Folder_add_link, Folder_subscribe_to_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_entry_by_name, Subfolder_add_file, Subfolder_add_file_in_chunks, Subfolder_add_hard_link, Subfolder_add_folder, Subfolder_add_link, Subfolder_subscribe_to_changes, Link_remove, OtherEntry_remove, SubfolderOnlyFields_remove_if_empty, SubfolderOnlyFields_rename, SubfolderOnlyFields_move_to, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
+--: Call = OneOf(NewFileWriter_write, NewFileWriter_finish, NewFileWriter_cancel, FileEntry_remove, FileEntry_rename, FileEntry_move_to, FileEntry_break_hard_link, Folder_list, Folder_find_entry_by_name, Folder_add_file, Folder_add_file_in_chunks, Folder_add_hard_link, Folder_add_folder, Folder_add_link, Folder_subscribe_to_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_entry_by_name, Subfolder_add_file, Subfolder_add_file_in_chunks, Subfolder_add_hard_link, Subfolder_add_folder, Subfolder_add_link, Subfolder_subscribe_to_changes, Link_remove, OtherEntry_remove, SubfolderOnlyFields_remove_if_empty, SubfolderOnlyFields_rename, SubfolderOnlyFields_move_to, property_observer.Call, file_observer.FileContentWriter_write, file_observer.FileContentWriter_finish, file_observer.FileContentWriter_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_chunks, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
+--: Visitor = { NewFileWriter = Optional(Function({ folder.NewFileWriter }, {})), FileEntry = Optional(Function({ folder.FileEntry }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), OtherEntry = Optional(Function({ folder.OtherEntry }, {})), SubfolderOnlyFields = Optional(Function({ folder.SubfolderOnlyFields }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), FileContentWriter = Optional(Function({ file.FileContentWriter }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -81,7 +81,7 @@ end
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(file_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File }
 end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
@@ -790,11 +790,11 @@ function M.visit(call, visitor)
 	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -802,7 +802,7 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.replace" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -915,11 +915,11 @@ function M.to_text(call)
 	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_observer.to_text(call)
@@ -927,7 +927,7 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.replace" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
 		return file_observer.to_text(call)

@@ -403,7 +403,7 @@ local function read(file, told, is_brief)
 		told(results.success(nil))
 		return steps.operation
 	end
-	steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 20 }, function(head)
+	steps.set_current_operation(file.read_part({ from_byte = 0, byte_count = 20 }, function(head)
 		if head.discriminator ~= "done" then return told(head) end
 		local begins = head.value
 		if #begins ~= 20 or begins:sub(1, 4) ~= "glTF" or begins:sub(17, 20) ~= "JSON" then return told(results.success(nil)) end
@@ -411,7 +411,7 @@ local function read(file, told, is_brief)
 		if little(begins, 5) ~= 2 then return told(results.success(nil)) end
 		if length > size - 20 then return told(results.failed("the file is truncated")) end
 		if length > MOST_JSON then return told(results.failed(("its description has %d MiB, more than %d MiB"):format(math.ceil(length / 2 ^ 20), MOST_JSON / 2 ^ 20))) end
-		steps.set_current_operation(file.read_part({ from_byte = 20, count_bytes = length }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = 20, byte_count = length }, function(got)
 			if got.discriminator ~= "done" then return told(got) end
 			local text = got.value
 			if #text ~= length then return told(results.failed("the file is truncated")) end
@@ -427,7 +427,7 @@ local function read(file, told, is_brief)
 			end
 			local after = 20 + length
 			if is_brief or after + 8 > size then return finish(nil) end
-			steps.set_current_operation(file.read_part({ from_byte = after, count_bytes = 8 }, function(chunk)
+			steps.set_current_operation(file.read_part({ from_byte = after, byte_count = 8 }, function(chunk)
 				local begun = chunk.discriminator == "done" and chunk.value or ""
 				if #begun ~= 8 or begun:sub(5, 8) ~= "BIN\0" then return finish(nil) end
 				finish({ at = after + 8, size = math.min(little(begun, 1), size - after - 8) })
@@ -465,7 +465,7 @@ function M.icon(file, told)
 		local own = found.discriminator == "done" and found.value or nil
 		local range = own and own.facts.thumbnail
 		if not range then return told(results.success(nil)) end
-		steps.set_current_operation(file.read_part({ from_byte = range.at, count_bytes = range.size }, function(got)
+		steps.set_current_operation(file.read_part({ from_byte = range.at, byte_count = range.size }, function(got)
 			if got.discriminator ~= "done" or #got.value ~= range.size then return told(results.success(nil)) end
 			told(results.success(got.value))
 		end))
@@ -474,11 +474,11 @@ function M.icon(file, told)
 end
 
 function M.find_by(others)
-	--: is(others, file_finding.ReadProperties)
-	--: returns(file_finding.ReadProperties)
+	--: is(others, file_finding.PropertyReader)
+	--: returns(file_finding.PropertyReader)
 	local function read_properties(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
-		if not name or not M.is_named(name) then return others.read(file, name, told) end
+		if not name or not M.is_named(name) then return others.read_properties(file, name, told) end
 		return read(file, function(found)
 			-- Without them, the file can still be found by its name.
 			if found.discriminator == "failed" then return told(results.success(nil)) end
@@ -499,8 +499,8 @@ function M.find_by(others)
 			told(results.success(out))
 		end, true)
 	end
-	--: is(read_properties, file_finding.ReadPropertiesOf)
-	local own = { version = others.version .. ", " .. VERSION, read = read_properties } --: is(own, file_finding.ReadProperties)
+	--: is(read_properties, file_finding.ReadPropertiesFunction)
+	local own = { reader_version = others.reader_version .. ", " .. VERSION, read_properties = read_properties } --: is(own, file_finding.PropertyReader)
 	return own
 end
 

@@ -19,8 +19,8 @@ local servers = require("web.server")
 local sockets_of = require("linux.sockets")
 local values = require("web.json_validation")
 
---: extends(connections.Connection, servers.Connection)
---: extends(listeners.Listener, servers.Listener)
+--: extends(connections.SocketConnection, servers.Connection)
+--: extends(listeners.SocketListener, servers.Listener)
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
@@ -596,22 +596,22 @@ local function pump()
 	--: returns()
 	assert(idle_end.fd)
 	while true do
-		local got = idle:recv(16, 0)
-		if not got or not got.served then return end
+		local got = idle:receive(16, 0)
+		if not got or not got.has_served_others then return end
 	end
 end
 
 local OWN = "https://machine.example"
 --: House = { noted = noted.Noted, devices = Function({}, { devices_of.SavedDevices }), songs = Songs, handing = servers.HostedSite, clock = Clock, come = Function({}, { sockets_of.Socket }), log = List(String) }
 
-local listen = listeners(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
+local listen = listeners.create_listen_function(support.libc, support.memory, sockets, function(message) log[#log + 1] = message end)
 local function connect(port)
 	--: is(port, Number)
 	--: returns(sockets_of.Socket)
 	local c = support.libc
 	local fd = c.socket(c.AF_INET, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 	if not fd or not c.connect(fd, support.memory.view(string.char(c.AF_INET, 0, math.floor(port / 256), port % 256, 127, 0, 0, 1) .. ("\0"):rep(8))) then error("nothing listens at " .. port) end
-	return sockets.socket(fd)
+	return sockets.socket_from_descriptor(fd)
 end
 
 local function house_of(saved, songs, content)
@@ -651,12 +651,12 @@ local function hear(socket, quiet)
 	--: is(parts, List(String))
 	while true do
 		pump()
-		local got, why = socket:recv(1000000, quiet or QUIET)
+		local got, why = socket:receive(1000000, quiet or QUIET)
 		if not got then
 			is_closed = why == "closed"
 			break
 		end
-		if got.data == "" and not got.served then break end
+		if got.data == "" and not got.has_served_others then break end
 		parts[#parts + 1] = got.data
 	end
 	return table.concat(parts), is_closed
@@ -1041,7 +1041,7 @@ function T.nonsense_over_sockets()
 	-- The end of a connection can arrive late on a busy machine. One that never ends still fails here.
 	for _ = 1, 100 do
 		if #house.handing.http_connections == 0 then break end
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 	eq(#house.handing.http_connections, 0) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 200 ")
 	for _, message in ipairs(house.log) do

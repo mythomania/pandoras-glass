@@ -21,7 +21,7 @@ local property_observer = require("search.property_observer")
 local file = require("files.file")
 local file_observer = require("files.file_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "FontContent.content", "MetadataTags", "OpenedImageComposition.exif", "OpenedImageComposition.icc_profile", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextContains.text", "TextEquals.text", "TextImage.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "FileContentWriter.write", "FontContent.content", "MetadataTags", "OpenedImageComposition.exif", "OpenedImageComposition.icc_profile", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextContains.text", "TextEquals.text", "TextImage.text", "TextProperty.text", "UnreadText.read")
 --: OpenedImageComposition = { image = images_observer.ImageComposition, icc_profile = Optional(call_observer.ObservedContent), exif = Optional(call_observer.ObservedContent), metadata_tags = Optional(videos_observer.MetadataTags), close = Function({  }, {  }) }
 --: OpenedVideoComposition = { video = videos_observer.VideoComposition, list_decoding_problems = Function({ results.ResultCallback(results.ListPage(open_media.DecodingProblem)) }, { results.Operation }), create_player = Optional(Function({  }, { composition_player.CompositionPlayer })), close = Function({  }, {  }) }
 --: OpenedImageComposition_close = { does = "open_media.OpenedImageComposition.close", on = OpenedImageComposition }
@@ -30,9 +30,9 @@ local file_observer = require("files.file_observer")
 --: OpenedVideoComposition_create_player = { does = "open_media.OpenedVideoComposition.create_player", on = OpenedVideoComposition, answer = Optional(call_observer.ReturnValue(composition_player.CompositionPlayer)) }
 --: OpenedVideoComposition_close = { does = "open_media.OpenedVideoComposition.close", on = OpenedVideoComposition }
 --: VideoOpener_open_video = { does = "open_media.VideoOpener.open_video", on = open_media.VideoOpener, given = file.File, result = Optional(results.Result(call_observer.ObservedWithDataLosses(OpenedVideoComposition))) }
---: Call = OneOf(OpenedImageComposition_close, ImageOpener_open_image, OpenedVideoComposition_list_decoding_problems, OpenedVideoComposition_create_player, OpenedVideoComposition_close, VideoOpener_open_video, images_observer.Call, sounds_observer.Call, videos_observer.SubtitleSource_read_lines, composition_player_observer.CompositionPlayer_get_snapshot, composition_player_observer.CompositionPlayer_play, composition_player_observer.CompositionPlayer_pause, composition_player_observer.CompositionPlayer_seek_to, composition_player_observer.CompositionPlayer_scrub_to, composition_player_observer.CompositionPlayer_step_frames, composition_player_observer.CompositionPlayer_set_speed, composition_player_observer.CompositionPlayer_set_volume, composition_player_observer.CompositionPlayer_select_sound_track, composition_player_observer.CompositionPlayer_select_subtitle_track, composition_player_observer.CompositionPlayer_close, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
+--: Call = OneOf(OpenedImageComposition_close, ImageOpener_open_image, OpenedVideoComposition_list_decoding_problems, OpenedVideoComposition_create_player, OpenedVideoComposition_close, VideoOpener_open_video, images_observer.Call, sounds_observer.Call, videos_observer.SubtitleSource_read_lines, composition_player_observer.CompositionPlayer_get_snapshot, composition_player_observer.CompositionPlayer_play, composition_player_observer.CompositionPlayer_pause, composition_player_observer.CompositionPlayer_seek_to, composition_player_observer.CompositionPlayer_scrub_to, composition_player_observer.CompositionPlayer_step_frames, composition_player_observer.CompositionPlayer_set_speed, composition_player_observer.CompositionPlayer_set_volume, composition_player_observer.CompositionPlayer_select_sound_track, composition_player_observer.CompositionPlayer_select_subtitle_track, composition_player_observer.CompositionPlayer_close, property_observer.Call, file_observer.FileContentWriter_write, file_observer.FileContentWriter_finish, file_observer.FileContentWriter_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_chunks, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { OpenedImageComposition = Optional(Function({ OpenedImageComposition }, {})), ImageOpener = Optional(Function({ open_media.ImageOpener }, {})), OpenedVideoComposition = Optional(Function({ OpenedVideoComposition }, {})), VideoOpener = Optional(Function({ open_media.VideoOpener }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})), CompositionPlayer = Optional(Function({ composition_player.CompositionPlayer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
+--: Visitor = { OpenedImageComposition = Optional(Function({ OpenedImageComposition }, {})), ImageOpener = Optional(Function({ open_media.ImageOpener }, {})), OpenedVideoComposition = Optional(Function({ OpenedVideoComposition }, {})), VideoOpener = Optional(Function({ open_media.VideoOpener }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})), CompositionPlayer = Optional(Function({ composition_player.CompositionPlayer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), FileContentWriter = Optional(Function({ file.FileContentWriter }, {})), File = Optional(Function({ file.File }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -170,7 +170,7 @@ end
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(file_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File }
 end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
@@ -466,11 +466,11 @@ function M.visit(call, visitor)
 		composition_player_observer.visit(call, composition_player_visitor(visitor))
 	elseif call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -478,7 +478,7 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.replace" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -547,11 +547,11 @@ function M.to_text(call)
 		return composition_player_observer.to_text(call)
 	elseif call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_observer.to_text(call)
@@ -559,7 +559,7 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.replace" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
 		return file_observer.to_text(call)

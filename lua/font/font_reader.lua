@@ -65,7 +65,7 @@ local INVALID_ANSWER = "its reader answered wrongly"
 --: FontReader = { open_font_file = Function({ String, Function({ Optional(OpenedFont), Optional(String) }, {}) }, {}) }
 --: FontReaderOptions = {
 --:   start_sandboxed_process = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }),
---:   files = files.Files,
+--:   files = files.FileSystem,
 --:   memory = memories.Memory,
 --:   program_folder_path = String,
 --:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
@@ -79,7 +79,7 @@ local function hex(text)
 end
 
 local function new_font(options, process, file, face_count)
-	--: is(options, FontReaderOptions); is(process, processes.SandboxedProcess); is(file, files.File); is(face_count, Number)
+	--: is(options, FontReaderOptions); is(process, processes.SandboxedProcess); is(file, files.OpenFile); is(face_count, Number)
 	--: returns(OpenedFont)
 	local memory = options.memory
 	local is_closed = false
@@ -256,7 +256,7 @@ function M.create_font_reader(options)
 	--: is(options, FontReaderOptions)
 	--: returns(FontReader)
 	local reader = { open_font_file = function(path, callback)
-		local file, error_message = options.files.open(path)
+		local file, error_message = options.files.open_file_for_reading(path)
 		if not file then return callback(nil, error_message or "it can't be read") end
 		local opened_file = file
 		local size = opened_file:size()

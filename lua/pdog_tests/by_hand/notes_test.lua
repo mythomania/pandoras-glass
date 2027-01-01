@@ -65,7 +65,7 @@ local function files_of(path)
 	return function()
 		local all = {}
 		local function look(before)
-			for _, entry in ipairs(assert(support.files.list(path .. "/" .. before))) do
+			for _, entry in ipairs(assert(support.files.list_directory(path .. "/" .. before))) do
 				local name, own = entry.name, before .. entry.name
 				if name:sub(1, 1) == "." then name = nil
 				elseif entry.file_type == "dir" then look(own .. "/")

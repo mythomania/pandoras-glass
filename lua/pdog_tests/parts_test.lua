@@ -140,7 +140,7 @@ function T.a_file_is_taken_in_and_the_same_bytes_are_there_once()
 		for i = 1, 2 do keeper.import_file(directory .. "/scan.png", function(content) got[i] = content end) end
 		eq(keeper.get_pending_import_count(), 2)
 		finish(keeper)
-		eq(keeper.get_pending_import_count(), 0) eq(got[1].hash, got[2].hash) eq(#files.list(directory .. "/things-contents"), 1)
+		eq(keeper.get_pending_import_count(), 0) eq(got[1].hash, got[2].hash) eq(#files.list_directory(directory .. "/things-contents"), 1)
 		eq(files.read_file(directory .. "/scan.png") == PICTURE, true)
 		local empty = assert(bring(keeper, store, ""))
 		eq(empty.size, 0) eq(empty.read(0, 10), "")
@@ -159,11 +159,11 @@ function T.a_dropped_or_failed_content_leaves_nothing()
 		local incoming = assert(store.create_incoming_content())
 		assert(incoming.write("half"))
 		incoming.cancel()
-		eq(#files.list(directory .. "/things-contents"), 0) eq(incoming.write("more"), nil)
+		eq(#files.list_directory(directory .. "/things-contents"), 0) eq(incoming.write("more"), nil)
 		refused("this is over", incoming.finish, function() end)
 	end)
 	-- A disk that is full: at the writing, the copying, and the waiting for it.
-	for _, where in ipairs({ "write", "sync", "sync_dir", "rename" }) do
+	for _, where in ipairs({ "write", "sync", "sync_directory", "rename_and_replace" }) do
 		local directory = support.directory()
 		local full = setmetatable({}, { __index = files })
 		local is_full = false
@@ -175,11 +175,11 @@ function T.a_dropped_or_failed_content_leaves_nothing()
 				end
 			end })
 		end
-		for _, name in ipairs({ "open", "create" }) do full[name] = function(path)
+		for _, name in ipairs({ "open_file_for_reading", "create_private_file" }) do full[name] = function(path)
 			local file, why = files[name](path)
 			return file and failing(file), why
 		end end
-		for _, name in ipairs({ "sync_dir", "rename" }) do full[name] = function(...)
+		for _, name in ipairs({ "sync_directory", "rename_and_replace" }) do full[name] = function(...)
 			if name == where and is_full then return nil, "no space left" end
 			return files[name](...)
 		end end
@@ -190,7 +190,7 @@ function T.a_dropped_or_failed_content_leaves_nothing()
 		incoming.finish(function(content, reason) got, why = content, reason end)
 		finish(keeper)
 		eq(got, nil) eq(why, "no space left", where)
-		for _, one in ipairs(files.list(directory.path .. "/things-contents")) do assert(not one.name:find("new", 1, true), where) end
+		for _, one in ipairs(files.list_directory(directory.path .. "/things-contents")) do assert(not one.name:find("new", 1, true), where) end
 		keeper.close()
 		directory.remove()
 	end
@@ -225,7 +225,7 @@ function T.what_nothing_names_goes_after_a_day_and_what_was_ever_named_stays()
 			local own = contents.open_content_files({ files = files, memory = memory, directory = directory .. "/things-contents", random_bytes = random, now_unix_seconds = function() return now + days * 86400 end })
 			local step = own:create_cleanup_step_function(tables)
 			while step() do end
-			return #files.list(directory .. "/things-contents")
+			return #files.list_directory(directory .. "/things-contents")
 		end
 		eq(sweep(0.5), 4) eq(sweep(2), 2)
 		tables:close()

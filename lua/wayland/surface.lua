@@ -26,7 +26,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --:   connection = connections.Connection, compositor_id = Number, compositor_version = Number, shm_id = Number,
 --:   fractional_scale_manager_id = Optional(Number), viewporter_id = Optional(Number), outputs = Map(Number, Output),
 --:   memory = memory.Memory, create_shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
---:   glyph_images = glyph_images.GlyphImages, card = Optional(cards.Card), dmabuf = Optional(dmabufs.Dmabuf),
+--:   glyph_images = glyph_images.GlyphImages, card = Optional(cards.GpuProcess), dmabuf = Optional(dmabufs.Dmabuf),
 --: }
 
 -- "scale", "resize": The scale or the size changed.

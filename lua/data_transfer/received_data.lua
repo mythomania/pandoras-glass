@@ -8,7 +8,7 @@
 -- Taken for granted: that a program offers its best types first or at least honestly, and that who offers a file next to its bytes means
 -- the file, which has a name and all there is to know about it.
 local encodings = require("unicode.encodings")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local selections = require("window.data_exchange")
 
 local M = {}
@@ -239,7 +239,7 @@ function M.read_items(given, tools, done)
 				local text = plain(data)
 				if text:gsub("<[^>]*>", ""):find("%S") then came[1] = { text = text, media_type = HTML } end
 			elseif not is_link(data) then
-				local link = link_files.address_of(data)
+				local link = link_files.find_web_address(data)
 				came[1] = link and { link = link, title = about.title } or { text = data }
 			end
 			if #came > 0 then finish(came) else go_on(at + 1) end

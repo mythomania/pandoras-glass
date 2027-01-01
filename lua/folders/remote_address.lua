@@ -1,5 +1,5 @@
 -- Parses and formats the addresses of folders on other machines.
-local percent = require("web.percent_encoding")
+local percent_encoding = require("web.percent_encoding")
 
 local M = {}
 
@@ -73,9 +73,9 @@ function M.parse_address(text, is_known_address)
 		if user and user:find(":", 1, true) then return nil, "Enter the address without the password. You're asked for it when it's needed." end
 		local host, port = host_and_port:match("^%[(.*)%]:?(%d*)$")
 		if not host then host, port = host_and_port:match("^([^:]*):?(.*)$") end
-		path = percent.decode(path)
+		path = percent_encoding.decode(path)
 		if path == "/~" or path:sub(1, 3) == "/~/" then path = path:sub(4) elseif path == "/" and scheme == "ssh" then path = "" end
-		return create_address(user and percent.decode(user), percent.decode(host or ""), port, path)
+		return create_address(user and percent_encoding.decode(user), percent_encoding.decode(host or ""), port, path)
 	end
 	local user_and_host, path = text:match("^([^:/%s]+):(.*)$")
 	-- A host alone means its login folder.

@@ -325,7 +325,7 @@ local function share(tools, file)
 			own.is_over = true
 			return next_()
 		end
-		file.read_part({ from_byte = at, count_bytes = PIECE }, function(part)
+		file.read_part({ from_byte = at, byte_count = PIECE }, function(part)
 			if part.discriminator ~= "done" then
 				own.trouble, own.is_over = part, true
 				return next_()
@@ -450,13 +450,13 @@ local function hold(tools, file)
 	local ensure = walked.reader(tools, function(next_)
 		local own = held
 		if not own then return end
-		file.read_part({ from_byte = at, count_bytes = PIECE }, function(part)
+		file.read_part({ from_byte = at, byte_count = PIECE }, function(part)
 			if part.discriminator ~= "done" then
 				own.trouble = part
 				return next_()
 			end
 			at = at + #part.value
-			local problem, is_last = files.problem_of_size(at), #part.value < PIECE
+			local problem, is_last = files.find_size_error(at), #part.value < PIECE
 			if problem then
 				own.trouble = results.failed(problem)
 				return next_()

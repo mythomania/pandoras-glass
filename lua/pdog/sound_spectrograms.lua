@@ -14,7 +14,7 @@
 --
 -- The film's process only decodes: it runs without LuaJIT's compiler, where a spectrum takes 3 ms against 32 µs here. This side asks for the samples in pieces and
 -- measures them for at most SLICE ms in a turn of the app's loop, all files and windows together. A turn is one run of the UIs' timers, which all get the same time:
--- what waits for the system (linux.sockets' wake) can come several times in a turn, whenever something in it waits for the compositor.
+-- what waits for the system (linux.sockets' schedule) can come several times in a turn, whenever something in it waits for the compositor.
 -- A column that covers more than HOP samples is the loudest of at most WINDOWS spectra, evenly spread over it, so a tile costs no more in a long file: where they
 -- lie apart, only their samples are asked for; where they are near, all that is between them, so that no clipped sample is missed there (Strip.is_whole).
 local films = require("video.video_reader")

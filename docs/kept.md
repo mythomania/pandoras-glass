@@ -24,7 +24,7 @@ records except the start, the sweep and writing the file.
 
 ## What a file is recognized by
 
-The token is `volume inode birth`: the file system's id with the subvolume's id (`files.volume`: `statvfs` gives the first, `statx` the second, which btrfs fills
+The token is `volume inode birth`: the file system's id with the subvolume's id (`FileSystem.find_volume_id`: `statvfs` gives the first, `statx` the second, which btrfs fills
 without being asked), the inode number, and the time of birth. The device number is not in it: on btrfs it changes at every start of the computer. Without a time of
 birth (some file systems) the token is the other two, and an inode number that the file system gives to a new file can then be taken for the old one.
 

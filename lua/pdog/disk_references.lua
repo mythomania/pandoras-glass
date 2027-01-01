@@ -40,9 +40,9 @@ local M = {}
 --: Record = { id = String, path = String, token = String, state = String, used = Number, was = List(String) }
 --: Move = { key = String, from = String, to = Optional(String) }
 --: Options = {
---:   status = Function({ String }, { Optional(on_disk.Status), Optional(String) }),
+--:   status = Function({ String }, { Optional(on_disk.FileStatus), Optional(String) }),
 --:   volume = Optional(Function({ String }, { Optional(String) })),
---:   list = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
+--:   list_directory = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
 --:   read = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --:   random_bytes = Function({ Number }, { String }),
@@ -132,15 +132,15 @@ function M.new(o)
 	end
 
 	local function token_of(path, status)
-		--: is(path, String); is(status, on_disk.Status)
+		--: is(path, String); is(status, on_disk.FileStatus)
 		--: returns(String)
-		local volume = volumes[status.device]
+		local volume = volumes[status.device_id]
 		if not volume then
 			local ask = o.volume
-			volume = ask and ask(path) or ("device %.0f"):format(status.device)
-			volumes[status.device] = volume
+			volume = ask and ask(path) or ("device %.0f"):format(status.device_id)
+			volumes[status.device_id] = volume
 		end
-		return ("%s %.0f %s"):format(volume, status.number, status.born)
+		return ("%s %.0f %s"):format(volume, status.inode_number, status.birth_time)
 	end
 	-- nil: nothing is there.
 	local function token_at(path)
@@ -297,7 +297,7 @@ function M.new(o)
 		local hint, failed, now = hints[spot], fails[spot], o.now_ms()
 		if hint and token_at(candidate(hint)) == one.token then return candidate(hint) end
 		if failed and failed.count >= MOST_FAILED and now < failed.until_ms then return nil end
-		local entries = o.list(folder)
+		local entries = o.list_directory(folder)
 		if not entries or #entries > MOST_LOOKED then return nil end
 		for _, entry in ipairs(entries) do
 			if entry.name ~= missing and (rest == "" or entry.file_type == "dir") and token_at(candidate(entry.name)) == one.token then
@@ -496,7 +496,7 @@ function M.new(o)
 		local volume = volumes[device]
 		if not volume then
 			local status = o.status(path)
-			if not status or status.device ~= device then return end
+			if not status or status.device_id ~= device then return end
 			token_of(path, status)
 			volume = volumes[device] or ""
 		end

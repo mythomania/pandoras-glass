@@ -101,7 +101,7 @@ local shipped = require("pdog.default_configuration")
 local slots = require("actions.menu_slot_assignment")
 local sources = require("pdog.palette_sources")
 local smalls = require("pdog.thumbnails")
-local link_files = require("files.link_files")
+local link_files = require("files.internet_shortcuts")
 local naming = require("data_transfer.suggested_file_names")
 local property = require("search.property")
 local taking = require("data_transfer.received_data")
@@ -190,7 +190,7 @@ local M = {}
 --:   open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   open_place = Optional(Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation })),
 --:   room = Function({ String }, { Optional(Number) }),
---:   packing = Optional(packings.Packing),
+--:   packing = Optional(packings.ArchivePacker),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   mount_image = Optional(Function({ String, Function({ Optional(String), String }, {}) }, {})),
@@ -1260,7 +1260,7 @@ function M.new(o)
 					-- Without network access there's nothing to offer.
 					local said = source and o.download and one.is_converted and "Pasted the browser's converted copy. “Download original” gets the original file." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
-				elseif link then add(link_files.name(link, one.title), link_files.content(link), folder_at, from, nil, nil, nil, spot)
+				elseif link then add(link_files.create_shortcut_file_name(link, one.title), link_files.create_shortcut_content(link), folder_at, from, nil, nil, nil, spot)
 				elseif text then add("Text " .. stamp .. (one.media_type == "text/html" and ".html" or ".txt"), text, folder_at, from, nil, nil, nil, spot) end
 			end
 		end)
@@ -2406,7 +2406,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.show_message(trouble) end
 				end)
 			end } or nil
-		end, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
+		end, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
 			local mount = o.mount_image
 			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
 		end or nil, drop_preview = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)

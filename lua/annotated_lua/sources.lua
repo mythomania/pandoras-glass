@@ -2,9 +2,9 @@
 -- and nothing is made again of what didn't.
 --
 -- sources(files, sha256, began, earlier) -> tree
---   files: files.on_disk. began: in seconds since 1970, a time before this run asked anything of the disk. earlier?: what `kept` of an earlier run
+--   files: files.get_file_system. began: in seconds since 1970, a time before this run asked anything of the disk. earlier?: what `kept` of an earlier run
 --     gave, or any other text, which counts as none
---   tree.list(directory) -> { name, file_type }[], sorted by name: what is in it, as files.list says. A link is not followed
+--   tree.list(directory) -> { name, file_type }[], sorted by name: what is in it, as files.list_directory says. A link is not followed
 --   tree.read(path) -> the bytes of a file, or nil if there is none. tree.hash(path) -> a text that stands for them, or "-" if there is none
 --   tree.fact(path, name, make) -> make(bytes), a text: made anew only if the earlier run didn't make it of the same bytes. name: what tells
 --     `make` from every other function, also from an earlier form of itself
@@ -58,7 +58,7 @@ return function(files, sha256, began, earlier)
 		local status = files.status(path)
 		if not status then return "-", false end
 		local text = ("%s %.0f %.0f %.0f %.0f %.0f %.0f"):format(status.file_type, status.size or 0, status.mtime or 0, status.mtime_nsec or 0, status.ctime or 0,
-			status.ctime_nsec or 0, status.number or 0)
+			status.ctime_nsec or 0, status.inode_number or 0)
 		return text, status.file_type ~= "link" and (status.mtime or 0) < began and (status.ctime or 0) < began
 	end
 	function tree.signature(path) return (signature_of(path)) end
@@ -72,7 +72,7 @@ return function(files, sha256, began, earlier)
 			one = { signature = signature, before = before }
 		else
 			local names = {}
-			for _, entry in ipairs(files.list(directory) or {}) do names[#names + 1] = entry.name .. "/" .. entry.file_type:sub(1, 1) end
+			for _, entry in ipairs(files.list_directory(directory) or {}) do names[#names + 1] = entry.name .. "/" .. entry.file_type:sub(1, 1) end
 			table.sort(names)
 			one = { signature = is_enough and signature or nil, entries = table.concat(names, "/") }
 			one.before = before and unescaped(before.rest) == one.entries and before or nil

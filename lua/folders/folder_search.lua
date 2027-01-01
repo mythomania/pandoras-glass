@@ -16,7 +16,7 @@ local M = {}
 --: extends(FolderSearchEventLoop, results.EventLoop)
 -- get_entry_skip_reasons(entry): Part of the entry's stamp. Folders for which it isn't "" aren't watched.
 -- max_watched_folders: nil for MAX_WATCHED_FOLDERS.
---: FolderSourceOptions = { get_entry_skip_reasons = Optional(Function({ folders.Entry }, { String })), max_watched_folders = Optional(Number), event_loop = FolderSearchEventLoop, folder = folders.Folder, read_text = Optional(file_search.ReadText), read_properties = Optional(file_search.ReadProperties) }
+--: FolderSourceOptions = { get_entry_skip_reasons = Optional(Function({ folders.Entry }, { String })), max_watched_folders = Optional(Number), event_loop = FolderSearchEventLoop, folder = folders.Folder, read_text = Optional(file_search.ReadText), read_properties = Optional(file_search.PropertyReader) }
 -- A path that was reported and isn't reported again for delay_ms.
 --: PendingChange = { delay_ms = Number, has_changed_again = Boolean }
 --: RequestEntryPage = Function({ results.ResultCallback(results.ListPage(folders.Entry)) }, { Operation })
@@ -94,7 +94,7 @@ end
 
 -- conditions: Skips read_properties for files that already match these conditions without it. nil reads them for all files.
 local function create_property_reader(read_text, read_properties, conditions)
-	--: is(read_text, Optional(file_search.ReadText)); is(read_properties, Optional(file_search.ReadProperties)); is(conditions, Optional(List(property.Condition)))
+	--: is(read_text, Optional(file_search.ReadText)); is(read_properties, Optional(file_search.PropertyReader)); is(conditions, Optional(List(property.Condition)))
 	--: returns(index_source.RequestProperties(FolderSearchResult))
 	return function(operation_sequence, folder_search_result, on_error, continuation)
 		--: is(operation_sequence, results.OperationSequence); is(folder_search_result, FolderSearchResult); is(on_error, Function({ results.ErrorResult }, {}))
@@ -110,7 +110,7 @@ local function create_property_reader(read_text, read_properties, conditions)
 		if is_program ~= nil then properties[#properties + 1] = { discriminator = "yes or no", name = "is_program", is_true = is_program } end
 		local properties_reader = read_properties
 		if conditions and property.matches_conditions(properties, conditions) then properties_reader = nil end
-		return file_search.ask_for(operation_sequence, file, entry.name, read_text, on_error, function(file_properties, unread_texts)
+		return file_search.request_file_properties(operation_sequence, file, entry.name, read_text, on_error, function(file_properties, unread_texts)
 			for _, file_property in ipairs(file_properties) do properties[#properties + 1] = file_property end
 			return continuation(properties, unread_texts)
 		end, properties_reader)
@@ -122,7 +122,7 @@ M.create_property_reader = create_property_reader
 -- create_searchable_source(event_loop, folder, read_text, read_properties): Searches without an index.
 -- read_text, read_properties: nil to not search in texts or in the properties of file formats.
 function M.create_searchable_source(event_loop, folder, read_text, read_properties)
-	--: is(read_properties, Optional(file_search.ReadProperties))
+	--: is(read_properties, Optional(file_search.PropertyReader))
 	--: is(event_loop, results.EventLoop); is(folder, folders.Folder); is(read_text, Optional(file_search.ReadText))
 	--: returns(searchable.SearchableSource(FolderSearchResult))
 	return { find_items = function(conditions, callback)
@@ -381,7 +381,7 @@ function M.create_index_source(options)
 		--: is(pending_paths, List(String))
 		for path, pending_change in pairs(pending_changes_by_path) do if pending_change.has_changed_again then pending_paths[#pending_paths + 1] = path end end
 		return pending_paths
-	end, is_notified_immediately = function() return notify_listener ~= nil and not has_unwatched_folders end, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS, has_hierarchical_keys = true, version = (options.read_text and "texts 1" or "1") .. FILE_PROPERTIES_VERSION .. (options.read_properties and " " .. options.read_properties.version or "") }
+	end, is_notified_immediately = function() return notify_listener ~= nil and not has_unwatched_folders end, check_interval_ms = index_source.DEFAULT_CHECK_INTERVAL_MS, has_hierarchical_keys = true, version = (options.read_text and "texts 1" or "1") .. FILE_PROPERTIES_VERSION .. (options.read_properties and " " .. options.read_properties.reader_version or "") }
 end
 
 return M

@@ -627,7 +627,7 @@ local IS_BINDING = { weak = true, strong = true, same = true }
 local IS_TARGET = { pattern = true, font = true, scan = true }
 
 -- As in linux.files.
---: FileAccess = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
+--: FileAccess = { read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
 
 local Config = {}
 Config.__index = Config
@@ -1084,7 +1084,7 @@ function Loader:load_directory(directory, is_required)
 	--: is(directory, String)
 	--: is(is_required, Boolean)
 	--: returns(Boolean)
-	local entries, error_message = self.files.list(directory)
+	local entries, error_message = self.files.list_directory(directory)
 	if not entries then return self:handle_failure(tostring(error_message), is_required) end
 	local file_names = {}
 	for _, entry in ipairs(entries) do

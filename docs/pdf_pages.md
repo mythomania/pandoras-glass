@@ -188,7 +188,7 @@ A file that was made for viewing over the web while it loads ("linearized") lose
 
 **On signatures.** For a certifying signature the standard is clear: at each of its three levels, changing pages invalidates it (12.8.2.2, table 254). For other signatures, the signed bytes are still in the file after appending, so a check of these bytes alone should still succeed. No signed file was checked, and how viewers show it isn't known. The app says "invalidates" for both, as the document isn't the one that was signed. In a whole file the signed byte ranges no longer fit, so its value is removed and its picture on the page stays. (The prototype copies the value as it is, which is wrong.)
 
-`files/file.lua` already has the place for this: `loses_if_changed`, "what any change of the content destroys, such as a signature". Folders on the disk leave it empty today, so it has to be filled in for PDF files.
+`files/file.lua` already has the place for this: `data_losses_on_change`, "what every change of the content destroys, such as a signature". Folders on the disk leave it empty today, so it has to be filled in for PDF files.
 
 ## 8. Undo, and what is kept
 

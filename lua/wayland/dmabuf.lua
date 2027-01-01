@@ -9,8 +9,8 @@ local floor = math.floor
 local u32, read_u32 = wire.u32, wire.read_u32
 
 --: local Descriptor = libc.Descriptor
---: local Modifier = cards.Modifier
---: TestImage = { card = cards.Card, id = Number }
+--: local Modifier = cards.FormatModifier
+--: TestImage = { card = cards.GpuProcess, id = Number }
 --: TestState = OneOf("untested", "testing", "passed", "failed")
 
 -- DRM_FORMAT_ARGB8888 ("AR24") and DRM_FORMAT_XRGB8888 ("XR24") in drm_fourcc.h.
@@ -63,13 +63,13 @@ end
 -- Tells the card's process which card the compositor uses, and begins to test whether the compositor accepts its images. Call this before
 -- drawing. Doesn't wait for the result.
 function Dmabuf:prepare(card)
-	--: is(card, cards.Card)
+	--: is(card, cards.GpuProcess)
 	--: returns()
 	if not self.is_feedback_complete then return end
 	local major, minor = self.device_major, self.device_minor
-	if not self.has_told_device then card:prefer(major, minor) end
+	if not self.has_told_device then card:set_compositor_gpu(major, minor) end
 	self.has_told_device = true
-	if self.test_state ~= "untested" or not card:shares(major, minor) then return end
+	if self.test_state ~= "untested" or not card:can_share_images(major, minor) then return end
 	local common, opaque_modifiers = {}, self.modifiers_by_format[OPAQUE_FORMAT] or {} --: is(common, List(Modifier))
 	for name, modifier in pairs(self.modifiers_by_format[TRANSLUCENT_FORMAT] or {}) do
 		if opaque_modifiers[name] then common[#common + 1] = modifier end
@@ -77,12 +77,12 @@ function Dmabuf:prepare(card)
 	self.test_state = "failed"
 	if #common == 0 then return end
 	self.test_state = "testing"
-	local image_id = card:new_id()
+	local image_id = card:allocate_image_id()
 	local test_image = { card = card, id = image_id } --: is(test_image, TestImage)
 	self.test_image = test_image
-	card:export(image_id, TEST_IMAGE_SIZE, TEST_IMAGE_SIZE, common, function(export)
+	card:export_image(image_id, TEST_IMAGE_SIZE, TEST_IMAGE_SIZE, common, function(export)
 		if not export then
-			if self.test_image then card:give_id(image_id) end
+			if self.test_image then card:release_image_id(image_id) end
 			self.test_image, self.test_state = nil, "untested"
 			return
 		end
@@ -110,10 +110,10 @@ end
 
 -- Returns whether the compositor can use images of this size from the card.
 function Dmabuf:can_share_images(card, width, height)
-	--: is(card, cards.Card); is(width, Number); is(height, Number)
+	--: is(card, cards.GpuProcess); is(width, Number); is(height, Number)
 	--: returns(Boolean)
 	return self.test_state == "passed" and width <= self.max_width and height <= self.max_height
-		and card:shares(self.device_major, self.device_minor)
+		and card:can_share_images(self.device_major, self.device_minor)
 end
 
 -- Call this before the connection is closed.
@@ -123,12 +123,12 @@ function Dmabuf:close()
 	if not test_image then return end
 	self.test_image = nil
 	test_image.card:release_image(test_image.id)
-	test_image.card:give_id(test_image.id)
+	test_image.card:release_image_id(test_image.id)
 end
 
 -- Returns the id of a zwp_linux_buffer_params_v1. Closes the export's descriptor.
 function Dmabuf:create_buffer_params(export)
-	--: is(export, cards.Export)
+	--: is(export, cards.ExportedImage)
 	--: returns(Number)
 	local connection, modifier = self.connection, export.modifier
 	local params_id = connection:new_id()
@@ -141,7 +141,7 @@ end
 
 -- Returns the id of a wl_buffer for an exported image. Closes the export's descriptor.
 function Dmabuf:create_buffer(export, width, height, is_translucent, on_release)
-	--: is(export, cards.Export); is(width, Number); is(height, Number); is(is_translucent, Boolean); is(on_release, Function({}, {}))
+	--: is(export, cards.ExportedImage); is(width, Number); is(height, Number); is(is_translucent, Boolean); is(on_release, Function({}, {}))
 	--: returns(Number)
 	local connection = self.connection
 	local params_id = self:create_buffer_params(export)

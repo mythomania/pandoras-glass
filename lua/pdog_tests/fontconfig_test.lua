@@ -35,7 +35,7 @@ local function memfs(files)
 			if files[p] or dirs[p] then return p end
 			return nil, "cannot resolve " .. p
 		end,
-		list = function(dir)
+		list_directory = function(dir)
 			if not dirs[dir] then return nil, "cannot list " .. dir end
 			local out = {}
 			for p in pairs(files) do

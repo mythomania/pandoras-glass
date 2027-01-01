@@ -55,7 +55,7 @@ return function(o)
 					--: is(from, Number); is(count, Number); is(hear, results.ResultCallback(String))
 					--: returns()
 					if type(file_at) ~= "string" then return hear(results.failed("The path no longer points to a file.")) end
-					around.resource_client.call(file_at, "read_part", { discriminator = "object", fields = { from_byte = from, count_bytes = count } }, function(got)
+					around.resource_client.call(file_at, "read_part", { discriminator = "object", fields = { from_byte = from, byte_count = count } }, function(got)
 						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end

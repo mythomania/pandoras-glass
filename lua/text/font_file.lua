@@ -7,7 +7,7 @@ local M = {}
 
 --: local View = memory.View
 -- bytes(offset, byte_count): Returns fewer bytes at the end of the file, and nil if it can't be read.
---: FontFile = { bytes = Method({ Number, Number }, { Optional(View), Optional(String) }),
+--: FontFile = { read_at = Method({ Number, Number }, { Optional(View), Optional(String) }),
 --:     size = Method({}, { Optional(Number), Optional(String) }), close = Method({}, {}) }
 
 -- Returns nil if the view ends before.
@@ -29,14 +29,14 @@ function FontTable:read_range(first_byte_offset, byte_count)
 	--: is(first_byte_offset, Number); is(byte_count, Number)
 	--: returns(Optional(View))
 	if first_byte_offset < 0 or byte_count < 0 or first_byte_offset + byte_count > self.size then return nil end
-	local bytes = (self.file:bytes(self.file_offset + first_byte_offset, byte_count))
+	local bytes = (self.file:read_at(self.file_offset + first_byte_offset, byte_count))
 	return bytes and bytes:size() == byte_count and bytes or nil
 end
 
 -- Reads the table the first time only. Returns fewer bytes if the file ends before, and nil if it can't be read.
 function FontTable:read_all_bytes()
 	--: returns(Optional(View))
-	local whole_table = self.cached_bytes or (self.file:bytes(self.file_offset, self.size))
+	local whole_table = self.cached_bytes or (self.file:read_at(self.file_offset, self.size))
 	self.cached_bytes = whole_table
 	return whole_table
 end
@@ -52,13 +52,13 @@ end
 -- Returns where the table directory of each face begins in the file.
 local function read_face_offsets(file)
 	--: is(file, FontFile)
-	local header = file:bytes(0, 12)
+	local header = file:read_at(0, 12)
 	if not header or header:size() < 12 then return {} end
 	local signature = header:text(0, 4)
 	if signature == "\0\1\0\0" or signature == "OTTO" or signature == "true" then return { 0 } end
 	local face_count = signature == "ttcf" and read_big_endian_number(header, 8, 4)
 	if not face_count or face_count >= 10000 then return {} end
-	local offset_bytes = file:bytes(12, 4 * face_count)
+	local offset_bytes = file:read_at(12, 4 * face_count)
 	local offsets = {}
 	for i = 1, face_count do
 		local offset = offset_bytes and read_big_endian_number(offset_bytes, 4 * i - 4, 4)
@@ -77,9 +77,9 @@ function M.list_face_tables(file)
 	--: is(tables_by_face, List(FontTablesByTag))
 	--: is(table_by_range, Map(String, FontTable))
 	for i, start in ipairs(read_face_offsets(file)) do
-		local header = file:bytes(start, 12)
+		local header = file:read_at(start, 12)
 		local table_count = header and read_big_endian_number(header, 4, 2) or 0
-		local table_directory = file:bytes(start + 12, 16 * table_count)
+		local table_directory = file:read_at(start + 12, 16 * table_count)
 		local tables = {}
 		for k = 0, table_count - 1 do
 			local file_offset, size = table_directory and read_big_endian_number(table_directory, 16 * k + 8, 4), table_directory and read_big_endian_number(table_directory, 16 * k + 12, 4)

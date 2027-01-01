@@ -155,7 +155,7 @@ local function find_file_size(operation_sequence, file, on_error, on_success)
 	--: is(on_error, Function({ results.ErrorResult }, {}))
 	--: is(on_success, Function({ Number }, {}))
 	--: returns()
-	operation_sequence.set_current_operation(files.find_size(file, function(size_result)
+	operation_sequence.set_current_operation(files.find_file_size(file, function(size_result)
 		if size_result.discriminator ~= "done" then return on_error(size_result) end
 		on_success(size_result.value)
 	end))
@@ -173,7 +173,7 @@ local function find_samples(operation_sequence, file, on_error, on_success)
 	local function read_next_chunk()
 		--: returns()
 		if operation_sequence.is_canceled() then return on_error({ discriminator = "stopped" }) end
-		operation_sequence.set_current_operation(file.read_part({ from_byte = offset, count_bytes = 4096 }, function(read_result)
+		operation_sequence.set_current_operation(file.read_part({ from_byte = offset, byte_count = 4096 }, function(read_result)
 			if read_result.discriminator ~= "done" then return on_error(read_result) end
 			local chunk_id, chunk_bytes = read_result.value:sub(1, 4), decode_integer(read_result.value, 5, 4)
 			if #read_result.value < 8 then return on_error(results.failed("there are no samples in it")) end
@@ -193,7 +193,7 @@ local function find_samples(operation_sequence, file, on_error, on_success)
 			read_next_chunk()
 		end))
 	end
-	operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 12 }, function(read_result)
+	operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = 12 }, function(read_result)
 		if read_result.discriminator ~= "done" then return on_error(read_result) end
 		if read_result.value:sub(1, 4) ~= "RIFF" or read_result.value:sub(9, 12) ~= "WAVE" then return on_error(results.failed("this is no WAV file")) end
 		read_next_chunk()
@@ -226,7 +226,7 @@ local function copy_ranges(format_chunk, ranges, destination, callback)
 		if not range then return provide_chunk(nil, nil) end
 		local current = range
 		local sample_count = min(BYTES_PER_CHUNK, current.byte_count - offset)
-		operation_sequence.set_current_operation(current.file.read_part({ from_byte = current.first_byte + offset, count_bytes = sample_count }, function(read_result)
+		operation_sequence.set_current_operation(current.file.read_part({ from_byte = current.first_byte + offset, byte_count = sample_count }, function(read_result)
 			if read_result.discriminator ~= "done" then return provide_chunk(nil, read_result) end
 			if #read_result.value ~= sample_count then return provide_chunk(nil, results.failed("a file is shorter than expected")) end
 			offset, copied_bytes = offset + sample_count, copied_bytes + sample_count

@@ -317,7 +317,7 @@ local function authenticate(options, socket, timeout_ms)
 	if not is_sent then return nil, error_message end
 	local response = ""
 	while not response:find("\r\n") do
-		local received, receive_error = socket:recv(512, timeout_ms)
+		local received, receive_error = socket:receive(512, timeout_ms)
 		if not received then return nil, receive_error end
 		if received.data == "" then return nil, "no answer to authentication" end
 		response = response .. received.data
@@ -548,7 +548,7 @@ function PolledConnection:read_and_dispatch(timeout_ms)
 	--: is(timeout_ms, Number)
 	--: returns(Boolean)
 	if self.disconnect_reason then return false end
-	local received, error_message = self.socket:recv(65536, timeout_ms)
+	local received, error_message = self.socket:receive(65536, timeout_ms)
 	if not received then
 		self.disconnect_reason = error_message
 		return false

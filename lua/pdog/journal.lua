@@ -24,7 +24,7 @@ local values = require("web.json_validation")
 local M = {}
 
 --: local Json = json.Json
---: local Writer = savings.Writer
+--: local Writer = savings.FileWriter
 --: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.SaveCallback }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { discriminator = "new", edit = edits.Edit }

@@ -81,12 +81,12 @@ local INSIDE = { "character_card", "sillytavern_chat" }
 local ENDINGS = { json = true, jsonl = true, ndjson = true } --: is(ENDINGS, Set(String))
 
 function M.found_by(others)
-	--: is(others, file_finding.ReadProperties)
-	--: returns(file_finding.ReadProperties)
+	--: is(others, file_finding.PropertyReader)
+	--: returns(file_finding.PropertyReader)
 	local function read(file, name, told)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
-		if not name or not ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] then return others.read(file, name, told) end
-		return file.read_part({ from_byte = 0, count_bytes = MOST_BYTES }, function(part)
+		if not name or not ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] then return others.read_properties(file, name, told) end
+		return file.read_part({ from_byte = 0, byte_count = MOST_BYTES }, function(part)
 			-- Without them, the file can still be found by its name.
 			if part.discriminator == "failed" then return told(results.success(nil)) end
 			if part.discriminator ~= "done" then return told(part) end
@@ -95,9 +95,9 @@ function M.found_by(others)
 			told(results.success(#out > 0 and out or nil))
 		end)
 	end
-	--: is(read, file_finding.ReadPropertiesOf)
+	--: is(read, file_finding.ReadPropertiesFunction)
 	-- Has to change when `read` returns something else for the same file.
-	local own = { version = others.version .. ", recognized 1", read = read } --: is(own, file_finding.ReadProperties)
+	local own = { reader_version = others.reader_version .. ", recognized 1", read_properties = read } --: is(own, file_finding.PropertyReader)
 	return own
 end
 

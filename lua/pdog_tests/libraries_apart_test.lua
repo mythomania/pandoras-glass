@@ -13,7 +13,7 @@ local function wait_for(is_done, what)
 	local give_up = support.now_ms() + 30000
 	while not is_done() do
 		assert(support.now_ms() < give_up, what or "nothing happens")
-		sockets.wait(20)
+		sockets.wait_for_events(20)
 	end
 end
 
@@ -124,7 +124,7 @@ function tests.one_that_never_answers_can_be_ended()
 		local trouble
 		library:call("pause", {}, function(_, b) trouble = b end)
 		local t = support.now_ms()
-		for _ = 1, 3 do sockets.wait(20) end
+		for _ = 1, 3 do sockets.wait_for_events(20) end
 		eq(support.now_ms() - t < 5000, true, "the program goes on")
 		eq(trouble, nil)
 		library:close()

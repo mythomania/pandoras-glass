@@ -1,19 +1,9 @@
--- The content of files that contain files, such as archives. That depends on how the file is interpreted: an installer can be a program and an archive at once. So a File says nothing
--- about it, and a Format returns it on request. Nothing is ever opened automatically.
+-- What is inside a file, such as an archive, according to a format. One file can have several formats: an installer can be a program and an
+-- archive. Nothing is read until somebody asks for it.
 --
---   Format: name: such as "ZIP". Each is created with what it needs, such as { tools }
---     recognize(file, told): whether the file looks like this format; it can still be damaged. Reads only a little
---     look_inside(file, told): the Inside. Fails if it isn't this format or is damaged
---   Inside, distinguished by `discriminator`:
---     "one content": file: the unpacked file, without a name, such as from gzip
---     "folder": folder. "files": collection: parts without a hierarchy, described by properties
---     problems: for the user: content that can't be represented, such as a name outside the archive
---     loses_if_changed: as file.loses_if_changed, for adding and removing
---
---   Changing the content replaces the surrounding File, as a whole or in pieces. If that File can't be replaced, the functions for changes are nil. The Inside stays usable after its own
---   changes. If others change the File, everything fails, and look_inside must be called with the current File. Changes run one at a time.
---
---   inside.find_formats(formats, file, told): the formats that recognize the file, in the given order
+-- If the outer file can be replaced, its content can be changed, which replaces the outer file. Otherwise, the functions for that are nil.
+-- InnerContent stays valid after its own changes. If others change the outer file, all its functions fail, and read_inner_content has to be
+-- called with the new File. Changes are carried out one at a time.
 local collections = require("files.collection")
 local files = require("files.file")
 local folders = require("folders.folder")
@@ -21,37 +11,44 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Operation
---: OneContent = { discriminator = "one content", file = files.File }
---: FolderInside = { discriminator = "folder", folder = folders.Folder, problems = List(String), loses_if_changed = List(results.DataLoss) }
---: FilesInside = { discriminator = "files", collection = collections.Collection, problems = List(String), loses_if_changed = List(results.DataLoss) }
---: Inside = OneOf(OneContent, FolderInside, FilesInside)
---: Format = { name = String, recognize = results.ReadOnly(Function({ files.File, results.ResultCallback(Boolean) }, { Running })), look_inside = results.ReadOnly(Function({ files.File, results.ResultCallback(Inside) }, { Running })) }
+--: local Operation = results.Operation
+-- A file without a name, such as the decompressed content of a gzip file.
+--: SingleFileContent = { discriminator = "one content", file = files.File }
+-- problems: For the user: what the folder can't represent, such as a name that leads out of the archive.
+-- data_losses_on_inner_change: What adding or removing something destroys, such as the signature of the archive.
+--: FolderContent = { discriminator = "folder", folder = folders.Folder, problems = List(String), data_losses_on_inner_change = List(results.DataLoss) }
+-- Parts without a hierarchy, described by properties.
+--: CollectionContent = { discriminator = "files", collection = collections.Collection, problems = List(String), data_losses_on_inner_change = List(results.DataLoss) }
+--: InnerContent = OneOf(SingleFileContent, FolderContent, CollectionContent)
+-- is_recognized(file, callback): Returns whether the file looks like this format. It can still be damaged. Only reads a little.
+-- read_inner_content(file, callback): Fails if the file doesn't have this format or is damaged.
+--: ContainerFormat = { name = String, is_recognized = results.ReadOnly(Function({ files.File, results.ResultCallback(Boolean) }, { Operation })), read_inner_content = results.ReadOnly(Function({ files.File, results.ResultCallback(InnerContent) }, { Operation })) }
 
-function M.find_formats(formats, file, told)
-	--: is(formats, List(Format))
+-- Calls back with the formats that recognize the file, in the order of the list.
+function M.find_formats(formats, file, callback)
+	--: is(formats, List(ContainerFormat))
 	--: is(file, files.File)
-	--: is(told, results.ResultCallback(List(Format)))
-	--: returns(Running)
-	local steps, found, at = results.create_operation_sequence(), {}, 0
-	--: is(found, List(Format))
-	local function go_on()
+	--: is(callback, results.ResultCallback(List(ContainerFormat)))
+	--: returns(Operation)
+	local operation_sequence, recognized_formats, index = results.create_operation_sequence(), {}, 0
+	--: is(recognized_formats, List(ContainerFormat))
+	local function check_next_format()
 		--: returns()
-		at = at + 1
-		local format = formats[at]
-		if not format then return told(results.success(found)) end
-		steps.set_current_operation(format.recognize(file, function(result)
-			if result.discriminator ~= "done" then return told(result) end
-			if result.value then found[#found + 1] = format end
-			go_on()
+		index = index + 1
+		local format = formats[index]
+		if not format then return callback(results.success(recognized_formats)) end
+		operation_sequence.set_current_operation(format.is_recognized(file, function(result)
+			if result.discriminator ~= "done" then return callback(result) end
+			if result.value then recognized_formats[#recognized_formats + 1] = format end
+			check_next_format()
 		end))
 	end
 	if #formats > 0 then
-		go_on()
-		return steps.operation
+		check_next_format()
+		return operation_sequence.operation
 	end
-	-- Not before this has returned.
-	return file.read_part({ from_byte = 0, count_bytes = 1 }, function() told(results.success(found)) end)
+	-- The callback must not be called before this function has returned.
+	return file.read_part({ from_byte = 0, byte_count = 1 }, function() callback(results.success(recognized_formats)) end)
 end
 
 return M

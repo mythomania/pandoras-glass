@@ -43,7 +43,7 @@ end
 -- What a link leads to, too
 local function put(from, to)
 	programs.replace_file(to, programs.read_file(from))
-	assert(files.set_rights(to, 493)) -- 0755
+	assert(files.set_permissions(to, 493)) -- 0755
 end
 -- Without the disassemblers for processors that bin/ has no LuaJIT for
 local function put_modules(source, out)
@@ -51,7 +51,7 @@ local function put_modules(source, out)
 	for name in ("bc bcsave dis_arm64 dis_x64 dis_x86 dump p v vmdef zone"):gmatch("%S+") do
 		local to = out .. "/lua/jit/" .. name .. ".lua"
 		programs.replace_file(to, programs.read_file(source .. "/jit/" .. name .. ".lua"))
-		assert(files.set_rights(to, 420)) -- 0644
+		assert(files.set_permissions(to, 420)) -- 0644
 	end
 end
 
@@ -73,14 +73,14 @@ local function build(out, target, work)
 		end
 		-- The packages link to libraries by absolute paths.
 		local function lead_inside(folder)
-			for _, entry in ipairs(assert(files.list(folder))) do
+			for _, entry in ipairs(assert(files.list_directory(folder))) do
 				local path = folder .. "/" .. entry.name
 				if entry.file_type == "dir" then lead_inside(path)
 				elseif entry.file_type == "link" then
 					local to = assert(files.read_link(path))
 					if to:sub(1, 1) == "/" then
-						assert(files.remove(path))
-						assert(files.make_unsynced_link(sysroot .. to, path))
+						assert(files.remove_file_or_link(path))
+						assert(files.create_link_without_sync(sysroot .. to, path))
 					end
 				end
 			end

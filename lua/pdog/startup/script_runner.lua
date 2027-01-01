@@ -26,13 +26,13 @@ return function(o)
 	local terminals = kept.new({ start = terminal_programs(), event_loop = tools, environment = environment, history_bytes = HISTORY, decompress = nil, on_terminal_count_changed = nil })
 	return run.new({ tools = tools, terminals = terminals, installed = installed, path_of = o.path_of, read_start = function(path)
 		if sys.files.find_file_type(path) ~= "file" then return nil end
-		local file = sys.files.open(path)
+		local file = sys.files.open_file_for_reading(path)
 		if not file then return nil end
 		local start = file:read(run.START_BYTES)
 		file:close()
 		return start
 	end, version_of = function(path)
 		local status = sys.files.status(path)
-		return status and ("%d %d %d.%09d %d.%09d"):format(status.number, status.size, status.mtime, status.mtime_nsec, status.ctime, status.ctime_nsec) or nil
+		return status and ("%d %d %d.%09d %d.%09d"):format(status.inode_number, status.size, status.mtime, status.mtime_nsec, status.ctime, status.ctime_nsec) or nil
 	end })
 end

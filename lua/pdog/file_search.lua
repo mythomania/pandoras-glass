@@ -82,7 +82,7 @@ function M.new(o)
 					out[#out + 1] = { discriminator = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, has_same_path = one.has_same_path }
 				else out[#out + 1] = one end
 			end
-			read = read_ahead.create_reader(all)
+			read = read_ahead.create_read_ahead_reader(all)
 			return out
 		end
 
@@ -180,7 +180,7 @@ function M.new(o)
 				--: is(at, Number); is(tail, String)
 				--: returns()
 				if at >= size then return told(results.success(nil)) end
-				own.set_current_operation(file.read_part({ from_byte = at, count_bytes = PART }, function(part)
+				own.set_current_operation(file.read_part({ from_byte = at, byte_count = PART }, function(part)
 					if part.discriminator ~= "done" then return not_read(part) end
 					if part.value == "" then return told(results.success(nil)) end
 					local text = tail .. part.value
@@ -189,7 +189,7 @@ function M.new(o)
 				end))
 			end
 			if size <= SMALL then read_all() else
-				own.set_current_operation(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
+				own.set_current_operation(file.read_part({ from_byte = 0, byte_count = BEGINS }, function(begun)
 					if begun.discriminator ~= "done" then return not_read(begun) end
 					if text_files.is_text(text_files.whole_letters(begun.value, BEGINS)) then
 						if size > LARGE then return look(0, "") end

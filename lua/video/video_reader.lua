@@ -50,7 +50,7 @@ end
 
 -- `root` is the directory that contains `lua` and `native`. `libraries` says which FFmpeg libraries exist. If it's nil, "ffmpeg" reads all
 -- files.
---: VideoReaderOptions = { files = file_system.Files, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(ffmpeg_libraries.FfmpegLibraries) }
+--: VideoReaderOptions = { files = file_system.FileSystem, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(ffmpeg_libraries.FfmpegLibraries) }
 --: FrameSize = { width = Number, height = Number }
 -- `output_size` is the size of the result, or nil for the size of the track. If `can_return_planes` is true, most frames have `planes` and
 -- the size of the track, because the caller converts the colors itself (draw.video_frame_planes).

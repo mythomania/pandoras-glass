@@ -45,7 +45,7 @@ local function wait(ask)
 	local give_up = support.now_ms() + 60000
 	while not is_done do
 		assert(other_end.fd and support.now_ms() < give_up, "nothing happens")
-		idle:recv(16, 50)
+		idle:receive(16, 50)
 	end
 	return value, why
 end
@@ -519,13 +519,13 @@ T.nothing_waits = function()
 	end
 	turn()
 	local give_up = support.now_ms() + 30000
-	while turns < 20 and support.now_ms() < give_up do idle:recv(16, 50) end
+	while turns < 20 and support.now_ms() < give_up do idle:receive(16, 50) end
 	eq(turns, 20)
 	eq(shown, nil)
 	-- Nobody hears of what was canceled.
 	first:cancel()
 	signal(process, c.SIGCONT)
-	while not second_shown and support.now_ms() < give_up do idle:recv(16, 50) end
+	while not second_shown and support.now_ms() < give_up do idle:receive(16, 50) end
 	eq(which(second_shown), 11)
 	eq(shown, nil)
 	film:close()
@@ -542,7 +542,7 @@ T.what_dies_is_an_error_and_starts_anew = function()
 		is_done = true
 	end)
 	signal(started[#started], c.SIGKILL)
-	while not is_done do idle:recv(16, 50) end
+	while not is_done do idle:receive(16, 50) end
 	eq(got, nil)
 	eq(why, "signal 9 ended it")
 	eq(which(picture(film, 1)), 23)

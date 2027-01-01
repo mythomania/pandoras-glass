@@ -113,14 +113,14 @@ local function read_offer(self, selection, offer_id, media_type, callback, max_b
 		deliver(nil)
 		return stop
 	end
-	local pipe = self.descriptors.pipe()
+	local pipe = self.descriptors.create_pipe()
 	if not pipe then
 		deliver(nil)
 		return stop
 	end
-	self.connection:send(offer_id, selection.protocol.receive_request, wire.string(media_type), { pipe.write })
-	self.descriptors.close(pipe.write)
-	close_pipe = self.descriptors.read_all(pipe.read, deliver, max_bytes)
+	self.connection:send(offer_id, selection.protocol.receive_request, wire.string(media_type), { pipe.write_end })
+	self.descriptors.close(pipe.write_end)
+	close_pipe = self.descriptors.read_all_and_close(pipe.read_end, deliver, max_bytes)
 	return stop
 end
 
@@ -283,7 +283,7 @@ local function create_source(self, selection, data_source, on_canceled, on_sourc
 			data_source.provide_data(read_string(payload, 0), function(bytes)
 				if is_answered then return end
 				is_answered = true
-				if bytes then self.descriptors.write_all(descriptor, bytes) else self.descriptors.close(descriptor) end
+				if bytes then self.descriptors.write_all_and_close(descriptor, bytes) else self.descriptors.close(descriptor) end
 			end)
 		elseif opcode == protocol.cancelled_event then
 			connection:destroy(source_id, 1)
@@ -419,7 +419,7 @@ local function add_selection(self, selection_name, protocol, seat_id)
 end
 
 local function create_empty_selections(connection, descriptor_functions, schedule)
-	--: is(connection, connections.Connection); is(descriptor_functions, descriptors.M); is(schedule, Function({ Function({}, {}) }, {}))
+	--: is(connection, connections.Connection); is(descriptor_functions, descriptors.DescriptorFunctions); is(schedule, Function({ Function({}, {}) }, {}))
 	--: returns(Selections)
 	local self = setmetatable({ connection = connection, descriptors = descriptor_functions, schedule = schedule, selections = {},
 		drop_target = nil, check_drop_target = nil, on_drag = ignore_drag, get_pressed_modifiers = function() return nil end }, Selections)
@@ -432,7 +432,7 @@ end
 -- Creates the selections and the drag and drop of a window.
 -- schedule: Calls a function during the window's poll.
 function M.create_selections(connection, seat_id, descriptor_functions, schedule)
-	--: is(connection, connections.Connection); is(seat_id, Number); is(descriptor_functions, descriptors.M)
+	--: is(connection, connections.Connection); is(seat_id, Number); is(descriptor_functions, descriptors.DescriptorFunctions)
 	--: is(schedule, Function({ Function({}, {}) }, {}))
 	--: returns(Selections)
 	local self = create_empty_selections(connection, descriptor_functions, schedule)
@@ -444,7 +444,7 @@ end
 -- connection: One that is only used for this, and stays open.
 -- request_focused_program: Called as soon as something is copied. Returns find_program of the Change in clipboard.system_clipboard.
 function M.create_system_clipboard(connection, seat_id, descriptor_functions, schedule, request_focused_program)
-	--: is(connection, connections.Connection); is(seat_id, Number); is(descriptor_functions, descriptors.M)
+	--: is(connection, connections.Connection); is(seat_id, Number); is(descriptor_functions, descriptors.DescriptorFunctions)
 	--: is(schedule, Function({ Function({}, {}) }, {}))
 	--: is(request_focused_program, Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }))
 	--: returns(Optional(system_clipboard.SystemClipboard))

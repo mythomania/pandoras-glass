@@ -19,17 +19,17 @@ local sounds_observer = require("media.sounds_observer")
 local videos = require("media.videos")
 local videos_observer = require("media.videos_observer")
 
---: Place = OneOf("File.read", "File.read_part", "File.replace", "FontContent.content", "ImageSaver.save_image", "ImageToSave.exif", "ImageToSave.icc_profile", "MetadataTags", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextContains.text", "TextEquals.text", "TextImage.text", "TextProperty.text", "UnreadText.read", "Writing.write")
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "FileContentWriter.write", "FontContent.content", "ImageSaver.save_image", "ImageToSave.exif", "ImageToSave.icc_profile", "MetadataTags", "RgbaImage.rgba_values", "SoundSamples.interleaved_samples", "SubtitleLine.text", "SvgImage.content", "TextContains.text", "TextEquals.text", "TextImage.text", "TextProperty.text", "UnreadText.read")
 --: ImageToSave = { image = pixel_buffer_observer.RgbaImage, format = saving.ImageFormat, quality = saving.ImageQuality, metadata_tags = videos_observer.MetadataTags, exif = Optional(call_observer.ObservedContent), icc_profile = Optional(call_observer.ObservedContent) }
 --: VideoToSave = { video = videos_observer.VideoComposition, destination = saving.NewFileDestination, format = saving.VideoFormat, quality = saving.VideoQuality, frames_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 --: ImageSaver_save_image = { does = "saving.ImageSaver.save_image", on = saving.ImageSaver, given = ImageToSave, result = Optional(results.Result(call_observer.ObservedWithDataLosses(call_observer.ObservedContent))) }
---: NewFileDestination_begin_writing = { does = "saving.NewFileDestination.begin_writing", on = saving.NewFileDestination, given = file.ExpectedContentSize, result = Optional(results.Result(file.Writing)) }
+--: NewFileDestination_begin_writing = { does = "saving.NewFileDestination.begin_writing", on = saving.NewFileDestination, given = file.ExpectedContentSize, result = Optional(results.Result(file.FileContentWriter)) }
 --: VideoSaver_save_video = { does = "saving.VideoSaver.save_video", on = saving.VideoSaver, given = VideoToSave, result = Optional(results.Result(call_observer.ObservedWithDataLosses(file.File))) }
 --: VideoCutter_cut = { does = "saving.VideoCutter.cut", on = saving.VideoCutter, given = saving.VideoCut, result = Optional(results.Result(call_observer.ObservedWithDataLosses(saving.CutVideoFile))) }
 --: VideoCutter_join = { does = "saving.VideoCutter.join", on = saving.VideoCutter, given = saving.VideoFilesToJoin, result = Optional(results.Result(call_observer.ObservedWithDataLosses(file.File))) }
---: Call = OneOf(ImageSaver_save_image, NewFileDestination_begin_writing, VideoSaver_save_video, VideoCutter_cut, VideoCutter_join, property_observer.Call, file_observer.Writing_write, file_observer.Writing_finish, file_observer.Writing_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_pieces, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, images_observer.Call, sounds_observer.Call, videos_observer.SubtitleSource_read_lines)
+--: Call = OneOf(ImageSaver_save_image, NewFileDestination_begin_writing, VideoSaver_save_video, VideoCutter_cut, VideoCutter_join, property_observer.Call, file_observer.FileContentWriter_write, file_observer.FileContentWriter_finish, file_observer.FileContentWriter_cancel, file_observer.File_read, file_observer.File_read_part, file_observer.File_replace, file_observer.File_replace_in_chunks, file_observer.File_set_is_program, file_observer.File_set_changed_at, file_observer.File_delete_everywhere, file_observer.File_list_properties, file_observer.File_set_property, file_observer.File_add_another_property, file_observer.File_remove_property, images_observer.Call, sounds_observer.Call, videos_observer.SubtitleSource_read_lines)
 --: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { ImageSaver = Optional(Function({ saving.ImageSaver }, {})), NewFileDestination = Optional(Function({ saving.NewFileDestination }, {})), VideoSaver = Optional(Function({ saving.VideoSaver }, {})), VideoCutter = Optional(Function({ saving.VideoCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})) }
+--: Visitor = { ImageSaver = Optional(Function({ saving.ImageSaver }, {})), NewFileDestination = Optional(Function({ saving.NewFileDestination }, {})), VideoSaver = Optional(Function({ saving.VideoSaver }, {})), VideoCutter = Optional(Function({ saving.VideoCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), FileContentWriter = Optional(Function({ file.FileContentWriter }, {})), File = Optional(Function({ file.File }, {})), MediaImageSource = Optional(Function({ images.MediaImageSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), SubtitleSource = Optional(Function({ videos.SubtitleSource }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- By wrapper, the original object, which unwrap() returns.
@@ -65,23 +65,23 @@ end
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
 	--: returns(file_observer.Visitor)
-	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, FileContentWriter = visitor.FileContentWriter, File = visitor.File }
 end
 local function kind_file_ExpectedContentSize(watcher)
 	--: is(watcher, Watcher)
 	--: returns(call_observer.ValueWrapper(file.ExpectedContentSize, file.ExpectedContentSize))
 	return file_observer.kinds.ExpectedContentSize(file_watcher(watcher))
 end
-local function walk_file_Writing(value, visitor)
-	--: is(value, file.Writing)
+local function walk_file_FileContentWriter(value, visitor)
+	--: is(value, file.FileContentWriter)
 	--: is(visitor, Visitor)
 	--: returns()
-	file_observer.walks.Writing(value, file_visitor(visitor))
+	file_observer.walks.FileContentWriter(value, file_visitor(visitor))
 end
-local function kind_file_Writing(watcher)
+local function kind_file_FileContentWriter(watcher)
 	--: is(watcher, Watcher)
-	--: returns(call_observer.ValueWrapper(file.Writing, file.Writing))
-	return file_observer.kinds.Writing(file_watcher(watcher))
+	--: returns(call_observer.ValueWrapper(file.FileContentWriter, file.FileContentWriter))
+	return file_observer.kinds.FileContentWriter(file_watcher(watcher))
 end
 local function walk_file_File(value, visitor)
 	--: is(value, file.File)
@@ -302,7 +302,7 @@ function kinds.NewFileDestination(watcher)
 		local wrapped = {
 			begin_writing = function(given, told)
 			local given_noted = kind_file_ExpectedContentSize(watcher).create_observed_value(given)
-			return call_observer.wrap_async_function(function(own_told) return own_begin_writing(kind_file_ExpectedContentSize(watcher).unwrap(given), own_told) end, kind_file_Writing(watcher), watcher.began, function(result)
+			return call_observer.wrap_async_function(function(own_told) return own_begin_writing(kind_file_ExpectedContentSize(watcher).unwrap(given), own_told) end, kind_file_FileContentWriter(watcher), watcher.began, function(result)
 				local call = { does = "saving.NewFileDestination.begin_writing", on = on(), given = given_noted, result = result } --: is(call, NewFileDestination_begin_writing)
 				return call
 			end)(told)
@@ -630,11 +630,11 @@ function M.visit(call, visitor)
 	--: returns()
 	if call.does == "property.UnreadText.read" then
 		property_observer.visit(call, property_visitor(visitor))
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.read" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -642,7 +642,7 @@ function M.visit(call, visitor)
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.replace" then
 		file_observer.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		file_observer.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_observer.visit(call, file_visitor(visitor))
@@ -668,7 +668,7 @@ function M.visit(call, visitor)
 		walks.ImageSaver(call.on, visitor)
 	elseif call.does == "saving.NewFileDestination.begin_writing" then
 		walks.NewFileDestination(call.on, visitor)
-		call_observer.walk_result(walk_file_Writing)(call.result, visitor)
+		call_observer.walk_result(walk_file_FileContentWriter)(call.result, visitor)
 	elseif call.does == "saving.VideoSaver.save_video" then
 		walks.VideoSaver(call.on, visitor)
 		walks.VideoToSave(call.given, visitor)
@@ -689,11 +689,11 @@ function M.to_text(call)
 	--: returns(String)
 	if call.does == "property.UnreadText.read" then
 		return property_observer.to_text(call)
-	elseif call.does == "file.Writing.write" then
+	elseif call.does == "file.FileContentWriter.write" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.finish" then
+	elseif call.does == "file.FileContentWriter.finish" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.Writing.cancel" then
+	elseif call.does == "file.FileContentWriter.cancel" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.read" then
 		return file_observer.to_text(call)
@@ -701,7 +701,7 @@ function M.to_text(call)
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.replace" then
 		return file_observer.to_text(call)
-	elseif call.does == "file.File.replace_in_pieces" then
+	elseif call.does == "file.File.replace_in_chunks" then
 		return file_observer.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
 		return file_observer.to_text(call)
@@ -726,7 +726,7 @@ function M.to_text(call)
 	elseif call.does == "saving.ImageSaver.save_image" then
 		return texts.ImageSaver(call.on) .. ": save_image(" .. texts.ImageToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(call_observer.text_from_content))(call.result)
 	elseif call.does == "saving.NewFileDestination.begin_writing" then
-		return texts.NewFileDestination(call.on) .. ": begin_writing(" .. file_observer.texts.ExpectedContentSize(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.Writing)(call.result)
+		return texts.NewFileDestination(call.on) .. ": begin_writing(" .. file_observer.texts.ExpectedContentSize(call.given) .. ")" .. call_observer.create_result_formatter(file_observer.texts.FileContentWriter)(call.result)
 	elseif call.does == "saving.VideoSaver.save_video" then
 		return texts.VideoSaver(call.on) .. ": save_video(" .. texts.VideoToSave(call.given) .. ")" .. call_observer.create_result_formatter(call_observer.create_with_data_losses_formatter(file_observer.texts.File))(call.result)
 	elseif call.does == "saving.VideoCutter.cut" then

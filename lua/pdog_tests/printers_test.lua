@@ -8,7 +8,7 @@ local function pdf(text) return "%PDF-1.4\n% " .. text .. "\n%%EOF\n" end
 
 -- What is in the PDF files of a folder, sorted. A printer can have more in there.
 local function contents(path)
-	local entries, all = assert(support.files.list(path)), {}
+	local entries, all = assert(support.files.list_directory(path)), {}
 	for _, entry in ipairs(entries) do if entry.name:find("%.pdf$") then all[#all + 1] = support.files.read_file(path .. "/" .. entry.name) end end
 	table.sort(all)
 	return all

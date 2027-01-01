@@ -47,7 +47,7 @@ local TOO_LARGE = "Can't read this model: its JSON is too large."
 --: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
 --: ModelReadCallback = Function({ Optional(Model), Optional(String) }, {})
 --: Request = { cancel = Function({}, {}) }
---: Reading = { read = Function({ files.File, ModelReadCallback }, { Request }) }
+--: Reading = { read = Function({ files.OpenFile, ModelReadCallback }, { Request }) }
 
 return function(opts)
 	--: is(opts, ModelReaderOptions)
@@ -55,7 +55,7 @@ return function(opts)
 	local most_made, most_described = opts.most_made or MOST_MADE, opts.most_described or MOST_DESCRIBED
 
 	local function new_model(file, scene)
-		--: is(file, files.File)
+		--: is(file, files.OpenFile)
 		--: is(scene, scenes.Scene)
 		--: returns(Model)
 		local is_closed = false
@@ -63,7 +63,7 @@ return function(opts)
 			--: is(at, Number)
 			--: is(into, memories.Bytes)
 			if is_closed or not (at >= 0 and at % 1 == 0) or not file:seek(at) then return false end
-			return file:fill(into) == into:size()
+			return file:read_into(into) == into:size()
 		end, close = function()
 			if is_closed then return end
 			is_closed = true
@@ -135,7 +135,7 @@ return function(opts)
 	end
 
 	local function read(file, done)
-		--: is(file, files.File)
+		--: is(file, files.OpenFile)
 		--: is(done, ModelReadCallback)
 		--: returns(Request)
 		local process = nil --: is(process, Optional(processes.SandboxedProcess))

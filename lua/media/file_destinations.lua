@@ -23,7 +23,7 @@ function M.create_folder_destination(entry_destination)
 						if result.discriminator ~= "done" then return on_finished(result) end
 						on_finished(results.success(result.value.file))
 					end)
-				end } --: is(destination_writing, files.Writing)
+				end } --: is(destination_writing, files.FileContentWriter)
 				callback(results.success(destination_writing))
 			end))
 			return operation_sequence.operation
@@ -51,7 +51,7 @@ function M.create_folder_destination(entry_destination)
 				if result.discriminator ~= "done" then return on_finished(result) end
 				on_finished(results.success(result.value.file))
 			end)
-		end } --: is(writing, files.Writing)
+		end } --: is(writing, files.FileContentWriter)
 		operation_sequence.set_current_operation(call_back_later(function() callback(results.success(writing)) end))
 		return operation_sequence.operation
 	end }
@@ -102,7 +102,7 @@ function M.copy_file(file, destination, callback)
 	--: is(destination, saving.NewFileDestination)
 	--: is(callback, results.ResultCallback(files.File))
 	--: returns(results.Operation)
-	return files.write_content(file, function(on_begun) return destination.begin_writing({ size_bytes = file.size_bytes }, on_begun) end, callback)
+	return files.copy_content(file, function(on_begun) return destination.begin_writing({ size_bytes = file.size_bytes }, on_begun) end, callback)
 end
 
 return M

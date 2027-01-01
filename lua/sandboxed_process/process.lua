@@ -36,7 +36,7 @@ local MIN_CHECK_INTERVAL_MS = 10
 -- readable_file_paths: Further files that the process may read. They must not contain the user's data: an attacker who controls the process
 --   can put their content into its answers.
 -- max_start_cpu_ms: The CPU time that the process may use until it's ready.
---: SandboxedProcessOptions = { module_folder_path = String, module_name = String, libraries = List(String), input_file = Optional(file_system.File), readable_file_paths = List(String), limits = SandboxLimits, max_start_cpu_ms = Number }
+--: SandboxedProcessOptions = { module_folder_path = String, module_name = String, libraries = List(String), input_file = Optional(file_system.OpenFile), readable_file_paths = List(String), limits = SandboxLimits, max_start_cpu_ms = Number }
 -- Receives the answer, or nil and the error.
 --: SandboxResponseCallback = Function({ Optional(message.Message), Optional(String) }, {})
 --: PendingRequest = { message_bytes = String, max_request_cpu_ms = Number, on_response = SandboxResponseCallback }

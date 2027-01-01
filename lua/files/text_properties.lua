@@ -1,70 +1,69 @@
--- Properties in the form that most storage shares with other programs: names, each with or without a text. A name without a text is a tag: "red" is property.tag("red"), and "tag" with
--- the text "red" is read as the same.
---
---   named_texts.read({ name, text }) -> the property
---   named_texts.write(property) -> { name, text }, or nil and why it can't be stored: numbers, times, and empty texts, which can't be distinguished from tags
---   named_texts.is_same(one, other)
--- For storage with only one text per name:
---   named_texts.change(all, how, property) -> { put, take }: what to write, given the current properties `all`, and which name to remove after that. Or nil and why it isn't possible.
---     how: "set", "add another" or "remove", as the functions of files.file
+-- Converts properties to the form that most storage shares with other programs: a name with a text. A tag is stored under its own name with
+-- an empty text.
 local property = require("search.property")
 
 local M = {}
 
-local TAG = property.names.tag
+local TAG_PROPERTY_NAME = property.names.tag
 
---: NamedText = { name = String, text = String }
---: Change = { put = List(NamedText), take = List(String) }
+-- text: "" for a tag.
+--: StoredProperty = { name = String, text = String }
+-- Set these first, and then remove the others.
+--: StoredPropertyChange = { properties_to_set = List(StoredProperty), names_to_remove = List(String) }
 
-function M.read(one)
-	--: is(one, NamedText)
+function M.property_from_stored_property(stored_property)
+	--: is(stored_property, StoredProperty)
 	--: returns(property.Property)
-	if one.text == "" then return property.create_tag_property(one.name) end
-	return { discriminator = "text", name = one.name, text = one.text }
+	if stored_property.text == "" then return property.create_tag_property(stored_property.name) end
+	return { discriminator = "text", name = stored_property.name, text = stored_property.text }
 end
 
-function M.write(this_property)
-	--: is(this_property, property.Property)
-	--: returns(Optional(NamedText), Optional(String))
-	if this_property.discriminator ~= "text" then return nil, this_property.name .. " is a " .. this_property.discriminator .. ", but files there can only have text properties" end
-	if this_property.text == "" then return nil, "empty properties can't be saved there" end
-	if this_property.name == TAG then return { name = this_property.text, text = "" } end
-	return { name = this_property.name, text = this_property.text }
+-- Returns nil and an error message if the property can't be stored: numbers, times, booleans and empty texts. An empty text would be read
+-- as a tag.
+function M.stored_property_from_property(property_to_store)
+	--: is(property_to_store, property.Property)
+	--: returns(Optional(StoredProperty), Optional(String))
+	if property_to_store.discriminator ~= "text" then return nil, property_to_store.name .. " is a " .. property_to_store.discriminator .. ", but files there can only have text properties" end
+	if property_to_store.text == "" then return nil, "empty properties can't be saved there" end
+	if property_to_store.name == TAG_PROPERTY_NAME then return { name = property_to_store.text, text = "" } end
+	return { name = property_to_store.name, text = property_to_store.text }
 end
 
-function M.is_same(one, other)
-	--: is(one, property.Property)
-	--: is(other, property.Property)
+function M.is_same_property(first_property, second_property)
+	--: is(first_property, property.Property)
+	--: is(second_property, property.Property)
 	--: returns(Boolean)
-	if one.name ~= other.name then return false end
-	if one.discriminator == "text" then return other.discriminator == "text" and one.text == other.text
-	elseif one.discriminator == "number" then return other.discriminator == "number" and one.number == other.number
-	elseif one.discriminator == "time" then return other.discriminator == "time" and one.unix_seconds == other.unix_seconds
-	else return other.discriminator == "yes or no" and one.is_true == other.is_true end
+	if first_property.name ~= second_property.name then return false end
+	if first_property.discriminator == "text" then return second_property.discriminator == "text" and first_property.text == second_property.text
+	elseif first_property.discriminator == "number" then return second_property.discriminator == "number" and first_property.number == second_property.number
+	elseif first_property.discriminator == "time" then return second_property.discriminator == "time" and first_property.unix_seconds == second_property.unix_seconds
+	else return second_property.discriminator == "yes or no" and first_property.is_true == second_property.is_true end
 end
 
---: How = OneOf("set", "add another", "remove")
-function M.change(all, how, this_property)
-	--: is(all, List(NamedText))
-	--: is(how, How)
-	--: is(this_property, property.Property)
-	--: returns(Optional(Change), Optional(String))
-	local new, why = M.write(this_property)
-	local put, take = {}, {}
-	--: is(put, List(NamedText)); is(take, List(String))
-	if how == "remove" then
-		for _, one in ipairs(all) do if M.is_same(M.read(one), this_property) then take[#take + 1] = one.name end end
-		return { put = put, take = take }, nil
+-- "set" replaces all properties with this name, "add another" keeps them, and "remove" removes exactly this one.
+--: PropertyChangeKind = OneOf("set", "add another", "remove")
+-- For storage that has each name only once. Returns nil and an error message if the change isn't possible there.
+function M.plan_property_change(stored_properties, change_kind, property_to_store)
+	--: is(stored_properties, List(StoredProperty))
+	--: is(change_kind, PropertyChangeKind)
+	--: is(property_to_store, property.Property)
+	--: returns(Optional(StoredPropertyChange), Optional(String))
+	local new_stored_property, error_message = M.stored_property_from_property(property_to_store)
+	local properties_to_set, names_to_remove = {}, {}
+	--: is(properties_to_set, List(StoredProperty)); is(names_to_remove, List(String))
+	if change_kind == "remove" then
+		for _, stored_property in ipairs(stored_properties) do if M.is_same_property(M.property_from_stored_property(stored_property), property_to_store) then names_to_remove[#names_to_remove + 1] = stored_property.name end end
+		return { properties_to_set = properties_to_set, names_to_remove = names_to_remove }, nil
 	end
-	if not new then return nil, why end
-	put[1] = new
-	for _, one in ipairs(all) do
-		local known = M.read(one)
-		if M.is_same(known, this_property) then put = {}
-		elseif one.name == new.name and (known.name ~= this_property.name or how ~= "set") then return nil, "files there can only have one property called " .. one.name
-		elseif how == "set" and known.name == this_property.name and one.name ~= new.name then take[#take + 1] = one.name end
+	if not new_stored_property then return nil, error_message end
+	properties_to_set[1] = new_stored_property
+	for _, stored_property in ipairs(stored_properties) do
+		local existing_property = M.property_from_stored_property(stored_property)
+		if M.is_same_property(existing_property, property_to_store) then properties_to_set = {}
+		elseif stored_property.name == new_stored_property.name and (existing_property.name ~= property_to_store.name or change_kind ~= "set") then return nil, "files there can only have one property called " .. stored_property.name
+		elseif change_kind == "set" and existing_property.name == property_to_store.name and stored_property.name ~= new_stored_property.name then names_to_remove[#names_to_remove + 1] = stored_property.name end
 	end
-	return { put = put, take = take }, nil
+	return { properties_to_set = properties_to_set, names_to_remove = names_to_remove }, nil
 end
 
 return M

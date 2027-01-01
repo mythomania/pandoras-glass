@@ -28,13 +28,13 @@ function M.file(copy, tools)
 	--: is(copy, Copy); is(tools, results.EventLoop)
 	--: returns(files.File)
 	local format, version = shown(copy), copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds)
-	local file = { size_bytes = format.size, changed_at_unix_seconds = copy.copied_at_unix_seconds, version = version, is_program = false, unpacks_before_bytes = nil, data_losses_on_change = {},
+	local file = { size_bytes = format.size, changed_at_unix_seconds = copy.copied_at_unix_seconds, version = version, is_program = false, unpacked_bytes_before_start = nil, data_losses_on_change = {},
 		is_same_as = function(other) return other.version ~= nil and other.version == version end, read = function() error("it's set below") end, read_part = function(range, told)
-			local bytes, why = format.read(range.from_byte, range.count_bytes)
+			local bytes, why = format.read(range.from_byte, range.byte_count)
 			if not bytes then return results.deliver_later(tools, told, results.failed(why or "the clipboard item can't be read")) end
 			return results.deliver_later(tools, told, results.success(bytes))
 		end } --: is(file, files.File)
-	file.read = function(told) return files.read_whole(file, told) end
+	file.read = function(told) return files.read_whole_file(file, told) end
 	return file
 end
 

@@ -1,108 +1,103 @@
--- The parts of a ZIP archive as they're written (APPNOTE.TXT 6.3.10 of PKWARE). For files.formats.zip, which reads and changes archives, and files.archive_writer, which writes new ones.
---
---   parts.two(value), four(value), eight(value) -> the number in so many bytes, the lowest first
---   parts.written_time(unix) -> time and date as in 4.4.6. parts.utf8_flag(path) -> IS_UTF8 if the name has to say that it's UTF-8, else 0
---   parts.listed(entry, path, from) -> its entry in the central directory, under this name, if it begins at that byte of the archive
---   parts.ending(count, directory, from, comment) -> the directory of so many entries, which begins at that byte, with what ends the archive. comment: the archive's, after its length
---     in two bytes
+-- Encodes the parts of ZIP archives. Section numbers refer to APPNOTE.TXT 6.3.10 of PKWARE.
 local M = {}
 
--- One in the archive, as its directory describes it (section 4.3.12). at: where it begins; next_at: where what follows begins
---: Entry = { path = String, version_made_by = Number, version_needed_to_extract = Number, flags = Number, method = Number, last_mod_time_and_date = String, crc = Number, packed_bytes = Number, size = Number, extra_field = String, comment = String, internal_file_attributes = Number, outer = Number, local_header_offset = Number, next_at = Number }
+-- An entry as the central directory describes it (4.3.12). next_entry_offset: Where the next entry, or the central directory, begins.
+--: ZipEntry = { path = String, version_made_by = Number, version_needed_to_extract = Number, general_purpose_flags = Number, compression_method = Number, last_mod_time_and_date = String, crc = Number, compressed_size = Number, uncompressed_size = Number, extra_field = String, comment = String, internal_file_attributes = Number, external_file_attributes = Number, local_header_offset = Number, next_entry_offset = Number }
 
-M.ENTRY, M.LISTED, M.END, M.AFTER = "PK\3\4", "PK\1\2", "PK\5\6", "PK\7\8"
-M.END_64, M.PLACE_64 = "PK\6\6", "PK\6\7"
-M.END_64_BYTES = 56
-M.ALL_ONES_16, M.ALL_ONES = 65535, 2 ^ 32 - 1
+M.LOCAL_FILE_HEADER_SIGNATURE, M.CENTRAL_DIRECTORY_HEADER_SIGNATURE, M.END_OF_CENTRAL_DIRECTORY_SIGNATURE, M.DATA_DESCRIPTOR_SIGNATURE = "PK\3\4", "PK\1\2", "PK\5\6", "PK\7\8"
+M.ZIP64_END_SIGNATURE, M.ZIP64_END_LOCATOR_SIGNATURE = "PK\6\6", "PK\6\7"
+M.ZIP64_END_BYTES = 56
+M.MAX_UINT16, M.MAX_UINT32 = 65535, 2 ^ 32 - 1
 M.STORED, M.DEFLATED = 0, 8
-M.HAS_SIZES_AFTER, M.IS_UTF8 = 8, 0x800
--- 4.4.2.2: made on Unix, whose modes are in the upper half of the outer attributes; 3.0 of the format
-M.UNIX = 3 * 256 + 30
--- 4.4.3.2: what it needs to unpack "deflate" and folders, or ZIP64
-M.PLAIN, M.NEEDS_64 = 20, 45
-M.FOLDER, M.FILE, M.LINK = 0x4000, 0x8000, 0xA000
--- What may be more than it was said, once it's packed.
-M.ROOM_64 = 2 ^ 31
-local LISTED, END, END_64, PLACE_64, END_64_BYTES, ALL_ONES_16, ALL_ONES, IS_UTF8, UNIX, NEEDS_64 = M.LISTED, M.END, M.END_64, M.PLACE_64, M.END_64_BYTES, M.ALL_ONES_16, M.ALL_ONES, M.IS_UTF8, M.UNIX, M.NEEDS_64
+M.HAS_DATA_DESCRIPTOR, M.IS_UTF8 = 8, 0x800
+-- 4.4.2: Version 3.0, made on Unix, so the upper 16 bits of the external file attributes are the mode.
+M.VERSION_MADE_BY_UNIX = 3 * 256 + 30
+-- 4.4.3.2: 2.0 for "deflate" and folders, 4.5 for ZIP64.
+M.VERSION_NEEDED, M.VERSION_NEEDED_FOR_ZIP64 = 20, 45
+M.S_IFDIR, M.S_IFREG, M.S_IFLNK = 0x4000, 0x8000, 0xA000
+-- Larger content gets ZIP64 fields, because it can still grow when it is compressed.
+M.ZIP64_SIZE_THRESHOLD = 2 ^ 31
+local CENTRAL_DIRECTORY_HEADER_SIGNATURE, END_OF_CENTRAL_DIRECTORY_SIGNATURE, ZIP64_END_SIGNATURE, ZIP64_END_LOCATOR_SIGNATURE, ZIP64_END_BYTES, MAX_UINT16, MAX_UINT32, IS_UTF8, VERSION_MADE_BY_UNIX, VERSION_NEEDED_FOR_ZIP64 = M.CENTRAL_DIRECTORY_HEADER_SIGNATURE, M.END_OF_CENTRAL_DIRECTORY_SIGNATURE, M.ZIP64_END_SIGNATURE, M.ZIP64_END_LOCATOR_SIGNATURE, M.ZIP64_END_BYTES, M.MAX_UINT16, M.MAX_UINT32, M.IS_UTF8, M.VERSION_MADE_BY_UNIX, M.VERSION_NEEDED_FOR_ZIP64
 
-local function two(value)
+local function uint16_bytes_from_number(value)
 	--: is(value, Number)
 	--: returns(String)
 	return string.char(value % 256, math.floor(value / 256) % 256)
 end
-M.two = two
-local function four(value)
+M.uint16_bytes_from_number = uint16_bytes_from_number
+local function uint32_bytes_from_number(value)
 	--: is(value, Number)
 	--: returns(String)
-	return two(value % 65536) .. two(math.floor(value / 65536))
+	return uint16_bytes_from_number(value % 65536) .. uint16_bytes_from_number(math.floor(value / 65536))
 end
-M.four = four
-local function eight(value)
+M.uint32_bytes_from_number = uint32_bytes_from_number
+local function uint64_bytes_from_number(value)
 	--: is(value, Number)
 	--: returns(String)
-	return four(value % 2 ^ 32) .. four(math.floor(value / 2 ^ 32))
+	return uint32_bytes_from_number(value % 2 ^ 32) .. uint32_bytes_from_number(math.floor(value / 2 ^ 32))
 end
-M.eight = eight
--- 4.4.6: since 1980, in steps of two seconds
-function M.written_time(unix)
-	--: is(unix, Number)
+M.uint64_bytes_from_number = uint64_bytes_from_number
+-- 4.4.6: The time and date of MS-DOS, which begin in 1980 and have a resolution of two seconds.
+function M.dos_time_from_unix_seconds(unix_seconds)
+	--: is(unix_seconds, Number)
 	--: returns(String)
-	local days = math.floor(unix / 86400)
-	-- Howard Hinnant's civil_from_days
-	local shifted = days + 719468
-	local era = math.floor(shifted / 146097)
-	local of_era = shifted - era * 146097
-	local year_of_era = math.floor((of_era - math.floor(of_era / 1460) + math.floor(of_era / 36524) - math.floor(of_era / 146096)) / 365)
-	local of_year = of_era - (365 * year_of_era + math.floor(year_of_era / 4) - math.floor(year_of_era / 100))
-	local month_from_march = math.floor((5 * of_year + 2) / 153)
-	local day = of_year - math.floor((153 * month_from_march + 2) / 5) + 1
+	local days = math.floor(unix_seconds / 86400)
+	-- Howard Hinnant's civil_from_days.
+	local days_since_march_0000 = days + 719468
+	local era = math.floor(days_since_march_0000 / 146097)
+	local day_of_era = days_since_march_0000 - era * 146097
+	local year_of_era = math.floor((day_of_era - math.floor(day_of_era / 1460) + math.floor(day_of_era / 36524) - math.floor(day_of_era / 146096)) / 365)
+	local day_of_year_from_march = day_of_era - (365 * year_of_era + math.floor(year_of_era / 4) - math.floor(year_of_era / 100))
+	local month_from_march = math.floor((5 * day_of_year_from_march + 2) / 153)
+	local day = day_of_year_from_march - math.floor((153 * month_from_march + 2) / 5) + 1
 	local month = month_from_march < 10 and month_from_march + 3 or month_from_march - 9
 	local year = year_of_era + era * 400 + (month <= 2 and 1 or 0)
-	if year < 1980 then return two(0) .. two(33) end
-	local second = math.floor(unix % 86400)
-	return two(math.floor(second / 3600) * 2048 + math.floor(second / 60) % 60 * 32 + math.floor(second % 60 / 2)) .. two((year - 1980) * 512 + month * 32 + day)
+	if year < 1980 then return uint16_bytes_from_number(0) .. uint16_bytes_from_number(33) end
+	local second_of_day = math.floor(unix_seconds % 86400)
+	return uint16_bytes_from_number(math.floor(second_of_day / 3600) * 2048 + math.floor(second_of_day / 60) % 60 * 32 + math.floor(second_of_day % 60 / 2)) .. uint16_bytes_from_number((year - 1980) * 512 + month * 32 + day)
 end
 local function is_utf8(text)
 	--: is(text, String)
 	--: returns(Boolean)
-	local left = 0
+	local remaining_byte_count = 0
 	for i = 1, #text do
 		local byte = text:byte(i) or 0
-		if left > 0 then
+		if remaining_byte_count > 0 then
 			if byte < 128 or byte >= 192 then return false end
-			left = left - 1
+			remaining_byte_count = remaining_byte_count - 1
 		elseif byte >= 128 then
-			left = byte >= 240 and byte < 248 and 3 or byte >= 224 and byte < 240 and 2 or byte >= 194 and byte < 224 and 1 or -1
-			if left < 0 then return false end
+			remaining_byte_count = byte >= 240 and byte < 248 and 3 or byte >= 224 and byte < 240 and 2 or byte >= 194 and byte < 224 and 1 or -1
+			if remaining_byte_count < 0 then return false end
 		end
 	end
-	return left == 0
+	return remaining_byte_count == 0
 end
-function M.utf8_flag(path)
+function M.utf8_flag_from_path(path)
 	--: is(path, String)
 	--: returns(Number)
 	return is_utf8(path) and path:find("[\128-\255]") and IS_UTF8 or 0
 end
 
-function M.encode_central_directory_header(entry, path, from)
-	--: is(entry, Entry); is(path, String); is(from, Number)
+function M.encode_central_directory_header(entry, path, local_header_offset)
+	--: is(entry, ZipEntry); is(path, String); is(local_header_offset, Number)
 	--: returns(String)
-	-- 4.5.3: only those that don't fit, in this order
-	local long = (entry.size >= ALL_ONES and eight(entry.size) or "") .. (entry.packed_bytes >= ALL_ONES and eight(entry.packed_bytes) or "") .. (from >= ALL_ONES and eight(from) or "")
-	local extra = (long ~= "" and "\1\0" .. two(#long) .. long or "") .. entry.extra_field
-	return LISTED .. two(entry.version_made_by) .. two(long ~= "" and math.max(NEEDS_64, entry.version_needed_to_extract) or entry.version_needed_to_extract) .. two(entry.flags) .. two(entry.method) .. entry.last_mod_time_and_date .. four(entry.crc)
-		.. four(math.min(entry.packed_bytes, ALL_ONES)) .. four(math.min(entry.size, ALL_ONES)) .. two(#path) .. two(#extra) .. two(#entry.comment) .. "\0\0" .. two(entry.internal_file_attributes) .. four(entry.outer)
-		.. four(math.min(from, ALL_ONES)) .. path .. extra .. entry.comment
+	-- 4.5.3: Only the values that do not fit, in this order.
+	local zip64_field = (entry.uncompressed_size >= MAX_UINT32 and uint64_bytes_from_number(entry.uncompressed_size) or "") .. (entry.compressed_size >= MAX_UINT32 and uint64_bytes_from_number(entry.compressed_size) or "") .. (local_header_offset >= MAX_UINT32 and uint64_bytes_from_number(local_header_offset) or "")
+	local extra_field = (zip64_field ~= "" and "\1\0" .. uint16_bytes_from_number(#zip64_field) .. zip64_field or "") .. entry.extra_field
+	return CENTRAL_DIRECTORY_HEADER_SIGNATURE .. uint16_bytes_from_number(entry.version_made_by) .. uint16_bytes_from_number(zip64_field ~= "" and math.max(VERSION_NEEDED_FOR_ZIP64, entry.version_needed_to_extract) or entry.version_needed_to_extract) .. uint16_bytes_from_number(entry.general_purpose_flags) .. uint16_bytes_from_number(entry.compression_method) .. entry.last_mod_time_and_date .. uint32_bytes_from_number(entry.crc)
+		.. uint32_bytes_from_number(math.min(entry.compressed_size, MAX_UINT32)) .. uint32_bytes_from_number(math.min(entry.uncompressed_size, MAX_UINT32)) .. uint16_bytes_from_number(#path) .. uint16_bytes_from_number(#extra_field) .. uint16_bytes_from_number(#entry.comment) .. "\0\0" .. uint16_bytes_from_number(entry.internal_file_attributes) .. uint32_bytes_from_number(entry.external_file_attributes)
+		.. uint32_bytes_from_number(math.min(local_header_offset, MAX_UINT32)) .. path .. extra_field .. entry.comment
 end
 
-function M.encode_central_directory_end(count, directory, from, comment)
-	--: is(count, Number); is(directory, String); is(from, Number); is(comment, String)
+-- comment: The comment of the archive, after its length in two bytes.
+function M.encode_central_directory_end(entry_count, central_directory, central_directory_offset, comment)
+	--: is(entry_count, Number); is(central_directory, String); is(central_directory_offset, Number); is(comment, String)
 	--: returns(String)
-	local long = ""
-	if count >= ALL_ONES_16 or #directory >= ALL_ONES or from >= ALL_ONES then
-		long = END_64 .. eight(END_64_BYTES - 12) .. two(UNIX) .. two(NEEDS_64) .. four(0) .. four(0) .. eight(count) .. eight(count) .. eight(#directory) .. eight(from) .. PLACE_64 .. four(0) .. eight(from + #directory) .. four(1)
+	local zip64_end = ""
+	if entry_count >= MAX_UINT16 or #central_directory >= MAX_UINT32 or central_directory_offset >= MAX_UINT32 then
+		zip64_end = ZIP64_END_SIGNATURE .. uint64_bytes_from_number(ZIP64_END_BYTES - 12) .. uint16_bytes_from_number(VERSION_MADE_BY_UNIX) .. uint16_bytes_from_number(VERSION_NEEDED_FOR_ZIP64) .. uint32_bytes_from_number(0) .. uint32_bytes_from_number(0) .. uint64_bytes_from_number(entry_count) .. uint64_bytes_from_number(entry_count) .. uint64_bytes_from_number(#central_directory) .. uint64_bytes_from_number(central_directory_offset) .. ZIP64_END_LOCATOR_SIGNATURE .. uint32_bytes_from_number(0) .. uint64_bytes_from_number(central_directory_offset + #central_directory) .. uint32_bytes_from_number(1)
 	end
-	return directory .. long .. END .. "\0\0\0\0" .. two(math.min(count, ALL_ONES_16)):rep(2) .. four(math.min(#directory, ALL_ONES)) .. four(math.min(from, ALL_ONES)) .. comment
+	return central_directory .. zip64_end .. END_OF_CENTRAL_DIRECTORY_SIGNATURE .. "\0\0\0\0" .. uint16_bytes_from_number(math.min(entry_count, MAX_UINT16)):rep(2) .. uint32_bytes_from_number(math.min(#central_directory, MAX_UINT32)) .. uint32_bytes_from_number(math.min(central_directory_offset, MAX_UINT32)) .. comment
 end
 
 return M

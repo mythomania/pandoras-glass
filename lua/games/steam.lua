@@ -10,7 +10,7 @@ local vdf = require("games.vdf")
 
 --: local Operation = results.Operation
 --: RunningSteamGame = { app_id = String, process_id = Number }
--- Implemented by linux.steam_plays. request_quit(process_id): Returns whether the game was asked to quit.
+-- Implemented by linux.running_steam_games. request_quit(process_id): Returns whether the game was asked to quit.
 --: RunningSteamGames = { list_running_games = Function({}, { List(RunningSteamGame) }), request_quit = Function({ Number }, { Boolean }) }
 --: OwnedGame = { app_id = String, metadata = games.GameMetadata }
 -- steam_folder: The folder that contains "steamapps".

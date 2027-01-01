@@ -1,85 +1,89 @@
--- Carries out what files.save_queue asks for. Used in its companion process, and in the program itself if there is no such process.
+-- Carries out the commands of files.save_queue, in its worker process, or in the app itself if that process can't be started.
 --
---   work(files, memory) -> perform; perform(words) -> "" or what went wrong. It blocks. Each can be repeated without harm:
---     "replace", path, bytes: files.file_system's replace_file
---     "begin", path: an empty file. "write", path, offset, text: into a file that was begun. "end", path: no more is written to it
---     "go on", path, content: more is to be written to a file that another process has begun. content: what is in it already
---     "remove", path
-local on_disk = require("files.file_system")
+-- Returns a blocking function that takes the parameters of a command and returns "" or an error message. Each command can be repeated
+-- without harm:
+--   "replace", path, bytes: Calls FileSystem.replace_file.
+--   "create", path: Creates an empty file and keeps it open. Removes an existing one.
+--   "write", path, offset, text: Writes to a file that is open.
+--   "continue", path, content: Opens a file that another process had created. content: What was written to it so far.
+--   "close", path
+--   "remove", path: Succeeds if the file doesn't exist.
+local file_system = require("files.file_system")
 local memories = require("bind.memory")
 
 return function(files, memory)
-	--: is(files, on_disk.Files); is(memory, memories.Memory)
-	local open = {} --: is(open, Map(String, on_disk.File))
-	local function finish(path)
+	--: is(files, file_system.FileSystem); is(memory, memories.Memory)
+	--: returns(Function({ List(String) }, { String }))
+	local open_file_by_path = {} --: is(open_file_by_path, Map(String, file_system.OpenFile))
+	local function close_file(path)
 		--: is(path, String)
 		--: returns()
-		local file = open[path]
-		open[path] = nil
-		if file then file:close() end
+		local open_file = open_file_by_path[path]
+		open_file_by_path[path] = nil
+		if open_file then open_file:close() end
 	end
-	local function begin(path)
+	local function create_file(path)
 		--: is(path, String)
 		--: returns(String)
-		finish(path)
+		close_file(path)
 		if files.status(path) then
-			local ok, why = files.remove(path)
-			if not ok then return why or "it can't be replaced" end
+			local ok, error_message = files.remove_file_or_link(path)
+			if not ok then return error_message or "it can't be replaced" end
 		end
-		local file, why = files.create(path)
-		if not file then return why or "it can't be created" end
-		open[path] = file
+		local new_file, error_message = files.create_private_file(path)
+		if not new_file then return error_message or "it can't be created" end
+		open_file_by_path[path] = new_file
 		return ""
 	end
-	local function write(path, offset, text)
+	local function write_range(path, offset, text)
 		--: is(path, String); is(offset, Number); is(text, String)
 		--: returns(String)
-		local file = open[path]
+		local file = open_file_by_path[path]
 		if not file then return "it isn't open" end
-		local ok, trouble = file:seek(offset)
-		if ok then ok, trouble = file:write(memory.view(text)) end
-		return ok and "" or trouble or "it can't be written"
+		local is_written, error_message = file:seek(offset)
+		if is_written then is_written, error_message = file:write(memory.view(text)) end
+		return is_written and "" or error_message or "it can't be written"
 	end
-	-- In a new file, as files.file_system doesn't open existing ones for writing.
-	local function go_on(path, content)
+	-- files.file_system doesn't open existing files for writing, so this replaces the file with a copy.
+	local function continue_file(path, content)
 		--: is(path, String); is(content, String)
 		--: returns(String)
-		local new = path .. ".new"
-		local why = begin(new)
-		if why == "" then why = write(new, 0, content) end
-		local file = open[new]
-		open[new] = nil
-		if not file then return why end
-		if why == "" then
-			local ok, trouble = files.rename(new, path)
-			if not ok then why = trouble or "it can't be replaced" end
+		local new_path = path .. ".new"
+		local error_message = create_file(new_path)
+		if error_message == "" then error_message = write_range(new_path, 0, content) end
+		local new_file = open_file_by_path[new_path]
+		open_file_by_path[new_path] = nil
+		if not new_file then return error_message end
+		if error_message == "" then
+			local is_renamed, rename_error = files.rename_and_replace(new_path, path)
+			if not is_renamed then error_message = rename_error or "it can't be replaced" end
 		end
-		if why ~= "" then
-			file:close()
-			files.remove(new)
-			return why
+		if error_message ~= "" then
+			new_file:close()
+			files.remove_file_or_link(new_path)
+			return error_message
 		end
-		finish(path)
-		open[path] = file
+		close_file(path)
+		open_file_by_path[path] = new_file
 		return ""
 	end
 
-	return function(words)
-		--: is(words, List(String))
-		local what, path = words[1], words[2] or ""
-		if what == "begin" then return begin(path)
-		elseif what == "write" then return write(path, tonumber(words[3]) or 0, words[4] or "")
-		elseif what == "go on" then return go_on(path, words[3] or "")
-		elseif what == "end" then finish(path) return ""
-		elseif what == "remove" then
-			finish(path)
+	return function(command)
+		--: is(command, List(String))
+		local command_name, path = command[1], command[2] or ""
+		if command_name == "create" then return create_file(path)
+		elseif command_name == "write" then return write_range(path, tonumber(command[3]) or 0, command[4] or "")
+		elseif command_name == "continue" then return continue_file(path, command[3] or "")
+		elseif command_name == "close" then close_file(path) return ""
+		elseif command_name == "remove" then
+			close_file(path)
 			if not files.status(path) then return "" end
-			local ok, why = files.remove(path)
-			return ok and "" or why or "it can't be removed"
-		elseif what == "replace" then
-			local ok, why = files.replace_file(path, words[3] or "")
-			return ok and "" or why or "it can't be written"
+			local is_removed, error_message = files.remove_file_or_link(path)
+			return is_removed and "" or error_message or "it can't be removed"
+		elseif command_name == "replace" then
+			local is_written, error_message = files.replace_file(path, command[3] or "")
+			return is_written and "" or error_message or "it can't be written"
 		end
-		return "unknown order"
+		return "unknown command"
 	end
 end

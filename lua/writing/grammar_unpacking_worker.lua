@@ -43,9 +43,9 @@ function M.run(sys)
 		--: returns(String)
 		local kept_names, error_message = {}, "" --: is(kept_names, Set(String))
 		for i = 3, #words do kept_names[words[i] or ""] = true end
-		for _, entry in ipairs(files.list(folder_path) or {}) do
+		for _, entry in ipairs(files.list_directory(folder_path) or {}) do
 			if not kept_names[entry.name] then
-				local is_removed, removal_error = files.remove(path.join(folder_path, entry.name))
+				local is_removed, removal_error = files.remove_file_or_link(path.join(folder_path, entry.name))
 				if not is_removed then error_message = removal_error or entry.name end
 			end
 		end

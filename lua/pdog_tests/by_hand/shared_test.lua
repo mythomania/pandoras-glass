@@ -17,7 +17,7 @@ local function check(kind)
 	local bun = support.program("BUN", "bun")
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
 	local log, directory = {}, support.directory()
-	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
+	local sys = require("linux.system").create_computer({ c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing
 	local ok, why = pcall(function()

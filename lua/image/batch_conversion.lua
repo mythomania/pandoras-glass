@@ -38,7 +38,7 @@ local M = {}
 -- get_capacity(): Returns how many converters may work at a time (at least 1), and how many pixels the images that they are converting may
 -- have in total. A single image can have more.
 -- random_bytes(count): Returns bytes that nobody can predict.
---: BatchConverterOptions = { create_converter = Function({}, { Optional(ImageConverter), Optional(String) }), get_capacity = Function({}, { Number, Number }), file_system = file_system.Files, random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: BatchConverterOptions = { create_converter = Function({}, { Optional(ImageConverter), Optional(String) }), get_capacity = Function({}, { Number, Number }), file_system = file_system.FileSystem, random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
 -- find_images(selection, callbacks): Returns a function that stops the search. No callback is called after that.
 -- convert_images(images, format_options, callback, on_finished): Returns a function that stops the conversion. Calls callback(outcome) for
 -- each image in the order in which they are done. Calls on_finished() once when nothing is being done any more, also after a stop. Copies
@@ -142,7 +142,7 @@ function M.create_batch_converter(options)
 				converter.close()
 				if job then
 					-- The converter may have been writing. No other program has a file with this name.
-					options.file_system.remove(job.image.copy_folder .. "/" .. busy_converter.partial_file_name)
+					options.file_system.remove_file_or_link(job.image.copy_folder .. "/" .. busy_converter.partial_file_name)
 					job.attempt_count = job.attempt_count + 1
 					if not is_stopped then
 						-- Try once more, because the converter may have been killed from outside, for example to free memory.

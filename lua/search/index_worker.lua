@@ -30,6 +30,6 @@ return function(options)
 		encoded_requests = {}
 		return received_requests
 	end, send_encoded_response = function(text) link:send(index_protocol.encode_texts({ text })) end, delete_file = function(path)
-		for _, file_suffix in ipairs({ "", "-wal", "-shm" }) do worker_context.files.remove(path .. file_suffix) end
+		for _, file_suffix in ipairs({ "", "-wal", "-shm" }) do worker_context.files.remove_file_or_link(path .. file_suffix) end
 	end })
 end

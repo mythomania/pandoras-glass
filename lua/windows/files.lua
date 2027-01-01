@@ -1,8 +1,8 @@
 -- Implements files.file_system on Windows.
--- Windows has access control lists instead of POSIX permissions. `rights` therefore only contains whether the read-only attribute is
--- absent, and whether the file name has the extension of a program. set_rights only changes the read-only attribute.
--- Attributes are alternate data streams, which only NTFS supports. Creating symbolic links requires Developer Mode or a privilege that
--- programs don't usually have.
+-- Windows has access control lists instead of POSIX permissions. `permission_bits` therefore only contains whether the read-only attribute
+-- is absent, and whether the file name has the extension of a program. set_permissions only changes the read-only attribute. Attributes are
+-- alternate data streams, which only NTFS supports. Creating symbolic links requires Developer Mode or a privilege that programs don't
+-- usually have.
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
 local path = require("path")
@@ -15,8 +15,8 @@ local PROGRAM_EXTENSIONS = { exe = true, com = true, bat = true, cmd = true }
 
 --: local View = memories.View
 --: local Entry = path.DirectoryEntry
---: local Attribute = file_system.Attribute
---: local Status = file_system.Status
+--: local Attribute = file_system.ExtendedAttribute
+--: local Status = file_system.FileStatus
 
 -- C strings end at the first zero byte, so a path that contains one would name another file. Replaces it with a path that can't exist.
 local function validated_path(file_path)
@@ -27,7 +27,7 @@ end
 
 -- random_bytes(byte_count): Returns cryptographically secure random bytes.
 -- read_system_value(value_id): Returns the value of win_about for an id such as c.WIN_HOME, or nil if it's unknown.
---: WindowsFileAccess = { files = file_system.Files, random_bytes = Function({ Number }, { String }), read_system_value = Function({ Number }, { Optional(String) }) }
+--: WindowsFileAccess = { files = file_system.FileSystem, random_bytes = Function({ Number }, { String }), read_system_value = Function({ Number }, { Optional(String) }) }
 
 return function(c, memory)
 	--: is(c, win.Library)
@@ -75,7 +75,7 @@ return function(c, memory)
 		return byte_count, nil
 	end
 
-	function File:fill(buffer)
+	function File:read_into(buffer)
 		--: is(buffer, memories.Bytes)
 		--: returns(Optional(Number), Optional(String))
 		return read_into(self, buffer)
@@ -104,7 +104,7 @@ return function(c, memory)
 		if not byte_count then return nil, create_error_message("cannot read", self.path, error_code) end
 		return byte_count
 	end
-	function File:bytes(offset, max_byte_count)
+	function File:read_at(offset, max_byte_count)
 		--: is(offset, Number); is(max_byte_count, Number)
 		--: returns(Optional(View), Optional(String))
 		local previous_offset, buffer = self.offset, memory.Bytes(max_byte_count)
@@ -157,7 +157,7 @@ return function(c, memory)
 		self.win_file, self.content = nil, nil
 		if win_file then c.win_close(win_file) end
 	end
-	--: extends(File, file_system.File)
+	--: extends(File, file_system.OpenFile)
 
 	-- content: For a file in memory; its win_file is nil.
 	local function create_file_object(win_file, file_path, content)
@@ -176,9 +176,9 @@ return function(c, memory)
 	end
 
 	local M = {}
-	function M.open(file_path)
+	function M.open_file_for_reading(file_path)
 		--: is(file_path, String)
-		--: returns(Optional(file_system.File), Optional(String))
+		--: returns(Optional(file_system.OpenFile), Optional(String))
 		local win_file, error_code = c.win_open(validated_path(file_path), c.WIN_READ)
 		if not win_file then return nil, create_error_message("cannot open", file_path, error_code) end
 		return create_file_object(win_file, file_path, nil), nil
@@ -191,14 +191,14 @@ return function(c, memory)
 		return create_file_object(win_file, file_path, nil), nil
 	end
 	-- New files inherit the access control list of their folder, so in the folders of a user, only that user can read them.
-	function M.create(file_path)
+	function M.create_private_file(file_path)
 		--: is(file_path, String)
-		--: returns(Optional(file_system.File), Optional(String))
+		--: returns(Optional(file_system.OpenFile), Optional(String))
 		return create_file(file_path)
 	end
-	function M.in_memory(file_name, bytes)
+	function M.create_memory_file(file_name, bytes)
 		--: is(file_name, String); is(bytes, String)
-		--: returns(Optional(file_system.File), Optional(String))
+		--: returns(Optional(file_system.OpenFile), Optional(String))
 		return create_file_object(nil, file_name, bytes), nil
 	end
 
@@ -249,12 +249,12 @@ return function(c, memory)
 		local file_type_code = file_info:get(0)
 		local is_program = file_type_code == c.WIN_FOLDER or file_type_code == c.WIN_FILE and PROGRAM_EXTENSIONS[(file_path:match("%.(%w+)$") or ""):lower()] == true
 		return { file_type = file_type_code == c.WIN_FILE and "file" or file_type_code == c.WIN_FOLDER and "dir" or file_type_code == c.WIN_LINK and "link" or "other",
-			rights = 256 + (file_info:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
+			permission_bits = 256 + (file_info:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
 			-- An NTFS file id has 64 bits, more than a Number can represent exactly. Its upper 16 bits are a sequence number that changes
-			-- when the lower 48 are reused, so they are part of `born`. The creation time isn't sufficient there: programs can change it,
-			-- and a new file inherits it from a file of the same name that was deleted shortly before.
-			number = file_info:get(7) % 65536 * 2 ^ 32 + file_info:get(6), device = file_info:get(5), hard_link_count = file_info:get(8), size = file_info:get(2), mtime = file_info:get(3), mtime_nsec = file_info:get(4), ctime = file_info:get(9), ctime_nsec = file_info:get(10),
-			born = ("%.0f %.0f.%09.0f"):format(math.floor(file_info:get(7) / 65536), file_info:get(11), file_info:get(12)), is_hidden = file_info:get(14) ~= 0 or nil }
+			-- when the lower 48 are reused, so they are part of `birth_time`. The creation time isn't sufficient there: programs can change
+			-- it, and a new file inherits it from a file of the same name that was deleted shortly before.
+			inode_number = file_info:get(7) % 65536 * 2 ^ 32 + file_info:get(6), device_id = file_info:get(5), hard_link_count = file_info:get(8), size = file_info:get(2), mtime = file_info:get(3), mtime_nsec = file_info:get(4), ctime = file_info:get(9), ctime_nsec = file_info:get(10),
+			birth_time = ("%.0f %.0f.%09.0f"):format(math.floor(file_info:get(7) / 65536), file_info:get(11), file_info:get(12)), is_hidden = file_info:get(14) ~= 0 or nil }
 	end
 	function M.status(file_path)
 		--: is(file_path, String)
@@ -276,12 +276,12 @@ return function(c, memory)
 			return status_from_file_info(file_path, file_info), nil
 		end, close = function() c.win_close(win_file) end }, nil
 	end
-	function M.exchange(file_path, _)
+	function M.exchange_names(file_path, _)
 		--: is(file_path, String); is(_, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return nil, "cannot rename " .. file_path .. ": Windows can't exchange two names"
 	end
-	function M.is_encrypted(file_path)
+	function M.is_encrypted_individually(file_path)
 		--: is(file_path, String)
 		--: returns(Optional(Boolean))
 		local file_info = read_file_info(file_path, true)
@@ -300,7 +300,7 @@ return function(c, memory)
 		local file_info = read_file_info(file_path, false)
 		return file_info ~= nil and file_info:get(0) == c.WIN_LINK
 	end
-	function M.is_free(file_path)
+	function M.is_path_free(file_path)
 		--: is(file_path, String)
 		--: returns(Boolean)
 		local file_info, error_code = read_file_info(file_path, false)
@@ -308,7 +308,7 @@ return function(c, memory)
 		return not file_info and (math.abs(error_code or 0) == 2 or math.abs(error_code or 0) == 3)
 	end
 
-	function M.list(folder_path)
+	function M.list_directory(folder_path)
 		--: is(folder_path, String)
 		--: returns(Optional(List(Entry)), Optional(String))
 		local win_list, error_code = c.win_list_open(validated_path(folder_path))
@@ -344,7 +344,7 @@ return function(c, memory)
 		--: returns(Optional(String))
 		return (text_reader.read_buffer_text(function(buffer) return c.win_about(value_id, buffer) end))
 	end
-	function M.cwd()
+	function M.get_working_directory()
 		--: returns(Optional(String), Optional(String))
 		local folder_path = read_system_value(c.WIN_DIRECTORY)
 		if not folder_path then return nil, "cannot find the working directory" end
@@ -352,12 +352,12 @@ return function(c, memory)
 	end
 
 	-- NTFS logs changes of names, and win_do waits for renames to be written.
-	function M.sync_dir()
+	function M.sync_directory()
 		--: returns(Optional(Boolean), Optional(String))
 		return true, nil
 	end
 
-	-- Converts the results of win_do to those of file_system.Files.
+	-- Converts the results of win_do to those of file_system.FileSystem.
 	local function result_from_status(failed_action, file_path, has_succeeded, error_code)
 		--: is(failed_action, String); is(file_path, String); is(has_succeeded, Optional(Number)); is(error_code, Optional(Number))
 		--: returns(Optional(Boolean), Optional(String))
@@ -379,23 +379,23 @@ return function(c, memory)
 		if not has_succeeded and M.find_file_type(folder_path) == "dir" then return true, nil end
 		return result_from_status("cannot create directory", folder_path, has_succeeded, error_code)
 	end
-	function M.make_private(folder_path)
+	function M.create_private_directories(folder_path)
 		--: is(folder_path, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return create_folders(folder_path, true)
 	end
 
-	function M.rename(source, destination)
+	function M.rename_and_replace(source, destination)
 		--: is(source, String); is(destination, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return result_from_status("cannot rename", source, c.win_do(c.WIN_RENAME, validated_path(source), validated_path(destination)))
 	end
-	function M.rename_to_free(source, destination)
+	function M.rename_without_replacing(source, destination)
 		--: is(source, String); is(destination, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return result_from_status("cannot rename", source, c.win_do(c.WIN_RENAME_TO_FREE, validated_path(source), validated_path(destination)))
 	end
-	function M.add_name(source, destination)
+	function M.create_hard_link(source, destination)
 		--: is(source, String); is(destination, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return result_from_status("cannot create", destination, c.win_do(c.WIN_ADD_NAME, validated_path(source), validated_path(destination)))
@@ -414,7 +414,7 @@ return function(c, memory)
 	end
 
 	-- The target of a link is stored as a native path. Here it's a path of lua/path.lua, or one that is relative to the link's folder.
-	function M.make_link(target, link_path)
+	function M.create_link(target, link_path)
 		--: is(target, String); is(link_path, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if target == "" or target:find("%z") then return nil, "the target of the link is invalid" end
@@ -429,7 +429,7 @@ return function(c, memory)
 		return (target:gsub("\\", "/")), nil
 	end
 
-	function M.attributes(file_path)
+	function M.list_extended_attributes(file_path)
 		--: is(file_path, String)
 		--: returns(Optional(List(Attribute)), Optional(String))
 		local name_list_file, error_code = c.win_open_note(validated_path(file_path), "", c.WIN_READ)
@@ -446,7 +446,7 @@ return function(c, memory)
 		end
 		return attributes, nil
 	end
-	function M.set_attribute(file_path, name, content)
+	function M.set_extended_attribute(file_path, name, content)
 		--: is(file_path, String); is(name, String); is(content, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
@@ -457,7 +457,7 @@ return function(c, memory)
 		file:close()
 		return has_succeeded, error_message
 	end
-	function M.remove_attribute(file_path, name)
+	function M.remove_extended_attribute(file_path, name)
 		--: is(file_path, String); is(name, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return true, nil end
@@ -467,34 +467,34 @@ return function(c, memory)
 		return result_from_status("cannot remove attribute " .. name .. " from", file_path, has_succeeded, error_code)
 	end
 
-	function M.set_rights(file_path, rights)
-		--: is(file_path, String); is(rights, Number)
+	function M.set_permissions(file_path, permission_bits)
+		--: is(file_path, String); is(permission_bits, Number)
 		--: returns(Optional(Boolean), Optional(String))
-		return result_from_status("cannot change the read-only attribute of", file_path, c.win_do(math.floor(rights / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", validated_path(file_path)))
+		return result_from_status("cannot change the read-only attribute of", file_path, c.win_do(math.floor(permission_bits / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", validated_path(file_path)))
 	end
 	function M.can_write(file_path)
 		--: is(file_path, String)
 		--: returns(Boolean)
 		return c.win_can_write(validated_path(file_path)) == 1
 	end
-	function M.make_dir(folder_path)
+	function M.create_directory(folder_path)
 		--: is(folder_path, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return result_from_status("cannot create directory", folder_path, c.win_do(c.WIN_MAKE_FOLDER, "", validated_path(folder_path)))
 	end
-	function M.remove_dir(folder_path)
+	function M.remove_empty_directory(folder_path)
 		--: is(folder_path, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return result_from_status("cannot remove", folder_path, c.win_do(c.WIN_REMOVE_FOLDER, "", validated_path(folder_path)))
 	end
-	function M.remove(file_path)
+	function M.remove_file_or_link(file_path)
 		--: is(file_path, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return result_from_status("cannot remove", file_path, c.win_do(c.WIN_REMOVE, "", validated_path(file_path)))
 	end
 
-	function M.replace_file(file_path, bytes, may_be_lost)
-		--: is(file_path, String); is(bytes, String); is(may_be_lost, Optional(Boolean))
+	local function write_and_rename(file_path, bytes, waits_for_disk)
+		--: is(file_path, String); is(bytes, String); is(waits_for_disk, Boolean)
 		--: returns(Optional(Boolean), Optional(String))
 		local has_succeeded, error_message = create_folders(path.dirname(file_path), false)
 		if not has_succeeded then return nil, error_message end
@@ -504,11 +504,21 @@ return function(c, memory)
 		local file, create_error = create_file(temporary_path)
 		if not file then return nil, create_error end
 		has_succeeded, error_message = file:write(memory.view(bytes))
-		if has_succeeded and not may_be_lost then has_succeeded, error_message = file:sync() end
+		if has_succeeded and waits_for_disk then has_succeeded, error_message = file:sync() end
 		file:close()
 		if has_succeeded then has_succeeded, error_message = result_from_status("cannot replace", file_path, c.win_do(c.WIN_RENAME, validated_path(temporary_path), validated_path(file_path))) end
 		if not has_succeeded then c.win_do(c.WIN_REMOVE, "", validated_path(temporary_path)) end
 		return has_succeeded, error_message
+	end
+	function M.replace_file(file_path, bytes)
+		--: is(file_path, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(file_path, bytes, true)
+	end
+	function M.replace_file_without_sync(file_path, bytes)
+		--: is(file_path, String); is(bytes, String)
+		--: returns(Optional(Boolean), Optional(String))
+		return write_and_rename(file_path, bytes, false)
 	end
 
 	local function create_random_bytes(byte_count)
@@ -519,6 +529,6 @@ return function(c, memory)
 		return buffer:text(0, byte_count)
 	end
 
-	local files = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, open_item_handle = M.open_item_handle, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path } --: is(files, file_system.Files)
+	local files = { open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, replace_file_without_sync = M.replace_file_without_sync, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path } --: is(files, file_system.FileSystem)
 	return { files = files, random_bytes = create_random_bytes, read_system_value = read_system_value }
 end

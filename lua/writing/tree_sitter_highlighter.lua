@@ -27,7 +27,7 @@ local MAX_RANGE_COUNT, MAX_MISSING_NAMES_BYTES = 60000, 1024
 
 -- list_languages(): Returns the languages that are known now. unpack_grammars: Of writing.grammar_unpacker, if the system can't load
 -- compressed libraries.
---: TreeSitterHighlighterOptions = { unpack_grammars = Optional(grammar_unpacker.UnpackGrammars), files = file_system.Files, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), list_languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
+--: TreeSitterHighlighterOptions = { unpack_grammars = Optional(grammar_unpacker.UnpackGrammars), files = file_system.FileSystem, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), list_languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
 -- MAX_PATCH_ROUNDS: The maximum number of unclosed strings that are searched for after each change.
 -- FIRST_EXTRA_BYTES, EXTRA_BYTES_FACTOR, MAX_EXTRA_BYTES: How far (bytes) before the requested part the search for the start of such a
 -- string begins, the factor for each further attempt, and the maximum.
@@ -36,7 +36,7 @@ local MAX_PATCH_ROUNDS, FIRST_EXTRA_BYTES, EXTRA_BYTES_FACTOR, MAX_EXTRA_BYTES =
 -- One process. unsent_edits: Edits that it doesn't have yet. patches: Where its text differs from the real one (writing.unclosed_strings).
 -- unsent_patch_edits: The edits for those that it doesn't have yet, to be sent before unsent_edits. text_byte_count: The size of the text
 -- after all edits. patch_round_count, extra_start_bytes: See MAX_PATCH_ROUNDS and FIRST_EXTRA_BYTES.
---: HighlightingRun = { process = sandboxed_process.SandboxedProcess, shared_file = file_system.File, language_display_names = List(String), loaded_languages = Map(String, Boolean), highlight_names_by_language = Map(Number, List(String)), unsent_edits = List(syntax_highlighter.HighlighterEdit), unsent_patch_edits = List(syntax_highlighter.HighlighterEdit), patches = List(unclosed_strings.ClosingPatch), text_byte_count = Number, patch_round_count = Number, extra_start_bytes = Number, is_busy = Boolean, is_over = Boolean }
+--: HighlightingRun = { process = sandboxed_process.SandboxedProcess, shared_file = file_system.OpenFile, language_display_names = List(String), loaded_languages = Map(String, Boolean), highlight_names_by_language = Map(Number, List(String)), unsent_edits = List(syntax_highlighter.HighlighterEdit), unsent_patch_edits = List(syntax_highlighter.HighlighterEdit), patches = List(unclosed_strings.ClosingPatch), text_byte_count = Number, patch_round_count = Number, extra_start_bytes = Number, is_busy = Boolean, is_over = Boolean }
 --: HighlightRequest = { start_byte = Number, end_byte = Number, callback = syntax_highlighter.HighlightCallback, is_new = Boolean }
 
 local function encode_uint32(value)
@@ -87,7 +87,7 @@ function M.create_tree_sitter_highlighter(options)
 	-- library_paths: The paths of unpacked libraries by the original paths.
 	local function create_input_file(needed_languages, library_paths, surrounding_language_name)
 		--: is(needed_languages, List(languages.Language)); is(library_paths, Map(String, String)); is(surrounding_language_name, Optional(String))
-		--: returns(Optional(file_system.File), List(String))
+		--: returns(Optional(file_system.OpenFile), List(String))
 		local lines, queries, display_names = {}, {}, {}
 		--: is(lines, List(String)); is(queries, List(String)); is(display_names, List(String))
 		for _, needed_language in ipairs(needed_languages) do
@@ -106,7 +106,7 @@ function M.create_tree_sitter_highlighter(options)
 			end
 		end
 		local language_lines = table.concat(lines, "\n") .. "\n"
-		return options.files.in_memory("languages", ("%d %d\n"):format(#display_names, #language_lines) .. language_lines .. table.concat(queries)), display_names
+		return options.files.create_memory_file("languages", ("%d %d\n"):format(#display_names, #language_lines) .. language_lines .. table.concat(queries)), display_names
 	end
 
 	local function open_session(language_name, read_text, surrounding_language_name)

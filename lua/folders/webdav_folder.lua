@@ -1,5 +1,5 @@
--- A folder on a WebDAV server (net.dav). Links, the executable permission, subscribe_to_changes and add_file_in_chunks aren't supported. A PUT
--- contains the whole file, and most servers don't support partial ones.
+-- A folder on a WebDAV server (net.dav). Links, the executable permission, subscribe_to_changes and add_file_in_chunks aren't supported. A
+-- PUT contains the whole file, and most servers don't support partial ones.
 --
 -- Writes go to a temporary file ".NAME.part-…" in the same folder, which is then moved, because servers may keep incomplete uploads. It
 -- remains if the connection is lost at that moment. Removing a folder removes its content, so the folder is first renamed to such a name.
@@ -221,7 +221,7 @@ return function(options)
 		return locations.register_file(path, {
 			is_same_as = path_locations.never_same, size_bytes = item.size_bytes, changed_at_unix_seconds = item.changed_at_unix_seconds, version = item.content_tag, data_losses_on_change = {},
 			read = function(callback)
-				local error_message = files.problem_of_size(item.size_bytes)
+				local error_message = files.find_size_error(item.size_bytes)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				return dav.get(connection, { href = href_from_path(path) }, results_from_responses.create_response_callback(false, callback, function(response)
 					--: is(response, dav.Get_result)
@@ -233,7 +233,7 @@ return function(options)
 				find_item(operation_sequence, path, callback, function(current_item)
 					if not current_item or current_item.is_folder or current_item.content_tag ~= item.content_tag then return callback(results.failed(name .. " has changed since it was loaded")) end
 					local start_offset = range.from_byte
-					local byte_count = math.min(range.count_bytes, item.size_bytes - start_offset)
+					local byte_count = math.min(range.byte_count, item.size_bytes - start_offset)
 					if byte_count <= 0 then return callback(results.success("")) end
 					operation_sequence.set_current_operation(dav.get(connection, { href = href_from_path(path), range = ("bytes=%.0f-%.0f"):format(start_offset, start_offset + byte_count - 1) }, results_from_responses.create_response_callback(false, callback, function(response)
 						--: is(response, dav.Get_result)

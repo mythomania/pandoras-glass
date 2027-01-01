@@ -96,7 +96,7 @@ return function(options)
 				--: returns()
 				local file = input_files[#file_names + 1]
 				if not file then return on_copied(session, file_names) end
-				session.operation_sequence.set_current_operation(file.read_part({ from_byte = 0, count_bytes = format_detection.MAX_BYTES }, function(read_result)
+				session.operation_sequence.set_current_operation(file.read_part({ from_byte = 0, byte_count = format_detection.MAX_BYTES }, function(read_result)
 					if read_result.discriminator ~= "done" then return session.finish(read_result) end
 					local video_format = format_detection.detect_video_format(read_result.value)
 					if not video_format then return session.finish(results.failed(describe_file(#file_names + 1, #input_files) .. " has a format that isn't known here")) end

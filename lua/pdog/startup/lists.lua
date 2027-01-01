@@ -19,7 +19,7 @@
 --     for a password, which it does with the desktop's own dialog.
 --   runit: the program `sv` and the folder of services, which `sv` and the files' permissions let this user change or not.
 --
--- Drives: the list is handed UDisks on the system's bus (linux.drives), which lets this user mount, unmount and eject what polkit allows them: usually what is plugged in, and
+-- Drives: the list is handed UDisks on the system's bus (linux.local_disks), which lets this user mount, unmount and eject what polkit allows them: usually what is plugged in, and
 --   with the desktop's password dialog what is built in. It can show a file as a disk, for reading only. Nothing here formats or partitions.
 local abilities = require("computer.platform_interface")
 local arranging = require("pdog.list_sorting")
@@ -31,7 +31,7 @@ local histories = require("pdog.history")
 local history_rows = require("pdog.history_rows")
 local listing = require("search.item_list")
 local list_kinds = require("pdog.list_types")
-local listed_drives = require("disks.drive_list")
+local drive_list = require("disks.drive_list")
 local listed_services = require("schedules.listed_services")
 local listing_source = require("pdog.listing_source")
 local program_rows = require("processes.program_rows")
@@ -202,10 +202,10 @@ return function(o)
 		add_tool("app_extensions", starting.AT, starting.TITLE)
 	end
 	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by pdog.viewers.trash.
-	local trashed = require("files.trash_list").new({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
+	local trashed = require("files.trash_list").create_trash_listing({ trash = o.trash, get_folder = o.folder, event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule } })
 	if trashed then
 		local place = require("pdog.trash_actions")
-		begins[place.PLACE] = function(side) return require("files.trashed_codec").Listing(side).write(trashed, place.PLACE) end
+		begins[place.PLACE] = function(side) return require("files.trash_rows_codec").TrashListing(side).write(trashed, place.PLACE) end
 		tools[#tools + 1] = { id = "trash", run = function() o.open(place.PLACE, place.TITLE) end }
 	end
 	-- The steps of all windows. The windows are handed the same record (pdog.program's `history`), which is why it's made here and given back.
@@ -223,9 +223,9 @@ return function(o)
 	local disks_here = o.sys.open_disks
 	if disks_here then
 		-- Made when it's first asked for, as it connects to the system's bus.
-		local known = nil --: is(known, Optional(listed_drives.DriveListService))
+		local known = nil --: is(known, Optional(drive_list.DriveListService))
 		local function drives()
-			local made = known or listed_drives({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, disks = disks_here(o.folder), again_ms = DRIVES_AGAIN_MS, show_message = o.say })
+			local made = known or drive_list.create_drive_list_service({ event_loop = { now_ms = o.sys.now_ms, schedule = o.sys.schedule }, disks = disks_here(o.folder), drive_check_interval_ms = DRIVES_AGAIN_MS, show_message = o.say })
 			known = made
 			return made
 		end
@@ -237,7 +237,7 @@ return function(o)
 		end
 		add_source(DRIVES, list_kinds.drives, "Drive", { "mounted_at" }, list_drives, function(row) return row end)
 		mount_image = function(path, told)
-			local mount = drives().mount_image
+			local mount = drives().mount_image_read_only
 			if not mount then return told(nil, "Can't mount “" .. (path:match("[^/]*$") or path) .. "”: not supported on this computer.") end
 			mount(path, function(result)
 				--: is(result, results.Result(String))
@@ -247,7 +247,7 @@ return function(o)
 		end
 		watch_drives = function()
 			local rows_at = o.reach.create_read_result_address(DRIVES, "list", nil) .. "/"
-			drives().watch_new(function(key, name)
+			drives().subscribe_to_new_volumes(function(key, name)
 				if o.notifies_drives() then o.notify("“" .. name .. "” connected. Click to open.", function() o.open(rows_at .. key, name) end) end
 			end)
 		end

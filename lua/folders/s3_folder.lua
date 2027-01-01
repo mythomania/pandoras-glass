@@ -31,8 +31,8 @@ return function(options)
 	--: returns(folders.Folder)
 	local event_loop, connection, bucket = options.event_loop, options.connection, options.bucket
 	local M = {}
-	local objects = s3_objects.new({ event_loop = event_loop, connection = connection, bucket = bucket, key_property = nil })
-	local locations, already_exists_error, error_result_from_conditional_outcome, write_object, create_writer_opener = objects.path_locations, s3_objects.already_exists_error, s3_objects.error_result_from_conditional_outcome, objects.write, objects.beginning
+	local objects = s3_objects.create_s3_objects({ event_loop = event_loop, connection = connection, bucket = bucket, key_property = nil })
+	local locations, create_already_exists_error, error_result_from_conditional_outcome, write_object, create_writer_opener = objects.path_locations, s3_objects.create_already_exists_error, s3_objects.error_result_from_conditional_outcome, objects.write, objects.create_writer_opener
 
 	-- Calls continuation with whether any key other than excluded_key starts with prefix.
 	local function check_has_objects(operation_sequence, prefix, excluded_key, on_error, continuation)
@@ -55,7 +55,7 @@ return function(options)
 		--: is(object_summary, S3ObjectSummary)
 		--: returns(folders.FileEntry)
 		local latest_state = { object_summary = object_summary } --: is(latest_state, s3_objects.LatestObjectState)
-		return locations.register_file_entry(key, { discriminator = "file", entity_tag = object_summary.tag, name = object_summary.name, file = objects.file(key, object_summary, latest_state), has_same_path = path_locations.never_same, known_hard_link_count = 1, remove = function(callback) return objects.delete(key, latest_state.object_summary, callback) end })
+		return locations.register_file_entry(key, { discriminator = "file", entity_tag = object_summary.entity_tag, name = object_summary.name, file = objects.file(key, object_summary, latest_state), has_same_path = path_locations.never_same, known_hard_link_count = 1, remove = function(callback) return objects.delete(key, latest_state.object_summary, callback) end })
 	end
 
 	function M.create_subfolder_entry(key_prefix, name)
@@ -94,7 +94,7 @@ return function(options)
 				for _, object in ipairs(response.Contents or {}) do
 					local key = object.Key or ""
 					local name = key:sub(#key_prefix + 1)
-					if not folders.find_name_error(name) then entries[#entries + 1] = M.create_file_entry(key, { name = name, size = object.Size or 0, changed_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(object.LastModified or ""), tag = object.ETag or "" }) end
+					if not folders.find_name_error(name) then entries[#entries + 1] = M.create_file_entry(key, { name = name, size = object.Size or 0, changed_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(object.LastModified or ""), entity_tag = object.ETag or "" }) end
 				end
 				callback(results.success_with_list_page(entries, next_token and function(page_callback) return list(next_token, page_callback) end))
 			end))
@@ -105,7 +105,8 @@ return function(options)
 			return function(object_summary) return M.create_file_entry(key_prefix .. name, object_summary) end
 		end
 		return {
-			-- Listing the prefix returns the exact name first. The folder needs a second request, because "NAME-other" can come before "NAME/".
+			-- Listing the prefix returns the exact name first. The folder needs a second request, because "NAME-other" can come before
+			-- "NAME/".
 			find_entry_by_name = function(name, callback)
 				if folders.find_name_error(name) then return results.deliver_later(event_loop, callback, results.success(nil)) end
 				local operation_sequence = results.create_operation_sequence()
@@ -113,7 +114,7 @@ return function(options)
 					--: is(response, s3.ListObjectsV2_result)
 					local first_object = response.Contents and response.Contents[1]
 					if not first_object then return callback(results.success(nil)) end
-					if first_object.Key == key_prefix .. name then return callback(results.success(M.create_file_entry(key_prefix .. name, { name = name, size = first_object.Size or 0, changed_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(first_object.LastModified or ""), tag = first_object.ETag or "" }))) end
+					if first_object.Key == key_prefix .. name then return callback(results.success(M.create_file_entry(key_prefix .. name, { name = name, size = first_object.Size or 0, changed_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(first_object.LastModified or ""), entity_tag = first_object.ETag or "" }))) end
 					check_has_objects(operation_sequence, key_prefix .. name .. "/", nil, callback, function(has_objects) callback(results.success(has_objects and M.create_subfolder_entry(key_prefix .. name .. "/", name) or nil)) end)
 				end)))
 				return operation_sequence.operation
@@ -125,7 +126,7 @@ return function(options)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				local operation_sequence = results.create_operation_sequence()
 				check_has_objects(operation_sequence, key_prefix .. name .. "/", nil, callback, function(has_objects)
-					if has_objects then return callback(already_exists_error(name)) end
+					if has_objects then return callback(create_already_exists_error(name)) end
 					write_object(operation_sequence, key_prefix .. name, name, new_file.content, nil, nil, create_entry_factory(name), callback)
 				end)
 				return operation_sequence.operation
@@ -136,7 +137,7 @@ return function(options)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				local operation_sequence = results.create_operation_sequence()
 				check_has_objects(operation_sequence, key_prefix .. name .. "/", nil, callback, function(has_objects)
-					if has_objects then return callback(already_exists_error(name)) end
+					if has_objects then return callback(create_already_exists_error(name)) end
 					operation_sequence.set_current_operation(create_writer_opener(key_prefix .. name, name, nil, nil, create_entry_factory(name))(callback))
 				end)
 				return operation_sequence.operation
@@ -146,14 +147,14 @@ return function(options)
 				if error_message then return results.deliver_later(event_loop, callback, results.failed(error_message)) end
 				local operation_sequence, subfolder_prefix = results.create_operation_sequence(), key_prefix .. name .. "/"
 				check_has_objects(operation_sequence, subfolder_prefix, nil, callback, function(has_objects)
-					if has_objects then return callback(already_exists_error(name)) end
+					if has_objects then return callback(create_already_exists_error(name)) end
 					operation_sequence.set_current_operation(s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = key_prefix .. name, MaxKeys = 1 }, results_from_responses.create_response_callback(false, callback, function(response)
 						--: is(response, s3.ListObjectsV2_result)
 						-- Keys are sorted, so the exact name comes first.
 						local first_object = response.Contents and response.Contents[1]
-						if first_object and first_object.Key == key_prefix .. name then return callback(already_exists_error(name)) end
+						if first_object and first_object.Key == key_prefix .. name then return callback(create_already_exists_error(name)) end
 						operation_sequence.set_current_operation(s3.PutObject(connection, { Bucket = bucket, Key = subfolder_prefix, Body = "", IfNoneMatch = "*" }, function(put_response, outcome)
-							if put_response then callback(results.success(M.create_subfolder_entry(subfolder_prefix, name))) else callback(error_result_from_conditional_outcome(outcome, already_exists_error(name))) end
+							if put_response then callback(results.success(M.create_subfolder_entry(subfolder_prefix, name))) else callback(error_result_from_conditional_outcome(outcome, create_already_exists_error(name))) end
 						end))
 					end)))
 				end)

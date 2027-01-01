@@ -242,6 +242,19 @@ Folders and files:
 | `stamp` | an opaque text that changes whenever an item does, "" if unknown. An `entity_tag` is one |
 | `temporary_path` | the hidden `.NAME.part-…` that is renamed when it's complete |
 | `skip_reason` | why an entry isn't searched |
+| `permission_bits` | the lower nine bits of st_mode (inode(7)) |
+| `link_target` | the path that a symbolic link contains |
+| `item handle` | refers to one item on a disk, whatever happens to its path |
+| `extended attribute` | a named value that the file system stores with a file (xattr(7)) |
+| `app folder`, `fallback folder` | a folder with files of the app itself; the folder in memory that is used if it can't be written to |
+| `trash directory`, `info file`, `top directory` | as in the trash specification of freedesktop.org |
+| `container format` | a type of file that contains files, such as an archive or a program |
+| `embedded part` | a range of bytes in a file that can be opened as a file |
+| `archive item`, `archive listing` | one file, folder or link in an archive; all of them, with what the archive can't preserve when it's changed |
+| `archive segment` | bytes, or a range of the old archive, from which a changed archive is assembled |
+| `unpacked_bytes_before_…` | how much has to be unpacked before the content can be read |
+| `data_losses` | what an operation can't preserve, each with its item and the reason |
+| `property cache` | properties that were read from inside files, kept by folder, name and version |
 
 Search and indexes:
 
@@ -256,6 +269,35 @@ Search and indexes:
 | `case_fold_…` | convert texts for a comparison that ignores case, as in Unicode |
 | `fold_for_search` | converts a text to a form in which texts are equal that a search treats as the same: also without accents, and with Hiragana for Katakana |
 | `encode_texts`, `decode_texts` | a list of strings as one string with length prefixes |
+
+Disks, with the terms of UDisks2 and the Linux manual pages:
+
+| Term | Meaning |
+|---|---|
+| `disk`, `volume` | a drive, or a file that is attached as one; a partition that can contain files, or a whole disk without a partition table |
+| `partitioning` | the partitions that a disk has or will have |
+| `mount_point` | the path of the folder in which a volume is mounted |
+| `volume_format` | the file system or encryption format of a volume, such as "ext4" |
+| `available_bytes` | what the user can still write, as `f_bavail` of statvfs(3) |
+| `is_locked` | a volume is encrypted and its passphrase is required |
+| `eject` | unmount all volumes of a disk so that it can be removed |
+| `contained_bytes` | the sum of the sizes of all files in a folder, at any depth |
+
+Linux, with the terms of its manual pages:
+
+| Term | Meaning |
+|---|---|
+| `descriptor` | a file descriptor, as a `libc.Descriptor`; `fd` for the field and for short scopes |
+| `errno` | the number of an error of a system call; an `error_message` is made from it |
+| `socket_event_loop` | waits for descriptors and times, and calls their handlers (`linux.sockets`) |
+| `process_id` | the number of a process |
+| `exit_status` | how a process ended: its exit code or the signal that ended it |
+| `daemon` | a process that keeps running without the app, one for each folder (`linux.daemon`) |
+| `kernel info` | what /proc and /sys say about the computer (`linux.proc_and_sys`) |
+| `sysfs attribute` | a file in /sys with one value |
+| `mount_source` | what is mounted: a device or a remote folder |
+| `compositor GPU` | the graphics card that the compositor draws with |
+| `format modifier` | how the pixels of an image are arranged in memory (drm_fourcc.h) |
 
 Commands and processes:
 
@@ -534,7 +576,7 @@ In all parts:
 
 ## Modules and files
 
-A module is named for what it provides: a noun, singular or plural, or `<noun>_<verb>ing` if it's a process. Based on the first line of each file, not on its code. These are proposals: no file has been renamed.
+A module is named for what it provides: a noun, singular or plural, or `<noun>_<verb>ing` if it's a process. Based on the first line of each file, not on its code. These are proposals. Files in folders that are cleaned up already have their new names.
 
 | Now | Term |
 |---|---|

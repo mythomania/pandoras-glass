@@ -37,7 +37,7 @@ An archive comes from strangers. Nothing is ever written outside of the target f
 
 | The archive has | What happens |
 |---|---|
-| names with `..`, absolute names, a zero byte | not shown, not unpacked, listed in `problems` (`files/archive.lua`, `clean`) |
+| names with `..`, absolute names, a zero byte | not shown, not unpacked, listed in `problems` (`files/archive.lua`, `normalize_path`) |
 | a link that leads outside of what is copied | not created, reported as a loss |
 | a link, and an entry below it | the folder counts and the link isn't shown; the disk never follows links when it writes (`files/disk_worker_tasks.lua`) |
 | devices, pipes, sockets | not created, reported as a loss |
@@ -80,7 +80,7 @@ A thing inside an archive has no path, and other programs take files by path (`t
 "Compress…" (`compress`) makes one archive of the selected files and folders, beside the first of them. It asks for the format, then for the name, which is proposed: one item gives its own name without the ending, several give the name of the folder they're in. A name that is taken gets a number. Progress and stopping are those of copying (`pasting.transfer`), and undo removes the archive.
 
 - **The writer** (`files/archive_writer.lua`) takes the items and writes once, from the first byte to the last, a piece of a file at a time, so nothing holds a whole file or archive. Folders are written with everything in them, in the order of their names; links as links; anything else is left out and said afterwards.
-- **Formats** are those the app could already write: ZIP ("deflate", sizes behind the content, ZIP64 for files above 2 GB) and tar inside gzip with code of our own, and tar inside Zstandard through the system's libarchive, offered only once the library has packed a trial piece, as `files/formats/libarchive_single_file.lua` already packed with it. 7z isn't offered, because nothing here writes it. What the two kinds of writers share is in `files/formats/zip_parts.lua`, `tar_heads.lua` and `gzip_packer.lua`.
+- **Formats** are those the app could already write: ZIP ("deflate", sizes behind the content, ZIP64 for files above 2 GB) and tar inside gzip with code of our own, and tar inside Zstandard through the system's libarchive, offered only once the library has packed a trial piece, as `files/formats/libarchive_single_file.lua` already packed with it. 7z isn't offered, because nothing here writes it. What the two kinds of writers share is in `files/formats/zip_parts.lua`, `tar_headers.lua` and `gzip_packer.lua`.
 - **Nothing of it is there until all of it is**: the archive is written under a hidden `.NAME.part-…` name (`folder.add_file_in_chunks`) and removed when it fails or is stopped.
 - Only for what is on a disk of this computer; not in a web page, and not for what is inside an archive.
 

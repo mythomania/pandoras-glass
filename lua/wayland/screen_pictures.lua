@@ -156,7 +156,7 @@ local function capture_outputs(options, includes_pointer, callback)
 				output.is_y_inverted = read_u32(payload, 0) % 2 == 1
 			elseif opcode == 2 then -- ready
 				local format, shared_memory = output.buffer_format, output.shared_memory
-				local channels, buffer_pixels = format and CHANNEL_LAYOUTS[format.format], shared_memory and shared_memory:map()
+				local channels, buffer_pixels = format and CHANNEL_LAYOUTS[format.format], shared_memory and shared_memory:map_pixels()
 				if not format or not channels or not buffer_pixels then return finish(nil, "the screenshot can't be read") end
 				output.image = copy_upright(options.memory, buffer_pixels, format, channels, output.transform, output.is_y_inverted)
 				finish_if_complete()

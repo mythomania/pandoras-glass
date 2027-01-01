@@ -54,11 +54,11 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --:     outline = Function({ Function({ Optional(List(Entry)), Optional(String) }, {}) }, {}), target = Function({ Target, Function({ Optional(Number), Optional(Number) }, {}) }, {}), close = Function({}, {}) }
 --: Opened = Function({ Optional(Document), Optional(String), Optional(Boolean) }, {})
 --: Reader = { open = Function({ String, Optional(String), List(Font), Opened }, {}) }
---: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = files.FileSystem, memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), library = Function({}, { Optional(String) }) }
 -- turn: which of the processes, one after the other, it was asked for. answered: with the numbers, or nil and why
 --: Question = { numbers = List(Number), text = String, most_ms = Number, page = Optional(Number), turn = Optional(Number), answered = Function({ Optional(List(Number)), Optional(String) }, {}) }
---: Started = { process = processes.SandboxedProcess, file = files.File }
+--: Started = { process = processes.SandboxedProcess, file = files.OpenFile }
 
 local WRONG = "the reader process sent invalid data"
 
@@ -73,7 +73,7 @@ function M.reader(o)
 		--: returns()
 		local library = o.library()
 		if not library then return told(nil, 0, "PDFium isn't available", false) end
-		local file, why = o.files.open(path)
+		local file, why = o.files.open_file_for_reading(path)
 		if not file then return told(nil, 0, why or "it can't be read", false) end
 		local own = file
 		local size, trouble = own:size()

@@ -34,7 +34,7 @@ return function(native_root, modules, has_sqlite)
 	local system = dofile(native_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = native_root, only_c = true, libraries = { is_windows and "win" or has_sqlite and "sqlite" or nil, is_windows and has_sqlite and "sqlite" or nil } })
 	local c, memory = is_windows and system.libraries.win or system.c, system.memory
 	local system_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
-	local files = is_windows and system_files.files or system_files.on_disk()
+	local files = is_windows and system_files.files or system_files.get_file_system()
 	local path, hash = modules.require("path"), modules.require("web.hash")
 	local script_host = { files = files, memory = memory, c = c, sqlite = system.libraries.sqlite, native_path_from_path = files.native_path_from_path, os = jit.os, arch = jit.arch }
 
@@ -70,7 +70,7 @@ return function(native_root, modules, has_sqlite)
 	-- Files ------------------------------------------------------------------------------------------
 
 	function script_host.read_file(file_path) return require_value(files.read_file(file_path)) end
-	function script_host.replace_file(file_path, text) require_value(files.replace_file(file_path, text, true)) end
+	function script_host.replace_file(file_path, text) require_value(files.replace_file_without_sync(file_path, text)) end
 	function script_host.append_to_file(file_path, text)
 		local file = assert(io.open(script_host.native_path_from_path(file_path), "ab"))
 		assert(file:write(text))
@@ -81,13 +81,13 @@ return function(native_root, modules, has_sqlite)
 		if files.find_file_type(folder_path) == "dir" then return end
 		local parent_path = path.dirname(folder_path)
 		if parent_path ~= folder_path then script_host.make_dirs(parent_path) end
-		local is_created, error_message = (files.make_unsynced_dir or files.make_dir)(folder_path)
+		local is_created, error_message = (files.create_directory_without_sync or files.create_directory)(folder_path)
 		if not is_created and files.find_file_type(folder_path) ~= "dir" then fail(error_message) end
 	end
 	-- Returns the sorted names in a folder, only those that match the Lua pattern if there is one.
 	function script_host.list_names(folder, pattern)
 		local names = {}
-		for _, entry in ipairs(require_value(files.list(folder))) do
+		for _, entry in ipairs(require_value(files.list_directory(folder))) do
 			if not pattern or entry.name:find(pattern) then names[#names + 1] = entry.name end
 		end
 		return names
@@ -99,28 +99,28 @@ return function(native_root, modules, has_sqlite)
 			if not file_type then return end
 			if file_type == "dir" then
 				for _, name in ipairs(script_host.list_names(removed_path)) do script_host.remove_all(path.join(removed_path, name)) end
-				require_value(files.remove_dir(removed_path))
+				require_value(files.remove_empty_directory(removed_path))
 				return
 			end
 		end
-		require_value(files.remove(removed_path))
+		require_value(files.remove_file_or_link(removed_path))
 	end
 	-- Copies a file or a folder with its content. Keeps links as they are and files executable.
 	function script_host.copy_all(source_path, destination_path)
 		if files.is_link(source_path) then
-			require_value((files.make_unsynced_link or files.make_link)(require_value(files.read_link(source_path)), destination_path))
+			require_value((files.create_link_without_sync or files.create_link)(require_value(files.read_link(source_path)), destination_path))
 		elseif files.find_file_type(source_path) == "dir" then
 			script_host.make_dirs(destination_path)
 			for _, name in ipairs(script_host.list_names(source_path)) do script_host.copy_all(path.join(source_path, name), path.join(destination_path, name)) end
 		else
 			script_host.replace_file(destination_path, script_host.read_file(source_path))
 			local status = not is_windows and files.status(source_path)
-			if status and math.floor(status.rights / 64) % 2 == 1 then require_value(files.set_rights(destination_path, 493)) end -- 0755
+			if status and math.floor(status.permission_bits / 64) % 2 == 1 then require_value(files.set_permissions(destination_path, 493)) end -- 0755
 		end
 	end
 	-- Returns the hash in hexadecimal.
 	function script_host.sha256_hex_from_file(file_path)
-		local file, digest = require_value(files.open(file_path)), hash.create_sha256_digest()
+		local file, digest = require_value(files.open_file_for_reading(file_path)), hash.create_sha256_digest()
 		while true do
 			local bytes = require_value(file:read(1048576))
 			if bytes == "" then break end
@@ -162,7 +162,7 @@ return function(native_root, modules, has_sqlite)
 				previous_values[name] = os.getenv(name) or ""
 				ffi.C._putenv(name .. "=" .. (value or ""))
 			end
-			local process, error_message = start_native_process({ program_path = program_path, arguments = { unpack(command, 2) }, working_directory_path = options.working_directory or require_value(files.cwd()), max_memory_bytes = options.max_memory_bytes, pipe_mode = c.WIN_USUAL_PIPES })
+			local process, error_message = start_native_process({ program_path = program_path, arguments = { unpack(command, 2) }, working_directory_path = options.working_directory or require_value(files.get_working_directory()), max_memory_bytes = options.max_memory_bytes, pipe_mode = c.WIN_USUAL_PIPES })
 			for name, value in pairs(previous_values) do ffi.C._putenv(name .. "=" .. value) end
 			if not process then
 				io.stderr:write(error_message, "\n")
@@ -222,7 +222,7 @@ return function(native_root, modules, has_sqlite)
 			end
 		end
 	else
-		local termination_signals = modules.require("linux.termination_signals")(c)
+		local termination_signals = modules.require("linux.termination_signals").create_termination_signals(c)
 		ffi.cdef("int execve(const char *path, char *const *words, char *const *environment); int dup2(int from, int to); int fcntl(int fd, int what, ...); int close(int fd); int open(const char *path, int how, ...);")
 		-- Never written to, so polling it only waits.
 		local silent_pipe = assert(c.pipe2(c.O_CLOEXEC))
@@ -300,18 +300,18 @@ return function(native_root, modules, has_sqlite)
 				end
 				local file
 				if output_target == "text" then
-					file = require_value(files.in_memory("output", ""))
+					file = require_value(files.create_memory_file("output", ""))
 					captured_output = file
 				else
-					if files.find_file_type(output_target[1]) then require_value(files.remove(output_target[1])) end
-					file = require_value(files.create(output_target[1]))
-					require_value(files.set_rights(output_target[1], 420)) -- 0644
+					if files.find_file_type(output_target[1]) then require_value(files.remove_file_or_link(output_target[1])) end
+					file = require_value(files.create_private_file(output_target[1]))
+					require_value(files.set_permissions(output_target[1], 420)) -- 0644
 					child_files[#child_files + 1] = file
 				end
 				return file.fd:get_number()
 			end
 			if options.input then
-				child_files[1] = require_value(files.in_memory("input", options.input))
+				child_files[1] = require_value(files.create_memory_file("input", options.input))
 				require_value(child_files[1]:seek(0))
 			end
 			local stdout_descriptor = options.output and open_output_target(options.output) or c.STDOUT_FILENO
@@ -322,7 +322,7 @@ return function(native_root, modules, has_sqlite)
 			if stderr_descriptor then redirect(2, stderr_descriptor) end
 			local _, file_actions = c.posix_spawn_file_actions_init()
 			if options.working_directory then assert(c.posix_spawn_file_actions_addchdir_np(file_actions, options.working_directory)) end
-			local process_id, errno = termination_signals.spawn(program_path, file_actions, nil, command, environment_entries)
+			local process_id, errno = termination_signals.spawn_with_unblocked_signals(program_path, file_actions, nil, command, environment_entries)
 			restore_descriptors()
 			c.posix_spawn_file_actions_destroy(file_actions)
 			for _, file in ipairs(child_files) do file:close() end
@@ -420,7 +420,7 @@ return function(native_root, modules, has_sqlite)
 		local lock_descriptors = {}
 		for index = 1, max_lock_count do
 			local lock_path = ("/tmp/%s-%d-%d"):format(name, c.getuid(), index)
-			local lock_file = files.create(lock_path)
+			local lock_file = files.create_private_file(lock_path)
 			if lock_file then lock_file:close() end
 			-- Without O_CLOEXEC: started programs inherit the lock and hold it as long as they run.
 			lock_descriptors[index] = assert(c.open(lock_path, c.O_RDONLY), "cannot open " .. lock_path)
@@ -433,22 +433,22 @@ return function(native_root, modules, has_sqlite)
 	function script_host.create_temporary_folder(parent_folder)
 		parent_folder = parent_folder or require_value(files.path_from_native_path(is_windows and os.getenv("TEMP") or script_host.find_environment_variable("TMPDIR") or "/tmp"))
 		local folder = parent_folder .. "/pdog." .. hash.hex_from_bytes((is_windows and system_files.random_bytes or system_files.random)(8))
-		require_value(files.make_private(folder))
+		require_value(files.create_private_directories(folder))
 		return folder
 	end
 	local depth = 0
 	-- Returns what body(folder) returns. Removes the folder afterwards, also if body fails or this process is asked to end: then it waits for
 	-- the running program and starts no more.
 	function script_host.with_temporary_folder(body, parent_folder)
-		local termination_signals = not is_windows and modules.require("linux.termination_signals")(c)
-		if termination_signals and depth == 0 then termination_signals.hold(true) end
+		local termination_signals = not is_windows and modules.require("linux.termination_signals").create_termination_signals(c)
+		if termination_signals and depth == 0 then termination_signals.set_termination_deferred(true) end
 		local folder = script_host.create_temporary_folder(parent_folder)
 		depth = depth + 1
 		local pcall_results = { pcall(body, folder) }
 		local is_removed, error_message = pcall(script_host.remove_all, folder)
 		depth = depth - 1
 		-- Ends this process if it was asked to end meanwhile.
-		if termination_signals and depth == 0 then termination_signals.hold(false) end
+		if termination_signals and depth == 0 then termination_signals.set_termination_deferred(false) end
 		if not pcall_results[1] then error(pcall_results[2], 0) end
 		if not is_removed then error(error_message, 0) end
 		return unpack(pcall_results, 2, table.maxn(pcall_results))

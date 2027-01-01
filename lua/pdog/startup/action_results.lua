@@ -4,7 +4,7 @@
 -- A caller connects only after it has handed its action over, so the action can be done, and the program over, before that. Then its result is left as a file, which the caller finds: once the file with
 -- its action is gone, it was taken, and whoever took it either listens still or has left the result before it stopped listening. Without either, it was killed.
 --
---   answers({ serve, path, wake, now_ms, log, read_input, who_of, leave_result, is_untaken }) -> Answers. serve: linux.request_socket's; path: of the socket file
+--   answers({ serve, path, wake, now_ms, log, read_input, who_of, leave_result, is_untaken }) -> Answers. serve: linux.request_socket's ServeRequests; path: of the socket file
 --     read_input(ticket): what the start with this ticket had on its standard input and handed over, or nil. who_of(process): which program a process is (Who), or nil if nobody knows
 --     leave_result(ticket, result): for a caller that isn't connected. is_untaken(ticket): whether the action with this ticket hasn't been taken yet
 --   expect(ticket) -> Expected: an action was taken that has this ticket; to be called before anything else happens. finish(status, text): its result, once; status: asked.EXIT, text: what the caller prints
@@ -64,7 +64,7 @@ return function(o)
 	local stop, why = o.serve(o.path, function(ticket, waiter)
 		--: is(ticket, String); is(waiter, answering.RequestConnection)
 		local one = of(ticket)
-		local result, process, known = one.result, waiter.process, one.known
+		local result, process, known = one.result, waiter.client_process_id, one.known
 		-- Now, while it waits: later the number can be another process's.
 		if process then one.who = o.who_of(process) end
 		if one.who and known then known() end

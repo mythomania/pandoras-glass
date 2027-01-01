@@ -20,7 +20,7 @@ local function world(all)
 	local own = { all = all, tools = tools }
 	local function file(path)
 		local was = all[path]
-		return { size_bytes = #was, read = function(told) told(results.success(all[path])) return RUNNING end, read_part = function(range, told) told(results.success(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
+		return { size_bytes = #was, read = function(told) told(results.success(all[path])) return RUNNING end, read_part = function(range, told) told(results.success(all[path]:sub(range.from_byte + 1, range.from_byte + range.byte_count))) return RUNNING end, replace = function(content, told)
 			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.success(file(path))) end
 			return RUNNING
 		end }

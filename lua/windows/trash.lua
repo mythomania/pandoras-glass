@@ -10,7 +10,7 @@ local trash_interface = require("files.trash")
 local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
---: TrashDependencies = { get_folder = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = file_system.Files }
+--: TrashDependencies = { get_folder = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, files = file_system.FileSystem }
 
 local function create_trash(dependencies)
 	--: is(dependencies, TrashDependencies)
@@ -48,7 +48,7 @@ local function create_trash(dependencies)
 		--: is(trashed_path, String)
 		--: returns()
 		local folder_path, file_name = trashed_path:match("^(.*/)%$R([^/]+)$")
-		if folder_path and file_name then files.remove(folder_path .. "$I" .. file_name) end
+		if folder_path and file_name then files.remove_file_or_link(folder_path .. "$I" .. file_name) end
 	end
 
 	return { move_path_to_trash = function(file_path, expected_version, callback)
@@ -77,17 +77,17 @@ local function create_trash(dependencies)
 		-- free path next to file_path.
 		local stem, extension = file_path:match("^(.+)(%.[^./]+)$")
 		local suffix_number, free_path = 1, file_path
-		while not files.is_free(free_path) do
+		while not files.is_path_free(free_path) do
 			suffix_number = suffix_number + 1
 			free_path = (stem or file_path) .. " " .. suffix_number .. (extension or "")
 		end
 		local has_succeeded, error_message = files.replace_file(free_path, content)
 		if not has_succeeded then return callback(nil, error_message or "it can't be written") end
 		move_to_recycle_bin(free_path, function(trashed_path, move_error)
-			if not trashed_path then files.remove(free_path) end
+			if not trashed_path then files.remove_file_or_link(free_path) end
 			callback(trashed_path, move_error)
 		end)
-	end, delete = function(trashed_path, expected_version, callback)
+	end, delete_permanently = function(trashed_path, expected_version, callback)
 		return folder.remove_entry_with_contents_if_unchanged(dependencies.get_folder(paths.dirname(trashed_path)), get_file_name(trashed_path), expected_version, function(result)
 			if result.discriminator ~= "done" then return callback(results.error_message_from_result(result)) end
 			remove_info_file(trashed_path)

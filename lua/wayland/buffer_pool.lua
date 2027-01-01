@@ -22,14 +22,14 @@ local u32 = wire.u32
 
 --: local SharedMemory = descriptors.SharedMemory
 -- painter: Identifies the card's process that has the image. After a restart of the process, the card has another painter.
---: GpuImage = { card = cards.Card, painter = gpu_painter.GpuPainter, id = Number, width = Number, height = Number }
+--: GpuImage = { card = cards.GpuProcess, painter = gpu_painter.GpuPainter, id = Number, width = Number, height = Number }
 -- Has either shared_memory and pixels, or gpu_image.
 -- id: nil until the card has created the buffer.
 -- is_in_use: Whether the compositor may still read it.
 -- stale_rects: What changed since it was last drawn.
 --: SurfaceBuffer = {
 --:   id = Optional(Number), width = Number, height = Number, shared_memory = Optional(SharedMemory), pixels = Optional(memory.UInt32s),
---:   gpu_image = Optional({ card = cards.Card, painter = gpu_painter.GpuPainter, id = Number }), is_in_use = Boolean,
+--:   gpu_image = Optional({ card = cards.GpuProcess, painter = gpu_painter.GpuPainter, id = Number }), is_in_use = Boolean,
 --:   stale_rects = List(region.PixelBounds),
 --: }
 -- card: nil: Only use the CPU.
@@ -39,7 +39,7 @@ local u32 = wire.u32
 --: BufferPoolOptions = {
 --:   connection = connections.Connection, shm_id = Number, memory = memory.Memory,
 --:   create_shared_memory = Function({ Number }, { Optional(SharedMemory), Optional(String) }), glyph_images = glyph_images.GlyphImages,
---:   card = Optional(cards.Card), dmabuf = Optional(dmabufs.Dmabuf), is_translucent = Boolean, on_release = Function({}, {}),
+--:   card = Optional(cards.GpuProcess), dmabuf = Optional(dmabufs.Dmabuf), is_translucent = Boolean, on_release = Function({}, {}),
 --: }
 
 local BufferPool = {}
@@ -67,20 +67,20 @@ function BufferPool:destroy_buffer(buffer)
 	if id then self.options.connection:destroy(id, 0) end
 	if shared_memory then shared_memory:free() end
 	if gpu_image then
-		if gpu_image.card:writer() == gpu_image.painter then gpu_image.card:release_image(gpu_image.id) end
-		gpu_image.card:give_id(gpu_image.id)
+		if gpu_image.card:get_painter() == gpu_image.painter then gpu_image.card:release_image(gpu_image.id) end
+		gpu_image.card:release_image_id(gpu_image.id)
 	end
 end
 
 -- Adds a buffer on the card. The compositor only gets it when it contains the first image.
 function BufferPool:add_gpu_buffer(dmabuf, card, painter, width, height)
-	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.Card); is(painter, gpu_painter.GpuPainter); is(width, Number); is(height, Number)
+	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.GpuProcess); is(painter, gpu_painter.GpuPainter); is(width, Number); is(height, Number)
 	--: returns(SurfaceBuffer)
-	local image_id = card:new_id()
+	local image_id = card:allocate_image_id()
 	local buffer = { id = nil, width = width, height = height, shared_memory = nil, pixels = nil,
 		gpu_image = { card = card, painter = painter, id = image_id }, is_in_use = false, stale_rects = { { 0, 0, width, height } } }
 	--: is(buffer, SurfaceBuffer)
-	card:export(image_id, width, height, dmabuf.modifiers, function(export)
+	card:export_image(image_id, width, height, dmabuf.modifiers, function(export)
 		if not export then return end
 		-- It may have been destroyed meanwhile.
 		local is_in_pool = false
@@ -100,7 +100,7 @@ function BufferPool:add_shared_memory_buffer(width, height)
 	--: returns(SurfaceBuffer)
 	local shared_memory, error_message = self.options.create_shared_memory(width * height * 4)
 	if not shared_memory then error(error_message or "", 0) end
-	local pixels = shared_memory:map()
+	local pixels = shared_memory:map_pixels()
 	if not pixels then error("cannot map shared memory", 0) end
 	local connection = self.options.connection
 	local pool_id, id = connection:new_id(), connection:new_id()
@@ -165,13 +165,13 @@ function BufferPool:draw_on_cpu(buffer, display_list, changed_rects, scale)
 end
 
 function BufferPool:draw_on_gpu(card, painter, buffer, display_list, changed_rects, scale, on_drawn)
-	--: is(card, cards.Card); is(painter, gpu_painter.GpuPainter); is(buffer, SurfaceBuffer); is(display_list, display_lists.DisplayList)
+	--: is(card, cards.GpuProcess); is(painter, gpu_painter.GpuPainter); is(buffer, SurfaceBuffer); is(display_list, display_lists.DisplayList)
 	--: is(changed_rects, List(region.PixelBounds)); is(scale, Number); is(on_drawn, frame_renderer.FrameDrawnCallback)
 	--: returns()
 	local width, height, rects, canvas = buffer.width, buffer.height, changed_rects, self.gpu_canvas
 	if not canvas or canvas.painter ~= painter or canvas.width ~= width or canvas.height ~= height then
 		self:release_gpu_canvas()
-		canvas = { card = card, painter = painter, id = card:new_id(), width = width, height = height } --: is(canvas, GpuImage)
+		canvas = { card = card, painter = painter, id = card:allocate_image_id(), width = width, height = height } --: is(canvas, GpuImage)
 		self.gpu_canvas, self.raster_surface, self.deferred_tasks, self.finished_deferred_rects = canvas, nil, {}, {}
 		painter:create_image(canvas.id, width, height)
 		rects = region.clip_to_size({ { 0, 0, width, height } }, width, height)
@@ -269,7 +269,7 @@ function BufferPool:release_gpu_canvas()
 	if not canvas then return end
 	self.gpu_canvas = nil
 	canvas.painter:release_image(canvas.id)
-	canvas.card:give_id(canvas.id)
+	canvas.card:release_image_id(canvas.id)
 end
 
 function BufferPool:draw(display_list, changed_rects, width, height, scale, on_drawn)
@@ -277,8 +277,8 @@ function BufferPool:draw(display_list, changed_rects, width, height, scale, on_d
 	--: is(scale, Number); is(on_drawn, frame_renderer.FrameDrawnCallback)
 	--: returns()
 	local card, dmabuf = self.options.card, self.options.dmabuf
-	if card and dmabuf then dmabuf:prepare(card) elseif card then card:prefer(nil, nil) end
-	local painter = card and card:writer()
+	if card and dmabuf then dmabuf:prepare(card) elseif card then card:set_compositor_gpu(nil, nil) end
+	local painter = card and card:get_painter()
 	local stays_on_card = card and dmabuf and painter and dmabuf:can_share_images(card, width, height)
 	local buffer = self:take_free_buffer(width, height, stays_on_card and painter or nil)
 	if not buffer then error("the compositor has all buffers", 0) end
@@ -304,7 +304,7 @@ function BufferPool:close()
 	local canvas = self.gpu_canvas
 	self:release_gpu_canvas()
 	-- Release it on the card now, instead of when something else is drawn.
-	if canvas and canvas.card:writer() == canvas.painter then canvas.card:submit_commands(nil, function() end) end
+	if canvas and canvas.card:get_painter() == canvas.painter then canvas.card:submit_commands(nil, function() end) end
 end
 --: extends(BufferPool, frame_renderer.FrameRenderer)
 
