@@ -2,7 +2,8 @@
 --
 -- M.of_step(step, modules, note): calls note(name, status) for each name that `find` or `where` says and `write` doesn't. step: of changes.lua, with where_node and with_nodes
 --   -> gone_of(bound, values, note): calls note(name) for each name at a place whose text a condition or `with` asks for and that `write` doesn't keep
---   status: "name"; "symbol": only what a symbol stands for has to change, so others can have the same name; "value": a text that is no name, or what the language provides
+--   status: "name"; "symbol": only what a symbol stands for has to change, so others can have the same name; "value": a text that is no name, so only in quotes is it the same;
+--   "language": what the language provides, which code can also have as the name of a field
 -- M.renamed(source, edits, modules, note): calls note(name) for each name that an edit replaces by another one, which is how a name is known that `with` or a hole brings. modules: { [name] = true }: what
 --   stands for a module there
 -- M.stronger(one, other) -> the status that counts for a name that has both
@@ -18,7 +19,7 @@ local M = {}
 -- The words of annotations. No change does away with them.
 local WORDS = {}
 for word in ("is returns extends String Number Boolean Function Method Optional List Map Set OneOf Rest Mutable Top"):gmatch("%S+") do WORDS[word] = true end
-local STRENGTH = { value = 1, symbol = 2, name = 3 }
+local STRENGTH = { value = 1, language = 1, symbol = 2, name = 3 }
 
 function M.stronger(one, other)
 	return one and (not other or STRENGTH[one] >= STRENGTH[other]) and one or other
@@ -44,7 +45,7 @@ function M.of_step(step, modules, note)
 	local is_symbol = {}
 	for _, symbol in ipairs(step.find.symbols) do
 		local name = symbol.names[#symbol.names]
-		if name then note_gone(name, symbol.global and "value" or "symbol") end
+		if name then note_gone(name, symbol.global and "language" or "symbol") end
 	end
 	local function visit(part, is_key)
 		if part.symbol then return end

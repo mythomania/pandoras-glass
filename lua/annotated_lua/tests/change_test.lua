@@ -152,6 +152,8 @@ leaves("a string that becomes another one", { ["lua/a.lua"] = "return { is = \"w
 	[[return { steps = { { find = "{ $$a, is = 'was_read', $$b }", write = "{ $$a, is = 'was_seen', $$b }" } } }]], "text", { "lua/b.lua:1", "page/a.js:1" }, 3)
 leaves("a string that becomes something else", { ["lua/a.lua"] = "return { side = \"left\" }\n", ["lua/b.lua"] = "-- what is left\nreturn function(a) return a.side == [[left]] end\n", ["data/a.json"] = "{\"side\": \"left\"}\n" },
 	[[return { steps = { { find = "{ side = 'left' }", write = "{ side = 1 }" } } }]], "text", { "lua/b.lua:2", "data/a.json:1" })
+leaves("a function of the language that is passed on", { ["lua/a.lua"] = "-- type\nlocal M = {}\nfunction M.b(a, map) return type(a), map(a, type), a.type, { type = 1 } end\nreturn M\n" },
+	[[return { steps = { { find = "type($x)", write = "$x" } } }]], "text", { "lua/a.lua:3" })
 leaves("two names that change at once", { ["lua/a.lua"] = "return function(a) return a.rows_now.keys_now end\n", ["docs/a.md"] = "rows_now and keys_now\n" },
 	[[return { steps = { { find = "$a.$one.$two", where = "text($one):find('_now$') ~= nil", with = { ["$New"] = "text($one) .. text($two)" }, write = "$a.$New" } } }]], "text", { "docs/a.md:1" }, 2)
 leaves("a name beside signs that aren't ASCII", { ["lua/a.lua"] = "return function(a) return a.rows_now end\n", ["docs/a.md"] = "“rows_now”—rows_now…\n", ["data/b.bin"] = "\0\141rows_now\200" }, literal, "text", { "docs/a.md:1", "data/b.bin:1" }, 3)

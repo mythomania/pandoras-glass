@@ -14,12 +14,16 @@ return {
 ```
 
 ```
-git ls-files -z '*.lua' '*.md' 'page/*.js' | bin/pdog start=annotated_lua.run change.lua move.lua
+git ls-files -z | bin/pdog start=annotated_lua.run change.lua move.lua
 ```
 
 That shows what it would do and writes nothing. `--write` saves, unless the checker finds errors that weren't there before. All files are saved, or none: a run that is stopped while it saves is finished by the next one.
 
-- `--list changed`, `open`, `uses`, `errors` or `text` prints all of one part, a line for each place. Without it, each group has a count and a few examples.
+It looks for the old names in every file that it's given, whatever kind it is, so give it all of them. A file that isn't given, such as a new one that git doesn't know yet, can't be seen.
+
+The last line says "not finished", and the program fails, as long as there is a new error, an old name, another use or a place to look at, even if what could be changed was saved. An old name that is meant to stay keeps it so: somebody has to look at it.
+
+- `--list changed`, `open`, `uses`, `text`, `similar`, `others` or `errors` prints all of one part, a line for each place. Without it, each group has a count and a few examples.
 - `--no-check` leaves out the checker, for trying out a pattern. `--in <folder or file>` only changes what is there.
 
 The steps are all matched against the code as it is now. A step without `write` only finds.
@@ -54,6 +58,10 @@ The steps are all matched against the code as it is now. A step without `write` 
 - **Places,** and for each step that has none, that it has none.
 - **Left as they are, to look at:** places that it can't decide, such as a key of raw JSON or a value without a type, and those where the result would be wrong: a comment or a call would be lost, or a name would be another variable.
 - **Other uses** of what `find` and `refers_to` name, in a form that no step has. They are often what a change still lacks.
-- **Names that go** and still stand in strings, comments and docs.
+- **Old names that are left** after the change, in code, strings, comments, docs, data and any other file, also outside of `--in`. A name is old if `find` or `where` has it and `write` doesn't, or if a place had it where `write` has another one.
+- **Parts of other names, or other spellings,** such as `on_changed_rows` and `changedRows`. They don't keep a change from being finished, and neither do the next ones, but the last line counts them.
+- **The same word as something else:** a field of that name whose type shows that it isn't the one meant, or, for a text that was replaced, the word outside of quotes.
 - **Generated files,** and the programs that have to write it from now on.
 - **New errors.** A declaration can be changed by a step as well, so a finished change has none.
+
+It can't see a name that is only put together while the program runs, such as `"changed_" .. kind`, or one in a packed or encoded file. After a change whose new names are computed was saved, a second run no longer knows the old ones, so look at what the first one lists.

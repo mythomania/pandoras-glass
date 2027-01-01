@@ -243,7 +243,11 @@ end
 local function line_of(source, from) return tostring(source_file.place(source, from)):match("^%d+") end
 local function one_line(text, most)
 	text = text:gsub("%s+", " ")
-	return #text > most and text:sub(1, most - 3) .. "..." or text
+	if #text <= most then return text end
+	local last = most - 3
+	-- No part of a character
+	while last > 0 and text:find("^[\128-\191]", last + 1) do last = last - 1 end
+	return text:sub(1, last) .. "..."
 end
 -- Two texts in a line, without most of what is the same at their start
 local function before_and_after(old, new)
@@ -635,7 +639,7 @@ do
 					for _, one in ipairs(listed_at) do
 						if old and one.from <= old and old <= one.to then return end
 					end
-					local part, is_something_else = "text", status == "value" and not (text:find("^[\"']", from - 1) and text:sub(from - 1, from - 1) == text:sub(to + 1, to + 1))
+					local part, is_something_else = "text", (status == "value" or status == "language") and not (text:find("^[\"']", from - 1) and text:sub(from - 1, from - 1) == text:sub(to + 1, to + 1))
 					if is_binary then place = "in files that aren't text"
 					elseif not is_lua[path] then place = "in files that aren't Lua"
 					elseif not chunk then place = "in files that can't be read as Lua"
@@ -648,14 +652,17 @@ do
 						is_something_else = is_something_else and not is_whole or status == "symbol" and old and result and result.others[old_of(start) or 0] or false
 						if kind == "comment" or kind == "long_comment" then place = "in comments"
 						elseif kind == "string" or kind == "long_string" then place = is_whole and "as a whole string" or "within strings"
-						else place = "in code" end
+						else
+							place = "in code"
+							if status == "language" then is_something_else = text:find("^[.:]", from - 1) ~= nil or text:find("^%s*=[^=]", to + 1) ~= nil end
+						end
 					end
 					if not old then place = place .. ", which the change writes" end
-					if is_something_else then part, place = "others", status == "value" and "isn't in quotes, " .. place or "for something else, as its type or its declaration says" end
+					if is_something_else then part, place = "others", status == "symbol" and "for something else, as its type or its declaration says" or "as a word, " .. place end
 					add(part, said .. place, path, is_binary and "1" or line_of(text, from), not is_binary and line_around(text, from) or nil)
 				end)
 			end
-			if not is_binary and status ~= "value" then
+			if not is_binary and (status == "name" or status == "symbol") then
 				old_names.each_similar(name, text, function(from, to)
 					read_it()
 					local first, last = from, to
@@ -670,7 +677,7 @@ do
 		for _, path in ipairs(all_paths) do
 			look_through(path)
 			for _, name in ipairs(order) do
-				if goes[name] ~= "value" then old_names.each(name, path, function() add("similar", "'" .. one_line(name, 40) .. "' in the name of a file", path, 1) end) end
+				if goes[name] == "name" or goes[name] == "symbol" then old_names.each(name, path, function() add("similar", "'" .. one_line(name, 40) .. "' in the name of a file", path, 1) end) end
 			end
 		end
 		for path in pairs(exception_lists) do
