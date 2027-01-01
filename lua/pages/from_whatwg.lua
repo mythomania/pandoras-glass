@@ -115,7 +115,7 @@ for _, group in ipairs(load_json("encodings.json").items) do
 	end
 end
 write(output_folder .. "/charsets.lua", "encodings.json and indexes.json of https://encoding.spec.whatwg.org/",
-	"local M = {}\n\nM.labels = {\n", format_list_items(label_items), "\n}\n--: is(M.encoding_names_by_label, Map(String, String))\n\nM.bytes = {\n", table.concat(character_lines, "\n"),
+	"local M = {}\n\nM.encoding_names_by_label = {\n", format_list_items(label_items), "\n}\n--: is(M.encoding_names_by_label, Map(String, String))\n\nM.single_byte_characters = {\n", table.concat(character_lines, "\n"),
 	"\n}\n--: is(M.single_byte_characters, Map(String, String))\n\nreturn M\n")
 
 local parts = {}
