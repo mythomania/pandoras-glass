@@ -51,11 +51,11 @@ return function(options)
 		return opened
 	end
 	if options.companion_of then
-		local worker_context, socket = require("linux.worker_process").inside(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root)
+		local worker_context, socket = require("linux.worker_process").create_worker_context(system_options.c, system_options.memory, tonumber(options.companion_of), architecture, options.root)
 		local open_pictures = nil
 		if worker_context and requested_libraries.harfbuzz then
 			open_pictures = function(image_options)
-				return require("linux.worker_images")({ c = system_options.c, own_harfbuzz = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket = socket, now_ms = worker_context.now_ms, seconds_since_1970 = worker_context.now_unix_seconds }, image_options)
+				return require("linux.worker_images").create_worker_images({ c = system_options.c, harfbuzz_library = requested_libraries.harfbuzz, memory = system_options.memory, architecture = architecture, root = options.root, socket_event_loop = socket, now_ms = worker_context.now_ms, now_unix_seconds = worker_context.now_unix_seconds }, image_options)
 			end
 		end
 		return worker_context, requested_libraries, open_pictures

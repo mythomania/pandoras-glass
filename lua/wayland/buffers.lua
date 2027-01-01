@@ -32,10 +32,10 @@ local u32 = wire.u32
 --: local SharedMemory = descriptors.SharedMemory
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
 -- The picture on the card. writer: identifies the card's process that has it
---: OnCard = { card = cards.Card, writer = on_card.GpuPainter, id = Number, w = Number, h = Number }
+--: OnCard = { card = cards.GpuProcess, writer = on_card.GpuPainter, id = Number, w = Number, h = Number }
 -- Either memory or place (on the card) is set. id: nil until the card has created it
 -- stale: what changed since it was last drawn. px: its pixels, if it's in shared memory.
---: Buffer = { id = Optional(Number), w = Number, h = Number, memory = Optional(SharedMemory), px = Optional(memory.UInt32s), place = Optional({ card = cards.Card, writer = on_card.GpuPainter, id = Number }), busy = Boolean, stale = List(region.PixelBounds) }
+--: Buffer = { id = Optional(Number), w = Number, h = Number, memory = Optional(SharedMemory), px = Optional(memory.UInt32s), place = Optional({ card = cards.GpuProcess, writer = on_card.GpuPainter, id = Number }), busy = Boolean, stale = List(region.PixelBounds) }
 
 local Pool = {}
 Pool.__index = Pool
@@ -61,20 +61,20 @@ function Pool:drop(b)
 	if id then self.conn:destroy(id, 0) end
 	if own then own:free() end
 	if place then
-		if place.card:writer() == place.writer then place.card:release_image(place.id) end
-		place.card:give_id(place.id)
+		if place.card:get_painter() == place.writer then place.card:release_image(place.id) end
+		place.card:release_image_id(place.id)
 	end
 end
 
 -- A buffer on the card. The compositor only gets it once it contains the first picture.
 function Pool:add_on_card(dmabuf, card, writer, w, h)
-	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.Card); is(writer, on_card.GpuPainter)
+	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.GpuProcess); is(writer, on_card.GpuPainter)
 	--: is(w, Number); is(h, Number)
 	--: returns(Buffer)
-	local id = card:new_id()
+	local id = card:allocate_image_id()
 	local b = { id = nil, w = w, h = h, memory = nil, px = nil, place = { card = card, writer = writer, id = id }, busy = false, stale = { { 0, 0, w, h } } }
 	--: is(b, Buffer)
-	card:export(id, w, h, dmabuf.modifiers, function(export)
+	card:export_image(id, w, h, dmabuf.modifiers, function(export)
 		if not export then return end
 		-- It may have been dropped meanwhile.
 		local is_here = false
@@ -156,7 +156,7 @@ function Pool:draw_here(b, list, changed, scale)
 end
 
 function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
-	--: is(card, cards.Card)
+	--: is(card, cards.GpuProcess)
 	--: is(writer, on_card.GpuPainter)
 	--: is(b, Buffer)
 	--: is(list, lists.DisplayList)
@@ -166,7 +166,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 	local w, h, rects, on = b.w, b.h, changed, self.on
 	if not on or on.writer ~= writer or on.w ~= w or on.h ~= h then
 		self:leave_card()
-		on = { card = card, writer = writer, id = card:new_id(), w = w, h = h }
+		on = { card = card, writer = writer, id = card:allocate_image_id(), w = w, h = h }
 		--: is(on, OnCard)
 		self.on, self.surface, self.later, self.fresh = on, nil, {}, {}
 		writer:create_image(on.id, w, h)
@@ -248,7 +248,7 @@ function Pool:leave_card()
 	if not on then return end
 	self.on = nil
 	on.writer:release_image(on.id)
-	on.card:give_id(on.id)
+	on.card:release_image_id(on.id)
 end
 
 function Pool:draw(list, changed, w, h, scale, done)
@@ -257,8 +257,8 @@ function Pool:draw(list, changed, w, h, scale, done)
 	--: is(done, pictures.Done)
 	--: returns()
 	local card, dmabuf = self.card, self.dmabuf
-	if card and dmabuf then dmabuf:prepare(card) elseif card then card:prefer(nil, nil) end
-	local writer = card and card:writer()
+	if card and dmabuf then dmabuf:prepare(card) elseif card then card:set_compositor_gpu(nil, nil) end
+	local writer = card and card:get_painter()
 	local stays = card and dmabuf and writer and dmabuf:works(card, w, h)
 	local b = self:take(w, h, stays and writer or nil)
 	if not b then error("the compositor has all buffers", 0) end
@@ -284,12 +284,12 @@ function Pool:close()
 	local on = self.on
 	self:leave_card()
 	-- Release it on the card now, instead of when something else is drawn.
-	if on and on.card:writer() == on.writer then on.card:submit_commands(nil, function() end) end
+	if on and on.card:get_painter() == on.writer then on.card:submit_commands(nil, function() end) end
 end
 --: extends(Pool, pictures.Pictures)
 
 return function(conn, shm, new, shared_memory, glyphs, card, dmabuf, translucent, on_release)
-	--: is(card, Optional(cards.Card))
+	--: is(card, Optional(cards.GpuProcess))
 	--: is(dmabuf, Optional(dmabufs.Dmabuf))
 	--: is(conn, Connection)
 	--: is(on_release, Function({}, {}))

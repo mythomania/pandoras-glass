@@ -19,7 +19,7 @@ local noting = setmetatable({ posix_spawn = function(...)
 	last_pid = pid
 	return pid, why
 end }, { __index = c })
-local start_one = processes({ start_process = require("linux.sandboxed_process")({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,
+local start_one = processes({ start_process = require("linux.sandboxed_process").create_sandboxed_process_starter({ c = noting, memory = memory, architecture = support.architecture, root = support.root, socket_event_loop = sockets,
 	read_file = read_file, now_ms = support.now_ms }), schedule = sockets.schedule, now_ms = support.now_ms, log = function(text) log[#log + 1] = text end })
 
 local pids = setmetatable({}, { __mode = "k" })

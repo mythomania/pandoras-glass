@@ -407,7 +407,7 @@ lua/games/game.lua: Game Language Library
 lua/games/minesweeper.lua: Board
 lua/games/save_backups.lua: ErrorCallback
 lua/games/steam.lua: ErrorCallback
-lua/gpu/vulkan_device.lua: Listed Export Use Picture Buffer Shared Room Part By Draw Copy Drawing Reading Solid Step Order
+lua/gpu/vulkan_device.lua: Listed Use Picture Buffer Shared Room Part By Draw Copy Drawing Reading Solid Step Order
 lua/gpu/gpu_list.lua: Files Card
 lua/gpu/drivers.lua: Machine
 lua/gpu/shader_termination.lua: Step Block
@@ -456,7 +456,7 @@ lua/input/dbus.lua: Options Reply Match Listener Call Message MethodReply
 lua/input/dbus_value.lua: Text Items Variant Value
 lua/input/input_method.lua: System Segment Preedit Update Rect Field Key Waiting Told Attribute
 lua/input/keyboard.lua: Event
-lua/input/xkb.lua: Modifier Entry Type Group Key Level Call Pair Named Mapped Types
+lua/input/xkb.lua: Entry Type Group Key Level Call Pair Named Mapped Types
 lua/kernel/sysfs_documentation.lua: Fact
 lua/kernel/netlink.lua: Attribute Attributes Operation Message Family
 lua/kernel/yaml.lua: Node
@@ -471,37 +471,9 @@ lua/flashcards/note_flashcards.lua: Rules Options Side Asked Origin
 lua/lens/window_lens.lua: Tool
 lua/lens/lens.lua: Amount Button
 lua/lens/desktop_lens.lua: Options Pane Popup Target
-lua/linux/local_ip_addresses.lua: Network
-lua/linux/resource_availability.lua: Options
-lua/linux/gpu_process.lua: Done File Sent Modifier Export Options Writer
-lua/linux/clipboards.lua: Options
-lua/linux/commands.lua: Options Seen Snapshot
-lua/linux/worker_process.lua: Options
-lua/linux/desktops.lua: Files Options
-lua/linux/tcp_client.lua: Options Allowed Found
-lua/linux/drives.lua: Options
-lua/linux/fonts.lua: Options
-lua/linux/gnome_desktop.lua: Options
-lua/linux/kwin_desktop.lua: Files Options Asked
-lua/linux/seccomp_filter.lua: Step
-lua/linux/sandboxed_process.lua: Options
-lua/linux/sandboxed_process_child.lua: System
-lua/linux/proc_and_sys.lua: Reading Disk Mount Process Options
-lua/linux/manuals.lua: Files Options
-lua/linux/models.lua: Options Own
-lua/linux/netlink.lua: Trouble Done Heard Waiting Question Options Connection
-lua/linux/network.lua: Options
-lua/linux/panels.lua: Machine Entry Files
-lua/linux/file_system_info.lua: Mount
-lua/linux/program_names.lua: Options
-lua/linux/luajit_processes.lua: Options
-lua/linux/running_rows.lua: Options
-lua/linux/steam_plays.lua: Options Seen
-lua/linux/power_supplies.lua: Machine
+lua/linux/proc_and_sys.lua: Process
 lua/linux/system.lua: Options Which
-lua/linux/terminal_programs.lua: Options
 lua/linux/trash.lua: Options Place
-lua/linux/watcher.lua: Watch Options
 lua/sandboxed_process/message.lua: Message
 lua/logs/journal.lua: Options Raw
 lua/logs/log.lua: Entry Field
@@ -654,7 +626,7 @@ lua/query_answers/query_answer.lua: Answer
 lua/query_answers/units.lua: Unit
 lua/repositories/folder_state.lua: Status Heard
 lua/repositories/git.lua: Author Options
-lua/repositories/git_commit.lua: Options Listener Watch Repository Job Run
+lua/repositories/git_commit.lua: Options Listener Repository Job Run
 lua/repositories/git_folder_state.lua: Options Found
 lua/repositories/git_objects.lua: Source Found
 lua/repositories/git_objects_work.lua: System Said

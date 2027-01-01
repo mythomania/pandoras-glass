@@ -1,113 +1,117 @@
--- What a file or a folder is on, as far as whoever keeps something that is known about it somewhere else has to know: an index (search.indexed_source), small looks of pictures (image.thumbnails).
---
---   places(files) -> place_of(path, directory, staying), a search.indexed_source PlaceOf; files: files.file_system's Files. It gives a Place: what is so of `path` that isn't of `directory`, where it would be kept. So a whole disk that is encrypted or can be
---     taken away, with both on it, is like one that isn't. What the kernel doesn't say, as of a server's folder or one that a program makes, isn't known. staying (optional): files.permanent_drives: a disk that
---     stays isn't removable
-local indexed = require("search.indexed_source")
-local on_disk = require("files.file_system")
-local staying = require("files.permanent_drives")
+-- Properties of the storage of a file or folder: whether it's encrypted or removable, for deciding where data about the files may be stored,
+-- such as an index (search.indexed_source) or thumbnails (image.thumbnails).
+local file_system = require("files.file_system")
+local indexed_source = require("search.indexed_source")
+local permanent_drives_type = require("files.permanent_drives")
+local proc_and_sys = require("linux.proc_and_sys")
 
---: Mount = { path = String, source = String }
+--: local Mount = proc_and_sys.Mount
 
-local BY_UUID = "/dev/disk/by-uuid"
+local UUID_LINKS_PATH = "/dev/disk/by-uuid"
 
-return function(files)
-	--: is(files, on_disk.FileSystem)
+local M = {}
 
-	-- proc_pid_mountinfo(5) and fstab(5): what would break the line is written in octal.
-	local function plain(text)
-		--: is(text, String)
-		--: returns(String)
-		return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
-	end
-	-- The last line whose place has it is what is seen there.
-	local function mount_of(path)
+-- Returns get_storage_properties(path, index_folder, permanent_drives). It only reports what path has and index_folder, where the data would
+--   be stored, doesn't have: if both are on the same encrypted or removable disk, they are only available together. Properties that the kernel
+--   doesn't know are nil, for example of network file systems. Drives in permanent_drives don't count as removable.
+function M.create_storage_properties_function(files)
+	--: is(files, file_system.FileSystem)
+	--: returns(indexed_source.GetStorageProperties)
+
+	-- Returns nil if the path doesn't exist. If several file systems are mounted on the same folder, the last one is visible.
+	local function find_mount(path)
 		--: is(path, String)
 		--: returns(Optional(Mount))
-		local whole, found = files.realpath(path), nil
-		--: is(found, Optional(Mount))
-		if not whole then return nil end
-		for line in (files.read_file("/proc/self/mountinfo") or ""):gmatch("[^\n]+") do
-			local written, source = line:match("^%d+ %d+ %S+ %S+ (%S+) .-%- %S+ (%S+)")
-			local at = plain(written or "")
-			if written and source and (not found or #at >= #found.path) and (at == "/" or whole == at or whole:sub(1, #at + 1) == at .. "/") then found = { path = at, source = plain(source) } end
+		local real_path, found_mount = files.realpath(path), nil
+		--: is(found_mount, Optional(Mount))
+		if not real_path then return nil end
+		for _, mount in ipairs(proc_and_sys.parse_mountinfo(files.read_file("/proc/self/mountinfo") or "")) do
+			local mount_point = mount.mount_point
+			if (not found_mount or #mount_point >= #found_mount.mount_point) and (mount_point == "/" or real_path == mount_point or real_path:sub(1, #mount_point + 1) == mount_point .. "/") then found_mount = mount end
 		end
-		return found
-	end
-	-- nil if it's on none.
-	local function device_of(mount)
-		--: is(mount, Mount)
-		--: returns(Optional(String))
-		local own = mount.source:sub(1, 5) == "/dev/" and files.realpath(mount.source) or nil
-		return own and own:match("[^/]+$") or nil
+		return found_mount
 	end
 
-	local function said(path)
+	-- Returns nil if the file system isn't on a block device.
+	local function find_device_name(mount)
+		--: is(mount, Mount)
+		--: returns(Optional(String))
+		local device_path = mount.mount_source:sub(1, 5) == "/dev/" and files.realpath(mount.mount_source) or nil
+		return device_path and device_path:match("[^/]+$") or nil
+	end
+
+	local function read_line(path)
 		--: is(path, String)
 		--: returns(String)
 		return ((files.read_file(path) or ""):gsub("%s+$", ""))
 	end
-	-- Also what it's made of: a partition of a disk, or what is below an encryption or several disks as one.
-	local function look(name, place)
-		--: is(name, String); is(place, indexed.StorageProperties)
+
+	-- Includes the devices that this one consists of: the disk of a partition, and what is below an encrypted device or a RAID.
+	local function add_device_properties(device_name, storage_properties)
+		--: is(device_name, String); is(storage_properties, indexed_source.StorageProperties)
 		--: returns()
-		local at = "/sys/class/block/" .. name
-		local whole, below = files.realpath(at) or "", files.list_directory(at .. "/slaves") or {}
-		if said(at .. "/dm/uuid"):sub(1, 6) == "CRYPT-" then place.is_encrypted = true end
-		-- A USB disk says that nothing in it can be taken out, which is true of it. What is virtual and made of no other is a file that is mounted, or memory.
-		if said(at .. "/removable") == "1" or whole:find("/usb%d") or said(at .. "/device/type") == "SD" or whole:find("/devices/virtual/", 1, true) and #below == 0 then place.is_removable = true end
-		for _, one in ipairs(below) do look(one.name, place) end
-		if said(at .. "/partition") ~= "" then
-			local disk = whole:match("([^/]+)/[^/]+$")
-			if disk then look(disk, place) end
+		local device_link = "/sys/class/block/" .. device_name
+		local device_path, underlying_devices = files.realpath(device_link) or "", files.list_directory(device_link .. "/slaves") or {}
+		if read_line(device_link .. "/dm/uuid"):sub(1, 6) == "CRYPT-" then storage_properties.is_encrypted = true end
+		-- "removable" is 0 for USB disks, because it means that the medium can be taken out of the drive. Virtual devices that consist of no other
+		-- device are mounted image files or memory.
+		if read_line(device_link .. "/removable") == "1" or device_path:find("/usb%d") or read_line(device_link .. "/device/type") == "SD" or device_path:find("/devices/virtual/", 1, true) and #underlying_devices == 0 then storage_properties.is_removable = true end
+		for _, underlying_device in ipairs(underlying_devices) do add_device_properties(underlying_device.name, storage_properties) end
+		if read_line(device_link .. "/partition") ~= "" then
+			local disk_name = device_path:match("([^/]+)/[^/]+$")
+			if disk_name then add_device_properties(disk_name, storage_properties) end
 		end
 	end
 
-	-- The file system's own identifier, which is the same wherever it's plugged in.
-	local function disk_of(device)
-		--: is(device, String)
+	-- Returns the UUID of the file system, which stays the same wherever the disk is connected.
+	local function find_file_system_uuid(device_name)
+		--: is(device_name, String)
 		--: returns(Optional(String))
-		for _, one in ipairs(files.list_directory(BY_UUID) or {}) do
-			if (files.read_link(BY_UUID .. "/" .. one.name) or ""):match("[^/]+$") == device then return one.name end
+		for _, uuid_link in ipairs(files.list_directory(UUID_LINKS_PATH) or {}) do
+			if (files.read_link(UUID_LINKS_PATH .. "/" .. uuid_link.name) or ""):match("[^/]+$") == device_name then return uuid_link.name end
 		end
 		return nil
 	end
-	-- Whether the system mounts something there at each start.
-	local function is_always_mounted(path)
-		--: is(path, String)
+
+	-- Returns whether the system mounts a file system there at each start.
+	local function is_mounted_at_boot(mount_point)
+		--: is(mount_point, String)
 		--: returns(Boolean)
 		for line in (files.read_file("/etc/fstab") or ""):gmatch("[^\n]+") do
-			local at, how = line:match("^%s*[^#%s]%S*%s+(%S+)%s+%S+%s+(%S+)")
-			if at and how and plain(at) == path then
-				for one in how:gmatch("[^,]+") do if one == "noauto" or one == "user" or one == "users" or one == "x-systemd.automount" then return false end end
+			local escaped_mount_point, mount_options = line:match("^%s*[^#%s]%S*%s+(%S+)%s+%S+%s+(%S+)")
+			if escaped_mount_point and mount_options and proc_and_sys.decode_octal_escapes(escaped_mount_point) == mount_point then
+				for mount_option in mount_options:gmatch("[^,]+") do if mount_option == "noauto" or mount_option == "user" or mount_option == "users" or mount_option == "x-systemd.automount" then return false end end
 				return true
 			end
 		end
 		return false
 	end
 
-	local function place_of(path, directory, stays)
-		--: is(path, String); is(directory, String); is(stays, Optional(staying.PermanentDrives))
-		local mount, there = mount_of(path), mount_of(directory)
-		local place = { is_encrypted = nil, is_removable = nil, needs_password = false, disk_id = nil } --: is(place, indexed.StorageProperties)
-		if not mount or not there then return place end
-		local own = device_of(mount)
-		if mount.path == there.path or own and own == device_of(there) then
-			place.is_encrypted, place.is_removable = false, false
-		elseif own then
-			place.is_encrypted, place.is_removable = false, false
-			look(own, place)
+	local function get_storage_properties(path, index_folder, permanent_drives)
+		--: is(path, String); is(index_folder, String); is(permanent_drives, Optional(permanent_drives_type.PermanentDrives))
+		local mount, index_mount = find_mount(path), find_mount(index_folder)
+		local storage_properties = { is_encrypted = nil, is_removable = nil, needs_password = false, disk_id = nil } --: is(storage_properties, indexed_source.StorageProperties)
+		if not mount or not index_mount then return storage_properties end
+		local device_name = find_device_name(mount)
+		if mount.mount_point == index_mount.mount_point or device_name and device_name == find_device_name(index_mount) then
+			storage_properties.is_encrypted, storage_properties.is_removable = false, false
+		elseif device_name then
+			storage_properties.is_encrypted, storage_properties.is_removable = false, false
+			add_device_properties(device_name, storage_properties)
 		end
-		-- Folders that the file system encrypts by themselves, which can be closed while the rest is open. With `directory` in one as well, it's as in one that has all of the home folder.
-		if place.is_encrypted == false then
+		-- Folders that the file system itself encrypts can be locked while the rest is accessible. If index_folder is in one too, it's assumed to
+		-- be the same, such as an encrypted home folder.
+		if storage_properties.is_encrypted == false then
 			local is_encrypted = files.is_encrypted_individually(path)
-			if is_encrypted == nil then place.is_encrypted = nil elseif is_encrypted and not files.is_encrypted_individually(directory) then place.is_encrypted = true end
+			if is_encrypted == nil then storage_properties.is_encrypted = nil elseif is_encrypted and not files.is_encrypted_individually(index_folder) then storage_properties.is_encrypted = true end
 		end
-		local disk = own and disk_of(own)
-		place.disk_id = disk
-		if place.is_removable and (is_always_mounted(mount.path) or disk and stays and stays.is_permanent(disk)) then place.is_removable = false end
-		return place
+		local file_system_uuid = device_name and find_file_system_uuid(device_name)
+		storage_properties.disk_id = file_system_uuid
+		if storage_properties.is_removable and (is_mounted_at_boot(mount.mount_point) or file_system_uuid and permanent_drives and permanent_drives.is_permanent(file_system_uuid)) then storage_properties.is_removable = false end
+		return storage_properties
 	end
-	--: is(place_of, indexed.GetStorageProperties)
-	return place_of
+	--: is(get_storage_properties, indexed_source.GetStorageProperties)
+	return get_storage_properties
 end
+
+return M

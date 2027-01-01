@@ -275,7 +275,7 @@ local function receive(self)
 		-- It closed the socket, and most likely ends now, or has, which says more.
 		local fd = self.fd
 		if fd then self.opts.socket.watch_descriptor(fd, nil) end
-		self.programs.reap(self.pid, self.opts.now_ms() + LEAVE_MS, function(how) forget_all(self, self.refusal or how) end)
+		self.programs.wait_for_exit(self.pid, self.opts.now_ms() + LEAVE_MS, function(how) forget_all(self, self.refusal or how) end)
 		self.pid = 0
 		return
 	end
@@ -299,7 +299,7 @@ local function start(self)
 	local c, what = self.opts.c, self.what
 	local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
 	if not ours or not theirs then return "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
-	local pid, why = self.programs.start({ self.opts.root .. "/lua/library_process/child_start.lua", self.opts.root, ("%d"):format(c.getpid()) }, nil, theirs, self.loader)
+	local pid, why = self.programs.start_luajit({ self.opts.root .. "/lua/library_process/child_start.lua", self.opts.root, ("%d"):format(c.getpid()) }, nil, theirs, self.loader)
 	c.close(theirs)
 	if not pid then
 		c.close(ours)
@@ -415,7 +415,7 @@ end
 function Library:close()
 	if self.now == "gone" or self.pid == 0 then return end
 	self.opts.c.kill(self.pid, self.opts.c.SIGKILL)
-	self.programs.reap(self.pid, nil, function() end)
+	self.programs.wait_for_exit(self.pid, nil, function() end)
 	self.pid = 0
 	forget_all(self, self.refusal or "it was closed")
 end
@@ -425,7 +425,7 @@ function M.libraries(opts)
 	--: returns(Function({ LibraryDescription }, { Optional(Library), Optional(String) }))
 	local files = linux_files(opts.c, opts.memory)
 	local find = loaders(files, opts.architecture)
-	local program = programs({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
+	local program = programs.create_luajit_processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket_event_loop = opts.socket, now_ms = opts.now_ms })
 	return function(what)
 		--: is(what, LibraryDescription)
 		local loader, why = find(what.library)

@@ -348,8 +348,8 @@ end
 -- Without any network, whatever the engine does.
 function CHECKS.works_in_a_wall(world, _, eq, impl)
 	local wall = support.program("BWRAP", "bwrap")
-	local shut = require("linux.commands")({ c = support.libc, memory = support.memory, socket = world.sockets, now_ms = world.tools.now_ms, environment = { "LC_ALL=C.UTF-8", "PATH=/nonexistent" },
-		shut_in = { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc", "/run/opengl-driver" } } })
+	local shut = require("linux.commands").create_command_runner({ c = support.libc, memory = support.memory, socket_event_loop = world.sockets, now_ms = world.tools.now_ms, environment = { "LC_ALL=C.UTF-8", "PATH=/nonexistent" },
+		sandbox = { bubblewrap_path = wall, always_readable_paths = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc", "/run/opengl-driver" } } })
 	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.create_path_capability(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
 	local own = show(world, engine, "<!doctype html><body style='background:#00f'><a href=x>link</a>")
 	eq(color(own, 300, 200), "0000ff")

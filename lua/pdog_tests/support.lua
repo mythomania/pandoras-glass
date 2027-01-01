@@ -68,7 +68,7 @@ end })
 
 -- What starts processes of our own: worker_process.lua's start.
 function M.companions(sockets)
-	return require("linux.worker_process").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
+	return require("linux.worker_process").create_worker_process_starter({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket_event_loop = sockets, now_ms = M.now_ms })
 end
 
 -- What starts locked processes (sandboxed_process.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
@@ -80,7 +80,7 @@ function M.locked(sockets, log)
 		last = pid
 		return pid, why
 	end }, { __index = c })
-	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
+	local start = require("sandboxed_process.process")({ start_process = require("linux.sandboxed_process").create_sandboxed_process_starter({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket_event_loop = sockets,
 		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), schedule = sockets.schedule, now_ms = M.now_ms, log = log })
 	return function(work)
 		local process, why = start(work)

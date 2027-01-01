@@ -1,86 +1,95 @@
--- Asks KWin for something that only its scripts can do: each question is a script of its own, which KWin reads from a file, and which answers with a call over D-Bus. There is no other way in: what KWin offers on the bus itself knows
--- no windows, and a script that stays couldn't be asked anything.
---
---   kwin_desktop({ bus, script, files, directory, pid, wake, now_ms, log }) -> ask, for wayland.desktop_script_positions. bus: dbus.service's Bus of the session, which is used for nothing else. script: the text of data/kwin/placing.js. directory: where
---     a script can lie for a moment; only this user can read it
+-- Lets KWin run scripts, which can do what its D-Bus interface and Wayland can't, such as listing and moving windows. Each request is a
+-- script of its own, which KWin loads from a file and which responds with a D-Bus call, because a running script can't receive requests.
+local desktop_script_positions = require("wayland.desktop_script_positions")
+local file_system = require("files.file_system")
 local json = require("web.json")
-local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
---: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }) }
---: Options = { bus = services.Bus, script = String, files = Files, directory = String, pid = Number, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+-- kwin_bus: A connection that is used for nothing else, because this module answers all calls on it. script: The content of
+-- data/kwin/placing.js. script_folder_path: For the temporary script files. Only this user may be able to read it.
+--: KwinScriptDependencies = {
+--:   kwin_bus = services.Bus,
+--:   script = String,
+--:   files = file_system.FileSystem,
+--:   script_folder_path = String,
+--:   process_id = Number,
+--:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   now_ms = Function({}, { Number }),
+--: }
+--: PendingScript = { path = String, script_callback = Function({ Optional(String), Optional(String) }, {}), time_out = Function({}, {}) }
 
--- KWin answers in a few ms. Until this is over, a window waits for its place.
-local PATIENCE_MS = 2000
+-- KWin responds within a few ms. Until this time is over, a window waits for its position.
+local RESPONSE_TIMEOUT_MS = 2000
 
---: Asked = { path = String, told = Function({ Optional(String), Optional(String) }, {}), expire = Function({}, {}) }
+local M = {}
 
-local function kwin_desktop(o)
-	--: is(o, Options)
-	--: returns(scripted.DesktopScriptRequestFunction)
-	local service = o.bus.service("org.kde.KWin")
-	local scripting = service.object("/Scripting")
-	local own_name = "pdog.Placing.p" .. o.pid
-	local waiting, count = {}, 0 --: is(waiting, Map(String, Asked))
-	local early, trouble = {}, nil --: is(early, Optional(List(Function({}, {})))); is(trouble, Optional(String))
+function M.create_kwin_script_request_function(dependencies)
+	--: is(dependencies, KwinScriptDependencies)
+	--: returns(desktop_script_positions.DesktopScriptRequestFunction)
+	local kwin_bus, files = dependencies.kwin_bus, dependencies.files
+	local kwin_service = kwin_bus.service("org.kde.KWin")
+	local scripting = kwin_service.object("/Scripting")
+	local own_bus_name = "pdog.Placing.p" .. dependencies.process_id
+	local pending_scripts, script_count = {}, 0 --: is(pending_scripts, Map(String, PendingScript))
+	-- Requests from before the bus name is acquired. nil afterwards.
+	local waiting_requests, bus_name_error = {}, nil --: is(waiting_requests, Optional(List(Function({}, {})))); is(bus_name_error, Optional(String))
 
-	local function finish(id, answer, why)
-		--: is(id, String); is(answer, Optional(String)); is(why, Optional(String))
+	local function finish(script_id, response, error_message)
+		--: is(script_id, String); is(response, Optional(String)); is(error_message, Optional(String))
 		--: returns()
-		local one = waiting[id]
-		if not one then return end
-		waiting[id] = nil
-		o.wake(one.expire, nil)
-		o.files.remove_file_or_link(one.path)
-		scripting.call({ interface = "org.kde.kwin.Scripting", member = "unloadScript", signature = "s", write = function(to) to:s(own_name .. "." .. id) end, silent = true }, function() end)
-		one.told(answer, why)
+		local pending_script = pending_scripts[script_id]
+		if not pending_script then return end
+		pending_scripts[script_id] = nil
+		dependencies.schedule(pending_script.time_out, nil)
+		files.remove_file_or_link(pending_script.path)
+		scripting.call({ interface = "org.kde.kwin.Scripting", member = "unloadScript", signature = "s", write = function(writer) writer:s(own_bus_name .. "." .. script_id) end, silent = true }, function() end)
+		pending_script.script_callback(response, error_message)
 	end
 
-	o.bus.offer(own_name, function(call)
+	kwin_bus.offer(own_bus_name, function(call)
 		if call.message.member ~= "Answer" then return call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "there is only Answer") end
-		local id, answer = call.body:s(), call.body:s()
+		local script_id, response = call.body:s(), call.body:s()
 		call.reply("", function() end)
-		finish(id, answer, nil)
-	end, function(problem)
-		trouble = problem and problem.text
-		local list = early or {}
-		early = nil
-		for _, go_on in ipairs(list) do go_on() end
+		finish(script_id, response, nil)
+	end, function(offer_error)
+		bus_name_error = offer_error and offer_error.text
+		local requests = waiting_requests or {}
+		waiting_requests = nil
+		for _, run_request in ipairs(requests) do run_request() end
 	end)
 
-	local function ask(request, told)
-		--: is(request, String); is(told, Function({ Optional(String), Optional(String) }, {}))
-		local before = early
-		if before then
-			before[#before + 1] = function() ask(request, told) end
+	local function request_script(request, callback)
+		--: is(request, String); is(callback, Function({ Optional(String), Optional(String) }, {}))
+		if waiting_requests then
+			waiting_requests[#waiting_requests + 1] = function() request_script(request, callback) end
 			return
 		end
-		if trouble then return told(nil, trouble) end
-		count = count + 1
-		local id = tostring(count)
-		local path = ("%s/%s.%s.js"):format(o.directory, own_name, id)
-		local ok, why = o.files.replace_file(path, ("const asked = {pid: %d, id: %s, to: %s, request: %s};\n"):format(o.pid, json.serialize(id), json.serialize(own_name), request) .. o.script, true)
-		if not ok then return told(nil, why) end
-		local function expire() finish(id, nil, "KWin doesn't respond") end
-		waiting[id] = { path = path, told = told, expire = expire }
-		o.wake(expire, o.now_ms() + PATIENCE_MS)
-		scripting.call({ interface = "org.kde.kwin.Scripting", member = "loadScript", signature = "ss", write = function(to)
-			to:s(path)
-			to:s(own_name .. "." .. id)
-		end }, function(got, problem)
-			if not got then return finish(id, nil, problem and problem.text or "") end
-			local number = got.body:i()
-			local function run(object, failed)
-				--: is(object, String); is(failed, Function({ String }, {}))
+		if bus_name_error then return callback(nil, bus_name_error) end
+		script_count = script_count + 1
+		local script_id = tostring(script_count)
+		local script_path = ("%s/%s.%s.js"):format(dependencies.script_folder_path, own_bus_name, script_id)
+		local is_written, write_error = files.replace_file(script_path, ("const asked = {pid: %d, id: %s, to: %s, request: %s};\n"):format(dependencies.process_id, json.serialize(script_id), json.serialize(own_bus_name), request) .. dependencies.script, true)
+		if not is_written then return callback(nil, write_error) end
+		local function time_out() finish(script_id, nil, "KWin doesn't respond") end
+		pending_scripts[script_id] = { path = script_path, script_callback = callback, time_out = time_out }
+		dependencies.schedule(time_out, dependencies.now_ms() + RESPONSE_TIMEOUT_MS)
+		scripting.call({ interface = "org.kde.kwin.Scripting", member = "loadScript", signature = "ss", write = function(writer)
+			writer:s(script_path)
+			writer:s(own_bus_name .. "." .. script_id)
+		end }, function(reply, load_error)
+			if not reply then return finish(script_id, nil, load_error and load_error.text or "") end
+			local script_number = reply.body:i()
+			local function run_script(object_path, on_error)
+				--: is(object_path, String); is(on_error, Function({ String }, {}))
 				--: returns()
-				service.object(object).call({ interface = "org.kde.kwin.Script", member = "run", signature = "", write = function() end }, function(ran, why_not) if not ran then failed(why_not and why_not.text or "") end end)
+				kwin_service.object(object_path).call({ interface = "org.kde.kwin.Script", member = "run", signature = "", write = function() end }, function(run_reply, run_error) if not run_reply then on_error(run_error and run_error.text or "") end end)
 			end
-			-- Plasma 6, then 5.
-			run("/Scripting/Script" .. number, function() run("/" .. number, function(why_not) finish(id, nil, why_not) end) end)
+			-- The path in Plasma 6, then the one in Plasma 5.
+			run_script("/Scripting/Script" .. script_number, function() run_script("/" .. script_number, function(error_message) finish(script_id, nil, error_message) end) end)
 		end)
 	end
-	--: is(ask, scripted.DesktopScriptRequestFunction)
-	return ask
+	--: is(request_script, desktop_script_positions.DesktopScriptRequestFunction)
+	return request_script
 end
 
-return kwin_desktop
+return M

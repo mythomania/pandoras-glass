@@ -114,7 +114,7 @@ lua/annotated_lua/syntax.lua MethodCallNode: type from to args safe object metho
 lua/annotated_lua/syntax.lua NameNode: type from to name
 lua/annotated_lua/syntax.lua NilNode: type from to
 lua/annotated_lua/syntax.lua NumberNode: type from to value suffix
-lua/annotated_lua/syntax.lua NumericForNode: type from to var start limit step body
+lua/annotated_lua/syntax.lua NumericForNode: type from to var start step body
 lua/annotated_lua/syntax.lua ParenNode: type from to expr
 lua/annotated_lua/syntax.lua ReadPattern: node ends kinds
 lua/annotated_lua/syntax.lua RepeatNode: type from to body test
@@ -479,7 +479,7 @@ lua/commands/argument_list.lua Call: program arguments
 lua/commands/path_capabilities.lua PathCapability: path access
 lua/worker_process.lua DiskFolders: get_folder close
 lua/worker_process.lua WorkerContext: memory files random_bytes now_ms now_unix_seconds wait schedule create_disk_folders
-lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video wait_for_events set_termination_deferred
+lua/computer/platform_interface.lua Computer: now_ms now_unix_seconds random_bytes memory schedule create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection getenv locale home_folder_path files replace_file get_storage_properties open_index open_database libarchive fonts glyphs open_window find_window_role_error get_desktop_window_service pick_color network set_windows_hidden create_disk_folders image_encoder read_image open_video wait_for_events set_termination_deferred start_image_converter get_available_capacity find_free_disk_bytes get_max_watched_folders find_power_supply model_gpu_process list_desktop_windows read_3d_model set_3d_model_limits
 lua/computer/idle_garbage_collection.lua IdleGarbageCollection: create_idle_garbage_collector collect_garbage_for_ms set_frequent_garbage_collection
 lua/data/brackets.lua Close: at count is_plain
 lua/data/brackets.lua Sum: by lowest commas odd state
@@ -569,7 +569,7 @@ lua/dbus/connection.lua Rule: from path below interface member first
 lua/dbus/connection.lua Listening: rule heard text
 lua/dbus/connection.lua Owner: name is_known tells stops
 lua/dbus/connection.lua Teller: tell
-lua/dbus/connection.lua Waiting: done expire
+lua/dbus/connection.lua Waiting: done
 lua/dbus/connection.lua Sending: bytes
 lua/dbus/connection.lua Call: message body reply refuse
 lua/dbus/description.lua Arg: name signature docs notes
@@ -632,7 +632,7 @@ lua/disks/disk_usage.lua DiskUsageAccumulator: list_entries
 lua/disks/disk_usage.lua ListedItem: name is_folder size_bytes
 lua/disks/disk_usage.lua DiskUsageMeasurement: entries error_message is_finished
 lua/disks/disk_usage.lua MeasuredFolder: key
-lua/disks/udisks.lua UdisksDependencies: event_loop bus user_id get_folder
+lua/disks/udisks.lua UdisksDependencies: event_loop bus user_id get_folder read_file_system_space
 lua/disks/udisks.lua MountedFileSystem: block_object_path mount_point
 lua/disks/udisks.lua DevicePartition: block_object_path partition_fingerprint existing_partition
 lua/disks/udisks.lua DiskContent: has_partition_table
@@ -1531,7 +1531,7 @@ lua/pdog/viewers/document.lua Drawn: shown show wear ask high headings go place 
 lua/pdog/viewers/document.lua Web: has_file allow forget
 lua/pdog/viewers/document.lua Packed: view content version
 lua/pdog/viewers/document.lua Drawing: draw glance reads
-lua/pdog/viewers/document.lua Options: text drawing find_default_view web format
+lua/pdog/viewers/document.lua Options: text find_default_view web format
 lua/pdog/viewers/file_header.lua Reading: is_named matches show icon
 lua/pdog/viewers/file_header.lua Options: id data reading picture_of
 lua/pdog/viewers/file_header.lua Ways: shown asked
@@ -1684,7 +1684,7 @@ lua/files/container_formats.lua FilesInside: discriminator problems loses_if_cha
 lua/files/container_formats.lua Format: name recognize
 lua/files/file_categories.lua Kind: id label one
 lua/files/link_resolution.lua Place: directory name
-lua/files/link_resolution.lua Files: is_link read_link
+lua/files/link_resolution.lua Files: is_link
 lua/files/link_resolution.lua Watched: directory name
 lua/files/link_resolution.lua WatchedFiles: can_write find_file_type
 lua/files/libarchive.lua Entry: path discriminator size_bytes seconds mode leads_to same_as is_encrypted
@@ -1701,7 +1701,7 @@ lua/files/file_system.lua FileStatus: file_type device_id size mtime mtime_nsec 
 lua/files/file_system.lua DirectoryIterator: device_id next close
 lua/files/file_system.lua ItemHandle: path status close
 lua/files/file_system.lua OpenFile: path read seek write sync
-lua/files/file_system.lua FileSystem: replace_file stat status open_file_for_reading list_directory remove_file_or_link
+lua/files/file_system.lua FileSystem: replace_file stat status open_file_for_reading list_directory
 lua/files/single_file_compression.lua Packer: piece finish close
 lua/files/single_file_compression.lua Seen: size_bytes changed_at_unix_seconds properties start pack
 lua/files/single_file_compression.lua Options: tools name recognize look
@@ -2202,10 +2202,10 @@ lua/kernel/netlink.lua Attribute: name number type node
 lua/kernel/netlink.lua Attributes: by_name
 lua/kernel/netlink.lua Operation: name doc does request reply set header takes group
 lua/kernel/netlink.lua Message: flags number body
-lua/kernel/netlink.lua Family: name version operations groups sets ask answer
+lua/kernel/netlink.lua Family: name version operations groups sets ask
 lua/kernel/yaml.lua Node: text items fields order
 lua/keys/global_shortcuts.lua Preferred: key shift ctrl alt super
-lua/keys/global_shortcuts.lua ShortcutRequest: name description preferred
+lua/keys/global_shortcuts.lua ShortcutRequest: name description
 lua/keys/global_shortcuts.lua Assigned: discriminator shortcut_request
 lua/keys/global_shortcuts.lua Pressed: discriminator shortcut_request time
 lua/keys/global_shortcuts.lua Keys: follow
@@ -2241,70 +2241,16 @@ lua/lens/desktop_lens.lua Pane: screen opened inside x y count taken is_stale
 lua/lens/desktop_lens.lua Hole: is_in x y list
 lua/lens/desktop_lens.lua Popup: box list x y
 lua/lens/desktop_lens.lua Target: inside tag
-lua/linux/local_ip_addresses.lua Network: interface number mask
-lua/linux/request_socket.lua RequestConnection: process
-lua/linux/resource_availability.lua Options: c memory socket now_ms
-lua/linux/gpu_process.lua File: fd size
-lua/linux/gpu_process.lua Sent: done file
-lua/linux/gpu_process.lua Export: fd offset pitch modifier max_width_px
-lua/linux/gpu_process.lua Options: c memory architecture root socket now_ms log files getenv kept_in told
-lua/linux/gpu_process.lua Writer: finish
-lua/linux/clipboards.lua Options: app_id desktop connect c memory socket getenv read_file list_directory log pipes wake now_ms
-lua/linux/commands.lua Wall: path reads
-lua/linux/commands.lua Options: c memory socket now_ms environment
-lua/linux/commands.lua Seen: size mtime mtime_nsec
-lua/linux/commands.lua Snapshot: files is_whole
-lua/linux/worker_process.lua Options: c memory architecture root socket now_ms
-lua/linux/desktops.lua Files: read_file list_directory
-lua/linux/desktops.lua Options: c memory socket getenv files now_ms bus log
-lua/linux/desktops.lua Desktops: hyprland other windows stands set_hidden
-lua/linux/tcp_client.lua Options: c memory socket now_ms read_file random_bytes
-lua/linux/drives.lua Options: c memory socket now_ms bus
 lua/linux/termination_signals.lua TerminationSignals: set_termination_deferred
-lua/linux/fonts.lua Options: c hb memory locale getenv kept_in log
-lua/linux/gnome_desktop.lua Options: bus
-lua/linux/kwin_desktop.lua Files: replace_file remove_file_or_link
-lua/linux/kwin_desktop.lua Options: bus script files directory pid wake now_ms
-lua/linux/kwin_desktop.lua Asked: path told expire
-lua/linux/seccomp_filter.lua Step: code
-lua/linux/sandboxed_process.lua Options: c memory architecture root socket read_file now_ms
-lua/linux/sandboxed_process_child.lua System: c memory architecture
-lua/linux/proc_and_sys.lua Reading: text value unit can_write
-lua/linux/proc_and_sys.lua Sensor: name path value unit
-lua/linux/proc_and_sys.lua Disk: name size is_removable is_read_only model parts
-lua/linux/proc_and_sys.lua Mount: path type source is_read_only
+lua/linux/proc_and_sys.lua Sensor: path value unit
+lua/linux/proc_and_sys.lua Mount: is_read_only mount_point
 lua/linux/proc_and_sys.lua Process: command arguments fields state
-lua/linux/proc_and_sys.lua Options: c memory facts
-lua/linux/manuals.lua Files: list_directory read_file
-lua/linux/manuals.lua Options: files decompress directories
-lua/linux/models.lua Options: card share which preferred files reading
-lua/linux/models.lua Own: read drawing choose limit
-lua/linux/netlink.lua Trouble: kind text code
-lua/linux/netlink.lua Waiting: answers done
-lua/linux/netlink.lua Question: name how fields done
-lua/linux/netlink.lua Options: c memory socket read
-lua/linux/netlink.lua Connection: family fd kind last waiting queue heard groups is_ready trouble
-lua/linux/network.lua Options: c memory socket now_ms now_unix_seconds read_file random_bytes decoder tls
-lua/linux/panels.lua Machine: devices look
-lua/linux/panels.lua Entry: name kind
-lua/linux/panels.lua Files: read_link read_file list_directory
-lua/linux/panels.lua -: look listen
-lua/linux/file_system_info.lua Mount: path source
-lua/linux/program_names.lua Options: getenv read_file
-lua/linux/luajit_processes.lua Options: c memory architecture root socket now_ms
-lua/linux/running_rows.lua Options: c memory socket now_ms root
-lua/linux/socket_files.lua SocketFileDependencies: c memory socket now_ms
+lua/linux/socket_files.lua SocketFileDependencies: c memory now_ms socket_event_loop
 lua/linux/sockets.lua ReceivedData: data
-lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory socket now_ms
-lua/linux/steam_plays.lua Options: c memory
-lua/linux/steam_plays.lua Seen: app_id process_id
-lua/linux/power_supplies.lua Machine: devices look
+lua/linux/stdio_stream.lua ProgramConnectorDependencies: c memory now_ms socket_event_loop
 lua/linux/system.lua Options: collector index_keeping c hb sqlite tls memory share architecture getenv root app_id name log mixer_name
-lua/linux/terminal_programs.lua Options: c memory socket now_ms watch
 lua/linux/trash.lua Options: at files home data user zone now_unix_seconds later
 lua/linux/trash.lua Place: things notes top
-lua/linux/watcher.lua Watch: heard
-lua/linux/watcher.lua Options: c memory socket
 lua/sandboxed_process/child.lua InputFile: read
 lua/sandboxed_process/child.lua ReadableFile: size read
 lua/sandboxed_process/child.lua SharedMemoryWriter: write
@@ -3790,7 +3736,7 @@ lua/terminals/terminal_element.lua Layer: boxes draw
 lua/terminals/terminal_element.lua Known: image number
 lua/terminals/kitty_graphics.lua Picture: number kind width height bytes
 lua/terminals/kitty_graphics.lua Place: picture name columns rows x y width height shift_x shift_y order moves
-lua/terminals/kitty_graphics.lua Removal: which number name
+lua/terminals/kitty_graphics.lua Removal: number name
 lua/terminals/kitty_graphics.lua Done: place answer
 lua/terminals/kitty_graphics.lua Options: decompress most_bytes
 lua/terminals/client.lua Options: tools reach environment
@@ -4441,7 +4387,7 @@ lua/wayland/text_input.lua Connection: new_id adopt send global bind
 lua/wayland/text_input.lua Sent: enabled surrounding content rect
 lua/wayland/touch.lua Finger: id surface popup x y told up
 lua/wayland/touch.lua Waiting: event
-lua/wayland/window.lua System: app_id hyprland desktop conn memory now_ms log glyphs card read_keymap
+lua/wayland/window.lua System: app_id conn memory now_ms log glyphs card read_keymap
 lua/wayland/window.lua Queue: events callbacks
 lua/wayland/window.lua Seat: id version
 lua/wayland/window.lua Modifiers: group
@@ -4594,7 +4540,7 @@ lua/windows/data_exchange.lua M: heard offer given over drag leave
 lua/windows/data_exchange.lua Offer: offered formats
 lua/windows/sound_lines.lua Options: c memory turns now_ms
 lua/windows/standing.lua System: c memory desk windows
-lua/windows/starting.lua What: path words directory environment container most_bytes pipes
+lua/windows/starting.lua What: path words directory environment container most_bytes
 lua/windows/starting.lua Program: own to from said close
 lua/windows/system.lua Options: collector getenv index_keeping c hb sqlite tls memory root app_id name log
 lua/windows/trash.lua Options: at c memory turns files
@@ -4655,7 +4601,7 @@ lua/x11/clipboard.lua Stream: read write watch close
 lua/x11/clipboard.lua Options: stream schedule now_ms log cookie
 lua/x11/clipboard.lua Reading: target property told pieces size till is_over
 lua/x11/clipboard.lua Sending: property kind bytes at till
-lua/x11/clipboard.lua Client: input had output written state count waiting most window atoms names events changed hear ours queue
+lua/x11/clipboard.lua Client: input had output written state count waiting most window atoms names events changed hear ours
 lua/pdog_tests/asking_test.lua Late: asking asked come
 lua/pdog_tests/by_hand/page_test.lua Png: decode
 lua/pdog_tests/by_hand/page_test.lua Act: does path id
@@ -4823,6 +4769,53 @@ lua/unicode/bidi.lua UnresolvedLevelRun: first_index
 lua/linux/connections.lua SocketConnection: fd
 lua/linux/descriptors.lua SharedMemory: fd size write free
 lua/linux/descriptors.lua DescriptorFunctions: close create_shared_memory write
-lua/linux/processes.lua ProcessFunctions: now_ms now_unix_seconds
+lua/linux/processes.lua ProcessFunctions: now_ms now_unix_seconds is_process_alive
 lua/linux/sockets.lua Socket: fd send receive close
 lua/linux/sockets.lua SocketEventLoop: schedule wait_for_events
+lua/linux/commands.lua CommandRunnerDependencies: c memory socket_event_loop now_ms environment watch_process
+lua/linux/commands.lua FileVersion: size mtime mtime_nsec
+lua/linux/commands.lua FileSnapshot: is_complete
+lua/linux/drives.lua DisksDependencies: c memory now_ms socket_event_loop
+lua/linux/fonts.lua SystemFontDependencies: c harfbuzz_library memory locale getenv log
+lua/linux/luajit_processes.lua LuajitProcessDependencies: c memory architecture root socket_event_loop now_ms
+lua/linux/media.lua Media: image_encoder open_video start_image_converter
+lua/linux/netlink.lua NetlinkDependencies: c memory socket_event_loop
+lua/linux/netlink.lua NetlinkError: error_message
+lua/linux/netlink.lua NetlinkConnection: close
+lua/linux/netlink.lua NetlinkClient: connect
+lua/linux/netlink.lua PendingNetlinkRequest: callback
+lua/linux/netlink.lua QueuedNetlinkRequest: fields callback
+lua/linux/network.lua NetworkDependencies: c memory socket_event_loop now_ms now_unix_seconds read_file random_bytes
+lua/linux/panels.lua BacklightPanelSource: subscribe_to_changes
+lua/linux/power_supplies.lua KernelPowerSupplies: subscribe_to_changes
+lua/linux/proc_and_sys.lua KernelInfoDependencies: c memory
+lua/linux/proc_and_sys.lua SysfsAttribute: text value unit can_write
+lua/linux/proc_and_sys.lua BlockDevice: device_name size_bytes is_removable is_read_only model_name
+lua/linux/program_names.lua ProgramNameDependencies: getenv read_file
+lua/linux/resource_availability.lua ResourceAvailabilityDependencies: c memory socket_event_loop now_ms
+lua/linux/running_rows.lua ProcessListingDependencies: c memory socket_event_loop now_ms root
+lua/linux/sandboxed_process.lua SandboxedProcessDependencies: read_file
+lua/linux/sandboxed_process_child.lua SandboxChildSystem: c memory architecture
+lua/linux/seccomp_filter.lua FilterInstruction: code operand
+lua/linux/terminal_programs.lua TerminalProcessDependencies: c memory socket_event_loop now_ms watch_process
+lua/linux/watcher.lua WatcherDependencies: c memory socket_event_loop
+lua/linux/watcher.lua Watcher: watch_process close
+lua/linux/watcher.lua FileWatch: on_event
+lua/linux/worker_images.lua WorkerImageDependencies: now_unix_seconds harfbuzz_library
+lua/linux/proc_and_sys.lua KernelInfo: read_file_system_space
+lua/linux/resource_availability.lua ResourceAvailability: find_power_supply find_free_disk_bytes get_max_watched_folders get_available_capacity
+lua/linux/clipboards.lua ClipboardDependencies: c memory socket_event_loop now_ms log getenv files app_id
+lua/linux/desktops.lua DesktopDependencies: c memory socket_event_loop getenv files is_process_alive now_ms log
+lua/linux/desktops.lua Desktops: get_desktop_window_service set_windows_hidden list_desktop_windows
+lua/linux/gpu_process.lua CommandFile: fd size
+lua/linux/gpu_process.lua SubmittedCommands: callback
+lua/linux/gpu_process.lua ExportedImage: fd offset pitch modifier max_width_px
+lua/linux/gpu_process.lua CommandWriter: finish
+lua/linux/gpu_process.lua GpuProcessOptions: log files getenv
+lua/linux/kwin_desktop.lua KwinScriptDependencies: script files process_id schedule now_ms
+lua/linux/kwin_desktop.lua PendingScript: path
+lua/linux/manuals.lua ManualPageDependencies: decompress
+lua/linux/models.lua ModelSupportOptions: create_shared_memory
+lua/linux/models.lua ModelSupport: model_gpu_process select_gpu read_3d_model set_3d_model_limits
+lua/linux/tcp_client.lua TcpClientDependencies: c memory socket_event_loop now_ms read_file random_bytes
+lua/computer/platform_interface.lua GpuSelector: select_gpu

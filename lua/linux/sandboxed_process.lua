@@ -1,86 +1,92 @@
--- Starts the processes of sandboxed_process.process, on Linux: LuaJIT anew, which gives up its rights by itself (linux.sandboxed_process_child).
---
---   locked({ c, memory, architecture, root, socket, read_file, now_ms }) -> a sandboxed_process.process StartOther; as linux.system has them; socket: linux.sockets
+-- Starts the processes of sandboxed_process.process on Linux. Each is a new LuaJIT process that gives up its own permissions
+-- (linux.sandboxed_process_child).
+local file_descriptors = require("linux.file_descriptors")
 local libc = require("c.libc")
+local luajit_processes = require("linux.luajit_processes")
 local memories = require("bind.memory")
-local opened = require("linux.file_descriptors")
-local processes = require("sandboxed_process.process")
-local programs = require("linux.luajit_processes")
+local sandboxed_process = require("sandboxed_process.process")
 local sockets = require("linux.sockets")
 
--- What times in /proc/<pid>/stat are counted in: 100 a second for every program (USER_HZ in include/asm-generic/param.h).
-local TICK_MS = 10
+-- The unit of times in /proc/PID/stat: USER_HZ is 100 on all architectures (include/asm-generic/param.h).
+local CLOCK_TICK_MS = 10
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.SocketEventLoop, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
+--: SandboxedProcessDependencies = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket_event_loop = sockets.SocketEventLoop, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }) }
+--: extends(SandboxedProcessDependencies, luajit_processes.LuajitProcessDependencies)
 
-return function(opts)
-	--: is(opts, Options)
-	local c = opts.c
-	local program = programs({ c = c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
+local M = {}
 
-	local function start(work)
-		--: is(work, processes.SandboxedProcessOptions)
-		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
-		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
-		local own = ours
-		local arguments = { opts.root .. "/lua/sandboxed_process/child_start.lua", opts.root, work.module_folder_path, work.module_name,
-			("%d"):format(c.getpid()), ("%d"):format(work.limits.max_memory_bytes), ("%d"):format(work.limits.max_shared_memory_bytes), work.limits.allows_jit and "1" or "0", ("%d"):format(#work.readable_file_paths) }
-		for _, path in ipairs(work.readable_file_paths) do arguments[#arguments + 1] = path end
-		for _, library in ipairs(work.libraries) do arguments[#arguments + 1] = library end
-		-- The film is its descriptor 0, where FFmpeg looks for it (fd_open in libavformat/file.c).
-		local pid, why = program.start(arguments, work.input_file and opened.descriptor_of(work.input_file), theirs)
-		c.close(theirs)
-		if not pid then
-			c.close(own)
-			return nil, why
+function M.create_sandboxed_process_starter(dependencies)
+	--: is(dependencies, SandboxedProcessDependencies)
+	--: returns(sandboxed_process.StartProcess)
+	local c, socket_event_loop = dependencies.c, dependencies.socket_event_loop
+	local started_processes = luajit_processes.create_luajit_processes(dependencies)
+
+	local function start_process(options)
+		--: is(options, sandboxed_process.SandboxedProcessOptions)
+		local our_descriptor, child_descriptor, errno = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
+		if not our_descriptor or not child_descriptor then return nil, "cannot make sockets: " .. (errno and c.strerror(errno) or "") end
+		local fd = our_descriptor
+		local arguments = { dependencies.root .. "/lua/sandboxed_process/child_start.lua", dependencies.root, options.module_folder_path, options.module_name,
+			("%d"):format(c.getpid()), ("%d"):format(options.limits.max_memory_bytes), ("%d"):format(options.limits.max_shared_memory_bytes), options.limits.allows_jit and "1" or "0", ("%d"):format(#options.readable_file_paths) }
+		for _, path in ipairs(options.readable_file_paths) do arguments[#arguments + 1] = path end
+		for _, library in ipairs(options.libraries) do arguments[#arguments + 1] = library end
+		-- The input file is descriptor 0, where FFmpeg's fd protocol expects it (fd_open in libavformat/file.c).
+		local started_process_id, error_message = started_processes.start_luajit(arguments, options.input_file and file_descriptors.descriptor_of(options.input_file), child_descriptor, nil)
+		c.close(child_descriptor)
+		if not started_process_id then
+			c.close(fd)
+			return nil, error_message
 		end
-		local id, conn = pid, opts.socket.socket_from_descriptor(own)
-		local place, came = nil, {} --: is(place, Optional(libc.Descriptor)); is(came, List(libc.Descriptor))
-		local function drop()
-			for _, fd in ipairs(came) do c.close(fd) end
-			came = {}
+		local process_id, socket = started_process_id, socket_event_loop.socket_from_descriptor(fd)
+		-- unclaimed_descriptors: Received, but not yet accepted by accept_message_attachments.
+		local shared_memory_descriptor, unclaimed_descriptors = nil, {} --: is(shared_memory_descriptor, Optional(libc.Descriptor)); is(unclaimed_descriptors, List(libc.Descriptor))
+		local function close_unclaimed_descriptors()
+			for _, descriptor in ipairs(unclaimed_descriptors) do c.close(descriptor) end
+			unclaimed_descriptors = {}
 		end
 
-		local other = { set_readable_handler = function(handler) opts.socket.watch_descriptor(own, handler) end, read = function(max)
-			local got = conn:receive(max, 0)
-			if not got then return nil end
-			for _, fd in ipairs(got.received_descriptors) do came[#came + 1] = fd end
-			return got.data
-		end, write = function(bytes) conn:send(bytes) end, accept_message_attachments = function(kind)
-			if kind == "p" and not place and #came == 1 then
-				place = table.remove(came)
+		local process_handle = { set_readable_handler = function(handler) socket_event_loop.watch_descriptor(fd, handler) end, read = function(max_bytes)
+			local received = socket:receive(max_bytes, 0)
+			if not received then return nil end
+			for _, descriptor in ipairs(received.received_descriptors) do unclaimed_descriptors[#unclaimed_descriptors + 1] = descriptor end
+			return received.data
+		end, write = function(bytes) socket:send(bytes) end, accept_message_attachments = function(message_kind)
+			if message_kind == "p" and not shared_memory_descriptor and #unclaimed_descriptors == 1 then
+				shared_memory_descriptor = table.remove(unclaimed_descriptors)
 				return true
 			end
-			local is_right = kind ~= "p" and #came == 0 and (kind ~= "r" or place ~= nil)
-			drop()
-			return is_right
+			local is_valid = message_kind ~= "p" and #unclaimed_descriptors == 0 and (message_kind ~= "r" or shared_memory_descriptor ~= nil)
+			close_unclaimed_descriptors()
+			return is_valid
 		end, get_progress = function()
-			local stat = opts.read_file("/proc/" .. id .. "/stat")
-			-- Its name can have spaces and parentheses. Then utime and stime are the 12th and 13th (proc_pid_stat.5).
-			local rest = stat and stat:match("^.*%) (.*)$")
-			local user, system = (rest or ""):match("^" .. ("%S+ "):rep(11) .. "(%d+) (%d+)")
-			local io = opts.read_file("/proc/" .. id .. "/io")
-			local calculated = user and system and (tonumber(user) or 0) + (tonumber(system) or 0)
-			return calculated and calculated * TICK_MS or nil, tonumber((io or ""):match("rchar: (%d+)") or 0) or 0
-		end, read_shared_memory = function(at, into)
-			local got, there = 0, place
-			while there and got < into:size() do
-				local n, trouble = c.pread(there, into:subarray(got, into:size() - got), at + got)
-				if n == 0 or not n and trouble ~= c.EINTR then return false end
-				got = got + (n or 0)
+			local stat = dependencies.read_file("/proc/" .. process_id .. "/stat")
+			-- The command can contain spaces and parentheses. After it, utime and stime are the 12th and 13th fields (proc_pid_stat.5).
+			local stat_fields = stat and stat:match("^.*%) (.*)$")
+			local user_ticks, system_ticks = (stat_fields or ""):match("^" .. ("%S+ "):rep(11) .. "(%d+) (%d+)")
+			local io_text = dependencies.read_file("/proc/" .. process_id .. "/io")
+			local cpu_ticks = user_ticks and system_ticks and (tonumber(user_ticks) or 0) + (tonumber(system_ticks) or 0)
+			return cpu_ticks and cpu_ticks * CLOCK_TICK_MS or nil, tonumber((io_text or ""):match("rchar: (%d+)") or 0) or 0
+		end, read_shared_memory = function(offset, target)
+			local read_total, descriptor = 0, shared_memory_descriptor
+			while descriptor and read_total < target:size() do
+				local read_bytes, read_errno = c.pread(descriptor, target:subarray(read_total, target:size() - read_total), offset + read_total)
+				if read_bytes == 0 or not read_bytes and read_errno ~= c.EINTR then return false end
+				read_total = read_total + (read_bytes or 0)
 			end
-			return there ~= nil
-		end, terminate_after = function(most_ms, told)
-			if not most_ms then c.kill(id, c.SIGKILL) end
-			program.reap(id, most_ms and opts.now_ms() + most_ms or nil, told)
+			return descriptor ~= nil
+		end, terminate_after = function(timeout_ms, on_exited)
+			if not timeout_ms then c.kill(process_id, c.SIGKILL) end
+			started_processes.wait_for_exit(process_id, timeout_ms and dependencies.now_ms() + timeout_ms or nil, on_exited)
 		end, close = function()
-			conn:close()
-			drop()
-			if place then c.close(place) end
-			place = nil
-		end } --: is(other, processes.ProcessHandle)
-		return other, nil
+			socket:close()
+			close_unclaimed_descriptors()
+			if shared_memory_descriptor then c.close(shared_memory_descriptor) end
+			shared_memory_descriptor = nil
+		end } --: is(process_handle, sandboxed_process.ProcessHandle)
+		return process_handle, nil
 	end
-	--: is(start, processes.StartProcess)
-	return start
+	--: is(start_process, sandboxed_process.StartProcess)
+	return start_process
 end
+
+return M

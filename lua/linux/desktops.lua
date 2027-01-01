@@ -1,181 +1,197 @@
--- The desktops that a program can ask about its windows beside Wayland, and how to reach them.
---
---   desktops({ c, memory, socket, getenv, files, is_alive, now_ms, bus, scripts, log }) -> Desktops. bus(): a new connection to the bus of the session. scripts: the directory with what runs inside of desktops
---     hyprland(again) -> wayland.hyprland_ipc, or nil. again: the compositor has been restarted
---     other() -> another one, by wayland.window_positions, or nil
---     stands() -> window.desktop_window_positions' Stands of the one that runs, or nil
---     set_hidden(is_hidden, done): as window.desktop_window_positions' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
---       as the end of "Can't hide windows: "; nil: it's possible here and failed
---     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do
+-- Connects to the running desktop, for what Wayland doesn't offer to programs, such as the positions of windows: Hyprland, sway, KWin, and
+-- GNOME with the app's extension.
 local connections = require("linux.connections")
-local path = require("path")
+local desktop_script_positions = require("wayland.desktop_script_positions")
+local desktop_window_positions = require("window.desktop_window_positions")
+local file_system = require("files.file_system")
 local gnome_desktop = require("linux.gnome_desktop")
-local hyprland = require("wayland.hyprland_ipc")
+local hyprland_ipc = require("wayland.hyprland_ipc")
 local kwin_desktop = require("linux.kwin_desktop")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local other_windows = require("wayland.other_windows")
-local placing = require("wayland.window_positions")
-local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
-local stands = require("window.desktop_window_positions")
 local sway = require("wayland.sway")
-local wire = require("wayland.wire_format")
+local window_positions = require("wayland.window_positions")
+local wire_format = require("wayland.wire_format")
 
---: extends(Files, kwin_desktop.Files)
---: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }) }
---: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
+-- connect_to_session_bus: Returns a new connection each time. desktop_scripts_path: data, with the scripts that run in desktops.
+--: DesktopDependencies = {
+--:   c = libc.Library,
+--:   memory = memories.Memory,
+--:   socket_event_loop = sockets.SocketEventLoop,
+--:   getenv = Function({ String }, { Optional(String) }),
+--:   files = file_system.FileSystem,
+--:   is_process_alive = Function({ Number }, { Boolean }),
+--:   now_ms = Function({}, { Number }),
+--:   connect_to_session_bus = Function({}, { services.Bus }),
+--:   desktop_scripts_path = String,
+--:   log = Function({ String }, {}),
+--: }
+-- get_hyprland(has_restarted): Returns nil if another desktop is running. has_restarted: Whether the compositor has restarted, so the
+--   environment variable names the previous instance.
+-- get_other_desktop(): Returns the desktop if it's another supported one, or nil.
+-- get_desktop_window_service, set_windows_hidden, list_desktop_windows: As in computer.platform_interface.
+--: Desktops = {
+--:   get_hyprland = Function({ Boolean }, { Optional(hyprland_ipc.Hyprland) }),
+--:   get_other_desktop = Function({}, { Optional(window_positions.Desktop) }),
+--:   get_desktop_window_service = Function({}, { Optional(desktop_window_positions.DesktopWindowService) }),
+--:   set_windows_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}),
+--:   list_desktop_windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--: }
 
--- What is read of an answer at most.
-local MOST = 4 * 1024 * 1024
--- See sway-ipc(7).
-local SWAY_MAGIC, SWAY_HEADER = "i3-ipc", 14
--- The type of the message GET_TREE.
-local SWAY_TREE = 4
+local MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+-- sway-ipc(7).
+local SWAY_MAGIC, SWAY_HEADER_BYTES, SWAY_GET_TREE = "i3-ipc", 14, 4
 
--- Events of Hyprland that say nothing about where windows are.
-local QUIET = { windowtitle = true, windowtitlev2 = true, activelayout = true, submap = true, urgent = true, bell = true, screencast = true, openlayer = true, closelayer = true, configreloaded = true } --: is(QUIET, Set(String))
+-- Events of Hyprland that don't change the positions of windows.
+local HYPRLAND_EVENTS_WITHOUT_WINDOW_CHANGES = { windowtitle = true, windowtitlev2 = true, activelayout = true, submap = true, urgent = true, bell = true, screencast = true, openlayer = true, closelayer = true, configreloaded = true } --: is(HYPRLAND_EVENTS_WITHOUT_WINDOW_CHANGES, Set(String))
 
-local function desktops(o)
-	--: is(o, Options)
+local M = {}
+
+function M.connect_to_desktops(dependencies)
+	--: is(dependencies, DesktopDependencies)
 	--: returns(Desktops)
-	local c, socket, env = o.c, o.socket, o.getenv
-	local connect_stream = connections.create_connection_factory(c, o.memory, socket)
+	local c, socket_event_loop, getenv, files = dependencies.c, dependencies.socket_event_loop, dependencies.getenv, dependencies.files
+	local create_connection = connections.create_connection_factory(c, dependencies.memory, socket_event_loop)
 
-	local function connect(at)
-		--: is(at, String)
+	local function connect(socket_path)
+		--: is(socket_path, String)
 		--: returns(Optional(streams.Stream))
-		local own = socket.connect_to_path(at)
-		local fd = own and own.fd
+		local socket = socket_event_loop.connect_to_path(socket_path)
+		local fd = socket and socket.fd
 		if not fd then return nil end
 		c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
-		return connect_stream(fd)
+		return create_connection(fd)
 	end
 
-	-- The signature of the running Hyprland that WAYLAND_DISPLAY belongs to, or nil. Its hyprland.lock holds its process id and the name of its Wayland socket (Compositor.cpp, createLockFile).
-	local runtime_directory = env("XDG_RUNTIME_DIR")
-	local function find_hyprland()
+	local runtime_folder_path = getenv("XDG_RUNTIME_DIR")
+	-- Returns the signature of the running Hyprland with the socket in WAYLAND_DISPLAY, or nil. Its hyprland.lock contains its process ID and
+	-- the name of its Wayland socket (Compositor.cpp, createLockFile).
+	local function find_hyprland_signature()
 		--: returns(Optional(String))
-		local display = env("WAYLAND_DISPLAY")
-		if not runtime_directory or not display then return nil end
-		local newest, found = -1, nil --: is(found, Optional(String))
-		for _, one in ipairs(o.files.list_directory(runtime_directory .. "/hypr") or {}) do
-			local pid, name = (o.files.read_file(runtime_directory .. "/hypr/" .. one.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
-			-- {commit}_{when it started, in s}_{random}. A crash leaves the file behind, and its process id may be taken again.
-			local number, started = tonumber(pid), tonumber((one.name:match("_(%d+)_%d+$"))) or 0
-			if number and name == display:match("[^/]*$") and o.is_alive(number) and started > newest then newest, found = started, one.name end
+		local wayland_display = getenv("WAYLAND_DISPLAY")
+		if not runtime_folder_path or not wayland_display then return nil end
+		local newest_start_time, newest_signature = -1, nil --: is(newest_signature, Optional(String))
+		for _, entry in ipairs(files.list_directory(runtime_folder_path .. "/hypr") or {}) do
+			local process_id_digits, socket_name = (files.read_file(runtime_folder_path .. "/hypr/" .. entry.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
+			-- The signature is {commit}_{start time in s}_{random number}. After a crash, the file remains and another process can get the ID.
+			local process_id, start_time = tonumber(process_id_digits), tonumber((entry.name:match("_(%d+)_%d+$"))) or 0
+			if process_id and socket_name == wayland_display:match("[^/]*$") and dependencies.is_process_alive(process_id) and start_time > newest_start_time then newest_start_time, newest_signature = start_time, entry.name end
 		end
-		return found
+		return newest_signature
 	end
 
-	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
-	-- Hyprland's event socket: a line "name>>data" for each thing that happens, as long as the connection is open (wiki.hypr.land, IPC). Moving or resizing a window isn't one (0.57).
-	local events, hearing = nil, {} --: is(events, Optional(streams.Link)); is(hearing, List(Function({}, {})))
-	local function listen()
+	local hyprland_signature = getenv("HYPRLAND_INSTANCE_SIGNATURE") --: is(hyprland_signature, Optional(String))
+	-- The event socket of Hyprland sends a line "name>>data" for each event while it's connected (wiki.hypr.land, IPC). Moving and resizing
+	-- windows aren't events (0.57).
+	local hyprland_event_link, window_change_callbacks = nil, {} --: is(hyprland_event_link, Optional(streams.Link)); is(window_change_callbacks, List(Function({}, {})))
+	local function connect_to_hyprland_events()
 		--: returns()
-		if events or #hearing == 0 or not signature or not runtime_directory then return end
-		local stream = connect(runtime_directory .. "/hypr/" .. signature .. "/.socket2.sock")
+		if hyprland_event_link or #window_change_callbacks == 0 or not hyprland_signature or not runtime_folder_path then return end
+		local stream = connect(runtime_folder_path .. "/hypr/" .. hyprland_signature .. "/.socket2.sock")
 		if not stream then return end
-		events = streams.create_link(stream, { on_data = function(data)
+		hyprland_event_link = streams.create_link(stream, { on_data = function(data)
 			--: is(data, String)
-			local is_about_windows = false
-			for name in data:gmatch("(%w+)>>[^\n]*") do is_about_windows = is_about_windows or not QUIET[name] end
-			if is_about_windows then for _, hear in ipairs(hearing) do hear() end end
-		end, on_ended = function() events = nil end })
+			local has_window_event = false
+			for event_name in data:gmatch("(%w+)>>[^\n]*") do has_window_event = has_window_event or not HYPRLAND_EVENTS_WITHOUT_WINDOW_CHANGES[event_name] end
+			if has_window_event then for _, callback in ipairs(window_change_callbacks) do callback() end end
+		end, on_ended = function() hyprland_event_link = nil end })
 	end
-	local function ask_hyprland(text, told)
-		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local stream = signature and runtime_directory and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
-		if not stream then return told(nil) end
-		local pieces, size = {}, 0 --: is(pieces, List(String))
-		-- At once and not when the stream is next served: Hyprland takes the connection and then does nothing else until it has the question or 5 s are over (0.49).
-		if stream:write(text) ~= #text then
+	local function send_hyprland_request(request, callback)
+		--: is(request, String); is(callback, Function({ Optional(String) }, {}))
+		local stream = hyprland_signature and runtime_folder_path and connect(runtime_folder_path .. "/hypr/" .. hyprland_signature .. "/.socket.sock")
+		if not stream then return callback(nil) end
+		local chunks, received_byte_count = {}, 0 --: is(chunks, List(String))
+		-- Written immediately, because Hyprland is blocked from accepting the connection until it gets the request, for up to 5 s (0.49).
+		if stream:write(request) ~= #request then
 			stream:close()
-			return told(nil)
+			return callback(nil)
 		end
 		streams.create_link(stream, { on_data = function(data)
-			size = size + #data
-			if size < MOST then pieces[#pieces + 1] = data end
-		end, on_ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
+			received_byte_count = received_byte_count + #data
+			if received_byte_count < MAX_RESPONSE_BYTES then chunks[#chunks + 1] = data end
+		end, on_ended = function() callback(received_byte_count < MAX_RESPONSE_BYTES and received_byte_count > 0 and table.concat(chunks) or nil) end })
 	end
-	--: is(ask_hyprland, hyprland.HyprlandRequestFunction)
-	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland, subscribe_to_window_changes = function(hear)
-		--: is(hear, Function({}, {}))
-		hearing[#hearing + 1] = hear
-		listen()
+	--: is(send_hyprland_request, hyprland_ipc.HyprlandRequestFunction)
+	local hyprland = runtime_folder_path and hyprland_ipc.new({ pid = c.getpid(), log = dependencies.log, ask = send_hyprland_request, subscribe_to_window_changes = function(callback)
+		--: is(callback, Function({}, {}))
+		window_change_callbacks[#window_change_callbacks + 1] = callback
+		connect_to_hyprland_events()
 	end }) or nil
 
-	-- One connection for each message. The header: SWAY_MAGIC, then the length and the type, 32 bits each.
-	local sway_at = env("SWAYSOCK") --: is(sway_at, Optional(String))
-	local function ask_sway(kind, text, told)
-		--: is(kind, Number); is(text, String); is(told, Function({ Optional(String) }, {}))
-		local stream = sway_at and connect(sway_at)
-		if not stream then return told(nil) end
-		local message = SWAY_MAGIC .. wire.u32(#text) .. wire.u32(kind) .. text
+	-- Each message has a connection of its own. Its header is SWAY_MAGIC, the length and the message type, as 32-bit numbers.
+	local sway_socket_path = getenv("SWAYSOCK") --: is(sway_socket_path, Optional(String))
+	local function send_sway_request(message_type, payload, callback)
+		--: is(message_type, Number); is(payload, String); is(callback, Function({ Optional(String) }, {}))
+		local stream = sway_socket_path and connect(sway_socket_path)
+		if not stream then return callback(nil) end
+		local message = SWAY_MAGIC .. wire_format.u32(#payload) .. wire_format.u32(message_type) .. payload
 		if stream:write(message) ~= #message then
 			stream:close()
-			return told(nil)
+			return callback(nil)
 		end
-		local pieces, size, length, link = {}, 0, nil, nil --: is(pieces, List(String)); is(length, Optional(Number)); is(link, Optional(streams.Link))
-		local function done(answer)
-			--: is(answer, Optional(String))
+		local chunks, received_byte_count, payload_byte_count, link = {}, 0, nil, nil --: is(chunks, List(String)); is(payload_byte_count, Optional(Number)); is(link, Optional(streams.Link))
+		local function finish(response)
+			--: is(response, Optional(String))
 			--: returns()
-			local own = link
-			if own then own:close() end
-			told(answer)
+			local own_link = link
+			if own_link then own_link:close() end
+			callback(response)
 		end
 		link = streams.create_link(stream, { on_data = function(data)
-			pieces[#pieces + 1] = data
-			size = size + #data
-			if not length and size >= SWAY_HEADER then
-				local all = table.concat(pieces)
-				pieces, length = { all }, wire.read_u32(all, #SWAY_MAGIC)
+			chunks[#chunks + 1] = data
+			received_byte_count = received_byte_count + #data
+			if not payload_byte_count and received_byte_count >= SWAY_HEADER_BYTES then
+				local received_bytes = table.concat(chunks)
+				chunks, payload_byte_count = { received_bytes }, wire_format.read_u32(received_bytes, #SWAY_MAGIC)
 			end
-			local all = length
-			if not all then return end
-			if all > MOST then return done(nil) end
-			if size >= SWAY_HEADER + all then done(table.concat(pieces):sub(SWAY_HEADER + 1, SWAY_HEADER + all)) end
-		end, on_ended = function() told(nil) end })
+			local known_byte_count = payload_byte_count
+			if not known_byte_count then return end
+			if known_byte_count > MAX_RESPONSE_BYTES then return finish(nil) end
+			if received_byte_count >= SWAY_HEADER_BYTES + known_byte_count then finish(table.concat(chunks):sub(SWAY_HEADER_BYTES + 1, SWAY_HEADER_BYTES + known_byte_count)) end
+		end, on_ended = function() callback(nil) end })
 	end
-	--: is(ask_sway, sway.SwayRequestFunction)
-	local other = sway_at and sway.new({ pid = c.getpid(), log = o.log, ask = ask_sway }) or nil
+	--: is(send_sway_request, sway.SwayRequestFunction)
+	local other_desktop = sway_socket_path and sway.new({ pid = c.getpid(), log = dependencies.log, ask = send_sway_request }) or nil
 
-	-- Whoever wants to know this asks up to 60 times a second. That is too much for KWin, where each question is a script, and hasn't been tried on GNOME.
-	local other_stands = other and placing.create_desktop_window_service(other) or nil
+	-- Only for sway, because users of this service send up to 60 requests per second. That's too much for KWin, where each request is a script,
+	-- and untested on GNOME.
+	local sway_window_service = other_desktop and window_positions.create_desktop_window_service(other_desktop) or nil
 
-	-- "Desktop Entry Specification", OnlyShowIn: names separated by colons.
-	local names = ":" .. (env("XDG_CURRENT_DESKTOP") or "") .. ":"
-	if not other and names:find(":KDE:", 1, true) and runtime_directory then
-		local script, why = o.files.read_file(o.scripts .. "/kwin/placing.js")
+	-- Names separated by colons (Desktop Entry Specification, OnlyShowIn).
+	local desktop_names = ":" .. (getenv("XDG_CURRENT_DESKTOP") or "") .. ":"
+	if not other_desktop and desktop_names:find(":KDE:", 1, true) and runtime_folder_path then
+		local script, read_error = files.read_file(dependencies.desktop_scripts_path .. "/kwin/placing.js")
 		if script then
-			other = scripted.new({ name = "KWin", tells_front = true, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.schedule, now_ms = o.now_ms }) })
-		else o.log(why or "") end
-	elseif not other and names:find(":GNOME:", 1, true) then
-		other = scripted.new({ name = "GNOME", tells_front = false, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
+			other_desktop = desktop_script_positions.new({ name = "KWin", tells_front = true, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = dependencies.log, ask = kwin_desktop.create_kwin_script_request_function({ kwin_bus = dependencies.connect_to_session_bus(), script = script,
+				files = files, script_folder_path = runtime_folder_path, process_id = c.getpid(), schedule = socket_event_loop.schedule, now_ms = dependencies.now_ms }) })
+		else dependencies.log(read_error or "") end
+	elseif not other_desktop and desktop_names:find(":GNOME:", 1, true) then
+		other_desktop = desktop_script_positions.new({ name = "GNOME", tells_front = false, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = dependencies.log, ask = gnome_desktop.create_gnome_script_request_function(dependencies.connect_to_session_bus()) })
 	end
 
-	return { hyprland = function(again)
-		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
-		if again or not signature then signature = find_hyprland() end
-		listen()
-		return signature and desktop or nil
-	end, other = function() return other end, windows = function(told)
-		if signature and runtime_directory then return ask_hyprland("j/clients", function(answer) told(answer and other_windows.of_hyprland(answer) or nil) end) end
-		if sway_at then return ask_sway(SWAY_TREE, "", function(answer) told(answer and other_windows.of_sway(answer) or nil) end) end
-		told(nil)
-	end, stands = function()
-		if signature and desktop then return desktop.desktop_window_service end
-		return other_stands
-	end, set_hidden = function(so, done)
-		local set = signature and desktop and desktop.desktop_window_service.set_windows_hidden or other and other.set_hidden
-		if not set then return done(false, "not supported on this desktop") end
-		-- GNOME itself has no way to bring a window back; the extension has.
-		local needs = other and other.name == "GNOME" and "needs the app's GNOME Shell extension" or nil
-		set(so, function(ok) done(ok, not ok and needs or nil) end)
+	return { get_hyprland = function(has_restarted)
+		-- A new instance creates its lock file before it accepts Wayland connections.
+		if has_restarted or not hyprland_signature then hyprland_signature = find_hyprland_signature() end
+		connect_to_hyprland_events()
+		return hyprland_signature and hyprland or nil
+	end, get_other_desktop = function() return other_desktop end, list_desktop_windows = function(callback)
+		if hyprland_signature and runtime_folder_path then return send_hyprland_request("j/clients", function(response) callback(response and other_windows.of_hyprland(response) or nil) end) end
+		if sway_socket_path then return send_sway_request(SWAY_GET_TREE, "", function(response) callback(response and other_windows.of_sway(response) or nil) end) end
+		callback(nil)
+	end, get_desktop_window_service = function()
+		if hyprland_signature and hyprland then return hyprland.desktop_window_service end
+		return sway_window_service
+	end, set_windows_hidden = function(is_hidden, callback)
+		local set_hidden = hyprland_signature and hyprland and hyprland.desktop_window_service.set_windows_hidden or other_desktop and other_desktop.set_hidden
+		if not set_hidden then return callback(false, "not supported on this desktop") end
+		-- Without the extension, GNOME can't show a hidden window again.
+		local unsupported_reason = other_desktop and other_desktop.name == "GNOME" and "needs the app's GNOME Shell extension" or nil
+		set_hidden(is_hidden, function(has_succeeded) callback(has_succeeded, not has_succeeded and unsupported_reason or nil) end)
 	end }
 end
 
-return desktops
+return M

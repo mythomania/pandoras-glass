@@ -1,21 +1,22 @@
--- Tells the instance of a program that runs already that it was started again, with the C library alone: a start that is only for that
--- doesn't have to load what a program with windows needs, which takes about ten times as long.
---
---   calling(c, memory, name) -> whether there is one, which has been told then. name: as linux.single_instance gets it, which takes the name that this looks for
+-- Notifies the running instance of a program that the program was started again. Only needs the C library, which takes about a tenth of the
+-- time of loading everything for a window.
+local instance_name = require("linux.instance_name")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local one_name = require("linux.instance_name")
 
-local function calling(c, memory, name)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(name, String)
+local M = {}
+
+-- program_name: The same as for acquire_single_instance of linux.single_instance. Returns whether there is a running instance.
+function M.notify_running_instance(c, memory, program_name)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(program_name, String)
 	--: returns(Boolean)
-	-- The name in the abstract namespace, as in linux.single_instance, and the address as in linux.sockets' connect.
-	local address = string.char(c.AF_UNIX, 0) .. "\0" .. one_name(name, c.getuid())
+	-- The same address as in connect of linux.sockets.
+	local address = string.char(c.AF_UNIX, 0) .. "\0" .. instance_name.create_instance_socket_name(program_name, c.getuid())
 	local fd = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 	if not fd then return false end
-	local ok = c.connect(fd, memory.view(address))
+	local is_connected = c.connect(fd, memory.view(address))
 	c.close(fd)
-	return ok == true
+	return is_connected == true
 end
 
-return calling
+return M

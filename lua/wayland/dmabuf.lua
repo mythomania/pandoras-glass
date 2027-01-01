@@ -7,7 +7,7 @@
 --     and tests whether it accepts its pictures. Call it before drawing;
 --     it doesn't wait for the answer
 --   works(card, w, h): whether pictures of that size can be passed on
---   modifiers: the supported memory layouts, for card:export
+--   modifiers: the supported memory layouts, for card:export_image
 --   buffer(export, w, h, translucent, on_release) -> a wl_buffer; closes the
 --     export's descriptor
 --   close(): has to be called before the connection is closed
@@ -20,8 +20,8 @@ local floor = math.floor
 local u32, read_u32 = wire.u32, wire.read_u32
 
 --: local Descriptor = libc.Descriptor
---: local Modifier = cards.Modifier
---: Trial = { card = cards.Card, id = Number }
+--: local Modifier = cards.FormatModifier
+--: Trial = { card = cards.GpuProcess, id = Number }
 
 -- DRM_FORMAT_ARGB8888 and DRM_FORMAT_XRGB8888 (drm_fourcc.h): "AR24", "XR24".
 local TRANSLUCENT, OPAQUE = 0x34325241, 0x34325258
@@ -63,13 +63,13 @@ function Dmabuf:feedback(opcode, m, fd)
 end
 
 function Dmabuf:prepare(card)
-	--: is(card, cards.Card)
+	--: is(card, cards.GpuProcess)
 	--: returns()
 	if not self.is_known then return end
 	local major, minor = self.major, self.minor
-	if not self.is_told then card:prefer(major, minor) end
+	if not self.is_told then card:set_compositor_gpu(major, minor) end
 	self.is_told = true
-	if self.state ~= "untried" or not card:shares(major, minor) then return end
+	if self.state ~= "untried" or not card:can_share_images(major, minor) then return end
 	local both, others = {}, self.offered[OPAQUE] or {}
 	--: is(both, List(Modifier))
 	for name, one in pairs(self.offered[TRANSLUCENT] or {}) do
@@ -78,13 +78,13 @@ function Dmabuf:prepare(card)
 	self.state = "failed"
 	if #both == 0 then return end
 	self.state = "trying"
-	local id = card:new_id()
+	local id = card:allocate_image_id()
 	local trial = { card = card, id = id }
 	--: is(trial, Trial)
 	self.trial = trial
-	card:export(id, TRIED, TRIED, both, function(export)
+	card:export_image(id, TRIED, TRIED, both, function(export)
 		if not export then
-			if self.trial then card:give_id(id) end
+			if self.trial then card:release_image_id(id) end
 			self.trial, self.state = nil, "untried"
 			return
 		end
@@ -111,9 +111,9 @@ function Dmabuf:prepare(card)
 end
 
 function Dmabuf:works(card, w, h)
-	--: is(card, cards.Card); is(w, Number); is(h, Number)
+	--: is(card, cards.GpuProcess); is(w, Number); is(h, Number)
 	--: returns(Boolean)
-	return self.state == "works" and w <= self.most_w and h <= self.most_h and card:shares(self.major, self.minor)
+	return self.state == "works" and w <= self.most_w and h <= self.most_h and card:can_share_images(self.major, self.minor)
 end
 
 function Dmabuf:close()
@@ -121,11 +121,11 @@ function Dmabuf:close()
 	if not trial then return end
 	self.trial = nil
 	trial.card:release_image(trial.id)
-	trial.card:give_id(trial.id)
+	trial.card:release_image_id(trial.id)
 end
 
 function Dmabuf:params(export)
-	--: is(export, cards.Export)
+	--: is(export, cards.ExportedImage)
 	--: returns(Number)
 	local conn, modifier = self.conn, export.modifier
 	local params = conn:new_id()
@@ -136,7 +136,7 @@ function Dmabuf:params(export)
 end
 
 function Dmabuf:buffer(export, w, h, translucent, on_release)
-	--: is(export, cards.Export)
+	--: is(export, cards.ExportedImage)
 	--: is(w, Number); is(h, Number); is(translucent, Boolean)
 	--: is(on_release, Function({}, {}))
 	--: returns(Number)

@@ -1,44 +1,57 @@
--- Pictures and films. Both use the FFmpeg libraries that video.ffmpeg_libraries finds.
---
---   media(shared, architecture, folder, fonts, unix_time) -> { open_picture, read_picture, write_pictures, start_converter, open_film, problem_with_films }, as in computer.platform_interface. problem_with_films() -> why there can't be any, for people, or nil; sound alone can always be played
---     shared: video.video_reader's options without `libraries`; folder: where libraries that were fetched are, or nil; fonts: of the system, as text.fonts has them, for texts in drawings; unix_time: as linux.system has it
-local worker_processes = require("worker_process")
-local converting_companion = require("image.conversion_worker")
-local films = require("video.video_reader")
+-- Images and videos, with the FFmpeg libraries that video.ffmpeg_libraries finds.
+local conversion_worker = require("image.conversion_worker")
+local ffmpeg_libraries = require("video.ffmpeg_libraries")
 local flattened_reading = require("image.flattened_reading")
+local image_encoder = require("image.image_encoder")
+local image_libraries = require("image.libraries")
+local image_reader = require("image.image_reader")
+local open_media_source = require("video.media_source")
+local streams = require("net.streams")
 local svg_image_renderer = require("svg.svg_image_renderer")
 local text_outlines = require("svg.text_outlines")
-local libraries_of = require("video.ffmpeg_libraries")
-local pictures = require("image.image_reader")
-local picture_libraries = require("image.libraries")
-local streams = require("net.streams")
-local writing = require("image.image_encoder")
+local video_reader = require("video.video_reader")
+local worker_process = require("worker_process")
 
+-- The functions of the same names in computer.platform_interface, except for these:
+-- start_image_converter(start_worker_process, jpeg_quality, settings, variable_names, getenv): Adds the environment variables to
+--   settings.font_variables. variable_names: Separated by spaces.
+-- find_video_error(): Returns an error message for display if videos can't be played because the libraries are missing, or nil. Sound can
+--   always be played.
+--: Media = {
+--:   image_reader = image_reader.ImageReader,
+--:   image_encoder = image_encoder.ImageEncoder,
+--:   open_video = Function({ open_media_source.MediaSource, video_reader.VideoOpenedCallback }, {}),
+--:   start_image_converter = Function({ worker_process.StartWorkerProcess, Optional(Number), conversion_worker.ConversionWorkerSettings, String, Function({ String }, { Optional(String) }) }, { Optional(streams.Stream), Optional(String) }),
+--:   find_video_error = Function({}, { Optional(String) }),
+--: }
 
-return function(shared, architecture, folder, fonts, unix_time)
-	--: is(shared, films.VideoReaderOptions)
+local M = {}
+
+-- video_reader_options: Without `libraries`. library_folder: Of downloaded libraries, or nil. fonts: For text in SVG images.
+function M.create_media(video_reader_options, architecture, library_folder, fonts, now_unix_seconds)
+	--: is(video_reader_options, video_reader.VideoReaderOptions)
 	--: is(architecture, String)
-	--: is(folder, Optional(String))
+	--: is(library_folder, Optional(String))
 	--: is(fonts, text_outlines.FontProvider)
-	--: is(unix_time, Function({}, { Number }))
-	local libraries = libraries_of.find_libraries({ files = shared.files, root = shared.root, architecture = architecture, folder = folder })
-	local opts = { files = shared.files, memory = shared.memory, root = shared.root, event_loop = shared.event_loop, start_process = shared.start_process, now_ms = shared.now_ms, libraries = libraries }
-	--: is(opts, films.VideoReaderOptions)
-	local its = { files = shared.files, memory = shared.memory, root = shared.root, event_loop = shared.event_loop, start_process = shared.start_process, now_ms = shared.now_ms, libraries = libraries,
-		vector_image_renderer = svg_image_renderer.create_svg_image_renderer({ fonts = fonts, schedule = shared.event_loop.schedule, now_ms = shared.now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = shared.now_ms, schedule = shared.event_loop.schedule, now_unix_seconds = unix_time, memory = shared.memory }) }
-	--: is(its, pictures.ImageReaderOptions)
-	local picture = pictures.create_image_reader(its)
-	local write_pictures = writing.create_image_encoder({ files = shared.files, memory = shared.memory, root = shared.root, start_process = shared.start_process,
-		find_library = picture_libraries.create_library_finder({ files = shared.files, root = shared.root, architecture = architecture, folder = folder }) })
-	-- names: of the variables that go into `how`, separated by spaces.
-	local function start_converter(start, quality, how, names, getenv)
-		--: is(start, worker_processes.StartWorkerProcess); is(quality, Optional(Number)); is(how, converting_companion.ConversionWorkerSettings); is(names, String); is(getenv, Function({ String }, { Optional(String) }))
-		--: returns(Optional(streams.Stream), Optional(String))
-		for name in names:gmatch("%S+") do how.font_variables[name] = getenv(name) end
-		return start("image/conversion_process_start.lua", converting_companion.create_worker_arguments(quality, how))
-	end
-	return { open_picture = picture.open_image, read_picture = picture.read_image, write_pictures = write_pictures, start_converter = start_converter, open_film = films(opts), problem_with_films = function()
-		local _, missing = libraries.find_full_library()
-		return missing
-	end }
+	--: is(now_unix_seconds, Function({}, { Number }))
+	--: returns(Media)
+	local files, memory, root, event_loop, start_process, now_ms = video_reader_options.files, video_reader_options.memory, video_reader_options.root, video_reader_options.event_loop, video_reader_options.start_process, video_reader_options.now_ms
+	local libraries = ffmpeg_libraries.find_libraries({ files = files, root = root, architecture = architecture, folder = library_folder })
+	local options_with_libraries = { files = files, memory = memory, root = root, event_loop = event_loop, start_process = start_process, now_ms = now_ms, libraries = libraries }
+	--: is(options_with_libraries, video_reader.VideoReaderOptions)
+	local image_reader_options = { files = files, memory = memory, root = root, event_loop = event_loop, start_process = start_process, now_ms = now_ms, libraries = libraries,
+		vector_image_renderer = svg_image_renderer.create_svg_image_renderer({ fonts = fonts, schedule = event_loop.schedule, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = event_loop.schedule, now_unix_seconds = now_unix_seconds, memory = memory }) }
+	--: is(image_reader_options, image_reader.ImageReaderOptions)
+	return { image_reader = image_reader.create_image_reader(image_reader_options), image_encoder = image_encoder.create_image_encoder({ files = files, memory = memory, root = root, start_process = start_process,
+		find_library = image_libraries.create_library_finder({ files = files, root = root, architecture = architecture, folder = library_folder }) }),
+		open_video = video_reader(options_with_libraries), start_image_converter = function(start_worker_process, jpeg_quality, settings, variable_names, getenv)
+			--: is(start_worker_process, worker_process.StartWorkerProcess); is(jpeg_quality, Optional(Number)); is(settings, conversion_worker.ConversionWorkerSettings); is(variable_names, String); is(getenv, Function({ String }, { Optional(String) }))
+			for variable_name in variable_names:gmatch("%S+") do settings.font_variables[variable_name] = getenv(variable_name) end
+			return start_worker_process("image/conversion_process_start.lua", conversion_worker.create_worker_arguments(jpeg_quality, settings))
+		end, find_video_error = function()
+			local _, error_message = libraries.find_full_library()
+			return error_message
+		end }
 end
+
+return M

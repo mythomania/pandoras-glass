@@ -1,51 +1,55 @@
--- What Steam runs now, on Linux: each game that it starts is below a process of its own, "reaper SteamLaunch AppId=440 -- ...". Its registry.vdf says it too, but
--- only sometimes, so that isn't used.
---
---   steam_plays({ c, memory }) -> { list_running_games() -> { app_id, process_id } of each, request_quit(process_id) -> whether it's asked to end }
--- request_quit asks the game itself, by SIGTERM, as Steam's own button does: the processes below that one which start no others.
-local files_of = require("linux.files")
+-- The Steam games that are running. Steam starts each game below a process of its own: "reaper SteamLaunch AppId=440 -- ...". Its
+-- registry.vdf also lists running games, but not always.
 local libc = require("c.libc")
+local linux_files = require("linux.files")
 local memories = require("bind.memory")
+local steam = require("games.steam")
 
---: Options = { c = libc.Library, memory = memories.Memory }
---: Seen = { app_id = String, process_id = Number }
+local M = {}
 
-return function(options)
-	--: is(options, Options)
-	local c, files = options.c, files_of(options.c, options.memory)
-	local function app_of(process_id)
+-- request_quit: Sends SIGTERM to the game itself, as Steam's own button does, which means to the processes below the reaper process that
+-- have no children.
+function M.create_running_steam_games(c, memory)
+	--: is(c, libc.Library); is(memory, memories.Memory)
+	--: returns(steam.RunningSteamGames)
+	local files = linux_files(c, memory)
+	local function read_app_id(process_id)
 		--: is(process_id, Number)
 		--: returns(Optional(String))
-		local words = files.read_file(("/proc/%d/cmdline"):format(process_id)) or ""
-		return words:match("^[^%z]*reaper%zSteamLaunch%zAppId=(%d+)%z")
+		local command_line = files.read_file(("/proc/%d/cmdline"):format(process_id)) or ""
+		return command_line:match("^[^%z]*reaper%zSteamLaunch%zAppId=(%d+)%z")
 	end
-	local function innermost(process_id, all)
+	local function collect_childless_processes(process_id, process_ids)
 		--: is(process_id, Number)
-		--: is(all, List(Number))
+		--: is(process_ids, List(Number))
 		--: returns(List(Number))
-		local has_some = false
-		for one in (files.read_file(("/proc/%d/task/%d/children"):format(process_id, process_id)) or ""):gmatch("%d+") do
-			has_some = true
-			innermost(tonumber(one) or 0, all)
+		local has_children = false
+		for child_id in (files.read_file(("/proc/%d/task/%d/children"):format(process_id, process_id)) or ""):gmatch("%d+") do
+			has_children = true
+			collect_childless_processes(tonumber(child_id) or 0, process_ids)
 		end
-		if not has_some then all[#all + 1] = process_id end
-		return all
+		if not has_children then process_ids[#process_ids + 1] = process_id end
+		return process_ids
 	end
 	return { list_running_games = function()
-		local all = {}
-		--: is(all, List(Seen))
+		local running_games = {}
+		--: is(running_games, List(steam.RunningSteamGame))
 		for _, entry in ipairs(files.list_directory("/proc") or {}) do
 			local process_id = tonumber(entry.name:match("^%d+$") or "")
-			local app_id = process_id and app_of(process_id)
-			if process_id and app_id then all[#all + 1] = { app_id = app_id, process_id = process_id } end
+			local app_id = process_id and read_app_id(process_id)
+			if process_id and app_id then running_games[#running_games + 1] = { app_id = app_id, process_id = process_id } end
 		end
-		return all
+		return running_games
 	end, request_quit = function(process_id)
 		--: is(process_id, Number)
-		-- The number could be somebody else's by now.
-		if not app_of(process_id) then return false end
-		local is_asked = false
-		for _, one in ipairs(innermost(process_id, {})) do if one > 1 and one ~= process_id then is_asked = c.kill(one, c.SIGTERM) or is_asked end end
-		return is_asked
+		-- The process ID can belong to another process by now.
+		if not read_app_id(process_id) then return false end
+		local is_requested = false
+		for _, game_process_id in ipairs(collect_childless_processes(process_id, {})) do
+			if game_process_id > 1 and game_process_id ~= process_id then is_requested = c.kill(game_process_id, c.SIGTERM) or is_requested end
+		end
+		return is_requested
 	end }
 end
+
+return M

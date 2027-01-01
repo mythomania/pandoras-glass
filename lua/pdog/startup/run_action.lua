@@ -7,6 +7,7 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local asks = require("pdog.open_requests")
+local request_socket = require("linux.request_socket")
 local json = require("web.json")
 
 -- How long an instance may take until it listens, and how long one that is ending may take to be gone; between two looks at it (ms).
@@ -102,7 +103,8 @@ return function(o)
 		local carried
 		if ok then ok, trouble, carried = asks.new({ files = on_disk, directory = folder .. "/asked", now_unix_seconds = require("linux.processes").create_process_functions(c).now_unix_seconds, random_bytes = files.random }).put_action(action, next(fields) and json.serialize_surrogateescape({ discriminator = "object", fields = fields }) or "", token, ticket) end
 		local socket = require("linux.sockets").create_socket_event_loop(c, memory, log)
-		local await, answer, is_started, left = require("linux.request_socket").awaiting(c, memory, socket), nil, false, STARTS_WITHIN_MS
+		local await, answer, is_started, left = request_socket.create_request_sender(socket), nil, false, STARTS_WITHIN_MS
+		local error_code = nil --: is(error_code, Optional(request_socket.RequestErrorCode))
 		local function quoted(text)
 			--: is(text, String)
 			--: returns(String)
@@ -132,7 +134,7 @@ return function(o)
 		end
 		local turn = 0
 		while ok and carried do
-			local runs = require("linux.notify_running_instance")(c, memory, "pdog " .. known_as)
+			local runs = require("linux.notify_running_instance").notify_running_instance(c, memory, "pdog " .. known_as)
 			if not runs and not is_started then
 				is_started = true
 				if o.execute(("setsid -f %s %s </dev/null >/dev/null 2>&1"):format(quoted(o.source .. "/bin/pdog"), state and quoted("state=" .. known_as) or "")) ~= 0 then
@@ -143,14 +145,14 @@ return function(o)
 			-- One that runs listens already, unless it is ending: then it has taken nothing, and the next one is to.
 			local within = runs and not is_started and math.min(left, ENDS_WITHIN_MS) or left
 			repeat
-				answer, trouble = await(socket_at(turn), ticket, 0)
+				answer, trouble, error_code = await(socket_at(turn), ticket, 0)
 				turn = turn + 1
 				local is_waiting = not answer and on_disk.find_file_type(carried) ~= nil
 				if is_waiting then
 					socket.wait_for_events(AGAIN_MS)
 					left, within = left - AGAIN_MS, within - AGAIN_MS
 				end
-			until not is_waiting or trouble ~= "nobody is there" or within <= 0
+			until not is_waiting or error_code ~= "nobody_listens" or within <= 0
 			if not answer and not on_disk.find_file_type(carried) then answer, trouble = result_of_taken(), "the app ended first" end
 			if answer or not on_disk.find_file_type(carried) or left <= 0 then break end
 		end

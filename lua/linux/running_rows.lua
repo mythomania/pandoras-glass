@@ -1,62 +1,64 @@
--- What runs on this computer, as a list that can be followed.
---
---   running_rows({ c, memory, socket, now_ms, root }) -> rows(interval_ms) -> a processes.program_rows.Listing of all processes that /proc shows (processes.process_rows), as linux.system has it.
---     interval_ms(): between two times of looking. root: where the program's files are, of which it reads data/kernel/facts.tsv. Nothing is opened before the first call
---
--- A file of /proc is read with one buffer in three calls where it's shorter than that, which `stat`, `status` and `io` of a process are.
--- Names of users are those of /etc/passwd; one that only a directory service knows is said by its number.
+-- The running processes of this computer as a list, for create_process_listing of computer.platform_interface.
 local libc = require("c.libc")
 local linux_files = require("linux.files")
-local machine = require("linux.proc_and_sys")
 local memories = require("bind.memory")
+local proc_and_sys = require("linux.proc_and_sys")
 local process_rows = require("processes.process_rows")
 local processes = require("processes.processes")
+local program_rows = require("processes.program_rows")
 local results = require("results")
 local signals = require("processes.signals")
 local sockets = require("linux.sockets")
-local watching = require("linux.watcher")
+local watcher = require("linux.watcher")
 
---: Options = {
+-- root: The folder of the program's files, which contains data/kernel/facts.tsv.
+--: ProcessListingDependencies = {
 --:   c = libc.Library,
 --:   memory = memories.Memory,
---:   socket = sockets.SocketEventLoop,
+--:   socket_event_loop = sockets.SocketEventLoop,
 --:   now_ms = Function({}, { Number }),
 --:   root = String,
 --: }
 
-local MOST = 4096
+local READ_BUFFER_BYTES = 4096
 
-return function(o)
-	--: is(o, Options)
-	local c = o.c
-	return function(interval_ms)
-		--: is(interval_ms, Function({}, { Number }))
-		local files = linux_files(c, o.memory)
-		local own = machine({ c = c, memory = o.memory, facts = files.read_file(o.root .. "/data/kernel/facts.tsv") or "" })
-		local tools = { now_ms = o.now_ms, schedule = o.socket.schedule } --: is(tools, results.EventLoop)
-		local room = o.memory.Bytes(MOST)
-		local function read(path)
+local M = {}
+
+-- Returns create_process_listing(get_interval_ms). Users that only a directory service knows, and not /etc/passwd, are shown by their ID.
+function M.create_process_listing_opener(dependencies)
+	--: is(dependencies, ProcessListingDependencies)
+	--: returns(Function({ Function({}, { Number }) }, { program_rows.Listing }))
+	local c, memory = dependencies.c, dependencies.memory
+	return function(get_interval_ms)
+		--: is(get_interval_ms, Function({}, { Number }))
+		local files = linux_files(c, memory)
+		local kernel_info = proc_and_sys.create_kernel_info({ c = c, memory = memory, documentation_facts = files.read_file(dependencies.root .. "/data/kernel/facts.tsv") or "" })
+		local event_loop = { now_ms = dependencies.now_ms, schedule = dependencies.socket_event_loop.schedule } --: is(event_loop, results.EventLoop)
+		local buffer = memory.Bytes(READ_BUFFER_BYTES)
+		-- For the short files in /proc, such as stat, status and io. Needs only three system calls for each.
+		local function read_short_file(path)
 			--: is(path, String)
 			--: returns(Optional(String))
 			local fd = c.open(path, c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
 			if not fd then return nil end
-			local count = c.read(fd, room)
+			local read_bytes = c.read(fd, buffer)
 			c.close(fd)
-			if count == MOST then return (files.read_file(path)) end
-			return count and room:text(0, count) or nil
+			if read_bytes == READ_BUFFER_BYTES then return (files.read_file(path)) end
+			return read_bytes and buffer:text(0, read_bytes) or nil
 		end
-		local programs = processes({ event_loop = tools, machine = { processes = own.processes, process = own.process }, read_file = read, watch = watching({ c = c, memory = o.memory, socket = o.socket }).process,
+		local programs = processes({ event_loop = event_loop, machine = { processes = kernel_info.list_process_ids, process = kernel_info.read_process }, read_file = read_short_file, watch = watcher.create_watcher({ c = c, memory = memory, socket_event_loop = dependencies.socket_event_loop }).watch_process,
 			signal = signals(c), user_id = nil, ancestor_pid = nil })
-		local names = nil --: is(names, Optional(Map(Number, String)))
-		local listing = process_rows({ event_loop = tools, numbers = own.processes, read_file = read, program = programs.one, interval_ms = interval_ms, user_name = function(id)
-			local known = names
-			if not known then
-				known = {}
-				for name, number in (files.read_file("/etc/passwd") or ""):gmatch("([^:\n]+):[^:\n]*:(%d+):") do known[tonumber(number) or -1] = name end
-				names = known
+		local loaded_user_names = nil --: is(loaded_user_names, Optional(Map(Number, String)))
+		return process_rows({ event_loop = event_loop, numbers = kernel_info.list_process_ids, read_file = read_short_file, program = programs.one, interval_ms = get_interval_ms, user_name = function(user_id)
+			local user_names = loaded_user_names
+			if not user_names then
+				user_names = {}
+				for user_name, user_id_text in (files.read_file("/etc/passwd") or ""):gmatch("([^:\n]+):[^:\n]*:(%d+):") do user_names[tonumber(user_id_text) or -1] = user_name end
+				loaded_user_names = user_names
 			end
-			return known[id]
+			return user_names[user_id]
 		end })
-		return listing
 	end
 end
+
+return M

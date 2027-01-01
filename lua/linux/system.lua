@@ -17,19 +17,19 @@
 --     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.gpu_process has it. It overrides graphics.choose()
 --     log(message): told of what goes wrong without stopping anything
 local abilities = require("computer.platform_interface")
-local addresses = require("linux.local_ip_addresses")
-local capacities = require("linux.resource_availability")
-local cards = require("linux.gpu_process")
+local local_ip_addresses = require("linux.local_ip_addresses")
+local resource_availability = require("linux.resource_availability")
+local gpu_process = require("linux.gpu_process")
 local gpu_cards = require("gpu.gpu_list")
 local c_harfbuzz = require("c.harfbuzz")
 local c_sqlite = require("c.sqlite")
 local compose_files = require("input.compose_files")
-local clipboards = require("linux.clipboards")
-local companions = require("linux.worker_process")
+local linux_clipboards = require("linux.clipboards")
+local linux_worker_process = require("linux.worker_process")
 local pixel_images = require("draw.pixel_image")
 local worker_processes = require("worker_process")
 local connections = require("linux.connections")
-local desktops_of = require("linux.desktops")
+local linux_desktops = require("linux.desktops")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
@@ -43,9 +43,9 @@ local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
-local media_of = require("linux.media")
+local linux_media = require("linux.media")
 local players = require("video.video_player")
-local fonts_of = require("linux.fonts")
+local linux_fonts = require("linux.fonts")
 local garbages = require("computer.idle_garbage_collection")
 local glyphs = require("text.glyphs")
 local http = require("net.http")
@@ -57,10 +57,10 @@ local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("sandboxed_process.process")
-local lockeds = require("linux.sandboxed_process")
+local linux_sandboxed_process = require("linux.sandboxed_process")
 local memories = require("bind.memory")
-local networks = require("linux.network")
-local only_one = require("linux.single_instance")
+local linux_network = require("linux.network")
+local single_instance = require("linux.single_instance")
 local outline = require("text.glyph_rasterizer")
 local paint = require("text.color_glyphs")
 local on_disk_files = require("files.file_system")
@@ -74,7 +74,7 @@ local servers = require("web.server")
 local sockets = require("linux.sockets")
 local keepers = require("object_store.open_store")
 local indexes = require("search.indexes")
-local index_places = require("linux.file_system_info")
+local file_system_info = require("linux.file_system_info")
 local staying = require("files.permanent_drives")
 local sound = require("audio_io.pulse_sound_output")
 local thumbnails = require("image.thumbnails")
@@ -107,10 +107,10 @@ local BUS_MS = 250
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
-	--: is(about, watching.Options); is(start, worker_processes.StartWorkerProcess); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.FileStatus }, {})))
+	--: is(about, watching.WatcherDependencies); is(start, worker_processes.StartWorkerProcess); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.FileStatus }, {})))
 	--: returns(folders.DiskFolders)
-	local watch = watching(about)
-	local disk = folders({ start_worker_process = start, schedule = about.socket.schedule, now_ms = now_ms, watch_folder = watch.file, is_low_priority = is_low, on_entry_found = met })
+	local watch = watching.create_watcher(about)
+	local disk = folders({ start_worker_process = start, schedule = about.socket_event_loop.schedule, now_ms = now_ms, watch_folder = watch.watch_file, is_low_priority = is_low, on_entry_found = met })
 	return { get_folder = disk.get_folder, copy_entry = disk.copy_entry, move_entry_by_copying = disk.move_entry_by_copying, read_compact_listing = disk.read_compact_listing, move_entries = disk.move_entries, read_folder_summary = disk.read_folder_summary, measure_disk_usage = disk.measure_disk_usage, close = function()
 		disk.close()
 		watch.close()
@@ -178,11 +178,11 @@ return function(opts)
 	local cache = own_path("cache")
 	-- What fontconfig reads of the environment.
 	local font_variables = "FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS"
-	local fonts = fonts_of({ c = opts.c, hb = opts.hb, memory = memory, locale = locale, kept_in = cache and path.join(cache, "fonts") or nil, log = log,
+	local fonts = linux_fonts.open_system_fonts({ c = opts.c, harfbuzz_library = opts.hb, memory = memory, locale = locale, cache_file_path = cache and path.join(cache, "fonts") or nil, log = log,
 		getenv = variables(font_variables) })
 
 	local random = file.random
-	local companion = companions.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms })
+	local start_worker_process = linux_worker_process.create_worker_process_starter({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket_event_loop = socket, now_ms = process.now_ms })
 
 	local function read_file(p) return (file.read_file(p)) end
 
@@ -303,13 +303,13 @@ return function(opts)
 		return is_there
 	end
 
-	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list_directory = file.list_directory, replace_file = file.replace_file, remove_file_or_link = file.remove_file_or_link }, is_alive = process.is_process_alive,
-		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
+	local desktops = linux_desktops.connect_to_desktops({ c = opts.c, memory = memory, socket_event_loop = socket, getenv = env, files = on_disk, is_process_alive = process.is_process_alive,
+		now_ms = process.now_ms, connect_to_session_bus = function() return open_bus("session") end, desktop_scripts_path = opts.root .. "/data", log = log })
 	-- As popups.choose() has it.
 	local popups_way = "by_desktop"
 	local function attaches()
 		--: returns(Boolean)
-		local other = desktops.other()
+		local other = desktops.get_other_desktop()
 		return popups_way == "part_of_window" or popups_way == "by_desktop" and other ~= nil and other.popups_over_windows
 	end
 
@@ -322,23 +322,23 @@ return function(opts)
 	end
 
 	-- Its process starts with the first window.
-	local wanted = opts.getenv("DRAWS_ON")
-	local card, said = nil, function(_, _) end
-	--: is(card, Optional(cards.Card)); is(said, Function({ String, Boolean }, {}))
-	local function card_of_all()
-		--: returns(cards.Card)
-		local before = card
-		if before then return before end
-		local own = cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
-			getenv = opts.getenv, told = function(why, has_drawn) said(why, has_drawn or wanted ~= nil) end, kept_in = function()
+	local wanted_gpu = opts.getenv("DRAWS_ON")
+	local window_gpu_process, on_gpu_unusable = nil, function(_, _) end
+	--: is(window_gpu_process, Optional(gpu_process.GpuProcess)); is(on_gpu_unusable, Function({ String, Boolean }, {}))
+	local function get_window_gpu_process()
+		--: returns(gpu_process.GpuProcess)
+		local existing_gpu_process = window_gpu_process
+		if existing_gpu_process then return existing_gpu_process end
+		local own_gpu_process = gpu_process.create_gpu_process({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket_event_loop = socket, now_ms = process.now_ms, log = log, files = file,
+			getenv = opts.getenv, on_unusable = function(error_message, has_drawn) on_gpu_unusable(error_message, has_drawn or wanted_gpu ~= nil) end, get_shader_cache_path = function()
 				local directory = own_directory("cache")
 				local inside = directory and path.join(directory, "shaders")
 				return inside and file.create_private_directories(inside) and inside or nil
 			-- By then the first window is there. If the card took over during the start, its first picture came 30 ms later, as everything is recorded anew then.
-			end, starts_after_ms = 1000 })
-		card = own
-		if wanted then own:choose(wanted) end
-		return own
+			end, first_start_delay_ms = 1000 })
+		window_gpu_process = own_gpu_process
+		if wanted_gpu then own_gpu_process:select_gpu(wanted_gpu) end
+		return own_gpu_process
 	end
 
 
@@ -376,8 +376,8 @@ return function(opts)
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data, max_size) return (unpacker.decompress(data, max_size)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
-			glyphs = images_of_glyphs, card = card_of_all(),
+			app_id = opts.app_id, hyprland = desktops.get_hyprland(again), desktop = desktops.get_other_desktop(), attaches = attaches, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			glyphs = images_of_glyphs, card = get_window_gpu_process(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -409,29 +409,29 @@ return function(opts)
 
 	local listen = listeners.create_listen_function(opts.c, memory, socket, log)
 
-	local start = locked({ start_process = lockeds({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file, now_ms = process.now_ms }), schedule = socket.schedule,
+	local start = locked({ start_process = linux_sandboxed_process.create_sandboxed_process_starter({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket_event_loop = socket, read_file = read_file, now_ms = process.now_ms }), schedule = socket.schedule,
 		now_ms = process.now_ms, log = log })
 
 	local output = sound.create_sound_output({ connect = connect_sound, read_cookie = sound_key, watch = socket.watch_descriptor, schedule = socket.schedule, now_ms = process.now_ms, memory = memory,
 		log = log, app_name = opts.mixer_name or opts.app_id, app_id = opts.app_id })
 
 	local own_data = own_path("data")
-	local media = media_of({ files = on_disk, memory = memory, root = opts.root, event_loop = { schedule = socket.schedule, wait = socket.wait_for_events }, start_process = start, now_ms = process.now_ms },
+	local media = linux_media.create_media({ files = on_disk, memory = memory, root = opts.root, event_loop = { schedule = socket.schedule, wait = socket.wait_for_events }, start_process = start, now_ms = process.now_ms },
 		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, more) return fonts.create_font_list(faces, more) end }, process.now_unix_seconds)
 
-	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
-		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
-		share = function(size) return descriptor.create_shared_memory("model", size) end, which = wanted or "none", preferred = function() return card_of_all():preferred() end, files = on_disk,
-		reading = { start = start, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms } })
+	local model_support = require("linux.models").create_model_support({ gpu_process_options = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket_event_loop = socket, now_ms = process.now_ms,
+		log = log, files = file, getenv = opts.getenv, on_unusable = function(error_message) log("graphics card for models: " .. error_message) end, get_shader_cache_path = function() return nil end },
+		create_shared_memory = function(size) return descriptor.create_shared_memory("model", size) end, initial_gpu = wanted_gpu or "none", get_compositor_gpu = function() return get_window_gpu_process():get_compositor_gpu() end, model_files = on_disk,
+		reader_options = { start = start, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms } })
 
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start_worker_process = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
+	local open_store = sqlite and keepers({ start_worker_process = start_worker_process, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
 		random_bytes = random, now_unix_seconds = process.now_unix_seconds, now_ms = process.now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
-	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
-	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = companion.start, schedule = socket.schedule, now_ms = process.now_ms, log = log })
+	local capacity = resource_availability.create_resource_availability({ c = opts.c, memory = memory, socket_event_loop = socket, now_ms = process.now_ms })
+	local index = indexes({ maintenance_script_path = opts.index_keeping, start_worker_process = start_worker_process, schedule = socket.schedule, now_ms = process.now_ms, log = log })
 
-	local place_of = index_places(on_disk)
+	local place_of = file_system_info.create_storage_properties_function(on_disk)
 
 	local garbage = garbages.create_idle_garbage_collection(opts.collector, process.now_ms)
 
@@ -452,15 +452,15 @@ return function(opts)
 		locale = locale,
 		open_window = open_window,
 		find_window_role_error = problem_with_window,
-		get_desktop_window_service = desktops.stands,
-		set_windows_hidden = desktops.set_hidden,
-		list_desktop_windows = desktops.windows,
+		get_desktop_window_service = desktops.get_desktop_window_service,
+		set_windows_hidden = desktops.set_windows_hidden,
+		list_desktop_windows = desktops.list_desktop_windows,
 		replace_file = file.replace_file,
 		open_object_store = open_store,
-		system_clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect_to_path_without_waiting(at) end, getenv = env, read_file = file.read_file, list_directory = file.list_directory, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
+		system_clipboards = linux_clipboards.create_system_clipboards({ app_id = opts.app_id, other_desktop = desktops.get_other_desktop(), c = opts.c, memory = memory, socket_event_loop = socket, getenv = env, files = on_disk, log = log, connect_to_wayland = start_connection, descriptor_functions = descriptor, now_ms = process.now_ms }),
 		open_index = index.open,
-		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
-		libarchive = require("linux.libarchive_process")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
+		open_database = databases.create_database_opener({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
+		libarchive = require("linux.libarchive_process").create_system_libarchive({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
 		get_storage_properties = place_of,
 		popup_mode_selector = { select_popup_mode = function(way)
 			--: is(way, String)
@@ -468,13 +468,13 @@ return function(opts)
 		end },
 		gpu_selector = {
 			list_gpus = function() return gpu_cards.list({ list_directory = file.list_directory, read_file = file.read_file }) end,
-			is_gpu_rendering = function() return card ~= nil and card:shares(nil, nil) end,
-			select_gpu = function(which, told)
-				--: is(which, String); is(told, Function({ String, Boolean }, {}))
-				said = told
-				if not wanted then
-					card_of_all():choose(which)
-					of_models.choose(which)
+			is_gpu_rendering = function() return window_gpu_process ~= nil and window_gpu_process:can_share_images(nil, nil) end,
+			select_gpu = function(gpu, on_unusable)
+				--: is(gpu, String); is(on_unusable, Function({ String, Boolean }, {}))
+				on_gpu_unusable = on_unusable
+				if not wanted_gpu then
+					get_window_gpu_process():select_gpu(gpu)
+					model_support.select_gpu(gpu)
 				end
 			end,
 		},
@@ -482,13 +482,13 @@ return function(opts)
 		pdf_support = require("pdf.open_pdf")({ start = start, files = on_disk, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
 		font_reader = require("font.font_reader").create_font_reader({ start_sandboxed_process = start, files = on_disk, memory = memory, program_folder_path = opts.root, schedule = socket.schedule, now_ms = process.now_ms }),
 		user_font_folder_path = path.join(base("data"), "fonts"),
-		open_video = media.open_film,
-		open_image_source = media.open_picture,
-		read_image = media.read_picture,
-		image_encoder = media.write_pictures,
-		read_3d_model = of_models.read,
-		set_3d_model_limits = of_models.limit,
-		model_gpu_process = of_models.drawing,
+		open_video = media.open_video,
+		open_image_source = media.image_reader.open_image,
+		read_image = media.image_reader.read_image,
+		image_encoder = media.image_encoder,
+		read_3d_model = model_support.read_3d_model,
+		set_3d_model_limits = model_support.set_3d_model_limits,
+		model_gpu_process = model_support.model_gpu_process,
 		syntax_languages = languages.list_built_in_languages(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		create_last_commit_source = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
@@ -501,10 +501,10 @@ return function(opts)
 		play_video = players({ memory = memory, sound_output = output, schedule = socket.schedule, now_ms = process.now_ms }),
 		wait_for_events = socket.wait_for_events,
 		schedule = socket.schedule,
-		list_local_ip_addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,
+		list_local_ip_addresses = function() return local_ip_addresses.list_local_ip_addresses(read_file) end,
 		web_server = servers.new({ listen = listen, schedule = socket.schedule, memory = memory, now_ms = process.now_ms, now_unix_seconds = process.now_unix_seconds, random_bytes = random, log = log }),
 		connect_dbus = open_bus,
-		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, now_unix_seconds = process.now_unix_seconds, read_file = function(path) return (file.read_file(path)) end, random_bytes = random, decoder = unpacker.create_decoder, tls = opts.tls }),
+		network = linux_network.create_network({ c = opts.c, memory = memory, socket_event_loop = socket, now_ms = process.now_ms, now_unix_seconds = process.now_unix_seconds, read_file = function(path) return (file.read_file(path)) end, random_bytes = random, create_content_decoder = unpacker.create_decoder, tls_library = opts.tls }),
 		files = on_disk,
 		create_app_folder = own_directory,
 		-- While it's held, a request to end the program waits.
@@ -544,10 +544,10 @@ return function(opts)
 		create_command_runner = function(wall)
 			--: is(wall, Optional(String))
 			-- Where distributions have programs and what they load (Filesystem Hierarchy Standard 3.0; /nix/store on NixOS).
-			return require("linux.commands")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, environment = {}, shut_in = wall and { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
+			return require("linux.commands").create_command_runner({ c = opts.c, memory = memory, socket_event_loop = socket, now_ms = process.now_ms, environment = {}, sandbox = wall and { bubblewrap_path = wall, always_readable_paths = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
 		end,
 		-- By require, as this function has all the locals of those around it that LuaJIT lets it use.
-		create_terminal_process_starter = function() return require("linux.terminal_programs")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, watch = require("linux.watcher")({ c = opts.c, memory = memory, socket = socket }).process }) end,
+		create_terminal_process_starter = function() return require("linux.terminal_programs").create_terminal_process_starter({ c = opts.c, memory = memory, socket_event_loop = socket, now_ms = process.now_ms, watch_process = require("linux.watcher").create_watcher({ c = opts.c, memory = memory, socket_event_loop = socket }).watch_process }) end,
 		connect_global_shortcuts = function() return portal_keys({ now_ms = process.now_ms, schedule = socket.schedule }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		capture_all_screens = function(told)
 			--: is(told, Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}))
@@ -579,33 +579,33 @@ return function(opts)
 			return thumbnails.create_thumbnail_cache({ files = on_disk, get_storage_properties = place_of, permanent_drives = o.permanent_drives, memory = memory, event_loop = { now_ms = process.now_ms, schedule = socket.schedule }, now_unix_seconds = process.now_unix_seconds, root = own .. "/thumbnails", private_folder_path = own .. "/small looks",
 				name = opts.app_id, get_max_byte_count = o.get_max_size_bytes, log = log })
 		end,
-		find_power_supply = capacity.power,
-		find_free_disk_bytes = capacity.room,
-		get_max_watched_folders = capacity.most_followed,
+		find_power_supply = capacity.find_power_supply,
+		find_free_disk_bytes = capacity.find_free_disk_bytes,
+		get_max_watched_folders = capacity.get_max_watched_folders,
 		sound_graph = require("audio_io.pipewire_sound_graph")({ connect = connect_pipewire, watch = socket.watch_descriptor, memory = memory, close_descriptor = function(fd) opts.c.close(fd) end, event_loop = { now_ms = process.now_ms, schedule = socket.schedule },
 			app_name = opts.mixer_name or opts.app_id, subscribe_to_peak_levels = require("audio_io.pulse_peak_meters").create_peak_meters({ connect = connect_sound, read_cookie = sound_key, watch = socket.watch_descriptor, memory = memory, app_name = opts.mixer_name or opts.app_id, app_id = opts.app_id }) }),
-		open_disks = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
-		create_process_listing = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
+		open_disks = require("linux.drives").create_disks_opener({ c = opts.c, memory = memory, socket_event_loop = socket, now_ms = process.now_ms, connect_to_system_bus = function() return open_bus("system") end }),
+		create_process_listing = require("linux.running_rows").create_process_listing_opener({ c = opts.c, memory = memory, socket_event_loop = socket, now_ms = process.now_ms, root = opts.root }),
 		start_image_converter = function(quality)
 			--: is(quality, Optional(Number))
 			--: returns(Optional(streams.Stream), Optional(String))
-			return media.start_converter(companion.start, quality, { libraries_folder = own_data and own_data .. "/libraries", known_fonts_file = cache and path.join(cache, "fonts") or nil, system_locale = locale, font_variables = {} }, font_variables, opts.getenv)
+			return media.start_image_converter(start_worker_process, quality, { libraries_folder = own_data and own_data .. "/libraries", known_fonts_file = cache and path.join(cache, "fonts") or nil, system_locale = locale, font_variables = {} }, font_variables, opts.getenv)
 		end,
-		get_available_capacity = capacity.room_for_work,
+		get_available_capacity = capacity.get_available_capacity,
 		start_page_builder = function(to)
 			--: is(to, String)
-			return companion.start("start=annotated_lua.page_companion", { to })
+			return start_worker_process("start=annotated_lua.page_companion", { to })
 		end,
 		create_save_queue = function(told)
 			--: is(told, Optional(Function({ String, Boolean }, {})))
-			return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait_for_events, log = log, on_write_failure_changed = told })
+			return saving({ start = start_worker_process, files = on_disk, memory = memory, wait = socket.wait_for_events, log = log, on_write_failure_changed = told })
 		end,
 		create_disk_folders = function(is_low, met)
 			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.FileStatus }, {})))
-			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low, met)
+			return watched_folders({ c = opts.c, memory = memory, socket_event_loop = socket }, start_worker_process, process.now_ms, is_low, met)
 		end,
-		acquire_single_instance = only_one(opts.c, memory, socket, log),
-		serve_requests = require("linux.request_socket").answering(opts.c, memory, socket, log),
+		acquire_single_instance = single_instance.create_single_instance_function(opts.c, memory, socket, log),
+		serve_requests = require("linux.request_socket").create_request_server(opts.c, memory, socket, log),
 		random_bytes = random,
 		find_launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		now_unix_seconds = process.now_unix_seconds,

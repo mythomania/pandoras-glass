@@ -10,7 +10,7 @@ local streams = require("net.streams")
 local EXIT_TIMEOUT_MS, EXIT_CHECK_INTERVAL_MS = 2000, 20
 local MAX_STDERR_BYTES = 4096
 
---: ProgramConnectorDependencies = { c = libc.Library, memory = memories.Memory, socket = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: ProgramConnectorDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
 
 local M = {}
 
@@ -21,7 +21,7 @@ local M = {}
 function M.create_program_connector_factory(dependencies)
 	--: is(dependencies, ProgramConnectorDependencies)
 	--: returns(Function({ String, List(String), List(String) }, { streams.Connector }))
-	local c, socket_event_loop = dependencies.c, dependencies.socket
+	local c, socket_event_loop = dependencies.c, dependencies.socket_event_loop
 	local create_connection = connections.create_connection_factory(c, dependencies.memory, socket_event_loop)
 	local files = require("linux.files")(c, dependencies.memory)
 	local termination_signals = require("linux.termination_signals").create_termination_signals(c)

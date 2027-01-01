@@ -52,12 +52,12 @@ end
 
 function tests.the_kernel_answers_and_refuses()
 	local sockets = support.connections(function() end)
-	local netlink = require("linux.netlink")({ c = c, memory = support.memory, socket = sockets, read = function(name) return support.read(support.root .. "/data/kernel/netlink/" .. name .. ".yaml") end })
+	local netlink = require("linux.netlink").create_netlink_client({ c = c, memory = support.memory, socket_event_loop = sockets, read_family_description = function(name) return support.read(support.root .. "/data/kernel/netlink/" .. name .. ".yaml") end })
 	local connection = assert(netlink.connect("rt-link"))
 	local function call(...)
 		local arguments, answers, trouble = { ... }, nil, nil
 		arguments[4] = function(a, b) answers, trouble = a, b end
-		connection:call(unpack(arguments, 1, 4))
+		connection:send_netlink_request(unpack(arguments, 1, 4))
 		wait_for(sockets, function() return answers or trouble end)
 		return answers, trouble
 	end
@@ -65,8 +65,8 @@ function tests.the_kernel_answers_and_refuses()
 	for _, one in ipairs((assert(call("getlink", "all", {})))) do names[one.fields.ifname] = one.fields.mtu end
 	eq(type(names.lo), "number")
 	eq(#assert(call("getlink", "one", { ifname = "lo" })), 1)
-	eq(select(2, call("getlink", "one", { ifname = "not_there" })).kind, "failed")
-	eq(select(2, call("no_such_thing", "one", {})).kind, "wrong")
+	eq(select(2, call("getlink", "one", { ifname = "not_there" })).error_category, "kernel_error")
+	eq(select(2, call("no_such_thing", "one", {})).error_category, "invalid_request")
 	connection:close()
 end
 
@@ -82,27 +82,27 @@ function tests.facts_of_files()
 end
 
 function tests.a_process_is_what_it_is()
-	local machine = require("linux.proc_and_sys")({ c = c, memory = support.memory, facts = data("facts.tsv") })
-	local own = assert(machine.process(c.getpid()))
+	local machine = require("linux.proc_and_sys").create_kernel_info({ c = c, memory = support.memory, documentation_facts = data("facts.tsv") })
+	local own = assert(machine.read_process(c.getpid()))
 	eq(own.fields.pid, c.getpid())
 	eq(own.fields.num_threads, 1)
 	eq(#own.arguments > 0, true)
-	eq(machine.process(2 ^ 30), nil)
-	eq(assert(machine.room("/")).size > 0, true)
-	eq(machine.room("/not/there"), nil)
-	eq(machine.room("/\0x"), nil)
+	eq(machine.read_process(2 ^ 30), nil)
+	eq(assert(machine.read_file_system_space("/")).total_bytes > 0, true)
+	eq(machine.read_file_system_space("/not/there"), nil)
+	eq(machine.read_file_system_space("/\0x"), nil)
 	local has_root = false
-	for _, mount in ipairs(machine.mounts()) do has_root = has_root or mount.path == "/" end
+	for _, mount in ipairs(machine.list_mounts()) do has_root = has_root or mount.mount_point == "/" end
 	eq(has_root, true)
 end
 
 function tests.files_that_change_are_heard_of()
 	local sockets = support.connections(function() end)
-	local watching = require("linux.watcher")({ c = c, memory = support.memory, socket = sockets })
+	local watching = require("linux.watcher").create_watcher({ c = c, memory = support.memory, socket_event_loop = sockets })
 	local directory = support.directory()
 	local heard, second = {}, 0
-	local stop = assert(watching.file(directory.path, function(what, name) heard[#heard + 1] = what .. " " .. name end))
-	local stop_second = assert(watching.file(directory.path, function() second = second + 1 end))
+	local stop = assert(watching.watch_file(directory.path, function(what, name) heard[#heard + 1] = what .. " " .. name end))
+	local stop_second = assert(watching.watch_file(directory.path, function() second = second + 1 end))
 	directory.write("one", "text")
 	wait_for(sockets, function() return heard[#heard] == "finished one" end)
 	eq(table.concat(heard, ", "), "made one, changed one, finished one")
@@ -117,7 +117,7 @@ function tests.files_that_change_are_heard_of()
 	directory.write("three", "")
 	for _ = 1, 3 do sockets.wait_for_events(10) end
 	eq(#heard, count)
-	eq(watching.file(directory.path .. "/none", function() end), nil)
+	eq(watching.watch_file(directory.path .. "/none", function() end), nil)
 	watching.close()
 	directory.remove()
 end

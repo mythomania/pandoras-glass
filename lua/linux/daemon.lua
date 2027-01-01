@@ -1,11 +1,5 @@
--- What every process that keeps something for all programs of this user does, whatever it keeps: there is one for each directory, it listens at a socket there, and it ends once nothing is
--- left to keep and nobody is connected. linux.daemon_launcher starts it, and is the other side.
---
---   keeper(c, memory, place, say, begin): returns when nothing is kept and nobody has been connected for stays_ms, or if there is one already for this directory
---     KeeperPlace: private_directory: one that only this user can use, which is made sure of. The socket is in it, called "socket". keeper_numbers: for what is kept
---     say(word): once: "there": it can be connected to, also if it's another one. Or why not
---     begin(socket, tools, changed) -> KeptForAll. socket, tools: of this process. changed(count): how much is kept now
---   KeptForAll: serve_connection(stream, ended): has this connection from then on. ended(): once it's over. end_all_kept(): before it returns
+-- The common part of the daemons that keep terminals or processes running for all programs of this user: listening on a socket, and exiting.
+-- There is one daemon per folder. linux.daemon_launcher starts it and connects to it.
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local linux_files = require("linux.files")
@@ -15,81 +9,101 @@ local results = require("results")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
 
---: KeptForAll = { serve_connection = Function({ streams.Stream, Function({}, {}) }, {}), end_all_kept = Function({}, {}) }
---: KeeperPlace = { private_directory = String, stays_ms = Number, keeper_numbers = List(Number) }
+-- serve_connection(stream, on_ended): Owns the connection from then on, and calls on_ended once when it has ended. end_all_kept(): Has ended
+--   everything when it returns.
+--: DaemonService = { serve_connection = Function({ streams.Stream, Function({}, {}) }, {}), end_all_kept = Function({}, {}) }
+-- daemon_folder_path: Contains the socket, named "socket". The daemon creates the folder if necessary, and allows only this user to access it.
+-- exit_when_idle_ms: The daemon exits after nothing was kept and nobody was connected for this long.
+-- max_kept_bytes: The most output that is kept: of each process for linux.process_daemon, and of each terminal what has scrolled away for
+--   linux.terminal_daemon.
+--: DaemonOptions = { daemon_folder_path = String, exit_when_idle_ms = Number, max_kept_bytes = Number }
+-- create_service(socket_event_loop, event_loop, on_kept_count_changed): on_kept_count_changed(count): To be called with the number of things
+--   that are kept now.
+--: CreateDaemonService = Function({ sockets.SocketEventLoop, results.EventLoop, Function({ Number }, {}) }, { DaemonService })
+-- on_started(error_message): Called once: with nil when a daemon accepts connections, which can be another one that already exists, or with the
+--   error.
+--: DaemonStartedCallback = Function({ Optional(String) }, {})
 
+local MAX_PENDING_CONNECTIONS = 32
+local MAX_WAIT_MS = 1000
+-- The size of sun_path of struct sockaddr_un, without the zero byte at the end.
+local MAX_SOCKET_PATH_BYTES = 107
 
--- How many can wait to be taken.
-local WAITING = 32
+local M = {}
 
-return function(c, memory, place, say, begin)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(place, KeeperPlace); is(say, Function({ String }, {})); is(begin, Function({ sockets.SocketEventLoop, results.EventLoop, Function({ Number }, {}) }, { KeptForAll }))
+-- Returns when the daemon may exit: after exit_when_idle_ms, or immediately if it can't start or another daemon uses the folder.
+function M.run_daemon(c, memory, options, on_started, create_service)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(options, DaemonOptions); is(on_started, DaemonStartedCallback); is(create_service, CreateDaemonService)
+	--: returns()
 	local files = linux_files(c, memory)
-	-- Its own session, so that nothing that ends the one it was started from ends this, too.
+	-- A session of its own, so that the daemon isn't ended together with the session of the program that started it.
 	c.setsid()
-	-- Only whoever a directory belongs to can say who may use it, so it isn't somebody else's afterwards.
-	local ok, why = files.create_private_directories(place.private_directory)
-	if ok then ok, why = files.set_permissions(place.private_directory, 448) end -- 0700
-	local directory, trouble = files.open_file_for_reading(place.private_directory)
-	if not ok or not directory then return say(why or trouble or "") end
-	local lock = directory.fd
-	if not lock then return say("the directory is closed") end
-	if not c.flock(lock, c.LOCK_EX + c.LOCK_NB) then return say("there") end
+	local is_prepared, prepare_error = files.create_private_directories(options.daemon_folder_path)
+	-- Fails if the folder belongs to another user.
+	if is_prepared then is_prepared, prepare_error = files.set_permissions(options.daemon_folder_path, 448) end -- 0700
+	local folder_handle, open_error = files.open_file_for_reading(options.daemon_folder_path)
+	if not is_prepared or not folder_handle then return on_started(prepare_error or open_error or "") end
+	local lock_descriptor = folder_handle.fd
+	if not lock_descriptor then return on_started("the directory is closed") end
+	if not c.flock(lock_descriptor, c.LOCK_EX + c.LOCK_NB) then return on_started(nil) end
 
-	local process = processes.create_process_functions(c)
-	-- Nobody reads what goes wrong in a handler, which isn't called again then.
-	local socket = sockets.create_socket_event_loop(c, memory, function() end)
-	local tools = { now_ms = process.now_ms, schedule = socket.schedule } --: is(tools, results.EventLoop)
-	local count, connected, quiet_since = 0, 0, process.now_ms()
-	local kept = begin(socket, tools, function(now) count, quiet_since = now, process.now_ms() end)
-	local connection, path = connections.create_connection_factory(c, memory, socket), place.private_directory .. "/socket"
+	local now_ms = processes.create_process_functions(c).now_ms
+	-- Nobody reads the errors of handlers.
+	local socket_event_loop = sockets.create_socket_event_loop(c, memory, function() end)
+	local event_loop = { now_ms = now_ms, schedule = socket_event_loop.schedule } --: is(event_loop, results.EventLoop)
+	local kept_count, connection_count, idle_since_ms = 0, 0, now_ms()
+	local service = create_service(socket_event_loop, event_loop, function(count) kept_count, idle_since_ms = count, now_ms() end)
+	local create_connection, socket_path = connections.create_connection_factory(c, memory, socket_event_loop), options.daemon_folder_path .. "/socket"
 
-	local function take(from)
-		--: is(from, libc.Descriptor)
+	-- Returns whether there was any.
+	local function accept_connections(listening_descriptor)
+		--: is(listening_descriptor, libc.Descriptor)
 		--: returns(Boolean)
-		local is_any = false
-		for _ = 1, WAITING do
-			local new = c.accept4(from, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
-			if not new then break end
-			is_any, connected = true, connected + 1
-			kept.serve_connection(connection(new), function() connected, quiet_since = connected - 1, process.now_ms() end)
+		local has_accepted = false
+		for _ = 1, MAX_PENDING_CONNECTIONS do
+			local accepted = c.accept4(listening_descriptor, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
+			if not accepted then break end
+			has_accepted, connection_count = true, connection_count + 1
+			service.serve_connection(create_connection(accepted), function() connection_count, idle_since_ms = connection_count - 1, now_ms() end)
 		end
-		return is_any
+		return has_accepted
 	end
 	local function listen()
 		--: returns(Optional(libc.Descriptor), Optional(String))
-		-- What an earlier one has left, which has the lock no more.
-		if files.status(path) then files.remove_file_or_link(path) end
-		if #path > 107 then return nil, "the path is too long for a socket: " .. path end
-		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
-		if not fd then return nil, "cannot make a socket: " .. (reason and c.strerror(reason) or "") end
-		-- As in linux.sockets' connect.
-		local is_bound, what = c.bind(fd, memory.view(string.char(c.AF_UNIX, 0) .. path .. "\0"))
-		if is_bound then is_bound, what = c.listen(fd, WAITING) end
-		if not is_bound then
+		-- Left by a daemon that was killed. This one has the lock, so none is running.
+		if files.status(socket_path) then files.remove_file_or_link(socket_path) end
+		if #socket_path > MAX_SOCKET_PATH_BYTES then return nil, "the path is too long for a socket: " .. socket_path end
+		local fd, socket_errno = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
+		if not fd then return nil, "cannot make a socket: " .. (socket_errno and c.strerror(socket_errno) or "") end
+		-- The same address as in connect of linux.sockets.
+		local has_succeeded, errno = c.bind(fd, memory.view(string.char(c.AF_UNIX, 0) .. socket_path .. "\0"))
+		if has_succeeded then has_succeeded, errno = c.listen(fd, MAX_PENDING_CONNECTIONS) end
+		if not has_succeeded then
 			c.close(fd)
-			return nil, "cannot listen at " .. path .. ": " .. (what and c.strerror(what) or "")
+			return nil, "cannot listen at " .. socket_path .. ": " .. (errno and c.strerror(errno) or "")
 		end
-		local own = fd
-		socket.watch_descriptor(own, function() take(own) end)
-		return own
+		local listening_descriptor = fd
+		socket_event_loop.watch_descriptor(listening_descriptor, function() accept_connections(listening_descriptor) end)
+		return listening_descriptor
 	end
 
-	local listener, problem = listen()
-	if not listener then return say(problem or "") end
-	say("there")
+	local listening_descriptor, listen_error = listen()
+	if not listening_descriptor then return on_started(listen_error or "") end
+	on_started(nil)
 	while true do
-		socket.wait_for_events(math.min(1000, place.stays_ms))
-		if count == 0 and connected == 0 and process.now_ms() - quiet_since >= place.stays_ms then
-			-- Nobody finds it from now on. Who came just before still gets in, and then it stays.
-			files.remove_file_or_link(path)
-			local is_any = take(listener)
-			socket.watch_descriptor(listener, nil)
-			c.close(listener)
-			if not is_any then break end
-			listener, problem = listen()
-			if not listener then break end
+		socket_event_loop.wait_for_events(math.min(MAX_WAIT_MS, options.exit_when_idle_ms))
+		if kept_count == 0 and connection_count == 0 and now_ms() - idle_since_ms >= options.exit_when_idle_ms then
+			-- From now on, nobody can connect. If somebody did just before, the daemon keeps running.
+			files.remove_file_or_link(socket_path)
+			local has_accepted = accept_connections(listening_descriptor)
+			socket_event_loop.watch_descriptor(listening_descriptor, nil)
+			c.close(listening_descriptor)
+			if not has_accepted then break end
+			listening_descriptor, listen_error = listen()
+			if not listening_descriptor then break end
 		end
 	end
-	kept.end_all_kept()
+	service.end_all_kept()
 end
+
+return M

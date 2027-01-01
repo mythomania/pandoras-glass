@@ -1,136 +1,143 @@
--- A socket file at which other processes wait for an answer, and by which each side learns that the other is gone. Who may connect is decided by the folder
--- that the file is in: one that only this user can use.
---
---   answering(c, memory, sockets, log) -> serve; c: the C library (c.libc); memory: bind.memory; sockets: linux.sockets
---   serve(path, came) -> an end, to be called when the program is over; nil and why if nobody can wait there
---     came(line, waiter): somebody connected and sent a line, which comes without its newline
---     Waiter: answer(text): sends it and ends the connection. end_unanswered(): ends it without an answer. gone(heard): heard() is called once if the other side ends it before there's an answer
---       process: the id of the process at the other end, as it was when it connected; nil if the system doesn't say
---   awaiting(c, memory, sockets)(path, line, within_ms) -> all that was answered, or nil and why: "nobody is there" if nobody listens within that time,
---     "it ended" if the connection ended without an answer
+-- Requests from other processes over a socket file: one line, and a response that can take any time. Each side notices when the other is gone.
+-- Every process that can access the folder of the file can connect, so it has to be a private folder.
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
 
+-- send_response(text): Sends it and closes the connection. end_unanswered(): Closes the connection.
+-- set_disconnect_callback(callback): Called once if the other side closes the connection before one of these was called.
+-- client_process_id: The ID of the process that connected, or nil if it's unknown.
+--: RequestConnection = { send_response = Function({ String }, {}), end_unanswered = Function({}, {}), set_disconnect_callback = Function({ Function({}, {}) }, {}), client_process_id = Optional(Number) }
+-- serve_requests(socket_path, on_request): on_request(request_line, request_connection): request_line: Without the newline. Returns a function
+--   that has to be called when the program exits, or nil and an error message. Replaces an existing file, so the caller has to make sure that
+--   no other process uses the path.
+--: ServeRequests = Function({ String, Function({ String, RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) })
+-- "nobody_listens": Within the timeout. "failed": The connection failed, or was closed without a response.
+--: RequestErrorCode = OneOf("nobody_listens", "failed")
+-- send_request_and_wait(socket_path, request_line, connect_timeout_ms): Returns the response, or nil, an error message and an error code. The
+--   timeout doesn't include the response. Handlers of the event loop run only until it's connected.
+--: SendRequestAndWait = Function({ String, String, Number }, { Optional(String), Optional(String), Optional(RequestErrorCode) })
+
+local MAX_PENDING_CONNECTIONS = 8
+-- The longest line that is read.
+local MAX_REQUEST_BYTES = 4096
+local RESPONSE_READ_BYTES = 65536
+local CONNECT_RETRY_INTERVAL_MS = 30
+-- The size of sun_path of struct sockaddr_un, without the zero byte at the end.
+local MAX_SOCKET_PATH_BYTES = 107
+
 local M = {}
 
--- How many can wait to be taken, and the longest line that is read.
-local WAITING, LINE = 8, 4096
--- Between two attempts to connect (ms).
-local AGAIN_MS = 30
+function M.create_request_server(c, memory, socket_event_loop, log)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, sockets.SocketEventLoop); is(log, Function({ String }, {}))
+	--: returns(ServeRequests)
 
---: RequestConnection = { send_response = Function({ String }, {}), end_unanswered = Function({}, {}), set_disconnect_callback = Function({ Function({}, {}) }, {}), process = Optional(Number) }
+	-- Returns nil if it's unknown, which includes processes in another PID namespace.
+	local function read_peer_process_id(descriptor)
+		--: is(descriptor, libc.Descriptor)
+		--: returns(Optional(Number))
+		-- struct ucred: three 32-bit numbers, little-endian on the supported architectures. The first is the process ID.
+		local credentials = memory.Bytes(12)
+		if not c.getsockopt_SO_PEERCRED(descriptor, c.SOL_SOCKET, credentials) then return nil end
+		local process_id = credentials:get(0) + credentials:get(1) * 256 + credentials:get(2) * 65536 + credentials:get(3) * 16777216
+		return process_id ~= 0 and process_id or nil
+	end
 
-local function address(c, path)
-	--: is(c, libc.Library); is(path, String)
-	--: returns(String)
-	-- A struct sockaddr_un, as in linux.sockets' connect.
-	return string.char(c.AF_UNIX, 0) .. path .. "\0"
-end
-
-function M.answering(c, memory, socket, log)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.SocketEventLoop); is(log, Function({ String }, {}))
-	return function(path, came)
-		--: is(path, String); is(came, Function({ String, RequestConnection }, {}))
-		if #path > 107 then return nil, "the path of the socket is too long: " .. path end
-		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
-		if not fd then return nil, "no socket: " .. (reason and c.strerror(reason) or "") end
-		-- One that a process left which was killed. only_one has made sure that no other instance uses it.
-		c.unlink(path)
-		local ok, why = c.bind(fd, memory.view(address(c, path)))
-		if ok then ok, why = c.listen(fd, WAITING) end
-		if not ok then
-			c.close(fd)
-			return nil, "nobody can wait at " .. path .. ": " .. (why and c.strerror(why) or "")
+	return function(socket_path, on_request)
+		if #socket_path > MAX_SOCKET_PATH_BYTES then return nil, "the path of the socket is too long: " .. socket_path end
+		local listening_descriptor, socket_errno = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
+		if not listening_descriptor then return nil, "no socket: " .. (socket_errno and c.strerror(socket_errno) or "") end
+		-- Left by a process that was killed.
+		c.unlink(socket_path)
+		-- struct sockaddr_un.
+		local has_succeeded, errno = c.bind(listening_descriptor, memory.view(string.char(c.AF_UNIX, 0) .. socket_path .. "\0"))
+		if has_succeeded then has_succeeded, errno = c.listen(listening_descriptor, MAX_PENDING_CONNECTIONS) end
+		if not has_succeeded then
+			c.close(listening_descriptor)
+			return nil, "nobody can wait at " .. socket_path .. ": " .. (errno and c.strerror(errno) or "")
 		end
-		local function take(new)
-			--: is(new, libc.Descriptor)
+		local function serve_connection(descriptor)
+			--: is(descriptor, libc.Descriptor)
 			--: returns()
-			local one, line, heard, is_over = socket.socket_from_descriptor(new), "", nil, false
-			--: is(heard, Optional(Function({}, {})))
-			local process = nil --: is(process, Optional(Number))
-			-- A struct ucred: three numbers of 32 bits, the lowest byte first on what this runs on; the first is the process. 0: it's in a namespace that this one doesn't see.
-			local credentials = memory.Bytes(12)
-			if c.getsockopt_SO_PEERCRED(new, c.SOL_SOCKET, credentials) then process = credentials:get(0) + credentials:get(1) * 256 + credentials:get(2) * 65536 + credentials:get(3) * 16777216 end
-			if process == 0 then process = nil end
-			local waiter = { process = process, send_response = function(text)
-				if is_over then return end
-				is_over = true
-				local sent, trouble = one:send(text)
-				if not sent then log(trouble or "") end
-				one:close()
+			local socket, received_text, disconnect_callback, is_finished, has_request = socket_event_loop.socket_from_descriptor(descriptor), "", nil, false, false
+			--: is(disconnect_callback, Optional(Function({}, {})))
+			local request_connection = { client_process_id = read_peer_process_id(descriptor), send_response = function(text)
+				if is_finished then return end
+				is_finished = true
+				local is_sent, send_error = socket:send(text)
+				if not is_sent then log(send_error or "") end
+				socket:close()
 			end, end_unanswered = function()
-				if is_over then return end
-				is_over = true
-				one:close()
-			end, set_disconnect_callback = function(fn) heard = fn end } --: is(waiter, RequestConnection)
-			local is_asked = false
-			socket.watch_descriptor(new, function()
-				local got, trouble = one:receive(LINE, 0)
-				if got then
-					if is_asked or got.data == "" then return end
-					line = line .. got.data
-					local whole = line:match("^([^\n]*)\n")
-					if whole then
-						is_asked = true
-						came(whole, waiter)
-					elseif #line > LINE then
-						is_over = true
-						one:close()
+				if is_finished then return end
+				is_finished = true
+				socket:close()
+			end, set_disconnect_callback = function(callback) disconnect_callback = callback end } --: is(request_connection, RequestConnection)
+			socket_event_loop.watch_descriptor(descriptor, function()
+				local received, receive_error = socket:receive(MAX_REQUEST_BYTES, 0)
+				if received then
+					if has_request or received.data == "" then return end
+					received_text = received_text .. received.data
+					local request_line = received_text:match("^([^\n]*)\n")
+					if request_line then
+						has_request = true
+						on_request(request_line, request_connection)
+					elseif #received_text > MAX_REQUEST_BYTES then
+						is_finished = true
+						socket:close()
 					end
 					return
 				end
-				if is_over then return end
-				is_over = true
-				if trouble ~= "closed" then log(trouble or "") end
-				one:close()
-				if heard then heard() end
+				if is_finished then return end
+				is_finished = true
+				if receive_error ~= "closed" then log(receive_error or "") end
+				socket:close()
+				if disconnect_callback then disconnect_callback() end
 			end)
 		end
-		socket.watch_descriptor(fd, function()
-			for _ = 1, WAITING do
-				local new = c.accept4(fd, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
-				if not new then break end
-				take(new)
+		socket_event_loop.watch_descriptor(listening_descriptor, function()
+			for _ = 1, MAX_PENDING_CONNECTIONS do
+				local accepted = c.accept4(listening_descriptor, c.SOCK_CLOEXEC + c.SOCK_NONBLOCK)
+				if not accepted then break end
+				serve_connection(accepted)
 			end
 		end)
 		return function()
-			socket.watch_descriptor(fd, nil)
-			c.close(fd)
-			c.unlink(path)
+			socket_event_loop.watch_descriptor(listening_descriptor, nil)
+			c.close(listening_descriptor)
+			c.unlink(socket_path)
 		end
 	end
 end
 
-function M.awaiting(c, memory, socket)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(socket, sockets.SocketEventLoop)
-	return function(path, line, within_ms)
-		--: is(path, String); is(line, String); is(within_ms, Number)
-		local one = nil --: is(one, Optional(sockets.Socket))
-		local left = within_ms
-		while not one do
-			one = socket.connect_to_path(path)
-			if not one then
-				if left <= 0 then return nil, "nobody is there" end
-				socket.wait_for_events(AGAIN_MS)
-				left = left - AGAIN_MS
+function M.create_request_sender(socket_event_loop)
+	--: is(socket_event_loop, sockets.SocketEventLoop)
+	--: returns(SendRequestAndWait)
+	return function(socket_path, request_line, connect_timeout_ms)
+		local socket = nil --: is(socket, Optional(sockets.Socket))
+		local remaining_ms = connect_timeout_ms
+		while not socket do
+			socket = socket_event_loop.connect_to_path(socket_path)
+			if not socket then
+				if remaining_ms <= 0 then return nil, "nobody is there", "nobody_listens" end
+				socket_event_loop.wait_for_events(CONNECT_RETRY_INTERVAL_MS)
+				remaining_ms = remaining_ms - CONNECT_RETRY_INTERVAL_MS
 			end
 		end
-		local ok, why = one:send(line .. "\n")
-		if not ok then
-			one:close()
-			return nil, why
+		local is_sent, send_error = socket:send(request_line .. "\n")
+		if not is_sent then
+			socket:close()
+			return nil, send_error, "failed"
 		end
-		local all = {} --: is(all, List(String))
+		local chunks = {} --: is(chunks, List(String))
 		while true do
-			local got, trouble = one:receive(65536, -1)
-			if not got then
-				one:close()
-				if trouble ~= "closed" then return nil, trouble end
-				if #all == 0 then return nil, "it ended" end
-				return table.concat(all)
+			local received, receive_error = socket:receive(RESPONSE_READ_BYTES, -1)
+			if not received then
+				socket:close()
+				if receive_error ~= "closed" then return nil, receive_error, "failed" end
+				if #chunks == 0 then return nil, "it ended", "failed" end
+				return table.concat(chunks)
 			end
-			all[#all + 1] = got.data
+			chunks[#chunks + 1] = received.data
 		end
 	end
 end
