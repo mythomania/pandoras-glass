@@ -28,7 +28,7 @@ local MAX_ACCESSIBLE_CELLS = 400
 -- scroll_position_key: the key of the scroll position in ui_state.
 -- focus_ring_color: for the ring around the link that has the keyboard focus.
 -- engine_element: shown and searched instead of our own drawing as soon as it's ready.
---: Options = { get_accessible_name = Function({}, { String }), ui_state = persistent_state.UiState, scroll_position_key = String, get_screen = Function({}, { Screen }), focus_ring_color = Number, engine_element = Optional(engine_element.Borrowed) }
+--: Options = { get_accessible_name = Function({}, { String }), ui_state = persistent_state.UiState, scroll_position_key = String, get_screen = Function({}, { Screen }), focus_ring_color = Number, engine_element = Optional(engine_element.EngineElement) }
 --: LeafPosition = { y = Number, height = Number }
 -- The layout managers that belong to a version of a leaf's layout.
 --: LeafLayoutManagers = { leaf_layout = Optional(document_view.LeafLayout), layout_managers = Map(String, elements.LayoutManager) }
@@ -397,7 +397,7 @@ local function create_fixed_layout_manager(get_rectangles)
 end
 
 -- Returns the same layout manager as long as the leaf's layout is the same, as an element with another layout manager is laid out again.
--- That way a leaf gets its new height as soon as a picture in it is loaded.
+-- That way a leaf gets its new height as soon as an image in it is loaded.
 local function get_layout_manager(self, leaf_key, name, get_rectangles)
 	--: is(self, ScrollableDocument); is(leaf_key, String); is(name, String); is(get_rectangles, Function({}, { List(Rectangle) }))
 	--: returns(elements.LayoutManager)
@@ -643,13 +643,13 @@ function ScrollableDocument:create_element(key, fits_content)
 		local engine_layout_manager = { measure_intrinsic_widths = layout_manager.measure_intrinsic_widths, place_children = function(children, available_space)
 			--: is(children, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
 			local child = children.get_child(1)
-			web_element:fit(available_space.width, available_space.height or 0, options.get_screen().device_pixel_ratio)
+			web_element:set_viewport(available_space.width, available_space.height or 0, options.get_screen().device_pixel_ratio)
 			local _, height = child:measure(available_space.width, available_space.height or 0)
 			child:set_position(0, 0)
 			return available_space.width, height
 		end }
 		--: is(engine_layout_manager, elements.LayoutManager)
-		shown_element = { discriminator = "group", key = key, layout_manager = engine_layout_manager, children = { elements.create_part("way", function() return web_element:element() or document_group end, "") } }
+		shown_element = { discriminator = "group", key = key, layout_manager = engine_layout_manager, children = { elements.create_part("way", function() return web_element:create_element() or document_group end, "") } }
 	end
 	self.elements_by_key[element_key] = shown_element
 	return shown_element

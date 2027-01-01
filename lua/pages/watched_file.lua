@@ -14,7 +14,7 @@ local M = {}
 -- See create_html_reader and create_document_reader.
 --: ReadContent = Function({ results.Content(String), results.ResultCallback(ReadResult) }, { results.Operation })
 -- max_bytes: larger files aren't shown, as a page needs about a hundred times its size in memory.
---: Options = { tools = results.EventLoop, folder = folders.Folder, file_name = String, read = ReadContent, viewed_document = document_view.ViewedDocument, max_bytes = Number }
+--: Options = { event_loop = results.EventLoop, folder = folders.Folder, file_name = String, read = ReadContent, viewed_document = document_view.ViewedDocument, max_bytes = Number }
 
 -- Editors write a file in several steps. The file is read this long after the last one.
 local DEBOUNCE_MS = 50
@@ -22,16 +22,16 @@ local DEBOUNCE_MS = 50
 local WatchedFile = {}
 WatchedFile.__index = WatchedFile
 
-function M.create_html_reader(tools)
-	--: is(tools, results.EventLoop)
+function M.create_html_reader(event_loop)
+	--: is(event_loop, results.EventLoop)
 	--: returns(ReadContent)
 	return function(content, callback)
 		--: is(content, String); is(callback, results.ResultCallback(ReadResult))
 		local text, error_message = html.decode_to_utf8(content, nil)
-		if not text then return results.deliver_later(tools, callback, results.failed(error_message or "its character encoding is unknown")) end
+		if not text then return results.deliver_later(event_loop, callback, results.failed(error_message or "its character encoding is unknown")) end
 		local read_result = { source = { discriminator = "page", html = text }, data_losses = {} }
 		--: is(read_result, ReadResult)
-		return results.deliver_later(tools, callback, results.success(read_result))
+		return results.deliver_later(event_loop, callback, results.success(read_result))
 	end
 end
 
@@ -117,7 +117,7 @@ function M.open(options)
 	local function schedule_reload()
 		self.change_count = self.change_count + 1
 		local own_change_count = self.change_count
-		options.tools.schedule(function() if own_change_count == self.change_count and not self.is_closed then reload(self) end end, options.tools.now_ms() + DEBOUNCE_MS)
+		options.event_loop.schedule(function() if own_change_count == self.change_count and not self.is_closed then reload(self) end end, options.event_loop.now_ms() + DEBOUNCE_MS)
 	end
 	local subscribe_to_changes = options.folder.subscribe_to_changes
 	if subscribe_to_changes then
@@ -153,15 +153,15 @@ end
 
 -- Returns a loader for pages.document_view that loads only from this folder and its subfolders. "../" and "/" are refused, links aren't
 -- followed, and nothing comes from the network.
-function M.create_folder_loader(tools, folder, max_bytes)
-	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(max_bytes, Number)
+function M.create_folder_loader(event_loop, folder, max_bytes)
+	--: is(event_loop, results.EventLoop); is(folder, folders.Folder); is(max_bytes, Number)
 	--: returns(document_view.LoadResource)
 	return function(request, callback)
 		--: is(request, unsupported_features.RequestedResource); is(callback, results.ResultCallback(results.Content(String)))
 		local function fail(error_message)
 			--: is(error_message, String)
 			--: returns(results.Operation)
-			return results.deliver_later(tools, callback, results.failed(error_message))
+			return results.deliver_later(event_loop, callback, results.failed(error_message))
 		end
 		local path = request.url:gsub("[?#].*$", "")
 		if path:find("^[%w+.-]+:") or path:find("^[/\\]") then return fail(request.url .. " isn't in the document's folder") end

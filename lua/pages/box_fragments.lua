@@ -13,7 +13,7 @@ local M = {}
 -- text_block_index: in BoxTree.text_blocks, or 0 for text that isn't part of the document, such as a list marker.
 --: InlineFragments = { discriminator = "inline", inline_layout = inline_formatting.InlineLayout, text_block_index = Number, fragments_by_atomic_inline = Map(inline_formatting.AtomicInlineFragment, BoxFragment) }
 -- See ReplacedElement in pages.box_tree.
---: ReplacedContent = { discriminator = "replaced", replaced_kind = OneOf("picture", "formula", "checkbox", "empty"), element = Element, label = String }
+--: ReplacedContent = { discriminator = "replaced", replaced_kind = OneOf("image", "formula", "checkbox", "empty"), element = Element, label = String }
 -- The marker of a list item, with its origin on the baseline. symbol: as in Marker of pages.box_tree.
 --: MarkerSymbol = { discriminator = "marker_symbol", symbol = String }
 -- A piece of a table's border in the collapsing borders model.

@@ -23,10 +23,10 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 -- Width and height in CSS pixels.
 --: NaturalSize = { Number, Number }
 -- get_natural_size: nil if the element's image isn't available (yet).
--- scales_limited_pictures: If max-width limits a picture that has a width and a height, its height shrinks along, instead of staying as in
+-- scales_limited_images: If max-width limits an image that has a width and a height, its height shrinks along, instead of staying as in
 -- browsers.
--- is_picture_missing: Whether the picture of an element can't be loaded, as opposed to not having arrived yet.
---: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, scales_limited_pictures = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), is_picture_missing = Function({ Element }, { Boolean }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }) }
+-- is_image_missing: Whether the image of an element can't be loaded, as opposed to not having arrived yet.
+--: Options = { fonts = page_fonts.Fonts, has_quirky_line_height = Boolean, is_quirks_mode = Boolean, scales_limited_images = Boolean, get_natural_size = Function({ Element }, { Optional(NaturalSize) }), is_image_missing = Function({ Element }, { Boolean }), get_formula_layout = Function({ Element, Style }, { formula_layout.FormulaLayout }) }
 -- A box around leaves. space_before_first_leaf: from the box's top edge to the leaf's. space_after_last_leaf: from the leaf's bottom edge
 -- to the box's.
 --: Container = { style = Style, element = Optional(Element), has_own_style = Boolean, x = Number, width = Number, space_before_first_leaf = Number, space_after_last_leaf = Number, first_leaf_index = Number, last_leaf_index = Number }
@@ -88,7 +88,7 @@ function M.layout_container_backgrounds(flow, leaf_index, leaf_height)
 	return fragments
 end
 
--- Returns a box with the text alternative of a picture that isn't available.
+-- Returns a box with the text alternative of an image that isn't available.
 local function create_label_box(box, content)
 	--: is(box, Box); is(content, box_tree.ReplacedElement)
 	--: returns(Box)
@@ -170,7 +170,7 @@ function M.create(page_boxes, options)
 			local symbol_width = is_arrow and font_size * 0.66 + font_size * 0.4 or floor((floor(metrics.ascent * 2 / 3) + 1) / 2) + 1 + floor(font_size)
 			return symbol_width, metrics.ascent + metrics.descent
 		end
-		if content.replaced_kind == "picture" then natural_size = options.get_natural_size(content.element)
+		if content.replaced_kind == "image" then natural_size = options.get_natural_size(content.element)
 		elseif content.replaced_kind == "checkbox" then natural_size = { 13, 13 }
 		elseif content.replaced_kind == "formula" then
 			local layout = options.get_formula_layout(content.element, style)
@@ -188,8 +188,9 @@ function M.create(page_boxes, options)
 		local content_width = width and resolve_border_box_size(style, width, available_width, horizontal_edges) - horizontal_edges or nil
 		local content_height = height and resolve_border_box_size(style, height, 0, vertical_edges) - vertical_edges or nil
 		if not natural_size then
-			-- The HTML standard, "Images": the alternative text of a picture that can't be loaded is laid out like other text, so the size meant for the picture doesn't apply.
-			if content.replaced_kind == "picture" and content.label ~= "" and options.is_picture_missing(content.element) then content_width, content_height = nil, nil end
+			-- The HTML standard, "Images": the alternative text of an image that can't be loaded is laid out like other text, so the size
+			-- meant for the image doesn't apply.
+			if content.replaced_kind == "image" and content.label ~= "" and options.is_image_missing(content.element) then content_width, content_height = nil, nil end
 			-- The label determines the size.
 			if not content_width or not content_height then
 				local label = layout_contents(create_label_box(box, content), max(0, content_width or available_width - horizontal_edges))
@@ -221,7 +222,7 @@ function M.create(page_boxes, options)
 		elseif aspect_ratio and not has_width then
 			content_height = max(min_content_height, min(content_height, max_content_height))
 			content_width = content_height * aspect_ratio
-		elseif options.scales_limited_pictures and content.replaced_kind == "picture" and content_width > max_content_width then content_height = content_height * max_content_width / content_width end
+		elseif options.scales_limited_images and content.replaced_kind == "image" and content_width > max_content_width then content_height = content_height * max_content_width / content_width end
 		return max(min_content_width, min(content_width, max_content_width)) + horizontal_edges, max(min_content_height, min(content_height, max_content_height)) + vertical_edges
 	end
 
@@ -749,7 +750,7 @@ function M.create(page_boxes, options)
 			fragment.content_x, fragment.content_y = -1, fragment.first_baseline or 0
 			return fragment
 		end
-		if box_content.replaced_kind == "picture" and not options.get_natural_size(box_content.element) then
+		if box_content.replaced_kind == "image" and not options.get_natural_size(box_content.element) then
 			local label = layout_contents(create_label_box(box, box_content), max(0, fragment.content_width))
 			label.x, label.y, fragment.clips_overflow = edges.left, edges.top, true
 			fragment.children[1] = label

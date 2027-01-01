@@ -65,7 +65,7 @@ function IMPLS.any_shop(world)
 		return 404, page, ""
 	end)
 	local visitor = require("net.url_fetcher").create_url_fetcher({ dependencies = world.tools, headers = {}, has_cookies = true, get_allowed_connector = function(_, _, port) return world.to(port) end })
-	local web = require("pages.fetched_page")({ tools = world.tools, visitor = visitor, read = reader(), most_bytes = 1e6 })
+	local web = require("pages.http_page_loader").create_page_loader({ event_loop = world.tools, url_fetcher = visitor, parse_html = reader(), max_bytes = 1e6 })
 	local address = "http://127.0.0.1:" .. site.port
 	return { site = site, store = require("app_stores.schema_org_products").store({ tools = world.tools, web = web, name = "A shop", search_page_address = address .. "/" }), page = address .. "/thing/11", currency = "EUR", says_makers = true }
 end

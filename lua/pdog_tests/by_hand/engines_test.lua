@@ -4,22 +4,22 @@ local support = ...
 local neighbors = require("pdog_tests.neighbors")
 
 local function chromium(world, program, place, arguments)
-	return require("pages.chromium")({ tools = world.tools, program = program, place = place, png = support.png, arguments = arguments })
+	return require("pages.chromium").create_engine({ event_loop = world.tools, program = program, data_folder = place, png_decoder = support.png, arguments = arguments })
 end
 local IMPLS = { chromium = { make = chromium, program = "chromium", variable = "CHROMIUM", in_a_wall = { "--no-sandbox" } } }
 
-local SIZE = { w = 600, h = 400, scale = 1, is_dark = false }
+local SIZE = { width = 600, height = 400, device_pixel_ratio = 1, is_dark = false }
 
 -- Opens a page -> what came of it: view, wishes, pictures (how many), picture (the last), size.
 local function show(world, engine, html, how)
 	how = how or {}
 	local own = { wishes = {}, pictures = 0, picture = nil, changes = 0, why = nil }
 	own.view = world.value(function(told)
-		return engine.open({ html = html, size = how.size or SIZE, text_px = how.text_px or 16, load = how.load, runs_scripts = how.runs_scripts or false }, {
-			drew = function(picture) own.pictures, own.picture = own.pictures + 1, picture end,
-			asked_for = function(wish) own.wishes[#own.wishes + 1] = (wish.is_link and "link " or "") .. wish.address end,
-			changed = function() own.changes = own.changes + 1 end,
-			ended = function(why) assert(not own.why, "it ended twice") own.why = why end,
+		return engine.open_page({ html = html, viewport = how.size or SIZE, font_size_px = how.text_px or 16, load_page_resource = how.load, runs_scripts = how.runs_scripts or false }, {
+			on_frame = function(picture) own.pictures, own.picture = own.pictures + 1, picture end,
+			on_unloaded_request = function(wish) own.wishes[#own.wishes + 1] = (wish.is_link and "link " or "") .. wish.url end,
+			on_content_changed = function() own.changes = own.changes + 1 end,
+			on_ended = function(why) assert(not own.why, "it ended twice") own.why = why end,
 		}, told)
 	end)
 	return own
@@ -28,11 +28,11 @@ local function wait(world, ms)
 	local till = world.tools.now_ms() + ms
 	world.run(function() return world.tools.now_ms() >= till end)
 end
-local function copied(world, own) return (world.value(function(told) return own.view.copy(told) end):gsub("%s+$", "")) end
-local function read(world, own) return world.value(function(told) return own.view.read(told) end) end
+local function copied(world, own) return (world.value(function(told) return own.view.read_selected_text(told) end):gsub("%s+$", "")) end
+local function read(world, own) return world.value(function(told) return own.view.read_accessibility_tree(told) end) end
 local function each(node, visit)
 	visit(node)
-	for _, one in ipairs(node.nodes) do each(one, visit) end
+	for _, one in ipairs(node.children) do each(one, visit) end
 end
 local function the(tree, role, name)
 	local found
@@ -42,20 +42,20 @@ end
 -- The color of a pixel, as "rrggbb".
 local function color(own, x, y) return ("%06x"):format(own.picture.pixels:get(math.floor(y) * own.picture.width + math.floor(x)) % 0x1000000) end
 local function point(own, does, x, y, more)
-	local pointed = { does = does, x = x, y = y, button = "none", count = 0, by_x = 0, by_y = 0, shift = false, ctrl = false, alt = false }
+	local pointed = { pointer_action = does, x = x, y = y, button = "none", press_count = 0, scroll_x = 0, scroll_y = 0, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false }
 	for name, value in pairs(more or {}) do pointed[name] = value end
-	own.view.point(pointed)
+	own.view.send_pointer_input(pointed)
 end
 local function click(own, x, y, more)
 	point(own, "move", x, y)
 	for _, does in ipairs({ "down", "up" }) do
-		local all = { button = "left", count = 1 }
+		local all = { button = "left", press_count = 1 }
 		for name, value in pairs(more or {}) do all[name] = value end
 		point(own, does, x, y, all)
 	end
 end
-local function key(own, name, text) own.view.key({ key = name, text = text, shift = false, ctrl = false, alt = false }) end
-local function middle(box) return box.x + box.w / 2, box.y + box.h / 2 end
+local function key(own, name, text) own.view.send_key_input({ key_name = name, text = text, is_shift_pressed = false, is_ctrl_pressed = false, is_alt_pressed = false }) end
+local function middle(box) return box.x + box.width / 2, box.y + box.height / 2 end
 
 -- A server that counts what is asked of it, on this computer.
 local function counting(world)
@@ -108,7 +108,7 @@ function CHECKS.shows_a_page_as_it_is_told_to(world, engine, eq)
 	local own = show(world, engine, page)
 	eq(own.picture.width .. "x" .. own.picture.height, "600x400")
 	eq(color(own, 300, 200), "ff0000") eq(color(own, 5, 5), "00ff00") eq(color(own, 31, 31), "00ff00") eq(color(own, 33, 5), "ff0000")
-	own.view.resize({ w = 300, h = 200, scale = 2, is_dark = true })
+	own.view.resize({ width = 300, height = 200, device_pixel_ratio = 2, is_dark = true })
 	world.run(function() return own.picture.width == 600 and own.picture.height == 400 and color(own, 300, 200) == "0000ff" end, function() return own.picture.width .. " " .. color(own, 300, 200) end)
 	eq(color(own, 63, 63), "00ff00") eq(color(own, 66, 5), "0000ff")
 	own.view.close()
@@ -118,7 +118,7 @@ end
 
 function CHECKS.stands_still_when_nothing_changes(world, engine, eq)
 	for _, scale in ipairs({ 1, 2 }) do
-		local own = show(world, engine, "<!doctype html><p>nothing moves", { size = { w = 200, h = 100, scale = scale, is_dark = false } })
+		local own = show(world, engine, "<!doctype html><p>nothing moves", { size = { width = 200, height = 100, device_pixel_ratio = scale, is_dark = false } })
 		wait(world, 800)
 		local before = own.pictures
 		wait(world, 1500)
@@ -130,9 +130,9 @@ end
 function CHECKS.scrolls(world, engine, eq)
 	local own = show(world, engine, "<!doctype html><style>body{margin:0}div{height:1000px;text-align:right}</style><div style='background:#f00'>some text</div><div style='background:#0f0'></div>")
 	wait(world, 300)
-	eq(own.view.place(), 0)
-	local function comes(wanted) world.run(function() return math.abs(own.view.place() - wanted) < 0.002 end, function() return tostring(own.view.place()) end) end
-	point(own, "wheel", 100, 100, { by_y = 160 })
+	eq(own.view.get_scroll_fraction(), 0)
+	local function comes(wanted) world.run(function() return math.abs(own.view.get_scroll_fraction() - wanted) < 0.002 end, function() return tostring(own.view.get_scroll_fraction()) end) end
+	point(own, "wheel", 100, 100, { scroll_y = 160 })
 	comes(0.1)
 	eq(color(own, 5, 5), "ff0000")
 	key(own, "end")
@@ -141,10 +141,10 @@ function CHECKS.scrolls(world, engine, eq)
 	key(own, "home")
 	comes(0)
 	key(own, "page_down")
-	world.run(function() return own.view.place() > 0.15 end)
-	own.view.go(0.5)
+	world.run(function() return own.view.get_scroll_fraction() > 0.15 end)
+	own.view.scroll_to_fraction(0.5)
 	comes(0.5)
-	own.view.go(7)
+	own.view.scroll_to_fraction(7)
 	comes(1)
 end
 
@@ -153,13 +153,13 @@ function CHECKS.selects_and_copies(world, engine, eq)
 	eq(copied(world, own), "")
 	-- A drag from the start of the first line into the second one.
 	point(own, "move", 1, 15)
-	point(own, "down", 1, 15, { button = "left", count = 1 })
+	point(own, "down", 1, 15, { button = "left", press_count = 1 })
 	point(own, "move", 100, 20, { button = "left" })
 	point(own, "move", 580, 15, { button = "left" })
-	point(own, "up", 580, 15, { button = "left", count = 1 })
+	point(own, "up", 580, 15, { button = "left", press_count = 1 })
 	eq(copied(world, own), "first line of it")
 	click(own, 20, 45)
-	click(own, 20, 45, { count = 2 })
+	click(own, 20, 45, { press_count = 2 })
 	eq(copied(world, own), "second")
 	click(own, 580, 200)
 	own.view.select_all()
@@ -168,7 +168,7 @@ function CHECKS.selects_and_copies(world, engine, eq)
 	click(own, 30, 75)
 	own.view.select_all()
 	eq(copied(world, own), "in a field")
-	own.view.type("éß日")
+	own.view.insert_text("éß日")
 	own.view.select_all()
 	eq(copied(world, own), "éß日")
 	key(own, "x", "x")
@@ -180,12 +180,12 @@ end
 
 function CHECKS.finds(world, engine, eq)
 	local own = show(world, engine, "<!doctype html><p>One <b>nee</b>dle here. <span style='display:none'>needle</span><script>needle</script><div>nee</div><div>dle</div><p style='margin-top:900px'>A NEEDLE\n  in   hay<p>needle")
-	local function found(wanted) return world.value(function(told) return own.view.find(wanted, 1, told) end).count end
-	eq(found("needle"), 3) eq(copied(world, own), "needle") eq(own.view.place(), 0)
+	local function found(wanted) return world.value(function(told) return own.view.find_text(wanted, 1, told) end).match_count end
+	eq(found("needle"), 3) eq(copied(world, own), "needle") eq(own.view.get_scroll_fraction(), 0)
 	eq(found("needle"), 3) eq(copied(world, own), "NEEDLE")
-	world.run(function() return own.view.place() > 0.3 end)
+	world.run(function() return own.view.get_scroll_fraction() > 0.3 end)
 	eq(found("needle"), 3) eq(found("needle"), 3)
-	world.run(function() return own.view.place() < 0.1 end, function() return own.view.place() .. " after " .. own.pictures .. " pictures" end)
+	world.run(function() return own.view.get_scroll_fraction() < 0.1 end, function() return own.view.get_scroll_fraction() .. " after " .. own.pictures .. " pictures" end)
 	eq(found("needle in hay"), 1)
 	eq(found("nothing of it"), 0) eq(copied(world, own), "")
 	eq(found("needle"), 3) eq(found(""), 0) eq(copied(world, own), "")
@@ -199,7 +199,7 @@ function CHECKS.reads_aloud(world, engine, eq)
 	eq(tree.role, "document") eq(tree.name, "The title")
 	local heading = the(tree, "heading", "A heading")
 	eq(heading.level, 2)
-	assert(heading.box and heading.box.x == 8 and heading.box.w == 584, "the heading isn't where it is")
+	assert(heading.rectangle and heading.rectangle.x == 8 and heading.rectangle.width == 584, "the heading isn't where it is")
 	eq(the(tree, "textbox", "Your name").value, "Ann")
 	the(tree, "image", "a picture") the(tree, "list") the(tree, "listitem")
 	local all = {}
@@ -209,19 +209,19 @@ function CHECKS.reads_aloud(world, engine, eq)
 	assert(not whole:find("unseen", 1, true) and not whole:find("unheard", 1, true), whole)
 	-- What it says is also where to press.
 	local link = the(tree, "link", "a link")
-	click(own, middle(link.box))
+	click(own, middle(link.rectangle))
 	world.run(function() return #own.wishes == 1 end)
 	eq(own.wishes[1], "link ../next.html#part")
 	local far = the(tree, "link", "write")
-	assert(far.box.y > 2000)
-	own.view.show(far)
-	world.run(function() return own.view.place() > 0.5 end)
-	own.view.press(far)
+	assert(far.rectangle.y > 2000)
+	own.view.scroll_into_view(far)
+	world.run(function() return own.view.get_scroll_fraction() > 0.5 end)
+	own.view.activate(far)
 	world.run(function() return #own.wishes == 2 end)
 	eq(own.wishes[2], "link mailto:ann@example.org")
-	eq(the(read(world, own), "heading").box.y < 0, true)
-	own.view.press(the(read(world, own), "textbox"))
-	own.view.type("Bob ")
+	eq(the(read(world, own), "heading").rectangle.y < 0, true)
+	own.view.activate(the(read(world, own), "textbox"))
+	own.view.insert_text("Bob ")
 	assert(the(read(world, own), "textbox").value:find("Bob", 1, true), the(read(world, own), "textbox").value)
 	eq(the(read(world, own), "textbox").is_focused, true)
 end
@@ -242,9 +242,9 @@ function CHECKS.tells_links_and_stays(world, engine, eq)
 	pressed(7)
 	world.run(function() return #own.wishes >= 5 end)
 	eq(own.wishes[5], "link file:///etc/hostname")
-	eq(own.view.place(), 0)
+	eq(own.view.get_scroll_fraction(), 0)
 	pressed(4)
-	world.run(function() return own.view.place() > 0.9 end)
+	world.run(function() return own.view.get_scroll_fraction() > 0.9 end)
 	eq(#own.wishes, 5)
 	eq(read(world, own).name, "")
 end
@@ -256,8 +256,8 @@ local function stays_in(world, engine, eq, runs_scripts)
 	wait(world, 2500)
 	local tree = read(world, own)
 	eq(tree.name, runs_scripts and "ran" or "quiet")
-	for _, name in ipairs({ "here", "there" }) do own.view.press(the(tree, "link", name)) wait(world, 300) end
-	for _, name in ipairs({ "send", "post" }) do own.view.press(the(tree, "button", name)) wait(world, 300) end
+	for _, name in ipairs({ "here", "there" }) do own.view.activate(the(tree, "link", name)) wait(world, 300) end
+	for _, name in ipairs({ "send", "post" }) do own.view.activate(the(tree, "button", name)) wait(world, 300) end
 	eq(table.concat(server.asked, "\n"), "")
 	for _, wanted in ipairs({ "stylesheet", "css-url", "img", "srcset", "picture", "font", "poster", "svg-image", "iframe", "object", "embed", "video", "audio" }) do
 		assert(find(own.wishes, server.at(wanted)), wanted .. " wasn't told: " .. table.concat(own.wishes, " "))
@@ -311,9 +311,9 @@ end
 -- One that makes trouble for whoever looks at it from inside.
 function CHECKS.isn_t_fooled_by_names(world, engine, eq)
 	local own = show(world, engine, "<!doctype html><img name=body><img name=documentElement><img name=querySelectorAll><form name=activeElement><input name=getAttribute></form><p>needle <a href='x.html'>go</a>")
-	eq(world.value(function(told) return own.view.find("needle", 0, told) end).count, 1)
+	eq(world.value(function(told) return own.view.find_text("needle", 0, told) end).match_count, 1)
 	eq(copied(world, own), "needle")
-	own.view.press(the(read(world, own), "link"))
+	own.view.activate(the(read(world, own), "link"))
 	world.run(function() return #own.wishes == 1 end)
 	eq(own.wishes[1], "link x.html")
 end
@@ -325,7 +325,7 @@ function CHECKS.says_when_it_is_gone(world, engine, eq)
 	assert(own.why:find("signal 9", 1, true), own.why)
 	local pictures = own.pictures
 	own.view.resize(SIZE)
-	eq(world.ask(function(told) return own.view.copy(told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.view.read_selected_text(told) end).discriminator, "failed")
 	eq(own.pictures, pictures)
 	-- And if it was closed by us, nothing is said.
 	own = show(world, engine, "<!doctype html><p>text")
@@ -337,7 +337,7 @@ end
 function CHECKS.can_be_stopped(world, engine, eq)
 	local running
 	local told
-	running = engine.open({ html = "<p>x", size = SIZE, text_px = 16, load = nil, runs_scripts = false }, { drew = function() end, asked_for = function() end, changed = function() end, ended = function() error("it wasn't there") end }, function(result) told = result end)
+	running = engine.open_page({ html = "<p>x", viewport = SIZE, font_size_px = 16, load_page_resource = nil, runs_scripts = false }, { on_frame = function() end, on_unloaded_request = function() end, on_content_changed = function() end, on_ended = function() error("it wasn't there") end }, function(result) told = result end)
 	wait(world, 50)
 	running.cancel()
 	world.run(function() return told end)
@@ -353,7 +353,7 @@ function CHECKS.works_in_a_wall(world, _, eq, impl)
 	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.create_path_capability(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
 	local own = show(world, engine, "<!doctype html><body style='background:#00f'><a href=x>link</a>")
 	eq(color(own, 300, 200), "0000ff")
-	own.view.press(the(read(world, own), "link"))
+	own.view.activate(the(read(world, own), "link"))
 	world.run(function() return #own.wishes == 1 end)
 end
 
@@ -392,7 +392,7 @@ end
 -- A page in a frame of a page of ours (pages.sandboxed_iframe), in a browser that nothing else keeps from the network: Chromium, asked directly.
 function M.lets_nothing_out_of_a_frame()
 	local eq, world = support.eq, neighbors.new(support)
-	local asking, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
+	local json_pipe, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
 	local hostile_server, asked = counting(world), {}
 	local source, links = framed.create_source((html.parse_page((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
 	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
@@ -411,18 +411,18 @@ function M.lets_nothing_out_of_a_frame()
 	local ok, trouble = xpcall(function()
 		local path, place, is_over = world.need("chromium", "CHROMIUM"), world.directory().path, false
 		local program, run = assert(world.commands.open(path)), nil
-		local browser = assert(asking.start({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, place = world.commands.create_path_capability(place, "write"), environment = {} },
+		local browser = assert(json_pipe.start_engine_process({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, data_folder = world.commands.create_path_capability(place, "write"), environment = {} },
 			{ "--headless", "--remote-debugging-pipe", "--user-data-dir=" .. place, "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update", "about:blank" },
-			{ heard = function() end, ended = function() is_over = true end }))
+			{ on_engine_message = function() end, on_ended = function() is_over = true end }))
 		local session
 		local function ask(method, params)
 			local got, why
-			browser.ask(method, params, session and { sessionId = session } or {}, function(answer, reason) got, why = answer or false, reason end)
+			browser.send_engine_request(method, params, session and { sessionId = session } or {}, function(answer, reason) got, why = answer or false, reason end)
 			world.run(function() return got ~= nil end)
 			return got or error(method .. ": " .. why, 2)
 		end
-		local function evaluate(script) return asking.find_nested_value(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
-		session = asking.text(ask("Target.attachToTarget", { targetId = asking.text(ask("Target.createTarget", { url = "about:blank" }), "targetId"), flatten = true }), "sessionId")
+		local function evaluate(script) return json_pipe.find_nested_value(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
+		session = json_pipe.find_nested_text(ask("Target.attachToTarget", { targetId = json_pipe.find_nested_text(ask("Target.createTarget", { url = "about:blank" }), "targetId"), flatten = true }), "sessionId")
 		ask("Emulation.setDeviceMetricsOverride", { width = 600, height = 400, deviceScaleFactor = 1, mobile = false })
 		ask("Page.navigate", { url = "http://127.0.0.1:" .. ours.port .. "/" })
 		world.run(function() return find(asked, "/shown") end)

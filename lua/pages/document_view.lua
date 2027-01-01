@@ -36,19 +36,19 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: DocumentSource = { discriminator = "document", document = documents.Document }
 --: Source = OneOf(PageSource, DocumentSource)
 --: LoadResource = Function({ unsupported_features.RequestedResource, results.ResultCallback(results.Content(String)) }, { results.Operation })
---: LoadPicture = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
+--: LoadImage = Function({ String, results.ResultCallback(pixel_images.PixelImage) }, { results.Operation })
 -- request_highlighting: called when a code block is drawn for the first time. Calls its callback once or never.
 -- get_color: returns the color of a range with this name, or nil for the color of the text.
 --: SyntaxHighlighting = { request_highlighting = Function({ documents.CodeBlock, Function({ List(syntax_highlighter.HighlightedRange) }, {}) }, {}), get_color = Function({ String }, { Optional(Number) }) }
 --: Heading = { level = Number, text = String, id = String }
 -- load_resource: loads what a page asks for. Without it, nothing is loaded. It's never asked for scripts, frames, audio or video.
--- decode_picture: decodes the bytes of a picture. Without it, no picture is drawn.
--- load_picture: loads the picture at a URL instead of load_resource and decode_picture. Those still load what is in the document itself.
+-- decode_image: decodes the bytes of an image. Without it, no image is drawn.
+-- load_image: loads the image at a URL instead of load_resource and decode_image. Those still load what is in the document itself.
 -- get_syntax_tree, get_image_replacement: see pages.from_document.
 -- get_text_halo: returns the halo around all text.
 -- has_transparent_canvas: a page without a background gets a transparent canvas instead of a white one.
 -- open_link: opens a link that leads out of the document. Its URL has no scheme or one of http, https and mailto.
---: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_picture = Optional(LoadPicture), load_picture = Optional(LoadPicture), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
+--: Options = { fonts = page_fonts.Fonts, math_font_families = List(String), get_document_style = Function({}, { from_document.DocumentStyle }), is_dark = Function({}, { Boolean }), load_resource = Optional(LoadResource), decode_image = Optional(LoadImage), load_image = Optional(LoadImage), syntax_highlighting = Optional(SyntaxHighlighting), get_text_halo = Optional(Function({}, { Optional(display_lists.Halo) })), has_transparent_canvas = Optional(Boolean), get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), open_link = Function({ String }, {}), get_image_replacement = Optional(from_document.GetImageReplacement) }
 -- text_block_index: index in BoxTree.text_blocks.
 --: TextBlockPosition = { text_block_index = Number, byte_offset = Number }
 -- A link, or the <summary> of a <details>, which has is_expanded instead of url. rectangles: relative to the leaf.
@@ -63,7 +63,7 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: SearchMatch = { text_block_index = Number, start_byte = Number, end_byte = Number }
 -- image, bytes: nil while they load and if loading fails.
 -- has_load_failed: The image can't be loaded or decoded.
---: LoadedPicture = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
+--: LoadedImage = { image = Optional(pixel_images.PixelImage), bytes = Optional(String), has_load_failed = Boolean }
 
 local SELECTION_COLOR, SEARCH_MATCH_COLOR = 0x663584E4, 0x66F5C211
 
@@ -77,12 +77,12 @@ function M.create(options)
 	--: returns(ViewedDocument)
 	local page = { root = dom_tree.create_element("html", {}, -1), quirks_mode = "no" }
 	--: is(page, dom_tree.Page)
-	local text_by_block_index, leaf_layouts, pictures, previous_pictures, loaded_style_sheets, is_expanded_by_details, pending_operations, previous_leaf_keys, search_matches, matches_by_text_block = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
-	--: is(text_by_block_index, Map(Number, String)); is(leaf_layouts, Map(String, LeafLayout)); is(pictures, Map(String, LoadedPicture)); is(previous_pictures, Map(String, LoadedPicture)); is(loaded_style_sheets, Map(String, String)); is(is_expanded_by_details, Map(Element, Boolean)); is(pending_operations, List(results.Operation)); is(previous_leaf_keys, List(String)); is(search_matches, List(SearchMatch)); is(matches_by_text_block, Map(Number, List(SearchMatch)))
+	local text_by_block_index, leaf_layouts, loaded_images, previous_images, loaded_style_sheets, is_expanded_by_details, pending_operations, previous_leaf_keys, search_matches, matches_by_text_block = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	--: is(text_by_block_index, Map(Number, String)); is(leaf_layouts, Map(String, LeafLayout)); is(loaded_images, Map(String, LoadedImage)); is(previous_images, Map(String, LoadedImage)); is(loaded_style_sheets, Map(String, String)); is(is_expanded_by_details, Map(Element, Boolean)); is(pending_operations, List(results.Operation)); is(previous_leaf_keys, List(String)); is(search_matches, List(SearchMatch)); is(matches_by_text_block, Map(Number, List(SearchMatch)))
 	local viewport = { width = 600, height = 400, screen_width = 600, screen_height = 400, device_pixel_ratio = 1 }
 	--: is(viewport, Viewport)
 	local blocks_by_element, text_colors_by_code = {}, {} --: is(blocks_by_element, Map(Element, documents.DocumentBlock)); is(text_colors_by_code, Map(documents.CodeBlock, List(page_painter.TextColorRange)))
-	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.create_change_log(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, pictures = pictures, previous_pictures = previous_pictures, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
+	local self = setmetatable({ blocks_by_element = blocks_by_element, text_colors_by_code = text_colors_by_code, options = options, page = page, style_sheets = styles.load(page, {}), document_style_sheet = "", changes = change_tracking.create_change_log(), text_by_block_index = text_by_block_index, leaf_layouts = leaf_layouts, loaded_images = loaded_images, previous_images = previous_images, loaded_style_sheets = loaded_style_sheets, is_expanded_by_details = is_expanded_by_details, pending_operations = pending_operations, previous_leaf_keys = previous_leaf_keys, search_matches = search_matches, matches_by_text_block = matches_by_text_block, searched_text_block_count = 0,
 		viewport = viewport, layout_state = nil, get_formula_layout = nil, source = nil, selection_anchor = nil, selection_focus = nil, version = 0, report = nil, search_text = "", ignores_case = true }, ViewedDocument)
 	--: is(self.get_formula_layout, Optional(Function({ Element, properties.Style }, { formula_layout.FormulaLayout }))); is(self.layout_state, Optional(LayoutState)); is(self.source, Optional(Source)); is(self.selection_anchor, Optional(TextBlockPosition)); is(self.selection_focus, Optional(TextBlockPosition)); is(self.report, Optional(unsupported_features.Report))
 	return self
@@ -110,7 +110,7 @@ end
 
 -- Calls on_loaded at most once, and on_missing instead if the resource can't be loaded.
 local function request_resource(self, url, resource_type, on_loaded, on_missing)
-	--: is(self, ViewedDocument); is(url, String); is(resource_type, OneOf("picture", "style")); is(on_loaded, Function({ String }, {})); is(on_missing, Function({}, {}))
+	--: is(self, ViewedDocument); is(url, String); is(resource_type, OneOf("image", "style")); is(on_loaded, Function({ String }, {})); is(on_missing, Function({}, {}))
 	--: returns()
 	local load_resource, source = self.options.load_resource, self.source
 	local data_url_content = decode_data_url(url)
@@ -124,14 +124,14 @@ local function request_resource(self, url, resource_type, on_loaded, on_missing)
 	--: is(callback, results.ResultCallback(results.Content(String)))
 	local request = { url = url, resource_type = resource_type }
 	--: is(request, unsupported_features.RequestedResource)
-	if source and resource_type == "picture" then
-		local read_picture = nil
-		--: is(read_picture, Optional(Function({ documents.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
-		if source.discriminator == "document" then read_picture = source.document.read_embedded_image else end
-		if read_picture then
-			local picture = { discriminator = "image", start_byte = 0, end_byte = 0, destination = url, title = nil }
-			--: is(picture, documents.ImageMark)
-			self.pending_operations[#self.pending_operations + 1] = read_picture(picture, function(result)
+	if source and resource_type == "image" then
+		local read_embedded_image = nil
+		--: is(read_embedded_image, Optional(Function({ documents.ImageMark, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+		if source.discriminator == "document" then read_embedded_image = source.document.read_embedded_image else end
+		if read_embedded_image then
+			local image_mark = { discriminator = "image", start_byte = 0, end_byte = 0, destination = url, title = nil }
+			--: is(image_mark, documents.ImageMark)
+			self.pending_operations[#self.pending_operations + 1] = read_embedded_image(image_mark, function(result)
 				--: is(result, results.Result(results.Content(String)))
 				if result.discriminator == "done" then callback(result) else
 					if load_resource and self.source == source then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else callback(result) end
@@ -143,23 +143,23 @@ local function request_resource(self, url, resource_type, on_loaded, on_missing)
 	if load_resource then self.pending_operations[#self.pending_operations + 1] = load_resource(request, callback) else on_missing() end
 end
 
-local function get_picture(self, element)
+local function get_image(self, element)
 	--: is(self, ViewedDocument); is(element, Element)
 	--: returns(Optional(pixel_images.PixelImage))
-	local url, decode_picture = element.attributes.src or "", self.options.decode_picture
-	local known_picture = self.pictures[url]
-	if known_picture then return known_picture.image end
-	-- The picture of the previous version stays until the new one is loaded, so that the layout doesn't jump.
-	local previous_picture = self.previous_pictures[url]
-	local loaded_picture = { image = previous_picture and previous_picture.image, bytes = previous_picture and previous_picture.bytes, has_load_failed = url == "" }
-	--: is(loaded_picture, LoadedPicture)
-	self.pictures[url] = loaded_picture
-	-- Until get_picture returns, the layout that calls it isn't stored yet, and takes the new state into account itself.
+	local url, decode_image = element.attributes.src or "", self.options.decode_image
+	local known_image = self.loaded_images[url]
+	if known_image then return known_image.image end
+	-- The image of the previous version stays until the new one is loaded, so that the layout doesn't jump.
+	local previous_image = self.previous_images[url]
+	local loaded_image = { image = previous_image and previous_image.image, bytes = previous_image and previous_image.bytes, has_load_failed = url == "" }
+	--: is(loaded_image, LoadedImage)
+	self.loaded_images[url] = loaded_image
+	-- Until get_image returns, the layout that calls it isn't stored yet, and takes the new state into account itself.
 	local is_starting = true
 	local function set_missing()
 		--: returns()
-		if self.pictures[url] ~= loaded_picture then return end
-		loaded_picture.has_load_failed = true
+		if self.loaded_images[url] ~= loaded_image then return end
+		loaded_image.has_load_failed = true
 		if is_starting then return end
 		self.layout_state, self.leaf_layouts = nil, {}
 		record_new_version(self)
@@ -167,30 +167,30 @@ local function get_picture(self, element)
 	local function show_image(image)
 		--: is(image, pixel_images.PixelImage)
 		--: returns()
-		if self.pictures[url] ~= loaded_picture then return end
-		loaded_picture.image = image
+		if self.loaded_images[url] ~= loaded_image then return end
+		loaded_image.image = image
 		self.layout_state, self.leaf_layouts = nil, {}
 		record_new_version(self)
 	end
-	local load_picture = self.options.load_picture
-	if load_picture and url ~= "" and not url:find("^%s*[dD][aA][tT][aA]:") then
-		self.pending_operations[#self.pending_operations + 1] = load_picture(url, function(result)
+	local load_image = self.options.load_image
+	if load_image and url ~= "" and not url:find("^%s*[dD][aA][tT][aA]:") then
+		self.pending_operations[#self.pending_operations + 1] = load_image(url, function(result)
 			--: is(result, results.Result(pixel_images.PixelImage))
 			if result.discriminator == "done" then show_image(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 		end)
 	elseif url ~= "" then
-		request_resource(self, url, "picture", function(bytes)
-			if self.pictures[url] ~= loaded_picture then return end
-			loaded_picture.bytes = bytes
-			if not decode_picture then return record_new_version(self) end
-			self.pending_operations[#self.pending_operations + 1] = decode_picture(bytes, function(result)
+		request_resource(self, url, "image", function(bytes)
+			if self.loaded_images[url] ~= loaded_image then return end
+			loaded_image.bytes = bytes
+			if not decode_image then return record_new_version(self) end
+			self.pending_operations[#self.pending_operations + 1] = decode_image(bytes, function(result)
 				--: is(result, results.Result(pixel_images.PixelImage))
 				if result.discriminator == "done" then show_image(result.value) elseif result.discriminator ~= "stopped" then set_missing() else end
 			end)
 		end, set_missing)
 	end
 	is_starting = false
-	return loaded_picture.image
+	return loaded_image.image
 end
 
 -- Layout -------------------------------------------------------------------------------------------------------------------------
@@ -281,17 +281,17 @@ local function update_layout(self)
 		return layout
 	end
 	local source = self.source
-	local layout = page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", scales_limited_pictures = source ~= nil and source.discriminator == "document", get_formula_layout = get_formula_layout, get_natural_size = function(element)
+	local layout = page_layout.create(page_boxes, { fonts = self.options.fonts, has_quirky_line_height = self.page.quirks_mode ~= "no", is_quirks_mode = self.page.quirks_mode == "quirks", scales_limited_images = source ~= nil and source.discriminator == "document", get_formula_layout = get_formula_layout, get_natural_size = function(element)
 		--: is(element, Element)
-		local image = get_picture(self, element)
+		local image = get_image(self, element)
 		if not image then return nil end
 		local size = { image.width, image.height }
 		--: is(size, page_layout.NaturalSize)
 		return size
-	end, is_picture_missing = function(element)
+	end, is_image_missing = function(element)
 		--: is(element, Element)
-		local picture = self.pictures[element.attributes.src or ""]
-		return picture ~= nil and picture.has_load_failed
+		local loaded_image = self.loaded_images[element.attributes.src or ""]
+		return loaded_image ~= nil and loaded_image.has_load_failed
 	end })
 	local flow = layout.layout_flow(viewport.width, viewport.height)
 	local canvas_color, canvas_background_element = page_painter.find_canvas_background(self.page, styling)
@@ -349,7 +349,7 @@ local function list_details_elements(self)
 end
 
 -- Shows another document. The scroll position and the selection stay at the same leaves as long as these exist.
--- is_new_version: the document is a new version of the one shown now. Then expanded <details> stay expanded, and each picture stays until
+-- is_new_version: the document is a new version of the one shown now. Then expanded <details> stay expanded, and each image stays until
 -- its new version is loaded.
 function ViewedDocument:set_source(source, is_new_version)
 	--: is(source, Source); is(is_new_version, Boolean)
@@ -370,9 +370,9 @@ function ViewedDocument:set_source(source, is_new_version)
 	self.pending_operations, self.previous_leaf_keys = {}, old_layout_state and old_layout_state.leaf_keys or {}
 	local is_same_source = self.source == source
 	self.source, self.selection_anchor, self.selection_focus = source, nil, nil
-	if not is_same_source then self.previous_pictures, self.pictures, self.loaded_style_sheets = is_new_version and self.pictures or {}, {}, {} else
+	if not is_same_source then self.previous_images, self.loaded_images, self.loaded_style_sheets = is_new_version and self.loaded_images or {}, {}, {} else
 		-- The operations that loaded the others were canceled above, so they're requested again.
-		for url, picture in pairs(self.pictures) do if not picture.image and not picture.bytes then self.pictures[url] = nil end end
+		for url, loaded_image in pairs(self.loaded_images) do if not loaded_image.image and not loaded_image.bytes then self.loaded_images[url] = nil end end
 	end
 	-- By their number in the page, as the new tree has other elements.
 	local is_expanded_by_index = {}
@@ -512,9 +512,9 @@ local function find_activatable_element(element)
 end
 
 local OBJECT_REPLACEMENT_CHARACTER = "\239\191\188"
--- Returns a part of a text block with the text alternatives of formulas in it, and of pictures if includes_pictures.
-local function get_readable_text(self, text_block_index, start_byte, end_byte, includes_pictures)
-	--: is(self, ViewedDocument); is(text_block_index, Number); is(start_byte, Number); is(end_byte, Number); is(includes_pictures, Boolean)
+-- Returns a part of a text block with the text alternatives of formulas in it, and of images if includes_images.
+local function get_readable_text(self, text_block_index, start_byte, end_byte, includes_images)
+	--: is(self, ViewedDocument); is(text_block_index, Number); is(start_byte, Number); is(end_byte, Number); is(includes_images, Boolean)
 	--: returns(String)
 	local text, text_block = get_text(self, text_block_index), update_layout(self).page_boxes.text_blocks[text_block_index]
 	local labels, label_index = {}, 0
@@ -526,7 +526,7 @@ local function get_readable_text(self, text_block_index, start_byte, end_byte, i
 				local element = item.element
 				local placeholder = element and element.attributes["data-written"]
 				-- See create_mark_element in pages.from_document.
-				if placeholder then label = placeholder elseif content.discriminator == "replaced" then if content.replaced_kind == "formula" or includes_pictures and content.replaced_kind == "picture" then label = content.label end else end
+				if placeholder then label = placeholder elseif content.discriminator == "replaced" then if content.replaced_kind == "formula" or includes_images and content.replaced_kind == "image" then label = content.label end else end
 				labels[#labels + 1] = label
 			else end
 		end
@@ -679,7 +679,7 @@ function ViewedDocument:draw_leaf(key, display_list, leaf_part)
 	--: returns()
 	local leaf_layout, layout_state, get_formula_layout = self:get_leaf_layout(key), update_layout(self), self.get_formula_layout
 	if not leaf_layout or not get_formula_layout then return end
-	local options = { get_image = function(element) return get_picture(self, element) end, get_formula_layout = get_formula_layout, get_highlights = function(text_block_index) return list_highlights(self, text_block_index) end, get_text_colors = function(text_block_index) return get_text_colors(self, text_block_index) end, text_halo = self.options.get_text_halo and self.options.get_text_halo() or nil, element_without_background = layout_state.canvas_background_element }
+	local options = { get_image = function(element) return get_image(self, element) end, get_formula_layout = get_formula_layout, get_highlights = function(text_block_index) return list_highlights(self, text_block_index) end, get_text_colors = function(text_block_index) return get_text_colors(self, text_block_index) end, text_halo = self.options.get_text_halo and self.options.get_text_halo() or nil, element_without_background = layout_state.canvas_background_element }
 	--: is(options, page_painter.Options)
 	if leaf_part ~= "content" then for _, container_fragment in ipairs(leaf_layout.container_fragments) do page_painter.paint(display_list, container_fragment, 0, leaf_layout.space_above, options) end end
 	if leaf_part ~= "container backgrounds" then page_painter.paint(display_list, leaf_layout.fragment, 0, leaf_layout.space_above, options) end
@@ -1133,8 +1133,8 @@ function ViewedDocument:list_unloaded_resources()
 	local unloaded_resources = {}
 	--: is(unloaded_resources, List(unsupported_features.RequestedResource))
 	for _, resource in ipairs(self:find_unsupported_features().requested_resources) do
-		local picture = self.pictures[resource.url]
-		local is_loaded = resource.resource_type == "picture" and picture ~= nil and picture.image ~= nil or resource.resource_type == "style" and self.loaded_style_sheets[resource.url] ~= nil
+		local loaded_image = self.loaded_images[resource.url]
+		local is_loaded = resource.resource_type == "image" and loaded_image ~= nil and loaded_image.image ~= nil or resource.resource_type == "style" and self.loaded_style_sheets[resource.url] ~= nil
 		if not is_loaded then unloaded_resources[#unloaded_resources + 1] = resource end
 	end
 	return unloaded_resources
@@ -1152,7 +1152,7 @@ local function create_image_data_url(bytes)
 	return nil
 end
 
--- Returns a new tree of the whole document with its style sheets and pictures in it, for pages.sandboxed_iframe or a web engine.
+-- Returns a new tree of the whole document with its style sheets and images in it, for pages.sandboxed_iframe or a web engine.
 function ViewedDocument:create_page()
 	--: returns(dom_tree.Page)
 	self.changes:record_read("")
@@ -1167,9 +1167,9 @@ function ViewedDocument:create_page()
 		local attributes = element.attributes
 		if element.name == "head" then head = head or element
 		elseif element.name == "img" then
-			get_picture(self, element)
-			local picture = self.pictures[attributes.src or ""]
-			local bytes = picture and picture.bytes
+			get_image(self, element)
+			local loaded_image = self.loaded_images[attributes.src or ""]
+			local bytes = loaded_image and loaded_image.bytes
 			local data_url = bytes and create_image_data_url(bytes)
 			if data_url then attributes.src = data_url end
 		elseif element.name == "link" then

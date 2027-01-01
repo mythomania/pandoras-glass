@@ -2,7 +2,7 @@
 local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
-local steering = require("pages.engine_control")
+local engine_control = require("pages.engine_control")
 local M = {}
 
 function M.a_frame_gets_no_more_than_it_should()
@@ -12,13 +12,13 @@ function M.a_frame_gets_no_more_than_it_should()
 	eq(table.concat(links, "|"), " b.html |e")
 end
 function M.addresses_are_told_as_they_were_written()
-	local eq, at = support.eq, steering.ADDRESS
-	eq(steering.original_address_from_engine_address(at .. "a/b.png?c#d"), "a/b.png?c#d")
-	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/" .. ("-/"):rep(23) .. "a.png"), "../a.png")
-	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/" .. ("-/"):rep(21) .. "a/b.png"), "../../../a/b.png")
-	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/a/b.png"), "/a/b.png")
-	eq(steering.original_address_from_engine_address(steering.ORIGIN .. "/written/mailto%3Aann%40example.org"), "mailto:ann@example.org")
-	eq(steering.original_address_from_engine_address("https://example.org/-/a"), "https://example.org/-/a")
+	local eq, at = support.eq, engine_control.PAGE_URL
+	eq(engine_control.original_url_from_engine_url(at .. "a/b.png?c#d"), "a/b.png?c#d")
+	eq(engine_control.original_url_from_engine_url(engine_control.PAGE_ORIGIN .. "/" .. ("-/"):rep(23) .. "a.png"), "../a.png")
+	eq(engine_control.original_url_from_engine_url(engine_control.PAGE_ORIGIN .. "/" .. ("-/"):rep(21) .. "a/b.png"), "../../../a/b.png")
+	eq(engine_control.original_url_from_engine_url(engine_control.PAGE_ORIGIN .. "/a/b.png"), "/a/b.png")
+	eq(engine_control.original_url_from_engine_url(engine_control.PAGE_ORIGIN .. "/written/mailto%3Aann%40example.org"), "mailto:ann@example.org")
+	eq(engine_control.original_url_from_engine_url("https://example.org/-/a"), "https://example.org/-/a")
 end
 
 return M

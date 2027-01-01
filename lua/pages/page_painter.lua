@@ -507,7 +507,7 @@ local function paint_content(display_list, box_fragment, x, y, options)
 	elseif content.discriminator == "collapsed_borders" then draw_collapsed_borders(display_list, content, content_x, content_y)
 	else
 		if content.replaced_kind == "checkbox" then draw_checkbox(display_list, content.element, content_x, content_y, box_fragment.content_width, box_fragment.content_height)
-		elseif content.replaced_kind == "picture" then
+		elseif content.replaced_kind == "image" then
 			local image = options.get_image(content.element)
 			if image and box_fragment.content_width > 0 and box_fragment.content_height > 0 then
 				local paint = { discriminator = "image", image = image, x = content_x, y = content_y, width = box_fragment.content_width, height = box_fragment.content_height }

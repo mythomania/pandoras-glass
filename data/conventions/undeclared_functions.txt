@@ -195,11 +195,6 @@ lua/networks/network_manager.lua: return
 lua/notes/notebook_implementation.lua: return
 lua/notifications/desktop.lua: return
 lua/notifications/desktop_notices.lua: return
-lua/pages/chromium.lua: return
-lua/pages/engine_element.lua: Borrowed.close Borrowed.why Borrowed.is_shown Borrowed.is_wanted
-lua/pages/fetched_page.lua: return
-lua/pages/webdriver_page.lua: return
-lua/pages/webkit.lua: return
 lua/pdf/fonts.lua: return
 lua/pdf/open_pdf.lua: return
 lua/pdf/view.lua: View.refill View.scale View.page View.select_all View.ask View.close

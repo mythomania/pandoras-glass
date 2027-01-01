@@ -940,7 +940,7 @@ lua/pdog/permanent_deletion.lua Now: from running
 lua/pdog/permanent_deletion.lua -: path folder on
 lua/pdog/desktop_palette.lua Options: windows person bindings blurs log
 lua/pdog/desktop_presentation.lua Tool: id run
-lua/pdog/desktop_presentation.lua Options: states tabs_above windows person bindings hands beside tools blurs picture_of now_ms log
+lua/pdog/desktop_presentation.lua Options: states tabs_above windows person bindings beside tools blurs picture_of now_ms log
 lua/pdog/desktop_presentation.lua Fitting: sign count
 lua/pdog/desktop_presentation.lua Stand: raw make
 lua/pdog/device_helpers.lua Options: settings list kept
@@ -1080,7 +1080,7 @@ lua/pdog/list_view.lua Small: kept key
 lua/pdog/list_view.lua Options: search blank values
 lua/pdog/list_view.lua Feed: kind at_of key_of sample reload ask measured find control progress sign
 lua/pdog/list_view.lua RowSign: text label state
-lua/pdog/list_view.lua RowControl: sign label is_on is_going press
+lua/pdog/list_view.lua RowControl: sign label is_on press
 lua/pdog/list_view.lua RowProgress: share seek wave live
 lua/pdog/list_view.lua Said: sort filter layout
 lua/pdog/list_view.lua Has: supply thing
@@ -1248,7 +1248,7 @@ lua/pdog/rendered_texts.lua Beginning: format file
 lua/pdog/rendered_texts.lua Rendered: html css next
 lua/pdog/rendered_texts.lua Block: format text number
 lua/pdog/rendered_texts.lua Picture: format file address is_once
-lua/pdog/rendered_texts.lua RenderedTexts: read read_beginning load_picture
+lua/pdog/rendered_texts.lua RenderedTexts: read read_beginning
 lua/pdog/rendering_texts.lua Web: may get allow
 lua/pdog/rendering_texts.lua Held: format file changed size document
 lua/pdog/rendering_texts.lua Options: tools path_of web can_change
@@ -2639,7 +2639,7 @@ lua/nearby_devices/nearby_device.lua Paired: discriminator
 lua/nearby_devices/nearby_device.lua Compare: discriminator code go_on
 lua/nearby_devices/nearby_device.lua TypeThere: discriminator code go_on
 lua/nearby_devices/nearby_device.lua TypeHere: discriminator go_on
-lua/nearby_devices/nearby_device.lua NearbyDevice: name what charge pair connect disconnect forget
+lua/nearby_devices/nearby_device.lua NearbyDevice: name what charge connect disconnect forget
 lua/nearby_devices/nearby_device.lua Radio: find_whether_on change
 lua/nearby_devices/nearby_device.lua NearbyDevices: list look_around radio
 lua/net/abnf.lua Node: discriminator nodes node name text is_exact from to others
@@ -2892,11 +2892,10 @@ lua/notifications/notifier.lua Expired: discriminator
 lua/notifications/notifier.lua HandedOn: discriminator
 lua/notifications/ntfy.lua Tools: now_unix_seconds
 lua/notifications/ntfy.lua Topic: path name token
-lua/pages/json_pipe.lua Options: program place environment
-lua/pages/json_pipe.lua Hearing: heard ended
-lua/pages/json_pipe.lua Asked: ask stop
-lua/pages/engine_element.lua Screen: w h density
-lua/pages/engine_element.lua Options: when load runs_scripts name screen is_dark text_px follow
+lua/pages/json_pipe.lua PipeOptions: program data_folder environment
+lua/pages/json_pipe.lua PipeCallbacks: on_ended
+lua/pages/json_pipe.lua JsonPipe: stop
+lua/pages/engine_element.lua Options: when runs_scripts is_dark font_size_px open_link load_page_resource get_accessible_name
 lua/pages/box_tree.lua Marker: text symbol style
 lua/pages/box_tree.lua BlockContent: discriminator boxes
 lua/pages/box_tree.lua Cell: box column_span row_span
@@ -2909,31 +2908,28 @@ lua/pages/box_tree.lua AtomicInlineItem: discriminator style element box
 lua/pages/box_tree.lua BoxTree: root
 lua/pages/box_tree.lua BoxBuilder: boxes items open_items style
 lua/pages/box_tree.lua TablePart: display style element box
-lua/pages/chromium.lua Png: decode
-lua/pages/chromium.lua Options: tools program place png arguments
+lua/pages/chromium.lua Options: event_loop program data_folder png_decoder arguments
 lua/pages/code_highlighting.lua CachedTree: tree
 lua/pages/css.lua Token: text number unit start_byte is_whole
 lua/pages/css.lua Declaration: name is_important start_byte value_tokens
 lua/pages/css.lua StyleRule: discriminator prelude declarations rules start_byte
 lua/pages/css.lua AtRule: discriminator name prelude rules declarations start_byte
-lua/pages/web_engine.lua Loaded: content media_type
-lua/pages/web_engine.lua Size: w h scale is_dark
-lua/pages/web_engine.lua Source: html size text_px load runs_scripts
-lua/pages/web_engine.lua Wish: address is_link
-lua/pages/web_engine.lua Hearing: drew asked_for changed ended
-lua/pages/web_engine.lua Pointed: does x y button count shift ctrl alt
-lua/pages/web_engine.lua Pressed: key text shift ctrl alt
-lua/pages/web_engine.lua Box: x y w h
-lua/pages/web_engine.lua Spoken: role name value level is_focused box nodes
-lua/pages/web_engine.lua Found: count at said
-lua/pages/web_engine.lua View: resize point key type find copy select_all read press show place go close
-lua/pages/web_engine.lua Engine: name open
-lua/pages/structured_data.lua SaidText: discriminator name text
-lua/pages/structured_data.lua SaidThing: discriminator name
-lua/pages/structured_data.lua StructuredDataItem: kinds properties
-lua/pages/fetched_page.lua Options: tools visitor read most_bytes
+lua/pages/web_engine.lua LoadedResource: content media_type
+lua/pages/web_engine.lua EngineViewport: width height device_pixel_ratio is_dark
+lua/pages/web_engine.lua EngineSource: html font_size_px runs_scripts load_page_resource
+lua/pages/web_engine.lua UnloadedRequest: url is_link
+lua/pages/web_engine.lua EngineCallbacks: on_ended
+lua/pages/web_engine.lua EnginePointerInput: x y button press_count is_shift_pressed is_ctrl_pressed is_alt_pressed
+lua/pages/web_engine.lua EngineKeyInput: key_name text is_shift_pressed is_ctrl_pressed is_alt_pressed
+lua/pages/web_engine.lua ElementRectangle: x y width height
+lua/pages/web_engine.lua AccessibilityNode: role name value level is_focused rectangle children
+lua/pages/web_engine.lua EngineView: resize send_pointer_input send_key_input insert_text select_all activate scroll_into_view close read_accessibility_tree
+lua/pages/web_engine.lua WebEngine: name
+lua/pages/structured_data.lua StructuredDataText: discriminator name text
+lua/pages/structured_data.lua NestedStructuredData: discriminator name
+lua/pages/structured_data.lua StructuredDataItem: properties
 lua/pages/watched_file.lua ReadResult: source data_losses
-lua/pages/watched_file.lua Options: tools folder file_name read max_bytes
+lua/pages/watched_file.lua Options: event_loop folder file_name read max_bytes
 lua/pages/fonts.lua Metrics: ascent descent line_gap x_height space_width
 lua/pages/fonts.lua Fonts: find_font
 lua/pages/fonts.lua Options: system_fonts last_resort_face
@@ -2976,7 +2972,6 @@ lua/pages/from_document.lua ImageReplacementLink: label target_url
 lua/pages/from_document.lua DocumentStyle: is_embedded text_color background_color border_color accent_color font_families secondary_text_color font_size_px
 lua/pages/from_document.lua OpenMark: mark element
 lua/pages/html_tree.lua ActiveFormattingElement: element name
-lua/pages/webdriver_page.lua Options: tools connection read
 lua/pages/inline_formatting.lua AtomicInlineSize: width height baseline
 lua/pages/inline_formatting.lua AtomicInline: measure layout
 lua/pages/inline_formatting.lua TextItem: discriminator text style element is_wbr
@@ -3011,19 +3006,17 @@ lua/pages/unsupported_features.lua RequestedResource: url
 lua/pages/unsupported_features.lua Report: features
 lua/pages/unsupported_features.lua Options: environment
 lua/pages/page_layout.lua Flow: containers
-lua/pages/page.lua Link: text address relation open
-lua/pages/page.lua Choice: text value
-lua/pages/page.lua Field: discriminator name label value choices is_required is_chosen
+lua/pages/page.lua Link: text url relation
+lua/pages/page.lua FormFieldChoice: text value
 lua/pages/page.lua Answer: field values
-lua/pages/page.lua Form: name fields button
-lua/pages/page.lua Feed: title address
-lua/pages/page.lua Page: address title language text links forms feeds facts
-lua/pages/page.lua Web: open
+lua/pages/page.lua Form: name fields submit_button_label
+lua/pages/page.lua FeedLink: title url
+lua/pages/page.lua Page: url title language text links forms feeds structured_data_items
 lua/pages/page_painter.lua Highlight: start_byte end_byte background_color text_color
 lua/pages/page_painter.lua TextColorRange: start_byte end_byte color
 lua/pages/page_painter.lua Options: get_image get_formula_layout text_halo
 lua/pages/document_element.lua Screen: width height device_pixel_ratio
-lua/pages/document_element.lua Options: ui_state
+lua/pages/document_element.lua Options: ui_state get_accessible_name
 lua/pages/document_element.lua LeafPosition: y height
 lua/pages/document_element.lua AccessibleTableCell: name x y width height
 lua/pages/document_element.lua AccessibleTableRow: cells x y width height
@@ -3044,12 +3037,12 @@ lua/pages/properties.lua LonghandValue: name apply
 lua/pages/properties.lua Property: parse copy
 lua/pages/properties.lua ParsedShadow: color is_inset lengths
 lua/pages/properties.lua Shorthand: parse
-lua/pages/page_content.lua SeenLink: text address relation
-lua/pages/page_content.lua Pair: name value is_hidden
-lua/pages/page_content.lua FormPart: discriminator field
-lua/pages/page_content.lua Fixed: discriminator pair
-lua/pages/page_content.lua SeenForm: at name button method address fields parts
-lua/pages/page_content.lua Seen: title language text links feeds facts forms
+lua/pages/page_content.lua ExtractedLink: text url relation
+lua/pages/page_content.lua FormEntry: name value is_hidden
+lua/pages/page_content.lua FieldEntry: discriminator field
+lua/pages/page_content.lua FixedEntry: discriminator entry
+lua/pages/page_content.lua ExtractedForm: name submit_button_label method target_url fields parts
+lua/pages/page_content.lua PageContent: title language text links feeds structured_data_items forms
 lua/pages/selectors.lua IdSelector: discriminator name
 lua/pages/selectors.lua ClassSelector: discriminator name
 lua/pages/selectors.lua TypeSelector: discriminator name
@@ -3059,12 +3052,12 @@ lua/pages/selectors.lua SelectorListPseudoClass: discriminator is_negated
 lua/pages/selectors.lua StatePseudoClass: discriminator name
 lua/pages/selectors.lua UnsupportedSelector: discriminator text
 lua/pages/selectors.lua Selector: text
-lua/pages/engine_control.lua Request: address is_going answer
-lua/pages/engine_control.lua Hands: evaluate resize point key type read press show stop
-lua/pages/engine_control.lua Options: tools source hearing hands
-lua/pages/engine_control.lua Steered: wanted ready drew ended is_over is_shown stop
-lua/pages/engine_control.lua Key: key code number text
-lua/pages/engine_control.lua Waiting: start
+lua/pages/engine_control.lua EngineRequest: url
+lua/pages/engine_control.lua EngineCommands: evaluate resize send_pointer_input send_key_input insert_text activate scroll_into_view stop read_accessibility_tree
+lua/pages/engine_control.lua ControlOptions: event_loop source callbacks commands
+lua/pages/engine_control.lua EngineControl: is_closed cancel
+lua/pages/engine_control.lua EngineKey: text
+lua/pages/engine_control.lua QueuedCommand: start
 lua/pages/styles.lua SourceLocation: sheet_name line start_byte
 lua/pages/styles.lua UnsupportedFeature: id description condition location
 lua/pages/styles.lua UnresolvedDeclaration: property_name value_tokens
@@ -3096,21 +3089,20 @@ lua/pages/document_view.lua PageSource: discriminator html
 lua/pages/document_view.lua DocumentSource: discriminator document
 lua/pages/document_view.lua SyntaxHighlighting: get_color
 lua/pages/document_view.lua Heading: level text id
-lua/pages/document_view.lua Options: fonts is_dark load_picture get_syntax_tree open_link get_image_replacement
+lua/pages/document_view.lua Options: fonts is_dark get_syntax_tree open_link get_image_replacement
 lua/pages/document_view.lua Activatable: element url accessible_name rectangles is_expanded
 lua/pages/document_view.lua Accessibility: role name
 lua/pages/document_view.lua LeafLayout: height fragment first_text_block_index last_text_block_index space_above
 lua/pages/document_view.lua Viewport: width height screen_width screen_height device_pixel_ratio
 lua/pages/document_view.lua SearchMatch: text_block_index start_byte end_byte
-lua/pages/document_view.lua LoadedPicture: image bytes
+lua/pages/document_view.lua LoadedImage: image bytes
 lua/pages/document_view.lua LayoutState: styling layout width
 lua/pages/document_view.lua SavedPosition: byte_offset text
 lua/pages/document_view.lua PlacedText: text_block_index x y width height inline_layout
-lua/pages/webkit.lua Png: decode
-lua/pages/webkit.lua Options: tools folder program place png arguments
-lua/pages/webkit.lua Node: id kind value nodes
-lua/pages/webkit.lua Said: role name is_there is_hidden level is_focused
-lua/pages/webkit.lua Placed: box value
+lua/pages/webkit.lua Options: event_loop program data_folder png_decoder arguments
+lua/pages/webkit.lua DomNode: node_type children
+lua/pages/webkit.lua AccessibilityProperties: role name is_hidden level is_focused
+lua/pages/webkit.lua ElementState: rectangle
 lua/path.lua Stat: size mtime mtime_nsec
 lua/path.lua DirectoryEntry: name file_type
 lua/pdf/fonts.lua Sample: script language letter written
@@ -3134,7 +3126,7 @@ lua/pdf/pdf.lua Reader: open
 lua/pdf/pdf.lua Options: start files memory root wake now_ms library
 lua/pdf/pdf.lua Question: numbers text page turn answered
 lua/pdf/pdf.lua Started: process file
-lua/pdf/view.lua Screen: w h density
+lua/pdf/view.lua Screen: w h
 lua/pdf/view.lua Options: document ui_state name screen follow copy show_message
 lua/pdf/view.lua Layer: w h tiles used
 lua/pdf/view.lua Wanted: layer first last top bottom
@@ -3308,7 +3300,7 @@ lua/printers/printer.lua Job: title owner_name state cancel
 lua/printers/printer.lua Printer: list_problems
 lua/programs/apk.lua Options: tools program place environment root repositories settings
 lua/programs/apk.lua Package: name version about file_bytes needed_by
-lua/programs/apk.lua Planned: changes printed asked_for download_bytes
+lua/programs/apk.lua Planned: changes printed download_bytes
 lua/programs/desktop_entry.lua Given: files name icon location
 lua/programs/nix_profile.lua Options: tools nix nix_env place environment profile
 lua/programs/nix_profile.lua Element: name path original
@@ -4810,3 +4802,6 @@ lua/pages/inline_formatting.lua ClusterPosition: start_byte end_byte left right
 lua/pages/page_painter.lua RecoloredHighlight: rectangles text_color
 lua/pages/box_tree.lua InlineLevelContent: discriminator items text_block_index
 lua/pages/document_view.lua TextBlockPosition: text_block_index byte_offset
+lua/pages/http_page_loader.lua HttpPageLoaderOptions: event_loop parse_html max_bytes
+lua/pages/webdriver_page_loader.lua WebDriverPageLoaderOptions: event_loop connection parse_html
+lua/pages/page.lua PageFormField: discriminator name label value choices is_required

@@ -1,6 +1,6 @@
 -- Web pages: as the site sends them, on a made-up site (lua/pdog_tests/made_up_site.lua). And the HTML reader and addresses for themselves.
 local addresses = require("net.urls")
-local facts_of = require("pages.structured_data")
+local structured_data = require("pages.structured_data")
 local html = require("pages.html")
 local made_up_site = require("pdog_tests.made_up_site")
 local neighbors = require("pdog_tests.neighbors")
@@ -52,35 +52,35 @@ end
 local IMPLS, CHECKS = {}, {}
 function IMPLS.as_sent(world)
 	local own = site(world)
-	return { site = own, web = require("pages.fetched_page")({ tools = world.tools, visitor = visitor(world, own.port, true), read = reader(), most_bytes = 1e6 }) }
+	return { site = own, web = require("pages.http_page_loader").create_page_loader({ event_loop = world.tools, url_fetcher = visitor(world, own.port, true), parse_html = reader(), max_bytes = 1e6 }) }
 end
 
-local function open(world, own, path) return world.value(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end) end
-local function why(world, own, path) return world.ask(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end).discriminator end
+local function open(world, own, path) return world.value(function(told) return own.web.load_page("http://127.0.0.1:" .. own.site.port .. path, told) end) end
+local function why(world, own, path) return world.ask(function(told) return own.web.load_page("http://127.0.0.1:" .. own.site.port .. path, told) end).discriminator end
 
 function CHECKS.what_is_on_a_page(world, own)
 	local page = open(world, own, "/old")
-	eq(page.address, "http://127.0.0.1:" .. own.site.port .. "/a/front")
+	eq(page.url, "http://127.0.0.1:" .. own.site.port .. "/a/front")
 	eq(page.title, "News & more")
 	eq(page.language, "en")
 	assert(page.text:find("Hello\194\160there\nOne\ntwo three\nFour the other\na\nb\n1\t2\n3\nTea", 1, true), page.text)
 	assert(not page.text:find("secret") and not page.text:find("color"), page.text)
 	eq(#page.links, 1)
 	eq(page.links[1].text, "the other")
-	eq(page.links[1].address, "http://127.0.0.1:" .. own.site.port .. "/b?x=1&y=2#z")
-	local other = world.value(page.links[1].open)
+	eq(page.links[1].url, "http://127.0.0.1:" .. own.site.port .. "/b?x=1&y=2#z")
+	local other = world.value(page.links[1].load_target_page)
 	eq(other.title, "B")
 	assert(other.text:find("/b?x=1&y=2", 1, true), other.text)
 	eq(page.feeds[1].title, "All")
-	eq(page.feeds[1].address, "http://127.0.0.1:" .. own.site.port .. "/a/feed.xml")
+	eq(page.feeds[1].url, "http://127.0.0.1:" .. own.site.port .. "/a/feed.xml")
 	local by_kind = {}
-	for _, one in ipairs(page.facts) do by_kind[one.kinds[1]] = one end
-	eq(facts_of.text(by_kind.Event, "name"), "Concert")
-	eq(facts_of.text(facts_of.find_nested_item(by_kind.Event, "location"), "name"), "Hall")
-	eq(facts_of.text(facts_of.find_nested_item(by_kind.Event, "offers"), "price"), "12.5")
-	eq(facts_of.text(by_kind.Product, "name"), "Tea")
-	eq(facts_of.text(facts_of.find_nested_item(by_kind.Product, "offers"), "price"), "3.50")
-	eq(facts_of.text(by_kind["og:website"], "og:title"), "Made up")
+	for _, one in ipairs(page.structured_data_items) do by_kind[one.item_types[1]] = one end
+	eq(structured_data.find_property_text(by_kind.Event, "name"), "Concert")
+	eq(structured_data.find_property_text(structured_data.find_nested_item(by_kind.Event, "location"), "name"), "Hall")
+	eq(structured_data.find_property_text(structured_data.find_nested_item(by_kind.Event, "offers"), "price"), "12.5")
+	eq(structured_data.find_property_text(by_kind.Product, "name"), "Tea")
+	eq(structured_data.find_property_text(structured_data.find_nested_item(by_kind.Product, "offers"), "price"), "3.50")
+	eq(structured_data.find_property_text(by_kind["og:website"], "og:title"), "Made up")
 end
 
 function CHECKS.forms(world, own)
@@ -88,16 +88,16 @@ function CHECKS.forms(world, own)
 	eq(#page.forms, 2)
 	local login, search = page.forms[1], page.forms[2]
 	eq(login.name, "login")
-	eq(login.button, "Log in")
+	eq(login.submit_button_label, "Log in")
 	eq(#login.fields, 3)
 	local user, password, stay = login.fields[1], login.fields[2], login.fields[3]
 	eq(user.label .. "|" .. password.label .. "|" .. stay.label, "User|Password|Stay")
-	eq(password.discriminator .. " " .. stay.discriminator .. " " .. tostring(stay.is_chosen), "secret yes or no true")
+	eq(password.discriminator .. " " .. stay.discriminator .. " " .. tostring(stay.is_preselected), "password checkbox true")
 	eq(world.ask(function(told) return login.submit({}, told) end).discriminator, "failed")
 	eq(why(world, own, "/inside"), "failed")
 	local inside = world.value(function(told) return login.submit({ { field = user, values = { "ä b" } }, { field = password, values = { "s&t" } } }, told) end)
 	eq(inside.title, "Inside")
-	eq(inside.address, "http://127.0.0.1:" .. own.site.port .. "/inside")
+	eq(inside.url, "http://127.0.0.1:" .. own.site.port .. "/inside")
 	eq(open(world, own, "/inside").title, "Inside")
 	eq(search.fields[1].label, "Search")
 	eq(search.fields[2].choices[2].text, "There")
@@ -117,9 +117,9 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/round"), "failed")
 	eq(open(world, own, "/western").title, "ä")
 	eq(open(world, own, "/scripted").text, "without")
-	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).discriminator, "failed", text) end
+	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.load_page(text, told) end).discriminator, "failed", text) end
 	local result = nil
-	local running = own.web.open("http://127.0.0.1:" .. own.site.port .. "/a/front", function(one) result = one end)
+	local running = own.web.load_page("http://127.0.0.1:" .. own.site.port .. "/a/front", function(one) result = one end)
 	running.cancel()
 	world.run(function() return result end)
 	eq(result.discriminator, "stopped")
@@ -128,7 +128,7 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/a/front"), "not now")
 end
 
-neighbors.add_watched(IMPLS, "as_sent", require("pages.page_observer").Web, "web")
+neighbors.add_watched(IMPLS, "as_sent", require("pages.page_observer").PageLoader, "web")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.reading_html_that_is_wrong()

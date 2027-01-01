@@ -12,11 +12,11 @@ local M = {}
 --: local Block = documents.DocumentBlock
 --: local Mark = documents.InlineMark
 -- get_syntax_tree: returns nil if the code can't be highlighted, or not yet.
--- get_image_replacement: without it, all pictures are shown.
+-- get_image_replacement: without it, all images are shown.
 --: Options = { get_syntax_tree = Function({ documents.CodeBlock }, { Optional(syntax.SyntaxNode) }), get_image_replacement = Optional(GetImageReplacement) }
--- Gets the address of a picture. Returns what to show instead of it, or nil to show the picture.
+-- Gets the address of an image. Returns what to show instead of it, or nil to show the image.
 --: GetImageReplacement = Function({ String }, { Optional(ImageReplacementLink) })
--- label: comes after the text alternative of the picture. target_url: without it, the replacement is plain text.
+-- label: comes after the text alternative of the image. target_url: without it, the replacement is plain text.
 --: ImageReplacementLink = { label = String, target_url = Optional(String) }
 -- Colors as CSS colors, font families as CSS font-family values.
 -- is_embedded: the document is shown inside something else, such as a table cell, which has its own padding.

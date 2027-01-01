@@ -18,7 +18,7 @@ local floor = math.floor
 -- A replaced element, or with the kind "empty" a box that we leave empty: for elements that we don't render and for markers inside a list
 -- item.
 -- label: the text alternative.
---: ReplacedElement = { discriminator = "replaced", replaced_kind = OneOf("picture", "formula", "checkbox", "empty"), element = Element, label = String }
+--: ReplacedElement = { discriminator = "replaced", replaced_kind = OneOf("image", "formula", "checkbox", "empty"), element = Element, label = String }
 --: BlockContent = { discriminator = "block", boxes = List(Box) }
 -- text_block_index: in BoxTree.text_blocks.
 --: InlineLevelContent = { discriminator = "inline", items = List(InlineItem), text_block_index = Number }
@@ -380,12 +380,12 @@ function M.create(page, styling, options)
 		--: returns(Optional(Box))
 		local name, attributes = element.name, element.attributes
 		local replaced_kind, label = nil, ""
-		--: is(replaced_kind, Optional(OneOf("picture", "formula", "checkbox", "empty")))
+		--: is(replaced_kind, Optional(OneOf("image", "formula", "checkbox", "empty")))
 		if element.element_namespace == "math" then replaced_kind = "formula"
 		elseif element.element_namespace == "svg" then replaced_kind = "empty"
-		elseif name == "img" then replaced_kind, label = "picture", attributes.alt or ""
+		elseif name == "img" then replaced_kind, label = "image", attributes.alt or ""
 		elseif name == "input" and (attributes.type or ""):lower() == "checkbox" or name == "input" and (attributes.type or ""):lower() == "radio" then replaced_kind = "checkbox"
-		elseif name == "input" and (attributes.type or ""):lower() == "image" then replaced_kind, label = "picture", attributes.alt or ""
+		elseif name == "input" and (attributes.type or ""):lower() == "image" then replaced_kind, label = "image", attributes.alt or ""
 		elseif name == "video" or name == "iframe" or name == "embed" or name == "audio" then replaced_kind, label = "empty", attributes.title or attributes["aria-label"] or "" end
 		if not replaced_kind then return nil end
 		local content = { discriminator = "replaced", replaced_kind = replaced_kind, element = element, label = label }

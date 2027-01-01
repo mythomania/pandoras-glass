@@ -6,7 +6,7 @@
 -- Events from the frame don't reach our script in Chromium.
 --
 -- The policy isn't enough. For <link rel=dns-prefetch>, preconnect, <iframe src> and clicked links, Chromium 158 resolves the host names
--- even if the policy blocks the request, and it fetches <link rel=prerender>. So the source must contain none of these. Pictures and style
+-- even if the policy blocks the request, and it fetches <link rel=prerender>. So the source must contain none of these. Images and style
 -- sheets have to be data: URLs, as others aren't loaded.
 local html = require("pages.html")
 local dom_tree = require("pages.dom_tree")

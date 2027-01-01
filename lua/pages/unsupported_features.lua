@@ -14,7 +14,7 @@ local M = {}
 -- styles.SourceLocation.
 -- element_count: the number of elements that it affects.
 --: FeatureUse = { description = String, condition = String, sheet_name = String, line = Number, start_byte = Number, element_count = Number }
---: RequestedResource = { url = String, resource_type = OneOf("picture", "style", "font", "frame", "media") }
+--: RequestedResource = { url = String, resource_type = OneOf("image", "style", "font", "frame", "media") }
 -- features: the most frequent first. interactive_features: those that only matter during a user interaction, such as with :hover.
 -- requested_resources: each URL that the page loads something from, except for data: URLs. has_scripts: the page contains scripts, which we
 -- never run.
@@ -70,7 +70,7 @@ function M.find(page, sheets, options)
 	local seen_resources = {}
 	--: is(seen_resources, Set(String))
 	local function add_requested_resource(url, resource_type)
-		--: is(url, Optional(String)); is(resource_type, OneOf("picture", "style", "font", "frame", "media"))
+		--: is(url, Optional(String)); is(resource_type, OneOf("image", "style", "font", "frame", "media"))
 		--: returns()
 		if url and url ~= "" and not url:find("^[dD][aA][tT][aA]:") and not seen_resources[resource_type .. url] then
 			seen_resources[resource_type .. url] = true
@@ -97,9 +97,9 @@ function M.find(page, sheets, options)
 			elseif name == "input" then
 				local input_type = (attributes.type or "text"):lower()
 				if not SUPPORTED_INPUT_TYPES[input_type] then add_feature('<input type="' .. input_type .. '">', "", get_element_location(element), element, false) end
-				if input_type == "image" then add_requested_resource(attributes.src, "picture") end
+				if input_type == "image" then add_requested_resource(attributes.src, "image") end
 			elseif name == "img" then
-				add_requested_resource(attributes.src, "picture")
+				add_requested_resource(attributes.src, "image")
 				if attributes.srcset then add_feature("srcset", "", get_element_location(element), element, false) end
 				if attributes.usemap then add_feature("usemap", "", get_element_location(element), element, false) end
 			elseif name == "table" then

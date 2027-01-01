@@ -19,9 +19,9 @@ local function shown(world, name, reading, max_bytes)
 	own.open = function()
 		local all = support.fonts("C")
 		own.viewing = document_view.create({ fonts = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = assert(all.load_face(support.BUNDLED)) }), math_font_families = {}, get_document_style = function() return DOCUMENT_STYLE end, is_dark = function() return false end, open_link = function() end,
-			load_resource = watched_file.create_folder_loader(world.tools, own.folder, 100000), decode_picture = nil, get_syntax_tree = function(block) return own.get_syntax_tree and own.get_syntax_tree(block) end })
+			load_resource = watched_file.create_folder_loader(world.tools, own.folder, 100000), decode_image = nil, get_syntax_tree = function(block) return own.get_syntax_tree and own.get_syntax_tree(block) end })
 		own.viewing:set_viewport({ width = 500, height = 300, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1 })
-		own.following = watched_file.open({ tools = world.tools, folder = own.folder, file_name = name, read = reading, viewed_document = own.viewing, max_bytes = max_bytes or 100000 })
+		own.following = watched_file.open({ event_loop = world.tools, folder = own.folder, file_name = name, read = reading, viewed_document = own.viewing, max_bytes = max_bytes or 100000 })
 	end
 	own.text = function()
 		own.viewing:select_all()

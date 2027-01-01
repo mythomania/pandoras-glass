@@ -58,25 +58,25 @@ local function on_pages(page)
 		--: is(fact, facts.StructuredDataItem)
 		--: returns()
 		local is_event = false
-		for _, one in ipairs(fact.kinds) do if one:find("Event$") or one == "Festival" then is_event = true end end
-		local from, title = facts.text(fact, "startDate"), facts.text(fact, "name")
-		local when = is_event and from and when_of(from, facts.text(fact, "endDate") or from)
+		for _, one in ipairs(fact.item_types) do if one:find("Event$") or one == "Festival" then is_event = true end end
+		local from, title = facts.find_property_text(fact, "startDate"), facts.find_property_text(fact, "name")
+		local when = is_event and from and when_of(from, facts.find_property_text(fact, "endDate") or from)
 		if when and title then
 			local event, place = calendars.new(title, when), facts.find_nested_item(fact, "location")
 			local names = {}
 			--: is(names, List(String))
 			if place then
 				local address = facts.find_nested_item(place, "address")
-				names[1] = facts.text(place, "name")
-				names[#names + 1] = facts.text(place, "address") or address and facts.text(address, "streetAddress")
-				names[#names + 1] = address and facts.text(address, "addressLocality")
-			else names[1] = facts.text(fact, "location") end
-			event.place, event.notes, event.link = table.concat(names, ", "), facts.text(fact, "description") or "", facts.text(fact, "url") or page.address
+				names[1] = facts.find_property_text(place, "name")
+				names[#names + 1] = facts.find_property_text(place, "address") or address and facts.find_property_text(address, "streetAddress")
+				names[#names + 1] = address and facts.find_property_text(address, "addressLocality")
+			else names[1] = facts.find_property_text(fact, "location") end
+			event.place, event.notes, event.link = table.concat(names, ", "), facts.find_property_text(fact, "description") or "", facts.find_property_text(fact, "url") or page.url
 			all[#all + 1] = event
 		end
-		for _, one in ipairs(fact.properties) do if one.discriminator == "thing" then look(one.nested_item) else continue end end
+		for _, one in ipairs(fact.properties) do if one.discriminator == "item" then look(one.nested_item) else continue end end
 	end
-	for _, one in ipairs(page.facts) do look(one) end
+	for _, one in ipairs(page.structured_data_items) do look(one) end
 	return all
 end
 

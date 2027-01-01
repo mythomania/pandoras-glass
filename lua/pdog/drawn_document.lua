@@ -158,9 +158,9 @@ return function(o)
 			end)
 			return steps.operation
 		end
-		--: is(image, viewings.LoadPicture)
+		--: is(image, viewings.LoadImage)
 		local viewing = viewings.create({ fonts = page_fonts.from_font_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_font_families = { FORMULAS }, get_document_style = look,
-			is_dark = function() return false end, load_picture = image, syntax_highlighting = { request_highlighting = marks, get_color = function(name)
+			is_dark = function() return false end, load_image = image, syntax_highlighting = { request_highlighting = marks, get_color = function(name)
 				local now = worn
 				return now and color_of(code_colors.get_syntax_colors(now.ink), name)
 			end }, get_text_halo = function()

@@ -67,10 +67,10 @@ local function shown(world, source, options)
 	local bundled = assert(all.load_face(support.BUNDLED))
 	local own = fonts.create(all, { system_fonts = nil, generic_families = {}, last_resort_face = bundled })
 	local followed, clock, kept = {}, { now_ms = 0 }, options.kept or keeping.new(nil)
-	local viewing = document_view.create({ fonts = own, math_font_families = {}, get_document_style = function() return DOCUMENT_STYLE end, is_dark = function() return options.is_dark or false end, load_resource = options.load, decode_picture = options.picture, get_syntax_tree = function() return nil end, open_link = function(address) followed[#followed + 1] = address end })
+	local viewing = document_view.create({ fonts = own, math_font_families = {}, get_document_style = function() return DOCUMENT_STYLE end, is_dark = function() return options.is_dark or false end, load_resource = options.load, decode_image = options.picture, get_syntax_tree = function() return nil end, open_link = function(address) followed[#followed + 1] = address end })
 	viewing:set_source(source, false)
 	local get_screen = function() return { width = 1920, height = 1080, device_pixel_ratio = 1 } end
-	local borrowed = options.engine and engine_element.new(viewing, { engine = options.engine, when = options.when, load = nil, runs_scripts = false, name = function() return "Bulbs" end, screen = function() return { w = 1920, h = 1080, density = 1 } end, is_dark = function() return false end, text_px = 16, follow = function() end }) or nil
+	local borrowed = options.engine and engine_element.create(viewing, { engine = options.engine, when = options.when, load_page_resource = nil, runs_scripts = false, get_accessible_name = function() return "Bulbs" end, is_dark = function() return false end, font_size_px = 16, open_link = function() end }) or nil
 	local part = document_element.create(viewing, { engine_element = borrowed, get_accessible_name = function() return "Bulbs" end, ui_state = kept, scroll_position_key = "bulbs", focus_ring_color = 0xFF1A5FB4, get_screen = get_screen })
 	local trial = trials.new({ user_preferences = persons.new(all.create_font_list({ bundled }), 1, false), glyphs = support.glyphs(), memory = support.memory, ui_state = kept, width = options.w or 500, height = options.h or 300, clock = clock,
 		create_root_element = function() return part:create_element("document", false) end })
@@ -101,7 +101,7 @@ function CHECKS.what_there_is(world, source, eq)
 	eq(own.viewing:describe_unsupported_features(), nil, "nothing is missing")
 	local wanted = {}
 	for i, one in ipairs(own.viewing:list_unloaded_resources()) do wanted[i] = one.resource_type .. " " .. one.url end
-	eq(table.concat(wanted, "\n"), source.discriminator == "page" and "picture bulbs.png\npicture https://example.org/seen.gif" or "picture bulbs.png", "not loaded")
+	eq(table.concat(wanted, "\n"), source.discriminator == "page" and "image bulbs.png\nimage https://example.org/seen.gif" or "image bulbs.png", "not loaded")
 end
 
 function CHECKS.links(world, source, eq)
@@ -291,36 +291,36 @@ end
 -- A web engine instead: ours until it is there, and again when it's gone.
 function CHECKS.with_an_engine(world, source, eq)
 	local opened, hearing, done, points, closed = nil, nil, nil, {}, 0
-	local engine = { name = "made up", open = function(what, hears, told)
+	local engine = { name = "made up", open_page = function(what, hears, told)
 		opened, hearing, done = what, hears, told
 		return { stop = function() end }
 	end }
 	local own = shown(world, source, { engine = engine, when = "always" })
 	eq(own.trial:find_node("heading", "Winter storage") ~= nil, true, "ours at first")
 	eq(opened.html:find("Winter storage", 1, true) ~= nil, true, "it got the page")
-	eq(opened.load, nil, "nothing is loaded")
+	eq(opened.load_page_resource, nil, "nothing is loaded")
 	eq(opened.runs_scripts, false, "no scripts")
-	local spoken = { role = "document", name = "", is_focused = false, nodes = { { role = "heading", name = "From the engine", is_focused = false, box = { x = 10, y = 10, w = 200, h = 30 }, nodes = {} } } }
+	local spoken = { role = "document", name = "", is_focused = false, children = { { role = "heading", name = "From the engine", is_focused = false, rectangle = { x = 10, y = 10, width = 200, height = 30 }, children = {} } } }
 	local place = 0
-	local view = { resize = function() end, point = function(one) points[#points + 1] = one end, key = function(e) points[#points + 1] = { does = "key " .. e.key } end, copy = function(told) told({ discriminator = "done", value = "copied from it" }) return { stop = function() end } end, select_all = function() end,
-		read = function(told) told({ discriminator = "done", value = spoken }) return { stop = function() end } end, press = function() end, show = function() end, place = function() return place end, go = function(to) place = to end, close = function() closed = closed + 1 end }
-	local size = opened.size
-	local px = support.memory.UInt32s(size.w * size.h)
-	for i = 0, size.w * size.h - 1 do px:set(i, 0xFF00FF00) end
-	hearing.drew({ pixels = px, width = size.w, height = size.h })
+	local view = { resize = function() end, send_pointer_input = function(one) points[#points + 1] = one end, send_key_input = function(e) points[#points + 1] = { pointer_action = "key " .. e.key_name } end, read_selected_text = function(told) told({ discriminator = "done", value = "copied from it" }) return { stop = function() end } end, select_all = function() end,
+		read_accessibility_tree = function(told) told({ discriminator = "done", value = spoken }) return { stop = function() end } end, activate = function() end, scroll_into_view = function() end, get_scroll_fraction = function() return place end, scroll_to_fraction = function(to) place = to end, close = function() closed = closed + 1 end }
+	local size = opened.viewport
+	local px = support.memory.UInt32s(size.width * size.height)
+	for i = 0, size.width * size.height - 1 do px:set(i, 0xFF00FF00) end
+	hearing.on_frame({ pixels = px, width = size.width, height = size.height })
 	done({ discriminator = "done", value = view })
 	own.trial:process_pending_changes()
 	eq(pixels(own)[1000], 0xFF00FF00, "its picture")
 	own.trial:press_element("heading", "From the engine")
-	eq(points[#points].does .. points[#points].x .. " " .. points[#points].y, "up110 25", "pressed where it is in the page")
+	eq(points[#points].pointer_action .. points[#points].x .. " " .. points[#points].y, "up110 25", "pressed where it is in the page")
 	own.trial:scroll_wheel(100, 100, 40)
-	eq(points[#points].does .. points[#points].by_y, "wheel40", "scrolled")
+	eq(points[#points].pointer_action .. points[#points].scroll_y, "wheel40", "scrolled")
 	own.trial:press_key("c", "ctrl")
 	eq(own.trial.copied.clipboard, "copied from it", "copied")
-	hearing.ended("it fell over")
+	hearing.on_ended("it fell over")
 	own.trial:process_pending_changes()
 	eq(own.trial:find_node("heading", "Winter storage") ~= nil, true, "ours again")
-	eq(own.borrowed:why(), "it fell over", "and why")
+	eq(own.borrowed:get_error_message(), "it fell over", "and why")
 	-- Only if needed: this page needs none, the next one does.
 	opened = nil
 	own = shown(world, source, { engine = engine, when = "if needed" })
