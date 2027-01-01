@@ -81,6 +81,60 @@ if overlay_key then
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Saving
+
+-- Has the old and the new text of all files while they are written, so that the next run finishes what was stopped in between:
+--   for each file "<bytes of the old text> <bytes of the new one> <path>", a line end and both texts
+local UNFINISHED = ".change-unfinished"
+-- all: { path, old, new }[]. Writes the new texts, or if one can't be written, the old ones again.
+local function finish_saving(disk, all)
+	local function write(one, text)
+		local status = disk.status(one.path)
+		local is_written, why = disk.replace_file(one.path, text, true)
+		if is_written and status then is_written, why = disk.set_rights(one.path, status.rights) end
+		return is_written, why
+	end
+	for index, one in ipairs(all) do
+		local is_written, why = write(one, one.new)
+		if not is_written then
+			outside.print_error(one.path .. ": " .. tostring(why))
+			for before = 1, index do
+				local is_back, cause = write(all[before], all[before].old)
+				if not is_back and before < index then
+					outside.print_error(all[before].path .. " isn't as it was: " .. tostring(cause) .. ". " .. UNFINISHED .. " has its old text")
+					return false
+				end
+			end
+			disk.remove(UNFINISHED)
+			return false
+		end
+	end
+	disk.remove(UNFINISHED)
+	return true
+end
+if not found_key then
+	local disk = outside.programs().files
+	if disk.status(UNFINISHED) then
+		local text, at, all = outside.read(UNFINISHED), 1, {}
+		while at <= #text do
+			local old_size, new_size, path, from = text:match("^(%d+) (%d+) ([^\n]*)\n()", at)
+			local middle = from + tonumber(old_size)
+			at = middle + tonumber(new_size)
+			all[#all + 1] = { path = path, old = text:sub(from, middle - 1), new = text:sub(middle, at - 1) }
+		end
+		for _, one in ipairs(all) do
+			local now = outside.read(one.path)
+			if now ~= one.old and now ~= one.new then
+				outside.print_error("an earlier change was stopped while it was saved, and " .. one.path .. " was changed since. " .. UNFINISHED .. " has the old and the new text of its files: remove it once they are right")
+				return false
+			end
+		end
+		if not finish_saving(disk, all) then return false end
+		outside.print(("an earlier change was stopped while it was saved: its %d files are saved now"):format(#all))
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- The files and what is known of them
 
 local all_paths, files, other_texts, change_text, change_label = {}, {}, {}, nil, nil
@@ -352,6 +406,12 @@ for _, path in ipairs(files) do
 end
 find_kept(concerned)
 local results, first_left = {}, nil
+-- Whether the change can go on there. What fails is a mistake in it, such as in a condition.
+local function find_in(path)
+	local is_good, result = pcall(look_at, path)
+	if is_good then results[path] = result else outside.print_error(tostring(result)) end
+	return is_good
+end
 do
 	-- Other processes only pay where there is much to do.
 	local start = outside.clock()
@@ -360,7 +420,7 @@ do
 			first_left = index
 			break
 		end
-		results[path] = look_at(path)
+		if not find_in(path) then return false end
 	end
 end
 if first_left then
@@ -389,7 +449,9 @@ if first_left then
 		end
 		started.stop()
 	end
-	for index = first_left, #concerned do results[concerned[index]] = look_at(concerned[index]) end
+	for index = first_left, #concerned do
+		if not find_in(concerned[index]) then return false end
+	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -639,38 +701,27 @@ do
 end
 
 local function save()
-	local disk = outside.programs().files
-	local new_texts, paths = {}, {}
+	local all = {}
 	for _, list in ipairs({ changed, exception_lists }) do
-		for path, text in pairs(list) do new_texts[path], paths[#paths + 1] = text, path end
+		for path, text in pairs(list) do
+			local old = outside.read(path)
+			if sources[path] and old ~= sources[path] then
+				outside.print_error(path .. " was changed by somebody else meanwhile")
+				return false
+			end
+			all[#all + 1] = { path = path, old = old, new = text }
+		end
 	end
-	table.sort(paths)
-	local function new_name(path) return path .. ".changed" end
-	local function give_up(why)
-		for _, path in ipairs(paths) do disk.remove(new_name(path)) end
-		outside.print_error(why)
+	table.sort(all, function(one, other) return one.path < other.path end)
+	local parts = {}
+	for index, one in ipairs(all) do parts[index] = ("%d %d %s\n"):format(#one.old, #one.new, one.path) .. one.old .. one.new end
+	local disk = outside.programs().files
+	local is_written, why = disk.replace_file(UNFINISHED, table.concat(parts))
+	if not is_written then
+		outside.print_error(tostring(why))
 		return false
 	end
-	for _, path in ipairs(paths) do
-		local status = disk.status(path)
-		local is_written, why = disk.replace_file(new_name(path), new_texts[path], true)
-		if is_written and status then is_written, why = disk.set_rights(new_name(path), status.rights) end
-		if not is_written then return give_up(path .. ": " .. tostring(why)) end
-	end
-	for _, path in ipairs(paths) do
-		if sources[path] and outside.read(path) ~= sources[path] then return give_up(path .. " was changed by somebody else meanwhile") end
-	end
-	local done = {}
-	for _, path in ipairs(paths) do
-		local old = outside.read(path)
-		local is_moved, why = disk.rename(new_name(path), path)
-		if not is_moved then
-			for other, text in pairs(done) do disk.replace_file(other, text) end
-			return give_up(path .. ": " .. tostring(why))
-		end
-		done[path] = old
-	end
-	return true
+	return finish_saving(disk, all)
 end
 local is_saved = false
 if is_writing and next(changed) and has_check and new_error_count == 0 then is_saved = save() end

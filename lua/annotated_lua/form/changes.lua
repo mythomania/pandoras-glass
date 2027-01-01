@@ -67,7 +67,8 @@ return function(meaning, world)
 		local names_of_modules, module_symbols = {}, {}
 		for name, module in pairs(change.modules) do
 			local path = type(module) == "string" and (world.resolve(label, module) or world.resolve("lua/", module))
-			if path then module_symbols[name], names_of_modules[name] = meaning.symbol(path, {}), true
+			if meaning.facts[name] or conditions.facts[name] then add("'" .. name .. "' is a condition, so the module needs another name here")
+			elseif path then module_symbols[name], names_of_modules[name] = meaning.symbol(path, {}), true
 			else add("there is no module '" .. tostring(module) .. "'") end
 		end
 		if problems[1] then return nil, problems end

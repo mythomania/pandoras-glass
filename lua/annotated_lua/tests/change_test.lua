@@ -26,12 +26,12 @@ local cache = outside.cache()
 
 local LISTS = { ["data/conventions/repeated_types.txt"] = "", ["data/conventions/repeated_members.txt"] = "", ["data/conventions/undeclared_functions.txt"] = "" }
 
--- Runs change.lua on these sources. how: { arguments, fails_at? }: the file whose new name can't be given. Gives the sources afterwards, what was printed and whether it succeeded.
+-- Runs change.lua on these sources. how: { arguments, fails_at?, stops_at? }: the file that can't be written, or at which the program is stopped. Gives the sources afterwards, what was printed and whether it succeeded.
 local function run(sources, change, how)
 	local paths, printed, disk_files = {}, {}, {}
 	for path, source in pairs(sources) do
 		disk_files[path] = source
-		paths[#paths + 1] = path
+		if path ~= ".change-unfinished" then paths[#paths + 1] = path end
 	end
 	for path, text in pairs(LISTS) do disk_files[path] = disk_files[path] or text end
 	table.sort(paths)
@@ -39,26 +39,24 @@ local function run(sources, change, how)
 	for _, argument in ipairs(how and how.arguments or { "--write" }) do arguments[#arguments + 1] = argument end
 	local function print_line(text) printed[#printed + 1] = text end
 	local disk = {
-		status = function() return { rights = 420 } end,
+		status = function(path) return disk_files[path] and { rights = 420 } or nil end,
 		replace_file = function(path, text)
+			if how and how.fails_at == path and text ~= sources[path] then return nil, "no space" end
+			if how and how.stops_at == path then error("stopped") end
 			disk_files[path] = text
 			return true
 		end,
 		set_rights = function() return true end,
-		rename = function(from, to)
-			if how and how.fails_at == to then return nil, "no space" end
-			disk_files[to], disk_files[from] = disk_files[from], nil
-			return true
-		end,
 		remove = function(path) disk_files[path] = nil end,
 	}
-	local is_good = program(setmetatable({
+	local has_ended, is_good = pcall(program, setmetatable({
 		arguments = arguments, input = function() return table.concat(paths, "\0") .. "\0" end,
 		read = function(path) return path == "change" and change or disk_files[path] or outside.read(path) end,
 		print = print_line, print_error = print_line, cache = function() return cache end,
 		load = function(path) return loaded[path] end,
 		programs = function() return { files = disk } end,
 	}, { __index = outside }))
+	if not has_ended then print_line(tostring(is_good)) end
 	local after = {}
 	for path, text in pairs(disk_files) do
 		if text ~= (sources[path] or LISTS[path]) then after[path] = text end
@@ -139,6 +137,17 @@ expect("an error keeps all files as they were", { ["lua/shapes.lua"] = shapes, [
 	{ "no field 'radius' on type Circle", "nothing written", "2 other uses" })
 expect("all files or none", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }', {}, { "no space", "nothing written" }, { arguments = { "--write" }, fails_at = "lua/user.lua" })
+do
+	local sources = { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user }
+	local change = 'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }'
+	local stopped = run(sources, change, { arguments = { "--write" }, stops_at = "lua/user.lua" })
+	local left, whole = { ["lua/shapes.lua"] = stopped["lua/shapes.lua"], ["lua/user.lua"] = user, [".change-unfinished"] = stopped[".change-unfinished"] }, run(sources, change)
+	expect("what was stopped while it was saved is finished", left, change, { ["lua/user.lua"] = whole["lua/user.lua"] }, { "its 2 files are saved now", "0 places" }, { arguments = {} })
+	left["lua/user.lua"] = user .. "-- more\n"
+	expect("but not over what somebody wrote since", left, change, {}, { "lua/user.lua was changed since" }, { arguments = {} })
+end
+expect("a module that is called as a condition", { ["lua/path.lua"] = "return {}\n" }, 'return { modules = { path = "path" }, steps = { { find = "path.a", write = "path.b" } } }', {}, { "'path' is a condition" })
+one("a condition that fails", body("\treturn a"), 'find = "return $x", where = "value($x).a.b", write = "$x"', nil, { "step 1 fails in lua/a.lua" })
 expect("nothing is written unless asked", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
 	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }', {}, { "0 new errors, nothing written" }, { arguments = {} })
 expect("a type under condition", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
