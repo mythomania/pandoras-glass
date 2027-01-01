@@ -342,7 +342,7 @@ function M.listing(begin)
 			end
 			for key in pairs(known) do if not now[key] then gone[#gone + 1] = key end end
 			known = now
-			if #rows > 0 or #gone > 0 then follower.on_event({ changed_rows = rows, deleted_keys = gone }) end
+			if #rows > 0 or #gone > 0 then follower.on_event({ changed_rows = rows, removed_keys = gone }) end
 			if state.is_finished and not state.error_message then last = state.entries end
 			local why = state.error_message
 			if why then follower.on_interrupted(why) end

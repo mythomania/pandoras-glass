@@ -620,7 +620,7 @@ lua/disks/division.lua Part: volume offset_bytes size_bytes
 lua/disks/division.lua Piece: kept offset_bytes size_bytes label format
 lua/disks/division.lua Division: pieces
 lua/disks/drive_rows.lua Row: open_place
-lua/disks/drive_rows.lua Changes: changed_rows gone
+lua/disks/drive_rows.lua Changes: changed_rows removed_keys
 lua/disks/drive_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/disks/image_file.lua Options: tools makers directory image name size_bytes
 lua/disks/image_file.lua Found: number identity part
@@ -1033,7 +1033,7 @@ lua/pdog/history.lua Options: tools now_unix_seconds
 lua/pdog/history.lua KnownEdit: id time
 lua/pdog/history.lua Told: row sign
 lua/pdog/history.lua Entry: number source rows
-lua/pdog/history_rows.lua Changes: changed_rows gone
+lua/pdog/history_rows.lua Changes: changed_rows removed_keys
 lua/pdog/history_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/pdog/indexed_folders.lua Entry: path is_paused
 lua/pdog/indexed_folders.lua Settings: is_automatic private folders
@@ -1266,7 +1266,7 @@ lua/pdog/search.lua Wanted: query
 lua/pdog/search.lua Asked: source query
 lua/pdog/search.lua Row: key label secondary_text is_first fit copies
 lua/pdog/search.lua Search: sources ask
-lua/pdog/search_rows.lua Changes: changed_rows gone
+lua/pdog/search_rows.lua Changes: changed_rows removed_keys
 lua/pdog/search_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/pdog/theme.lua TextAssistanceSettings: problems
 lua/pdog/theme.lua Backdrop: window menu marking panel
@@ -1337,7 +1337,7 @@ lua/pdog/sound_peaks.lua Options: open files memory place_of cache most_bytes no
 lua/pdog/sound_peaks.lua Service: of wave
 lua/pdog/sound_peaks.lua Entry: stamp peaks is_settled used hearing wave
 lua/pdog/sound_peaks.lua Kept: bytes
-lua/pdog/sound_rows.lua Changes: changed_rows gone
+lua/pdog/sound_rows.lua Changes: changed_rows removed_keys
 lua/pdog/sound_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/pdog/sound_spectrograms.lua Options: memory now_ms wake
 lua/pdog/sound_spectrograms.lua Piece: samples from count first windows done
@@ -1745,7 +1745,7 @@ lua/files/permanent_drives.lua Known: disk name
 lua/files/permanent_drives.lua PermanentDrives: list set take_back changes
 lua/files/trash.lua TrashInfo: path origin
 lua/files/trash.lua Trash: delete is_in_trash list noted folders
-lua/files/trashed.lua Changes: changed_rows gone
+lua/files/trashed.lua Changes: changed_rows removed_keys
 lua/files/trashed.lua Listing: list find_row_by_key subscribe_to_changes
 lua/files/decompressed_random_access.lua Tools: memory
 lua/files/decompressed_random_access.lua Stream: read close
@@ -1795,7 +1795,7 @@ lua/search/property_index.lua IndexRow: amount name_id
 lua/search/change_detection.lua PreviousState: token
 lua/search/change_detection.lua StampedKey: key stamp
 lua/search/change_detection.lua ChangedItem: key stamp item
-lua/search/change_detection.lua ChangeSet: token is_complete deleted_keys data_losses list_more
+lua/search/change_detection.lua ChangeSet: token is_complete data_losses list_more
 lua/search/index_file.lua ItemToIndex: key stamp properties
 lua/search/index_file.lua UnreadTextCount: name
 lua/search/index_file.lua FoundItem: key stamp
@@ -1825,7 +1825,7 @@ lua/search/index_maintenance.lua IndexMaintenanceClientOptions: event_loop index
 lua/search/index_maintenance.lua PendingRefresh: callback has_called_back
 lua/search/stored_property_types.lua PropertyTypeStoreOptions: store
 lua/search/item_list.lua Row: key name properties
-lua/search/item_list.lua ListChanges: changed_rows deleted_keys
+lua/search/item_list.lua ListChanges: changed_rows removed_keys
 lua/search/item_list.lua Listing: list find_row_by_key subscribe_to_changes
 lua/search/property.lua TextProperty: discriminator name text
 lua/search/property.lua UnreadText: name read
@@ -3413,7 +3413,7 @@ lua/processes/processes.lua Machine: process
 lua/processes/processes.lua Options: event_loop machine read_file watch signal user_id
 lua/processes/processes.lua Known: pid began
 lua/processes/program_rows.lua Row: pause go_on ask_to_end end_now
-lua/processes/program_rows.lua Changes: changed_rows gone
+lua/processes/program_rows.lua Changes: changed_rows removed_keys
 lua/processes/program_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/processes/qmp.lua Waiting: answered lost
 lua/processes/qmp.lua Following: heard lost
@@ -3444,7 +3444,7 @@ lua/schedules/service.lua ServiceState: is_now why since_unix_seconds failures
 lua/schedules/service.lua AtStart: change
 lua/schedules/service.lua Service: name about find_state start stop restart follow
 lua/schedules/service.lua Services: list
-lua/schedules/service_rows.lua Changes: changed_rows gone
+lua/schedules/service_rows.lua Changes: changed_rows removed_keys
 lua/schedules/service_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/schedules/service_sources.lua Seen: service since_unix_seconds starts
 lua/schedules/service_sources.lua Seens: seen gone
@@ -3532,7 +3532,7 @@ lua/software/nixos_configuration.lua Token: discriminator text
 lua/software/nixos_configuration.lua Frame: sign prefix
 lua/software/nixos_configuration.lua Binding: path
 lua/software/pacman.lua Options: event_loop disk root database
-lua/software/software_rows.lua Changes: changed_rows gone
+lua/software/software_rows.lua Changes: changed_rows removed_keys
 lua/software/software_rows.lua Listing: list find_row_by_key subscribe_to_changes
 lua/software/software_source.lua Package: key name version about size_bytes is_requested origin folders settings needs program entry
 lua/software/software_source.lua ChangeRequirements: declaration restart

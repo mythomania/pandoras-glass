@@ -249,6 +249,7 @@ Search and indexes:
 |---|---|
 | `pass` | one complete listing of a source to update its index |
 | `change_set`, `changed_item` | what changed in a source since a previous state |
+| `changed_rows`, `removed_keys` | what changed in a list that is shown: the rows that are new or different, and the keys of those that are no longer in it. Not `deleted_keys`: the program may have ended, or the drive may be unplugged |
 | `candidate`, `cursor` | an item that an index finds and that still has to be checked; reads candidates in batches |
 | `matches_conditions` | whether properties match a list of conditions |
 | `property_type` | the type of a property, not its "kind" |
