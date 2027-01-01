@@ -27,7 +27,7 @@ local wire = require("wayland.wire_format")
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.DesktopAdapter) }), windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.HyprlandClient) }), other = Function({}, { Optional(placing.DesktopAdapter) }), windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
@@ -102,7 +102,7 @@ local function desktops(o)
 		end, on_ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
 	end
 	--: is(ask_hyprland, hyprland.HyprlandRequestFunction)
-	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland, subscribe_to_window_changes = function(hear)
+	local desktop = runtime_directory and hyprland.create_hyprland_client({ process_id = c.getpid(), log = o.log, send_request = ask_hyprland, subscribe_to_window_changes = function(hear)
 		--: is(hear, Function({}, {}))
 		hearing[#hearing + 1] = hear
 		listen()

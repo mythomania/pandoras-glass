@@ -75,7 +75,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Keyboard
 --: local InputMethod = input_methods.InputMethodClient
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), desktop_adapter = Optional(placing.DesktopAdapter), can_attach_popups = Function({}, { Boolean }), can_read_toplevel_tags = Optional(Function({}, { Boolean })), connection = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = images.GlyphImages, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.HyprlandClient), desktop_adapter = Optional(placing.DesktopAdapter), can_attach_popups = Function({}, { Boolean }), can_read_toplevel_tags = Optional(Function({}, { Boolean })), connection = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyph_images = images.GlyphImages, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.WindowOptions
 --: local Icon = windows.DragIcon
 --: local Event = windows.WindowEvent
@@ -651,7 +651,7 @@ function Window:create_toplevel(where)
 			self.needs_client_side_resize_edges = true
 			if place and not self.toplevel_session then
 				self.is_restoring_position = true
-				own.set_target_placement(placed.adapt_to_desktop(place, hyprland.NAME))
+				own.set_target_placement(placed.adapt_to_desktop(place, hyprland.DESKTOP_NAME))
 			end
 		end
 	end

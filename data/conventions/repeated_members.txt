@@ -4388,14 +4388,15 @@ lua/wayland/cursor.lua PointerCursorOptions: compositor_id compositor_version sh
 lua/wayland/cursor.lua CursorBuffer: hotspot_x hotspot_y
 lua/wayland/cursor_theme.lua CursorImage: width height pixels hotspot_x hotspot_y
 lua/wayland/dmabuf.lua TestImage: card id
-lua/wayland/hyprland_ipc.lua Options: ask pid log subscribe_to_window_changes
 lua/wayland/hyprland_ipc.lua HiddenWindow: address workspace screen_name
 lua/wayland/hyprland_ipc.lua HyprlandWindow: address is_floating
 lua/wayland/hyprland_ipc.lua PointerFollower: update stop
 lua/wayland/hyprland_ipc.lua AspectRatioLimits: min_width min_height
 lua/wayland/hyprland_ipc.lua PointerAndWindowPosition: pointer_x pointer_y workspace is_floating
 lua/wayland/hyprland_ipc.lua HyprlandWindowController: set_borderless read_placement set_target_placement apply_target_placement move_and_resize end_resizing switch_to_window read_covered_work_areas read_pointer_position set_aspect_ratio_lock
-lua/wayland/hyprland_ipc.lua Layout: screens by_id screen_name_by_workspace visible_workspaces
+lua/wayland/hyprland_ipc.lua HyprlandLayout: screens screen_name_by_workspace visible_workspaces
+lua/wayland/hyprland_ipc.lua HyprlandOptions: send_request process_id log subscribe_to_window_changes
+lua/wayland/hyprland_ipc.lua PointerResizing: edge limits
 lua/wayland/reconnecting_window.lua System: connect open now_ms wait
 lua/wayland/reconnecting_window.lua SessionState: desktop_session_id placement
 lua/wayland/frame_renderer.lua FrameRenderer: draw close

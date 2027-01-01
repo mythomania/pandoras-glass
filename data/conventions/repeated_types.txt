@@ -779,7 +779,6 @@ lua/ui/text_commands.lua: Command
 lua/ui/toolbar.lua: Waveform
 lua/ui/window_renderer.lua: CheckboxOptions
 lua/ui/zoomable_plane.lua: Point WindowRectCallback
-lua/wayland/hyprland_ipc.lua: Options Layout
 lua/wayland/reconnecting_window.lua: System
 lua/wayland/data_exchange.lua: Selection
 lua/wayland/window.lua: System
