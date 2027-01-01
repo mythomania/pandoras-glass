@@ -321,7 +321,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 			current_session.on_placement_restored(workspace)
 		end } or nil, constrain_size = options.get_aspect_ratio and constrain_to_aspect_ratio or nil, is_undecorated_and_transparent = options.is_undecorated, prefers_floating = options.prefers_floating }, window_role) end
 	if not opened_window then return nil, open_error end
-	local window, is_open, frame_tracker, title = opened_window, true, change_tracking.new(), options.title
+	local window, is_open, frame_tracker, title = opened_window, true, change_tracking.create_change_log(), options.title
 	--: is(window, windows.Window)
 	local window_state = shared_window or { window = window, options = options, input_state = { has_keyboard = false }, content_count = 0, is_closing = false, placement = nil --[=[ not heard yet ]=] } --: is(window_state, SharedWindow)
 	-- The position belongs to the window, which may have moved while it showed other content.
@@ -345,7 +345,7 @@ local function open_content(system, options, window_role, on_data_copied, pendin
 	end
 	local function create_root_element(path)
 		--: is(path, String)
-		frame_tracker:read("")
+		frame_tracker:record_read("")
 		local wrap_in_border = options.is_undecorated and options.wrap_in_border
 		if wrap_in_border then
 			local program = elements.create_part("program", options.create_root_element)

@@ -38,7 +38,7 @@ return function(options)
 		local function say(out)
 			--: is(out, wire.Out)
 			--: returns()
-			if link then link:send(messages.framed(out:bytes())) end
+			if link then link:send(messages.encode_message(out:bytes())) end
 		end
 		local function answer(id)
 			--: is(id, Number)
@@ -237,8 +237,8 @@ return function(options)
 			if link then link:close() end
 			ended()
 		end
-		local read = messages.reader()
-		link = streams.link(stream, { on_data = function(data)
+		local read = messages.create_message_decoder()
+		link = streams.create_link(stream, { on_data = function(data)
 			for _, message in ipairs(read(data)) do
 				if is_over then return end
 				-- Only something else than ours could say what isn't understood.

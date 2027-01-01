@@ -62,7 +62,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: RecordedScene = {
 --:   pieces = List(ScenePiece), content_identity = painters.ContentIdentity, placement = painters.ContentPlacement,
 --:   x0 = Number, y0 = Number, x1 = Number, y1 = Number, layer_image_ids = List(Number),
---:   change_counts_by_movable = Map(movable_groups.MovableTransform, Number), versions_by_change_tracker = Map(change_tracking.Changes, Number),
+--:   change_counts_by_movable = Map(movable_groups.MovableTransform, Number), versions_by_change_tracker = Map(change_tracking.ChangeLog, Number),
 --:   has_approximations = Boolean, is_moving = Boolean, epoch = Number, last_used_order = Number,
 --: }
 -- A group that stopped moving, and is being recorded for its final position, in bands of SCENE_BAND_ROWS rows. Until all of them are
@@ -1183,7 +1183,7 @@ function GpuPainter:combine_finished_bands(pending_scene)
 	--: returns(Optional(RecordedScene))
 	local pieces, layer_image_ids, change_counts_by_movable, versions_by_change_tracker, has_approximations = {}, {}, {}, {}, false
 	--: is(pieces, List(ScenePiece)); is(layer_image_ids, List(Number))
-	--: is(change_counts_by_movable, Map(movable_groups.MovableTransform, Number)); is(versions_by_change_tracker, Map(change_tracking.Changes, Number))
+	--: is(change_counts_by_movable, Map(movable_groups.MovableTransform, Number)); is(versions_by_change_tracker, Map(change_tracking.ChangeLog, Number))
 	for index = 1, pending_scene.band_count do
 		local scene = pending_scene.finished_bands[index]
 		if not scene or not self:is_scene_current(scene) then return nil end

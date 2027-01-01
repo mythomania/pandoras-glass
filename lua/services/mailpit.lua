@@ -1,811 +1,811 @@
 -- From mailpit.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
-local schema = require("net.schema")
+local results = require("results")
+local schema = require("net.json_schema")
 local services = require("net.service")
 
 local M = {}
 
 --: local Json = json.Json
---: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: GetHeadersParams_takes = { ID = String }
---: DownloadRawParams_takes = { ID = String }
+--: GetHeadersParams_arguments = { ID = String }
+--: DownloadRawParams_arguments = { ID = String }
 --: DeleteMessagesParams_body = { IDs = Optional(List(String)) }
---: DeleteMessagesParams_takes = { body = Optional(DeleteMessagesParams_body) }
---: GetMessagesParams_takes = { start = Optional(Number), limit = Optional(Number) }
+--: DeleteMessagesParams_arguments = { body = Optional(DeleteMessagesParams_body) }
+--: GetMessagesParams_arguments = { start = Optional(Number), limit = Optional(Number) }
 --: Address = { Address = Optional(String), Name = Optional(String) }
 --: MessageSummary = { Attachments = Optional(Number), Bcc = Optional(List(Address)), Cc = Optional(List(Address)), Created = Optional(String), From = Optional(Address), ID = Optional(String), MessageID = Optional(String), Read = Optional(Boolean), ReplyTo = Optional(List(Address)), Size = Optional(Number), Snippet = Optional(String), Subject = Optional(String), Tags = Optional(List(String)), To = Optional(List(Address)), Username = Optional(String) }
 --: MessagesSummary = { messages = Optional(List(MessageSummary)), messages_count = Optional(Number), messages_unread = Optional(Number), start = Optional(Number), tags = Optional(List(String)), total = Optional(Number), unread = Optional(Number) }
 --: SetReadStatusParams_body = { IDs = Optional(List(String)), Read = Optional(Boolean), Search = Optional(String) }
---: SetReadStatusParams_takes = { body = Optional(SetReadStatusParams_body), tz = Optional(String) }
---: SearchParams_takes = { query = String, start = Optional(String), limit = Optional(String), tz = Optional(String) }
+--: SetReadStatusParams_arguments = { body = Optional(SetReadStatusParams_body), tz = Optional(String) }
+--: SearchParams_arguments = { query = String, start = Optional(String), limit = Optional(String), tz = Optional(String) }
 --: SendMessageParams_body_Attachments_item = { Content = String, ContentID = Optional(String), ContentType = Optional(String), Filename = String }
 --: SendMessageParams_body_Cc_item = { Email = String, Name = Optional(String) }
 --: SendMessageParams_body_From = { Email = String, Name = Optional(String) }
 --: SendMessageParams_body_ReplyTo_item = { Email = String, Name = Optional(String) }
 --: SendMessageParams_body_To_item = { Email = String, Name = Optional(String) }
 --: SendMessageParams_body = { Attachments = Optional(List(SendMessageParams_body_Attachments_item)), Bcc = Optional(List(String)), Cc = Optional(List(SendMessageParams_body_Cc_item)), From = SendMessageParams_body_From, HTML = Optional(String), Headers = Optional(Map(String, String)), ReplyTo = Optional(List(SendMessageParams_body_ReplyTo_item)), Subject = Optional(String), Tags = Optional(List(String)), Text = Optional(String), To = Optional(List(SendMessageParams_body_To_item)) }
---: SendMessageParams_takes = { body = Optional(SendMessageParams_body) }
---: SendMessageParams_gives = { ID = Optional(String) }
---: GetAllTags_takes = {  }
+--: SendMessageParams_arguments = { body = Optional(SendMessageParams_body) }
+--: SendMessageParams_result = { ID = Optional(String) }
+--: GetAllTags_arguments = {  }
 --: SetTagsParams_body = { IDs = List(String), Tags = List(String) }
---: SetTagsParams_takes = { body = Optional(SetTagsParams_body) }
+--: SetTagsParams_arguments = { body = Optional(SetTagsParams_body) }
 
-function M.is_something(value)
+function M.is_not_null(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
 	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
-function M.write_any(value)
+function M.json_from_any(value)
 	--: is(value, Json)
 	--: returns(Json)
 	return value
 end
-function M.read_any(value)
+function M.any_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Json))
 	return value
 end
-function M.write_text(value)
+function M.json_from_text(value)
 	--: is(value, String)
 	--: returns(Json)
 	return value
 end
-M.read_text = schema.text
-function M.write_number(value)
+M.text_from_json = schema.text_from_json
+function M.json_from_number(value)
 	--: is(value, Number)
 	--: returns(Json)
 	return value
 end
-M.read_number = schema.number
-function M.write_boolean(value)
+M.number_from_json = schema.number_from_json
+function M.json_from_boolean(value)
 	--: is(value, Boolean)
 	--: returns(Json)
 	return value
 end
-function M.read_boolean(value)
+function M.boolean_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Boolean))
 	if type(value) == "boolean" then return value end
 	return nil
 end
 
-function M.write_List_of_text(value)
+function M.json_from_List_of_text(value)
 	--: is(value, List(String))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_text(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_text(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_text(value)
+function M.List_of_text_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(String)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(String))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(String))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_text(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.text_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_Map_of_List_of_text(value)
+function M.json_from_Map_of_List_of_text(value)
 	--: is(value, Map(String, List(String)))
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	for name, one in pairs(value) do fields[name] = M.write_List_of_text(one) end
+	for name, field_value in pairs(value) do fields[name] = M.json_from_List_of_text(field_value) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Map_of_List_of_text(value)
+function M.Map_of_List_of_text_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Map(String, List(String))))
-	local fields, own = schema.fields(value), {}
-	--: is(own, Map(String, List(String)))
+	local fields, map = schema.fields_from_json(value), {}
+	--: is(map, Map(String, List(String)))
 	if not fields then return nil end
-	for name, each in pairs(fields) do
-		local one = M.read_List_of_text(each)
-		if one == nil then return nil end
-		own[name] = one
+	for name, field in pairs(fields) do
+		local field_value = M.List_of_text_from_json(field)
+		if field_value == nil then return nil end
+		map[name] = field_value
 	end
-	return own
+	return map
 end
 
-function M.write_DeleteMessagesParams_body(value)
+function M.json_from_DeleteMessagesParams_body(value)
 	--: is(value, DeleteMessagesParams_body)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.IDs
-	if v1 ~= nil then fields.IDs = M.write_List_of_text(v1) end
+	local value_1 = value.IDs
+	if value_1 ~= nil then fields.IDs = M.json_from_List_of_text(value_1) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_DeleteMessagesParams_body(value)
+function M.DeleteMessagesParams_body_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(DeleteMessagesParams_body))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_text(fields.IDs)
-	if v1 == nil and M.is_something(fields.IDs) then return nil end
-	return { IDs = v1 }
+	local value_1 = M.List_of_text_from_json(fields.IDs)
+	if value_1 == nil and M.is_not_null(fields.IDs) then return nil end
+	return { IDs = value_1 }
 end
 
-function M.write_Address(value)
+function M.json_from_Address(value)
 	--: is(value, Address)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.Address
-	if v1 ~= nil then fields.Address = M.write_text(v1) end
-	local v2 = value.Name
-	if v2 ~= nil then fields.Name = M.write_text(v2) end
+	local value_1 = value.Address
+	if value_1 ~= nil then fields.Address = M.json_from_text(value_1) end
+	local value_2 = value.Name
+	if value_2 ~= nil then fields.Name = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Address(value)
+function M.Address_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Address))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.Address)
-	if v1 == nil and M.is_something(fields.Address) then return nil end
-	local v2 = M.read_text(fields.Name)
-	if v2 == nil and M.is_something(fields.Name) then return nil end
-	return { Address = v1, Name = v2 }
+	local value_1 = M.text_from_json(fields.Address)
+	if value_1 == nil and M.is_not_null(fields.Address) then return nil end
+	local value_2 = M.text_from_json(fields.Name)
+	if value_2 == nil and M.is_not_null(fields.Name) then return nil end
+	return { Address = value_1, Name = value_2 }
 end
 
-function M.write_List_of_Address(value)
+function M.json_from_List_of_Address(value)
 	--: is(value, List(Address))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_Address(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_Address(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_Address(value)
+function M.List_of_Address_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Address)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(Address))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(Address))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_Address(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.Address_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_MessageSummary(value)
+function M.json_from_MessageSummary(value)
 	--: is(value, MessageSummary)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.Attachments
-	if v1 ~= nil then fields.Attachments = M.write_number(v1) end
-	local v2 = value.Bcc
-	if v2 ~= nil then fields.Bcc = M.write_List_of_Address(v2) end
-	local v3 = value.Cc
-	if v3 ~= nil then fields.Cc = M.write_List_of_Address(v3) end
-	local v4 = value.Created
-	if v4 ~= nil then fields.Created = M.write_text(v4) end
-	local v5 = value.From
-	if v5 ~= nil then fields.From = M.write_Address(v5) end
-	local v6 = value.ID
-	if v6 ~= nil then fields.ID = M.write_text(v6) end
-	local v7 = value.MessageID
-	if v7 ~= nil then fields.MessageID = M.write_text(v7) end
-	local v8 = value.Read
-	if v8 ~= nil then fields.Read = M.write_boolean(v8) end
-	local v9 = value.ReplyTo
-	if v9 ~= nil then fields.ReplyTo = M.write_List_of_Address(v9) end
-	local v10 = value.Size
-	if v10 ~= nil then fields.Size = M.write_number(v10) end
-	local v11 = value.Snippet
-	if v11 ~= nil then fields.Snippet = M.write_text(v11) end
-	local v12 = value.Subject
-	if v12 ~= nil then fields.Subject = M.write_text(v12) end
-	local v13 = value.Tags
-	if v13 ~= nil then fields.Tags = M.write_List_of_text(v13) end
-	local v14 = value.To
-	if v14 ~= nil then fields.To = M.write_List_of_Address(v14) end
-	local v15 = value.Username
-	if v15 ~= nil then fields.Username = M.write_text(v15) end
+	local value_1 = value.Attachments
+	if value_1 ~= nil then fields.Attachments = M.json_from_number(value_1) end
+	local value_2 = value.Bcc
+	if value_2 ~= nil then fields.Bcc = M.json_from_List_of_Address(value_2) end
+	local value_3 = value.Cc
+	if value_3 ~= nil then fields.Cc = M.json_from_List_of_Address(value_3) end
+	local value_4 = value.Created
+	if value_4 ~= nil then fields.Created = M.json_from_text(value_4) end
+	local value_5 = value.From
+	if value_5 ~= nil then fields.From = M.json_from_Address(value_5) end
+	local value_6 = value.ID
+	if value_6 ~= nil then fields.ID = M.json_from_text(value_6) end
+	local value_7 = value.MessageID
+	if value_7 ~= nil then fields.MessageID = M.json_from_text(value_7) end
+	local value_8 = value.Read
+	if value_8 ~= nil then fields.Read = M.json_from_boolean(value_8) end
+	local value_9 = value.ReplyTo
+	if value_9 ~= nil then fields.ReplyTo = M.json_from_List_of_Address(value_9) end
+	local value_10 = value.Size
+	if value_10 ~= nil then fields.Size = M.json_from_number(value_10) end
+	local value_11 = value.Snippet
+	if value_11 ~= nil then fields.Snippet = M.json_from_text(value_11) end
+	local value_12 = value.Subject
+	if value_12 ~= nil then fields.Subject = M.json_from_text(value_12) end
+	local value_13 = value.Tags
+	if value_13 ~= nil then fields.Tags = M.json_from_List_of_text(value_13) end
+	local value_14 = value.To
+	if value_14 ~= nil then fields.To = M.json_from_List_of_Address(value_14) end
+	local value_15 = value.Username
+	if value_15 ~= nil then fields.Username = M.json_from_text(value_15) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_MessageSummary(value)
+function M.MessageSummary_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(MessageSummary))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_number(fields.Attachments)
-	if v1 == nil and M.is_something(fields.Attachments) then return nil end
-	local v2 = M.read_List_of_Address(fields.Bcc)
-	if v2 == nil and M.is_something(fields.Bcc) then return nil end
-	local v3 = M.read_List_of_Address(fields.Cc)
-	if v3 == nil and M.is_something(fields.Cc) then return nil end
-	local v4 = M.read_text(fields.Created)
-	if v4 == nil and M.is_something(fields.Created) then return nil end
-	local v5 = M.read_Address(fields.From)
-	if v5 == nil and M.is_something(fields.From) then return nil end
-	local v6 = M.read_text(fields.ID)
-	if v6 == nil and M.is_something(fields.ID) then return nil end
-	local v7 = M.read_text(fields.MessageID)
-	if v7 == nil and M.is_something(fields.MessageID) then return nil end
-	local v8 = M.read_boolean(fields.Read)
-	if v8 == nil and M.is_something(fields.Read) then return nil end
-	local v9 = M.read_List_of_Address(fields.ReplyTo)
-	if v9 == nil and M.is_something(fields.ReplyTo) then return nil end
-	local v10 = M.read_number(fields.Size)
-	if v10 == nil and M.is_something(fields.Size) then return nil end
-	local v11 = M.read_text(fields.Snippet)
-	if v11 == nil and M.is_something(fields.Snippet) then return nil end
-	local v12 = M.read_text(fields.Subject)
-	if v12 == nil and M.is_something(fields.Subject) then return nil end
-	local v13 = M.read_List_of_text(fields.Tags)
-	if v13 == nil and M.is_something(fields.Tags) then return nil end
-	local v14 = M.read_List_of_Address(fields.To)
-	if v14 == nil and M.is_something(fields.To) then return nil end
-	local v15 = M.read_text(fields.Username)
-	if v15 == nil and M.is_something(fields.Username) then return nil end
-	return { Attachments = v1, Bcc = v2, Cc = v3, Created = v4, From = v5, ID = v6, MessageID = v7, Read = v8, ReplyTo = v9, Size = v10, Snippet = v11, Subject = v12, Tags = v13, To = v14, Username = v15 }
+	local value_1 = M.number_from_json(fields.Attachments)
+	if value_1 == nil and M.is_not_null(fields.Attachments) then return nil end
+	local value_2 = M.List_of_Address_from_json(fields.Bcc)
+	if value_2 == nil and M.is_not_null(fields.Bcc) then return nil end
+	local value_3 = M.List_of_Address_from_json(fields.Cc)
+	if value_3 == nil and M.is_not_null(fields.Cc) then return nil end
+	local value_4 = M.text_from_json(fields.Created)
+	if value_4 == nil and M.is_not_null(fields.Created) then return nil end
+	local value_5 = M.Address_from_json(fields.From)
+	if value_5 == nil and M.is_not_null(fields.From) then return nil end
+	local value_6 = M.text_from_json(fields.ID)
+	if value_6 == nil and M.is_not_null(fields.ID) then return nil end
+	local value_7 = M.text_from_json(fields.MessageID)
+	if value_7 == nil and M.is_not_null(fields.MessageID) then return nil end
+	local value_8 = M.boolean_from_json(fields.Read)
+	if value_8 == nil and M.is_not_null(fields.Read) then return nil end
+	local value_9 = M.List_of_Address_from_json(fields.ReplyTo)
+	if value_9 == nil and M.is_not_null(fields.ReplyTo) then return nil end
+	local value_10 = M.number_from_json(fields.Size)
+	if value_10 == nil and M.is_not_null(fields.Size) then return nil end
+	local value_11 = M.text_from_json(fields.Snippet)
+	if value_11 == nil and M.is_not_null(fields.Snippet) then return nil end
+	local value_12 = M.text_from_json(fields.Subject)
+	if value_12 == nil and M.is_not_null(fields.Subject) then return nil end
+	local value_13 = M.List_of_text_from_json(fields.Tags)
+	if value_13 == nil and M.is_not_null(fields.Tags) then return nil end
+	local value_14 = M.List_of_Address_from_json(fields.To)
+	if value_14 == nil and M.is_not_null(fields.To) then return nil end
+	local value_15 = M.text_from_json(fields.Username)
+	if value_15 == nil and M.is_not_null(fields.Username) then return nil end
+	return { Attachments = value_1, Bcc = value_2, Cc = value_3, Created = value_4, From = value_5, ID = value_6, MessageID = value_7, Read = value_8, ReplyTo = value_9, Size = value_10, Snippet = value_11, Subject = value_12, Tags = value_13, To = value_14, Username = value_15 }
 end
 
-function M.write_List_of_MessageSummary(value)
+function M.json_from_List_of_MessageSummary(value)
 	--: is(value, List(MessageSummary))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_MessageSummary(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_MessageSummary(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_MessageSummary(value)
+function M.List_of_MessageSummary_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(MessageSummary)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(MessageSummary))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(MessageSummary))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_MessageSummary(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.MessageSummary_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_MessagesSummary(value)
+function M.json_from_MessagesSummary(value)
 	--: is(value, MessagesSummary)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.messages
-	if v1 ~= nil then fields.messages = M.write_List_of_MessageSummary(v1) end
-	local v2 = value.messages_count
-	if v2 ~= nil then fields.messages_count = M.write_number(v2) end
-	local v3 = value.messages_unread
-	if v3 ~= nil then fields.messages_unread = M.write_number(v3) end
-	local v4 = value.start
-	if v4 ~= nil then fields.start = M.write_number(v4) end
-	local v5 = value.tags
-	if v5 ~= nil then fields.tags = M.write_List_of_text(v5) end
-	local v6 = value.total
-	if v6 ~= nil then fields.total = M.write_number(v6) end
-	local v7 = value.unread
-	if v7 ~= nil then fields.unread = M.write_number(v7) end
+	local value_1 = value.messages
+	if value_1 ~= nil then fields.messages = M.json_from_List_of_MessageSummary(value_1) end
+	local value_2 = value.messages_count
+	if value_2 ~= nil then fields.messages_count = M.json_from_number(value_2) end
+	local value_3 = value.messages_unread
+	if value_3 ~= nil then fields.messages_unread = M.json_from_number(value_3) end
+	local value_4 = value.start
+	if value_4 ~= nil then fields.start = M.json_from_number(value_4) end
+	local value_5 = value.tags
+	if value_5 ~= nil then fields.tags = M.json_from_List_of_text(value_5) end
+	local value_6 = value.total
+	if value_6 ~= nil then fields.total = M.json_from_number(value_6) end
+	local value_7 = value.unread
+	if value_7 ~= nil then fields.unread = M.json_from_number(value_7) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_MessagesSummary(value)
+function M.MessagesSummary_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(MessagesSummary))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_MessageSummary(fields.messages)
-	if v1 == nil and M.is_something(fields.messages) then return nil end
-	local v2 = M.read_number(fields.messages_count)
-	if v2 == nil and M.is_something(fields.messages_count) then return nil end
-	local v3 = M.read_number(fields.messages_unread)
-	if v3 == nil and M.is_something(fields.messages_unread) then return nil end
-	local v4 = M.read_number(fields.start)
-	if v4 == nil and M.is_something(fields.start) then return nil end
-	local v5 = M.read_List_of_text(fields.tags)
-	if v5 == nil and M.is_something(fields.tags) then return nil end
-	local v6 = M.read_number(fields.total)
-	if v6 == nil and M.is_something(fields.total) then return nil end
-	local v7 = M.read_number(fields.unread)
-	if v7 == nil and M.is_something(fields.unread) then return nil end
-	return { messages = v1, messages_count = v2, messages_unread = v3, start = v4, tags = v5, total = v6, unread = v7 }
+	local value_1 = M.List_of_MessageSummary_from_json(fields.messages)
+	if value_1 == nil and M.is_not_null(fields.messages) then return nil end
+	local value_2 = M.number_from_json(fields.messages_count)
+	if value_2 == nil and M.is_not_null(fields.messages_count) then return nil end
+	local value_3 = M.number_from_json(fields.messages_unread)
+	if value_3 == nil and M.is_not_null(fields.messages_unread) then return nil end
+	local value_4 = M.number_from_json(fields.start)
+	if value_4 == nil and M.is_not_null(fields.start) then return nil end
+	local value_5 = M.List_of_text_from_json(fields.tags)
+	if value_5 == nil and M.is_not_null(fields.tags) then return nil end
+	local value_6 = M.number_from_json(fields.total)
+	if value_6 == nil and M.is_not_null(fields.total) then return nil end
+	local value_7 = M.number_from_json(fields.unread)
+	if value_7 == nil and M.is_not_null(fields.unread) then return nil end
+	return { messages = value_1, messages_count = value_2, messages_unread = value_3, start = value_4, tags = value_5, total = value_6, unread = value_7 }
 end
 
-function M.write_SetReadStatusParams_body(value)
+function M.json_from_SetReadStatusParams_body(value)
 	--: is(value, SetReadStatusParams_body)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.IDs
-	if v1 ~= nil then fields.IDs = M.write_List_of_text(v1) end
-	local v2 = value.Read
-	if v2 ~= nil then fields.Read = M.write_boolean(v2) end
-	local v3 = value.Search
-	if v3 ~= nil then fields.Search = M.write_text(v3) end
+	local value_1 = value.IDs
+	if value_1 ~= nil then fields.IDs = M.json_from_List_of_text(value_1) end
+	local value_2 = value.Read
+	if value_2 ~= nil then fields.Read = M.json_from_boolean(value_2) end
+	local value_3 = value.Search
+	if value_3 ~= nil then fields.Search = M.json_from_text(value_3) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SetReadStatusParams_body(value)
+function M.SetReadStatusParams_body_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SetReadStatusParams_body))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_text(fields.IDs)
-	if v1 == nil and M.is_something(fields.IDs) then return nil end
-	local v2 = M.read_boolean(fields.Read)
-	if v2 == nil and M.is_something(fields.Read) then return nil end
-	local v3 = M.read_text(fields.Search)
-	if v3 == nil and M.is_something(fields.Search) then return nil end
-	return { IDs = v1, Read = v2, Search = v3 }
+	local value_1 = M.List_of_text_from_json(fields.IDs)
+	if value_1 == nil and M.is_not_null(fields.IDs) then return nil end
+	local value_2 = M.boolean_from_json(fields.Read)
+	if value_2 == nil and M.is_not_null(fields.Read) then return nil end
+	local value_3 = M.text_from_json(fields.Search)
+	if value_3 == nil and M.is_not_null(fields.Search) then return nil end
+	return { IDs = value_1, Read = value_2, Search = value_3 }
 end
 
-function M.write_SendMessageParams_body_Attachments_item(value)
+function M.json_from_SendMessageParams_body_Attachments_item(value)
 	--: is(value, SendMessageParams_body_Attachments_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.Content = M.write_text(value.Content)
-	local v2 = value.ContentID
-	if v2 ~= nil then fields.ContentID = M.write_text(v2) end
-	local v3 = value.ContentType
-	if v3 ~= nil then fields.ContentType = M.write_text(v3) end
-	fields.Filename = M.write_text(value.Filename)
+	fields.Content = M.json_from_text(value.Content)
+	local value_2 = value.ContentID
+	if value_2 ~= nil then fields.ContentID = M.json_from_text(value_2) end
+	local value_3 = value.ContentType
+	if value_3 ~= nil then fields.ContentType = M.json_from_text(value_3) end
+	fields.Filename = M.json_from_text(value.Filename)
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_body_Attachments_item(value)
+function M.SendMessageParams_body_Attachments_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SendMessageParams_body_Attachments_item))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.Content)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.ContentID)
-	if v2 == nil and M.is_something(fields.ContentID) then return nil end
-	local v3 = M.read_text(fields.ContentType)
-	if v3 == nil and M.is_something(fields.ContentType) then return nil end
-	local v4 = M.read_text(fields.Filename)
-	if v4 == nil then return nil end
-	return { Content = v1, ContentID = v2, ContentType = v3, Filename = v4 }
+	local value_1 = M.text_from_json(fields.Content)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.ContentID)
+	if value_2 == nil and M.is_not_null(fields.ContentID) then return nil end
+	local value_3 = M.text_from_json(fields.ContentType)
+	if value_3 == nil and M.is_not_null(fields.ContentType) then return nil end
+	local value_4 = M.text_from_json(fields.Filename)
+	if value_4 == nil then return nil end
+	return { Content = value_1, ContentID = value_2, ContentType = value_3, Filename = value_4 }
 end
 
-function M.write_List_of_SendMessageParams_body_Attachments_item(value)
+function M.json_from_List_of_SendMessageParams_body_Attachments_item(value)
 	--: is(value, List(SendMessageParams_body_Attachments_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_Attachments_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_SendMessageParams_body_Attachments_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_SendMessageParams_body_Attachments_item(value)
+function M.List_of_SendMessageParams_body_Attachments_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(SendMessageParams_body_Attachments_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(SendMessageParams_body_Attachments_item))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(SendMessageParams_body_Attachments_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_SendMessageParams_body_Attachments_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.SendMessageParams_body_Attachments_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_SendMessageParams_body_Cc_item(value)
+function M.json_from_SendMessageParams_body_Cc_item(value)
 	--: is(value, SendMessageParams_body_Cc_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.Email = M.write_text(value.Email)
-	local v2 = value.Name
-	if v2 ~= nil then fields.Name = M.write_text(v2) end
+	fields.Email = M.json_from_text(value.Email)
+	local value_2 = value.Name
+	if value_2 ~= nil then fields.Name = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_body_Cc_item(value)
+function M.SendMessageParams_body_Cc_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SendMessageParams_body_Cc_item))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.Email)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.Name)
-	if v2 == nil and M.is_something(fields.Name) then return nil end
-	return { Email = v1, Name = v2 }
+	local value_1 = M.text_from_json(fields.Email)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.Name)
+	if value_2 == nil and M.is_not_null(fields.Name) then return nil end
+	return { Email = value_1, Name = value_2 }
 end
 
-function M.write_List_of_SendMessageParams_body_Cc_item(value)
+function M.json_from_List_of_SendMessageParams_body_Cc_item(value)
 	--: is(value, List(SendMessageParams_body_Cc_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_Cc_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_SendMessageParams_body_Cc_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_SendMessageParams_body_Cc_item(value)
+function M.List_of_SendMessageParams_body_Cc_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(SendMessageParams_body_Cc_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(SendMessageParams_body_Cc_item))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(SendMessageParams_body_Cc_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_SendMessageParams_body_Cc_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.SendMessageParams_body_Cc_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_SendMessageParams_body_From(value)
+function M.json_from_SendMessageParams_body_From(value)
 	--: is(value, SendMessageParams_body_From)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.Email = M.write_text(value.Email)
-	local v2 = value.Name
-	if v2 ~= nil then fields.Name = M.write_text(v2) end
+	fields.Email = M.json_from_text(value.Email)
+	local value_2 = value.Name
+	if value_2 ~= nil then fields.Name = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_body_From(value)
+function M.SendMessageParams_body_From_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SendMessageParams_body_From))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.Email)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.Name)
-	if v2 == nil and M.is_something(fields.Name) then return nil end
-	return { Email = v1, Name = v2 }
+	local value_1 = M.text_from_json(fields.Email)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.Name)
+	if value_2 == nil and M.is_not_null(fields.Name) then return nil end
+	return { Email = value_1, Name = value_2 }
 end
 
-function M.write_Map_of_text(value)
+function M.json_from_Map_of_text(value)
 	--: is(value, Map(String, String))
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	for name, one in pairs(value) do fields[name] = M.write_text(one) end
+	for name, field_value in pairs(value) do fields[name] = M.json_from_text(field_value) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_Map_of_text(value)
+function M.Map_of_text_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Map(String, String)))
-	local fields, own = schema.fields(value), {}
-	--: is(own, Map(String, String))
+	local fields, map = schema.fields_from_json(value), {}
+	--: is(map, Map(String, String))
 	if not fields then return nil end
-	for name, each in pairs(fields) do
-		local one = M.read_text(each)
-		if one == nil then return nil end
-		own[name] = one
+	for name, field in pairs(fields) do
+		local field_value = M.text_from_json(field)
+		if field_value == nil then return nil end
+		map[name] = field_value
 	end
-	return own
+	return map
 end
 
-function M.write_SendMessageParams_body_ReplyTo_item(value)
+function M.json_from_SendMessageParams_body_ReplyTo_item(value)
 	--: is(value, SendMessageParams_body_ReplyTo_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.Email = M.write_text(value.Email)
-	local v2 = value.Name
-	if v2 ~= nil then fields.Name = M.write_text(v2) end
+	fields.Email = M.json_from_text(value.Email)
+	local value_2 = value.Name
+	if value_2 ~= nil then fields.Name = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_body_ReplyTo_item(value)
+function M.SendMessageParams_body_ReplyTo_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SendMessageParams_body_ReplyTo_item))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.Email)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.Name)
-	if v2 == nil and M.is_something(fields.Name) then return nil end
-	return { Email = v1, Name = v2 }
+	local value_1 = M.text_from_json(fields.Email)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.Name)
+	if value_2 == nil and M.is_not_null(fields.Name) then return nil end
+	return { Email = value_1, Name = value_2 }
 end
 
-function M.write_List_of_SendMessageParams_body_ReplyTo_item(value)
+function M.json_from_List_of_SendMessageParams_body_ReplyTo_item(value)
 	--: is(value, List(SendMessageParams_body_ReplyTo_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_ReplyTo_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_SendMessageParams_body_ReplyTo_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_SendMessageParams_body_ReplyTo_item(value)
+function M.List_of_SendMessageParams_body_ReplyTo_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(SendMessageParams_body_ReplyTo_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(SendMessageParams_body_ReplyTo_item))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(SendMessageParams_body_ReplyTo_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_SendMessageParams_body_ReplyTo_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.SendMessageParams_body_ReplyTo_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_SendMessageParams_body_To_item(value)
+function M.json_from_SendMessageParams_body_To_item(value)
 	--: is(value, SendMessageParams_body_To_item)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.Email = M.write_text(value.Email)
-	local v2 = value.Name
-	if v2 ~= nil then fields.Name = M.write_text(v2) end
+	fields.Email = M.json_from_text(value.Email)
+	local value_2 = value.Name
+	if value_2 ~= nil then fields.Name = M.json_from_text(value_2) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_body_To_item(value)
+function M.SendMessageParams_body_To_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SendMessageParams_body_To_item))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.Email)
-	if v1 == nil then return nil end
-	local v2 = M.read_text(fields.Name)
-	if v2 == nil and M.is_something(fields.Name) then return nil end
-	return { Email = v1, Name = v2 }
+	local value_1 = M.text_from_json(fields.Email)
+	if value_1 == nil then return nil end
+	local value_2 = M.text_from_json(fields.Name)
+	if value_2 == nil and M.is_not_null(fields.Name) then return nil end
+	return { Email = value_1, Name = value_2 }
 end
 
-function M.write_List_of_SendMessageParams_body_To_item(value)
+function M.json_from_List_of_SendMessageParams_body_To_item(value)
 	--: is(value, List(SendMessageParams_body_To_item))
 	--: returns(Json)
 	local items = {}
 	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_SendMessageParams_body_To_item(one) end
+	for i, item in ipairs(value) do items[i] = M.json_from_SendMessageParams_body_To_item(item) end
 	return { discriminator = "list", items = items }
 end
-function M.read_List_of_SendMessageParams_body_To_item(value)
+function M.List_of_SendMessageParams_body_To_item_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(SendMessageParams_body_To_item)))
-	local items, own = schema.items(value), {}
-	--: is(own, List(SendMessageParams_body_To_item))
+	local items, list = schema.items_from_json(value), {}
+	--: is(list, List(SendMessageParams_body_To_item))
 	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_SendMessageParams_body_To_item(each)
-		if one == nil then return nil end
-		own[i] = one
+	for i, item in ipairs(items) do
+		local item_value = M.SendMessageParams_body_To_item_from_json(item)
+		if item_value == nil then return nil end
+		list[i] = item_value
 	end
-	return own
+	return list
 end
 
-function M.write_SendMessageParams_body(value)
+function M.json_from_SendMessageParams_body(value)
 	--: is(value, SendMessageParams_body)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.Attachments
-	if v1 ~= nil then fields.Attachments = M.write_List_of_SendMessageParams_body_Attachments_item(v1) end
-	local v2 = value.Bcc
-	if v2 ~= nil then fields.Bcc = M.write_List_of_text(v2) end
-	local v3 = value.Cc
-	if v3 ~= nil then fields.Cc = M.write_List_of_SendMessageParams_body_Cc_item(v3) end
-	fields.From = M.write_SendMessageParams_body_From(value.From)
-	local v5 = value.HTML
-	if v5 ~= nil then fields.HTML = M.write_text(v5) end
-	local v6 = value.Headers
-	if v6 ~= nil then fields.Headers = M.write_Map_of_text(v6) end
-	local v7 = value.ReplyTo
-	if v7 ~= nil then fields.ReplyTo = M.write_List_of_SendMessageParams_body_ReplyTo_item(v7) end
-	local v8 = value.Subject
-	if v8 ~= nil then fields.Subject = M.write_text(v8) end
-	local v9 = value.Tags
-	if v9 ~= nil then fields.Tags = M.write_List_of_text(v9) end
-	local v10 = value.Text
-	if v10 ~= nil then fields.Text = M.write_text(v10) end
-	local v11 = value.To
-	if v11 ~= nil then fields.To = M.write_List_of_SendMessageParams_body_To_item(v11) end
+	local value_1 = value.Attachments
+	if value_1 ~= nil then fields.Attachments = M.json_from_List_of_SendMessageParams_body_Attachments_item(value_1) end
+	local value_2 = value.Bcc
+	if value_2 ~= nil then fields.Bcc = M.json_from_List_of_text(value_2) end
+	local value_3 = value.Cc
+	if value_3 ~= nil then fields.Cc = M.json_from_List_of_SendMessageParams_body_Cc_item(value_3) end
+	fields.From = M.json_from_SendMessageParams_body_From(value.From)
+	local value_5 = value.HTML
+	if value_5 ~= nil then fields.HTML = M.json_from_text(value_5) end
+	local value_6 = value.Headers
+	if value_6 ~= nil then fields.Headers = M.json_from_Map_of_text(value_6) end
+	local value_7 = value.ReplyTo
+	if value_7 ~= nil then fields.ReplyTo = M.json_from_List_of_SendMessageParams_body_ReplyTo_item(value_7) end
+	local value_8 = value.Subject
+	if value_8 ~= nil then fields.Subject = M.json_from_text(value_8) end
+	local value_9 = value.Tags
+	if value_9 ~= nil then fields.Tags = M.json_from_List_of_text(value_9) end
+	local value_10 = value.Text
+	if value_10 ~= nil then fields.Text = M.json_from_text(value_10) end
+	local value_11 = value.To
+	if value_11 ~= nil then fields.To = M.json_from_List_of_SendMessageParams_body_To_item(value_11) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_body(value)
+function M.SendMessageParams_body_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SendMessageParams_body))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_SendMessageParams_body_Attachments_item(fields.Attachments)
-	if v1 == nil and M.is_something(fields.Attachments) then return nil end
-	local v2 = M.read_List_of_text(fields.Bcc)
-	if v2 == nil and M.is_something(fields.Bcc) then return nil end
-	local v3 = M.read_List_of_SendMessageParams_body_Cc_item(fields.Cc)
-	if v3 == nil and M.is_something(fields.Cc) then return nil end
-	local v4 = M.read_SendMessageParams_body_From(fields.From)
-	if v4 == nil then return nil end
-	local v5 = M.read_text(fields.HTML)
-	if v5 == nil and M.is_something(fields.HTML) then return nil end
-	local v6 = M.read_Map_of_text(fields.Headers)
-	if v6 == nil and M.is_something(fields.Headers) then return nil end
-	local v7 = M.read_List_of_SendMessageParams_body_ReplyTo_item(fields.ReplyTo)
-	if v7 == nil and M.is_something(fields.ReplyTo) then return nil end
-	local v8 = M.read_text(fields.Subject)
-	if v8 == nil and M.is_something(fields.Subject) then return nil end
-	local v9 = M.read_List_of_text(fields.Tags)
-	if v9 == nil and M.is_something(fields.Tags) then return nil end
-	local v10 = M.read_text(fields.Text)
-	if v10 == nil and M.is_something(fields.Text) then return nil end
-	local v11 = M.read_List_of_SendMessageParams_body_To_item(fields.To)
-	if v11 == nil and M.is_something(fields.To) then return nil end
-	return { Attachments = v1, Bcc = v2, Cc = v3, From = v4, HTML = v5, Headers = v6, ReplyTo = v7, Subject = v8, Tags = v9, Text = v10, To = v11 }
+	local value_1 = M.List_of_SendMessageParams_body_Attachments_item_from_json(fields.Attachments)
+	if value_1 == nil and M.is_not_null(fields.Attachments) then return nil end
+	local value_2 = M.List_of_text_from_json(fields.Bcc)
+	if value_2 == nil and M.is_not_null(fields.Bcc) then return nil end
+	local value_3 = M.List_of_SendMessageParams_body_Cc_item_from_json(fields.Cc)
+	if value_3 == nil and M.is_not_null(fields.Cc) then return nil end
+	local value_4 = M.SendMessageParams_body_From_from_json(fields.From)
+	if value_4 == nil then return nil end
+	local value_5 = M.text_from_json(fields.HTML)
+	if value_5 == nil and M.is_not_null(fields.HTML) then return nil end
+	local value_6 = M.Map_of_text_from_json(fields.Headers)
+	if value_6 == nil and M.is_not_null(fields.Headers) then return nil end
+	local value_7 = M.List_of_SendMessageParams_body_ReplyTo_item_from_json(fields.ReplyTo)
+	if value_7 == nil and M.is_not_null(fields.ReplyTo) then return nil end
+	local value_8 = M.text_from_json(fields.Subject)
+	if value_8 == nil and M.is_not_null(fields.Subject) then return nil end
+	local value_9 = M.List_of_text_from_json(fields.Tags)
+	if value_9 == nil and M.is_not_null(fields.Tags) then return nil end
+	local value_10 = M.text_from_json(fields.Text)
+	if value_10 == nil and M.is_not_null(fields.Text) then return nil end
+	local value_11 = M.List_of_SendMessageParams_body_To_item_from_json(fields.To)
+	if value_11 == nil and M.is_not_null(fields.To) then return nil end
+	return { Attachments = value_1, Bcc = value_2, Cc = value_3, From = value_4, HTML = value_5, Headers = value_6, ReplyTo = value_7, Subject = value_8, Tags = value_9, Text = value_10, To = value_11 }
 end
 
-function M.write_SendMessageParams_gives(value)
-	--: is(value, SendMessageParams_gives)
+function M.json_from_SendMessageParams_result(value)
+	--: is(value, SendMessageParams_result)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	local v1 = value.ID
-	if v1 ~= nil then fields.ID = M.write_text(v1) end
+	local value_1 = value.ID
+	if value_1 ~= nil then fields.ID = M.json_from_text(value_1) end
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SendMessageParams_gives(value)
+function M.SendMessageParams_result_from_json(value)
 	--: is(value, Optional(Json))
-	--: returns(Optional(SendMessageParams_gives))
-	local fields = schema.fields(value)
+	--: returns(Optional(SendMessageParams_result))
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_text(fields.ID)
-	if v1 == nil and M.is_something(fields.ID) then return nil end
-	return { ID = v1 }
+	local value_1 = M.text_from_json(fields.ID)
+	if value_1 == nil and M.is_not_null(fields.ID) then return nil end
+	return { ID = value_1 }
 end
 
-function M.write_SetTagsParams_body(value)
+function M.json_from_SetTagsParams_body(value)
 	--: is(value, SetTagsParams_body)
 	--: returns(Json)
 	local fields = {}
 	--: is(fields, schema.Fields)
-	fields.IDs = M.write_List_of_text(value.IDs)
-	fields.Tags = M.write_List_of_text(value.Tags)
+	fields.IDs = M.json_from_List_of_text(value.IDs)
+	fields.Tags = M.json_from_List_of_text(value.Tags)
 	return { discriminator = "object", fields = fields }
 end
-function M.read_SetTagsParams_body(value)
+function M.SetTagsParams_body_from_json(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(SetTagsParams_body))
-	local fields = schema.fields(value)
+	local fields = schema.fields_from_json(value)
 	if not fields then return nil end
-	local v1 = M.read_List_of_text(fields.IDs)
-	if v1 == nil then return nil end
-	local v2 = M.read_List_of_text(fields.Tags)
-	if v2 == nil then return nil end
-	return { IDs = v1, Tags = v2 }
+	local value_1 = M.List_of_text_from_json(fields.IDs)
+	if value_1 == nil then return nil end
+	local value_2 = M.List_of_text_from_json(fields.Tags)
+	if value_2 == nil then return nil end
+	return { IDs = value_1, Tags = value_2 }
 end
 
-function M.GetHeadersParams(connection, arguments, done, hearing)
+function M.GetHeadersParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, GetHeadersParams_takes)
-	--: is(done, Function({ Optional(Map(String, List(String))), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.ID = M.write_text(arguments.ID)
-	return connection.call("GetHeadersParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_Map_of_List_of_text(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, GetHeadersParams_arguments)
+	--: is(callback, Function({ Optional(Map(String, List(String))), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.ID = M.json_from_text(arguments.ID)
+	return connection.call("GetHeadersParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.Map_of_List_of_text_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.DownloadRawParams(connection, arguments, done, hearing)
+function M.DownloadRawParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, DownloadRawParams_takes)
-	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.ID = M.write_text(arguments.ID)
-	return connection.call("DownloadRawParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, DownloadRawParams_arguments)
+	--: is(callback, Function({ Optional(String), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.ID = M.json_from_text(arguments.ID)
+	return connection.call("DownloadRawParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.text_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.DeleteMessagesParams(connection, arguments, done, hearing)
+function M.DeleteMessagesParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, DeleteMessagesParams_takes)
-	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.body
-	if v1 ~= nil then own.body = M.write_DeleteMessagesParams_body(v1) end
-	return connection.call("DeleteMessagesParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, DeleteMessagesParams_arguments)
+	--: is(callback, Function({ Optional(String), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.body
+	if value_1 ~= nil then argument_fields.body = M.json_from_DeleteMessagesParams_body(value_1) end
+	return connection.call("DeleteMessagesParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.text_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.GetMessagesParams(connection, arguments, done, hearing)
+function M.GetMessagesParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, GetMessagesParams_takes)
-	--: is(done, Function({ Optional(MessagesSummary), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.start
-	if v1 ~= nil then own.start = M.write_number(v1) end
-	local v2 = arguments.limit
-	if v2 ~= nil then own.limit = M.write_number(v2) end
-	return connection.call("GetMessagesParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, GetMessagesParams_arguments)
+	--: is(callback, Function({ Optional(MessagesSummary), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.start
+	if value_1 ~= nil then argument_fields.start = M.json_from_number(value_1) end
+	local value_2 = arguments.limit
+	if value_2 ~= nil then argument_fields.limit = M.json_from_number(value_2) end
+	return connection.call("GetMessagesParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.MessagesSummary_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.SetReadStatusParams(connection, arguments, done, hearing)
+function M.SetReadStatusParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, SetReadStatusParams_takes)
-	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.body
-	if v1 ~= nil then own.body = M.write_SetReadStatusParams_body(v1) end
-	local v2 = arguments.tz
-	if v2 ~= nil then own.tz = M.write_text(v2) end
-	return connection.call("SetReadStatusParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, SetReadStatusParams_arguments)
+	--: is(callback, Function({ Optional(String), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.body
+	if value_1 ~= nil then argument_fields.body = M.json_from_SetReadStatusParams_body(value_1) end
+	local value_2 = arguments.tz
+	if value_2 ~= nil then argument_fields.tz = M.json_from_text(value_2) end
+	return connection.call("SetReadStatusParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.text_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.SearchParams(connection, arguments, done, hearing)
+function M.SearchParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, SearchParams_takes)
-	--: is(done, Function({ Optional(MessagesSummary), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	own.query = M.write_text(arguments.query)
-	local v2 = arguments.start
-	if v2 ~= nil then own.start = M.write_text(v2) end
-	local v3 = arguments.limit
-	if v3 ~= nil then own.limit = M.write_text(v3) end
-	local v4 = arguments.tz
-	if v4 ~= nil then own.tz = M.write_text(v4) end
-	return connection.call("SearchParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_MessagesSummary(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, SearchParams_arguments)
+	--: is(callback, Function({ Optional(MessagesSummary), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	argument_fields.query = M.json_from_text(arguments.query)
+	local value_2 = arguments.start
+	if value_2 ~= nil then argument_fields.start = M.json_from_text(value_2) end
+	local value_3 = arguments.limit
+	if value_3 ~= nil then argument_fields.limit = M.json_from_text(value_3) end
+	local value_4 = arguments.tz
+	if value_4 ~= nil then argument_fields.tz = M.json_from_text(value_4) end
+	return connection.call("SearchParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.MessagesSummary_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.SendMessageParams(connection, arguments, done, hearing)
+function M.SendMessageParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, SendMessageParams_takes)
-	--: is(done, Function({ Optional(SendMessageParams_gives), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.body
-	if v1 ~= nil then own.body = M.write_SendMessageParams_body(v1) end
-	return connection.call("SendMessageParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_SendMessageParams_gives(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, SendMessageParams_arguments)
+	--: is(callback, Function({ Optional(SendMessageParams_result), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.body
+	if value_1 ~= nil then argument_fields.body = M.json_from_SendMessageParams_body(value_1) end
+	return connection.call("SendMessageParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.SendMessageParams_result_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.GetAllTags(connection, arguments, done, hearing)
+function M.GetAllTags(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, GetAllTags_takes)
-	--: is(done, Function({ Optional(List(String)), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	return connection.call("GetAllTags", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_List_of_text(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, GetAllTags_arguments)
+	--: is(callback, Function({ Optional(List(String)), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	return connection.call("GetAllTags", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.List_of_text_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 
-function M.SetTagsParams(connection, arguments, done, hearing)
+function M.SetTagsParams(connection, arguments, callback, handlers)
 	--: is(connection, services.Connection)
-	--: is(arguments, SetTagsParams_takes)
-	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	--: returns(services.Call)
-	local own = {}
-	--: is(own, services.Arguments)
-	local v1 = arguments.body
-	if v1 ~= nil then own.body = M.write_SetTagsParams_body(v1) end
-	return connection.call("SetTagsParams", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	--: is(arguments, SetTagsParams_arguments)
+	--: is(callback, Function({ Optional(String), services.CallOutcome }, {}))
+	--: is(handlers, Optional(services.ProgressHandlers))
+	--: returns(results.Operation)
+	local argument_fields = {}
+	--: is(argument_fields, services.Arguments)
+	local value_1 = arguments.body
+	if value_1 ~= nil then argument_fields.body = M.json_from_SetTagsParams_body(value_1) end
+	return connection.call("SetTagsParams", argument_fields, { on_partial_result = handlers and handlers.on_partial_result, on_progress = handlers and handlers.on_progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then callback(M.text_from_json(outcome.value), outcome) else callback(nil, outcome) end
 	end })
 end
 

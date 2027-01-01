@@ -104,8 +104,8 @@ function M.list_due_times(times, zone, from, to, most)
 		all[#all + 1] = at
 	end
 	local first, last = zone.date(from), zone.date(to)
-	local start = http.days(first.year, first.month, first.day)
-	local count = math.min(http.days(last.year, last.month, last.day) - start, LONGEST_DAYS)
+	local start = http.unix_day_from_date(first.year, first.month, first.day)
+	local count = math.min(http.unix_day_from_date(last.year, last.month, last.day) - start, LONGEST_DAYS)
 	for i = 0, count do
 		if #all >= most then break end
 		local noon = zone.date((start + i) * DAY + DAY / 2 - zone.offset_seconds((start + i) * DAY))

@@ -59,7 +59,7 @@ local IN_TEXT = { show_changes = true, show_changes_since_commit = true } --: is
 local function packed(around, content)
 	--: is(around, way.ViewerContext); is(content, Optional(String))
 	--: returns(Packed)
-	local now, noted, version = content, changes.new(), 1
+	local now, noted, version = content, changes.create_change_log(), 1
 	local name = around.resource.name
 	local view = { page = function()
 		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, header_elements = {}, main_element = { discriminator = "group", key = "nothing", children = {} } }
@@ -79,7 +79,7 @@ local function packed(around, content)
 		end)
 	end, is_paper = true } --: is(view, way.View)
 	return { view = view, content = function() return now or "" end, version = function()
-		noted:read("content")
+		noted:record_read("content")
 		return version
 	end }
 end
@@ -98,7 +98,7 @@ function M.new(o)
 			local get_text = view and view.text
 			local field = get_text and get_text() or nil
 			if not view or not field and not bytes then return told(view) end
-			local text, noted, saved, scale = view, changes.new(), around.saved_state, 1
+			local text, noted, saved, scale = view, changes.create_change_log(), around.saved_state, 1
 			local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 			local chosen, kept_scale = nil, before.scale --: is(chosen, Optional(String))
 			if before.as == "formatted" or before.as == "text" then chosen = before.as == "text" and "text" or "formatted" end
@@ -233,7 +233,7 @@ function M.new(o)
 			end
 			local zoom = text.zoom
 			local made = { page = function()
-				noted:read("as")
+				noted:record_read("as")
 				-- Also what is said about the file, such as that another program has changed it.
 				local page = text.page()
 				local document = look()
@@ -267,12 +267,12 @@ function M.new(o)
 				if one then one.close() end
 				text.close(tell)
 			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, notes = function()
-				noted:read("as")
+				noted:record_read("as")
 				local notes = text.notes
 				if not is_text or not notes then return nil, false end
 				return notes()
 			end, tools = tools, begins_editing = text.begins_editing, text = function()
-				noted:read("as")
+				noted:record_read("as")
 				return is_text and field or nil
 			end, go_to_text = field and function()
 				if not is_text then show("text") end
@@ -286,7 +286,7 @@ function M.new(o)
 				if comes_back then all.comes_back = true end
 				return { discriminator = "object", fields = all }
 			end, actions = function()
-				noted:read("as")
+				noted:record_read("as")
 				local out, of_text = {}, {} --: is(out, List(invoking.Action)); is(of_text, Set(String))
 				local function add(id, as)
 					--: is(id, String); is(as, String)

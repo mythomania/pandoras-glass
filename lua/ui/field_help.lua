@@ -91,7 +91,7 @@ function M.new(options)
 	local popup, cancel_request, hovered_byte = nil, do_nothing, nil --: is(popup, Optional(HelpPopupContent)); is(cancel_request, Function({}, {})); is(hovered_byte, Optional(Number))
 	-- cancel_request: cancels the request whose result opens the next popup. hover_change_count: changes whenever the pointer moves to
 	-- something else.
-	local self = setmetatable({ options = options, edited_text = edited_text, assisted_text = assistants, popup = popup, cancel_request = cancel_request, hovered_byte = hovered_byte, hover_change_count = 0, is_popup_hovered = false, has_unhandled_edit = false, stop_following_edits = do_nothing, changes = change_tracking.new() }, Help)
+	local self = setmetatable({ options = options, edited_text = edited_text, assisted_text = assistants, popup = popup, cancel_request = cancel_request, hovered_byte = hovered_byte, hover_change_count = 0, is_popup_hovered = false, has_unhandled_edit = false, stop_following_edits = do_nothing, changes = change_tracking.create_change_log() }, Help)
 	self.stop_following_edits = edited_text:subscribe_to_changes(function(start_byte, end_byte, text)
 		assistants:on_text_replaced(start_byte, end_byte, text)
 		self.has_unhandled_edit = true
@@ -525,7 +525,7 @@ end
 -- Returns the content of the popup as text for screen readers, or "" if there is no popup.
 function Help:get_announcement()
 	--: returns(String)
-	self.changes:read("")
+	self.changes:record_read("")
 	local popup = self.popup
 	if not popup then return "" end
 	local active, count, parts = popup.popup_items[popup.active_item_index], #popup.popup_items, {} --: is(parts, List(String))

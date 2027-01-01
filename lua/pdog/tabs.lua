@@ -108,7 +108,7 @@ function M.new(o)
 	-- by_own: by the id of a tab's window. by_id: by what is kept as `group`.
 	local by_own, by_id, count = {}, {}, 0 --: is(by_own, Map(Number, Group)); is(by_id, Map(String, Group))
 	local opening = {} --: is(opening, Map(String, Opening))
-	local noted = changes.new()
+	local noted = changes.create_change_log()
 	local function wrote()
 		noted:record_change("tabs")
 		o.on_state_changed()
@@ -282,7 +282,7 @@ function M.new(o)
 		return fields
 	end
 	local tabbing = { list = function(own)
-		noted:read("tabs")
+		noted:record_read("tabs")
 		local all = all_of(own)
 		if #all < 2 then return nil end
 		local out = {} --: is(out, List(presentations.Tab))

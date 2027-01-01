@@ -10,7 +10,7 @@ local local_times = require("schedules.local_times")
 local logs = require("logs.log")
 local property = require("search.property")
 local results = require("results")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 --: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }) }
 --: extends(Tools, results.EventLoop)
@@ -55,7 +55,7 @@ return function(options)
 		if priority then add("facility", tostring(math.floor(priority / 8))) end
 		local at_text, host, program, process, id, data = rest:match("^1 (%S+) (%S+) (%S+) (%S+) (%S+) (.*)$")
 		if at_text and host and program and process and id and data then
-			local at = times.seconds(at_text)
+			local at = rfc3339.unix_seconds_from_timestamp(at_text)
 			if not at then return nil end
 			add("host", host)
 			add("message id", id)
@@ -96,7 +96,7 @@ return function(options)
 			for _ = 1, 10 do
 				local moment = zone.seconds({ year = year, month = m, day = d, hour = tonumber(hour) or 0, minute = tonumber(minute) or 0, second = tonumber(second) or 0 })
 				-- Clocks are set, and lines from computers in other time zones can be hours ahead, so a little later is still before.
-				if moment <= following + DAY and not (m == 2 and d == 29 and http.days(year, 3, 1) - http.days(year, 2, 1) == 28) then
+				if moment <= following + DAY and not (m == 2 and d == 29 and http.unix_day_from_date(year, 3, 1) - http.unix_day_from_date(year, 2, 1) == 28) then
 					at = moment
 					break
 				end
@@ -104,7 +104,7 @@ return function(options)
 			end
 		else
 			local stamp, after = rest:match("^(%d%d%d%d%-%d%d%-%d%d[T ]%S+) (.*)$")
-			at, own = stamp and times.seconds(stamp), after
+			at, own = stamp and rfc3339.unix_seconds_from_timestamp(stamp), after
 		end
 		if not at or not own then return nil end
 		local where, what = own:match("^(%S+) (.*)$")

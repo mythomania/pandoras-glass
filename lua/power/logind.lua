@@ -4,7 +4,7 @@
 --   uptime_ms(): since the computer was started, with the time that it slept, such as from /proc/uptime. tools.now_ms has to leave that out
 --
 -- Whether it can sleep is asked once. Somebody can be asked for a password before it does something. What only delays it, such as a program that saves its files, isn't in the way.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local calls = require("dbus.calls")
 local computers = require("power.power_control")
 local libc = require("c.libc")
@@ -18,7 +18,7 @@ local M = {}
 --: Options = { tools = results.EventLoop, service = services.Service, close = Function({ libc.Descriptor }, {}), name = String, uptime_ms = Function({}, { Number }) }
 
 local PATH = "/org/freedesktop/login1"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS }
 --: is(OPTIONS, services.CallOptions)
 -- With time for a password.
 local PATIENT = { timeout_ms = 300000, may_ask = true }
@@ -39,7 +39,7 @@ function M.find(options, told)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return manager.call.ListInhibitors(object, OPTIONS, done) end, fail, function(answer)
+		results_from_bus_calls.run_call(steps, false, function(done) return manager.call.ListInhibitors(object, OPTIONS, done) end, fail, function(answer)
 			local who = {} --: is(who, List(String))
 			for _, one in ipairs(answer.inhibitors) do
 				if one.item4 == "block" and (":" .. one.item1 .. ":"):find(":" .. what .. ":", 1, true) then who[#who + 1] = one.item2 .. (one.item3 ~= "" and ": " .. one.item3 or "") end
@@ -55,7 +55,7 @@ function M.find(options, told)
 		return function(hear)
 			--: is(hear, results.ResultCallback(results.NoValue))
 			local steps = results.create_operation_sequence()
-			unless_kept(steps, "shutdown", hear, function() bus_outcomes.ask(steps, true, start, hear, function() hear(results.success_without_value) end) end)
+			unless_kept(steps, "shutdown", hear, function() results_from_bus_calls.run_call(steps, true, start, hear, function() hear(results.success_without_value) end) end)
 			return steps.operation
 		end
 	end
@@ -86,7 +86,7 @@ function M.find(options, told)
 						finish(results.success_without_value)
 					end
 				end)
-				bus_outcomes.ask(steps, true, start, finish, function()
+				results_from_bus_calls.run_call(steps, true, start, finish, function()
 					if is_over then return end
 					steps.set_current_operation({ cancel = function() finish({ discriminator = "unclear", error_message = "it's on its way to sleep" }) end })
 				end)
@@ -100,7 +100,7 @@ function M.find(options, told)
 		--: is(hear, results.ResultCallback(computers.Hold))
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
-		bus_outcomes.ask(steps, true, function(done) return manager.call.Inhibit(object, "idle:sleep:shutdown", options.name, why, "block", OPTIONS, done) end, hear, function(answer)
+		results_from_bus_calls.run_call(steps, true, function(done) return manager.call.Inhibit(object, "idle:sleep:shutdown", options.name, why, "block", OPTIONS, done) end, hear, function(answer)
 			local is_held = true
 			local hold = { let_go = function(gone)
 				--: is(gone, results.ResultCallback(results.NoValue))
@@ -133,8 +133,8 @@ function M.find(options, told)
 	end
 
 	local steps = results.create_operation_sequence()
-	bus_outcomes.ask(steps, false, function(done) return manager.call.CanSuspend(object, OPTIONS, done) end, told, function(suspend)
-		bus_outcomes.ask(steps, false, function(done) return manager.call.CanHibernate(object, OPTIONS, done) end, told, function(hibernate)
+	results_from_bus_calls.run_call(steps, false, function(done) return manager.call.CanSuspend(object, OPTIONS, done) end, told, function(suspend)
+		results_from_bus_calls.run_call(steps, false, function(done) return manager.call.CanHibernate(object, OPTIONS, done) end, told, function(hibernate)
 			-- "challenge": with a password. "na": the computer can't. "no": this user may not
 			local function can(result)
 				--: is(result, String)

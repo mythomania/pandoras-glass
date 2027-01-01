@@ -10,7 +10,7 @@ local json = require("web.json")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
 local source_mapped_xml = require("documents.source_mapped_xml")
-local json_schema = require("net.schema")
+local json_schema = require("net.json_schema")
 local zip_format = require("files.formats.zip")
 
 local M = {}
@@ -211,12 +211,12 @@ local function parse_parts(part_texts)
 				for key in field_arguments:gmatch("\\m%s+(%S+)") do cited_sources[#cited_sources + 1] = { key = key, prefix = "", suffix = "" } end
 			elseif instruction:find("CSL_CITATION", 1, true) then
 				-- Zotero and Mendeley store the citation as JSON.
-				local csl_citation = json_schema.fields(json.parse(instruction:match("(%{.*%})") or "", 50)) or NO_FIELDS
-				for _, citation_item in ipairs(json_schema.items(csl_citation.citationItems) or {}) do
-					local item = json_schema.fields(citation_item) or NO_FIELDS
-					local item_data = json_schema.fields(item.itemData) or NO_FIELDS
-					local key, locator = item_data["citation-key"] or item_data.id or item.id, json_schema.text(item.locator)
-					cited_sources[#cited_sources + 1] = { key = (type(key) == "string" or type(key) == "number") and tostring(key) or "?", prefix = json_schema.text(item.prefix) or "", suffix = (locator and "p. " .. locator or "") .. (json_schema.text(item.suffix) or "") }
+				local csl_citation = json_schema.fields_from_json(json.parse(instruction:match("(%{.*%})") or "", 50)) or NO_FIELDS
+				for _, citation_item in ipairs(json_schema.items_from_json(csl_citation.citationItems) or {}) do
+					local item = json_schema.fields_from_json(citation_item) or NO_FIELDS
+					local item_data = json_schema.fields_from_json(item.itemData) or NO_FIELDS
+					local key, locator = item_data["citation-key"] or item_data.id or item.id, json_schema.text_from_json(item.locator)
+					cited_sources[#cited_sources + 1] = { key = (type(key) == "string" or type(key) == "number") and tostring(key) or "?", prefix = json_schema.text_from_json(item.prefix) or "", suffix = (locator and "p. " .. locator or "") .. (json_schema.text_from_json(item.suffix) or "") }
 				end
 			end
 			if #cited_sources > 0 then return add_mark({ discriminator = "citation", start_byte = start_byte, end_byte = end_byte, cited_sources = cited_sources }) end

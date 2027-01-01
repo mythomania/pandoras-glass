@@ -5,12 +5,12 @@
 local addresses = require("net.urls")
 local folders = require("folders.folder")
 local results = require("results")
-local visiting = require("net.fetch_url")
+local visiting = require("net.url_fetcher")
 
 return function(tools, visitor, address, place, told)
 	--: is(tools, results.EventLoop)
-	--: is(visitor, visiting.Visitor)
-	--: is(address, addresses.Address)
+	--: is(visitor, visiting.UrlFetcher)
+	--: is(address, addresses.Url)
 	--: is(place, folders.EntryDestination)
 	--: is(told, results.ResultCallback(folders.FileEntry))
 	local waiting, count, total, status, ended, writing, is_over, is_writing, hearing = {}, 0, nil, "", false, nil, false, false, {}
@@ -66,10 +66,10 @@ return function(tools, visitor, address, place, told)
 			go_on()
 		end)
 	end
-	running = visitor.ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(_, head)
+	running = visitor.request_url({ method = "GET", url = address, headers = {}, body = "" }, { on_response_head = function(_, head)
 		if head.status < 200 or head.status > 299 then status = ("%d %s"):format(head.status, head.reason) end
 		total = tonumber(head.headers["content-length"] or "")
-	end, body = function(bytes)
+	end, on_response_bytes = function(bytes)
 		if status ~= "" or is_over then return end
 		count = count + #bytes
 		waiting[#waiting + 1] = bytes

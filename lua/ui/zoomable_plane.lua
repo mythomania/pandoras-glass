@@ -136,7 +136,7 @@ function M.new(saved)
 	--: returns(PlaneView)
 	local plane = setmetatable({ fit_mode = saved and saved.fit_mode, scale = saved and saved.scale or 1, displayed_scale = nil, zoom_center = nil, pending_scroll = nil, drag_position = nil, left = 0, top = 0, area_to_reveal = nil, list_selection = nil, last_scroll_request_id = 0, pressed_mark_key = nil, is_focus_requested = false,
 		area_selection = nil, tool = nil, is_tool_active = false, tool_cursor_shape = nil, content_width = 0, content_height = 0, view_size = EMPTY_SIZE, resizable_window = nil, requested_view = nil, pending_zoom = nil, is_resize_pending = false, is_partly_hidden = false, on_pointer_move = nil,
-		default_fit_mode = "whole", is_centered = false, fitted_area = nil, is_new = saved == nil, last_position = nil, changes = change_tracking.new() }, PlaneView)
+		default_fit_mode = "whole", is_centered = false, fitted_area = nil, is_new = saved == nil, last_position = nil, changes = change_tracking.create_change_log() }, PlaneView)
 	--: is(plane.displayed_scale, Optional(Number))
 	--: is(plane.zoom_center, Optional(Point))
 	--: is(plane.pending_scroll, Optional(Point))
@@ -162,7 +162,7 @@ end
 -- Returns how many logical pixels a unit of the plane is.
 function PlaneView:get_scale()
 	--: returns(Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.displayed_scale or self.scale
 end
 
@@ -485,19 +485,19 @@ end
 
 function PlaneView:is_selecting_area()
 	--: returns(Boolean)
-	self.changes:read("area")
+	self.changes:record_read("area")
 	return self.area_selection ~= nil
 end
 
 -- Returns the area to display during a selection, or nil. If only the first corner is set, returns a small area there.
 function PlaneView:get_visible_selected_area()
 	--: returns(Optional(PlaneArea))
-	self.changes:read("area")
+	self.changes:record_read("area")
 	local area_selection = self.area_selection
 	if not area_selection then return nil end
 	local corner = area_selection.first_corner
 	if not corner then return area_selection.area end
-	self.changes:read("")
+	self.changes:record_read("")
 	local size = max(1, floor(CORNER_MARKER_SIZE_PX / (self.displayed_scale or 1) + 0.5))
 	local marker_area = { x = corner.x - floor(size / 2), y = corner.y - floor(size / 2), width = size, height = size }
 	--: is(marker_area, PlaneArea)
@@ -835,7 +835,7 @@ end
 -- Returns whether a part of the plane is outside of the view, or will be when the window has the requested size.
 function PlaneView:is_partly_visible()
 	--: returns(Boolean)
-	self.changes:read("pans")
+	self.changes:record_read("pans")
 	local requested_view = self.requested_view
 	if requested_view then return not requested_view.shows_whole_plane end
 	return self.is_partly_hidden
@@ -853,8 +853,8 @@ end
 function PlaneView:get_control(plane_content)
 	--: is(plane_content, PlaneContent)
 	--: returns(controls.ControlProperties)
-	self.changes:read("asks")
-	self.changes:read("pans")
+	self.changes:record_read("asks")
+	self.changes:record_read("pans")
 	return {
 		role = "group", name = plane_content.accessible_name, is_focusable = true, is_focus_requested = self.is_focus_requested, get_pixels_per_unit = function() return self.content_width > 1 and self.displayed_scale or nil end,
 		on_focus_change = function(focus_change) if focus_change.is_focused then self.is_focus_requested = false end end,

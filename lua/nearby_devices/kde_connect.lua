@@ -3,7 +3,7 @@
 --
 -- Its daemon connects to all that it can reach by itself, so there is nothing to connect or disconnect. When something pairs, the other device asks its person whether the code is the same and
 -- decides alone; whoever says here that it isn't takes the request back. It has no radio of its own, and the charge isn't told: that's one of its plugins.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local daemon_made = require("dbus.made.org_kde_kdeconnect_daemon")
 local device_made = require("dbus.made.org_kde_kdeconnect_device")
 local nearby = require("nearby_devices.nearby_device")
@@ -14,7 +14,7 @@ local services = require("dbus.service")
 --: Known = { path = String, own = device_made.Properties }
 
 local ROOT = "/modules/kdeconnect"
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS } --: is(OPTIONS, services.CallOptions)
 -- PairState (core/pairstate.h). A request ends by itself after 30 s, on both sides (core/pairinghandler.cpp).
 local NOT_PAIRED, PAIRED = 0, 3
 local AGAIN_MS = 1000
@@ -63,7 +63,7 @@ return function(tools, service)
 			finish(trouble)
 		end
 		stop_state = device_made.hear.pairStateChanged(device, function(signal, problem)
-			if not signal then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
+			if not signal then return finish(results_from_bus_calls.error_result_from_problem(problem, true)) end
 			if signal.pairState == PAIRED then
 				local paired = { discriminator = "paired" } --: is(paired, nearby.Paired)
 				return finish(results.success(paired))
@@ -71,8 +71,8 @@ return function(tools, service)
 			if signal.pairState == NOT_PAIRED then finish(results.failed("the other device didn't agree")) end
 		end)
 		stop_failed = device_made.hear.pairingFailed(device, function(signal) if signal then finish(results.failed(signal.error)) end end)
-		bus_outcomes.ask(steps, true, function(done) return device_made.call.requestPairing(device, OPTIONS, done) end, fail, function()
-			bus_outcomes.ask(steps, false, function(done) return device_made.read.verificationKey(device, OPTIONS, done) end, fail, function(code)
+		results_from_bus_calls.run_call(steps, true, function(done) return device_made.call.requestPairing(device, OPTIONS, done) end, fail, function()
+			results_from_bus_calls.run_call(steps, false, function(done) return device_made.read.verificationKey(device, OPTIONS, done) end, fail, function(code)
 				local own = tell
 				if ended or not own then return end
 				tell = nil
@@ -97,7 +97,7 @@ return function(tools, service)
 		local type_, is_paired, is_there = own.type, own.isPaired == true, own.isReachable == true
 		return { name = own.name or "", what = type_ and WHAT[type_], belongs_here = is_paired, is_connected = is_paired and is_there, charge = nil,
 			pair = not is_paired and is_there and function(told) return pair(known.path, told) end or nil, connect = nil, disconnect = nil,
-			forget = is_paired and function(told) return bus_outcomes.tell_done(function(done) return device_made.call.unpair(object, OPTIONS, done) end, told) end or nil }
+			forget = is_paired and function(told) return results_from_bus_calls.start_operation_without_value(function(done) return device_made.call.unpair(object, OPTIONS, done) end, told) end or nil }
 	end
 
 	local function find(steps, fail, next_)
@@ -105,7 +105,7 @@ return function(tools, service)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Known) }, {}))
 		--: returns()
-		bus_outcomes.ask(steps, false, function(done) return daemon_made.call.devices(daemon, false, false, OPTIONS, done) end, fail, function(answer)
+		results_from_bus_calls.run_call(steps, false, function(done) return daemon_made.call.devices(daemon, false, false, OPTIONS, done) end, fail, function(answer)
 			local all, at = {}, 0
 			--: is(all, List(Known))
 			local function next_one()
@@ -114,7 +114,7 @@ return function(tools, service)
 				local id = answer.item1[at]
 				if not id then return next_(all) end
 				local path = ROOT .. "/devices/" .. id
-				bus_outcomes.ask(steps, false, function(done)
+				results_from_bus_calls.run_call(steps, false, function(done)
 					local own = { stop = function() end }
 					local following = device_made.follow(service.object(path), OPTIONS, function(now, problem)
 						own.stop()

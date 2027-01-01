@@ -2,7 +2,7 @@
 local nix_env = require("commands.made.nix-env").itself
 local results = require("results")
 local command_queue = require("repositories.command_queue")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -22,7 +22,7 @@ function M.list_generations(runner, profile_path, operation_sequence, on_failure
 		for line in output:gmatch("[^\n]+") do
 			local number_text, date, time, remaining_text = line:match("^%s*(%d+)%s+(%d+%-%d+%-%d+) (%d+:%d+:%d+)(.*)$")
 			local generation_number = tonumber(number_text or "")
-			if generation_number and date and time then generations[#generations + 1] = { number = generation_number, made_at_unix_seconds = times.seconds(date .. "T" .. time .. "Z"), is_current = remaining_text ~= nil and remaining_text:find("(current)", 1, true) ~= nil } end
+			if generation_number and date and time then generations[#generations + 1] = { number = generation_number, made_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(date .. "T" .. time .. "Z"), is_current = remaining_text ~= nil and remaining_text:find("(current)", 1, true) ~= nil } end
 		end
 		table.sort(generations, function(a, b) return a.number > b.number end)
 		callback(generations)

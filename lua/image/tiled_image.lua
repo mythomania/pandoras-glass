@@ -31,7 +31,7 @@ local PREFETCH_MARGIN_RATIO = 0.5
 -- frames of an animation, "" is only recorded when all visible tiles of a frame are loaded.
 -- get_last_error_message(): Returns the error of the last fetch, or nil. Tiles that failed aren't fetched again.
 -- release(): Discards all tiles and cancels all fetches.
---: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, find_tile = Function({ Tile }, { Optional(I) }), request_tiles = Function({ TileRequester, List(Tile), List(Tile) }, {}), changes = changes.Changes, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
+--: function TiledImage(I) return { width = Number, height = Number, coarsest_mipmap_level = Number, finest_mipmap_level = Number, frame_count = Number, has_alpha = Boolean, find_tile = Function({ Tile }, { Optional(I) }), request_tiles = Function({ TileRequester, List(Tile), List(Tile) }, {}), changes = changes.ChangeLog, get_last_error_message = Function({}, { Optional(String) }), release = Function({}, {}) } end
 --: function TiledImageOptions(I) return { source = TileSource(I), tile_cache = TileCache, max_concurrent_fetches = Number } end
 -- Requesters are distinguished by the identity of this table.
 --: TileRequester = {}
@@ -92,7 +92,7 @@ end
 function M.create_tiled_image(options)
 	--: is(options, TiledImageOptions(I))
 	--: returns(TiledImage(I))
-	local source, tile_cache, image_changes = options.source, options.tile_cache, changes.new()
+	local source, tile_cache, image_changes = options.source, options.tile_cache, changes.create_change_log()
 	local coarsest_level = mipmap_tiles.get_coarsest_level(source.width, source.height)
 	local entries, has_failed, requests, fetches, last_error_message = {}, {}, {}, {}, nil
 	--: is(entries, Map(String, TileEntry(I)))

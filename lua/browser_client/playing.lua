@@ -59,7 +59,7 @@ function M.new(browser, put_there, from)
 		local node = browser.document.createElement("video")
 		local video = browser.HTMLVideoElement.of(node)
 		if not type_ or not video then return told(nil) end
-		local noted, trouble = changes.new(), nil --: is(trouble, Optional(String))
+		local noted, trouble = changes.create_change_log(), nil --: is(trouble, Optional(String))
 		local worked, at = pcall(function() return values.expect_number(values.expect_fields(around.saved_state).at) end)
 		at = worked and at or 0
 		node.setAttribute("aria-label", around.resource.name)
@@ -196,7 +196,7 @@ function M.new(browser, put_there, from)
 		end
 		local function size()
 			--: returns(Number, Number)
-			noted:read("size")
+			noted:record_read("size")
 			if video.videoWidth > 0 and video.videoHeight > 0 then return video.videoWidth, video.videoHeight end
 			if figure then return PICTURE_WIDE, SOUND_HIGH + PICTURE_HIGH + 8 end
 			if is_sound or video.readyState > 0 then return SOUND_WIDE, SOUND_HIGH end
@@ -213,10 +213,10 @@ function M.new(browser, put_there, from)
 			local wide, high = size()
 			return video.videoWidth > 0 and wide / high or nil
 		end, get_status_message = function()
-			noted:read("says")
+			noted:record_read("says")
 			return trouble
 		end, actions = function() return actions end, label = function(id)
-			noted:read("playing")
+			noted:record_read("playing")
 			if id == "play_pause" then return video.paused and "Play" or "Pause" end
 			return id == "mute" and video.muted and "Unmute" or nil
 		end, serialize_state = function()

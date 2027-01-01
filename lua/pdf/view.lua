@@ -79,7 +79,7 @@ function M.new(options)
 	--: returns(View)
 	local spots, drawn, lettered, waiting, draws, arranges, texts, found = {}, {}, {}, {}, {}, {}, {}, {}
 	--: is(spots, Map(Number, Spot)); is(drawn, Map(Number, Drawn)); is(lettered, Map(Number, Lettered)); is(waiting, Map(Number, List(Function({}, {})))); is(draws, Map(String, elements.DrawFunction)); is(arranges, Map(String, elements.LayoutManager)); is(texts, List(String)); is(found, List(Match))
-	local self = setmetatable({ options = options, document = options.document, scroll_bar_state = bars.new(), has_fixed_size = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
+	local self = setmetatable({ options = options, document = options.document, scroll_bar_state = bars.new(), has_fixed_size = false, changes = changes.create_change_log(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
 		arranges = arranges, texts = texts, found = found, wanted = "", looked = 0, looking = false, seeks = nil, origin = nil, own_scale = nil, w = 0, h = 0, wide = 0, clock = 0, is_busy = false, is_due = false, is_closed = false,
 		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searchable_content = nil, marks = 0, sizes = 0 }, View)
 	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searchable_content, Optional(searching.SearchableContent)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
@@ -153,8 +153,8 @@ end
 
 function View:page()
 	local place = place_of(self)
-	place.changes:read("")
-	self.changes:read("sizes")
+	place.changes:record_read("")
+	self.changes:record_read("sizes")
 	-- The one that a line a third below the top goes through.
 	for page, spot in pairs(self.spots) do if spot.y <= self.h / 3 and spot.y + spot.h + GAP > self.h / 3 then return page end end
 	return max(1, min(self.document.count, place.item_key and page_of(place.item_key) or place.item_index))
@@ -699,8 +699,8 @@ function searched(self)
 		local match = self.found[(at + by - 1) % count + 1]
 		if match then show_match(self, match) end
 	end, get_state = function()
-		self.changes:read("found")
-		self.changes:read("marks")
+		self.changes:record_read("found")
+		self.changes:record_read("marks")
 		local at = current(self)
 		local match = at and self.found[at]
 		return { match_count = #self.found, current_match_index = at, is_complete = self.wanted == "" or self.looked >= self.document.count, current_match_text = match and match.said or "" }
@@ -779,9 +779,9 @@ local function item(self, key)
 	--: returns(elements.Element)
 	local page = page_of(key)
 	local own = page_drawn(self, page)
-	self.changes:read("page " .. key)
-	self.changes:read("marks")
-	self.changes:read("sizes")
+	self.changes:record_read("page " .. key)
+	self.changes:record_read("marks")
+	self.changes:record_read("sizes")
 	local draw = self.draws[key]
 	if not draw then
 		draw = function(list, w, h, _, status) draw_page(self, page, list, w, h, status) end

@@ -101,7 +101,7 @@ end
 function M.new(o)
 	--: is(o, Options)
 	--: returns(GraphView)
-	local graph, around, noted = o.graph, o.around, changes.new()
+	local graph, around, noted = o.graph, o.around, changes.create_change_log()
 	local plane, choice = around.kept:get_plane_view("graph"), around.kept:get_list_selection("graph")
 	local open, lines, index_of = {}, {}, {} --: is(open, Set(graphs.Node)); is(lines, List(Line)); is(index_of, Map(String, Number))
 	local searched = nil --: is(searched, Optional(fields.Field))
@@ -156,7 +156,7 @@ function M.new(o)
 	local function line_of(key)
 		--: is(key, Optional(String))
 		--: returns(Optional(Line))
-		noted:read("lines")
+		noted:record_read("lines")
 		return key and lines[index_of[key] or 0] or nil
 	end
 	local function toggle(node, is_open)
@@ -200,14 +200,14 @@ function M.new(o)
 	end
 
 	local source = { count_items = function()
-		noted:read("lines")
+		noted:record_read("lines")
 		return #lines
 	end, find_key_at = function(i)
-		noted:read("lines")
+		noted:record_read("lines")
 		local line = lines[i]
 		return line and line.key
 	end, find_index_of = function(key)
-		noted:read("lines")
+		noted:record_read("lines")
 		local at = index_of[key]
 		if at then return at, true end
 		-- That of the node, if it was closed.

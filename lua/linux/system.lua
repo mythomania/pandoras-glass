@@ -104,7 +104,7 @@ local BUS_MS = 250
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
---: extends(inflate.Decoder, http.Decoder)
+--: extends(inflate.Decoder, http.ContentDecoder)
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
@@ -427,7 +427,7 @@ return function(opts)
 		reading = { start = start, memory = memory, root = opts.root, schedule = socket.schedule, now_ms = process.now_ms } })
 
 	local sqlite = opts.sqlite
-	local open_store = sqlite and keepers({ start = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
+	local open_store = sqlite and keepers({ start_worker_process = companion.start, memory = memory, library = sqlite, schedule = socket.schedule, files = on_disk,
 		random_bytes = random, now_unix_seconds = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })

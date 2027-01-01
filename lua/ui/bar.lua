@@ -15,7 +15,7 @@ ScrollBarState.__index = ScrollBarState
 -- changes: records "" when the visible range changes, and "wanted" when a position is requested.
 function M.new()
 	--: returns(ScrollBarState)
-	local scroll_bar_state = setmetatable({ visible_start = 0, visible_end = 1, view_path = nil, requested_visible_start = nil, grab_offset_px = nil, changes = change_tracking.new() }, ScrollBarState)
+	local scroll_bar_state = setmetatable({ visible_start = 0, visible_end = 1, view_path = nil, requested_visible_start = nil, grab_offset_px = nil, changes = change_tracking.create_change_log() }, ScrollBarState)
 	--: is(scroll_bar_state.grab_offset_px, Optional(Number))
 	return scroll_bar_state
 end
@@ -24,7 +24,7 @@ end
 -- change slightly while the user scrolls.
 function ScrollBarState:get_visible_range()
 	--: returns(Number, Number)
-	self.changes:read("")
+	self.changes:record_read("")
 	return self.visible_start, self.visible_end
 end
 

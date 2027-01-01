@@ -25,8 +25,8 @@ local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
 local running = require("repositories.command_queue")
-local schema = require("net.schema")
-local times = require("services.times")
+local schema = require("net.json_schema")
+local rfc3339 = require("services.rfc3339")
 local words = require("commands.argument_list")
 
 --: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.PathCapability, folder = folders.Folder, identity = String, environment = List(String) }
@@ -106,13 +106,13 @@ return function(options)
 		look(steps, list.call(arguments), fail, function(output)
 			local all = {}
 			--: is(all, List(Logged))
-			for i, one in ipairs(schema.items((json.parse(output))) or {}) do
-				local fields = schema.fields(one)
-				local state, hash, authors = schema.text(fields and fields.state), schema.text(fields and fields.hash), schema.items(fields and fields.authors) or {}
+			for i, one in ipairs(schema.items_from_json((json.parse(output))) or {}) do
+				local fields = schema.fields_from_json(one)
+				local state, hash, authors = schema.text_from_json(fields and fields.state), schema.text_from_json(fields and fields.hash), schema.items_from_json(fields and fields.authors) or {}
 				if not fields or not state or not hash then return fail(results.failed("pijul told something else than its log")) end
-				local first, more = schema.text(fields.message) or "", schema.text(fields.description) or ""
-				all[i] = { hash = hash, state = state, is_first = #authors == 0 and first == "", found = { id = id_of(state, channel), author_name = (schema.text(authors[1]) or ""):gsub(" <[^<>]*>$", ""):gsub(" %(.*%)$", ""),
-					description = first .. (more ~= "" and "\n\n" .. more or ""), saved_at_unix_seconds = times.seconds(schema.text(fields.timestamp) or "") or 0 } }
+				local first, more = schema.text_from_json(fields.message) or "", schema.text_from_json(fields.description) or ""
+				all[i] = { hash = hash, state = state, is_first = #authors == 0 and first == "", found = { id = id_of(state, channel), author_name = (schema.text_from_json(authors[1]) or ""):gsub(" <[^<>]*>$", ""):gsub(" %(.*%)$", ""),
+					description = first .. (more ~= "" and "\n\n" .. more or ""), saved_at_unix_seconds = rfc3339.unix_seconds_from_timestamp(schema.text_from_json(fields.timestamp) or "") or 0 } }
 			end
 			if all[1] then tips[channel] = all[1].state end
 			next_(all)
@@ -125,17 +125,17 @@ return function(options)
 		--: is(next_, Function({ Statuses }, {}))
 		--: returns()
 		look(steps, pijul.status.call({ pijul.status.output_format("json") }), fail, function(output)
-			local fields = schema.fields((json.parse(output)))
-			local changes, untracked, channel = schema.items(fields and fields.changes), schema.items(fields and fields.untracked), schema.text(fields and fields.channel)
+			local fields = schema.fields_from_json((json.parse(output)))
+			local changes, untracked, channel = schema.items_from_json(fields and fields.changes), schema.items_from_json(fields and fields.untracked), schema.text_from_json(fields and fields.channel)
 			if not changes or not untracked or not channel then return fail(results.failed("pijul told something else than what has changed")) end
 			local all = {}
 			--: is(all, List(Status))
 			for i, one in ipairs(changes) do
-				local change = schema.fields(one)
-				local path, whats = schema.text(change and change.path), {}
+				local change = schema.fields_from_json(one)
+				local path, whats = schema.text_from_json(change and change.path), {}
 				--: is(whats, List(String))
 				if not path then return fail(results.failed("pijul told something else than what has changed")) end
-				for _, what in ipairs(schema.items(change and change.status) or {}) do whats[#whats + 1] = schema.text(what) or "" end
+				for _, what in ipairs(schema.items_from_json(change and change.status) or {}) do whats[#whats + 1] = schema.text_from_json(what) or "" end
 				all[i] = { path = path, what = table.concat(whats, " ") }
 			end
 			next_({ channel = channel, changes = all, is_new = #untracked > 0 })
@@ -362,8 +362,8 @@ return function(options)
 				local path = table.remove(left)
 				if not path then return next_(all) end
 				look(steps, pijul.credit.call({ pijul.credit.output_format("json"), pijul.credit.raw("--"), pijul.credit.raw(path) }), fail, function(output)
-					for _, one in ipairs(schema.items((json.parse(output))) or {}) do
-						local fields = schema.fields(one)
+					for _, one in ipairs(schema.items_from_json((json.parse(output))) or {}) do
+						local fields = schema.fields_from_json(one)
 						if fields and fields.type == "conflict" then
 							all[#all + 1] = { path = path, is_in_text = true }
 							break
@@ -462,10 +462,10 @@ return function(options)
 						--: is(clashes, List(Clash)); is(seen, Set(String))
 						for line in output:gmatch("[^\n]+") do
 							--: is(line, String)
-							local fields = schema.fields((json.parse(line)))
-							for _, one in ipairs(schema.items(fields and fields.conflicts) or {}) do
-								local clash = schema.fields(one)
-								local path = schema.text(clash and clash.path)
+							local fields = schema.fields_from_json((json.parse(line)))
+							for _, one in ipairs(schema.items_from_json(fields and fields.conflicts) or {}) do
+								local clash = schema.fields_from_json(one)
+								local path = schema.text_from_json(clash and clash.path)
 								-- Each place in a file is told.
 								if path and not seen[path] then
 									seen[path] = true
@@ -635,13 +635,13 @@ return function(options)
 				look(steps, pijul.credit.call({ pijul.credit.output_format("json"), pijul.credit.raw("--channel=" .. channel), pijul.credit.raw("--"), pijul.credit.raw(path) }), fail, function(output)
 					local all = {}
 					--: is(all, List(repositories.Line))
-					for _, one in ipairs(schema.items((json.parse(output))) or {}) do
-						local fields = schema.fields(one)
-						local content = fields and schema.text(fields.content)
+					for _, one in ipairs(schema.items_from_json((json.parse(output))) or {}) do
+						local fields = schema.fields_from_json(one)
+						local content = fields and schema.text_from_json(fields.content)
 						if content then
 							-- Those that have changed what is beside a line are told too, so it's from the oldest.
 							local oldest = 0
-							for _, hash in ipairs(schema.items(fields and fields.changes) or {}) do oldest = math.max(oldest, place_of[schema.text(hash) or ""] or 0) end
+							for _, hash in ipairs(schema.items_from_json(fields and fields.changes) or {}) do oldest = math.max(oldest, place_of[schema.text_from_json(hash) or ""] or 0) end
 							local by = log[oldest] and log[oldest].found
 							for text in (content:gsub("\n$", "") .. "\n"):gmatch("([^\n]*)\n") do
 								all[#all + 1] = { text = text, author_name = by and by.author_name or "", saved_at_unix_seconds = by and by.saved_at_unix_seconds or 0, description = (by and by.description or ""):match("^[^\n]*") or "" }

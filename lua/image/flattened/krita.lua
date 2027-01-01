@@ -8,7 +8,7 @@ local xml = require("net.xml")
 local M = {}
 
 --: local Entry = metadata_entries.MetadataEntry
---: local Element = xml.Element
+--: local Element = xml.XmlElement
 -- width, height: In pixels, or nil if the file doesn't say.
 -- sections: For the metadata view.
 -- properties: What the file can be found by, except the width and height.
@@ -77,8 +77,8 @@ local function list_layers(element, list_limit)
 	--: returns(List(Entry))
 	local layer_entries = {} --: is(layer_entries, List(Entry))
 	for _, container_name in ipairs({ "layers", "masks" }) do
-		local container = xml.child(element, container_name, nil)
-		for _, layer in ipairs(container and xml.children(container, nil, nil) or {}) do
+		local container = xml.find_child_element(element, container_name, nil)
+		for _, layer in ipairs(container and xml.get_child_elements(container, nil, nil) or {}) do
 			if list_limit.remaining_layer_count <= 0 then
 				list_limit.omitted_layer_count = list_limit.omitted_layer_count + 1
 				continue
@@ -108,8 +108,8 @@ local function collect_texts(element)
 	--: is(element, Optional(Element))
 	--: returns(Map(String, String))
 	local texts = {} --: is(texts, Map(String, String))
-	for _, child in ipairs(element and xml.children(element, nil, nil) or {}) do
-		local text = xml.text(child):gsub("^%s+", ""):gsub("%s+$", "")
+	for _, child in ipairs(element and xml.get_child_elements(element, nil, nil) or {}) do
+		local text = xml.get_text_content(child):gsub("^%s+", ""):gsub("%s+$", "")
 		if text ~= "" and not texts[child.name] then texts[child.name] = text end
 	end
 	return texts
@@ -127,8 +127,8 @@ function M.read_facts(texts_by_path)
 	end
 	local main_document_text = texts_by_path["maindoc.xml"]
 	local main_document, parse_error = nil, nil --: is(main_document, Optional(Element)); is(parse_error, Optional(String))
-	if main_document_text then main_document, parse_error = xml.read(main_document_text) end
-	local image = main_document and main_document.name == "DOC" and xml.child(main_document, "IMAGE", nil) or nil
+	if main_document_text then main_document, parse_error = xml.parse(main_document_text) end
+	local image = main_document and main_document.name == "DOC" and xml.find_child_element(main_document, "IMAGE", nil) or nil
 	local image_entries, layer_entries = {}, {} --: is(image_entries, List(Entry)); is(layer_entries, List(Entry))
 	if not main_document_text then facts.problems[1] = "there is no maindoc.xml in the file" elseif not image then facts.problems[1] = "maindoc.xml can't be read: " .. (parse_error or "it has no image") end
 	if main_document and image then
@@ -164,10 +164,10 @@ function M.read_facts(texts_by_path)
 	local document_entries = {} --: is(document_entries, List(Entry))
 	local info_text = texts_by_path["documentinfo.xml"]
 	local document_info, document_info_error = nil, nil --: is(document_info, Optional(Element)); is(document_info_error, Optional(String))
-	if info_text then document_info, document_info_error = xml.read(info_text) end
+	if info_text then document_info, document_info_error = xml.parse(info_text) end
 	if info_text and not document_info then facts.problems[#facts.problems + 1] = "documentinfo.xml can't be read: " .. (document_info_error or "") end
 	if document_info then
-		local about_texts, author_texts = collect_texts(xml.child(document_info, "about", nil)), collect_texts(xml.child(document_info, "author", nil))
+		local about_texts, author_texts = collect_texts(xml.find_child_element(document_info, "about", nil)), collect_texts(xml.find_child_element(document_info, "author", nil))
 		local name = author_texts["full-name"] or ((author_texts["creator-first-name"] or "") .. " " .. (author_texts["creator-last-name"] or "")):gsub("^%s+", ""):gsub("%s+$", "")
 		local seconds, created, changed = tonumber(about_texts["editing-time"] or ""), about_texts["creation-date"], about_texts.date
 		metadata_entries.add_text(document_entries, "Title", about_texts.title)

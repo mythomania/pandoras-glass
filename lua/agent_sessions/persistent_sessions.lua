@@ -18,7 +18,7 @@ local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local running = require("agent_sessions.running_session")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -43,7 +43,7 @@ local M = {}
 --: FromBefore = { began_with_session = String, last_entry_id = String, taken_before = Optional(sessions.Usage) }
 
 local STARTING_MS, ENDING_MS = 60000, 5000
-local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
+local fields_of, text_of, number_of = schema.fields_from_json, schema.text_from_json, schema.number_from_json
 
 function M.end_program(program, told)
 	--: is(program, KeptProgram); is(told, results.ResultCallback(results.NoValue))

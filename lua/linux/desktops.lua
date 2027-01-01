@@ -79,7 +79,7 @@ local function desktops(o)
 		if events or #hearing == 0 or not signature or not runtime_directory then return end
 		local stream = connect(runtime_directory .. "/hypr/" .. signature .. "/.socket2.sock")
 		if not stream then return end
-		events = streams.link(stream, { on_data = function(data)
+		events = streams.create_link(stream, { on_data = function(data)
 			--: is(data, String)
 			local is_about_windows = false
 			for name in data:gmatch("(%w+)>>[^\n]*") do is_about_windows = is_about_windows or not QUIET[name] end
@@ -96,7 +96,7 @@ local function desktops(o)
 			stream:close()
 			return told(nil)
 		end
-		streams.link(stream, { on_data = function(data)
+		streams.create_link(stream, { on_data = function(data)
 			size = size + #data
 			if size < MOST then pieces[#pieces + 1] = data end
 		end, on_ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
@@ -127,7 +127,7 @@ local function desktops(o)
 			if own then own:close() end
 			told(answer)
 		end
-		link = streams.link(stream, { on_data = function(data)
+		link = streams.create_link(stream, { on_data = function(data)
 			pieces[#pieces + 1] = data
 			size = size + #data
 			if not length and size >= SWAY_HEADER then

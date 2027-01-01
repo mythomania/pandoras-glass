@@ -1,39 +1,39 @@
--- The inside of the process that helps with a store (object_store.store_worker_tasks). object_store.open_store is the other side.
---
---   companion({ sys, library, path }): returns when the process that started it is gone, or needs it no more; sys: worker_process.lua's Inside
+-- Runs the worker process of a store: connects object_store.store_worker_tasks with the process that started it (object_store.open_store).
 local c_sqlite = require("c.sqlite")
 local worker_processes = require("worker_process")
-local contents = require("object_store.blob_files")
-local helping = require("object_store.store_worker_tasks")
+local content_files = require("object_store.content_files")
+local store_worker_tasks = require("object_store.store_worker_tasks")
 local messages = require("object_store.length_prefixed_messages")
 local streams = require("net.streams")
 
---: Options = { sys = worker_processes.WorkerContext, library = c_sqlite.Library, path = String }
+--: StoreWorkerOptions = { process_context = worker_processes.WorkerContext, library = c_sqlite.Library, path = String }
 
-return function(opts)
-	--: is(opts, Options)
-	local sys = opts.sys
-	local heard, read, is_gone = {}, messages.reader(), false
-	--: is(heard, List(String))
-	local link = streams.link(sys.parent_stream, { on_data = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, on_ended = function() is_gone = true end })
-	local function random()
+-- Returns when the process that started this one has ended or closed the stream.
+return function(options)
+	--: is(options, StoreWorkerOptions)
+	--: returns()
+	local context = options.process_context
+	local received_messages, decode_messages, is_parent_gone = {}, messages.create_message_decoder(), false
+	--: is(received_messages, List(String))
+	local link = streams.create_link(context.parent_stream, { on_data = function(data) for _, message in ipairs(decode_messages(data)) do received_messages[#received_messages + 1] = message end end, on_ended = function() is_parent_gone = true end })
+	local function throw_random_bytes_error()
 		--: returns(String)
 		error("nothing is made here", 0)
 	end
-	local ok, why = pcall(function()
-		helping.serve({ library = opts.library, memory = sys.memory, path = opts.path, now_ms = sys.now_ms, clock = sys.now_unix_seconds, random_bytes = random,
-		contents = contents.open({ files = sys.files, memory = sys.memory, directory = opts.path .. "-contents", random_bytes = random, clock = sys.now_unix_seconds }),
-		wait = function(ms)
-			if not is_gone and #heard == 0 then sys.wait(ms) end
-			if is_gone then return nil end
-			local said = heard
-			heard = {}
-			return said
-		end, say = function(text) link:send(messages.framed(text)) end })
+	local is_ok, error_message = pcall(function()
+		store_worker_tasks.run_until_closed({ library = options.library, memory = context.memory, path = options.path, now_ms = context.now_ms, now_unix_seconds = context.now_unix_seconds, random_bytes = throw_random_bytes_error,
+		contents = content_files.open_content_files({ files = context.files, memory = context.memory, directory = options.path .. "-contents", random_bytes = throw_random_bytes_error, now_unix_seconds = context.now_unix_seconds }),
+		wait_for_messages = function(ms)
+			if not is_parent_gone and #received_messages == 0 then context.wait(ms) end
+			if is_parent_gone then return nil end
+			local messages_since_last_wait = received_messages
+			received_messages = {}
+			return messages_since_last_wait
+		end, send_message = function(text) link:send(messages.encode_message(text)) end })
 	end)
-	-- Whoever is there says it: nobody hears this process.
-	if not ok and not is_gone then
-		link:send(messages.framed("e" .. (why or "")))
-		while link:get_buffered_byte_count() > 0 and not is_gone do sys.wait(-1) end
+	-- The parent process logs the error, because nobody sees the output of this one.
+	if not is_ok and not is_parent_gone then
+		link:send(messages.encode_message("e" .. (error_message or "")))
+		while link:get_buffered_byte_count() > 0 and not is_parent_gone do context.wait(-1) end
 	end
 end

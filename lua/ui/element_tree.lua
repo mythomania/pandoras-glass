@@ -362,7 +362,7 @@ local function remove_node(node)
 	local tree_state, view_state = node.tree_state, node.view_state
 	if get_overlay_placement(node.element) then set_overlay_listed(node, false) end
 	if get_group_effects(node.element) then tree_state.picture_count = tree_state.picture_count - 1 end
-	if node.change_reader then change_tracking.forget(node.change_reader) end
+	if node.change_reader then change_tracking.stop_tracking_reads(node.change_reader) end
 	if node.drawn_position then add_damage(tree_state, node.drawn_position) end
 	local is_last = tree_state.nodes_by_path[node.path] == node
 	if is_last then
@@ -466,7 +466,7 @@ local function rebuild_part(node)
 	if element.discriminator ~= "part" then return end
 	tree_state.is_redraw_needed = true
 	if not reader then
-		reader = change_tracking.reader(function() tree_state.parts_to_rebuild[#tree_state.parts_to_rebuild + 1] = node end)
+		reader = change_tracking.create_change_reader(function() tree_state.parts_to_rebuild[#tree_state.parts_to_rebuild + 1] = node end)
 		node.change_reader = reader
 	end
 	local result, error_message = change_tracking.track_reads(reader, function() return element.create_element(element.argument) end)
@@ -496,7 +496,7 @@ local function initialize_view_state(node, scroll_anchor, previous_view_state)
 		item_count = 0, fill_count = previous_view_state and previous_view_state.fill_count or 0, needs_fill = previous_view_state ~= nil and previous_view_state.needs_fill, is_filling = false, item_key_to_reveal = nil }
 	--: is(view_state, ViewState)
 	node.view_state = view_state
-	node.change_reader = node.change_reader or change_tracking.reader(function()
+	node.change_reader = node.change_reader or change_tracking.create_change_reader(function()
 		request_fill(node)
 		if affects_surrounding_layout(node.element) then invalidate_size(node) end
 	end)
@@ -929,7 +929,7 @@ local function place_view_items(node, view_state, view_element)
 	--: is(view_element, elements.ViewElement)
 	--: returns()
 	local tree_state, source, item, scroll_position = node.tree_state, view_element.item_source, view_element.create_item_element, view_state.scroll_position
-	scroll_position.changes:read("")
+	scroll_position.changes:record_read("")
 	if view_state.scroll_version ~= scroll_position.changes.version then view_state.scroll_anchor, view_state.scroll_version = scroll_position:get_scroll_anchor(), scroll_position.changes.version end
 	view_state.fill_count = view_state.fill_count + 1
 	local nodes, pass, count, scroll_anchor = {}, view_state.fill_count, source.count_items(), view_state.scroll_anchor
@@ -1030,7 +1030,7 @@ local function place_view_items(node, view_state, view_element)
 	end
 	local bar = view_element.scroll_bar_state
 	if bar then
-		bar.changes:read("wanted")
+		bar.changes:record_read("wanted")
 		-- Items wrap differently in another width.
 		if view_state.measured_width ~= node.width then view_state.item_height_estimates, view_state.measured_width = item_height_estimates.new(), node.width end
 		bar:set_visible_range(node.path, estimate_visible_range(view_state.item_height_estimates, visible_nodes, first_index, count, node.height))

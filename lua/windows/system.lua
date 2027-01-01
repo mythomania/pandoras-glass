@@ -71,7 +71,7 @@ local ERROR_SHARING_VIOLATION = 32
 -- index_keeping: The script of the worker process that maintains search indexes.
 --: SystemOptions = { collector = garbage_collection.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(file_system.File, font_file.FontFile)
---: extends(inflate.Decoder, net_http.Decoder)
+--: extends(inflate.Decoder, net_http.ContentDecoder)
 
 -- Returns a TZif file that only contains a rule (RFC 9636, section 3), which is the format that lua/time_zones.lua reads. posix_rule: In
 -- the format of the TZ environment variable.
@@ -179,7 +179,7 @@ return function(options)
 	local start_sandboxed_process = sandboxed_processes({ start_process = windows_sandboxed_processes({ c = c, memory = memory, event_loop = event_loop, root = options.root, random_bytes = random_bytes, container_records_path = container_records_path, now_ms = now_ms, log = log }), schedule = event_loop.schedule, now_ms = now_ms, log = log })
 	local image_reader = image_readers.create_image_reader({ files = disk_files, memory = memory, root = options.root, event_loop = waitable_event_loop, start_process = start_sandboxed_process, now_ms = now_ms, vector_image_renderer = svg_image_renderer.create_svg_image_renderer({ fonts = { family_face = all_fonts.load_family_face, preferred_face = all_fonts.load_preferred_face, list = function(faces, font_list_options) return all_fonts.create_font_list(faces, font_list_options) end }, schedule = event_loop.schedule, now_ms = now_ms }), embedded_image_extractor = flattened_reading.create_flattened_image_reader({ now_ms = now_ms, schedule = event_loop.schedule, now_unix_seconds = now_unix_seconds, memory = memory }) })
 	local sqlite = options.sqlite
-	local open_store = sqlite and open_object_stores({ start = start_worker_process, memory = memory, library = sqlite, schedule = event_loop.schedule, files = disk_files, random_bytes = random_bytes, now_unix_seconds = now_unix_seconds, now_ms = now_ms, log = log })
+	local open_store = sqlite and open_object_stores({ start_worker_process = start_worker_process, memory = memory, library = sqlite, schedule = event_loop.schedule, files = disk_files, random_bytes = random_bytes, now_unix_seconds = now_unix_seconds, now_ms = now_ms, log = log })
 		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ maintenance_script_path = options.index_keeping, start_worker_process = start_worker_process, schedule = event_loop.schedule, now_ms = now_ms, log = log })
 

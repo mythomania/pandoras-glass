@@ -10,7 +10,7 @@ local kept_programs = require("persistent_processes.persistent_process")
 local logs = require("persistent_processes.message_log")
 local language_server_protocol = require("writing.language_server_protocol")
 local results = require("results")
-local rpc = require("net.rpc")
+local rpc = require("net.json_rpc_peer")
 
 local M = {}
 
@@ -71,7 +71,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		if new.message_framing ~= "lines" then unread = 0 end
 		last_number = log.add_message("program", text, unix_time())
 	end
-	local push = new.message_framing == "lines" and rpc.lines(emit) or language_server_protocol.create_message_decoder(emit, function() end_with("it wrote something that isn't a message") end)
+	local push = new.message_framing == "lines" and rpc.create_line_splitter(emit) or language_server_protocol.create_message_decoder(emit, function() end_with("it wrote something that isn't a message") end)
 	local program, why = commands.open(new.program_path)
 	if not program then return nil, why end
 	local own, problem = program:run({ program = program.name, arguments = new.program_words, path_capabilities = {} }, { process_working_directory = commands.create_path_capability(new.runs_in_directory, "write"), environment = new.program_variables, accepts_input = true }, {

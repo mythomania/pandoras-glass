@@ -29,5 +29,5 @@ end, send_bytes = function(bytes) link:send(bytes) end, on_editor_disconnected =
 	-- The answer to the last question may still be on its way.
 	outside.tools.schedule(function() outside.ended(is_good, why) end, outside.tools.now_ms())
 end })
-link = streams.link(outside.stream, { on_data = hear, on_ended = function(why) outside.ended(why == "closed", why) end })
+link = streams.create_link(outside.stream, { on_data = hear, on_ended = function(why) outside.ended(why == "closed", why) end })
 return true

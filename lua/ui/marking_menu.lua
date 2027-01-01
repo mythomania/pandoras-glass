@@ -51,7 +51,7 @@ MarkingMenu.__index = MarkingMenu
 function M.new(options)
 	--: is(options, MarkingMenuOptions)
 	--: returns(MarkingMenu)
-	local menu = setmetatable({ options = options, open_menu = nil, attached_popup = nil, changes = change_tracking.new() }, MarkingMenu)
+	local menu = setmetatable({ options = options, open_menu = nil, attached_popup = nil, changes = change_tracking.create_change_log() }, MarkingMenu)
 	--: is(menu.open_menu, Optional(OpenMenu)); is(menu.attached_popup, Optional(attached_popup.AttachedPopup))
 	return menu
 end
@@ -115,7 +115,7 @@ end } --: is(ITEM_CONTENT_LAYOUT, elements.LayoutManager)
 local function create_menu_element(self)
 	--: is(self, MarkingMenu)
 	--: returns(elements.Element)
-	self.changes:read("")
+	self.changes:record_read("")
 	local open_menu, colors, user_preferences = self.open_menu, self.options.get_colors(), self.options.user_preferences
 	if not open_menu then return { discriminator = "drawing", width = 1, height = 1, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } end
 	local children, slots = { { discriminator = "drawing", key = "middle", width = 0, height = 0, draw = draw_center, draw_arguments = { colors.background_color, colors.border_color } } }, {}

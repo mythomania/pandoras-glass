@@ -1,102 +1,101 @@
--- What every connection looks like, whatever is behind it: what can be asked, and what becomes of it. A Connection is all that
--- is needed to use a service, and it reaches that service alone. Whoever should do less with it gets what service.only gives.
---
---   Connection:
---     service_description: a Service, the description: what can be called, with types. Another table takes its place when that changes over there,
---       which a Happening "changed" of "operations" tells
---     call(name, arguments, hearing) -> a Call at once; everything else arrives through hearing, while the program waits for
---       something. arguments: by name, as the operation's `takes` has them
---     follow(hear) -> stop(), or nil if the service has no way to say by itself that something happened. hear(Happening)
---     close(): ends what is open for it, if it keeps something open. Nothing can be called afterwards
---   Hearing: ended(Outcome) is called exactly once, and never before call has returned. part(value): a piece of the answer that is
---     already there, if the operation is one with is_in_parts. progress(done, all): bytes or whatever the service counts; all: nil if
---     nobody knows
---   Outcome.discriminator:
---     "answer": value; notes: where it differs from the description; more: the arguments that give what follows, if this was a part
---     "refused": the other side got it and said no, or that it failed. code: its own word for it; value: all that it said
---     "not now": nothing was done, but it can be tried again as it is. after_ms: when the other side wants that, if it said so
---     "unclear": it may have been done or not, as the connection ended before the answer. Only what is harmless twice can just be
---       tried again (Operation.effect)
---     "broken": an answer that isn't one by the rules of the protocol
---     "wrong": the arguments don't fit, so nothing was sent
---     "stopped": by Call.stop. was_sent: then it can still have been done
---   Happening.discriminator: "there" and "away": the connection itself, which comes back by itself, after again_ms if it's known. "changed": what,
---     with value: all that was said of it
---   Operation.effect: "none": only looks. "once": as good once as many times. "each": every call does something. "unknown"
---
---   service.only(connection, names) -> a Connection with these operations alone
---   service.operation(service, name) -> an Operation, or nil
---   service.checked(service, name, arguments) -> what is wrong with a call, or nil
+-- The interface that every service has, whatever protocol it speaks: a description of its operations, and a Connection that calls them.
+-- Code that has a Connection can reach that one service and nothing else. create_restricted_connection() narrows it further.
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
 --: Arguments = Map(String, Json)
---: Operation = { name = String, about = String, takes = types.Record, gives = types.Type, effect = OneOf("none", "once", "each", "unknown"), is_in_parts = Boolean, is_old = Boolean }
--- gaps: what couldn't be understood of the description, or is missing in it.
+-- effect: What calling the operation does. "read_only": It changes nothing. "idempotent": Calling it several times has the same effect as
+-- calling it once. "non_idempotent": Every call has an effect. "unknown": The description doesn't say.
+-- has_partial_results: Whether the result can arrive in parts, through on_partial_result.
+--: Operation = { name = String, documentation = String, argument_data_type = types.RecordDataType, result_data_type = types.DataType, effect = OneOf("read_only", "idempotent", "non_idempotent", "unknown"), has_partial_results = Boolean, is_deprecated = Boolean }
+-- gaps: What the description leaves out, or what couldn't be understood of it.
 --: local Gap = schema.Gap
---: Service = { name = String, description = String, operations = List(Operation), names = types.Names, gaps = List(Gap) }
---: Answer = { discriminator = "answer", value = Json, notes = List(String), more = Optional(Arguments) }
+--: Service = { name = String, description = String, operations = List(Operation), named_types = types.NamedTypes, gaps = List(Gap) }
+-- CallOutcome.discriminator:
+--   "answer": The operation succeeded. deviations: Where value differs from the description. next_arguments: The arguments that return the
+--   next page, or nil if this was the last one.
+--   "refused": The service received the call and rejected it, or reports that it failed. code: The service's own error code. value: The
+--   whole error response.
+--   "not now": Nothing was done, but the same call can succeed later. retry_after_ms: The delay that the service asks for, or nil.
+--   "unclear": The connection ended before the response, so the operation may or may not have been carried out. Retry only what is
+--   read-only or idempotent.
+--   "broken": The response violates the protocol.
+--   "wrong": The arguments don't match the description. Nothing was sent.
+--   "stopped": The caller canceled the call. was_sent: Whether the operation can have been carried out nevertheless.
+--: Answer = { discriminator = "answer", value = Json, deviations = List(String), next_arguments = Optional(Arguments) }
 --: Refused = { discriminator = "refused", code = String, error_message = String, value = Json }
---: NotNow = { discriminator = "not now", error_message = String, after_ms = Optional(Number) }
---: Unclear = { discriminator = "unclear", error_message = String }
 --: Broken = { discriminator = "broken", error_message = String }
 --: Wrong = { discriminator = "wrong", problems = List(String) }
 --: Stopped = { discriminator = "stopped", was_sent = Boolean }
---: CallOutcome = OneOf(Answer, Refused, NotNow, Unclear, Broken, Wrong, Stopped)
---: Hearing = { on_ended = Function({ CallOutcome }, {}), on_partial_result = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
--- subscribe_to_progress: never there, as `progress` of Hearing tells it. So that a Call is a Running.
---: Call = { cancel = Function({}, {}), subscribe_to_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})) }
---: There = { discriminator = "there" }
---: Away = { discriminator = "away", error_message = String, again_ms = Optional(Number) }
---: Changed = { discriminator = "changed", event_name = String, value = Json }
---: ServiceEvent = OneOf(There, Away, Changed)
---: Connection = { service_description = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Function({ Function({ ServiceEvent }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
+--: CallOutcome = OneOf(Answer, Refused, results.Unavailable, results.UnknownOutcome, Broken, Wrong, Stopped)
+-- on_partial_result(value): Called with each part of the result as it arrives, if the operation has partial results.
+-- on_progress(completed_count, total_count): total_count is nil if unknown. The unit depends on the service, usually bytes.
+--: ProgressHandlers = { on_partial_result = Optional(Function({ Json }, {})), on_progress = Optional(Function({ Number, Optional(Number) }, {})) }
+-- on_ended(outcome): Called exactly once, and never before call() has returned.
+--: CallHandlers = { on_ended = Function({ CallOutcome }, {}), on_partial_result = Optional(Function({ Json }, {})), on_progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: extends(CallHandlers, ProgressHandlers)
+-- "connected" and "disconnected" describe the connection itself, which is reopened automatically. reconnect_after_ms: The delay until then,
+-- or nil if unknown.
+--: ServiceConnected = { discriminator = "connected" }
+--: ServiceDisconnected = { discriminator = "disconnected", error_message = String, reconnect_after_ms = Optional(Number) }
+-- event_name: The service's own name for what happened. "operations": service_description has been replaced, because the service now offers
+-- other operations.
+--: ServiceChanged = { discriminator = "changed", event_name = String, value = Json }
+--: ServiceEvent = OneOf(ServiceConnected, ServiceDisconnected, ServiceChanged)
+-- call(operation_name, arguments, handlers): Returns at once. The results arrive through handlers, from the event loop.
+-- subscribe_to_events(callback): Returns a function that unsubscribes. nil if the service can't report events by itself.
+-- close(): Ends what the connection keeps open; no calls are possible afterwards. nil if it keeps nothing open.
+--: Connection = { service_description = Service, call = Function({ String, Arguments, CallHandlers }, { results.Operation }), subscribe_to_events = Optional(Function({ Function({ ServiceEvent }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
 
-function M.operation(service, name)
+-- Returns the operation with this name, or nil.
+function M.find_operation(service, name)
 	--: is(service, Service)
 	--: is(name, String)
 	--: returns(Optional(Operation))
-	for _, each in ipairs(service.operations) do
-		if each.name == name then return each end
+	for _, operation in ipairs(service.operations) do
+		if operation.name == name then return operation end
 	end
 	return nil
 end
 
+-- Returns what is wrong with the arguments, or nil if the operation accepts them.
 function M.check_arguments(service, name, arguments)
 	--: is(service, Service)
 	--: is(name, String)
 	--: is(arguments, Arguments)
 	--: returns(Optional(List(String)))
-	local operation = M.operation(service, name)
+	local operation = M.find_operation(service, name)
 	if not operation then return { "there is no " .. name } end
-	local problems = types.validate_value({ discriminator = "object", fields = arguments }, operation.takes, service.names)
+	local problems = types.validate_value({ discriminator = "object", fields = arguments }, operation.argument_data_type, service.named_types)
 	return #problems > 0 and problems or nil
 end
 
-function M.only(connection, names)
+-- Returns a connection that has only these operations. Calling any other operation is an error. The restricted connection can't subscribe
+-- to events or close the original one.
+function M.create_restricted_connection(connection, operation_names)
 	--: is(connection, Connection)
-	--: is(names, List(String))
+	--: is(operation_names, List(String))
 	--: returns(Connection)
-	local whole = connection.service_description
-	local allowed, operations = {}, {}
-	--: is(allowed, Set(String))
+	local service_description = connection.service_description
+	local allowed_names, operations = {}, {}
+	--: is(allowed_names, Set(String))
 	--: is(operations, List(Operation))
-	for _, name in ipairs(names) do
-		local operation = M.operation(whole, name)
+	for _, name in ipairs(operation_names) do
+		local operation = M.find_operation(service_description, name)
 		if not operation then error("there is no " .. name) end
-		allowed[name] = true
+		allowed_names[name] = true
 		operations[#operations + 1] = operation
 	end
 	return {
-		service_description = { name = whole.name, description = whole.description, operations = operations, names = whole.names, gaps = whole.gaps },
-		call = function(name, arguments, hearing)
-			if not allowed[name] then error("this connection doesn't have " .. name) end
-			return connection.call(name, arguments, hearing)
+		service_description = { name = service_description.name, description = service_description.description, operations = operations, named_types = service_description.named_types, gaps = service_description.gaps },
+		call = function(name, arguments, handlers)
+			if not allowed_names[name] then error("this connection doesn't have " .. name) end
+			return connection.call(name, arguments, handlers)
 		end,
 	}
 end

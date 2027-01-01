@@ -3,7 +3,7 @@ local folders = require("folders.folder")
 local games = require("games.game")
 local json = require("web.json")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local shared_text_file = require("folders.shared_text_file")
 
 local M = {}
@@ -64,7 +64,7 @@ local RPG_MAKER_FORMAT = { parse_mods = function(text)
 	-- The RPG Maker editor writes each plugin as a JSON object on a line of its own.
 	for start_position, line, next_position in text:gmatch("()({[^\r\n]*})()") do
 		local json_value = json.parse(line)
-		local plugin_fields = json_value ~= nil and schema.fields(json_value) or nil
+		local plugin_fields = json_value ~= nil and schema.fields_from_json(json_value) or nil
 		if plugin_fields then
 			local name, description = plugin_fields.name, plugin_fields.description
 			if type(name) == "string" then parsed_mods[#parsed_mods + 1] = { name = name, description = type(description) == "string" and description or "", is_on = plugin_fields.status == true, start_position = start_position, end_position = next_position - 1 } end

@@ -182,28 +182,11 @@ lua/money/hledger.lua: return
 lua/money/in_files.lua: return
 lua/nearby_devices/bluez.lua: return
 lua/nearby_devices/kde_connect.lua: return
-lua/net/fetch_url.lua: return
-lua/net/http.lua: M.days
-lua/net/json_rpc.lua: return
-lua/net/reconnecting_message_stream.lua: return
-lua/net/reconnecting_session.lua: M.create_reconnecting_session
-lua/net/schema.lua: M.reader
-lua/net/streams.lua: Link.get_buffered_byte_count Link.close Link.release
 lua/networks/iwd.lua: return
 lua/networks/network_manager.lua: return
 lua/notes/notebook_implementation.lua: return
 lua/notifications/desktop.lua: return
 lua/notifications/desktop_notices.lua: return
-lua/object_store/blob_files.lua: Contents.new_name Incoming.write Incoming.close Contents.drop Contents.erase
-lua/object_store/change_tracking.lua: M.new M.track_reads M.run_untracked Changes.wrote_much
-lua/object_store/incremental_sha256.lua: return
-lua/object_store/length_prefixed_messages.lua: M.reader
-lua/object_store/open_store.lua: return
-lua/object_store/query_results.lua: Found.tell Found.step Found.is_whole Found.look Lists.leave
-lua/object_store/sqlite_database.lua: Database.close
-lua/object_store/store_database.lua: Kept.close Kept.last Kept.settle Kept.store_log Kept.all_names Kept.began Kept.in_set Kept.flush Kept.unsorted Kept.newest Kept.kinds Kept.has_orders Kept.tidy Kept.notice Kept.pause Kept.has_written
-lua/object_store/store_worker.lua: return
-lua/object_store/text_sorted_keys.lua: Sorted.key_at
 lua/pages/chromium.lua: return
 lua/pages/css_values.lua: M.argb
 lua/pages/document_element.lua: Part.ask Part.let_go
@@ -257,7 +240,6 @@ lua/pdog/startup/clipboard.lua: return
 lua/pdog/startup/code_help.lua: return
 lua/pdog/startup/disk_usage.lua: return
 lua/pdog/startup/exported_files.lua: return
-lua/pdog/startup/folder_migration.lua: return
 lua/pdog/startup/fonts.lua: return
 lua/pdog/startup/global_shortcuts.lua: return
 lua/pdog/startup/indexes.lua: return

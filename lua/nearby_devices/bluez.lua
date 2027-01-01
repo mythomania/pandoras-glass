@@ -7,7 +7,7 @@ local adapter_made = require("dbus.made.org_bluez_Adapter1")
 local agents = require("dbus.made.org_bluez_AgentManager1")
 local battery_made = require("dbus.made.org_bluez_Battery1")
 local bus_objects = require("services.bus_objects")
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local calls = require("dbus.calls")
 local connections = require("dbus.connection")
 local device_made = require("dbus.made.org_bluez_Device1")
@@ -22,7 +22,7 @@ local services = require("dbus.service")
 
 local AGENT, AGENT_PATH = "org.bluez.Agent1", "/agent"
 local REJECTED = "org.bluez.Error.Rejected"
-local OPTIONS = bus_objects.OPTIONS
+local OPTIONS = bus_objects.CALL_OPTIONS
 -- Somebody has to read a code and type it in. BlueZ and the other device give up before.
 local PAIRING = { timeout_ms = 180000 } --: is(PAIRING, services.CallOptions)
 local CONNECTING = { timeout_ms = 60000 } --: is(CONNECTING, services.CallOptions)
@@ -116,7 +116,7 @@ return function(tools, bus, radio)
 		end
 		going[path] = own
 		stop_call = device_made.call.Pair(device, PAIRING, function(answer, problem)
-			if not answer then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
+			if not answer then return finish(results_from_bus_calls.error_result_from_problem(problem, true)) end
 			device_made.write.Trusted(device, true, OPTIONS, function()
 				local paired = { discriminator = "paired" } --: is(paired, nearby.Paired)
 				finish(results.success(paired))
@@ -127,21 +127,21 @@ return function(tools, bus, radio)
 
 	local function device_of(path, all)
 		--: is(path, String)
-		--: is(all, Map(String, bus_objects.Properties))
+		--: is(all, Map(String, bus_objects.InterfaceProperties))
 		--: returns(nearby.NearbyDevice)
 		local own, battery, object = all[device_made.NAME], all[battery_made.NAME], service.object(path)
-		local icon, charge = bus_objects.text(own, "Icon"), bus_objects.number(battery, "Percentage")
-		local is_paired, is_connected = bus_objects.flag(own, "Paired"), bus_objects.flag(own, "Connected")
-		return { name = bus_objects.text(own, "Alias") or bus_objects.text(own, "Address") or "", what = icon and WHAT[icon], belongs_here = is_paired, is_connected = is_connected, charge = charge and charge / 100,
+		local icon, charge = bus_objects.get_text(own, "Icon"), bus_objects.get_number(battery, "Percentage")
+		local is_paired, is_connected = bus_objects.get_boolean(own, "Paired"), bus_objects.get_boolean(own, "Connected")
+		return { name = bus_objects.get_text(own, "Alias") or bus_objects.get_text(own, "Address") or "", what = icon and WHAT[icon], belongs_here = is_paired, is_connected = is_connected, charge = charge and charge / 100,
 			pair = not is_paired and function(told) return pair(path, told) end or nil,
-			connect = is_paired and not is_connected and function(told) return bus_outcomes.tell_done(function(done) return device_made.call.Connect(object, CONNECTING, done) end, told) end or nil,
-			disconnect = is_connected and function(told) return bus_outcomes.tell_done(function(done) return device_made.call.Disconnect(object, OPTIONS, done) end, told) end or nil,
-			forget = is_paired and function(told) return bus_outcomes.tell_done(function(done) return adapter_made.call.RemoveDevice(adapter, path, OPTIONS, done) end, told) end or nil }
+			connect = is_paired and not is_connected and function(told) return results_from_bus_calls.start_operation_without_value(function(done) return device_made.call.Connect(object, CONNECTING, done) end, told) end or nil,
+			disconnect = is_connected and function(told) return results_from_bus_calls.start_operation_without_value(function(done) return device_made.call.Disconnect(object, OPTIONS, done) end, told) end or nil,
+			forget = is_paired and function(told) return results_from_bus_calls.start_operation_without_value(function(done) return adapter_made.call.RemoveDevice(adapter, path, OPTIONS, done) end, told) end or nil }
 	end
 	local function is_ours(own)
-		--: is(own, bus_objects.Properties)
+		--: is(own, bus_objects.InterfaceProperties)
 		--: returns(Boolean)
-		return bus_objects.text(own, "Adapter") == adapter.path
+		return bus_objects.get_text(own, "Adapter") == adapter.path
 	end
 
 	local function list(told)
@@ -166,13 +166,13 @@ return function(tools, bus, radio)
 		local steady, is_stopped, is_first, is_looking, known = results.create_order_enforcing_listener(follower), false, true, false, {}
 		--: is(known, Map(String, String))
 		local begin = function() end
-		local objects_now = nil --: is(objects_now, Optional(bus_objects.Objects))
+		local objects_now = nil --: is(objects_now, Optional(bus_objects.ManagedObjects))
 		local function tell_new()
 			local objects = objects_now
 			if not is_looking or not objects then return end
 			for _, one in ipairs(bus_objects.list_objects_with_interface(objects, device_made.NAME)) do
 				-- Without a strength, it's only remembered and wasn't heard now.
-				if is_ours(one.interface_properties) and (bus_objects.number(one.interface_properties, "RSSI") or bus_objects.flag(one.interface_properties, "Connected")) then
+				if is_ours(one.interface_properties) and (bus_objects.get_number(one.interface_properties, "RSSI") or bus_objects.get_boolean(one.interface_properties, "Connected")) then
 					local own = device_of(one.path, one.properties_by_interface)
 					-- A name often comes after the device itself. How strong it is changes all the time, and isn't told.
 					local now = ("%s %s %s %s"):format(own.name, tostring(own.what), tostring(own.belongs_here), tostring(own.is_connected))
@@ -198,7 +198,7 @@ return function(tools, bus, radio)
 					if answer then adapter_made.call.StopDiscovery(adapter, OPTIONS, function() end) end
 					return
 				end
-				if not answer then return fail(results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
+				if not answer then return fail(results.error_message_from_result(results_from_bus_calls.error_result_from_problem(problem, false))) end
 				is_looking = true
 				steady.on_started({ can_have_missed_events = not is_first })
 				is_first = false
@@ -209,7 +209,7 @@ return function(tools, bus, radio)
 			objects_now = objects
 			if not objects then return fail(problem and problem.text or "BlueZ is gone") end
 			local own = (objects[adapter.path] or {})[adapter_made.NAME]
-			if is_looking and not (own and bus_objects.flag(own, "Powered")) then return fail("Bluetooth is off") end
+			if is_looking and not (own and bus_objects.get_boolean(own, "Powered")) then return fail("Bluetooth is off") end
 			tell_new()
 		end)
 		begin()
@@ -223,8 +223,8 @@ return function(tools, bus, radio)
 	end
 
 	return { list = list, look_around = look_around, radio = { find_whether_on = function(told)
-		return bus_outcomes.start_call(false, function(done) return adapter_made.read.Powered(adapter, OPTIONS, done) end, told)
+		return results_from_bus_calls.start_operation(false, function(done) return adapter_made.read.Powered(adapter, OPTIONS, done) end, told)
 	end, change = function(whether, told)
-		return bus_outcomes.tell_done(function(done) return adapter_made.write.Powered(adapter, whether, OPTIONS, done) end, told)
+		return results_from_bus_calls.start_operation_without_value(function(done) return adapter_made.write.Powered(adapter, whether, OPTIONS, done) end, told)
 	end } }
 end

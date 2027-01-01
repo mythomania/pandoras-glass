@@ -11,12 +11,12 @@ local outcomes = require("services.results_from_responses")
 local pages = require("pages.page")
 local reading = require("pages.page_content")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local webdriver = require("services.webdriver")
 local xml = require("net.xml")
 
---: Options = { tools = results.EventLoop, connection = services.Connection, read = Function({ String }, { xml.Element }), capabilities = json.Json, settle_ms = Number }
+--: Options = { tools = results.EventLoop, connection = services.Connection, read = Function({ String }, { xml.XmlElement }), capabilities = json.Json, settle_ms = Number }
 --: local Running = results.Operation
 --: local Told = results.ResultCallback(pages.Page)
 --: Fail = Function({ results.ErrorResult }, {})
@@ -110,7 +110,7 @@ return function(options)
 		--: returns()
 		steps.set_current_operation(webdriver.executeScript(connection, { session = own, body = { script = text, args = arguments } }, function(answer, outcome)
 			if not answer then return fail(outcomes.error_result_from_outcome(outcome, true)) end
-			next_(schema.text(answer.value) or "")
+			next_(schema.text_from_json(answer.value) or "")
 		end))
 	end
 
@@ -131,7 +131,7 @@ return function(options)
 				if not (state:find("^complete ") and now - since >= options.settle_ms) and now - first < 10 * options.settle_ms then return tools.schedule(look, now + options.settle_ms / 5) end
 				steps.set_current_operation(webdriver.getPageSource(connection, { session = own }, function(answer, outcome)
 					if not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
-					local address = addresses.read(state:match("^%S+ %S+ (.*)$") or "")
+					local address = addresses.parse_url(state:match("^%S+ %S+ (.*)$") or "")
 					-- Chromium shows one of its own if there is none.
 					if not address or address.scheme ~= "http" and address.scheme ~= "https" then return told(results.failed("the browser found no web page at this address")) end
 					count = count + 1
@@ -143,11 +143,11 @@ return function(options)
 	end
 	page_of = function(content, address, at)
 		--: is(content, String)
-		--: is(address, addresses.Address)
+		--: is(address, addresses.Url)
 		--: is(at, Number)
 		--: returns(pages.Page)
 		local seen = reading.extract(options.read(content), address)
-		local own_address, links, forms = addresses.write(address), {}, {}
+		local own_address, links, forms = addresses.serialize_url(address), {}, {}
 		--: is(links, List(pages.Link)); is(forms, List(pages.Form))
 		for i, one in ipairs(seen.links) do links[i] = { text = one.text, address = one.address, relation = one.relation, open = function(told) return go(one.address, told) end } end
 		for i, one in ipairs(seen.forms) do
@@ -178,10 +178,10 @@ return function(options)
 		--: is(told, Told)
 		--: returns(Running)
 		return in_turn(told, function(steps, finish)
-			local read = addresses.read(address)
+			local read = addresses.parse_url(address)
 			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return finish(results.failed("it isn't the address of a web page")) end
 			with_session(steps, finish, function(own)
-				steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = addresses.write(read) } }, function(_, outcome)
+				steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = addresses.serialize_url(read) } }, function(_, outcome)
 					if outcome.discriminator ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
 					script(steps, own, "return String((performance.getEntriesByType('navigation')[0] || {}).responseStatus || '')", {}, finish, function(status)
 						local number = tonumber(status) or 200

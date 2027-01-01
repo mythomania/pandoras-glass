@@ -122,7 +122,7 @@ function M.new(options)
 		--: returns(Boolean)
 		return false
 	end
-	return setmetatable({ has_running_changes = options.has_running_changes or never_has_running_changes, create_shared_objects = options.create_shared_objects, shared_objects_by_device = shared_objects_by_device, page_build_id = options.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing, page_state_store = options.page_state_store, pages_by_device = pages_by_device, running_changes = running_changes, connections = connections, hello_count = 0, changes = changes.new() }, SharedObjectServer)
+	return setmetatable({ has_running_changes = options.has_running_changes or never_has_running_changes, create_shared_objects = options.create_shared_objects, shared_objects_by_device = shared_objects_by_device, page_build_id = options.page_build_id, now_ms = options.now_ms, log = options.log, schedule_processing = options.schedule_processing, page_state_store = options.page_state_store, pages_by_device = pages_by_device, running_changes = running_changes, connections = connections, hello_count = 0, changes = changes.create_change_log() }, SharedObjectServer)
 end
 
 -- Returns the states of all pages of a device, including those from before the program was started.
@@ -203,7 +203,7 @@ function Connection:on_connection_closed()
 	--: returns()
 	if self.is_closed then return end
 	self.is_closed = true
-	for _, reading in pairs(self.readings) do changes.forget(reading.reader) end
+	for _, reading in pairs(self.readings) do changes.stop_tracking_reads(reading.reader) end
 	self.readings, self.pending_entries, self.queued_changes = {}, {}, {}
 	local connections = self.shared_object_server.connections
 	for index, connection in ipairs(connections) do
@@ -240,7 +240,7 @@ end
 function SharedObjectServer:count_connected_pages(device_id)
 	--: is(device_id, String)
 	--: returns(Number)
-	self.changes:read(device_id)
+	self.changes:record_read(device_id)
 	return #list_connections(self, device_id)
 end
 
@@ -328,7 +328,7 @@ local function handle_read(self, entry)
 	local evaluate, server = method.prepare(expect_items(entry[5])), self.shared_object_server
 	self.next_reading, self.reading_count = reading_number + 1, self.reading_count + 1
 	if self.reading_count > MAX_READINGS then reject_message("too many readings") end
-	local change_reader = changes.reader(function()
+	local change_reader = changes.create_change_reader(function()
 		self.has_invalidated_readings = true
 		server.schedule_processing()
 	end)
@@ -356,7 +356,7 @@ local function handle_drop(self, entry)
 		local reading_number = expect_integer(item, 1)
 		local reading = self.readings[reading_number]
 		if not reading then error("no such reading", 0) end
-		changes.forget(reading.reader)
+		changes.stop_tracking_reads(reading.reader)
 		self.readings[reading_number], self.reading_count = nil, self.reading_count - 1
 	end
 end

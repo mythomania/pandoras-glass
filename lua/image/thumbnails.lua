@@ -208,7 +208,7 @@ function M.create_thumbnail_cache(options)
 	local change_reader = nil --: is(change_reader, Optional(changes.ChangeReader))
 	local function remove_thumbnails_of_impermanent_disks()
 		local is_disk_permanent = {} --: is(is_disk_permanent, Map(String, Boolean))
-		local current_reader = change_reader or changes.reader(function() remove_thumbnails_of_impermanent_disks() end)
+		local current_reader = change_reader or changes.create_change_reader(function() remove_thumbnails_of_impermanent_disks() end)
 		change_reader = current_reader
 		changes.track_reads(current_reader, function()
 			local drives = options.permanent_drives

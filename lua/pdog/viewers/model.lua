@@ -130,7 +130,7 @@ function M.new(o)
 				if why then around.refuse(why) end
 				return told(nil)
 			end
-			local noted, timers = changes.new(), around.kept:get_timer_queue()
+			local noted, timers = changes.create_change_log(), around.kept:get_timer_queue()
 			local showing, trouble, is_closed = nil, nil, false
 			--: is(showing, Optional(ModelRenderer)); is(trouble, Optional(String))
 			-- standing: which of the file's cameras the view is from, 0 for none.
@@ -332,11 +332,11 @@ function M.new(o)
 			end
 
 			local chooser = { id = "camera", label = around.label("camera") or "Camera", get_value_text = function()
-				noted:read("camera")
+				noted:record_read("camera")
 				local camera = opened.cameras[standing]
 				return camera and camera.name or nil
 			end, is_always_visible = function() return false end, clear_value = nil, text_field = nil, list_groups = function()
-				noted:read("camera")
+				noted:record_read("camera")
 				local choices = { { id = "0", label = "Orbit", is_checked = standing == 0 } }
 				--: is(choices, List(choosers.ChooserChoice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_checked = standing == index } end
@@ -392,7 +392,7 @@ function M.new(o)
 				local light, is_other = how.light, (how.smooth or 2) ~= smoothed
 				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
 				if is_other and #lit > 0 then request() end
-				noted:read("says")
+				noted:record_read("says")
 				local sheet, top = around.get_theme("model", around.resource).picture(behind(), around.tried_background()), {} --: is(top, List(things.PageElement))
 				local now = showing
 				local load = now and now.load
@@ -406,7 +406,7 @@ function M.new(o)
 			end, zoom = function(by)
 				if by then zoom_at(by, size_w / 2, size_h / 2) else reset() end
 			end, about = function()
-				noted:read("says")
+				noted:record_read("says")
 				-- What isn't worth a notice, but is to be seen: fewer pixels in its textures than the file has.
 				local now, out = showing, nil --: is(out, Optional(String))
 				for _, lack in ipairs(now and now.warnings or opened.warnings) do
@@ -418,7 +418,7 @@ function M.new(o)
 				if behind() ~= "nothing" then return nil end
 				return {}
 			end, get_status_message = function()
-				noted:read("says")
+				noted:record_read("says")
 				if trouble then return trouble end
 				local now = showing
 				for _, lack in ipairs(now and now.warnings or opened.warnings) do

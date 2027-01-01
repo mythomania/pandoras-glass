@@ -15,7 +15,7 @@ local socket = require("linux.sockets")(sys.c, sys.memory, function() end)
 local own = socket.socket(require("linux.started_process").duplicate_inherited_socket(sys.c))
 local keeper = keeps == "programs" and require("linux.process_daemon") or require("linux.terminal_daemon")
 local ok, why = pcall(keeper, sys.c, sys.memory, { private_directory = directory, stays_ms = tonumber(stays_ms), keeper_numbers = numbers }, function(word)
-	own:send(messages.framed(word))
+	own:send(messages.encode_message(word))
 	own:close()
 end)
-if not ok then own:send(messages.framed(tostring(why))) end
+if not ok then own:send(messages.encode_message(tostring(why))) end

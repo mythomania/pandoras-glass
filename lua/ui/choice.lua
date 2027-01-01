@@ -23,7 +23,7 @@ function M.new(saved_state)
 		for _, key in ipairs(saved_state.selected_keys) do selected_keys[key], count = true, count + 1 end
 	end
 	return setmetatable({ selected_keys = selected_keys, selected_count = count, active_key = saved_state and saved_state.active_key,
-		range_start_key = saved_state and saved_state.range_start_key, scroll_request_id = 0, changes = change_tracking.new() }, ListSelection)
+		range_start_key = saved_state and saved_state.range_start_key, scroll_request_id = 0, changes = change_tracking.create_change_log() }, ListSelection)
 end
 
 local function list_sorted_keys(key_set)
@@ -44,21 +44,21 @@ end
 function ListSelection:is_key_selected(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	self.changes:read(key)
+	self.changes:record_read(key)
 	return self.selected_keys[key] == true
 end
 
 function ListSelection:is_key_active(key)
 	--: is(key, String)
 	--: returns(Boolean)
-	self.changes:read(key)
+	self.changes:record_read(key)
 	return self.active_key == key
 end
 
 -- Returns the active key and scroll_request_id.
 function ListSelection:get_active_key()
 	--: returns(Optional(String), Number)
-	self.changes:read("active")
+	self.changes:record_read("active")
 	return self.active_key, self.scroll_request_id
 end
 
@@ -88,7 +88,7 @@ end
 -- Returns the selected keys, which the caller must not change.
 function ListSelection:get_selected_key_set()
 	--: returns(Set(String))
-	self.changes:read("*")
+	self.changes:record_read("*")
 	return self.selected_keys
 end
 

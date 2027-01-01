@@ -85,7 +85,7 @@ local function hex(color)
 end
 
 -- Written when the dialog of a page opens.
-local opened = changes.new()
+local opened = changes.create_change_log()
 
 -- What stands for any picture that a page names: only its size matters here.
 local CAT = { pixels = support.memory.UInt32s(40 * 24), width = 40, height = 24 }
@@ -248,7 +248,7 @@ local function window(case, page, kept, w, rtl, scale)
 	--: is(clock, trials.TestClock)
 	local t = trials.new({ user_preferences = person, glyphs = case.weighted and support.glyphs() or glyphs, memory = support.memory, ui_state = kept, width = w, height = case.high or HIGH, clock = clock,
 		create_root_element = shown.new({ user_preferences = person, ui_state = kept, get_page = function()
-				opened:read("dialog")
+				opened:record_read("dialog")
 				return page
 			end, find_picture = function() return CAT end }) })
 	local act, x, y, clear = case.act, 0, 0, true

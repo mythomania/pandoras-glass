@@ -1,6 +1,6 @@
 -- A feed as Atom, RSS or JSON Feed has it.
 --
---   fetched({ tools, visitor, formats, address, read_html, every_ms }) -> a feed.Feed. visitor: net.fetch_url's. formats: net.feeds'. address: as text. read_html: pages.html's reader
+--   fetched({ tools, visitor, formats, address, read_html, every_ms }) -> a feed.Feed. visitor: net.url_fetcher's. formats: net.feeds'. address: as text. read_html: pages.html's reader
 --     every_ms: how often it's asked for new ones, or less often if the site says so
 -- What an entry has to hear or see is what is enclosed in it. Its text is without marks.
 local addresses = require("net.urls")
@@ -12,13 +12,13 @@ local keys = require("search.item_keys")
 local json = require("web.json")
 local results = require("results")
 local saving = require("downloads.saving")
-local schema = require("net.schema")
-local times = require("services.times")
-local visiting = require("net.fetch_url")
+local schema = require("net.json_schema")
+local rfc3339 = require("services.rfc3339")
+local visiting = require("net.url_fetcher")
 local xml = require("net.xml")
 
 --: local Json = json.Json
---: Options = { tools = results.EventLoop, visitor = visiting.Visitor, formats = formats_of.Formats, address = String, read_html = Function({ String }, { xml.Element }), every_ms = Number }
+--: Options = { tools = results.EventLoop, visitor = visiting.UrlFetcher, formats = formats_of.FeedFormats, address = String, read_html = Function({ String }, { xml.XmlElement }), every_ms = Number }
 --: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 local MOST_BYTES = 32 * 1024 * 1024
@@ -33,14 +33,14 @@ local function seconds(text)
 	--: returns(Optional(Number))
 	local day, month, year, rest = text:match("(%d%d?) (%a%a%a)%a* (%d%d%d?%d?)(.*)$")
 	local number = MONTHS[(month or ""):lower()]
-	if not day or not year or not rest or not number then return times.seconds(text) or times.seconds(text .. "T00:00:00Z") end
+	if not day or not year or not rest or not number then return rfc3339.unix_seconds_from_timestamp(text) or rfc3339.unix_seconds_from_timestamp(text .. "T00:00:00Z") end
 	local hour, minute, second = rest:match("(%d%d?):(%d%d):?(%d*)")
 	local sign, hours, minutes = rest:match("([+-])(%d%d):?(%d%d)")
 	local full = tonumber(year) or 1970
 	-- RFC 2822, section 4.3.
 	if #year == 2 then full = full + (full < 50 and 2000 or 1900) end
 	local away = sign and ((tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60) * (sign == "-" and -1 or 1) or (ZONES[rest:match("(%u%u%u)%s*$") or ""] or 0) * 3600
-	return http.days(full, number, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - away
+	return http.unix_day_from_date(full, number, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - away
 end
 
 -- "3723", "62:03" or "01:02:03".
@@ -56,14 +56,14 @@ end
 local function text_of(value)
 	--: is(value, Optional(Json))
 	--: returns(String)
-	local own = value ~= nil and schema.fields(value) or nil
-	return schema.text(own and own[""] or value) or ""
+	local own = value ~= nil and schema.fields_from_json(value) or nil
+	return schema.text_from_json(own and own[""] or value) or ""
 end
 -- One, or several as a list, or none.
 local function each(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return schema.items(value) or value ~= nil and { value } or {}
+	return schema.items_from_json(value) or value ~= nil and { value } or {}
 end
 
 return function(options)
@@ -77,7 +77,7 @@ return function(options)
 	end
 
 	local function medium(base, from, kind, bytes, duration, label)
-		--: is(base, addresses.Address)
+		--: is(base, addresses.Url)
 		--: is(from, String)
 		--: is(kind, String)
 		--: is(bytes, Optional(Number))
@@ -93,9 +93,9 @@ return function(options)
 	local function read(is, value, base)
 		--: is(is, String)
 		--: is(value, Json)
-		--: is(base, addresses.Address)
+		--: is(base, addresses.Url)
 		--: returns(Read)
-		local all = schema.fields(value) or {}
+		local all = schema.fields_from_json(value) or {}
 		--: is(all, schema.Fields)
 		local made = { about = { title = "", text = "", page_address = "" }, entries = {} } --: is(made, Read)
 		local distinct = keys.create_deduplicator()
@@ -103,7 +103,7 @@ return function(options)
 			--: is(text, String)
 			--: returns(String)
 			local address = text ~= "" and addresses.resolve_reference(base, text)
-			return address and addresses.write(address) or ""
+			return address and addresses.serialize_url(address) or ""
 		end
 		local function add(id, title, text, page, authors, tags, published, media)
 			--: is(id, String)
@@ -125,7 +125,7 @@ return function(options)
 			local own = {}
 			--: is(own, List(String))
 			for _, one in ipairs(each(list)) do
-				local fields = schema.fields(one)
+				local fields = schema.fields_from_json(one)
 				local text = name and fields and text_of(fields[name]) or not name and text_of(one) or ""
 				if text ~= "" then own[#own + 1] = text end
 			end
@@ -135,59 +135,59 @@ return function(options)
 			local function marked(part)
 				--: is(part, Optional(Json))
 				--: returns(String)
-				local fields = schema.fields(part)
-				local kind = fields and schema.text(fields.type) or "text"
+				local fields = schema.fields_from_json(part)
+				local kind = fields and schema.text_from_json(fields.type) or "text"
 				return kind == "text" and text_of(part) or without_marks(text_of(part))
 			end
 			local function page_of(links)
 				--: is(links, Optional(Json))
 				--: returns(String)
 				for _, one in ipairs(each(links)) do
-					local link = schema.fields(one)
-					if link and (link.rel == nil or link.rel == "alternate") then return schema.text(link.href) or "" end
+					local link = schema.fields_from_json(one)
+					if link and (link.rel == nil or link.rel == "alternate") then return schema.text_from_json(link.href) or "" end
 				end
 				return ""
 			end
 			made.about = { title = marked(all.title), text = marked(all.subtitle), page_address = whole(page_of(all.link)) }
 			for _, one in ipairs(is == "Atom entry" and { value } or each(all.entry)) do
-				local own = schema.fields(one)
+				local own = schema.fields_from_json(one)
 				if not own then continue end
 				local media = {}
 				--: is(media, List(feeds.Medium))
 				for _, each_link in ipairs(each(own.link)) do
-					local link = schema.fields(each_link)
-					if link and link.rel == "enclosure" then media[#media + 1] = medium(base, schema.text(link.href) or "", schema.text(link.type) or "", tonumber(schema.text(link.length) or ""), nil, schema.text(link.title) or "") end
+					local link = schema.fields_from_json(each_link)
+					if link and link.rel == "enclosure" then media[#media + 1] = medium(base, schema.text_from_json(link.href) or "", schema.text_from_json(link.type) or "", tonumber(schema.text_from_json(link.length) or ""), nil, schema.text_from_json(link.title) or "") end
 				end
 				add(text_of(own.id), marked(own.title), marked(own.content or own.summary), page_of(own.link), texts(own.author, "name"), texts(own.category, "term"), text_of(own.published or own.updated), media)
 			end
 		elseif is == "JSON feed" then
 			made.about = { title = text_of(all.title), text = text_of(all.description), page_address = whole(text_of(all.home_page_url)) }
 			for _, one in ipairs(each(all.items)) do
-				local own = schema.fields(one)
+				local own = schema.fields_from_json(one)
 				if not own then continue end
 				local media = {}
 				--: is(media, List(feeds.Medium))
 				for _, enclosed in ipairs(each(own.attachments)) do
-					local link = schema.fields(enclosed)
-					if link then media[#media + 1] = medium(base, text_of(link.url), text_of(link.mime_type), schema.number(link.size_in_bytes), schema.number(link.duration_in_seconds), text_of(link.title)) end
+					local link = schema.fields_from_json(enclosed)
+					if link then media[#media + 1] = medium(base, text_of(link.url), text_of(link.mime_type), schema.number_from_json(link.size_in_bytes), schema.number_from_json(link.duration_in_seconds), text_of(link.title)) end
 				end
 				local plain = text_of(own.content_text)
 				add(text_of(own.id), text_of(own.title), plain ~= "" and plain or without_marks(text_of(own.content_html or own.summary)), text_of(own.url), texts(own.authors, "name"), texts(own.tags, nil), text_of(own.date_published), media)
 			end
 		else
-			local channel = schema.fields(all.channel) or {}
+			local channel = schema.fields_from_json(all.channel) or {}
 			--: is(channel, schema.Fields)
 			made.about = { title = without_marks(text_of(channel.title)), text = without_marks(text_of(channel.description)), page_address = whole(text_of(channel.link)) }
 			-- In RSS 1.0 they are beside the channel.
 			for _, one in ipairs(each(channel.item or all.item)) do
-				local own = schema.fields(one)
+				local own = schema.fields_from_json(one)
 				if not own then continue end
-				local media, authors, guid = {}, texts(own.creator, nil), schema.fields(own.guid)
+				local media, authors, guid = {}, texts(own.creator, nil), schema.fields_from_json(own.guid)
 				--: is(media, List(feeds.Medium))
 				if #authors == 0 then authors = texts(own.author, nil) end
 				for _, enclosed in ipairs(each(own.enclosure)) do
-					local link = schema.fields(enclosed)
-					if link then media[#media + 1] = medium(base, text_of(link.url), text_of(link.type), tonumber(text_of(link.length)), length_of(schema.text(own.duration)), "") end
+					local link = schema.fields_from_json(enclosed)
+					if link then media[#media + 1] = medium(base, text_of(link.url), text_of(link.type), tonumber(text_of(link.length)), length_of(schema.text_from_json(own.duration)), "") end
 				end
 				local id, page = text_of(own.guid), text_of(own.link)
 				if page == "" and id:find("^https?://") and not (guid and guid.isPermaLink == "false") then page = id end
@@ -203,17 +203,17 @@ return function(options)
 	local function ask(told)
 		--: is(told, results.ResultCallback(Read))
 		--: returns(results.Operation)
-		local address = addresses.read(options.address)
+		local address = addresses.parse_url(options.address)
 		if not address then return results.deliver_later(tools, told, results.failed("it isn't an address")) end
 		local parts, status, reason, from, count, headers, after_ms = {}, 0, "", address, 0, {}, nil
-		--: is(parts, List(String)); is(headers, List(http.Header)); is(after_ms, Optional(Number))
+		--: is(parts, List(String)); is(headers, List(http.HeaderField)); is(after_ms, Optional(Number))
 		local etag, date = tag, modified
 		if last and etag then headers[1] = { "If-None-Match", etag } end
 		if last and date then headers[#headers + 1] = { "If-Modified-Since", date } end
-		return visitor.ask({ method = "GET", address = address, headers = headers, body = "" }, { head = function(at, head)
-			status, reason, from, after_ms = head.status, head.reason, at, http.after_ms(head.headers, 0)
+		return visitor.request_url({ method = "GET", url = address, headers = headers, body = "" }, { on_response_head = function(at, head)
+			status, reason, from, after_ms = head.status, head.reason, at, http.retry_after_ms_from_headers(head.headers, 0)
 			if status == 200 then tag, modified = head.headers.etag, head.headers["last-modified"] end
-		end, body = function(bytes)
+		end, on_response_bytes = function(bytes)
 			count = count + #bytes
 			if count <= MOST_BYTES then parts[#parts + 1] = bytes end
 		end, on_ended = function(trouble)
@@ -223,7 +223,7 @@ return function(options)
 			if status == 429 or status == 503 then return told({ discriminator = "not now", error_message = reason, retry_after_ms = after_ms }) end
 			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			if count > MOST_BYTES then return told(results.failed("it's too much for a feed")) end
-			local is, value, notes = formats_of.read(options.formats, table.concat(parts))
+			local is, value, notes = formats_of.parse_feed(options.formats, table.concat(parts))
 			if not is or value == nil then return told(results.failed("it isn't a feed: " .. table.concat(notes, "; "))) end
 			local made = read(is, value, from)
 			last = made

@@ -1,92 +1,95 @@
--- What a program on a bus has, all of it at one time, for programs with org.freedesktop.DBus.ObjectManager.
+-- Reads all objects of a program on D-Bus that implements org.freedesktop.DBus.ObjectManager.
 --
---   bus_objects.find(steps, object, fail, next): next(Objects) once, or fail(Trouble). object: the one with the ObjectManager
---   bus_objects.listen(object) -> listen(changed) -> stop, as services.polling wants it: whatever changes in it
---   Objects: by path, then by interface, then by property: dbus.variant_values' Variants. bus_objects.text(properties, name), number, flag, texts (none: empty), numbers of whole ones:
---     what is in one, nil if it isn't there or of another kind. The empty text and the path "/", which stands for no object, are nil, too
---   bus_objects.each(objects, interface) -> a list of { path, own }: those that have it, sorted by path
-local bus_outcomes = require("services.bus_outcomes")
-local live = require("dbus.mirrored_objects")
+-- The functions for properties return nil if the property is missing or has another type.
+local results_from_bus_calls = require("services.results_from_bus_calls")
+local mirrored_objects = require("dbus.mirrored_objects")
 local results = require("results")
-local services = require("dbus.service")
-local values = require("dbus.variant_values")
+local bus_service = require("dbus.service")
+local variant_values = require("dbus.variant_values")
 
 local M = {}
 
---: Properties = Map(String, values.Variant)
---: Objects = Map(String, Map(String, Properties))
---: Each = { path = String, interface_properties = Properties, properties_by_interface = Map(String, Properties) }
+--: InterfaceProperties = Map(String, variant_values.Variant)
+-- By object path, then by interface.
+--: ManagedObjects = Map(String, Map(String, InterfaceProperties))
+--: ObjectWithInterface = { path = String, interface_properties = InterfaceProperties, properties_by_interface = Map(String, InterfaceProperties) }
 
-M.OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(M.OPTIONS, services.CallOptions)
+M.CALL_OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS } --: is(M.CALL_OPTIONS, bus_service.CallOptions)
 
-function M.get_managed_objects(steps, object, fail, next_)
-	--: is(steps, results.OperationSequence)
-	--: is(object, services.ObjectProxy)
-	--: is(fail, Function({ results.ErrorResult }, {}))
-	--: is(next_, Function({ Objects }, {}))
+-- object: The one that implements ObjectManager. Calls on_success once.
+function M.get_managed_objects(operation_sequence, object, on_failure, on_success)
+	--: is(operation_sequence, results.OperationSequence)
+	--: is(object, bus_service.ObjectProxy)
+	--: is(on_failure, Function({ results.ErrorResult }, {}))
+	--: is(on_success, Function({ ManagedObjects }, {}))
 	--: returns()
-	bus_outcomes.ask(steps, false, function(done)
-		local own = { stop = function() end }
-		local following = live.objects(object, M.OPTIONS, function(all, problem)
-			own.stop()
-			done(all, problem)
+	results_from_bus_calls.run_call(operation_sequence, false, function(callback)
+		local subscription = { stop = function() end }
+		local mirror = mirrored_objects.objects(object, M.CALL_OPTIONS, function(objects, problem)
+			subscription.stop()
+			callback(objects, problem)
 		end)
-		own.stop = following.stop
-		return following.stop
-	end, fail, next_)
+		subscription.stop = mirror.stop
+		return mirror.stop
+	end, on_failure, on_success)
 end
 
-function M.listen(object)
-	--: is(object, services.ObjectProxy)
+-- Returns a function for the parameter subscribe_to_changes of services.state_subscriptions, which reports every change of the objects.
+function M.create_change_subscriber(object)
+	--: is(object, bus_service.ObjectProxy)
 	--: returns(Function({ Function({}, {}) }, { Function({}, {}) }))
-	return function(changed) return live.objects(object, M.OPTIONS, function() changed() end).stop end
+	return function(on_change) return mirrored_objects.objects(object, M.CALL_OPTIONS, function() on_change() end).stop end
 end
 
-function M.text(own, name)
-	--: is(own, Optional(Properties))
+-- Also returns nil for an empty text, and for the path "/", which stands for no object.
+function M.get_text(properties, name)
+	--: is(properties, Optional(InterfaceProperties))
 	--: is(name, String)
 	--: returns(Optional(String))
-	local value = own and values.find_value(own, name)
-	local text = value and (values.as_text(value) or values.as_bytes(value))
+	local value = properties and variant_values.find_value(properties, name)
+	local text = value and (variant_values.as_text(value) or variant_values.as_bytes(value))
 	return text ~= "" and text ~= "/" and text or nil
 end
-function M.number(own, name)
-	--: is(own, Optional(Properties))
+function M.get_number(properties, name)
+	--: is(properties, Optional(InterfaceProperties))
 	--: is(name, String)
 	--: returns(Optional(Number))
-	local value = own and values.find_value(own, name)
+	local value = properties and variant_values.find_value(properties, name)
 	if not value then return nil end
-	local whole = values.as_whole(value)
-	return values.as_number(value) or whole and tonumber(whole) or nil
+	local integer_text = variant_values.as_whole(value)
+	return variant_values.as_number(value) or integer_text and tonumber(integer_text) or nil
 end
-function M.flag(own, name)
-	--: is(own, Optional(Properties))
+-- Returns false if the property is missing.
+function M.get_boolean(properties, name)
+	--: is(properties, Optional(InterfaceProperties))
 	--: is(name, String)
 	--: returns(Boolean)
-	local value = own and values.find_value(own, name)
-	return value and values.as_flag(value) or false
+	local value = properties and variant_values.find_value(properties, name)
+	return value and variant_values.as_flag(value) or false
 end
-function M.texts(own, name)
-	--: is(own, Optional(Properties))
+-- Returns an empty list if the property is missing.
+function M.get_text_list(properties, name)
+	--: is(properties, Optional(InterfaceProperties))
 	--: is(name, String)
 	--: returns(List(String))
-	local value, all = own and values.find_value(own, name), {}
-	--: is(all, List(String))
-	for _, one in ipairs(value and values.as_items(value) or {}) do all[#all + 1] = values.as_text(one) or values.as_bytes(one) end
-	return all
+	local value, texts = properties and variant_values.find_value(properties, name), {}
+	--: is(texts, List(String))
+	for _, item in ipairs(value and variant_values.as_items(value) or {}) do texts[#texts + 1] = variant_values.as_text(item) or variant_values.as_bytes(item) end
+	return texts
 end
 
+-- Sorted by path.
 function M.list_objects_with_interface(objects, interface)
-	--: is(objects, Objects)
+	--: is(objects, ManagedObjects)
 	--: is(interface, String)
-	--: returns(List(Each))
-	local all = {} --: is(all, List(Each))
-	for path, interfaces in pairs(objects) do
-		local own = interfaces[interface]
-		if own then all[#all + 1] = { path = path, interface_properties = own, properties_by_interface = interfaces } end
+	--: returns(List(ObjectWithInterface))
+	local matching_objects = {} --: is(matching_objects, List(ObjectWithInterface))
+	for path, properties_by_interface in pairs(objects) do
+		local interface_properties = properties_by_interface[interface]
+		if interface_properties then matching_objects[#matching_objects + 1] = { path = path, interface_properties = interface_properties, properties_by_interface = properties_by_interface } end
 	end
-	table.sort(all, function(a, b) return a.path < b.path end)
-	return all
+	table.sort(matching_objects, function(a, b) return a.path < b.path end)
+	return matching_objects
 end
 
 return M

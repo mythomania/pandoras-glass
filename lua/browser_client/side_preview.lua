@@ -110,7 +110,7 @@ return function(o)
 			end
 			timer = browser.setTimeout(follow, SETTLED_MS)
 		end
-		reader = changes.reader(function() browser.queueMicrotask(look) end)
+		reader = changes.create_change_reader(function() browser.queueMicrotask(look) end)
 		-- Once the window is on the desk.
 		browser.queueMicrotask(look)
 		local closed = options.on_closed
@@ -119,7 +119,7 @@ return function(o)
 			gone.abort()
 			browser.clearTimeout(timer)
 			local own, take_out = reader, undock
-			if own then changes.forget(own) end
+			if own then changes.stop_tracking_reads(own) end
 			reader, undock = nil, nil
 			clear()
 			if take_out then take_out() end

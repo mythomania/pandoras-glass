@@ -13,7 +13,7 @@ return function(sys)
 	local work, go_on = disk_work.work(sys.files, sys.memory, sys.random_bytes, sys.now_ms)
 	local link = nil
 	--: is(link, Optional(streams.Link))
-	link = streams.link(sys.parent_stream, { on_data = function(data)
+	link = streams.create_link(sys.parent_stream, { on_data = function(data)
 		local messages, own = read(data), link
 		if not messages or not own then
 			is_gone = true

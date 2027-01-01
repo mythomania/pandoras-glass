@@ -177,7 +177,7 @@ local AT_BOTTOM = { top_left = "bottom_left", top = "bottom", top_right = "botto
 local function open_window(o, options, over, is_added)
 	--: is(o, Options); is(options, presentations.WindowOptions); is(over, Optional(ui_windows.WindowContentHandle)); is(is_added, Boolean)
 	--: returns(Optional(presentations.Window), Optional(String))
-	local person, view, noted, beside_kept = o.person, options.view, changes.new(), keeping.new(nil)
+	local person, view, noted, beside_kept = o.person, options.view, changes.create_change_log(), keeping.new(nil)
 	local inside, beside, menu, opened = nil, nil, nil, nil
 	--: is(inside, Optional(ui_windows.WindowContext)); is(beside, Optional(besides.AdjacentControls)); is(menu, Optional(markings.MarkingMenu)); is(opened, Optional(ui_windows.WindowContentHandle))
 	local stays_here = false
@@ -226,13 +226,13 @@ local function open_window(o, options, over, is_added)
 	-- so they're kept until something that they were made of is written, and for at most CONTROLS_MS for what nobody notes.
 	local is_closed = false
 	local controls_kept, controls_until = nil, 0 --: is(controls_kept, Optional(List(presentations.Control)))
-	local controls_reader = changes.reader(function()
+	local controls_reader = changes.create_change_reader(function()
 		controls_kept = nil
 		noted:record_change("controls")
 	end)
 	local function controls_now()
 		--: returns(List(presentations.Control))
-		noted:read("controls")
+		noted:record_read("controls")
 		local kept, now = controls_kept, o.now_ms()
 		if kept and now < controls_until then return kept end
 		if is_closed then return {} end
@@ -380,12 +380,12 @@ local function open_window(o, options, over, is_added)
 		if known then return known end
 		local function make()
 			--: returns(elements.Element)
-			noted:read("open")
+			noted:record_read("open")
 			local now = control(id)
 			local chooser = now and now.chooser
 			if not now or not chooser then return nothing() end
 			local window = inside
-			noted:read("fits")
+			noted:record_read("fits")
 			return choosers.create_chooser_button(chooser, { user_preferences = person, colors = colors_now(), is_panel_open = open_id == id, icon_name = now.sign, button_content = options.get_theme().button_content, on_hint_changed = hint_for(id),
 				max_button_width_px = window and math.max(LEAST_ROW, window.window.device_width / window.window.scale) - (begins[id] or 0) or nil, toggle_panel = function()
 				local new = open_id ~= id and id or nil
@@ -397,7 +397,7 @@ local function open_window(o, options, over, is_added)
 	end
 	local function panel_near()
 		--: returns(elements.Element)
-		noted:read("open")
+		noted:record_read("open")
 		local now = open_id and control(open_id)
 		local chooser = now and now.chooser
 		if not chooser then return nothing() end
@@ -442,7 +442,7 @@ local function open_window(o, options, over, is_added)
 			local room, sign = nil, "" --: is(room, Optional(Number))
 			local window = inside
 			if now.is_cut and window then
-				noted:read("fits")
+				noted:record_read("fits")
 				-- The button with everything comes after it.
 				room = math.max(LEAST_ROW, window.window.device_width / window.window.scale) - (begins[id] or 0) - AFTER_ROW
 				local labels = {} --: is(labels, List(String))
@@ -495,7 +495,7 @@ local function open_window(o, options, over, is_added)
 	local tab_over = nil --: is(tab_over, Optional(Number))
 	local function tabs_near()
 		--: returns(elements.Element)
-		noted:read("tab")
+		noted:record_read("tab")
 		local now = control("tabs")
 		local tabs = now and now.tabs
 		if not now or not tabs then return nothing() end
@@ -532,13 +532,13 @@ local function open_window(o, options, over, is_added)
 	end
 	local function tip_near()
 		--: returns(elements.Element)
-		noted:read("tip")
+		noted:record_read("tip")
 		return tipped(tip_of, colors_now())
 	end
 	local hovered = nil --: is(hovered, Optional(way.Hovered))
 	local function hover_near()
 		--: returns(elements.Element)
-		noted:read("hover")
+		noted:record_read("hover")
 		local one = hovered
 		if not one then return nothing() end
 		local small, text, count = one.small, "", 0
@@ -560,7 +560,7 @@ local function open_window(o, options, over, is_added)
 	local function stand()
 		--: returns(List(besides.AdjacentControl))
 		local out = {} --: is(out, List(besides.AdjacentControl))
-		noted:read("open")
+		noted:record_read("open")
 		-- The open panel hangs down over what is below a small window, whose surfaces the desktop may stack above it.
 		local open_side = open_id and (sides[open_id] or "top_left") or "bottom_left"
 		local is_covered = open_side:find("^top") ~= nil
@@ -1189,7 +1189,7 @@ local function open_window(o, options, over, is_added)
 			options.on_closed(lost ~= nil)
 			-- What it has read, such as the settings, outlives the window and would keep it.
 			is_closed, controls_kept = true, nil
-			changes.forget(controls_reader)
+			changes.stop_tracking_reads(controls_reader)
 		end } --: is(wanted, ui_windows.UiWindowOptions)
 	local window, why = nil, nil --: is(window, Optional(ui_windows.WindowContentHandle)); is(why, Optional(String))
 	if over and is_added then window, why = over.add_content(wanted) elseif over then window, why = over.replace(wanted) else window, why = o.windows:open_window(wanted) end

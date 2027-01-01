@@ -11,7 +11,7 @@
 local json = require("web.json")
 local known_ones = require("agent_sessions.known")
 local patches = require("agent_sessions.patches")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
 
 local M = {}
@@ -19,7 +19,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 
-local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local fields_of, items_of, text_of, number_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json, schema.number_from_json
 local NONE = {} --: is(NONE, Fields)
 
 function M.normalized_type_from_item(item)
@@ -88,7 +88,7 @@ local function files_in(changes)
 		add_change(all, text_of(own.path) or "", own)
 	end
 	local by_path = fields_of(changes) or NONE
-	for _, path in ipairs(schema.sorted(by_path)) do add_change(all, path, fields_of(by_path[path]) or NONE) end
+	for _, path in ipairs(schema.list_sorted_names(by_path)) do add_change(all, path, fields_of(by_path[path]) or NONE) end
 	return all
 end
 

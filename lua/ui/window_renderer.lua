@@ -39,7 +39,7 @@ local max, min, huge = math.max, math.min, math.huge
 
 -- draw(list, width, height, visible_box, pixels_per_unit): draws what is available so far of the image, scaled to width and height.
 -- visible_box: the part that is visible. changes: reports "" when draw() would draw something different.
---: LargeImage = { changes = changes.Changes, draw = Method({ display_lists.DisplayList, Number, Number, controls.Box, Number }, {}) }
+--: LargeImage = { changes = changes.ChangeLog, draw = Method({ display_lists.DisplayList, Number, Number, controls.Box, Number }, {}) }
 -- A view of a document that a page can contain.
 -- create_element(key, should_fit_content): returns its element. should_fit_content: make it only as high as its content.
 -- scroll_bar_state: the scroll bar that shows its position.
@@ -922,7 +922,7 @@ function M.new(options)
 		end
 		local version = 0
 		if large_image then
-			large_image.changes:read("")
+			large_image.changes:record_read("")
 			version = large_image.changes.version
 		end
 		return { discriminator = "drawing", width = 0, height = 0, needs_visible_box = large_image ~= nil, draw_arguments = { version }, draw = cached_plane_picture.draw }

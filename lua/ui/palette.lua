@@ -82,7 +82,7 @@ end
 function M.new(options)
 	--: is(options, PaletteOptions)
 	--: returns(Palette)
-	local ui_state, noted, order, by_key, running, token, has_moved = options.ui_state, change_tracking.new(), {}, {}, nil, 0, false
+	local ui_state, noted, order, by_key, running, token, has_moved = options.ui_state, change_tracking.create_change_log(), {}, {}, nil, 0, false
 	--: is(order, List(PaletteItem)); is(by_key, Map(String, Number)); is(running, Optional(results.Operation)); is(token, Number)
 	local function item_of(key)
 		--: is(key, Optional(String))
@@ -91,7 +91,7 @@ function M.new(options)
 		return index and order[index] or nil
 	end
 	local source = { count_items = function()
-		noted:read("all")
+		noted:record_read("all")
 		return #order
 	end, find_key_at = function(i)
 		local item = order[i]
@@ -218,7 +218,7 @@ function M.new(options)
 	local function create_row_cells(key)
 		--: is(key, String)
 		--: returns(List(page_description.TableCell))
-		noted:read("all")
+		noted:record_read("all")
 		local item, thumbnail = item_of(key), get_thumbnail(key)
 		local style_sheet = options.get_style_sheet()
 		local cell = { style_rule = style_sheet.small or EMPTY_STYLE_RULE, text = thumbnail and thumbnail.symbol_text or "" } --: is(cell, page_description.TableCell)
@@ -243,7 +243,7 @@ function M.new(options)
 	end, get_caret_offset = function() return field.edited_text.caret end, replace_text = function(start_byte, end_byte, text)
 		if field:replace_range(start_byte, end_byte, text) then field:request_focus() end
 	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() start_search(field:get_text(), false) end, invalidate_page = function() noted:record_change("all") end, get_page = function()
-		noted:read("all")
+		noted:record_read("all")
 		local style_sheet = options.get_style_sheet()
 		local like = { { style_rule = style_sheet.small or EMPTY_STYLE_RULE, page_element = { discriminator = "picture", key = "picture", style_rule = style_sheet.seen, picture_name = "", alternative_text = "" } }, { style_rule = style_sheet.label or EMPTY_STYLE_RULE, text = "" }, { style_rule = style_sheet.note or EMPTY_STYLE_RULE, text = "" }, { style_rule = style_sheet.hint or EMPTY_STYLE_RULE, text = "" } } --: is(like, List(page_description.TableCell))
 		local main = { discriminator = "table", key = "all", sample_cells = like, style_rule = style_sheet.table, row_style_rule = style_sheet.row, accessible_name = options.accessible_name, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, item_source = source, create_row_cells = create_row_cells, list_box = list_box } --: is(main, page_description.PageElement)

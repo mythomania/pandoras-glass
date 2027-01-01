@@ -29,7 +29,7 @@ local noted = require("notes.markdown")
 local paths = require("notes.paths")
 local property = require("search.property")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local tasks = require("tasks.task")
 
 local M = {}
@@ -65,13 +65,13 @@ local function fields_of(settings, path)
 	--: is(settings, Settings); is(path, String)
 	--: returns(schema.Fields)
 	local value = json.parse(settings[path] or "")
-	return value ~= nil and schema.fields(value) or {}
+	return value ~= nil and schema.fields_from_json(value) or {}
 end
 function M.settings_needed(settings)
 	--: is(settings, Settings)
 	--: returns(List(String))
 	if not settings[APP] and not settings[DAILY] then return { APP, DAILY } end
-	local template = schema.text(fields_of(settings, DAILY).template)
+	local template = schema.text_from_json(fields_of(settings, DAILY).template)
 	if not template or template == "" then return {} end
 	return { M.is_note(template) and template or template .. ".md" }
 end
@@ -126,10 +126,10 @@ function M.notation(options)
 	--: returns(keepings.Notation)
 	local tools, clock, settings = options.event_loop, options.clock, options.settings
 	local app, daily = fields_of(settings, APP), fields_of(settings, DAILY)
-	local link_format, uses_markdown = schema.text(app.newLinkFormat) or "shortest", app.useMarkdownLinks == true
-	local new_folder = schema.text(app.newFileLocation) == "folder" and schema.text(app.newFileFolderPath) or ""
-	local day_format = schema.text(daily.format) or ""
-	local daily_folder = (schema.text(daily.folder) or ""):gsub("^/+", ""):gsub("/+$", "")
+	local link_format, uses_markdown = schema.text_from_json(app.newLinkFormat) or "shortest", app.useMarkdownLinks == true
+	local new_folder = schema.text_from_json(app.newFileLocation) == "folder" and schema.text_from_json(app.newFileFolderPath) or ""
+	local day_format = schema.text_from_json(daily.format) or ""
+	local daily_folder = (schema.text_from_json(daily.folder) or ""):gsub("^/+", ""):gsub("/+$", "")
 	local names, no_days = day_names.moment(day_format ~= "" and day_format or "YYYY-MM-DD")
 
 	local function day_at(key)
@@ -421,7 +421,7 @@ function M.notation(options)
 			if not names then return nil, no_days end
 			local whole = paths.join(daily_folder, names.write(day))
 			folder, title = paths.folder(whole), paths.name(whole)
-			local template = schema.text(daily.template) or ""
+			local template = schema.text_from_json(daily.template) or ""
 			local own = settings[M.is_note(template) and template or template .. ".md"]
 			if own then
 				local _, hour, minute = clock.local_time_from_unix_seconds(clock.now_unix_seconds())
@@ -498,7 +498,7 @@ function M.open(vault, told)
 			if more.discriminator ~= "done" then return told(more) end
 			for path, content in pairs(more.value) do settings[path] = content end
 			-- "./": beside the note that shows it; but here it's for all of them.
-			local files_in = (schema.text(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")
+			local files_in = (schema.text_from_json(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")
 			local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = vault.clock.now_unix_seconds, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
 			told(results.success(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
 		end))

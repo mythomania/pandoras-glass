@@ -32,24 +32,24 @@ end
 -- What a store wrote to its log.
 M.logged = {}
 local function options(path)
-	return { library = support.sqlite, memory = memory, path = path, random_bytes = bytes, clock = clock, now_ms = now_ms, log = function(message) M.logged[#M.logged + 1] = message end }
+	return { library = support.sqlite, memory = memory, path = path, random_bytes = bytes, now_unix_seconds = clock, now_ms = now_ms, log = function(message) M.logged[#M.logged + 1] = message end }
 end
 local function open(path) return assert(stores.open(options(path))) end
 
 -- Until nothing is left to do.
 local function finish(keeper)
 	local times = 0
-	while keeper.work(5) do
+	while keeper.process_pending_work(5) do
 		times = times + 1
 		assert(times < 1e5, "it never ends")
 	end
 end
 
 local function with_file(f)
-	local directory, usual = support.directory(), stores.AMOUNTS.change_ms
-	stores.AMOUNTS.change_ms = change_ms
+	local directory, usual = support.directory(), stores.WORK_LIMITS.max_change_run_ms
+	stores.WORK_LIMITS.max_change_run_ms = change_ms
 	local ok, why = xpcall(function() f(directory.path .. "/things", directory) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
-	stores.AMOUNTS.change_ms = usual
+	stores.WORK_LIMITS.max_change_run_ms = usual
 	directory.remove()
 	if not ok then error(why, 0) end
 end
@@ -57,7 +57,7 @@ end
 local function with_store(f)
 	with_file(function(path)
 		local keeper = open(path)
-		f(keeper.person, keeper, path)
+		f(keeper.user_store, keeper, path)
 		keeper.close()
 	end)
 end
@@ -81,7 +81,7 @@ local OCR = { program = "ocr", version = "1.2 model 4f" }
 
 -- A page with a mark by the person, and what this links to; and something that nobody else should see.
 local function manga(keeper)
-	local store = keeper.person
+	local store = keeper.user_store
 	local page, sword, mark, diary = store.create_object(), store.create_object(), store.create_object(), store.create_object()
 	store.change({ "begin" }, function()
 		page.set("kind", "page") page.set("title", "Chapter 3") page.set("number", 7)
@@ -94,18 +94,18 @@ end
 
 -- Inside of f, each change stands still at every value that it writes.
 local function standing_still(f)
-	local usual = stores.AMOUNTS.change_ms
-	change_ms, stores.AMOUNTS.change_ms = 0, 0
+	local usual = stores.WORK_LIMITS.max_change_run_ms
+	change_ms, stores.WORK_LIMITS.max_change_run_ms = 0, 0
 	local ok, why = pcall(f)
-	change_ms, stores.AMOUNTS.change_ms = math.huge, usual
+	change_ms, stores.WORK_LIMITS.max_change_run_ms = math.huge, usual
 	if not ok then error(why, 0) end
 end
 
 -- Runs f with everything in pieces as small as these.
 local function in_small_pieces(f)
 	local before = {}
-	for amounts, small in pairs({ [require("object_store.query_results").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
-		[require("object_store.store_database").AMOUNTS] = { things = 2, pieces = 1 } }) do
+	for amounts, small in pairs({ [require("object_store.query_results").WORK_LIMITS] = { max_updated_objects = 2, rows_per_step = 4, scanned_objects_per_step = 3, checked_objects_per_step = 2, initial_step_count = 1 },
+		[require("object_store.store_database").WORK_LIMITS] = { objects_per_step = 2 } }) do
 		local usual = {}
 		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
 		before[amounts] = usual

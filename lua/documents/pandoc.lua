@@ -15,7 +15,7 @@ local pandoc_command = require("commands.made.pandoc")
 local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 local command_queue = require("repositories.command_queue")
-local json_schema = require("net.schema")
+local json_schema = require("net.json_schema")
 local pandoc_tree = require("documents.pandoc_tree")
 local temporary_files = require("documents.temporary_files")
 
@@ -189,9 +189,9 @@ local function embed_images(document_tree, folder, image_directory, operation_se
 		--: returns()
 		local image_node = image_nodes[image_index]
 		if not image_node then return on_done(document_tree) end
-		local image_fields = json_schema.items(image_node.c) or {}
-		local link_target = json_schema.items(image_fields[3]) or {}
-		local destination = json_schema.text(link_target[1]) or ""
+		local image_fields = json_schema.items_from_json(image_node.c) or {}
+		local link_target = json_schema.items_from_json(image_fields[3]) or {}
+		local destination = json_schema.text_from_json(link_target[1]) or ""
 		if destination:find("^data:") then return embed_image(image_index + 1) end
 		local function set_destination(new_destination)
 			--: is(new_destination, String)

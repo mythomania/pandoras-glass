@@ -53,19 +53,19 @@ return function(opts)
 		--: is(host, String)
 		--: is(done, Found)
 		--: returns(Function({}, {}))
-		local written = dns.address(host)
+		local written = dns.parse_ip_address(host)
 		if written then
 			done({ written })
 			return function() end
 		end
-		local known = dns.hosts(opts.read_file("/etc/hosts") or "", host)
+		local known = dns.find_addresses_in_hosts_file(opts.read_file("/etc/hosts") or "", host)
 		-- Never asked of anyone else (RFC 6761, section 6.3).
 		if #known == 0 and (host == "localhost" or host:find("%.localhost$")) then known = { "\127\0\0\1", ("\0"):rep(15) .. "\1" } end
 		if #known > 0 then
 			done(known)
 			return function() end
 		end
-		local servers = dns.servers(opts.read_file("/etc/resolv.conf") or "")
+		local servers = dns.list_name_servers(opts.read_file("/etc/resolv.conf") or "")
 		if #servers == 0 then servers = { "\127\0\0\1" } end
 		local open_ones = {}
 		--: is(open_ones, List(connections.Connection))
@@ -92,7 +92,7 @@ return function(opts)
 			open_ones[#open_ones + 1] = one
 			local first, second = opts.random_bytes(2):byte(1, 2)
 			local id = (first or 0) * 256 + (second or 0)
-			local question = dns.create_query(id, host, is_six)
+			local question = dns.create_query(id, host, is_six and "AAAA" or "A")
 			local got = ""
 			local function hear()
 				local piece, trouble = one:read(ANSWER)

@@ -3,12 +3,12 @@ local in_file = require("resource_annotations.file_shelf")
 local json = require("web.json")
 local property = require("search.property")
 local results = require("results")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 
 local function read_property(value)
 	--: is(value, json.Json)
 	--: returns(Optional(property.Property))
-	local own = schema.fields(value)
+	local own = schema.fields_from_json(value)
 	if not own then return nil end
 	local name, text, number, time, is_so = own.name, own.text, own.number, own.unix_seconds, own.is_so
 	if type(name) ~= "string" then return nil end
@@ -30,12 +30,12 @@ function M.read(text)
 		--: is(from, Number); is(line, String); is(stop, Number)
 		number = number + 1
 		local read = json.parse(line)
-		local own = read and schema.fields(read)
+		local own = read and schema.fields_from_json(read)
 		local note = own and own.note
 		if own and type(note) == "string" then
 			local properties = {}
 			--: is(properties, List(property.Property))
-			for _, one in ipairs(schema.items(own.properties) or {}) do
+			for _, one in ipairs(schema.items_from_json(own.properties) or {}) do
 				local known = read_property(one)
 				if known then properties[#properties + 1] = known else losses[#losses + 1] = { lost_item_description = "a property in line " .. number, reason = "it isn't a property" } end
 			end

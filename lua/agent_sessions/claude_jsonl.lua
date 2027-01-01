@@ -10,9 +10,9 @@
 local json = require("web.json")
 local known_ones = require("agent_sessions.known")
 local patches = require("agent_sessions.patches")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local sessions = require("agent_sessions.session")
-local times = require("services.times")
+local rfc3339 = require("services.rfc3339")
 
 local M = {}
 
@@ -23,7 +23,7 @@ local M = {}
 --: Ends = { discriminator = "ends", tool_id = String, how = sessions.How, result = String, files = Optional(List(sessions.FileChange)) }
 --: Piece = OneOf(Told, Begins, Ends)
 
-local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local fields_of, items_of, text_of = schema.fields_from_json, schema.items_from_json, schema.text_from_json
 local NONE = {} --: is(NONE, Fields)
 -- What it adds as if the person had said it.
 local ADDED = { "^<system%-reminder>", "^<local%-command", "^<task%-notification>", "^<command%-", "^Caveat: The messages below", "^This session is being continued from a previous conversation" }
@@ -35,7 +35,7 @@ local QUIET = { init = true, status = true, thinking_tokens = true, task_started
 function M.time(text)
 	--: is(text, Optional(String))
 	--: returns(Optional(Number))
-	return text and times.seconds(text) or nil
+	return text and rfc3339.unix_seconds_from_timestamp(text) or nil
 end
 
 local function text_in(value)

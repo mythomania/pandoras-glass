@@ -9,7 +9,7 @@ local xml = require("net.xml")
 
 local M = {}
 
---: local Element = xml.Element
+--: local Element = xml.XmlElement
 
 local function set(words)
 	--: is(words, String)
@@ -86,7 +86,7 @@ function M.reader(names)
 
 	return function(text)
 		--: is(text, String)
-		local root = xml.element("", "")
+		local root = xml.create_element("", "")
 		local open, at = { root }, 1
 		--: is(open, List(Element))
 		local function last()
@@ -129,7 +129,7 @@ function M.reader(names)
 				local small = (name or ""):lower()
 				if small == "br" then
 					local nodes = last().nodes
-					nodes[#nodes + 1] = { discriminator = "element", element = xml.element("br", "") }
+					nodes[#nodes + 1] = { discriminator = "element", element = xml.create_element("br", "") }
 				end
 				for i = #open, 2, -1 do
 					local own = open[i]
@@ -142,7 +142,7 @@ function M.reader(names)
 				end
 			elseif text:find("^<%a", from) then
 				local name, after = text:match("^<([^%s/>]+)()", from)
-				local own, is_whole = xml.element((name or ""):lower(), ""), false
+				local own, is_whole = xml.create_element((name or ""):lower(), ""), false
 				at = after or #text + 1
 				while true do
 					at = text:match("^[%s/]*()", at) or at

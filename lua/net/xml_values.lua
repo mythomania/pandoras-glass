@@ -1,23 +1,19 @@
--- Values of net.service_types written as XML, and read from it, by the names that a field's `xml` gives, or else its own.
---
---   xml_values.write(value, type, names, name, space) -> an Element of that name
---   xml_values.read(element, type, names) -> a value. What isn't as described stays as it is: a text where a number should be
---   xml_values.free(element) -> a value without any description: a text if there is nothing but text in it, otherwise a record of its attributes
---     ("@name"), its elements by name (a list if there are several) and its text ("")
+-- Converts between JSON values and XML elements according to their types (net.service_types). The xml_mapping of a field determines its
+-- name in XML; without one, it is the name of the field.
 local json = require("web.json")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local types = require("net.service_types")
 local xml = require("net.xml")
 
 local M = {}
 
 --: local Json = json.Json
---: local Type = types.Type
---: local Element = xml.Element
-local NO_NAMES = {}
---: is(NO_NAMES, types.Names)
+--: local Type = types.DataType
+--: local Element = xml.XmlElement
+local NO_NAMED_TYPES = {}
+--: is(NO_NAMED_TYPES, types.NamedTypes)
 
-local function word(value)
+local function text_from_value(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return value end
@@ -25,178 +21,182 @@ local function word(value)
 	if type(value) == "boolean" then return value and "true" or "false" end
 	return value.discriminator == "null" and "" or json.serialize(value)
 end
-M.word = word
+M.text_from_value = text_from_value
 
--- What "either" and nullable types are at heart, as XML has no null.
-local function heart(type_, names)
-	--: is(type_, Type)
-	--: is(names, types.Names)
+-- Returns the only alternative that isn't null, because XML has no null, or the type itself.
+local function get_non_null_type(data_type, names)
+	--: is(data_type, Type)
+	--: is(names, types.NamedTypes)
 	--: returns(Type)
-	local own = types.flat(type_, names)
-	local either = types.as_either(own)
-	if either then
-		local real = {}
-		--: is(real, List(Type))
-		for _, each in ipairs(either.types) do
-			local is_null = each.discriminator == "null"
-			if not is_null then real[#real + 1] = each end
+	local data_type = types.flatten_type(data_type, names)
+	local any_of = types.as_any_of(data_type)
+	if any_of then
+		local non_null_types = {}
+		--: is(non_null_types, List(Type))
+		for _, alternative in ipairs(any_of.member_types) do
+			local is_null = alternative.discriminator == "null"
+			if not is_null then non_null_types[#non_null_types + 1] = alternative end
 		end
-		local first = real[1]
-		if #real == 1 and first then return types.flat(first, names) end
+		local first = non_null_types[1]
+		if #non_null_types == 1 and first then return types.flatten_type(first, names) end
 	end
-	return own
+	return data_type
 end
 
-local function name_of(field)
+local function get_xml_name(field)
 	--: is(field, types.Field)
 	--: returns(String)
-	local own = field.xml
-	return own and own.name or field.name
+	local xml_mapping = field.xml_mapping
+	return xml_mapping and xml_mapping.name or field.name
 end
 
-function M.write(value, type_, names, name, space)
+-- name, namespace: Those of the returned element.
+function M.element_from_value(value, data_type, named_types, name, namespace)
 	--: is(value, Json)
-	--: is(type_, Type)
-	--: is(names, types.Names)
+	--: is(data_type, Type)
+	--: is(named_types, types.NamedTypes)
 	--: is(name, String)
-	--: is(space, String)
+	--: is(namespace, String)
 	--: returns(Element)
-	local element = xml.element(name, space)
-	local own = heart(type_, names)
+	local element = xml.create_element(name, namespace)
+	local data_type = get_non_null_type(data_type, named_types)
 	if type(value) ~= "table" or value.discriminator == "null" then
-		local said = word(value)
-		if said ~= "" then xml.append_text(element, said) end
+		local text = text_from_value(value)
+		if text ~= "" then xml.append_text(element, text) end
 		return element
 	end
 	if value.discriminator == "list" then
-		local of = own.discriminator == "list" and own.element_type or types.anything("")
-		for _, item in ipairs(value.items) do xml.append_element(element, M.write(item, of, names, "member", space)) end
+		local element_type = data_type.discriminator == "list" and data_type.element_type or types.create_any_type("")
+		for _, item in ipairs(value.items) do xml.append_element(element, M.element_from_value(item, element_type, named_types, "member", namespace)) end
 		return element
 	end
 	local fields, is_known = value.fields, {}
 	--: is(is_known, Set(String))
-	local record = types.as_record(own)
+	local record = types.as_record(data_type)
 	if record then
 		for _, field in ipairs(record.fields) do
 			is_known[field.name] = true
-			local item, marks = fields[field.name], field.xml
-			local called, inner_space = name_of(field), marks and marks.space or space
+			local item, xml_mapping = fields[field.name], field.xml_mapping
+			local xml_name, field_namespace = get_xml_name(field), xml_mapping and xml_mapping.xml_namespace or namespace
 			if item ~= nil then
-				if marks and marks.is_attribute then element.attributes[marks.space and "{" .. marks.space .. "}" .. called or called] = word(item)
+				if xml_mapping and xml_mapping.is_attribute then element.attributes[xml_mapping.xml_namespace and "{" .. xml_mapping.xml_namespace .. "}" .. xml_name or xml_name] = text_from_value(item)
 				elseif type(item) == "table" and item.discriminator == "list" then
-					local kind = heart(field.data_type, names)
-					local of = kind.discriminator == "list" and kind.element_type or types.anything("")
-					local into = element
-					if not marks or not marks.is_flat then
-						into = xml.element(called, inner_space)
-						xml.append_element(element, into)
+					local field_type = get_non_null_type(field.data_type, named_types)
+					local element_type = field_type.discriminator == "list" and field_type.element_type or types.create_any_type("")
+					local container = element
+					if not xml_mapping or not xml_mapping.is_flattened then
+						container = xml.create_element(xml_name, field_namespace)
+						xml.append_element(element, container)
 					end
-					for _, one in ipairs(item.items) do
-						xml.append_element(into, M.write(one, of, names, marks and marks.is_flat and called or marks and marks.item or "member", inner_space))
+					for _, list_item in ipairs(item.items) do
+						xml.append_element(container, M.element_from_value(list_item, element_type, named_types, xml_mapping and xml_mapping.is_flattened and xml_name or xml_mapping and xml_mapping.item_name or "member", field_namespace))
 					end
-				elseif called == "" then xml.append_text(element, word(item))
-				else xml.append_element(element, M.write(item, field.data_type, names, called, inner_space)) end
+				elseif xml_name == "" then xml.append_text(element, text_from_value(item))
+				else xml.append_element(element, M.element_from_value(item, field.data_type, named_types, xml_name, field_namespace)) end
 			end
 		end
 	end
 	for key, item in pairs(fields) do
 		if not is_known[key] then
-			if key == "" then xml.append_text(element, word(item))
-			elseif key:sub(1, 1) == "@" then element.attributes[key:sub(2)] = word(item)
-			else xml.append_element(element, M.write(item, types.anything(""), names, key, space)) end
+			if key == "" then xml.append_text(element, text_from_value(item))
+			elseif key:sub(1, 1) == "@" then element.attributes[key:sub(2)] = text_from_value(item)
+			else xml.append_element(element, M.element_from_value(item, types.create_any_type(""), named_types, key, namespace)) end
 		end
 	end
 	return element
 end
 
-function M.free(element)
+-- Returns a text if the element contains only text. Otherwise returns a record with the attributes as "@name" and the child elements by
+-- name; several of the same name become a list. The text is in "" if there are no child elements, otherwise it is dropped.
+function M.value_from_untyped_element(element)
 	--: is(element, Element)
 	--: returns(Json)
-	-- lists: of the names that come more than once.
-	local fields, lists, is_plain = {}, {}, true
-	--: is(fields, Map(String, Json)); is(lists, Map(String, List(Json)))
-	for key, value in pairs(element.attributes) do fields["@" .. key] = value is_plain = false end
-	local inner = xml.children(element)
-	for _, one in ipairs(inner) do
-		is_plain = false
-		local value, before, list = M.free(one), fields[one.name], lists[one.name]
-		if before == nil then fields[one.name] = value
-		elseif list then list[#list + 1] = value
+	-- lists_by_name: The lists of child elements that occur several times.
+	local fields, lists_by_name, has_only_text = {}, {}, true
+	--: is(fields, Map(String, Json)); is(lists_by_name, Map(String, List(Json)))
+	for key, value in pairs(element.attributes) do fields["@" .. key] = value has_only_text = false end
+	local children = xml.get_child_elements(element)
+	for _, child in ipairs(children) do
+		has_only_text = false
+		local value, earlier_value, values = M.value_from_untyped_element(child), fields[child.name], lists_by_name[child.name]
+		if earlier_value == nil then fields[child.name] = value
+		elseif values then values[#values + 1] = value
 		else
-			local both = { before, value } --: is(both, List(Json))
-			lists[one.name], fields[one.name] = both, { discriminator = "list", items = both }
+			local both = { earlier_value, value } --: is(both, List(Json))
+			lists_by_name[child.name], fields[child.name] = both, { discriminator = "list", items = both }
 		end
 	end
-	if is_plain then return xml.text(element) end
-	if #inner == 0 then
-		local text = xml.text(element)
+	if has_only_text then return xml.get_text_content(element) end
+	if #children == 0 then
+		local text = xml.get_text_content(element)
 		if text ~= "" then fields[""] = text end
 	end
 	return { discriminator = "object", fields = fields }
 end
 
-local function read_word(text, own)
+local function value_from_text(text, data_type)
 	--: is(text, String)
-	--: is(own, Type)
+	--: is(data_type, Type)
 	--: returns(Json)
-	if own.discriminator == "number" then return tonumber(text) or text end
-	local is_boolean = own.discriminator == "boolean"
+	if data_type.discriminator == "number" then return tonumber(text) or text end
+	local is_boolean = data_type.discriminator == "boolean"
 	if is_boolean and (text == "true" or text == "1") then return true end
 	if is_boolean and (text == "false" or text == "0") then return false end
 	return text
 end
-M.read_word = read_word
+M.value_from_text = value_from_text
 
-function M.read(element, type_, names)
+-- Values that don't match the type stay as they are, such as a text where the type requires a number.
+function M.value_from_element(element, data_type, names)
 	--: is(element, Element)
-	--: is(type_, Type)
-	--: is(names, types.Names)
+	--: is(data_type, Type)
+	--: is(names, types.NamedTypes)
 	--: returns(Json)
-	local own = heart(type_, names)
-	if own.discriminator == "list" then
+	local data_type = get_non_null_type(data_type, names)
+	if data_type.discriminator == "list" then
 		local items = {}
 		--: is(items, List(Json))
-		for _, one in ipairs(xml.children(element)) do items[#items + 1] = M.read(one, own.element_type, names) end
+		for _, child in ipairs(xml.get_child_elements(element)) do items[#items + 1] = M.value_from_element(child, data_type.element_type, names) end
 		return { discriminator = "list", items = items }
 	end
-	if own.discriminator ~= "record" then
-		if own.discriminator == "anything" then return M.free(element) end
-		return read_word(xml.text(element), own)
+	if data_type.discriminator ~= "record" then
+		if data_type.discriminator == "any" then return M.value_from_untyped_element(element) end
+		return value_from_text(xml.get_text_content(element), data_type)
 	end
-	local fields, is_taken = {}, {}
-	--: is(fields, Map(String, Json)); is(is_taken, Set(String))
-	for _, field in ipairs(own.fields) do
-		local marks, called = field.xml, name_of(field)
-		local kind = heart(field.data_type, names)
-		local list = types.as_list(kind)
-		if marks and marks.is_attribute then
-			local said = element.attributes[marks.space and "{" .. marks.space .. "}" .. called or called]
-			if said then fields[field.name] = read_word(said, kind) end
-		elseif called == "" then fields[field.name] = read_word(xml.text(element), kind)
+	local fields, is_read = {}, {}
+	--: is(fields, Map(String, Json)); is(is_read, Set(String))
+	for _, field in ipairs(data_type.fields) do
+		local xml_mapping, xml_name = field.xml_mapping, get_xml_name(field)
+		local field_type = get_non_null_type(field.data_type, names)
+		local list_type = types.as_list(field_type)
+		if xml_mapping and xml_mapping.is_attribute then
+			local text = element.attributes[xml_mapping.xml_namespace and "{" .. xml_mapping.xml_namespace .. "}" .. xml_name or xml_name]
+			if text then fields[field.name] = value_from_text(text, field_type) end
+		elseif xml_name == "" then fields[field.name] = value_from_text(xml.get_text_content(element), field_type)
 		else
-			local found = xml.children(element, called)
-			is_taken[called] = true
-			if list then
+			local children = xml.get_child_elements(element, xml_name)
+			is_read[xml_name] = true
+			if list_type then
 				local items = {}
 				--: is(items, List(Json))
-				if marks and marks.is_flat then
-					for _, one in ipairs(found) do items[#items + 1] = M.read(one, list.element_type, names) end
+				if xml_mapping and xml_mapping.is_flattened then
+					for _, child in ipairs(children) do items[#items + 1] = M.value_from_element(child, list_type.element_type, names) end
 				else
-					for _, around in ipairs(found) do
-						for _, one in ipairs(xml.children(around)) do items[#items + 1] = M.read(one, list.element_type, names) end
+					for _, container in ipairs(children) do
+						for _, child in ipairs(xml.get_child_elements(container)) do items[#items + 1] = M.value_from_element(child, list_type.element_type, names) end
 					end
 				end
-				if #found > 0 then fields[field.name] = { discriminator = "list", items = items } end
-			elseif found[1] then fields[field.name] = M.read(found[1], field.data_type, names) end
+				if #children > 0 then fields[field.name] = { discriminator = "list", items = items } end
+			elseif children[1] then fields[field.name] = M.value_from_element(children[1], field.data_type, names) end
 		end
 	end
-	-- What the description doesn't have isn't lost.
-	local rest = xml.element(element.name, element.space)
-	for _, one in ipairs(xml.children(element)) do
-		if not is_taken[one.name] then xml.append_element(rest, one) end
+	-- Elements that the type doesn't describe are kept.
+	local unread_element = xml.create_element(element.name, element.xml_namespace)
+	for _, child in ipairs(xml.get_child_elements(element)) do
+		if not is_read[child.name] then xml.append_element(unread_element, child) end
 	end
-	local free = M.free(rest)
-	for key, value in pairs(schema.fields(free) or fields) do
+	local unread_value = M.value_from_untyped_element(unread_element)
+	for key, value in pairs(schema.fields_from_json(unread_value) or fields) do
 		if fields[key] == nil then fields[key] = value end
 	end
 	return { discriminator = "object", fields = fields }

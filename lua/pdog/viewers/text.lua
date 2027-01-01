@@ -38,7 +38,7 @@ return function(coloring, help, place)
 		--: returns()
 		open_text.open(around, coloring, nil, function(text)
 			if not text then return told(nil) end
-			local scale, noted, field = 1, changes.new(), text.field
+			local scale, noted, field = 1, changes.create_change_log(), text.field
 			local kept_scale = text.saved.scale
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines, letters, sizes = 0, LETTERS, {} --: is(sizes, List(Number))
@@ -55,7 +55,7 @@ return function(coloring, help, place)
 			if help then help(around, field) end
 			field:request_focus()
 			told({ page = function()
-				noted:read("scale")
+				noted:record_read("scale")
 				return text.page(around.get_theme("text", around.resource).text(scale), {})
 			end, size = function()
 				local size = around.person.get_text_style(16).size

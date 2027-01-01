@@ -1,6 +1,6 @@
 -- Watches whether the desktop uses a dark theme, with the settings portal that GNOME, KDE, Hyprland and others provide
 -- (org.freedesktop.portal.Settings). The key color-scheme is 1 for dark, 2 for light, and 0 for no preference.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local settings_portal = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
 local values = require("dbus.variant_values")
@@ -8,7 +8,7 @@ local values = require("dbus.variant_values")
 local M = {}
 
 local PATH, NAMESPACE, KEY, DARK = "/org/freedesktop/portal/desktop", "org.freedesktop.appearance", "color-scheme", 1
-local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
+local OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS } --: is(OPTIONS, services.CallOptions)
 
 -- Before version 2 of the portal, the value was wrapped in an additional variant.
 local function number_in(value)

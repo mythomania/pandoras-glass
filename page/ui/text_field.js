@@ -1,7 +1,7 @@
 // The state of a text field in a page: its text, and what the page should do with its element, such as focus it. The browser handles
 // typing, the caret, undo and the clipboard. In a page, this replaces lua/ui/text_field.lua, which describes the functions.
 // lua/annotated_lua/javascript/stands_in.lua checks that it has everything that compiled code can use.
-import { Changes } from "../object_store/change_tracking.js";
+import { ChangeLog } from "../object_store/change_tracking.js";
 import { difference } from "../differences.js";
 /** @import { Difference, Region } from "../differences.js" */
 /** A named range of the text, in bytes. @typedef {{ from_byte: number, to_byte: number, name: string }} Mark */
@@ -185,7 +185,7 @@ export class Field {
 	constructor(options, saved, beside) {
 		this.#is_multiline = beside ? beside.is_multiline() : options.is_multiline ?? false;
 		this.#is_editable = options.is_editable ?? true;
-		this.changes = new Changes();
+		this.changes = new ChangeLog();
 		this.on_text_changed = options.on_text_changed;
 		this.edited_text = new Text(saved?.content ?? options.content ?? options.text ?? "", this.#is_multiline, beside?.edited_text);
 		if (options.is_password) this.edited_text.password = true;
@@ -330,7 +330,7 @@ export class Field {
 	}
 
 	get_text() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.edited_text.text;
 	}
 
@@ -351,7 +351,7 @@ export class Field {
 
 	/** Returns whether the user can edit the text. */
 	is_editable() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.#is_editable;
 	}
 
@@ -370,7 +370,7 @@ export class Field {
 
 	/** Returns a number that changes when only colors, change marks or tokens have changed. */
 	get_highlight_revision() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.highlight_revision;
 	}
 
@@ -382,7 +382,7 @@ export class Field {
 
 	/** Returns a number that changes with each edit. */
 	get_edit_revision() {
-		this.changes.read("");
+		this.changes.record_read("");
 		return this.edit_revision;
 	}
 

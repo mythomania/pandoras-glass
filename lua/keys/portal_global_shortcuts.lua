@@ -3,7 +3,7 @@
 --
 -- GNOME asks the user the first time, and whenever there is a new shortcut. Hyprland assigns no keys itself: the user has to add the
 -- shortcut to its configuration.
-local bus_outcomes = require("services.bus_outcomes")
+local results_from_bus_calls = require("services.results_from_bus_calls")
 local keys = require("keys.global_shortcuts")
 local problems = require("dbus.call_errors")
 local registry_interface = require("dbus.made.org_freedesktop_host_portal_Registry")
@@ -15,7 +15,7 @@ local shortcuts_interface = require("dbus.made.org_freedesktop_portal_GlobalShor
 local values = require("dbus.variant_values")
 
 local PORTAL_PATH = "/org/freedesktop/portal/desktop"
-local CALL_OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(CALL_OPTIONS, services.CallOptions)
+local CALL_OPTIONS = { timeout_ms = results_from_bus_calls.CALL_TIMEOUT_MS } --: is(CALL_OPTIONS, services.CallOptions)
 -- The XDG shortcuts specification uses the keysym names of xkbcommon. Contains the ones that differ from ours.
 local KEYSYM_NAMES_BY_KEY_NAME = { tab = "Tab", enter = "Return", space = "space", escape = "Escape", backspace = "BackSpace", delete = "Delete", insert = "Insert",
 	left = "Left", right = "Right", up = "Up", down = "Down", page_up = "Page_Up", page_down = "Page_Down", home = "Home", ["end"] = "End", menu = "Menu", print = "Print" }
@@ -111,7 +111,7 @@ return function(event_loop, service, app_id)
 		local function error_message_from_problem(problem)
 			--: is(problem, Optional(problems.Problem))
 			--: returns(String)
-			local error_result = bus_outcomes.error_result_from_problem(problem, false)
+			local error_result = results_from_bus_calls.error_result_from_problem(problem, false)
 			return results.error_message_from_result(error_result)
 		end
 		local function send_bind_request(bound_session_path)

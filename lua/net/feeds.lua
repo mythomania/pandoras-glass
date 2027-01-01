@@ -1,16 +1,11 @@
--- News of a site: Atom (RFC 4287, by its own schema), RSS (by one written by hand, data/net/rss.added.rnc) and JSON Feed. Each as it is, in its own words;
--- which one it is, the answer says.
---
---   feeds.formats({ text, ... }) -> Formats, from the texts of schemas in RELAX NG's compact form
---   feeds.read(formats, text) -> what it is ("Atom feed", "RSS rss", "JSON feed", ...), value, notes; or nil and why not
---   feeds.connect(tools, reach, formats, path, options) -> a Connection. "read" gives { is, feed, etag, modified }, and with the last etag or modified, only
---     { discriminator = "same" } if nothing has changed. follow asks every `every_ms`, as a site can't say by itself that there's something new; it tells "changed"
---     with "feed" and the answer. A feed's own "ttl" and the site's "Retry-After" make it longer
+-- Reads and polls news feeds: Atom (RFC 4287, with its own schema), RSS (with the handwritten schema data/net/rss.added.rnc) and JSON Feed.
+-- The value of a feed keeps the structure and the names of its format.
+local results = require("results")
 local json = require("web.json")
 local http = require("net.http")
 local rnc = require("net.rnc")
 local routes = require("net.routes")
-local schema = require("net.schema")
+local schema = require("net.json_schema")
 local services = require("net.service")
 local streams = require("net.streams")
 local types = require("net.service_types")
@@ -21,186 +16,193 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Type = types.Type
---: Formats = { starts = List(rnc.Start), problems = List(String) }
---: Options = { headers = List(http.Header), every_ms = Number }
+--: local Type = types.DataType
+--: FeedFormats = { document_elements = List(rnc.RootElement), problems = List(String) }
+--: FeedOptions = { headers = List(http.HeaderField), poll_interval_ms = Number }
 
-local NO_NAMES, NONE = {}, {}
---: is(NO_NAMES, types.Names); is(NONE, Fields)
-local ATOM = "http://www.w3.org/2005/Atom"
-local MINUTE = 60 * 1000
--- After this many failures in a row, the pauses don't get longer anymore.
-local MOST_DOUBLINGS = 6
+local NO_NAMED_TYPES, NO_FIELDS = {}, {}
+--: is(NO_NAMED_TYPES, types.NamedTypes); is(NO_FIELDS, Fields)
+local ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
+local MS_PER_MINUTE = 60 * 1000
+-- After this many failures in a row, the interval stops growing.
+local MAX_INTERVAL_DOUBLINGS = 6
 
--- https://www.jsonfeed.org/version/1.1/ has no schema either.
-local TEXT, AUTHORS = { discriminator = "text" }, nil
---: is(TEXT, Type)
-local function record(required, optional)
+-- JSON Feed 1.1 (https://www.jsonfeed.org/version/1.1/) has no official schema either.
+local TEXT_TYPE, AUTHORS_TYPE = { discriminator = "text" }, nil
+--: is(TEXT_TYPE, Type)
+local function create_record_type(required, optional)
 	--: is(required, Map(String, Type))
 	--: is(optional, Map(String, Type))
 	--: returns(Type)
 	local fields = {}
 	--: is(fields, List(types.Field))
-	for name, own in pairs(required) do fields[#fields + 1] = { name = name, data_type = own, is_required = true } end
-	for name, own in pairs(optional) do fields[#fields + 1] = { name = name, data_type = own, is_required = false } end
+	for name, data_type in pairs(required) do fields[#fields + 1] = { name = name, data_type = data_type, is_required = true } end
+	for name, data_type in pairs(optional) do fields[#fields + 1] = { name = name, data_type = data_type, is_required = false } end
 	table.sort(fields, function(a, b) return a.name < b.name end)
-	return { discriminator = "record", fields = fields, additional_fields_type = types.anything("extensions begin with _") }
+	return { discriminator = "record", fields = fields, additional_fields_type = types.create_any_type("extensions begin with _") }
 end
-local function list(of)
-	--: is(of, Type)
+local function create_list_type(element_type)
+	--: is(element_type, Type)
 	--: returns(Type)
-	return { discriminator = "list", element_type = of }
+	return { discriminator = "list", element_type = element_type }
 end
-local AMOUNT = { discriminator = "number", is_integer = false }
---: is(AMOUNT, Type)
-AUTHORS = list(record({}, { name = TEXT, url = TEXT, avatar = TEXT }))
-local JSON_FEED = record({ version = TEXT, title = TEXT, items = list(record({ id = TEXT }, { url = TEXT, external_url = TEXT, title = TEXT, content_html = TEXT, content_text = TEXT, summary = TEXT, image = TEXT,
-	banner_image = TEXT, date_published = TEXT, date_modified = TEXT, authors = AUTHORS, tags = list(TEXT), language = TEXT,
-	attachments = list(record({ url = TEXT, mime_type = TEXT }, { title = TEXT, size_in_bytes = AMOUNT, duration_in_seconds = AMOUNT })) })) },
-	{ home_page_url = TEXT, feed_url = TEXT, description = TEXT, user_comment = TEXT, next_url = TEXT, icon = TEXT, favicon = TEXT, authors = AUTHORS, language = TEXT, expired = { discriminator = "boolean" }, hubs = list(types.anything("a hub")) })
+local NUMBER_TYPE = { discriminator = "number", is_integer = false }
+--: is(NUMBER_TYPE, Type)
+AUTHORS_TYPE = create_list_type(create_record_type({}, { name = TEXT_TYPE, url = TEXT_TYPE, avatar = TEXT_TYPE }))
+local JSON_FEED_TYPE = create_record_type({ version = TEXT_TYPE, title = TEXT_TYPE, items = create_list_type(create_record_type({ id = TEXT_TYPE }, { url = TEXT_TYPE, external_url = TEXT_TYPE, title = TEXT_TYPE, content_html = TEXT_TYPE, content_text = TEXT_TYPE, summary = TEXT_TYPE, image = TEXT_TYPE,
+	banner_image = TEXT_TYPE, date_published = TEXT_TYPE, date_modified = TEXT_TYPE, authors = AUTHORS_TYPE, tags = create_list_type(TEXT_TYPE), language = TEXT_TYPE,
+	attachments = create_list_type(create_record_type({ url = TEXT_TYPE, mime_type = TEXT_TYPE }, { title = TEXT_TYPE, size_in_bytes = NUMBER_TYPE, duration_in_seconds = NUMBER_TYPE })) })) },
+	{ home_page_url = TEXT_TYPE, feed_url = TEXT_TYPE, description = TEXT_TYPE, user_comment = TEXT_TYPE, next_url = TEXT_TYPE, icon = TEXT_TYPE, favicon = TEXT_TYPE, authors = AUTHORS_TYPE, language = TEXT_TYPE, expired = { discriminator = "boolean" }, hubs = create_list_type(types.create_any_type("a hub")) })
 
-function M.formats(texts)
-	--: is(texts, List(String))
-	--: returns(Formats)
-	local starts, problems = {}, {}
-	--: is(starts, List(rnc.Start)); is(problems, List(String))
-	for _, text in ipairs(texts) do
-		local own, wrong = rnc.read(text)
-		for _, one in ipairs(own) do starts[#starts + 1] = one end
-		for _, one in ipairs(wrong) do problems[#problems + 1] = one end
+-- schemas: The texts of schemas in the compact syntax of RELAX NG.
+function M.formats_from_schemas(schemas)
+	--: is(schemas, List(String))
+	--: returns(FeedFormats)
+	local document_elements, problems = {}, {}
+	--: is(document_elements, List(rnc.RootElement)); is(problems, List(String))
+	for _, schema_text in ipairs(schemas) do
+		local schema_elements, schema_problems = rnc.parse_schema(schema_text)
+		for _, document_element in ipairs(schema_elements) do document_elements[#document_elements + 1] = document_element end
+		for _, problem in ipairs(schema_problems) do problems[#problems + 1] = problem end
 	end
-	return { starts = starts, problems = problems }
+	return { document_elements = document_elements, problems = problems }
 end
 
--- Text within an element that has XHTML loses its marks if it's read as fields; so it stays what it was written as.
-local function keep_markup(element)
-	--: is(element, xml.Element)
+-- Replaces XHTML content with its source text, because reading it into fields would lose the order of text and elements.
+local function flatten_xhtml(element)
+	--: is(element, xml.XmlElement)
 	--: returns()
-	local is_markup = element.space == ATOM and element.attributes.type == "xhtml"
-	if is_markup then
+	local is_xhtml = element.xml_namespace == ATOM_NAMESPACE and element.attributes.type == "xhtml"
+	if is_xhtml then
 		local parts = {}
 		--: is(parts, List(String))
-		for _, inner in ipairs(xml.children(element, nil, nil)) do parts[#parts + 1] = (xml.write(inner):gsub("^<%?.-%?>", "")) end
+		for _, child in ipairs(xml.get_child_elements(element, nil, nil)) do parts[#parts + 1] = (xml.serialize(child):gsub("^<%?.-%?>", "")) end
 		element.nodes = { { discriminator = "text", text = table.concat(parts) } }
 		return
 	end
-	for _, inner in ipairs(xml.children(element, nil, nil)) do keep_markup(inner) end
+	for _, child in ipairs(xml.get_child_elements(element, nil, nil)) do flatten_xhtml(child) end
 end
 
-function M.read(formats, text)
-	--: is(formats, Formats)
+-- Returns the name of the format, such as "Atom feed", "RSS rss" or "JSON feed", the value, and its deviations from the schema. If the text
+-- isn't a feed, returns nil, nil and a list with the reason.
+function M.parse_feed(formats, text)
+	--: is(formats, FeedFormats)
 	--: is(text, String)
 	--: returns(Optional(String), Optional(Json), List(String))
 	text = text:gsub("^\239\187\191", ""):gsub("^%s+", "")
 	if text:sub(1, 1) == "{" then
-		local value, why = json.parse(text)
-		local fields = value ~= nil and schema.fields(value) or NONE
+		local value, error_message = json.parse(text)
+		local fields = value ~= nil and schema.fields_from_json(value) or NO_FIELDS
 		local version = fields.version
-		if value == nil or type(version) ~= "string" or not version:find("jsonfeed.org", 1, true) then return nil, nil, { why or "it isn't a JSON Feed" } end
-		return "JSON feed", value, types.validate_value(value, JSON_FEED, NO_NAMES)
+		if value == nil or type(version) ~= "string" or not version:find("jsonfeed.org", 1, true) then return nil, nil, { error_message or "it isn't a JSON Feed" } end
+		return "JSON feed", value, types.validate_value(value, JSON_FEED_TYPE, NO_NAMED_TYPES)
 	end
-	local root, why = xml.read(text)
-	if not root then return nil, nil, { why or "" } end
-	keep_markup(root)
-	for _, start in ipairs(formats.starts) do
-		if start.name == root.name and start.space == root.space then
-			local value = xml_values.read(root, start.type, NO_NAMES)
-			return (start.space == ATOM and "Atom " or "RSS ") .. start.name, value, types.validate_value(value, start.type, NO_NAMES)
+	local root, error_message = xml.parse(text)
+	if not root then return nil, nil, { error_message or "" } end
+	flatten_xhtml(root)
+	for _, document_element in ipairs(formats.document_elements) do
+		if document_element.name == root.name and document_element.xml_namespace == root.xml_namespace then
+			local value = xml_values.value_from_element(root, document_element.type, NO_NAMED_TYPES)
+			return (document_element.xml_namespace == ATOM_NAMESPACE and "Atom " or "RSS ") .. document_element.name, value, types.validate_value(value, document_element.type, NO_NAMED_TYPES)
 		end
 	end
 	return nil, nil, { "it's " .. root.name .. ", no feed" }
 end
 
-function M.connect(tools, reach, formats, path, options)
-	--: is(tools, routes.HttpServiceDependencies)
-	--: is(reach, streams.Connector)
-	--: is(formats, Formats)
+-- The operation "read" returns { is, feed, etag, modified }. With the etag or modified of the previous result, it returns only { is =
+-- "same" } if nothing has changed.
+-- subscribe_to_events() polls the feed every poll_interval_ms, because a site can't report news by itself, and reports each change as the
+-- event "feed". The feed's own "ttl" and the site's "Retry-After" lengthen the interval.
+function M.connect(dependencies, connector, formats, path, options)
+	--: is(dependencies, routes.HttpServiceDependencies)
+	--: is(connector, streams.Connector)
+	--: is(formats, FeedFormats)
 	--: is(path, String)
-	--: is(options, Options)
+	--: is(options, FeedOptions)
 	--: returns(services.Connection)
-	local ANY = types.anything("one of the formats")
-	local BYTES = { discriminator = "bytes" }
-	--: is(BYTES, Type)
-	local takes = { { name = "etag", data_type = TEXT, is_required = false }, { name = "modified", data_type = TEXT, is_required = false } }
-	--: is(takes, List(types.Field))
-	local either = {}
-	--: is(either, List(Type))
-	for _, start in ipairs(formats.starts) do either[#either + 1] = start.type end
-	either[#either + 1] = JSON_FEED
-	local gives = record({ is = TEXT }, { feed = { discriminator = "either", types = either }, etag = TEXT, modified = TEXT, ttl = AMOUNT })
-	local service_description = { name = "feed", description = "", operations = { { name = "read", about = "", takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = gives, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
+	local ANY_TYPE = types.create_any_type("one of the formats")
+	local BYTES_TYPE = { discriminator = "bytes" }
+	--: is(BYTES_TYPE, Type)
+	local argument_fields = { { name = "etag", data_type = TEXT_TYPE, is_required = false }, { name = "modified", data_type = TEXT_TYPE, is_required = false } }
+	--: is(argument_fields, List(types.Field))
+	local feed_types = {}
+	--: is(feed_types, List(Type))
+	for _, document_element in ipairs(formats.document_elements) do feed_types[#feed_types + 1] = document_element.type end
+	feed_types[#feed_types + 1] = JSON_FEED_TYPE
+	local result_type = create_record_type({ is = TEXT_TYPE }, { feed = { discriminator = "any_of", member_types = feed_types }, etag = TEXT_TYPE, modified = TEXT_TYPE, ttl = NUMBER_TYPE })
+	local service_description = { name = "feed", description = "", operations = { { name = "read", documentation = "", argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = result_type, effect = "read_only", has_partial_results = false, is_deprecated = false } }, named_types = {}, gaps = {} }
 	--: is(service_description, services.Service)
-	local inner = { name = "", description = "", operations = { { name = "read", about = "", takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = ANY, effect = "none", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
-	--: is(inner, services.Service)
-	local below = routes.connect(tools, reach, inner, { read = { method = "GET", path = path,
-		places = { { field = "etag", name = "If-None-Match", discriminator = "header", style = "simple", is_exploded = false }, { field = "modified", name = "If-Modified-Since", discriminator = "header", style = "simple", is_exploded = false } },
-		answers = { { status = "2XX", media = "*/*", type = BYTES, field = "body", headers = { { field = "etag", name = "ETag", discriminator = "header", style = "simple", is_exploded = false }, { field = "modified", name = "Last-Modified", discriminator = "header", style = "simple", is_exploded = false } } } },
-		keys = {}, headers = { { "Accept", "application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, */*;q=0.5" } } } },
-		{ base = "", headers = options.headers, failure = function(head)
-			if head.status ~= 304 then return nil end
-			local same = { is = "same" }
-			--: is(same, Fields)
-			return { discriminator = "answer", value = { discriminator = "object", fields = same }, notes = {} }
+	local http_service = { name = "", description = "", operations = { { name = "read", documentation = "", argument_data_type = { discriminator = "record", fields = argument_fields, additional_fields_type = nil }, result_data_type = ANY_TYPE, effect = "read_only", has_partial_results = false, is_deprecated = false } }, named_types = {}, gaps = {} }
+	--: is(http_service, services.Service)
+	local http_connection = routes.connect(dependencies, connector, http_service, { read = { method = "GET", path_template = path,
+		parameter_locations = { { argument_name = "etag", parameter_name = "If-None-Match", discriminator = "header", style = "simple", is_exploded = false }, { argument_name = "modified", parameter_name = "If-Modified-Since", discriminator = "header", style = "simple", is_exploded = false } },
+		response_descriptions = { { status = "2XX", media_type = "*/*", data_type = BYTES_TYPE, body_field_name = "body", header_locations = { { argument_name = "etag", parameter_name = "ETag", discriminator = "header", style = "simple", is_exploded = false }, { argument_name = "modified", parameter_name = "Last-Modified", discriminator = "header", style = "simple", is_exploded = false } } } },
+		security_requirements = {}, headers = { { "Accept", "application/atom+xml, application/rss+xml, application/feed+json, application/xml;q=0.9, */*;q=0.5" } } } },
+		{ base_path = "", headers = options.headers, outcome_from_error_response = function(response_head)
+			if response_head.status ~= 304 then return nil end
+			local not_modified = { is = "same" }
+			--: is(not_modified, Fields)
+			return { discriminator = "answer", value = { discriminator = "object", fields = not_modified }, deviations = {} }
 		end })
-	local function call(name, arguments, hearing)
+	local function call(name, arguments, handlers)
 		--: is(name, String)
 		--: is(arguments, services.Arguments)
-		--: is(hearing, services.Hearing)
-		--: returns(services.Call)
-		return below.call(name, arguments, { progress = hearing.progress, on_ended = function(outcome)
-			if outcome.discriminator ~= "answer" then return hearing.on_ended(outcome) end
-			local got = schema.fields(outcome.value) or NONE
-			local body = got.body
-			if type(body) ~= "string" then return hearing.on_ended(outcome) end
-			local kind, value, notes = M.read(formats, body)
-			if not kind or value == nil then return hearing.on_ended({ discriminator = "broken", error_message = notes[1] or "" }) end
-			local channel = schema.fields((schema.fields(value) or NONE).channel) or NONE
-			local fields = { is = kind, feed = value, etag = got.etag, modified = got.modified, ttl = channel.ttl }
+		--: is(handlers, services.CallHandlers)
+		--: returns(results.Operation)
+		return http_connection.call(name, arguments, { on_progress = handlers.on_progress, on_ended = function(outcome)
+			if outcome.discriminator ~= "answer" then return handlers.on_ended(outcome) end
+			local result_fields = schema.fields_from_json(outcome.value) or NO_FIELDS
+			local body = result_fields.body
+			if type(body) ~= "string" then return handlers.on_ended(outcome) end
+			local format_name, value, deviations = M.parse_feed(formats, body)
+			if not format_name or value == nil then return handlers.on_ended({ discriminator = "broken", error_message = deviations[1] or "" }) end
+			local channel_fields = schema.fields_from_json((schema.fields_from_json(value) or NO_FIELDS).channel) or NO_FIELDS
+			local fields = { is = format_name, feed = value, etag = result_fields.etag, modified = result_fields.modified, ttl = channel_fields.ttl }
 			--: is(fields, Fields)
-			hearing.on_ended({ discriminator = "answer", value = { discriminator = "object", fields = fields }, notes = notes })
+			handlers.on_ended({ discriminator = "answer", value = { discriminator = "object", fields = fields }, deviations = deviations })
 		end })
 	end
-	return { service_description = service_description, call = call, follow = function(hear)
-		local is_over, failures, last, is_away = false, 0, {}, false
-		--: is(last, services.Arguments)
-		local current = nil
-		--: is(current, Optional(services.Call))
-		local function ask()
-			if is_over then return end
-			current = call("read", last, { on_ended = function(outcome)
-				if is_over then return end
-				local pause = options.every_ms
+	return { service_description = service_description, call = call, subscribe_to_events = function(callback)
+		local is_stopped, failure_count, last_validators, is_away = false, 0, {}, false
+		--: is(last_validators, services.Arguments)
+		local current_operation = nil
+		--: is(current_operation, Optional(results.Operation))
+		local function poll()
+			if is_stopped then return end
+			current_operation = call("read", last_validators, { on_ended = function(outcome)
+				if is_stopped then return end
+				local next_poll_ms = options.poll_interval_ms
 				if outcome.discriminator == "answer" then
-					failures = 0
-					if is_away then hear({ discriminator = "there" }) end
+					failure_count = 0
+					if is_away then callback({ discriminator = "connected" }) end
 					is_away = false
-					local got = schema.fields(outcome.value) or NONE
-					if got.is ~= "same" then
-						-- A site that has neither of these would say every time that it has changed.
-						last = { etag = got.etag, modified = got.etag == nil and got.modified or nil }
-						hear({ discriminator = "changed", event_name = "feed", value = outcome.value })
+					local result_fields = schema.fields_from_json(outcome.value) or NO_FIELDS
+					if result_fields.is ~= "same" then
+						-- Without these headers, the site would seem to have changed at every request.
+						last_validators = { etag = result_fields.etag, modified = result_fields.etag == nil and result_fields.modified or nil }
+						callback({ discriminator = "changed", event_name = "feed", value = outcome.value })
 					end
-					local ttl = got.ttl
-					if type(ttl) == "number" then pause = math.max(pause, ttl * MINUTE) end
+					local ttl = result_fields.ttl
+					if type(ttl) == "number" then next_poll_ms = math.max(next_poll_ms, ttl * MS_PER_MINUTE) end
 				else
-					failures = math.min(failures + 1, MOST_DOUBLINGS)
-					pause = pause * 2 ^ failures
-					local why = outcome.discriminator
+					failure_count = math.min(failure_count + 1, MAX_INTERVAL_DOUBLINGS)
+					next_poll_ms = next_poll_ms * 2 ^ failure_count
+					local error_message = outcome.discriminator
 					if outcome.discriminator == "not now" then
-						why = outcome.error_message
-						pause = math.max(pause, outcome.after_ms or 0)
-					elseif outcome.discriminator == "refused" then why = outcome.error_message elseif outcome.discriminator == "broken" then why = outcome.error_message else why = outcome.discriminator end
+						error_message = outcome.error_message
+						next_poll_ms = math.max(next_poll_ms, outcome.retry_after_ms or 0)
+					elseif outcome.discriminator == "refused" then error_message = outcome.error_message elseif outcome.discriminator == "broken" then error_message = outcome.error_message else error_message = outcome.discriminator end
 					is_away = true
-					hear({ discriminator = "away", error_message = why, again_ms = pause })
+					callback({ discriminator = "disconnected", error_message = error_message, reconnect_after_ms = next_poll_ms })
 				end
-				tools.schedule(ask, tools.now_ms() + pause)
+				dependencies.schedule(poll, dependencies.now_ms() + next_poll_ms)
 			end })
 		end
-		tools.schedule(ask, tools.now_ms())
+		dependencies.schedule(poll, dependencies.now_ms())
 		return function()
-			is_over = true
-			local own = current
-			if own then own.cancel() end
+			is_stopped = true
+			local running_operation = current_operation
+			if running_operation then running_operation.cancel() end
 		end
 	end }
 end

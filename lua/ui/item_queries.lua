@@ -117,7 +117,7 @@ function M.new()
 	-- is_waiting_for_result: a query has been started, but has no result yet. cancellation_count: recognizes results that arrive after
 	-- cancel_all_queries.
 	-- nested_queries: the queries that the current callback has made. changes: records "busy" when is_busy() changes.
-	local query_queue = setmetatable({ pending_queries = pending_queries, is_waiting_for_result = false, is_processing = false, cancellation_count = 0, nested_queries = nil, has_unfinished_work = false, changes = change_tracking.new() }, ItemQueryQueue)
+	local query_queue = setmetatable({ pending_queries = pending_queries, is_waiting_for_result = false, is_processing = false, cancellation_count = 0, nested_queries = nil, has_unfinished_work = false, changes = change_tracking.create_change_log() }, ItemQueryQueue)
 	--: is(query_queue.nested_queries, Optional(List(PendingQuery)))
 	return query_queue
 end
@@ -125,7 +125,7 @@ end
 -- Returns whether a query or a change is unfinished, so that the available actions may still change.
 function ItemQueryQueue:is_busy()
 	--: returns(Boolean)
-	self.changes:read("busy")
+	self.changes:record_read("busy")
 	return self.has_unfinished_work
 end
 

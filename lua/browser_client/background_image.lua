@@ -29,10 +29,10 @@ local function until_done(browser, f)
 	--: is(browser, browsers.Window); is(f, Function({}, { Boolean }))
 	--: returns(Stop)
 	local is_over, go = false, function() end --: is(go, Function({}, {}))
-	local reader = changes.reader(function() browser.queueMicrotask(function() go() end) end)
+	local reader = changes.create_change_reader(function() browser.queueMicrotask(function() go() end) end)
 	local function stop()
 		is_over = true
-		changes.forget(reader)
+		changes.stop_tracking_reads(reader)
 	end
 	go = function()
 		if is_over then return end
@@ -47,11 +47,11 @@ end
 function M.new(browser, picture_at, open, wanted)
 	--: is(browser, browsers.Window); is(picture_at, PictureAt); is(open, Open); is(wanted, Wanted)
 	--: returns(fillings.BackgroundImage)
-	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.new()
+	local is_mirrored, is_named_nine, own_changes = wanted.is_mirrored, wanted.is_named_nine, changes.create_change_log()
 	local image, is_over, made = nil, false, nil --: is(image, Optional(pixel_images.PixelImage)); is(made, Optional(String))
 	local stops = {} --: is(stops, List(Stop))
 	local own = { changes = own_changes, width = 1, height = 1, nine_patch_insets = nil, error_message = nil, get_image = function()
-		own_changes:read("")
+		own_changes:record_read("")
 		return image
 	end, release = function()
 		if is_over then return end
@@ -125,7 +125,7 @@ function M.new(browser, picture_at, open, wanted)
 		local eye, by = stepped.create_view({ tiled_image = of, get_pixels_per_screen_pixel = function() return 1 end, is_remote = true }), scale_of(seen) --: is(eye, stepped.TiledImageView(String))
 		stops[#stops + 1] = function() eye.release() end
 		stops[#stops + 1] = until_done(browser, function()
-			of.changes:read("")
+			of.changes:record_read("")
 			local pieces, is_all = eye.select_tiles(seen, by, 0, false, 0)
 			if not is_all then
 				local trouble = of.get_last_error_message()

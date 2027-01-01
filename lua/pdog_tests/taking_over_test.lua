@@ -1,11 +1,11 @@
--- What is only in a stand-in gets into the folder that it stands for (pdog.startup.fallback_folder_migration, files.fallback_folders): read again as the program reads it, also after an attempt that failed or was killed at any point.
+-- What is only in a stand-in gets into the folder that it stands for (pdog.startup.fallback_folder_merge, files.fallback_folders): read again as the program reads it, also after an attempt that failed or was killed at any point.
 local journals = require("pdog.journal")
 local json = require("web.json")
 local own_places = require("files.app_folders")
 local pieces = require("text.piece_tree")
 local rows = require("object_store.sqlite_database")
 local stand_ins = require("files.fallback_folders")
-local taking_over = require("pdog.startup.fallback_folder_migration")
+local taking_over = require("pdog.startup.fallback_folder_merge")
 local values = require("web.json_validation")
 local writtens = require("pdog.edited_texts")
 local support = ...
@@ -61,9 +61,9 @@ local function run_in(folder, typed, stored, windows, records)
 	assert(disk.replace_file(folder .. "/kept.json", '{"version":1,"maker":"abcdef00000000000000000000000000","records":[' .. table.concat(records, ",") .. ']}'))
 	if stored then
 		assert(disk.make_private(folder .. "/stores"))
-		local database = assert(rows.open(support.sqlite, folder .. "/stores/pdog"))
-		database:run("create table if not exists copied (text text not null) strict")
-		database:run("insert into copied values ('" .. stored .. "')")
+		local database = assert(rows.open_database(support.sqlite, folder .. "/stores/pdog"))
+		database:execute("create table if not exists copied (text text not null) strict")
+		database:execute("insert into copied values ('" .. stored .. "')")
 		database:close()
 	end
 end
@@ -82,10 +82,10 @@ local function seen_in(folder)
 	table.sort(out.windows)
 	for _, one in ipairs(disk.list(folder .. "/stores") or {}) do
 		if one.name:find("%-") then continue end
-		local database = assert(rows.open(support.sqlite, folder .. "/stores/" .. one.name))
+		local database = assert(rows.open_database(support.sqlite, folder .. "/stores/" .. one.name))
 		local texts = {}
-		local all = database:query("select text from copied order by rowid")
-		all:for_each_row({}, function() texts[#texts + 1] = all:text(1) end)
+		local all = database:prepare("select text from copied order by rowid")
+		all:for_each_row({}, function() texts[#texts + 1] = all:get_text_or_blob(1) end)
 		out.stores[one.name] = table.concat(texts, " ")
 		database:close()
 	end
@@ -157,12 +157,12 @@ end
 function T.what_was_only_in_memory_comes_after_what_nobody_changed()
 	local own, folder, stand_in = begun(here)
 	local places = { { moved_from = stand_in, moved_to = folder } }
-	local tells = assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, places))
+	local tells = assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, places))
 	eq(#tells, 0) eq(disk.find_file_type(stand_in), nil)
 	after_one(folder)
 	local place = own_places.app_folder_from_path(disk, folder)
 	place.possible_paths = function() return { folder, stand_in } end
-	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place }, {})
+	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place })
 	eq(seen_in(folder).paths[KEY.d], folder .. "/drafts/new.txt")
 	own.remove()
 end
@@ -182,7 +182,7 @@ end
 
 function T.what_was_only_read_in_memory_leaves_the_folder_alone()
 	local own, folder, stand_in = begun(function() end, there)
-	eq(#assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, {})), 0)
+	eq(#assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, {})), 0)
 	local seen = seen_in(folder)
 	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.find_file_type(stand_in), nil)
 	eq(#disk.list(folder .. "/drafts"), 2)
@@ -191,7 +191,7 @@ end
 
 function T.of_two_versions_both_stay_and_the_person_is_told()
 	local own, folder, stand_in = begun(here, there)
-	local tells = assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
+	local tells = assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
 	after_both(folder, stand_in)
 	local all = table.concat(tells, "\n")
 	for _, what in ipairs({ "devices.json", "clipboard history", "“both.txt”", "“one.txt”" }) do assert(all:find(what, 1, true), what .. ": " .. all) end
@@ -220,14 +220,14 @@ local function stopped_anywhere(change_there, check)
 			local own, folder, stand_in = begun(here, change_there)
 			local places = { { moved_from = stand_in, moved_to = folder } }
 			local files, is_stopped = stopped_at(count, is_killed, folder)
-			local tells = taking_over.migrate_fallback_folder(computer(files), folder, stand_in, places)
+			local tells = taking_over.merge_fallback_folder(computer(files), folder, stand_in, places)
 			is_over = not is_stopped()
 			if not tells then
 				-- The program goes on there.
 				local seen = seen_in(stand_in)
 				assert(seen.typed["typed in memory"] and seen.typed["another one"] and seen.stores.pdog == "first second", "the stand-in is whole")
 			end
-			if disk.find_file_type(stand_in) then assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, places)) end
+			if disk.find_file_type(stand_in) then assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, places)) end
 			local ok, why = pcall(check, folder, stand_in)
 			assert(ok, (is_killed and "killed" or "full") .. " at " .. count .. ": " .. tostring(why))
 			own.remove()
