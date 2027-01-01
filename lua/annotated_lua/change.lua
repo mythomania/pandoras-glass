@@ -1,0 +1,611 @@
+-- change.lua <change file> [--write] [--list changed|open|uses|errors|text] [--no-check] [--in <folder or file>]...: changes every place of the repository that a change is about.
+-- docs/changing_code.md says how a change is written. Shows briefly what it would change, what it can't decide, and what the checker finds in the result.
+--   --write: saves all files, unless the checker finds new errors. Without it, nothing is written
+--   --list: prints all of one part, a line for each place, instead of a summary of everything
+--   --no-check: only shows the places, for trying out a pattern
+--   --in: only changes these files
+-- The standard input lists the files of the repository, each followed by a zero byte: all Lua files, and any other texts in which names are looked for that go. All paths are from its
+--   root, which is the current directory.
+-- CHECK_WORKERS: so many processes check files at the same time, 4 without it.
+-- change.lua --found <key> and change.lua --overlay <key> --worker: the processes that it starts
+local outside = ...
+
+-- What check.lua loads comes first: only that decides about the results of the checker, which are shared with it.
+local check_program = outside.load(outside.directory .. "check.lua")
+local new_checker = require("annotated_lua.checker")
+local conventions = require("annotated_lua.conventions")
+require("annotated_lua.workers")
+require("annotated_lua.in_order")
+local repository = require("pdog.conventions")
+require("annotated_lua.errors")
+local typed = require("annotated_lua.typed")
+local loaded_by_check = {}
+for _, path in ipairs(outside.program_files()) do loaded_by_check[path] = true end
+
+local names_program = outside.load(outside.directory .. "check_names.lua")
+require("annotated_lua.declared")
+require("annotated_lua.signatures_below")
+local find_names_of = require("annotated_lua.names")
+local new_changes = require("annotated_lua.form.changes")
+local new_meaning = require("annotated_lua.form.meaning")
+local rewrite = require("annotated_lua.form.rewrite")
+local same_of = require("annotated_lua.form.same")
+local source_file = require("annotated_lua.source_file")
+local syntax = require("annotated_lua.syntax")
+
+local not_of_check, own_parts = { ["change.lua"] = true }, {}
+for _, path in ipairs(outside.program_files()) do
+	local own = path:sub(1, #outside.directory) == outside.directory and path:sub(#outside.directory + 1)
+	if own and not loaded_by_check[path] then not_of_check[own] = true end
+	own_parts[#own_parts + 1] = own and outside.sha256(outside.read(path)) or nil
+end
+local store = outside.cache(not_of_check, "check.lua")
+if not store then
+	outside.print_error("the checker has no cache: set XDG_CACHE_HOME to a folder that can be written")
+	return false
+end
+local own_version = outside.sha256(table.concat(own_parts))
+
+-- The checker keeps the types of all files that it has read, so it's replaced after this many files to limit its memory.
+local FILES_PER_CHECKER = 150
+-- Starting other processes takes longer than checking fewer files than this here.
+local FEW_FILES, SHORT_SECONDS = 12, 1
+local worker_count = 4
+
+local arguments, change_path, listed, is_writing, has_check, folders, found_key, overlay_key = outside.arguments, nil, nil, false, true, {}, nil, nil
+do
+	local index = 1
+	while arguments[index] do
+		local argument = arguments[index]
+		if argument == "--write" then is_writing = true
+		elseif argument == "--no-check" then has_check = false
+		elseif argument == "--list" or argument == "--in" or argument == "--found" or argument == "--overlay" then
+			index = index + 1
+			local value = arguments[index]
+			if argument == "--list" then listed = value elseif argument == "--in" then folders[#folders + 1] = value:gsub("/$", "") elseif argument == "--found" then found_key = value else overlay_key = value end
+		elseif argument == "--worker" then break
+		elseif argument ~= "-" and not found_key then change_path = argument end
+		index = index + 1
+	end
+	-- Only the errors come from the checker, which takes longest.
+	if listed and listed ~= "errors" and not is_writing then has_check = false end
+end
+local function hex(bytes) return (bytes:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end)) end
+local function shared_key(name) return store.entry_key("change.lua " .. name, own_version, outside.directory) end
+
+if overlay_key then
+	local overlay = store.get(shared_key("overlay")) or {}
+	return check_program(setmetatable({
+		arguments = { "--worker", "-", arguments[#arguments] }, cache = function() return store end,
+		read = function(path) return overlay.key == overlay_key and overlay.sources[path] or outside.read(path) end,
+	}, { __index = outside }))
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The files and what is known of them
+
+local all_paths, files, other_texts, change_text, change_label = {}, {}, {}, nil, nil
+if found_key then
+	for index = 1, tonumber(outside.line()) do all_paths[index] = outside.line() end
+	local given = store.get(shared_key("change"))
+	if not given or given.key ~= found_key then return false end
+	change_text, change_label = given.text, given.label
+else
+	if not change_path or listed and not ({ changed = true, open = true, uses = true, errors = true, text = true })[listed] then
+		outside.print_error("change.lua <change file> [--write] [--list changed|open|uses|errors|text] [--no-check] [--in <folder or file>]... < files")
+		return false
+	end
+	for path in outside.input():gmatch("[^%z]+") do all_paths[#all_paths + 1] = path end
+	change_text, change_label = outside.read(change_path), change_path
+end
+local function is_foreign(path)
+	for _, folder in ipairs(repository.foreign) do if path:sub(1, #folder + 1) == folder .. "/" then return true end end
+	return false
+end
+for _, path in ipairs(all_paths) do
+	if not is_foreign(path) then
+		local list = path:find("%.lua$") and files or other_texts
+		list[#list + 1] = path
+	end
+end
+
+local sources, hashes = {}, {}
+local function read(path)
+	sources[path] = sources[path] or outside.read(path)
+	hashes[path] = hashes[path] or outside.sha256(sources[path])
+	return sources[path], hashes[path]
+end
+
+local check, checked_count, target, target_facts, target_at = nil, 0, nil, nil, nil
+local known_failures = {}
+local find_names = find_names_of(repository, outside.names, files)
+local world = {
+	read = function(path) return (read(path)) end,
+	hash_of = function(path) return hex((select(2, read(path)))) end,
+	is_typed = function(path) return typed(repository, path) == true end,
+	find_names = find_names, globals = repository.provided.globals, check = function() return check end,
+	outside = outside, compare = same_of(outside.compile).compare,
+}
+do
+	local _, resolve = find_names_of(repository, outside.names, files)
+	world.resolve = function(path, name)
+		local good, found = pcall(resolve, path, name)
+		return good and found or nil
+	end
+end
+local meaning = new_meaning(world)
+local changes = new_changes(meaning, world)
+
+-- What a file and all that its types depend on is called in the store, or nil if a file without errors isn't known there
+local kept_at = {}
+local function find_kept(paths)
+	local probe = new_checker(repository, outside.names, files, read, false, store, { wants_facts = function(path, at)
+		kept_at[path] = at
+		return false
+	end, take_facts = function() end, find_failed = function() end, keep_failed = function() end, pause = function() end })
+	probe.find_kept(paths)
+end
+-- Stands for all files, for what depends on a file that the checker has found errors in
+local all_sources_key
+local function all_sources()
+	if not all_sources_key then
+		local parts = {}
+		for index, one in ipairs(files) do parts[index] = select(2, read(one)) end
+		all_sources_key = outside.sha256(table.concat(parts))
+	end
+	return all_sources_key
+end
+local function answers_key(path) return store.entry_key("change.lua answers " .. path, own_version, kept_at[path] or all_sources()) end
+local function facts_of(path)
+	if not check or checked_count >= FILES_PER_CHECKER or check.is_done(path) then
+		check, checked_count = new_checker(repository, outside.names, files, read, false, store, {
+			wants_facts = function(checked_path) return checked_path == target end,
+			take_facts = function(checked_path, facts, at)
+				if checked_path == target then target_facts, target_at = facts, at end
+			end,
+			find_failed = function(checked_path) return known_failures[checked_path] end,
+			keep_failed = function(checked_path, failure) known_failures[checked_path] = failure end,
+			pause = function() end,
+		}), 0
+	end
+	target, target_facts, target_at, checked_count = path, nil, nil, checked_count + 1
+	check(path)
+	target = nil
+	kept_at[path] = kept_at[path] or target_at
+	return target_facts or false
+end
+
+local function line_of(source, from) return tostring(source_file.place(source, from)):match("^%d+") end
+local function one_line(text, most)
+	text = text:gsub("%s+", " ")
+	return #text > most and text:sub(1, most - 3) .. "..." or text
+end
+local function line_at(source, from)
+	while from > 1 and source:byte(from - 1) ~= 10 do from = from - 1 end
+	return one_line(source:match("[^\n]*", from), 80)
+end
+local function is_generated(source)
+	for _, pattern in ipairs(repository.generated_file_patterns) do if source:find(pattern) then return true end end
+	return false
+end
+
+-- What the change finds in a file, as data that another process can hand over:
+--   { places = { step, line, text, shape }[], open = { reason, line, text }[], uses = { title, line, text }[], source?, pieces? }. source, pieces: the new one, if there is one, as in changes.lua
+local change
+-- Stands for the change and for the modules that it names
+local change_id
+local function look_at(path)
+	local key = store.entry_key("change.lua found " .. path, own_version, change_id, kept_at[path] or all_sources())
+	local known = store.get(key)
+	if known then return known end
+	local source = world.read(path)
+	local file = { path = path, source = source, is_typed = world.is_typed(path), answers = store.get(answers_key(path)) or {} }
+	file.chunk = syntax.parse(source)
+	local result = { places = {}, open = {}, uses = {} }
+	local function leave(reason, from, to) table.insert(result.open, { reason = reason, line = line_of(source, from), text = one_line(source:sub(from, to), 80) }) end
+	if not file.chunk then
+		leave("the file can't be read as Lua", 1, 1)
+		return result
+	end
+	local function run()
+		local found = changes.scan(change, file)
+		local to_write = {}
+		for _, place in ipairs(found.places) do if place.step.plan then to_write[#to_write + 1] = place end end
+		if to_write[1] and not repository.named_by_others[path] then return found, changes.write(change, file, to_write) end
+		return found, nil, nil, {}, {}
+	end
+	local good, found, new_source, pieces, refused, written = pcall(run)
+	if not good then
+		if found ~= meaning.NEEDS_FACTS then error(found, 0) end
+		file.facts = facts_of(path)
+		if file.facts then file.chunk = file.facts.chunk end
+		found, new_source, pieces, refused, written = run()
+	end
+	if file.has_new_answers then store.put(answers_key(path), file.answers, true) end
+
+	for _, one in ipairs(found.open) do leave(one.reason, one.from, one.to) end
+	for _, one in ipairs(refused) do leave(one.reason, one.from, one.to) end
+	for _, one in ipairs(found.uses) do
+		result.uses[#result.uses + 1] = { title = one.reason and "perhaps " .. one.symbol.key .. ": " .. one.reason or one.symbol.key, line = line_of(source, one.from), text = line_at(source, one.from) }
+	end
+	for _, place in ipairs(found.places) do
+		if place.step.finds_only then
+			result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), text = one_line(source:sub(place.from, place.to), 100), shape = path }
+		elseif repository.named_by_others[path] then
+			leave("the file " .. repository.named_by_others[path], place.from, place.to)
+		end
+	end
+	for _, place in ipairs(written) do
+		local shape = { tostring(place.node and place.node.type) }
+		for _, edit in ipairs(place.edits) do
+			for _, part in ipairs(edit.parts) do shape[#shape + 1] = type(part) == "string" and part or "$" end
+		end
+		result.places[#result.places + 1] = { step = place.step.index, line = line_of(source, place.from), shape = table.concat(shape, "|"),
+			text = one_line(source:sub(place.from, place.to), 100) .. " -> " .. one_line(rewrite.apply(source, place.edits, place.from, place.to), 120) }
+	end
+	if written[1] and new_source ~= source then result.source, result.pieces = new_source, pieces end
+	store.put(key, result)
+	return result
+end
+
+local problems
+change, problems = changes.load(change_text, change_label)
+if not change then
+	for _, problem in ipairs(problems) do
+		outside.print_error(problem.source and source_file.show(problem, function() return problem.source end) or problem.file .. ": error: " .. problem.message)
+	end
+	return false
+end
+
+do
+	local parts = { change_text }
+	for name, module in require("annotated_lua.in_order")(change.modules) do
+		local path = world.resolve(change_label, module) or world.resolve("lua/", module)
+		parts[#parts + 1] = name .. " " .. path .. " " .. world.hash_of(path)
+	end
+	change_id = outside.sha256(table.concat(parts, "\0"))
+end
+
+-- A file is told as its path, after what stands for it in the store.
+if found_key then
+	local answer, number = outside.writer(), arguments[#arguments]
+	for text in outside.line do
+		local at, path = text:match("^(%x*) (.*)$")
+		kept_at[path] = at ~= "" and at:gsub("%x%x", function(digits) return string.char(tonumber(digits, 16)) end) or nil
+		-- What goes wrong here goes wrong again where it's reported.
+		pcall(look_at, path)
+		answer(number .. " " .. path)
+	end
+	return true
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- All files that the change can be about
+
+local function is_chosen(path)
+	for _, folder in ipairs(folders) do if path == folder or path:sub(1, #folder + 1) == folder .. "/" then return true end end
+	return not folders[1]
+end
+local concerned = {}
+for _, path in ipairs(files) do
+	if is_chosen(path) and changes.may_concern(change, world.read(path)) then concerned[#concerned + 1] = path end
+end
+find_kept(concerned)
+local results, first_left = {}, nil
+do
+	-- Other processes only pay where there is much to do.
+	local start = outside.clock()
+	for index, path in ipairs(concerned) do
+		if worker_count > 1 and #concerned - index >= FEW_FILES and outside.clock() - start > SHORT_SECONDS then
+			first_left = index
+			break
+		end
+		results[path] = look_at(path)
+	end
+end
+if first_left then
+	local key = hex(outside.sha256(change_text .. "\0" .. outside.unix_time()))
+	store.put(shared_key("change"), { key = key, text = change_text, label = change_label }, true)
+	local started = outside.start_workers(worker_count, { "--found", key })
+	if started then
+		for index = 1, worker_count do
+			started.send(index, tostring(#all_paths))
+			for _, path in ipairs(all_paths) do started.send(index, path) end
+		end
+		local next_index, busy = first_left, 0
+		local function tell(index)
+			local path = concerned[next_index]
+			if path then
+				started.send(index, hex(kept_at[path] or "") .. " " .. path)
+				next_index, busy = next_index + 1, busy + 1
+			end
+		end
+		for index = 1, worker_count do tell(index) end
+		while busy > 0 do
+			local index, text = started.receive()
+			if not index then break end
+			busy = busy - 1
+			if text ~= "" then tell(index) end
+		end
+		started.stop()
+	end
+	for index = first_left, #concerned do results[concerned[index]] = look_at(concerned[index]) end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- What to show
+
+local changed, moves, place_count, changed_count = {}, {}, 0, 0
+-- groups[part] = { order, by_key = { [key] = { title, places = { text }[], count, files } } }
+local function new_groups() return { order = {}, by_key = {}, count = 0 } end
+local parts = { changed = new_groups(), open = new_groups(), uses = new_groups(), errors = new_groups(), text = new_groups() }
+-- shape?: what is like in several places. The examples are of different shapes as far as there are any.
+local function add(part, title, path, line, detail, shape)
+	local groups = parts[part]
+	local group = groups.by_key[title]
+	if not group then
+		group = { title = title, places = {}, count = 0, files = 0, shapes = {} }
+		groups.by_key[title], groups.order[#groups.order + 1] = group, group
+	end
+	if group.last_path ~= path then group.files, group.last_path = group.files + 1, path end
+	group.count, groups.count = group.count + 1, groups.count + 1
+	shape = shape or path
+	if listed == part or not group.shapes[shape] and #group.places < 3 then group.places[#group.places + 1] = { path = path, line = line, detail = detail } end
+	group.shapes[shape] = true
+end
+local generators, generated_count = {}, 0
+for _, path in ipairs(concerned) do
+	local result = results[path]
+	for _, one in ipairs(result.open) do add("open", one.reason, path, one.line, one.text) end
+	for _, one in ipairs(result.uses) do add("uses", one.title, path, one.line, one.text) end
+	for _, one in ipairs(result.places) do
+		local step = change.steps[one.step]
+		add("changed", ("step %d: %s"):format(one.step, one_line(step.find.text, 80)) .. (step.write and " -> " .. one_line(step.write.text, 80) or ""), path, one.line, one.text, one.shape)
+	end
+	place_count = place_count + #result.places
+	if result.source then
+		changed[path], moves[path], changed_count = result.source, changes.new_mover(result.pieces), changed_count + 1
+		local source = world.read(path)
+		if is_generated(source) then
+			local program = source:match("^[^\n]*by (lua/[%w_/]+%.lua)") or "a program"
+			generators[program], generated_count = (generators[program] or 0) + 1, generated_count + 1
+		end
+	end
+end
+
+-- Names that go: where else they stand as text
+local goes = {}
+for _, symbol in ipairs(change.symbols) do
+	local name, is_written, has_write = symbol.names[#symbol.names], false, false
+	for _, step in ipairs(change.steps) do
+		has_write = has_write or step.write ~= nil
+		is_written = is_written or step.write and name and step.write.text:find("%f[%w_]" .. name:gsub("%W", "%%%0") .. "%f[^%w_]") ~= nil
+	end
+	if name and has_write and not is_written then goes[name] = true end
+end
+if next(goes) then
+	local comment_kinds = {}
+	for kind, name in ipairs(syntax.kind_names) do if name == "comment" or name == "long_comment" then comment_kinds[kind] = true end end
+	for name in pairs(goes) do
+		local word = "%f[%w_]" .. name:gsub("%W", "%%%0") .. "%f[^%w_]"
+		for _, path in ipairs(files) do
+			local source = world.read(path)
+			if source:find(name, 1, true) then
+				local chunk = syntax.parse(source)
+				for token = 1, chunk and #chunk.kinds or 0 do
+					local from, to = chunk.ends[token - 1] + 1, chunk.ends[token]
+					local kind = syntax.kind_names[chunk.kinds[token]]
+					if comment_kinds[chunk.kinds[token]] then
+						if source:sub(from, to):find(word) then add("text", "'" .. name .. "' in comments", path, line_of(source, from), one_line(source:sub(from, to), 80)) end
+					elseif (kind == "string" or kind == "long_string") and to - from - 1 == #name and source:sub(from + 1, to - 1) == name then
+						add("text", "'" .. name .. "' as a whole string", path, line_of(source, from), one_line(source:match("[^\n]*", (source:sub(1, from):match(".*\n()") or 1)), 80))
+					end
+				end
+			end
+		end
+		for _, path in ipairs(other_texts) do
+			local text = world.read(path)
+			if not text:find("%z") then
+				for from in text:gmatch("()" .. word) do add("text", "'" .. name .. "' in files that aren't Lua", path, line_of(text, from)) end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The checker over the result
+
+-- The errors with these sources in place of the files, and what is declared there
+local function check_all(new_sources)
+	local errors, declared = {}, {}
+	local function read_new(path) return new_sources[path] or outside.read(path) end
+	local overlay_id
+	local function run(program, program_arguments)
+		program(setmetatable({
+			arguments = program_arguments, input = function() return table.concat(files, "\0") .. "\0" end, read = read_new, cache = function() return store end,
+			print = function() end, print_error = function() end,
+			start_workers = function(count, worker_arguments)
+				if not overlay_id then
+					overlay_id = outside.sha256(change_text .. "\0" .. outside.unix_time() .. "\0" .. tostring(next(new_sources)))
+					overlay_id = hex(overlay_id)
+					store.put(shared_key("overlay"), { key = overlay_id, sources = new_sources }, true)
+				end
+				return outside.start_workers(count, { "--overlay", overlay_id, unpack(worker_arguments) })
+			end,
+			take_result = function(found, all)
+				for _, one in ipairs(found) do errors[#errors + 1] = one end
+				for each, list in pairs(all) do declared[each] = list end
+				return true
+			end,
+		}, { __index = outside }))
+	end
+	run(check_program, { "--workers", tostring(worker_count), "--all" })
+	local has_type_errors = errors[1] ~= nil
+	run(names_program, {})
+	-- Which functions lack types is only known without errors.
+	if has_type_errors then declared["function"] = nil end
+	return errors, declared
+end
+
+-- The lists of exceptions name files, types, members and functions. An exception goes on to hold for the same declaration under its new name.
+local function carry_exceptions(before, after)
+	local lists = {}
+	for _, convention in ipairs(repository.conventions) do
+		local old, new = before[convention.each], after[convention.each]
+		if convention.except and old and new then
+			local old_by_file, new_by_file, new_name = {}, {}, {}
+			for _, pair in ipairs({ { old, old_by_file }, { new, new_by_file } }) do
+				for _, one in ipairs(pair[1]) do
+					if changed[one.file] then
+						pair[2][one.file] = pair[2][one.file] or {}
+						table.insert(pair[2][one.file], one)
+					end
+				end
+			end
+			for path, list in pairs(old_by_file) do
+				local now = new_by_file[path] or {}
+				local at = {}
+				for _, one in ipairs(now) do at[one.from] = one end
+				for index, one in ipairs(list) do
+					local moved_to = moves[path](one.from)
+					local same = moved_to and at[moved_to] or #list == #now and now[index] or nil
+					if same then new_name[conventions.place_of(one) .. "\0" .. one.name] = { conventions.place_of(same), same.name } end
+				end
+			end
+			local text = outside.read(convention.except)
+			local after_text = text:gsub("[^\n]+", function(line)
+				local place, names = line:match("^([^#:][^:]*):%s*(.*)$")
+				if not place then return nil end
+				local order, by_place, is_other = {}, {}, false
+				for escaped in names:gmatch("%S+") do
+					local name = escaped:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16)) end)
+					local now = new_name[place .. "\0" .. name] or { place, name }
+					is_other = is_other or now[1] ~= place or now[2] ~= name
+					if not by_place[now[1]] then by_place[now[1]], order[#order + 1] = {}, now[1] end
+					table.insert(by_place[now[1]], conventions.escape(now[2]))
+				end
+				if not is_other then return nil end
+				for index, own in ipairs(order) do order[index] = own .. ": " .. table.concat(by_place[own], " ") end
+				return table.concat(order, "\n")
+			end)
+			if after_text ~= text then lists[convention.except] = after_text end
+		end
+	end
+	return lists
+end
+
+local new_error_count, old_error_count = 0, 0
+local exception_lists = {}
+if has_check and next(changed) then
+	local errors, declared = check_all(changed)
+	local broken = conventions.check(repository.conventions, declared, outside.read)
+	if errors[1] or broken[1] then
+		local old_errors, old_declared = check_all({})
+		exception_lists = carry_exceptions(old_declared, declared)
+		local function read_list(path) return exception_lists[path] or outside.read(path) end
+		-- What no longer needs its exception loses it.
+		local _, shorter = conventions.check(repository.conventions, declared, read_list)
+		for path, text in pairs(shorter) do
+			if text ~= outside.read(path) then exception_lists[path] = text end
+		end
+		for _, one in ipairs((conventions.check(repository.conventions, declared, read_list))) do errors[#errors + 1] = one end
+		for _, one in ipairs((conventions.check(repository.conventions, old_declared, outside.read))) do old_errors[#old_errors + 1] = one end
+		local had = {}
+		for _, one in ipairs(old_errors) do
+			local key = one.file .. "\0" .. one.message
+			had[key], old_error_count = (had[key] or 0) + 1, old_error_count + 1
+		end
+		for _, one in ipairs(errors) do
+			local key = one.file .. "\0" .. one.message
+			if (had[key] or 0) > 0 then had[key] = had[key] - 1 else
+				new_error_count = new_error_count + 1
+				local source = changed[one.file] or read_list(one.file)
+				add("errors", one_line(one.message, 200), one.file, line_of(source, one.from), one_line(source:match("[^\n]*", (source:sub(1, one.from):match(".*\n()") or 1)), 80))
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Showing and saving
+
+if listed then
+	for _, group in ipairs(parts[listed].order) do
+		outside.print(group.title)
+		for _, place in ipairs(group.places) do outside.print("  " .. place.path .. ":" .. place.line .. (place.detail and "  " .. place.detail or "")) end
+	end
+else
+	local function show(part, title, most)
+		local groups = parts[part]
+		if groups.count == 0 then return end
+		table.sort(groups.order, function(one, other)
+			if one.count ~= other.count then return one.count > other.count end
+			return one.title < other.title
+		end)
+		outside.print(title:format(groups.count))
+		local rest = 0
+		for index, group in ipairs(groups.order) do
+			if index > most then rest = rest + group.count else
+				outside.print(("  %d in %d files: %s"):format(group.count, group.files, group.title))
+				for place_index = 1, math.min(part == "changed" and 3 or 2, #group.places) do
+					local place = group.places[place_index]
+					outside.print("      " .. place.path .. ":" .. place.line .. (place.detail and "  " .. place.detail or ""))
+				end
+			end
+		end
+		if rest > 0 then outside.print(("  %d more of %d other kinds: --list %s"):format(rest, #groups.order - most, part)) end
+	end
+	if change.asked then outside.print(change.asked) end
+	show("changed", "%d places:", 8)
+	show("open", "%d places that are left as they are, and have to be looked at:", 8)
+	show("uses", "%d other uses of what the change names, in a form that no step has:", 8)
+	show("text", "%d times a name that goes stands in text:", 4)
+	if generated_count > 0 then
+		local programs = {}
+		for program, count in pairs(generators) do programs[#programs + 1] = ("%s (%d)"):format(program, count) end
+		table.sort(programs)
+		outside.print(("%d of the files are made by programs, which have to write this from now on: %s"):format(generated_count, table.concat(programs, ", ", 1, math.min(#programs, 6)) .. (#programs > 6 and ", ..." or "")))
+	end
+	show("errors", "%d new errors:", 10)
+end
+
+local function save()
+	local disk = outside.programs().files
+	local new_texts, paths = {}, {}
+	for _, list in ipairs({ changed, exception_lists }) do
+		for path, text in pairs(list) do new_texts[path], paths[#paths + 1] = text, path end
+	end
+	table.sort(paths)
+	local function new_name(path) return path .. ".changed" end
+	local function give_up(why)
+		for _, path in ipairs(paths) do disk.remove(new_name(path)) end
+		outside.print_error(why)
+		return false
+	end
+	for _, path in ipairs(paths) do
+		local status = disk.status(path)
+		local is_written, why = disk.replace_file(new_name(path), new_texts[path], true)
+		if is_written and status then is_written, why = disk.set_rights(new_name(path), status.rights) end
+		if not is_written then return give_up(path .. ": " .. tostring(why)) end
+	end
+	for _, path in ipairs(paths) do
+		if sources[path] and outside.read(path) ~= sources[path] then return give_up(path .. " was changed by somebody else meanwhile") end
+	end
+	local done = {}
+	for _, path in ipairs(paths) do
+		local old = outside.read(path)
+		local is_moved, why = disk.rename(new_name(path), path)
+		if not is_moved then
+			for other, text in pairs(done) do disk.replace_file(other, text) end
+			return give_up(path .. ": " .. tostring(why))
+		end
+		done[path] = old
+	end
+	return true
+end
+local is_saved = false
+if is_writing and next(changed) and has_check and new_error_count == 0 then is_saved = save() end
+local checked_text = not has_check and "not checked" or not next(changed) and "nothing to check" or ("%d new errors%s"):format(new_error_count, old_error_count > 0 and (", %d from before"):format(old_error_count) or "")
+outside.print(("change: %d places in %d files, %d left to look at, %d other uses, %s, %s"):format(place_count, changed_count, parts.open.count, parts.uses.count, checked_text, is_saved and "saved" or "nothing written"))
+store.finish()
+return new_error_count == 0 and (is_saved or not is_writing)

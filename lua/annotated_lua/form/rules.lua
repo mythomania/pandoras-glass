@@ -7,7 +7,7 @@
 --     refuses where it is true. A kind in quotes is a text like any other: nothing finds a mistake in it
 --     write: the text to write instead, with the holes of `refuse`. instead: the same in words, where no text does it
 --
--- M.facts: what a `where` can call. They know nothing of the language: all they say is read off a node.
+-- What a `where` can call is in conditions.lua.
 -- M.load(paths, outside) -> set, or nil and problems: all that is wrong with the rules, found without reading any
 --   source. outside: { read, load_text, limited } of starting.lua
 --   set = { rules, by_kind = { [kind of node] = rule[] }, failures }
@@ -16,125 +16,23 @@
 --   problem = { file, message, source?, from?, to? }: file says where the rule is; from and to are bytes of `source`,
 --     the text of the rule that is wrong
 -- M.show(problem) -> its text for a terminal
--- M.try(rules, node, source, found): rules: set.by_kind[node.type], which exists. Calls found(rule, node, written)
---   for each that refuses the node; written: what `write` says to write there, or nil
+-- M.try(rules, node, source, found): rules: set.by_kind[node.type], which exists. Calls found(rule, place, written)
+--   for each that refuses the node or a run of statements in it, place: { from, to }; written: what `write` says to write there, or nil
+--   conditions.set_source has to be told the source first
+local conditions = require("annotated_lua.form.conditions")
 local patterns = require("annotated_lua.form.patterns")
 local source_file = require("annotated_lua.source_file")
 local syntax = require("annotated_lua.syntax")
-local children = syntax.children
 local pcall = pcall
 local type = type
 
 local M = {}
 
--- The source that the nodes handed to the facts are of, and the rule and the node that are being tried.
-local source
+-- The rule and the node that are being tried.
 local tried
 local tried_node
 
-M.facts = {
-	text = function(one)
-		return patterns.text(one, source)
-	end,
-	count = function(sequence)
-		return sequence.size
-	end,
-	kind = function(node)
-		return node.type
-	end,
-	-- Of a literal.
-	value = function(node)
-		return node.value
-	end,
-	split = function(text, separator)
-		local parts = {}
-		local after = 1
-		while true do
-			local from, to = text:find(separator, after, true)
-			if not from then
-				parts[#parts + 1] = text:sub(after)
-				return parts
-			end
-			parts[#parts + 1] = text:sub(after, from - 1)
-			after = to + 1
-		end
-	end,
-	last = function(list)
-		return list[#list]
-	end,
-	lower = string.lower,
-}
-
-local NAME
-local HOLE
-for kind, name in ipairs(syntax.kind_names) do
-	if name == "name" then
-		NAME = kind
-	elseif name == "hole" then
-		HOLE = kind
-	end
-end
-
--- What a name in a `where` means.
-local names = {}
-for name, fact in pairs(M.facts) do
-	names[name] = fact
-end
-for kind in pairs(children) do
-	names[kind] = kind
-end
-
--- What the holes are bound to is called this in the function that a `where` becomes: no fact and no kind of node.
-local BOUND = "bound"
-
 local FIELDS = { id = "string", refuse = "string", where = "string", write = "string", instead = "string" }
-
--- The `where` of a rule as a function of what the holes are bound to, or nil and the problems.
-local function read_condition(text, refuse, outside, label)
-	local problems = {}
-	local read, problem = syntax.read_pattern(text)
-	if not read then
-		return nil, { { file = label, source = text, from = problem.from, to = problem.to, message = problem.message } }
-	end
-	local kinds = read.kinds
-	local ends = read.ends
-	local parts = {}
-	local after = 1
-	for token = 1, #kinds do
-		local from = ends[token - 1] + 1
-		local to = ends[token]
-		local word = text:sub(from, to)
-		if kinds[token] == HOLE then
-			local index = refuse.index_of[word]
-			if not index then
-				problems[#problems + 1] = { file = label, source = text, from = from, to = to, message = "'refuse' has no hole " .. word }
-			end
-			parts[#parts + 1] = text:sub(after, from - 1)
-			parts[#parts + 1] = " " .. BOUND .. "[" .. tostring(index) .. "] "
-			after = to + 1
-		elseif kinds[token] == NAME and names[word] == nil then
-			problems[#problems + 1] = {
-				file = label, source = text, from = from, to = to, message = "no fact and no kind of node is called '" .. word .. "'",
-			}
-		end
-	end
-	if problems[1] then
-		return nil, problems
-	end
-	parts[#parts + 1] = text:sub(after)
-	local globals = {}
-	for name, value in pairs(names) do
-		globals[name] = value
-	end
-	local told
-	local good, message = outside.limited(1000, function()
-		told = outside.load_text("return function(" .. BOUND .. ") return (" .. table.concat(parts) .. "\n) end", "where", globals)()
-	end)
-	if not good then
-		return nil, { { file = label, source = text, from = 1, to = #text, message = "cannot be read as an expression: " .. tostring(message) } }
-	end
-	return told
-end
 
 local function load_rule(record, place, outside, problems)
 	local function add(problem)
@@ -181,7 +79,10 @@ local function load_rule(record, place, outside, problems)
 	if not refuse then
 		add({ file = place .. ", refuse", source = record.refuse, from = problem.from, to = problem.to, message = problem.message })
 		return nil
-	elseif not refuse.kind then
+	elseif refuse.is_run and not refuse.node.body[1] then
+		add({ file = place .. ", refuse", source = record.refuse, from = 1, to = #record.refuse, message = "there is nothing in this" })
+		return nil
+	elseif not refuse.kind and not refuse.is_run then
 		add({
 			file = place .. ", refuse", source = record.refuse, from = 1, to = #record.refuse,
 			message = "this is only a hole, which is every node: a rule refuses nodes of one kind",
@@ -190,8 +91,8 @@ local function load_rule(record, place, outside, problems)
 	end
 	rule.refuse = refuse
 	if record.where then
-		local told, wrong = read_condition(record.where, refuse, outside, place .. ", where")
-		for _, one in ipairs(wrong or {}) do
+		local told, wrong = conditions.read(record.where, refuse, {}, outside, place .. ", where")
+		for _, one in ipairs(told and {} or wrong) do
 			add(one)
 		end
 		good = told ~= nil
@@ -248,14 +149,20 @@ local function read_file(path, outside, problems)
 end
 
 function M.try(rules, node, text, found)
-	source = text
 	for index = 1, #rules do
 		local rule = rules[index]
 		tried = rule
 		tried_node = node
-		local bound = patterns.match(rule.refuse, node, text, rule.accept)
-		if bound then
-			found(rule, node, rule.pieces and patterns.fill(rule.pieces, bound, text) or nil)
+		local function refused(place, bound)
+			found(rule, place, rule.pieces and patterns.fill(rule.pieces, bound, text) or nil)
+		end
+		if rule.refuse.is_run then
+			patterns.each_run(rule.refuse, node, text, rule.accept, nil, refused)
+		else
+			local bound = patterns.match(rule.refuse, node, text, rule.accept)
+			if bound then
+				refused(node, bound)
+			end
 		end
 	end
 end
@@ -285,9 +192,11 @@ function M.load(paths, outside)
 				else
 					by_id[rule.id] = rule
 					set.rules[#set.rules + 1] = rule
-					local same = set.by_kind[rule.refuse.kind] or {}
-					set.by_kind[rule.refuse.kind] = same
-					same[#same + 1] = rule
+					for kind in pairs(rule.refuse.is_run and patterns.has_statements or { [rule.refuse.kind] = true }) do
+						local same = set.by_kind[kind] or {}
+						set.by_kind[kind] = same
+						same[#same + 1] = rule
+					end
 					local told = rule.told
 					rule.accept = told and function(bound)
 						local good, result = pcall(told, bound)
@@ -330,24 +239,30 @@ function M.load(paths, outside)
 				end
 				return false
 			end
-			patterns.walk(patterns.without_sequences(rule.write), function(node)
+			local written = patterns.without_sequences(rule.write)
+			conditions.set_source(text, written)
+			patterns.walk(written, function(node)
 				for _, other in ipairs(set.by_kind[node.type] or {}) do
-					source = text
 					tried = other
 					tried_node = node
-					local refused = patterns.match(other.refuse, node, text, other.accept and function(bound)
+					local function accept(bound)
 						for index = 1, #other.refuse.names do
 							if has_hole(bound[index]) then
 								return false
 							end
 						end
-						return other.accept(bound)
-					end)
-					if refused then
+						return not other.accept or other.accept(bound)
+					end
+					local function refused(place)
 						problems[#problems + 1] = {
-							file = rule.file .. ", write", source = text, from = node.from, to = node.to,
+							file = rule.file .. ", write", source = text, from = place.from, to = place.to,
 							message = "this is what '" .. other.id .. "' refuses (" .. other.file .. ")",
 						}
+					end
+					if other.refuse.is_run then
+						patterns.each_run(other.refuse, node, text, accept, nil, refused)
+					elseif patterns.match(other.refuse, node, text, accept) then
+						refused(node)
 					end
 				end
 			end)
