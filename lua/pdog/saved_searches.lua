@@ -230,7 +230,7 @@ function M.new(o)
 			--: is(changes, Changes)
 			--: returns()
 			for from = 1, math.max(#changes.changed_rows, 1), PART do
-				local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+				local part = { changed_rows = {}, removed_keys = from == 1 and changes.removed_keys or {} } --: is(part, Changes)
 				for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 				for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 			end
@@ -268,7 +268,7 @@ function M.new(o)
 			if is_looking then return end
 			is_looking, is_stale, stale = true, false, { these = {}, with_inside = {}, keys = {} }
 			local began = tools.now_ms()
-			local now, found, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
+			local now, found, changes = {}, {}, { changed_rows = {}, removed_keys = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
 			local function take(at, called)
 				--: is(at, String); is(called, String)
 				--: returns()
@@ -282,7 +282,7 @@ function M.new(o)
 				--: returns()
 				left = left - 1
 				if left > 0 then return end
-				for key in pairs(known) do if not now[key] then changes.gone[#changes.gone + 1] = key end end
+				for key in pairs(known) do if not now[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
 				local was_listed = is_listed
 				known, rows, is_listed, is_looking, looked_ms = now, found, true, false, tools.now_ms()
 				took_ms = looked_ms - began
@@ -314,7 +314,7 @@ function M.new(o)
 			--: returns()
 			is_looking = true
 			local began = tools.now_ms()
-			local now, changes, has_known = {}, { changed_rows = {}, gone = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
+			local now, changes, has_known = {}, { changed_rows = {}, removed_keys = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
 			local function is_meant(path)
 				--: is(path, String)
 				--: returns(Boolean)
@@ -341,12 +341,12 @@ function M.new(o)
 				local still = {} --: is(still, List(Row))
 				for _, row in ipairs(rows) do
 					if now[row.key] or not is_meant(path_in(row)) then still[#still + 1] = row
-					else changes.gone[#changes.gone + 1], known[row.key] = row.key, nil end
+					else changes.removed_keys[#changes.removed_keys + 1], known[row.key] = row.key, nil end
 				end
 				for _, row in ipairs(changes.changed_rows) do still[#still + 1], known[row.key] = row, row end
 				rows, is_looking, looked_ms = still, false, tools.now_ms()
 				took_ms = looked_ms - began
-				local is_other = #changes.changed_rows + #changes.gone > 0
+				local is_other = #changes.changed_rows + #changes.removed_keys > 0
 				if is_other then follow_folders() end
 				-- A row that is still found can be another size now; a change to what isn't a row and doesn't become one is nothing to the list.
 				if is_other or has_known then tell(changes) end

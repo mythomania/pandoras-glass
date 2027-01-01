@@ -7,7 +7,7 @@ local property_observer = require("search.property_observer")
 
 --: Place = OneOf("TextContains.text", "TextEquals.text", "TextProperty.text", "UnreadText.read")
 --: Row = { key = String, name = String, properties = List(property_observer.Property), disconnect_all_audio = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
---: Changes = { changed_rows = List(Row), gone = List(String) }
+--: Changes = { changed_rows = List(Row), removed_keys = List(String) }
 --: Row_disconnect_all_audio = { does = "sound_rows.Row.disconnect_all_audio", on = Row, result = Optional(results.Result(results.NoValue)) }
 --: Listing_list = { does = "sound_rows.Listing.list", on = sound_rows.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
 --: Listing_find_row_by_key = { does = "sound_rows.Listing.find_row_by_key", on = sound_rows.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
@@ -101,20 +101,20 @@ function kinds.Changes(watcher)
 	local function create_observed_value(value)
 		--: is(value, sound_rows.Changes)
 		--: returns(Changes)
-		local own = { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.changed_rows), gone = value.gone } --: is(own, Changes)
+		local own = { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).create_observed_value(value.changed_rows), removed_keys = value.removed_keys } --: is(own, Changes)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, sound_rows.Changes)
 		--: returns(sound_rows.Changes)
-		return { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).unwrap(value.changed_rows), gone = value.gone }
+		return { changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).unwrap(value.changed_rows), removed_keys = value.removed_keys }
 	end
 	local function wrap(value)
 		--: is(value, sound_rows.Changes)
 		--: returns(sound_rows.Changes)
 		return {
 			changed_rows = call_observer.create_list_wrapper(kinds.Row(watcher)).wrap(value.changed_rows),
-			gone = value.gone,
+			removed_keys = value.removed_keys,
 		}
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -122,7 +122,7 @@ end
 function texts.Changes(value)
 	--: is(value, Changes)
 	--: returns(String)
-	return call_observer.format_record("Changes", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.Row)(value.changed_rows)) .. call_observer.format_field("gone", call_observer.create_list_formatter(call_observer.quote_text)(value.gone)))
+	return call_observer.format_record("Changes", call_observer.format_field("changed_rows", call_observer.create_list_formatter(texts.Row)(value.changed_rows)) .. call_observer.format_field("removed_keys", call_observer.create_list_formatter(call_observer.quote_text)(value.removed_keys)))
 end
 function walks.Changes(value, visitor)
 	--: is(value, Changes)

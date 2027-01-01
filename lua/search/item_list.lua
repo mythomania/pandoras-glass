@@ -14,10 +14,10 @@ local results = require("results")
 --:   name = String,
 --:   properties = List(property.Property),
 --: }
--- rows: Rows that are new or whose properties have changed.
+-- changed_rows: Rows that are new or whose properties have changed. removed_keys: The keys of rows that are no longer in the list, whatever became of the items.
 --: ListChanges = {
 --:   changed_rows = List(Row),
---:   deleted_keys = List(String),
+--:   removed_keys = List(String),
 --: }
 -- find_row_by_key(key, callback): Calls back with nil if there is no such row now.
 -- subscribe_to_changes(listener): Reports changes that happened together as one event. After "started" with can_have_missed_events, list again.

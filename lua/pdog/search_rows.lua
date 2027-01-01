@@ -22,7 +22,7 @@ local results = require("results")
 --: extends(Row, listing.Row)
 --: Changes = {
 --:   changed_rows = List(Row),
---:   gone = List(String),
+--:   removed_keys = List(String),
 --: }
 --: Listing = {
 --:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),

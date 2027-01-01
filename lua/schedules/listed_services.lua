@@ -148,7 +148,7 @@ return function(options)
 						follower.on_started({ can_have_missed_events = true })
 					end
 				end, on_interrupted = function() end, on_event = function(seens)
-					local changes = { changed_rows = {}, gone = {} } --: is(changes, rows.Changes)
+					local changes = { changed_rows = {}, removed_keys = {} } --: is(changes, rows.Changes)
 					for _, seen in ipairs(seens.seen) do
 						local row = row_of(one.scope, seen)
 						local before = known[row.key]
@@ -163,10 +163,10 @@ return function(options)
 						local before = known[key]
 						if before and before.from == i then
 							known[key] = nil
-							changes.gone[#changes.gone + 1] = key
+							changes.removed_keys[#changes.removed_keys + 1] = key
 						end
 					end
-					if #changes.changed_rows > 0 or #changes.gone > 0 then tell(changes) end
+					if #changes.changed_rows > 0 or #changes.removed_keys > 0 then tell(changes) end
 				end }).cancel
 			end
 		end

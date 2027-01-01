@@ -66,7 +66,7 @@ function M.new(o)
 		--: is(done, Function({ List(Row) }, {}))
 		--: returns()
 		list(function(all)
-			local now, rows, changes = {}, {}, { changed_rows = {}, gone = {} } --: is(now, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
+			local now, rows, changes = {}, {}, { changed_rows = {}, removed_keys = {} } --: is(now, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
 			for i, noted in ipairs(all) do
 				local own = row_of(noted)
 				local key, before = own.row.key, known[own.row.key]
@@ -74,12 +74,12 @@ function M.new(o)
 				if before and before.mark == own.mark then own = before else changes.changed_rows[#changes.changed_rows + 1] = own.row end
 				now[key], rows[i] = own, own.row
 			end
-			for key in pairs(known) do if not now[key] then changes.gone[#changes.gone + 1] = key end end
+			for key in pairs(known) do if not now[key] then changes.removed_keys[#changes.removed_keys + 1] = key end end
 			local was_listed = is_listed
 			known, is_listed = now, true
-			if was_listed and (#changes.changed_rows > 0 or #changes.gone > 0) then
+			if was_listed and (#changes.changed_rows > 0 or #changes.removed_keys > 0) then
 				for from = 1, math.max(#changes.changed_rows, 1), PART do
-					local part = { changed_rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+					local part = { changed_rows = {}, removed_keys = from == 1 and changes.removed_keys or {} } --: is(part, Changes)
 					for i = from, math.min(from + PART - 1, #changes.changed_rows) do part.changed_rows[#part.changed_rows + 1] = changes.changed_rows[i] end
 					for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 				end
