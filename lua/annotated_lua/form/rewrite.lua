@@ -62,8 +62,11 @@ end
 function M.plan(write, find, modules, computed)
 	local plan = { units = {}, text = write.text, find = find, write = write, is_empty = true }
 	local module_at, last_in_list = {}, {}
+	-- item_of[first byte of an item]: the first byte of its table
+	local item_of, unit_at = {}, {}
 	patterns.walk(write.node, function(node)
 		if node.type == "Name" and modules[node.name] then module_at[node.from] = true end
+		for _, item in ipairs(node.type == "Table" and node.items or {}) do item_of[item.from] = node.from end
 		for _, field in ipairs(children[node.type]) do
 			local value = node[field]
 			if value and not value.type and (field == "args" or field == "values" or field == "items") and value[1] then
@@ -86,7 +89,10 @@ function M.plan(write, find, modules, computed)
 			elseif module_at[from] then
 				unit.module = text
 			end
+			-- A comma after the last item says nothing: the table that is there keeps its own way.
+			if text == "}" and before and (before.text == "," or before.text == ";") then plan.units[#plan.units] = nil end
 			plan.units[#plan.units + 1] = unit
+			unit_at[from], unit.table_unit = unit, unit_at[item_of[from]]
 			plan.is_empty = false
 		end
 	end
@@ -187,7 +193,11 @@ function M.edit(plan, place, context)
 			if old[#old] ~= hole then old[#old + 1] = hole end
 		elseif not is_space[kind_names[kinds[token]]] then
 			local text = source:sub(from, to)
-			old[#old + 1] = { from = from, to = to, text = is_method and text == ":" and "." or text }
+			local before = old[#old]
+			local has_comma = text == "}" and before and (before.text == "," or before.text == ";") or nil
+			-- A comma after the last item belongs to the space before the "}".
+			if has_comma then old[#old] = nil end
+			old[#old + 1] = { from = from, to = to, text = is_method and text == ":" and "." or text, has_comma = has_comma }
 		end
 		token = token + 1
 	end
@@ -276,15 +286,66 @@ function M.edit(plan, place, context)
 			return one.text == other.text
 		end)
 		matched[#matched + 1] = { #old + 1, #new + 1 }
+		local old_of_unit = {}
+		for _, pair in ipairs(matched) do
+			if new[pair[2]] then old_of_unit[new[pair[2]].unit] = pair[1] end
+		end
+		-- The space that the source has before old[index]
+		local function space_before(index) return source:sub(old[index - 1].to + 1, old[index].from - 1) end
+		-- What stands before new[index] where the source has nothing for it
+		local function written_before(index)
+			local one = new[index]
+			-- In a table over several lines, an item gets a line like the first one.
+			local table_index = one.unit.table_unit and old_of_unit[one.unit.table_unit]
+			local line = table_index and old[table_index + 1] and space_before(table_index + 1):match("\n[^\n]*$")
+			if line and (line:find("^\n[ \t]*$") or line:find("^\n[ \t]*%-%-:[ \t]*$")) then return line end
+			return with_indentation(one.before or one.unit.before)
+		end
+		-- Whether the space of the source can stand where the pattern has this
+		local function has_comment(space) return space:gsub("%-%-:%s", ""):find("--", 1, true) ~= nil end
+		local function fits(space, in_pattern) return (space == "") == (in_pattern == "") or has_comment(space) end
+		local function would_join(index, next_index)
+			local pair = source:sub(old[index].to, old[index].to) .. source:sub(old[next_index].from, old[next_index].from)
+			return pair:find("^[%w_][%w_]$") ~= nil or pair == "--" or pair == "[[" or pair:find("^[%w.]%.$") ~= nil
+		end
 		local last_old, last_new = 0, 0
 		for _, pair in ipairs(matched) do
-			if pair[1] > last_old + 1 or pair[2] > last_new + 1 then
-				local from = old[last_old] and old[last_old].to + 1 or place.from
-				local to = old[pair[1]] and old[pair[1]].from - 1 or place.to
-				local parts = {}
-				for index = last_new + 1, pair[2] - 1 do
+			local first_old, first_new = last_old + 1, last_new + 1
+			local next_old, next_new = pair[1], pair[2]
+			local goes, comes = next_old > first_old, next_new > first_new
+			if goes or comes then
+				local has_before, has_after = old[last_old] ~= nil, old[next_old] ~= nil
+				local from, to = has_before and old[last_old].to + 1 or place.from, has_after and old[next_old].from - 1 or place.to
+				local before, after = first_new > 1 and comes and written_before(first_new) or "", has_after and next_new > 1 and written_before(next_new) or ""
+				if goes and comes then
+					if has_before and not old[first_old].has_comma and fits(space_before(first_old), before) then from, before = old[first_old].from, "" end
+					if has_after and fits(space_before(next_old), after) and not (old[next_old].has_comma and new[next_new - 1].text == "{") then to, after = old[next_old - 1].to, "" end
+				elseif comes and has_before and has_after then
+					local space = space_before(next_old)
+					local opens = old[last_old].text
+					opens = opens == "{" or opens == "(" or opens == "["
+					local fits_before, fits_after = fits(space, before), fits(space, after)
+					if not old[next_old].has_comma and (fits_before or not fits_after and space ~= "" and opens) then from, before = old[next_old].from, ""
+					elseif old[next_old].has_comma or fits_after or space ~= "" then to, after = old[last_old].to, "" end
+				elseif goes and has_before and has_after then
+					local left, right = space_before(first_old), space_before(next_old)
+					local opens, closes = old[last_old].text, old[next_old].text
+					opens, closes = opens == "{" or opens == "(" or opens == "[", closes == "}" or closes == ")" or closes == "]"
+					-- A comment in the line of what goes is about that, and so is one in a line of its own before it. Only the others stay.
+					local has_left, has_right = has_comment(left:match("^[^\n]*")) and not has_comment(left:match("\n.*") or ""), has_comment(right) and not has_comment(right:match("^[^\n]*"))
+					local can_be_left = not old[first_old].has_comma and (has_left or not has_comment(left))
+					local can_be_right = not (old[next_old].has_comma and opens) and (has_right or not has_comment(right))
+					if not opens and not closes then can_be_left, can_be_right = can_be_left and fits(left, after), can_be_right and fits(right, after) end
+					local keeps_right = can_be_right and (not can_be_left or has_right or not has_left and (closes or not opens and right:find("\n") and not left:find("\n")))
+					if (keeps_right or can_be_left) and not (opens and closes) and not ((keeps_right and right or left) == "" and would_join(last_old, next_old)) then
+						if keeps_right then to = old[next_old - 1].to else from = old[first_old].from end
+						after = ""
+					end
+				end
+				local parts = { before }
+				for index = first_new, next_new - 1 do
 					local one = new[index]
-					if index > 1 then parts[#parts + 1] = with_indentation(one.before or one.unit.before) end
+					if index > first_new then parts[#parts + 1] = written_before(index) end
 					if one.is_wrapped then parts[#parts + 1] = "(" end
 					if one.hole then
 						local hole_from, hole_to = range_of(bound[one.hole])
@@ -294,10 +355,10 @@ function M.edit(plan, place, context)
 					end
 					if one.is_wrapped then parts[#parts + 1] = ")" end
 				end
-				if new[pair[2]] and pair[2] > 1 then parts[#parts + 1] = with_indentation(new[pair[2]].before or new[pair[2]].unit.before) end
+				parts[#parts + 1] = after
 				replace(from, to, parts)
 			end
-			last_old, last_new = pair[1], pair[2]
+			last_old, last_new = next_old, next_new
 		end
 	end
 	for _, edit in ipairs(edits) do

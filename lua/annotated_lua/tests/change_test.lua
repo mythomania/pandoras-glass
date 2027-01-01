@@ -184,6 +184,26 @@ one("a global that is written is that", body("\tlocal tostring = a\n\treturn f(t
 one("a step that finds nothing", body("\treturn a"), 'find = "f($x)", write = "$x"', nil, { "step 1 has no place" })
 one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "another place of the change replaces the same text" })
 
+-- The layout of what a change doesn't touch
+local listed = "--: Changes = {\n--:   changed_rows = List(Number),\n--:   -- by name\n--:   removed_keys = List(String),\n--: }\nreturn {\n\tone = 1, two = 2,\n\n\tthree = {\n\t\t3, -- of them\n\t\t4,\n\t},\n}\n"
+local function in_listed(name, step, old, new) one(name, listed, step, (listed:gsub(old:gsub("%p", "%%%0"), (new:gsub("%%", "%%%%")), 1))) end
+in_listed("the first field of a type over several lines", 'find = "{ $$before, changed_rows = $type, $$after }", write = "{ $$before, altered_rows = $type, $$after }"', "changed_rows", "altered_rows")
+in_listed("its last field", 'find = "{ $$before, removed_keys = $type, $$after }", write = "{ $$before, removed_names = $type, $$after }"', "removed_keys", "removed_names")
+in_listed("a field that is added to it", 'find = "--: Changes = { $$fields }", write = "--: Changes = { $$fields, count = Number }"', "List(String),", "List(String),\n--:   count = Number,")
+in_listed("a field that is added first", 'find = "--: Changes = { $$fields }", write = "--: Changes = { count = Number, $$fields }"', "changed_rows", "count = Number,\n--:   changed_rows")
+in_listed("a field that goes", 'find = "{ $$before, changed_rows = $type, $$after }", write = "{ $$before, $$after }"', "changed_rows = List(Number),\n--:   ", "")
+in_listed("an item in a line that goes", 'find = "{ $$before, two = $_, $$after }", write = "{ $$before, $$after }"', " two = 2,", "")
+in_listed("an item at the start that goes", 'find = "{ $$before, one = $_, $$after }", write = "{ $$before, $$after }"', "one = 1, ", "")
+one("an item before the end that goes", "return {\n\t1, -- one\n\t2,\n\t3,\n}\n", 'find = "{ $$before, 3 }", write = "{ $$before }"', "return {\n\t1, -- one\n\t2,\n}\n")
+one("a comment beside an item that goes", "return {\n\t1,\n\t2, -- two\n\t3,\n}\n", 'find = "{ $$before, 2, $$after }", write = "{ $$before, $$after }"', nil, { "a comment in it would be gone" })
+in_listed("an item whose value is another one", 'find = "{ $$before, two = $_, $$after }", write = "{ $$before, two = 3, $$after }"', "two = 2", "two = 3")
+one("all items of a table that go", "return {\n\tone = 1,\n}\n", 'find = "{ one = 1 }", write = "{}"', "return {}\n")
+one("a table that goes around its items", "return {\n\tone,\n}\n", 'find = "{ $x }", write = "$x"', "return one\n")
+one("words don't grow together", body("\treturn { not(a), -(-b) }"), 'find = "not ($x)", write = "not $x" }, { find = "-(-$x)", write = "- -$x"', body("\treturn { not a, - -b }"))
+one("an operator that becomes a comma", body("\treturn a + b"), 'find = "$x + $y", write = "f($x, $y)"', body("\treturn f(a, b)"))
+one("a call around a value", body("\tlocal c = a\n\treturn c"), 'find = "local $c = $x", write = "local $c = f($x)"', body("\tlocal c = f(a)\n\treturn c"))
+one("an argument more", body("\treturn f(\n\t\ta\n\t)"), 'find = "f($x)", write = "f($x, b)"', body("\treturn f(\n\t\ta, b\n\t)"))
+
 -- What names and types mean
 local shapes = "--: Circle = { size = Number, name = String }\n--: Square = { size = Number, sides = Number }\nlocal M = {}\nfunction M.area(shape, factor)\n\t--: is(shape, Circle); is(factor, Number)\n\t--: returns(Number)\n\treturn shape.size * factor\nend\nreturn M\n"
 local user = "local other = require(\"shapes\")\nlocal function sum(circle, square)\n\t--: is(circle, other.Circle); is(square, other.Square)\n\t--: returns(Number)\n\treturn circle.size + square.size\nend\nlocal made = { size = 1, name = \"size\" } --: is(made, other.Circle)\nreturn { total = sum(made, { size = 2, sides = 4 }) }\n"
