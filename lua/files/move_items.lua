@@ -7,7 +7,7 @@ local on_disk = require("files.file_system")
 local paths = require("path")
 local results = require("results")
 
---: Options = { get_folder = Function({ String }, { folder.Folder }), files = on_disk.Files }
+--: Options = { get_folder = Function({ String }, { folder.Folder }), files = on_disk.FileSystem }
 
 local function name_of(path)
 	--: is(path, String)
@@ -28,7 +28,7 @@ local function moving(o)
 			if one.discriminator == "file" and one.move_to then one.move_to(place, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
 			elseif one.discriminator == "folder" and one.move_to then one.move_to(place, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
 			else
-				local ok, why = o.files.rename_to_free(from, to)
+				local ok, why = o.files.rename_without_replacing(from, to)
 				told(not ok and (why or "it can't be moved") or nil)
 			end
 		end)

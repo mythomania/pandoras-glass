@@ -93,7 +93,7 @@ function M.inside(c, memory, parent, architecture, root)
 	end, lower_priority = function()
 		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
-	end, memory = memory, files = files.on_disk(), random_bytes = files.random, now_ms = process.now_ms, now_unix_seconds = process.unix_time, wait = socket.wait, schedule = socket.schedule, parent_stream = connections(c, memory, socket)(fd) }
+	end, memory = memory, files = files.get_file_system(), random_bytes = files.random, now_ms = process.now_ms, now_unix_seconds = process.unix_time, wait = socket.wait, schedule = socket.schedule, parent_stream = connections(c, memory, socket)(fd) }
 	--: is(context, worker_processes.WorkerContext)
 	return context, socket
 end

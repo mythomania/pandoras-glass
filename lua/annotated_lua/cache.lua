@@ -1,7 +1,7 @@
 -- Keeps results between runs, each in a file named after a hash of everything that it depends on. So nothing in it is ever
 -- out of date, any number of runs and checkouts can use it at once, and all of it can be deleted at any time.
 --
--- cache(version, sha256, buffer, files, place) -> store. version: a text that stands for the program and what runs it. buffer: LuaJIT's string.buffer. files: files.on_disk
+-- cache(version, sha256, buffer, files, place) -> store. version: a text that stands for the program and what runs it. buffer: LuaJIT's string.buffer. files: files.get_file_system
 --   place: { directory, most }: where it is, which ends in "/", and its limit in KB
 --   store.key(text...) -> the key for what follows from these texts and the version. Texts that differ in where one ends
 --     and the next begins have another key
@@ -107,19 +107,19 @@ return function(version, sha256, buffer, files, place)
 
 	local root = place.directory
 	local new, old, gone = root .. "new/", root .. "old/", root .. "gone"
-	files.make_private(root .. "new")
+	files.create_private_directories(root .. "new")
 	-- How large a directory is, in KB, and deleting it
 	local function size_of(directory)
 		local size = 0
-		for _, one in ipairs(files.list(directory) or {}) do
+		for _, one in ipairs(files.list_directory(directory) or {}) do
 			local status = files.status(directory .. "/" .. one.name)
 			size = size + (status and status.size or 0) / 1024
 		end
 		return size
 	end
 	local function delete(directory)
-		for _, one in ipairs(files.list(directory) or {}) do files.remove(directory .. "/" .. one.name) end
-		files.remove_dir(directory)
+		for _, one in ipairs(files.list_directory(directory) or {}) do files.remove_file_or_link(directory .. "/" .. one.name) end
+		files.remove_empty_directory(directory)
 	end
 
 	local store = { encode = encode, decode = decode }
@@ -194,14 +194,14 @@ return function(version, sha256, buffer, files, place)
 		return store.key("stream", sha256(one[1]:tostring()))
 	end
 
-	function store.has(key) return files.find_file_type(new .. key) == "file" or files.rename(old .. key, new .. key) == true end
+	function store.has(key) return files.find_file_type(new .. key) == "file" or files.rename_and_replace(old .. key, new .. key) == true end
 	function store.get(key)
-		local bytes = files.read_file(new .. key) or files.rename(old .. key, new .. key) and files.read_file(new .. key)
+		local bytes = files.read_file(new .. key) or files.rename_and_replace(old .. key, new .. key) and files.read_file(new .. key)
 		if not bytes then
 			return nil
 		elseif #bytes < 32 or sha256(bytes:sub(33)) ~= bytes:sub(1, 32) then
 			-- The computer stopped while it was written. Without it, it is found and written anew.
-			files.remove(new .. key)
+			files.remove_file_or_link(new .. key)
 			return nil
 		end
 		return buffer.decode(bytes:sub(33))
@@ -217,8 +217,8 @@ return function(version, sha256, buffer, files, place)
 		if has_written and size_of(root .. "new") > place.most then
 			-- Whoever does this at the same time finds one of the names taken, and goes on without.
 			delete(gone)
-			files.rename(root .. "old", gone)
-			files.rename(root .. "new", root .. "old")
+			files.rename_and_replace(root .. "old", gone)
+			files.rename_and_replace(root .. "new", root .. "old")
 			delete(gone)
 		end
 	end

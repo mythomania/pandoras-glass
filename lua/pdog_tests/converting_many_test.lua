@@ -51,7 +51,7 @@ local function with(all, run)
 	local directory = support.directory()
 	for name, bytes in pairs(all) do
 		local folder = name:match("^(.*)/")
-		if folder then files.make_dir(directory.path .. "/" .. folder) end
+		if folder then files.create_directory(directory.path .. "/" .. folder) end
 		assert(files.replace_file(directory.path .. "/" .. name, bytes))
 	end
 	local ok, why = pcall(run, directory.path)
@@ -60,7 +60,7 @@ local function with(all, run)
 end
 local function names(folder)
 	local out = {}
-	for _, one in ipairs(assert(files.list(folder))) do out[#out + 1] = one.name end
+	for _, one in ipairs(assert(files.list_directory(folder))) do out[#out + 1] = one.name end
 	table.sort(out)
 	return table.concat(out, ", ")
 end
@@ -135,8 +135,8 @@ end
 -- As with a full disk: nothing unfinished stays, and the others of that folder aren't tried.
 function T.a_folder_that_takes_nothing_is_given_up()
 	local tries, own = 0, setmetatable({}, { __index = files })
-	own.create = function(path)
-		local file = assert(files.create(path))
+	own.create_private_file = function(path)
+		local file = assert(files.create_private_file(path))
 		return { write = function()
 			tries = tries + 1
 			return nil, "No space left on device"
@@ -162,7 +162,7 @@ function T.stopping_keeps_what_is_finished_and_nothing_else()
 		end, function() is_over = true end)
 		wait_until(function() return is_over end)
 		assert(count >= 3 and count < 8, count)
-		eq(#assert(files.list(folder)), 8 + count)
+		eq(#assert(files.list_directory(folder)), 8 + count)
 		assert(not names(folder):find("part", 1, true))
 	end)
 end

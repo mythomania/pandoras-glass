@@ -12,13 +12,13 @@ local support = ...
 local eq = support.eq
 local T = {}
 
-local disk = support.files.on_disk()
+local disk = support.files.get_file_system()
 -- Nobody turns the computer off here, and waiting for the disk after each file takes most of a minute.
 do
-	local create, replace = disk.create, disk.replace_file
-	disk.sync_dir = function() return true end
+	local create, replace = disk.create_private_file, disk.replace_file
+	disk.sync_directory = function() return true end
 	disk.replace_file = function(path, bytes) return replace(path, bytes, true) end
-	disk.create = function(path)
+	disk.create_private_file = function(path)
 		local file, why = create(path)
 		if file then file.sync = function() return true end end
 		return file, why
@@ -34,9 +34,9 @@ local function written_in(folder)
 			all = all .. text
 			assert(disk.replace_file(folder .. "/" .. name, all))
 		end, call_when_written = function(done) done(true) end, close = function() end }
-	end, remove = function(name) disk.remove(folder .. "/" .. name) end, list = function()
+	end, remove = function(name) disk.remove_file_or_link(folder .. "/" .. name) end, list = function()
 		local out = {}
-		for i, one in ipairs(disk.list(folder)) do out[i] = one.name end
+		for i, one in ipairs(disk.list_directory(folder)) do out[i] = one.name end
 		return out
 	end }
 end
@@ -60,7 +60,7 @@ local function run_in(folder, typed, stored, windows, records)
 	journal:keep({ discriminator = "object", fields = { written = written.out(), windows = json_of("[" .. table.concat(all, ",") .. "]"), closed = json_of("[]"), recent = json_of("[]") } }, function() end)
 	assert(disk.replace_file(folder .. "/kept.json", '{"version":1,"maker":"abcdef00000000000000000000000000","records":[' .. table.concat(records, ",") .. ']}'))
 	if stored then
-		assert(disk.make_private(folder .. "/stores"))
+		assert(disk.create_private_directories(folder .. "/stores"))
 		local database = assert(rows.open_database(support.sqlite, folder .. "/stores/pdog"))
 		database:execute("create table if not exists copied (text text not null) strict")
 		database:execute("insert into copied values ('" .. stored .. "')")
@@ -80,7 +80,7 @@ local function seen_in(folder)
 	end
 	for i, one in ipairs(values.expect_items(state.windows)) do out.windows[i] = values.expect_fields(one).at end
 	table.sort(out.windows)
-	for _, one in ipairs(disk.list(folder .. "/stores") or {}) do
+	for _, one in ipairs(disk.list_directory(folder .. "/stores") or {}) do
 		if one.name:find("%-") then continue end
 		local database = assert(rows.open_database(support.sqlite, folder .. "/stores/" .. one.name))
 		local texts = {}
@@ -92,12 +92,12 @@ local function seen_in(folder)
 	return out
 end
 local function draft(folder, name, text)
-	assert(disk.make_private(folder .. "/drafts"))
+	assert(disk.create_private_directories(folder .. "/drafts"))
 	assert(disk.replace_file(folder .. "/drafts/" .. name, text))
 end
 local function contents(folder)
 	local out = {}
-	for _, one in ipairs(disk.list(folder) or {}) do if one.file_type ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
+	for _, one in ipairs(disk.list_directory(folder) or {}) do if one.file_type ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
 	return out
 end
 local function computer(files)
@@ -108,7 +108,7 @@ end
 local function begun(change_here, change_there)
 	local own = support.directory()
 	local folder, stand_in = own.path .. "/state", own.path .. "/memory"
-	assert(disk.make_private(folder)) assert(disk.make_private(stand_in))
+	assert(disk.create_private_directories(folder)) assert(disk.create_private_directories(stand_in))
 	run_in(folder, { [KEY.a] = "before" }, "first", { KEY.a }, { record("a", "/one.txt") })
 	draft(folder, "old.txt", "an old draft")
 	draft(folder, "both.txt", "a draft")
@@ -122,7 +122,7 @@ local function here(stand_in)
 	run_in(stand_in, { [KEY.a] = "typed in memory", [KEY.b] = "another one" }, "second", { KEY.b }, { record("a", "/one.txt"), record("b", "/two.txt"), record("d", stand_in .. "/drafts/new.txt") })
 	draft(stand_in, "new.txt", "a new draft")
 	draft(stand_in, "both.txt", "a draft in memory")
-	assert(disk.remove(stand_in .. "/drafts/old.txt"))
+	assert(disk.remove_file_or_link(stand_in .. "/drafts/old.txt"))
 	disk.replace_file(stand_in .. "/devices.json", "of memory")
 end
 local function there(folder)
@@ -185,7 +185,7 @@ function T.what_was_only_read_in_memory_leaves_the_folder_alone()
 	eq(#assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, {})), 0)
 	local seen = seen_in(folder)
 	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.find_file_type(stand_in), nil)
-	eq(#disk.list(folder .. "/drafts"), 2)
+	eq(#disk.list_directory(folder .. "/drafts"), 2)
 	own.remove()
 end
 
@@ -202,7 +202,7 @@ end
 -- is_killed: from that operation on, nothing is done any more; else only nothing can be written in this folder, as on a full disk.
 local function stopped_at(count, is_killed, folder)
 	local files, done = setmetatable({}, { __index = disk }), 0
-	for _, name in ipairs({ "create", "replace_file", "rename", "make_private", "sync_dir", "remove", "remove_dir" }) do
+	for _, name in ipairs({ "create_private_file", "replace_file", "rename_and_replace", "create_private_directories", "sync_directory", "remove_file_or_link", "remove_empty_directory" }) do
 		files[name] = function(...)
 			done = done + 1
 			local is_there = (...):sub(1, #folder) == folder and not name:find("^remove")

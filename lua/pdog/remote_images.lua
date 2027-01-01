@@ -21,7 +21,7 @@ local M = {}
 --: Wanted = { may = May, may_keep = Boolean }
 --: Heard = Function({ Optional(String), Optional(String) }, {})
 --: Allowed = Optional(Function({ String }, { Boolean }))
---: Options = { to = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), tools = visiting.UrlFetcherDependencies, files = on_disk.Files, saving = savings.Saving, folder = Optional(String), now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { to = Function({ String, Number, Allowed }, { streams.Connector }), secure = Function({ String, Number, Allowed }, { Optional(streams.Connector), Optional(String) }), tools = visiting.UrlFetcherDependencies, files = on_disk.FileSystem, saving = savings.Saving, folder = Optional(String), now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}) }
 --: RemotePictures = { get = Function({ String, Wanted, Heard }, { results.Operation }) }
 -- hears: who waits for it. stop: ends the fetching once nobody does.
 --: Fetching = { address = String, hears = List(Heard), stop = Function({}, {}), wanted = Wanted }
@@ -49,7 +49,7 @@ function M.new(o)
 		--: is(folder, String)
 		--: returns()
 		local all, sum = {}, 0 --: is(all, List({ path = String, size = Number, at = Number }))
-		for _, name in ipairs(o.files.list(folder) or {}) do
+		for _, name in ipairs(o.files.list_directory(folder) or {}) do
 			local path = folder .. "/" .. name.name
 			local status = o.files.status(path)
 			if status and status.file_type == "file" then
@@ -71,7 +71,7 @@ function M.new(o)
 		--: returns()
 		local folder, path = o.folder, path_of(address)
 		if not folder or not path then return end
-		local ok, why = o.files.make_private(folder)
+		local ok, why = o.files.create_private_directories(folder)
 		if not ok then return o.log("can't keep a picture from the web: " .. tostring(why)) end
 		o.saving.replace(path, content, function(saved, trouble)
 			if not saved then return o.log("can't keep a picture from the web: " .. tostring(trouble)) end

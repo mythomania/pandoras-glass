@@ -41,14 +41,14 @@ local MIN_VECTOR_MIPMAP_LEVEL = -9
 -- vector_image_renderer: Draws files without pixels, such as SVG. nil if these aren't supported.
 -- embedded_image_extractor: Extracts the image from files of other formats that contain one, such as Krita files. nil if these aren't
 -- supported.
---: ImageReaderOptions = { files = files.Files, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(video_libraries.FfmpegLibraries), vector_image_renderer = Optional(VectorImageRenderer), embedded_image_extractor = Optional(EmbeddedImageExtractor) }
+--: ImageReaderOptions = { files = files.FileSystem, memory = memories.Memory, root = String, event_loop = event_loop.WaitableEventLoop, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(video_libraries.FfmpegLibraries), vector_image_renderer = Optional(VectorImageRenderer), embedded_image_extractor = Optional(EmbeddedImageExtractor) }
 -- display_warning: What of the file isn't shown, or nil. width, height: The size of the image in the file, if the extracted one is only a
 -- smaller version.
 --: ExtractedImageInfo = { display_warning = Optional(String), width = Optional(Number), height = Optional(Number) }
 -- can_extract_from(first_bytes): Returns whether a file that starts with these bytes contains an image.
 -- extract_image(file, max_output_size, callback): Calls callback(image_bytes, nil, info) or callback(nil, error_message).
 --   max_output_size: The size that is needed, if the image is only read once. A smaller version of the image is then enough. Otherwise nil.
---: EmbeddedImageExtractor = { can_extract_from = Function({ String }, { Boolean }), extract_image = Function({ files.File, Optional(ImageSize), Function({ Optional(String), Optional(String), Optional(ExtractedImageInfo) }, {}) }, {}) }
+--: EmbeddedImageExtractor = { can_extract_from = Function({ String }, { Boolean }), extract_image = Function({ files.OpenFile, Optional(ImageSize), Function({ Optional(String), Optional(String), Optional(ExtractedImageInfo) }, {}) }, {}) }
 -- read_embedded_image(bytes, max_output_size, callback): Reads an image that is inside a vector image. Calls callback(nil) if this fails.
 --: ReadEmbeddedImage = Function({ String, ImageSize, Function({ Optional(Image) }, {}) }, {})
 -- module_name: The module that runs in the sandboxed process. It handles the same requests as image.sandboxed_image_decoder.
@@ -251,9 +251,9 @@ local function start_job(self)
 		self.file = input_file
 	end
 	local job_file = input_file
-	--: is(job_file, files.File)
+	--: is(job_file, files.OpenFile)
 	local vector_image_renderer, embedded_image_extractor = pool.options.vector_image_renderer, pool.options.embedded_image_extractor
-	local first_bytes = (vector_image_renderer and not self.is_drawn or embedded_image_extractor and not self.is_extracted) and input_file:bytes(0, 4096)
+	local first_bytes = (vector_image_renderer and not self.is_drawn or embedded_image_extractor and not self.is_extracted) and input_file:read_at(0, 4096)
 	local first_text = first_bytes and first_bytes:text(0, first_bytes:size()) or ""
 	if vector_image_renderer and not self.is_drawn and vector_image_renderer.matches_first_bytes(first_text) then self.is_drawn = true end
 	local libraries = pool.options.libraries
@@ -268,14 +268,14 @@ local function start_job(self)
 	local function prepare_vector_image(needed_files)
 		--: is(needed_files, String)
 		--: returns()
-		local file_bytes, renderer = job_file:bytes(0, job_file:size() or 0), vector_image_renderer
+		local file_bytes, renderer = job_file:read_at(0, job_file:size() or 0), vector_image_renderer
 		if not file_bytes or not renderer then return fail_job("it can't be read") end
 		stop_process(self)
 		self.is_prepared = true
 		renderer.prepare_file(file_bytes:text(0, file_bytes:size()), needed_files, not self.is_embedded and self.read_embedded_image or nil, function(bytes)
 			if has_ended then return end
 			if self.is_closed or job.request.is_canceled then return finish_job() end
-			local prepared_file, error_message = pool.options.files.in_memory("film", bytes)
+			local prepared_file, error_message = pool.options.files.create_memory_file("film", bytes)
 			if not prepared_file then return fail_job(error_message) end
 			job_file:close()
 			job_file, self.file = prepared_file, prepared_file
@@ -327,8 +327,8 @@ local function start_job(self)
 		--: is(extracted_info, Optional(ExtractedImageInfo))
 		if has_ended then return end
 		if self.is_closed or job.request.is_canceled then return finish_job() end
-		local extracted_file, extraction_error = nil, error_message --: is(extracted_file, Optional(files.File))
-		if bytes then extracted_file, extraction_error = pool.options.files.in_memory("film", bytes) end
+		local extracted_file, extraction_error = nil, error_message --: is(extracted_file, Optional(files.OpenFile))
+		if bytes then extracted_file, extraction_error = pool.options.files.create_memory_file("film", bytes) end
 		if not extracted_file then return fail_job(extraction_error) end
 		job_file:close()
 		job_file, self.file, self.is_extracted = extracted_file, extracted_file, true
@@ -671,7 +671,7 @@ local function create_open_image(pool, media_source, is_once, is_embedded)
 	local self = setmetatable({ pool = pool, media_source = media_source, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_width = 0, stored_height = 0, exif_orientation = 1, format = "", frame_count = 1, frame_durations_seconds = nil, has_alpha = false, bits_per_channel = 8, is_grayscale = false, cicp_color_codes = nil,
 		has_separate_alpha = false, finest_mipmap_level = 0, enlargement_factor = 1, is_drawn = false, is_prepared = false, is_embedded = is_embedded, read_embedded_image = nil, step_ms = MAX_REQUEST_CPU_MS, has_partly_transparent_pixels = false, icc_profile_bytes = nil, color_conversion = nil, display_warning = nil, expected_image_info = nil, is_extracted = false, shows_preview = false, note = nil, full_size = nil }, OpenImage)
-	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(sandboxed_process.SandboxedProcess)); is(self.frame_durations_seconds, Optional(List(Number)))
+	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.OpenFile)); is(self.process, Optional(sandboxed_process.SandboxedProcess)); is(self.frame_durations_seconds, Optional(List(Number)))
 	--: is(self.cicp_color_codes, Optional(String)); is(self.read_embedded_image, Optional(ReadEmbeddedImage)); is(self.note, Optional(String)); is(self.full_size, Optional(ImageSize))
 	--: is(self.icc_profile_bytes, Optional(String)); is(self.color_conversion, Optional(colors.ColorConversion)); is(self.display_warning, Optional(String)); is(self.expected_image_info, Optional(ImageInfo))
 	return self

@@ -124,7 +124,7 @@ return function(o)
 		local stem, out = name and name:match("^(.+)%.[^.]*$"), {}
 		--: is(out, List(film_ways.Beside))
 		if not folder or not stem then return out end
-		for _, one in ipairs(sys.files.list(folder == "" and "/" or folder) or {}) do
+		for _, one in ipairs(sys.files.list_directory(folder == "" and "/" or folder) or {}) do
 			local ending = one.name:sub(1, #stem + 1) == stem .. "." and one.name:match("%.([^.]+)$")
 			if ending and one.name ~= name and SUBTITLES[ending:lower()] then out[#out + 1] = { path = folder .. "/" .. one.name, name = one.name, tag = one.name:sub(#stem + 2, -#ending - 2) } end
 		end
@@ -144,7 +144,7 @@ return function(o)
 	-- beside the indexes, which only this user can read, as it has names of files.
 	local read_names = require("pdog.list_sorting").read_names(require("pdog.list_sorting").FOLDER)
 	local cache = sys.find_app_folder_path("cache")
-	local values_at = cache and sys.files.make_private(cache .. "/columns") and cache .. "/columns/values" or nil
+	local values_at = cache and sys.files.create_private_directories(cache .. "/columns") and cache .. "/columns/values" or nil
 	local disk_work, changes = require("files.disk_worker_tasks"), require("search.change_detection")
 	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
 	local function stamp_of(mark, unix_seconds)
@@ -179,14 +179,14 @@ return function(o)
 	-- What a film's container says (video.container_metadata), of a file of the disk.
 	local function film_facts(at, told)
 		local path = on_disk.path_of(at)
-		local file = path and sys.files.open(path)
+		local file = path and sys.files.open_file_for_reading(path)
 		local size = file and file:size()
 		if not file or not size then
 			if file then file:close() end
 			return told(nil)
 		end
 		require("video.container_metadata").read_metadata(size, function(from, count, give)
-			local view = file:bytes(from, count)
+			local view = file:read_at(from, count)
 			give(view and view:text(0, view:size()) or "")
 		end, function(found)
 			file:close()
@@ -280,7 +280,7 @@ return function(o)
 		local known = is_avatar[at]
 		if known ~= nil then return known end
 		local path = on_disk.path_of(at)
-		local file = path and sys.files.find_file_type(path) == "file" and sys.files.open(path)
+		local file = path and sys.files.find_file_type(path) == "file" and sys.files.open_file_for_reading(path)
 		local begins = file and file:read(vrm.LOOKED) or ""
 		if file then file:close() end
 		if avatars_known >= 1000 then is_avatar, avatars_known = {}, 0 end

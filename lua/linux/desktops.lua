@@ -25,7 +25,7 @@ local sway = require("wayland.sway")
 local wire = require("wayland.wire_format")
 
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
---: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }) }
+--: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
 --: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
@@ -62,7 +62,7 @@ local function desktops(o)
 		local display = env("WAYLAND_DISPLAY")
 		if not runtime_directory or not display then return nil end
 		local newest, found = -1, nil --: is(found, Optional(String))
-		for _, one in ipairs(o.files.list(runtime_directory .. "/hypr") or {}) do
+		for _, one in ipairs(o.files.list_directory(runtime_directory .. "/hypr") or {}) do
 			local pid, name = (o.files.read_file(runtime_directory .. "/hypr/" .. one.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
 			-- {commit}_{when it started, in s}_{random}. A crash leaves the file behind, and its process id may be taken again.
 			local number, started = tonumber(pid), tonumber((one.name:match("_(%d+)_%d+$"))) or 0

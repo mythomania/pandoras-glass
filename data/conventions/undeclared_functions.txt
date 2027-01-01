@@ -146,7 +146,7 @@ lua/linux/databases.lua: return
 lua/linux/descriptors.lua: return SharedMemory.map SharedMemory.write SharedMemory.free
 lua/linux/drives.lua: return
 lua/linux/file_system_info.lua: return
-lua/linux/files.lua: return File.fill File.read File.seek File.size File.close
+lua/linux/files.lua: return File.read File.seek File.size File.close
 lua/linux/fonts.lua: return
 lua/linux/gpu_process.lua: Card.receive Card.close Card.opts.log Card.on_ready Card.on_late
 lua/linux/libarchive_process.lua: return

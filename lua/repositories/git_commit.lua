@@ -23,14 +23,14 @@ local MOST, MOST_ASKED, MOST_STEPS, SMALL = 10 * 2 ^ 20, 2 ^ 24, 50000, 4096
 local START_MS, STEP_MS, IDLE_MS, GATHER_MS = 10000, 20000, 2000, 150
 local LIMITS = { max_memory_bytes = 768 * 2 ^ 20, max_shared_memory_bytes = MOST + 65536 } --: is(LIMITS, processes.SandboxLimits)
 
---: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.Files, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.FileSystem, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 -- path: in the repository. known: the id of what it was told.
 --: Listener = { path = String, known = String, told = earlier.PreviousContentCallback, is_asked = Boolean }
 --: Watch = { name = String, stop = Function({}, {}) }
 -- own: the folder of this working tree, with HEAD; common: that of all working trees of the repository. Nil until they're known. watches: by the folder that is followed, as a path in the repository's.
 --: Repository = { own = Optional(folders.Folder), common = Optional(folders.Folder), listeners = List(Listener), watches = Map(String, Watch), is_changed = Boolean, look = Function({}, {}) }
 --: Job = { repository = Repository, listener = Listener, steps = Number, found = Map(String, file_of.File) }
---: Run = { process = processes.SandboxedProcess, film = on_disk.File }
+--: Run = { process = processes.SandboxedProcess, film = on_disk.OpenFile }
 
 local function is_allowed(name)
 	--: is(name, String)
@@ -224,7 +224,7 @@ return function(o)
 			now = nil
 		end
 		if not now then
-			local film, trouble = o.files.in_memory("repository", "")
+			local film, trouble = o.files.create_memory_file("repository", "")
 			if not film then return fail(own, trouble or "no room for what is read") end
 			local process, why = o.start({ module_folder_path = o.root .. "/lua/", module_name = "repositories/git_objects_work", libraries = {}, input_file = film, readable_file_paths = {}, limits = LIMITS, max_start_cpu_ms = START_MS })
 			if not process then

@@ -21,7 +21,7 @@ local x11 = require("x11.clipboard")
 
 --: extends(connections.Connection, selections.Connection); extends(streams.Connection, x11.Stream)
 --: Options = { app_id = String, desktop = Optional(placing.Desktop), connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
---:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--:   read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 return function(o)
 	--: is(o, Options)
@@ -64,7 +64,7 @@ return function(o)
 		local places, directory, home = { o.getenv("XAUTHORITY") }, o.getenv("XDG_RUNTIME_DIR"), o.getenv("HOME") --: is(places, List(String))
 		-- Programs that the systemd of the session started may not have the variable.
 		if directory then
-			for _, one in ipairs(o.list(directory) or {}) do if one.name:find("^%.mutter%-Xwaylandauth") then places[#places + 1] = directory .. "/" .. one.name end end
+			for _, one in ipairs(o.list_directory(directory) or {}) do if one.name:find("^%.mutter%-Xwaylandauth") then places[#places + 1] = directory .. "/" .. one.name end end
 		end
 		if home then places[#places + 1] = home .. "/.Xauthority" end
 		for _, place in ipairs(places) do

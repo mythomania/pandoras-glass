@@ -3,7 +3,7 @@
 -- that suits it.
 --
 -- Options:
---   files.open(path): The same as in linux.files. The file of a large font stays open, because its glyphs are read when they are needed.
+--   files.open_file_for_reading(path): As in files.file_system. The file of a large font stays open, because its glyphs are read when they are needed.
 --   locale: A POSIX name or BCP 47 tag. Its language decides between fonts for text without a language.
 --   system_fonts: The fonts of the system (text.system_fonts), or nil.
 --   home_folder_path: What ~ stands for in the path of a font, or nil.
@@ -35,7 +35,7 @@ local huge = math.huge
 --: SystemFonts = { get_database = Function({}, { SystemFaceDatabase }), list_preferred_families = Function({ Optional(String), Optional(List(String)) }, { List(FamilyPreference) }) }
 --: local File = font_file.FontFile
 --: local View = memory.View
---: FileAccess = { open = Function({ String }, { Optional(File), Optional(String) }) }
+--: FileAccess = { open_file_for_reading = Function({ String }, { Optional(File), Optional(String) }) }
 -- tables_by_face: Empty if it isn't a font. harfbuzz_face_by_index: From 0. file_content: The whole file, once it was read.
 --: OpenedFontFile = { file = File, tables_by_face = List(font_file.FontTablesByTag), harfbuzz_face_by_index = Map(Number, harfbuzz.Face), file_content = Optional(View) }
 --: Options = { harfbuzz = harfbuzz.HarfBuzz, files = FileAccess, locale = String, system_fonts = Optional(SystemFonts), home_folder_path = Optional(String) }
@@ -528,7 +528,7 @@ return function(options)
 		if not file_bytes then
 			local file_size, size_error = opened_file.file:size()
 			if not file_size then error(size_error or "") end
-			local read_bytes, read_error = opened_file.file:bytes(0, file_size)
+			local read_bytes, read_error = opened_file.file:read_at(0, file_size)
 			if not read_bytes then error(read_error or "") end
 			file_bytes = read_bytes
 			opened_file.file_content = read_bytes
@@ -541,7 +541,7 @@ return function(options)
 		--: returns(Optional(OpenedFontFile), Optional(String))
 		local opened_file = opened_file_by_path[font_path]
 		if not opened_file then
-			local file, error_message = options.files.open(font_path)
+			local file, error_message = options.files.open_file_for_reading(font_path)
 			if not file then return nil, error_message end
 			opened_file = { file = file, tables_by_face = font_file.list_face_tables(file), harfbuzz_face_by_index = {}, file_content = nil }
 			--: is(opened_file, OpenedFontFile)

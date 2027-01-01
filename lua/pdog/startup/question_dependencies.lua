@@ -53,7 +53,7 @@ return function(o)
 			local path = asked.input_path(directory, ticket)
 			local input = sys.files.read_file(path)
 			if input then
-				sys.files.remove(path)
+				sys.files.remove_file_or_link(path)
 				return input
 			end
 		end

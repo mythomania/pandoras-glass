@@ -32,7 +32,7 @@ local M = {}
 --:   command_working_directory = places.PathCapability,
 --:   handed_environment = List(String),
 --:   command_event_loop = results.EventLoop,
---:   disk_files = on_disk.Files,
+--:   disk_files = on_disk.FileSystem,
 --:   pack_folder = Function({ String, String, results.ResultCallback(Nothing) }, { results.Operation }),
 --: }
 --: WaitingCommand = { given_words = List(String), changes_something = Boolean, tell_output = results.ResultCallback(String) }

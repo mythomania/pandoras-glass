@@ -9,8 +9,8 @@ local on_disk = require("files.file_system")
 local memories = require("bind.memory")
 
 return function(files, memory)
-	--: is(files, on_disk.Files); is(memory, memories.Memory)
-	local open = {} --: is(open, Map(String, on_disk.File))
+	--: is(files, on_disk.FileSystem); is(memory, memories.Memory)
+	local open = {} --: is(open, Map(String, on_disk.OpenFile))
 	local function finish(path)
 		--: is(path, String)
 		--: returns()
@@ -23,10 +23,10 @@ return function(files, memory)
 		--: returns(String)
 		finish(path)
 		if files.status(path) then
-			local ok, why = files.remove(path)
+			local ok, why = files.remove_file_or_link(path)
 			if not ok then return why or "it can't be replaced" end
 		end
-		local file, why = files.create(path)
+		local file, why = files.create_private_file(path)
 		if not file then return why or "it can't be created" end
 		open[path] = file
 		return ""
@@ -51,12 +51,12 @@ return function(files, memory)
 		open[new] = nil
 		if not file then return why end
 		if why == "" then
-			local ok, trouble = files.rename(new, path)
+			local ok, trouble = files.rename_and_replace(new, path)
 			if not ok then why = trouble or "it can't be replaced" end
 		end
 		if why ~= "" then
 			file:close()
-			files.remove(new)
+			files.remove_file_or_link(new)
 			return why
 		end
 		finish(path)
@@ -74,7 +74,7 @@ return function(files, memory)
 		elseif what == "remove" then
 			finish(path)
 			if not files.status(path) then return "" end
-			local ok, why = files.remove(path)
+			local ok, why = files.remove_file_or_link(path)
 			return ok and "" or why or "it can't be removed"
 		elseif what == "replace" then
 			local ok, why = files.replace_file(path, words[3] or "")

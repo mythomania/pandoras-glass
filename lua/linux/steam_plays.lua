@@ -34,7 +34,7 @@ return function(options)
 	return { list_running_games = function()
 		local all = {}
 		--: is(all, List(Seen))
-		for _, entry in ipairs(files.list("/proc") or {}) do
+		for _, entry in ipairs(files.list_directory("/proc") or {}) do
 			local process_id = tonumber(entry.name:match("^%d+$") or "")
 			local app_id = process_id and app_of(process_id)
 			if process_id and app_id then all[#all + 1] = { app_id = app_id, process_id = process_id } end

@@ -88,17 +88,17 @@ end
 
 function T.an_ending_program_takes_only_one_action()
 	local there, times = {}, {}
-	local disk = { list = function()
+	local disk = { list_directory = function()
 		local names = {}
 		for path in pairs(there) do names[#names + 1] = { name = path:match("[^/]*$") } end
 		return names
-	end, read_file = function(path) return there[path] end, remove = function(path)
+	end, read_file = function(path) return there[path] end, remove_file_or_link = function(path)
 		there[path] = nil
 		return true
-	end, status = function(path) return { mtime = times[path] or 0 } end, make_private = function() return true end, replace_file = function(path, text)
+	end, status = function(path) return { mtime = times[path] or 0 } end, create_private_directories = function() return true end, replace_file = function(path, text)
 		there[path] = text
 		return true
-	end, rename = function(from, to)
+	end, rename_and_replace = function(from, to)
 		there[from], there[to] = nil, there[from]
 		return true
 	end }

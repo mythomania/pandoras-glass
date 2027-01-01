@@ -138,7 +138,7 @@ function M.get_viewer_options(sys)
 		for one in others:gmatch("[^:]+") do if one:sub(1, 1) == "/" then folders[#folders + 1] = (one:gsub("(.)/+$", "%1")) end end
 		local found = icon_files.new({ data_folders = folders, list = function(path)
 			local names = {}
-			for i, one in ipairs(sys.files.list(path) or {}) do names[i] = one.name end
+			for i, one in ipairs(sys.files.list_directory(path) or {}) do names[i] = one.name end
 			return names
 		end, read_file = function(path) return (sys.files.read_file(path)) end, find_file_type = function(path) return sys.files.find_file_type(path) end })
 		icons = found

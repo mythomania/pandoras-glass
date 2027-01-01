@@ -46,7 +46,7 @@ return function(opts)
 	local function names(path)
 		--: is(path, String)
 		--: returns(List(String))
-		local list = files.list(path)
+		local list = files.list_directory(path)
 		local out = {}
 		--: is(out, List(String))
 		for _, entry in ipairs(list or {}) do out[#out + 1] = entry.name end
@@ -76,7 +76,7 @@ return function(opts)
 		--: returns(Map(String, Reading))
 		local out = {}
 		--: is(out, Map(String, Reading))
-		for _, entry in ipairs(files.list(path) or {}) do
+		for _, entry in ipairs(files.list_directory(path) or {}) do
 			-- "uevent" and links lead elsewhere; what isn't readable says so by itself.
 			if files.find_file_type(path .. "/" .. entry.name) == "file" then
 				local own = M.reading(path .. "/" .. entry.name)

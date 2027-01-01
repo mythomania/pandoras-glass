@@ -12,7 +12,7 @@ local staying = require("files.permanent_drives")
 local BY_UUID = "/dev/disk/by-uuid"
 
 return function(files)
-	--: is(files, on_disk.Files)
+	--: is(files, on_disk.FileSystem)
 
 	-- proc_pid_mountinfo(5) and fstab(5): what would break the line is written in octal.
 	local function plain(text)
@@ -52,7 +52,7 @@ return function(files)
 		--: is(name, String); is(place, indexed.StorageProperties)
 		--: returns()
 		local at = "/sys/class/block/" .. name
-		local whole, below = files.realpath(at) or "", files.list(at .. "/slaves") or {}
+		local whole, below = files.realpath(at) or "", files.list_directory(at .. "/slaves") or {}
 		if said(at .. "/dm/uuid"):sub(1, 6) == "CRYPT-" then place.is_encrypted = true end
 		-- A USB disk says that nothing in it can be taken out, which is true of it. What is virtual and made of no other is a file that is mounted, or memory.
 		if said(at .. "/removable") == "1" or whole:find("/usb%d") or said(at .. "/device/type") == "SD" or whole:find("/devices/virtual/", 1, true) and #below == 0 then place.is_removable = true end
@@ -67,7 +67,7 @@ return function(files)
 	local function disk_of(device)
 		--: is(device, String)
 		--: returns(Optional(String))
-		for _, one in ipairs(files.list(BY_UUID) or {}) do
+		for _, one in ipairs(files.list_directory(BY_UUID) or {}) do
 			if (files.read_link(BY_UUID .. "/" .. one.name) or ""):match("[^/]+$") == device then return one.name end
 		end
 		return nil
@@ -100,8 +100,8 @@ return function(files)
 		end
 		-- Folders that the file system encrypts by themselves, which can be closed while the rest is open. With `directory` in one as well, it's as in one that has all of the home folder.
 		if place.is_encrypted == false then
-			local is_encrypted = files.is_encrypted(path)
-			if is_encrypted == nil then place.is_encrypted = nil elseif is_encrypted and not files.is_encrypted(directory) then place.is_encrypted = true end
+			local is_encrypted = files.is_encrypted_individually(path)
+			if is_encrypted == nil then place.is_encrypted = nil elseif is_encrypted and not files.is_encrypted_individually(directory) then place.is_encrypted = true end
 		end
 		local disk = own and disk_of(own)
 		place.disk_id = disk

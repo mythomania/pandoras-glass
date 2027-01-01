@@ -28,7 +28,7 @@ local function must(value, why)
 	return value
 end
 local function hex(bytes) return (bytes:gsub(".", function(c) return ("%02x"):format(c:byte()) end)) end
--- Calls seen(path, kind) for all that is below, folders too, without following links; not for the foreign folders of repository.lua. list(directory): its entries, as files.list gives them.
+-- Calls seen(path, kind) for all that is below, folders too, without following links; not for the foreign folders of repository.lua. list(directory): its entries, as files.list_directory gives them.
 local function each(list, directory, below, seen)
 	for _, entry in ipairs(list(directory .. below)) do
 		if entry.name ~= ".git" then
@@ -146,7 +146,7 @@ if to then
 	return is_made
 end
 
-if first:sub(1, 1) ~= "/" then first = must(files.cwd()) .. "/" .. first end
+if first:sub(1, 1) ~= "/" then first = must(files.get_working_directory()) .. "/" .. first end
 local arguments, one = {}, nil
 for i = 2, #outside.arguments do
 	local argument = outside.arguments[i]
@@ -162,7 +162,7 @@ all["../handed.lua"] = nil
 for path, text in pairs(all) do write(path, text) end
 if handed then
 	local beside, parts, names = first:gsub("/+$", ""):match("^(.*/)[^/]*$"), { handed }, {}
-	each(function(directory) return must(files.list(directory)) end, first .. "/", "", function(path, kind)
+	each(function(directory) return must(files.list_directory(directory)) end, first .. "/", "", function(path, kind)
 		if kind ~= "dir" and path:find("%.js$") and path ~= "stamp.js" then names[#names + 1] = path end
 	end)
 	table.sort(names)

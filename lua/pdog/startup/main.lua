@@ -49,7 +49,7 @@ local things_at = require("pdog.address_resolution")
 local ui_windows = require("ui.window")
 local versions_of = require("pdog.versions")
 
---: extends(files_on_disk.Files, leading.WatchedFiles); extends(files_on_disk.Files, versions_of.Files); extends(files_on_disk.Files, origins.Options)
+--: extends(files_on_disk.FileSystem, leading.WatchedFiles); extends(files_on_disk.FileSystem, versions_of.Files); extends(files_on_disk.FileSystem, origins.Options)
 --: extends(on_disks.DiskFolders, listed_here.Disk)
 
 --: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String }
@@ -89,7 +89,7 @@ return function(outside, start)
 	local function prepare(path)
 		--: is(path, String)
 		--: returns()
-		local ok, why = sys.files.make_private(path)
+		local ok, why = sys.files.create_private_directories(path)
 		if not ok then log("Can't create " .. path .. ": " .. tostring(why)) end
 	end
 	prepare(state)
@@ -245,7 +245,7 @@ return function(outside, start)
 		freed = function() if windows_early then windows_early:request_memory_release() end end,
 		list = function()
 			local names = {}
-			for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
+			for i, one in ipairs(sys.files.list_directory(state) or {}) do names[i] = one.name end
 			return names
 		end,
 	}, log)
@@ -255,7 +255,7 @@ return function(outside, start)
 	-- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
 	-- What a folder's listing shows, for finding again what another program moved (pdog.persistent_references), once that is there.
 	local met = nil
-	local disk = sys.create_disk_folders(nil, function(path, status) if met then met(path, status.device, status.number, status.born) end end)
+	local disk = sys.create_disk_folders(nil, function(path, status) if met then met(path, status.device_id, status.inode_number, status.birth_time) end end)
 	local trash = sys.create_trash(disk.get_folder)
 	-- Folders on other machines: made once there are settings, which have the saved ones.
 	local remote_early = nil --: is(remote_early, Optional(starting_remote.Remote))
@@ -284,7 +284,7 @@ return function(outside, start)
 	-- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
 	local function made(path)
-		local ok, trouble = sys.files.make_private(path)
+		local ok, trouble = sys.files.create_private_directories(path)
 		if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 		return path
 	end
@@ -379,7 +379,7 @@ return function(outside, start)
 		now_ms = sys.now_ms, wake = sys.schedule, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) end, write = function(bytes, done)
 			local target, no = settings_target()
 			if not target then return done(false, no or "") end
-			local there, why = sys.files.make_private(settings_at)
+			local there, why = sys.files.create_private_directories(settings_at)
 			if not there then return done(false, "Can't create " .. settings_at .. ": " .. tostring(why)) end
 			saving.replace(target, bytes, function(ok, trouble)
 				done(ok, trouble and "Can't save " .. own_settings.NAME .. ": " .. trouble or "")
@@ -389,7 +389,7 @@ return function(outside, start)
 	local function settings_file()
 		settings.flush()
 		if not sys.files.find_file_type(settings_path) then
-			local ok, why = sys.files.make_private(settings_at)
+			local ok, why = sys.files.create_private_directories(settings_at)
 			if ok then ok, why = sys.replace_file(settings_path, "", true) end
 			if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
 			settings.again()
@@ -409,7 +409,7 @@ return function(outside, start)
 	-- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
 	sys.schedule(function()
 		local folder = sys.find_app_folder_path("cache")
-		if not folder or not sys.files.make_private(folder) then return end
+		if not folder or not sys.files.create_private_directories(folder) then return end
 		local path, type_ = folder .. "/settings.schema.json", require("data.declared").data_type_from_declaration(declared_settings.read, known_names)
 		local text = require("web.json").serialize_surrogateescape(require("data.schema_of")(type_, "Pandora's Glass settings"))
 		if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
@@ -720,7 +720,7 @@ return function(outside, start)
 			return out
 		end)(),
 		-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
-		drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
+		drop_draft = function(path) sys.files.remove_file_or_link(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
 		capture_screen = require("pdog.startup.capture")(sys), blank_picture = require("pdog.startup.question_dependencies")({ sys = sys, asked_folders = asked_in }).blank_picture,
 		write_file = function(path, bytes)
 			local ok, why = sys.files.replace_file(path, bytes, false)
@@ -746,7 +746,7 @@ return function(outside, start)
 		look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 		file_system_of = function(path)
 			local there = sys.files.status(path)
-			return there and there.device
+			return there and there.device_id
 		end,
 		trash = trash, make_folders = function(path)
 			-- From the first folder that is missing on: those above it are there.
@@ -756,7 +756,7 @@ return function(outside, start)
 				path = path:match("^(.+)/[^/]+$") or "/"
 			end
 			for i = #missing, 1, -1 do
-				local ok, why = sys.files.make_dir(assert(missing[i]))
+				local ok, why = sys.files.create_directory(assert(missing[i]))
 				if not ok then return why or "the folder can't be created" end
 			end
 			return nil
@@ -828,8 +828,8 @@ return function(outside, start)
 	-- What stands in for the state and the data stays for the next start. Where a start only put what it asked for, nothing is left now, and only an empty folder can be removed so.
 	for _, one in ipairs(state_place.other_paths()) do
 		if one ~= state_place.stands_for then
-			sys.files.remove_dir(one .. "/asked")
-			sys.files.remove_dir(one)
+			sys.files.remove_empty_directory(one .. "/asked")
+			sys.files.remove_empty_directory(one)
 		end
 	end
 	local own_folders = sys.app_folders

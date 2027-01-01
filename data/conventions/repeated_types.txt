@@ -385,7 +385,6 @@ lua/files/libarchive.lua: Entry Got Archive Start
 lua/files/trash_list.lua: Options Known
 lua/files/move_items.lua: Options
 lua/files/text_properties.lua: Change How
-lua/files/file_system.lua: Attribute Status File Files
 lua/files/single_file_compression.lua: Seen Look Options
 lua/files/archive_writer.lua: Options Format Head Writer Raw Item
 lua/files/embedded_parts.lua: Part Listing Options Known
@@ -415,7 +414,7 @@ lua/games/save_backups.lua: ErrorCallback
 lua/games/steam.lua: ErrorCallback
 lua/gpu/vulkan_device.lua: Listed Export Use Picture Buffer Shared Room Part By Draw Copy Drawing Reading Solid Step Order
 lua/gpu/gpu_list.lua: Files Card
-lua/gpu/drivers.lua: File Machine
+lua/gpu/drivers.lua: Machine
 lua/gpu/shader_termination.lua: Step Block
 lua/gpu/command_protocol.lua: Source Answer
 lua/gpu/spirv.lua: Variable Type

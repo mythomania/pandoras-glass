@@ -29,13 +29,13 @@ return function(o)
 				return disk.get_folder(path)
 			end, is_folder = function(path) return sys.files.find_file_type(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.get_storage_properties(path, directory) end,
 			prepare = function()
-				local there, why = sys.files.make_private(indexes_at)
+				local there, why = sys.files.create_private_directories(indexes_at)
 				return not there and "Can't create " .. indexes_at .. ": " .. tostring(why) or nil
 			end, directory = indexes_at, list_files = function()
 				local names = {}
-				for i, one in ipairs(sys.files.find_file_type(indexes_at) == "dir" and sys.files.list(indexes_at) or {}) do names[i] = one.name end
+				for i, one in ipairs(sys.files.find_file_type(indexes_at) == "dir" and sys.files.list_directory(indexes_at) or {}) do names[i] = one.name end
 				return names
-			end, remove_file = function(name) sys.files.remove(indexes_at .. "/" .. name) end, size_of = function(name)
+			end, remove_file = function(name) sys.files.remove_file_or_link(indexes_at .. "/" .. name) end, size_of = function(name)
 				local there = sys.files.status(indexes_at .. "/" .. name)
 				return there and there.size or 0
 			end, power = sys.find_power_supply(), room = function() return room(indexes_at) end,

@@ -23,7 +23,7 @@ local floor, max, min = math.floor, math.max, math.min
 -- A font file whose content is in memory.
 local ContentFile = {}
 ContentFile.__index = ContentFile
-function ContentFile:bytes(first_byte, byte_count)
+function ContentFile:read_at(first_byte, byte_count)
 	local available_bytes = min(byte_count, self.view:size() - first_byte)
 	if available_bytes < 0 then return nil, "beyond its end" end
 	return self.view:view(first_byte, available_bytes), nil
@@ -304,7 +304,7 @@ return function(event_loop, memory, harfbuzz_library)
 		--: is(yield, Function({}, {}))
 		--: returns(RgbaImage)
 		local font_content_file = create_content_file(memory.view(step.font.content))
-		local font_loader = font_loading({ harfbuzz = font_shaping_library, locale = "C", system_fonts = nil, files = { open = function() return font_content_file, nil end } })
+		local font_loader = font_loading({ harfbuzz = font_shaping_library, locale = "C", system_fonts = nil, files = { open_file_for_reading = function() return font_content_file, nil end } })
 		local face, error_message = font_loader.load_face("the font")
 		if not face then error(error_message or "this isn't a font", 0) end
 		local text_line = text_layout.create_layout(step.text, { fonts = font_loader.create_font_list({ face }), size = step.size_px }).lines[1]

@@ -2,7 +2,7 @@
 --
 --   starting(outside, how) -> whether all went well, as the program says. how:
 --     program: its path in this folder. arguments: a list
---     files, root: files.on_disk and the absolute path of the repository, or nil: those of outside.programs()
+--     files, root: files.get_file_system and the absolute path of the repository, or nil: those of outside.programs()
 --     kept_in: { directory, most }: where results are kept, as cache.lua takes it, or nil: in $XDG_CACHE_HOME/pdog-check or ~/.cache/pdog-check. false: nowhere
 --     more: { [name] = value }: what else the program is handed
 --

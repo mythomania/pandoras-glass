@@ -55,9 +55,6 @@ local values = require("library_process.protocol")
 -- What writes orders in place of draw.gpu_painter, for a process that doesn't draw windows.
 --: Writer = { finish = Method({}, { List(memories.Bytes) }) }
 
---: extends(memories.View, drivers.Bytes_)
---: extends(linux_files.File, drivers.File)
-
 local M = {}
 
 local Card = {}
@@ -100,7 +97,7 @@ function Card:limits(driver, kept_in)
 		if files.find_file_type("/dev/dri") then may.read[#may.read + 1] = "/dev/dri" end
 		for _, path in ipairs(card.paths) do devices[#devices + 1] = path end
 		if card.driver == "nvidia" then
-			for _, entry in ipairs(files.list("/dev") or {}) do
+			for _, entry in ipairs(files.list_directory("/dev") or {}) do
 				if entry.name:find("^nvidia") then devices[#devices + 1] = "/dev/" .. entry.name end
 			end
 		end
@@ -122,7 +119,7 @@ function Card:find()
 		return nil
 	end
 	local wanted = self.wanted
-	local card = cards.pick(cards.list({ list = self.opts.files.list, read_file = self.opts.files.read_file }), which, wanted and wanted[1], wanted and wanted[2])
+	local card = cards.pick(cards.list({ list_directory = self.opts.files.list_directory, read_file = self.opts.files.read_file }), which, wanted and wanted[1], wanted and wanted[2])
 	self.card, self.drivers = card, card and cards.drivers(card, all) or {}
 	if not card then return which == "auto" and "No GPU found" or "GPU " .. which .. " not found" end
 	if not self.drivers[1] then return "No Vulkan driver found for GPU " .. (card.id ~= "" and card.id or card.driver) end
@@ -459,8 +456,8 @@ function M.new(opts)
 	--: is(opts, Options)
 	--: returns(Card)
 	local files = opts.files
-	local found = drivers({ list = files.list, realpath = files.realpath, open = function(path)
-		local file, why = files.open(path)
+	local found = drivers({ list_directory = files.list_directory, realpath = files.realpath, open_file_for_reading = function(path)
+		local file, why = files.open_file_for_reading(path)
 		if not file then return nil, why end
 		return file
 	end, getenv = opts.getenv, architecture = opts.architecture })

@@ -12,7 +12,7 @@ local trashes = require("files.trash")
 local turns_of = require("windows.event_loop")
 local win = require("c.win")
 
---: Options = { at = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files }
+--: Options = { at = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.FileSystem }
 
 local function trash(o)
 	--: is(o, Options)
@@ -49,7 +49,7 @@ local function trash(o)
 		--: is(path, String)
 		--: returns()
 		local place, name = path:match("^(.*/)%$R([^/]+)$")
-		if place and name then files.remove(place .. "$I" .. name) end
+		if place and name then files.remove_file_or_link(place .. "$I" .. name) end
 	end
 
 	return { move_path_to_trash = function(path, seen, told)
@@ -77,14 +77,14 @@ local function trash(o)
 		-- Windows only takes what lies somewhere, and notes that as its place: so it's a moment beside the other.
 		local stem, ending = path:match("^(.+)(%.[^./]+)$")
 		local number, free = 1, path
-		while not files.is_free(free) do
+		while not files.is_path_free(free) do
 			number = number + 1
 			free = (stem or path) .. " " .. number .. (ending or "")
 		end
 		local ok, why = files.replace_file(free, content)
 		if not ok then return told(nil, why or "it can't be written") end
 		put_there(free, function(there, trouble)
-			if not there then files.remove(free) end
+			if not there then files.remove_file_or_link(free) end
 			told(there, trouble)
 		end)
 	end, delete = function(path, seen, told)

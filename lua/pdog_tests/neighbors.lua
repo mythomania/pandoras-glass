@@ -29,7 +29,7 @@ function M.new(support)
 	local sockets = support.connections(function(text) problems[#problems + 1] = text end)
 	local processes = require("linux.processes")(c)
 	local function random(size)
-		local file = assert(support.files.open("/dev/urandom"))
+		local file = assert(support.files.open_file_for_reading("/dev/urandom"))
 		local bytes = assert(file:read(size))
 		file:close()
 		return bytes

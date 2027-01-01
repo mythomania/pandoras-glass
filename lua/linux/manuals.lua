@@ -14,7 +14,7 @@ local SECTIONS = { "man1", "man6", "man8" }
 local MAX_PAGE_SIZE = 2 ^ 26
 
 --: local Entry = path.DirectoryEntry
---: Files = { list = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: Files = { list_directory = Function({ String }, { Optional(List(Entry)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
 --: Options = { files = Files, decompress = Function({ String, Number }, { Optional(String), Optional(String) }), directories = List(String) }
 
 return function(opts)
@@ -28,7 +28,7 @@ return function(opts)
 		local found = {} --: is(found, Map(String, String))
 		for _, directory in ipairs(opts.directories) do
 			for _, section in ipairs(SECTIONS) do
-				for _, entry in ipairs(opts.files.list(path.join(directory, section)) or {}) do
+				for _, entry in ipairs(opts.files.list_directory(path.join(directory, section)) or {}) do
 					local name = entry.name:match("^(.+)%.%d[%w]*$") or entry.name:match("^(.+)%.%d[%w]*%.%l[%w]*$")
 					-- As `man` does, the first directory wins.
 					if name and not found[name] then found[name] = path.join(directory, section, entry.name) end

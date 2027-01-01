@@ -29,9 +29,9 @@ return function(c, memory, place, say, begin)
 	-- Its own session, so that nothing that ends the one it was started from ends this, too.
 	c.setsid()
 	-- Only whoever a directory belongs to can say who may use it, so it isn't somebody else's afterwards.
-	local ok, why = files.make_private(place.private_directory)
-	if ok then ok, why = files.set_rights(place.private_directory, 448) end -- 0700
-	local directory, trouble = files.open(place.private_directory)
+	local ok, why = files.create_private_directories(place.private_directory)
+	if ok then ok, why = files.set_permissions(place.private_directory, 448) end -- 0700
+	local directory, trouble = files.open_file_for_reading(place.private_directory)
 	if not ok or not directory then return say(why or trouble or "") end
 	local lock = directory.fd
 	if not lock then return say("the directory is closed") end
@@ -60,7 +60,7 @@ return function(c, memory, place, say, begin)
 	local function listen()
 		--: returns(Optional(libc.Descriptor), Optional(String))
 		-- What an earlier one has left, which has the lock no more.
-		if files.status(path) then files.remove(path) end
+		if files.status(path) then files.remove_file_or_link(path) end
 		if #path > 107 then return nil, "the path is too long for a socket: " .. path end
 		local fd, reason = c.socket(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 		if not fd then return nil, "cannot make a socket: " .. (reason and c.strerror(reason) or "") end
@@ -83,7 +83,7 @@ return function(c, memory, place, say, begin)
 		socket.wait(math.min(1000, place.stays_ms))
 		if count == 0 and connected == 0 and process.now_ms() - quiet_since >= place.stays_ms then
 			-- Nobody finds it from now on. Who came just before still gets in, and then it stays.
-			files.remove(path)
+			files.remove_file_or_link(path)
 			local is_any = take(listener)
 			socket.watch(listener, nil)
 			c.close(listener)

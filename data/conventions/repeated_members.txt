@@ -250,7 +250,7 @@ lua/bind/memory.lua UInt64s: size get set fill copy subarray bytes
 lua/bind/memory.lua Floats: size get set fill copy subarray bytes
 lua/bind/memory.lua Doubles: size get set fill copy subarray bytes
 lua/bind/memory.lua Bytes: set fill copy subarray bytes
-lua/bind/memory.lua View: get view
+lua/bind/memory.lua View: get view size text
 lua/bind/memory.lua Memory: view
 lua/bind/struct_calling_convention.lua Leaf: offset size
 lua/bind/call_plan.lua Size: of scale
@@ -1059,7 +1059,7 @@ lua/pdog/persistent_references.lua Source: key key_at at name is_missing look fo
 lua/pdog/persistent_references.lua Keeping: key key_at at name is_missing look follow moved hold
 lua/pdog/disk_references.lua Record: id path token state used was
 lua/pdog/disk_references.lua Move: key from to
-lua/pdog/disk_references.lua Options: status volume list read write random_bytes follow is_in_trash now_ms wake now_unix_seconds log
+lua/pdog/disk_references.lua Options: status volume list_directory read write random_bytes follow is_in_trash now_ms wake now_unix_seconds log
 lua/pdog/disk_references.lua Kept: key_at path_of name_of is_missing look moved met follow hold count settle
 lua/pdog/disk_references.lua -: count
 lua/pdog/key_setting.lua Options: own bound name keep
@@ -1168,7 +1168,7 @@ lua/pdog/opening_models.lua Options: path_of opening files set_of
 lua/pdog/opening_pdf.lua Options: path_of network saving tools screen fonts
 lua/pdog/opening_images.lua Shared: changes users own why stop
 lua/pdog/opening_images.lua Options: unreadable memory home open read png reading cropping pixels
-lua/pdog/download_origin.lua Options: attributes read_file
+lua/pdog/download_origin.lua Options: read_file
 lua/pdog/rate_limiter.lua Tools: now_ms after
 lua/pdog/rate_limiter.lua Paced: ask stop
 lua/pdog/clipboard_actions.lua Options: stays many resource_client types key cancel_key download log schedule now_ms open
@@ -1590,7 +1590,7 @@ lua/pdog/viewers/table.lua -: text file
 lua/pdog/viewers/trash.lua Of: id shows kind labels shown origin
 lua/pdog/viewers/trash.lua Elsewhere: things where
 lua/pdog/viewers/trash.lua Item: thing folder name origin called trashed at mark
-lua/pdog/web_access.lua Entry: is_folder path device number born allow block
+lua/pdog/web_access.lua Entry: is_folder path device number allow block
 lua/pdog/web_access.lua Access: may allow has_own forget changes
 lua/pdog/web_access.lua Options: settings allow files saving path log
 lua/pdog/web_loading.lua Options: network settings allow files saving now_unix_seconds log state cache path_of place_of read_picture
@@ -1699,12 +1699,12 @@ lua/files/trash_list.lua Known: row mark
 lua/files/move_items.lua Options: get_folder files
 lua/files/text_properties.lua NamedText: name text
 lua/files/text_properties.lua Change: put take
-lua/files/file_system.lua Attribute: name text
-lua/files/file_system.lua Status: file_type number device size mtime mtime_nsec born is_hidden is_sticky
-lua/files/file_system.lua DirectoryIterator: device next close
+lua/files/file_system.lua ExtendedAttribute: name text
+lua/files/file_system.lua FileStatus: file_type device_id size mtime mtime_nsec is_hidden
+lua/files/file_system.lua DirectoryIterator: device_id next close
 lua/files/file_system.lua ItemHandle: path status close
-lua/files/file_system.lua File: path fill read seek write sync
-lua/files/file_system.lua Files: volume open replace_file stat status is_free list cwd rename is_encrypted add_name remove
+lua/files/file_system.lua OpenFile: path read seek write sync
+lua/files/file_system.lua FileSystem: replace_file stat status open_file_for_reading list_directory remove_file_or_link
 lua/files/single_file_compression.lua Packer: piece finish close
 lua/files/single_file_compression.lua Seen: size_bytes changed_at_unix_seconds properties start pack
 lua/files/single_file_compression.lua Options: tools name recognize look
@@ -1987,11 +1987,9 @@ lua/gpu/vulkan_device.lua SolidDraw: records count picture blends x y w h pixels
 lua/gpu/vulkan_device.lua Solid: discriminator into clear draws
 lua/gpu/vulkan_device.lua Shrinking: discriminator from into by x y w h
 lua/gpu/vulkan_device.lua Order: commands family uses whole shared
-lua/gpu/gpu_list.lua Files: list read_file
+lua/gpu/gpu_list.lua Files: list_directory read_file
 lua/gpu/gpu_list.lua Card: id nodes paths
-lua/gpu/drivers.lua Bytes_: size text
-lua/gpu/drivers.lua File: size bytes close
-lua/gpu/drivers.lua Machine: list realpath open getenv architecture
+lua/gpu/drivers.lua Machine: list_directory realpath open_file_for_reading getenv architecture
 lua/gpu/drivers.lua Starter: libc directory
 lua/gpu/drivers.lua -: from address size
 lua/gpu/shader_termination.lua Step: op words
@@ -2254,14 +2252,14 @@ lua/linux/gpu_process.lua Sent: done file
 lua/linux/gpu_process.lua Export: fd offset pitch modifier max_width_px
 lua/linux/gpu_process.lua Options: c memory architecture root socket now_ms log files getenv kept_in told
 lua/linux/gpu_process.lua Writer: finish
-lua/linux/clipboards.lua Options: app_id desktop connect c memory socket getenv read_file list log pipes wake now_ms
+lua/linux/clipboards.lua Options: app_id desktop connect c memory socket getenv read_file list_directory log pipes wake now_ms
 lua/linux/commands.lua Wall: path reads
 lua/linux/commands.lua Options: c memory socket now_ms environment
 lua/linux/commands.lua Seen: size mtime mtime_nsec
 lua/linux/commands.lua Snapshot: files is_whole
 lua/linux/worker_process.lua Options: c memory architecture root socket now_ms
 lua/linux/descriptors.lua Pipe: read write
-lua/linux/desktops.lua Files: read_file list
+lua/linux/desktops.lua Files: read_file list_directory
 lua/linux/desktops.lua Options: c memory socket getenv files now_ms bus log
 lua/linux/desktops.lua Desktops: hyprland other windows stands set_hidden
 lua/linux/tcp_client.lua Options: c memory socket now_ms read_file random_bytes
@@ -2269,7 +2267,7 @@ lua/linux/drives.lua Options: c memory socket now_ms bus
 lua/linux/termination_signals.lua Ending: hold spawn
 lua/linux/fonts.lua Options: c hb memory locale getenv kept_in log
 lua/linux/gnome_desktop.lua Options: bus
-lua/linux/kwin_desktop.lua Files: replace_file remove
+lua/linux/kwin_desktop.lua Files: replace_file remove_file_or_link
 lua/linux/kwin_desktop.lua Options: bus script files directory pid wake now_ms
 lua/linux/kwin_desktop.lua Asked: path told expire
 lua/linux/seccomp_filter.lua Step: code
@@ -2281,7 +2279,7 @@ lua/linux/proc_and_sys.lua Disk: name size is_removable is_read_only model parts
 lua/linux/proc_and_sys.lua Mount: path type source is_read_only
 lua/linux/proc_and_sys.lua Process: command arguments fields state
 lua/linux/proc_and_sys.lua Options: c memory facts
-lua/linux/manuals.lua Files: list read_file
+lua/linux/manuals.lua Files: list_directory read_file
 lua/linux/manuals.lua Options: files decompress directories
 lua/linux/models.lua Options: card share which preferred files reading
 lua/linux/models.lua Own: read drawing choose limit
@@ -2293,7 +2291,7 @@ lua/linux/netlink.lua Connection: family fd kind last waiting queue heard groups
 lua/linux/network.lua Options: c memory socket now_ms now_unix_seconds read_file random_bytes decoder tls
 lua/linux/panels.lua Machine: devices look
 lua/linux/panels.lua Entry: name kind
-lua/linux/panels.lua Files: read_link read_file list
+lua/linux/panels.lua Files: read_link read_file list_directory
 lua/linux/panels.lua -: look listen
 lua/linux/file_system_info.lua Mount: path source
 lua/linux/program_names.lua Options: getenv read_file
@@ -3393,7 +3391,7 @@ lua/repositories/pijul.lua Merging: state ours theirs
 lua/repositories/repository.lua Line: text author_name saved_at_unix_seconds description
 lua/repositories/repository.lua FileThen: path read list_lines
 lua/repositories/repository.lua Change: path before after
-lua/repositories/repository.lua Version: key description author_name saved_at_unix_seconds list_files add_name
+lua/repositories/repository.lua Version: key description author_name saved_at_unix_seconds list_files
 lua/repositories/repository.lua NamedVersion: name version remove
 lua/repositories/repository.lua SomeToSave: description changes
 lua/repositories/repository.lua PartToSave: change content
@@ -3911,7 +3909,7 @@ lua/text/folding.lua Fold: start_byte end_byte hidden_line_count
 lua/text/folding.lua OpenBlock: line_index indentation_width
 lua/text/folding.lua SelectedRange: start_byte end_byte
 lua/text/font_choice.lua FontChoice: family weight axes
-lua/text/font_file.lua FontFile: bytes size close
+lua/text/font_file.lua FontFile: size close
 lua/text/font_names.lua NameRecord: language text name_id
 lua/text/fontconfig.lua BooleanValue: discriminator
 lua/text/fontconfig.lua LanguageSet: discriminator
@@ -3925,18 +3923,18 @@ lua/text/fontconfig.lua BinaryExpression: operator left right
 lua/text/fontconfig.lua BoundValue: value binding
 lua/text/fontconfig.lua ConditionalExpression: condition branches
 lua/text/fontconfig.lua Expression: value property matrix binary list
-lua/text/fontconfig.lua FileAccess: read_file list find_file_type realpath is_link
+lua/text/fontconfig.lua FileAccess: read_file list_directory find_file_type realpath is_link
 lua/text/fontconfig.lua MatrixExpression: xx xy yx yy
 lua/text/fontconfig.lua PropertyReference: object target
 lua/text/fontconfig.lua RuleEdit: discriminator object mode binding expressions
 lua/text/fontconfig.lua RuleTest: discriminator target object operator expressions
 lua/text/fontconfig.lua UnaryExpression: operator operand
-lua/text/fontconfig.lua Options: getenv files cwd
+lua/text/fontconfig.lua Options: getenv files
 lua/text/fonts.lua Cluster: script
 lua/text/fonts.lua DeclaredLanguage: language script region strength
 lua/text/fonts.lua Face: id file index ascender descender line_gap units_per_em has_color_glyphs strength_by_language
 lua/text/fonts.lua FaceRun: face
-lua/text/fonts.lua FileAccess: open
+lua/text/fonts.lua FileAccess: open_file_for_reading
 lua/text/fonts.lua FontFamily: name is_monospaced
 lua/text/fonts.lua FontListOptions: is_italic primary weight
 lua/text/fonts.lua InkBox: x0 y0 x1 y1
@@ -4055,7 +4053,7 @@ lua/text/source_edits.lua ComposedPiece: start_byte end_byte inserted_text
 lua/text/system_fonts.lua ScannedFace: index family_names style_name weight width is_italic is_monospaced has_color_glyphs axes
 lua/text/system_fonts.lua ScannedFontFile: name modification_stamp
 lua/text/system_fonts.lua ScannedDirectory: modification_stamp
-lua/text/system_fonts.lua FileAccess: list find_file_type stat realpath open
+lua/text/system_fonts.lua FileAccess: list_directory find_file_type stat realpath open_file_for_reading
 lua/object_store/fragment_selectors.lua Area: x y width height
 lua/object_store/fragment_selectors.lua TextPosition: from to before after
 lua/object_store/fragment_selectors.lua FragmentSelector: field area from to
@@ -4747,7 +4745,7 @@ lua/audio_io/alsa_pcm_streams.lua StreamOpener: open close
 lua/audio_io/alsa_pcm_streams.lua StreamSubscription: listener is_canceled
 lua/audio_io/alsa_process.lua AlsaProcess: read change close
 lua/audio_io/alsa_process.lua AlsaProcessOptions: files event_loop home_directory library_path
-lua/audio_io/alsa_process.lua FileReader: stat list read_file
+lua/audio_io/alsa_process.lua FileReader: stat list_directory read_file
 lua/audio_io/alsa_process.lua SoundServer: plugin_directory environment allows_unrestricted_sockets
 lua/audio_io/app_recordings.lua AppRecording: process_id stop device_name
 lua/audio_io/app_recordings.lua AppRecordings: add find

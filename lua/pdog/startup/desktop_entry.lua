@@ -11,7 +11,7 @@ local switches = require("pdog.toggles")
 local AFTER_MS = 2000
 
 return function(files, getenv, home, source_folder, tools, log, changed)
-	--: is(files, on_disk.Files); is(getenv, Function({ String }, { Optional(String) })); is(home, String); is(source_folder, String); is(tools, results.EventLoop); is(log, Function({ String }, {})); is(changed, Function({}, {}))
+	--: is(files, on_disk.FileSystem); is(getenv, Function({ String }, { Optional(String) })); is(home, String); is(source_folder, String); is(tools, results.EventLoop); is(log, Function({ String }, {})); is(changed, Function({}, {}))
 	--: returns(Optional(switches.ActionSwitch))
 	local source = files.realpath(source_folder) or source_folder
 	-- The Nix package brings its entry (package.nix), and what is in the store is gone some day.

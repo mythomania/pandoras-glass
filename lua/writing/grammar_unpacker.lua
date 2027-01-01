@@ -14,7 +14,7 @@ local telling = require("search.index_protocol")
 local CHECKSUM_PREFIX_LENGTH = 16
 
 -- get_destination_folder(): Returns a folder that only this user can write to, or nil and an error message.
---: GrammarUnpackerOptions = { start = worker_processes.StartWorkerProcess, files = on_disk.Files, get_destination_folder = Function({}, { Optional(String), Optional(String) }), log = Function({ String }, {}) }
+--: GrammarUnpackerOptions = { start = worker_processes.StartWorkerProcess, files = on_disk.FileSystem, get_destination_folder = Function({}, { Optional(String), Optional(String) }), log = Function({ String }, {}) }
 -- Takes the paths of the grammars. Calls back with the path of the library for each of them. A grammar that can't be unpacked is missing.
 --: UnpackGrammars = Function({ List(String), Function({ Map(String, String) }, {}) }, {})
 --: WorkerRequest = { arguments = List(String), callback = Function({ String }, {}) }

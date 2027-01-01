@@ -12,7 +12,7 @@ local function check_transfer(act, was_kept)
 	local disk = require("folders.disk_folder")({ start_worker_process = support.companions(world.sockets), schedule = world.sockets.schedule, now_ms = world.tools.now_ms, watch_folder = nil })
 	local from, to = world.directory(), world.directory()
 	from.write("letter.txt", "made-up content")
-	assert(support.files.make_dir(from.path .. "/box"))
+	assert(support.files.create_directory(from.path .. "/box"))
 	from.write("box/inside.txt", "made-up content")
 	local reach = { create_read_result_address = addresses.create_read_result_address, create_sibling_address = addresses.create_sibling_address }
 	local files = require("pdog.local_file_operations")({ entry_transfers = disk, reach = reach, folder = disk.get_folder, trash = {}, open_inside = function() end, room = function() end, wake = world.sockets.schedule, now_ms = world.tools.now_ms })

@@ -43,26 +43,26 @@ local RENAMED = ".renamed"
 local TAKING = ".pdog-taking-"
 
 function M.new(files, view)
-	--: is(files, on_disk.Files); is(view, Function({ String }, { memories.View }))
+	--: is(files, on_disk.FileSystem); is(view, Function({ String }, { memories.View }))
 	--: returns(StandIns)
 	local function mark_of(path)
 		--: is(path, String)
 		--: returns(Optional(String))
 		local there = files.status(path)
 		if not there or there.file_type ~= "file" and there.file_type ~= "link" then return nil end
-		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.file_type, there.size, there.mtime, there.mtime_nsec, there.number)
+		return ("%s %.0f %.0f.%09.0f %.0f"):format(there.file_type, there.size, there.mtime, there.mtime_nsec, there.inode_number)
 	end
 	-- fill(file) -> why it can't be written, or nil
 	local function made(to, fill, coming)
-		--: is(to, String); is(fill, Function({ on_disk.File }, { Optional(String) })); is(coming, Optional(BeforeRenameCallback))
+		--: is(to, String); is(fill, Function({ on_disk.OpenFile }, { Optional(String) })); is(coming, Optional(BeforeRenameCallback))
 		--: returns(Optional(Boolean), Optional(String))
-		local ok, trouble = files.make_private(paths.dirname(to))
+		local ok, trouble = files.create_private_directories(paths.dirname(to))
 		if not ok then return nil, trouble end
 		-- One that an attempt left which was cut off.
 		local folder, last = to:match("^(.*/)([^/]*)$")
 		local new = (folder or "") .. TAKING .. (last or to)
-		files.remove(new)
-		local written, reason = files.create(new)
+		files.remove_file_or_link(new)
+		local written, reason = files.create_private_file(new)
 		if written and not reason then reason = fill(written) end
 		if written and not reason then
 			local is_kept, unkept = written:sync()
@@ -71,22 +71,22 @@ function M.new(files, view)
 		if written then written:close() end
 		if written and not reason then
 			if coming then coming(mark_of(new) or "") end
-			local is_named, unnamed = files.rename(new, to)
-			if is_named then return files.sync_dir(paths.dirname(to)) end
+			local is_named, unnamed = files.rename_and_replace(new, to)
+			if is_named then return files.sync_directory(paths.dirname(to)) end
 			reason = unnamed
 		end
-		files.remove(new)
+		files.remove_file_or_link(new)
 		return nil, reason or "it can't be written"
 	end
 	local function copied(from, to, coming)
 		--: is(from, String); is(to, String); is(coming, Optional(BeforeRenameCallback))
 		--: returns(Optional(Boolean), Optional(String))
-		local read, why = files.open(from)
+		local read, why = files.open_file_for_reading(from)
 		if not read then return nil, why end
 		local size, at = read:size() or 0, 0
 		local ok, trouble = made(to, function(file)
 			while at < size do
-				local bytes, unread = read:bytes(at, math.min(PIECE, size - at))
+				local bytes, unread = read:read_at(at, math.min(PIECE, size - at))
 				if not bytes or bytes:size() == 0 then return unread or from .. " can't be read as a whole" end
 				local is_written, full = file:write(bytes)
 				if not is_written then return full or "it can't be written" end
@@ -100,12 +100,12 @@ function M.new(files, view)
 	local function is_same_file(one, other)
 		--: is(one, String); is(other, String)
 		--: returns(Boolean)
-		local first, second = files.open(one), files.open(other)
+		local first, second = files.open_file_for_reading(one), files.open_file_for_reading(other)
 		local size = first and first:size()
 		local is_so, at = first ~= nil and second ~= nil and size ~= nil and size == second:size(), 0
 		while first and second and size and is_so and at < size do
 			local count = math.min(PIECE, size - at)
-			local a, b = first:bytes(at, count), second:bytes(at, count)
+			local a, b = first:read_at(at, count), second:read_at(at, count)
 			is_so = a ~= nil and b ~= nil and a:size() == count and b:size() == count and a:text(0, count) == b:text(0, count)
 			at = at + count
 		end
@@ -117,7 +117,7 @@ function M.new(files, view)
 	local function walk(path, inside, each, into)
 		--: is(path, String); is(inside, String); is(each, Function({ String, String }, {})); is(into, Function({ String }, {}))
 		--: returns()
-		for _, one in ipairs(files.list(path) or {}) do
+		for _, one in ipairs(files.list_directory(path) or {}) do
 			local name = inside .. one.name
 			local there = files.status(path .. "/" .. one.name)
 			if not there or one.name:sub(1, #TAKING) == TAKING or inside == "" and (one.name == NOTE or one.name == RENAMED) then continue end
@@ -152,12 +152,12 @@ function M.new(files, view)
 	local function remove_tree(path)
 		--: is(path, String)
 		--: returns()
-		for _, one in ipairs(files.list(path) or {}) do
+		for _, one in ipairs(files.list_directory(path) or {}) do
 			local own = path .. "/" .. one.name
 			local there = files.status(own)
-			if there and there.file_type == "dir" then remove_tree(own) else files.remove(own) end
+			if there and there.file_type == "dir" then remove_tree(own) else files.remove_file_or_link(own) end
 		end
-		files.remove_dir(path)
+		files.remove_empty_directory(path)
 	end
 	local function numbered(path, number)
 		--: is(path, String); is(number, Number)
@@ -169,7 +169,7 @@ function M.new(files, view)
 		--: is(path, String)
 		--: returns(String)
 		local number, now = 1, path
-		while not files.is_free(now) do
+		while not files.is_path_free(now) do
 			number = number + 1
 			now = numbered(path, number)
 		end
@@ -195,7 +195,7 @@ function M.new(files, view)
 		local gone = stand_in .. ".gone"
 		-- Of a removal that was cut off.
 		remove_tree(gone)
-		if files.rename(stand_in, gone) then remove_tree(gone) end
+		if files.rename_and_replace(stand_in, gone) then remove_tree(gone) end
 	end, has_marks = function(stand_in) return files.find_file_type(stand_in .. "/" .. NOTE) ~= nil end, fill_stand_in = function(folder, stand_in, begins)
 		local marks = {} --: is(marks, Map(String, StandInMarks))
 		walk(folder, "", function(name, kind)
@@ -204,20 +204,20 @@ function M.new(files, view)
 			local mark = mark_of(source)
 			if how == "nothing" or not mark then return end
 			local is_there
-			if how == "link" then is_there = files.make_link(source, target) else is_there = kind == "file" and copied(source, target) end
+			if how == "link" then is_there = files.create_link(source, target) else is_there = kind == "file" and copied(source, target) end
 			if is_there then marks[name] = { folder_mark = mark, stand_in_mark = mark_of(target), coming_mark = nil } end
-		end, function(name) if begins(name) ~= "nothing" then files.make_private(stand_in .. "/" .. name) end end)
+		end, function(name) if begins(name) ~= "nothing" then files.create_private_directories(stand_in .. "/" .. name) end end)
 		-- A database without the log that belongs to it isn't what it was. What isn't noted here counts as unknown, so nothing in the folder is taken for older.
 		for name in pairs(marks) do
 			local log = name .. "-wal"
 			if mark_of(folder .. "/" .. log) and not marks[log] and begins(log) ~= "nothing" then
-				files.remove(stand_in .. "/" .. name)
+				files.remove_file_or_link(stand_in .. "/" .. name)
 				marks[name] = nil
 			end
 		end
 		if write_marks(stand_in, marks) then return end
 		-- What is typed from now on needs the room more, and without the note nobody would find it later.
-		for name in pairs(marks) do files.remove(stand_in .. "/" .. name) end
+		for name in pairs(marks) do files.remove_file_or_link(stand_in .. "/" .. name) end
 		write_marks(stand_in, {})
 	end, changes_since = function(folder, stand_in)
 		local marks = read_marks(stand_in)
@@ -254,7 +254,7 @@ function M.new(files, view)
 			local from, to = stand_in .. "/" .. name, folder .. "/" .. name
 			-- An attempt before can have given it that name already.
 			local number, wanted, is_there = 1, to, false
-			while not is_there and not files.is_free(to) do
+			while not is_there and not files.is_path_free(to) do
 				is_there = is_same_file(from, to)
 				if not is_there then number, to = number + 1, numbered(wanted, number + 1) end
 			end
@@ -263,7 +263,7 @@ function M.new(files, view)
 			if is_there then return end
 			local ok, why = copied(from, to)
 			if not ok then trouble = why or "it can't be written" end
-		end, function(name) if not trouble and files.is_free(folder .. "/" .. name) then files.make_private(folder .. "/" .. name) end end)
+		end, function(name) if not trouble and files.is_path_free(folder .. "/" .. name) then files.create_private_directories(folder .. "/" .. name) end end)
 		if not trouble and is_another then
 			local fields = {} --: is(fields, Map(String, json.Json))
 			for from, to in pairs(renamed) do fields[from] = to end

@@ -57,7 +57,7 @@ local function made_up(files, fixed)
 end
 
 local function trial(fixed, run)
-	local directory, files = support.directory(), support.files.on_disk()
+	local directory, files = support.directory(), support.files.get_file_system()
 	local own = made_up(files, fixed)
 	local function changes()
 		return changing.new({ listed_extensions = own.listed, extensible_programs = { own.program }, packages_folder = directory.path .. "/kept", package_files = files, copy_package = function(file, path, told)

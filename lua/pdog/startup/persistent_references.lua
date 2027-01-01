@@ -35,7 +35,7 @@ function M.new(o)
 		--: returns(Function({}, {}))
 		return o.follow(disk.folder_address_from_path(o.reach, folder), name, hear, nil)
 	end
-	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.volume, list = sys.files.list, read = function() return o.saving.read(path) end, write = function(text)
+	local own = kept_on_disk.new({ status = sys.files.status, volume = sys.files.find_volume_id, list_directory = sys.files.list_directory, read = function() return o.saving.read(path) end, write = function(text)
 		o.saving.replace(path, text, function(ok, why) if not ok then o.log("Can't save " .. path .. ": " .. (why or "")) end end)
 	end, random_bytes = sys.random_bytes, follow = follow, is_in_trash = o.is_in_trash, now_ms = sys.now_ms, wake = sys.schedule, now_unix_seconds = sys.now_unix_seconds, log = o.log })
 	local made = { on_disk = own, keeping = keeping.new({ keeping.on_disk(own, disk.path_from_address, function(at) return disk.entry_address_from_path(o.reach, at) end) }) } --: is(made, Kept)

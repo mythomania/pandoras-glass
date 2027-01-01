@@ -2,7 +2,7 @@
 -- instance (only_one) carries no data, and other users can't make the program open files.
 --
 --   asked.files_in(args, tools) -> paths, problems: reads command line arguments: absolute or relative paths, or file:// addresses. problems: a message for each invalid one
---     tools: written, kind: files.file_system's
+--     tools: path_from_native_path, find_file_type: files.file_system's
 --   asked.new({ files, directory, now_unix_seconds, random }) -> { put, put_given, put_action, take, has_ticket }; files: files.file_system's Files; random(n) -> n random bytes
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
 --   put_given(text, token): the same for something that was dropped on another program, as pdog.external_drop reads it
@@ -23,7 +23,7 @@ local taking = require("data_transfer.received_data")
 -- given: the text that put_given got. Then there are no paths.
 --: Action = { id = String, args = String, ticket = Optional(String) }
 --: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
---: Options = { files = on_disk.Files, directory = String, now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
+--: Options = { files = on_disk.FileSystem, directory = String, now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
 --: Tools = { path_from_native_path = Function({ String }, { Optional(String) }), find_file_type = Function({ String }, { Optional(String) }) }
 --: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({ Optional(String) }, { List(Asked) }), has_ticket = Function({ String }, { Boolean }) }
 
@@ -52,12 +52,12 @@ function M.result_path(directory, ticket)
 end
 
 function M.forget_results(files, directory, unix_time)
-	--: is(files, on_disk.Files); is(directory, String); is(unix_time, Number)
+	--: is(files, on_disk.FileSystem); is(directory, String); is(unix_time, Number)
 	--: returns()
-	for _, one in ipairs(files.list(directory) or {}) do
+	for _, one in ipairs(files.list_directory(directory) or {}) do
 		local path = directory .. "/" .. one.name
 		local status = one.name:sub(-#RESULT) == RESULT and files.status(path) or nil
-		if status and unix_time - status.mtime > DAY then files.remove(path) end
+		if status and unix_time - status.mtime > DAY then files.remove_file_or_link(path) end
 	end
 end
 
@@ -100,13 +100,13 @@ function M.new(o)
 	local function write(text, ending)
 		--: is(text, String); is(ending, String)
 		--: returns(Optional(Boolean), Optional(String), Optional(String))
-		local ok, why = files.make_private(directory)
+		local ok, why = files.create_private_directories(directory)
 		if not ok then return nil, why end
 		count = count + 1
 		-- The names sort by time.
 		local name = ("%s/%014d %03d %s"):format(directory, o.now_unix_seconds(), count, (o.random_bytes(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end)))
 		ok, why = files.replace_file(name .. UNFINISHED, text)
-		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ending) end
+		if ok then ok, why = files.rename_and_replace(name .. UNFINISHED, name .. ending) end
 		return ok, why, ok and name .. ending or nil
 	end
 	-- The parts of an action that was handed over.
@@ -116,7 +116,7 @@ function M.new(o)
 		return rest:match("^(%Z+)%z(%Z*)%z(.*)$")
 	end
 	return { has_ticket = function(ticket)
-		for _, one in ipairs(files.list(directory) or {}) do
+		for _, one in ipairs(files.list_directory(directory) or {}) do
 			if one.name:sub(-#ACTION) == ACTION then
 				local _, waiting = parts_of((files.read_file(directory .. "/" .. one.name) or ""):match("^%Z*%z(.*)$") or "")
 				if waiting == ticket then return true end
@@ -132,13 +132,13 @@ function M.new(o)
 	end, put_action = function(id, args, token, ticket) return write((token or "") .. "\0" .. id .. "\0" .. ticket .. "\0" .. args, ACTION) end, take = function(only)
 		local out = {} --: is(out, List(Asked))
 		local names = {} --: is(names, List(String))
-		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end
+		for _, one in ipairs(files.list_directory(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end
 		table.sort(names)
 		for _, name in ipairs(names) do
 			local path = directory .. "/" .. name
 			local text = files.read_file(path)
 			if only and (name:sub(-#ACTION) ~= ACTION or parts_of((text or ""):match("^%Z*%z(.*)$") or "") ~= only) then continue end
-			local is_taken = files.remove(path)
+			local is_taken = files.remove_file_or_link(path)
 			local token, rest = (is_taken and text or ""):match("^(%Z*)%z(.*)$")
 			if token and rest then
 				local paths = {} --: is(paths, List(String))

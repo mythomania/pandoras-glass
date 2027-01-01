@@ -23,7 +23,7 @@ local web_access = require("pdog.web_access")
 
 --: local Network = networks.Network
 --: local Fit = drawn_document.Fit
---: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
+--: Options = { network = Network, settings = Function({}, { rules.Settings }), allow = Function({ rules.Rule }, { Optional(String) }), files = on_disk.FileSystem, saving = savings.Saving, now_unix_seconds = Function({}, { Number }), log = Function({ String }, {}), state = String, cache = Optional(String),
 --:     path_of = Function({ String }, { Optional(String) }), place_of = indexed.GetStorageProperties, read_picture = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }) }
 --: Loading = { access = web_access.Access, may_schema = Function({ String }, { Boolean }), allow_schema = Function({ Optional(String) }, { Optional(String) }), get = Function({ String, Optional(String), Boolean, remote_pictures.Heard }, { results.Operation }), way = document_way.Web, drawn = drawn_document.Web }
 

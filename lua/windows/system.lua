@@ -71,7 +71,7 @@ local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { collector = garbages.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
---: extends(on_disk.File, font_file.FontFile)
+--: extends(on_disk.OpenFile, font_file.FontFile)
 --: extends(inflate.Decoder, net_http.ContentDecoder)
 
 -- A file of the IANA database with nothing but a rule, as time_zones.lua takes it (RFC 9636, section 3).
@@ -113,7 +113,7 @@ return function(opts)
 		--: returns(Optional(String), Optional(String))
 		local directory, trouble = own_path(which)
 		if not directory then return nil, trouble end
-		local ok, why = disk.make_private(directory)
+		local ok, why = disk.create_private_directories(directory)
 		return ok and directory or nil, why
 	end
 	local function zone()
@@ -125,7 +125,7 @@ return function(opts)
 	local function open_font(p)
 		--: is(p, String)
 		--: returns(Optional(font_file.FontFile), Optional(String))
-		local font, err = disk.open(p)
+		local font, err = disk.open_file_for_reading(p)
 		if not font then return nil, err end
 		return font
 	end
@@ -144,20 +144,20 @@ return function(opts)
 		return (own:gsub("<fontconfig>", (places:gsub("%%", "%%%%")), 1)), nil
 	end
 	local config, config_error = fontconfig.load_configuration({ cwd = nil, default_directory = path.dirname(settings), getenv = function() return nil end,
-		files = { read_file = read_settings, find_file_type = disk.find_file_type, is_link = disk.is_link, list = disk.list, realpath = disk.realpath } })
+		files = { read_file = read_settings, find_file_type = disk.find_file_type, is_link = disk.is_link, list_directory = disk.list_directory, realpath = disk.realpath } })
 	local fonts_of_system = nil
 	if config then
 		local kept_in = opts.name and own_directory("cache")
 		local at = kept_in and path.join(kept_in, "fonts")
 		fonts_of_system = system_fonts({ harfbuzz = hb, memory = memory, config = config,
-			files = { list = disk.list, find_file_type = disk.find_file_type, stat = disk.stat, realpath = disk.realpath, open = function(p) return (open_font(p)) end },
+			files = { list_directory = disk.list_directory, find_file_type = disk.find_file_type, stat = disk.stat, realpath = disk.realpath, open_file_for_reading = function(p) return (open_font(p)) end },
 			cache = at and { read_cache = function() return (disk.read_file(at)) end, write_cache = function(text)
 				local ok, err = disk.replace_file(at, text)
 				if not ok then log("cannot keep the font cache: " .. tostring(err)) end
 			end } })
 	else log("no system fonts: " .. tostring(config_error)) end
 	local locale = files.about(c.WIN_LANGUAGE) or "C"
-	local all_fonts = fonts({ harfbuzz = hb, files = { open = open_font }, locale = locale, system_fonts = fonts_of_system })
+	local all_fonts = fonts({ harfbuzz = hb, files = { open_file_for_reading = open_font }, locale = locale, system_fonts = fonts_of_system })
 
 	local network, listen = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, now_unix_seconds = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random_bytes = random, decoder = unpacker.create_decoder, tls = opts.tls, log = log })
 	local socket = { schedule = turns.wake, wait = turns.wait } --: is(socket, event_loops.WaitableEventLoop)
@@ -166,9 +166,9 @@ return function(opts)
 	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
 	local state, notes = opts.name and own_directory("state"), ""
 	if state then
-		local ok, why = disk.make_private(path.join(state, "containers"))
+		local ok, why = disk.create_private_directories(path.join(state, "containers"))
 		if ok then notes = path.join(state, "containers") else log("what shuts programs in can't be written down: " .. tostring(why)) end
-		for _, one in ipairs(ok and disk.list(notes) or {}) do
+		for _, one in ipairs(ok and disk.list_directory(notes) or {}) do
 			local is_clear, code = c.win_clear_shut(path.join(notes, one.name))
 			if not is_clear and math.abs(code or 0) ~= IN_USE then log("the container " .. one.name .. " is still there: " .. why_of(code)) end
 		end
@@ -201,7 +201,7 @@ return function(opts)
 		local own, why = own_directory("cache")
 		local folder = own and path.join(own, "languages")
 		if not folder then return nil, why end
-		local ok, trouble = disk.make_private(folder)
+		local ok, trouble = disk.create_private_directories(folder)
 		if not ok then return nil, trouble end
 		-- Processes that are shut in load them.
 		local is_let, code = c.win_let_ours_read(folder)
@@ -223,10 +223,10 @@ return function(opts)
 		local real, own = disk.realpath(from), disk.realpath(directory)
 		local one, other = real and disk.status(real), own and disk.status(own)
 		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk_id = nil } --: is(place, indexed.StorageProperties)
-		if not one or not other or one.device ~= other.device then return place end
+		if not one or not other or one.device_id ~= other.device_id then return place end
 		place.is_removable, place.needs_password = false, false
-		local is_encrypted = disk.is_encrypted(from)
-		if is_encrypted ~= nil then place.is_encrypted = is_encrypted and not disk.is_encrypted(directory) end
+		local is_encrypted = disk.is_encrypted_individually(from)
+		if is_encrypted ~= nil then place.is_encrypted = is_encrypted and not disk.is_encrypted_individually(directory) end
 		return place
 	end
 	--: is(place_of, indexed.GetStorageProperties)

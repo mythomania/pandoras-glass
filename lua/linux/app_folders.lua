@@ -52,7 +52,7 @@ return function(c, memory, files, getenv, name)
 		local mode = c.lstat(shared, there) and there:get_st_mode(0) or 0
 		return mode == 16384 + 448 and there:get_st_uid(0) == c.getuid() and shared or "" -- S_IFDIR + 0700
 	end
-	local on_disk = files.on_disk()
+	local on_disk = files.get_file_system()
 	local taking = stand_ins.new(on_disk, memory.view)
 	local choose = own_places.new(on_disk, files.random, memory.view, folder_in_memory)
 
@@ -61,14 +61,14 @@ return function(c, memory, files, getenv, name)
 	local function use(stand_in, is_alone)
 		--: is(stand_in, String); is(is_alone, Boolean)
 		--: returns(Optional(Function({}, {})))
-		local folder = files.open(stand_in)
+		local folder = files.open_file_for_reading(stand_in)
 		local fd = folder and folder.fd
 		if not folder or not fd then return nil end
 		local ok = c.flock(fd, is_alone and c.LOCK_EX + c.LOCK_NB or c.LOCK_SH)
-		local mine, there = files.hold(("/proc/self/fd/%d"):format(fd:get_number()), true), files.status(stand_in)
+		local mine, there = files.open_item_handle(("/proc/self/fd/%d"):format(fd:get_number()), true), files.status(stand_in)
 		local own = mine and mine.status()
 		if mine then mine.close() end
-		if not ok or not own or not there or own.number ~= there.number or own.device ~= there.device then
+		if not ok or not own or not there or own.inode_number ~= there.inode_number or own.device_id ~= there.device_id then
 			folder:close()
 			return nil
 		end

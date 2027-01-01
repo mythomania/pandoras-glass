@@ -29,7 +29,7 @@ local function apart(c, memory, tools)
 	end
 	local function start(path, words, environment, directory)
 		--: is(path, String); is(words, List(String)); is(environment, List(String)); is(directory, String)
-		local open, trouble = files.list("/proc/self/fd")
+		local open, trouble = files.list_directory("/proc/self/fd")
 		if not open then return nil, trouble end
 		local arguments = { path:match("[^/]*$") or path } --: is(arguments, List(String))
 		for _, word in ipairs(words) do arguments[#arguments + 1] = word end

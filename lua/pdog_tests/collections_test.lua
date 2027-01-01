@@ -48,7 +48,7 @@ function IMPLS.of_a_disk(world)
 	return { collection = start(), again = start, keeps = {}, place = own, leave = function() assert(support.run(5, "mv", own.path, own.path .. "-gone")) world.finally(function() support.run(5, "mv", own.path .. "-gone", own.path) end) end,
 		others = function(name)
 			local all = {}
-			for i, one in ipairs(assert(support.files.attributes(own.path .. "/" .. name))) do all[i] = one.name .. (one.text ~= "" and "=" .. one.text or "") end
+			for i, one in ipairs(assert(support.files.list_extended_attributes(own.path .. "/" .. name))) do all[i] = one.name .. (one.text ~= "" and "=" .. one.text or "") end
 			return all
 		end }
 end
@@ -328,7 +328,7 @@ end
 only("on_a_disk_properties_are_extended_attributes", "of_a_disk", function(world, own, eq)
 	local file = CHECKS.others(world, own, eq)
 	own.place.write("below/further/deep", "deep")
-	assert(support.files.set_attribute(own.place.path .. "/below/further/deep", "xdg.tags", "a,b"))
+	assert(support.files.set_extended_attribute(own.place.path .. "/below/further/deep", "xdg.tags", "a,b"))
 	-- As Dolphin writes them.
 	eq(contents(world, own.collection, { tagged("a"), tagged("b") }), "deep")
 	eq(world.ask(function(told) return file.set_property(text("artist", ""), told) end).discriminator, "failed")

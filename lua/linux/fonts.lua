@@ -24,20 +24,20 @@ return function(opts)
 	local function open_font(p)
 		--: is(p, String)
 		--: returns(Optional(font_file.FontFile), Optional(String))
-		local font, err = file.open(p)
+		local font, err = file.open_file_for_reading(p)
 		if not font then return nil, err end
 		return font
 	end
 
-	local config, config_error = fontconfig.load_configuration({ cwd = (file.cwd()), default_directory = "/etc/fonts",
+	local config, config_error = fontconfig.load_configuration({ cwd = (file.get_working_directory()), default_directory = "/etc/fonts",
 		getenv = opts.getenv,
-		files = { read_file = file.read_file, find_file_type = file.find_file_type, is_link = file.is_link, list = file.list,
+		files = { read_file = file.read_file, find_file_type = file.find_file_type, is_link = file.is_link, list_directory = file.list_directory,
 			realpath = file.realpath } })
 	local fonts_of_system = nil
 	if config then
 		fonts_of_system = system_fonts({ harfbuzz = hb, memory = memory, config = config,
-			files = { list = file.list, find_file_type = file.find_file_type, stat = file.stat, realpath = file.realpath,
-				open = function(p) return (open_font(p)) end },
+			files = { list_directory = file.list_directory, find_file_type = file.find_file_type, stat = file.stat, realpath = file.realpath,
+				open_file_for_reading = function(p) return (open_font(p)) end },
 			cache = kept_in and {
 				read_cache = function() return (file.read_file(kept_in)) end,
 				write_cache = function(text)
@@ -48,5 +48,5 @@ return function(opts)
 	else
 		log("no system fonts: " .. tostring(config_error))
 	end
-	return fonts({ harfbuzz = hb, files = { open = open_font }, locale = opts.locale, system_fonts = fonts_of_system, home_folder_path = opts.getenv("HOME") })
+	return fonts({ harfbuzz = hb, files = { open_file_for_reading = open_font }, locale = opts.locale, system_fonts = fonts_of_system, home_folder_path = opts.getenv("HOME") })
 end

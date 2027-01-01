@@ -42,13 +42,13 @@ return function(o)
 		--: is(top, String)
 		--: returns(List(String))
 		local names, seen = {}, {} --: is(names, List(String)); is(seen, Set(String))
-		for _, entry in ipairs(files.list("/proc") or {}) do
+		for _, entry in ipairs(files.list_directory("/proc") or {}) do
 			local id = entry.name
 			if id:find("^%d+$") then
 				local at = "/proc/" .. id
 				local uses = is_below(files.read_link(at .. "/cwd"), top)
 				if not uses then
-					for _, fd in ipairs(files.list(at .. "/fd") or {}) do
+					for _, fd in ipairs(files.list_directory(at .. "/fd") or {}) do
 						if is_below(files.read_link(at .. "/fd/" .. fd.name), top) then
 							uses = true
 							break

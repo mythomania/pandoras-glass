@@ -33,7 +33,7 @@ return function(opts)
 		--: is(answers, libc.Descriptor)
 		--: is(complaints, libc.Descriptor)
 		--: returns(Optional(Number), Optional(String))
-		local open, trouble = files.list("/proc/self/fd")
+		local open, trouble = files.list_directory("/proc/self/fd")
 		if not open then return nil, trouble end
 		local all = { path }
 		--: is(all, List(String))

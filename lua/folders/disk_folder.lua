@@ -28,7 +28,7 @@ local disk_usage = require("disks.disk_usage")
 -- on_entry_found(path, status): Called for every entry that is listed or found.
 -- is_low_priority: For work in the background.
 -- watch(path, callback): Returns a function that stops watching, or nil and an error message. If it's nil, subscribe_to_changes isn't supported.
---: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.Status }, {})), is_low_priority = Optional(Boolean), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch_folder = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
+--: DiskFoldersOptions = { on_entry_found = Optional(Function({ String, file_system.FileStatus }, {})), is_low_priority = Optional(Boolean), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch_folder = Optional(Function({ String, file_system.FileSystemEventCallback }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Operation = results.Operation
 -- The entries of a folder with little data for each, for long lists. The maps have no value where something doesn't apply.
 -- changed_at_unix_seconds_by_index: Only for files and folders.
@@ -40,7 +40,7 @@ local disk_usage = require("disks.disk_usage")
 --: CompactReaders = { list_compactly = Function({ Function({ Optional(CompactListing), String }, {}) }, {}), summarize = Function({ Number, Function({ Optional(FolderSummary), String }, {}) }, {}) }
 --: local NoValue = results.NoValue
 --: local Value = process_protocol.Value
---: local Status = file_system.Status
+--: local Status = file_system.FileStatus
 --: KnownFile = { path = String, identity = String, status = Status }
 --: LatestStatus = { status = Status }
 -- "outermost": A folder that was opened by path; operations apply to any folder there. "listed": Only to the folder with this status.
@@ -99,14 +99,14 @@ return function(options)
 		if not known_file or not other_known_file then return false end
 		if known_file.identity == other_known_file.identity then return true end
 		-- Inode numbers are reused after deletion, so they only prove identity if there are several hard links.
-		return (known_file.status.hard_link_count > 1 or other_known_file.status.hard_link_count > 1) and known_file.status.number == other_known_file.status.number and known_file.status.device == other_known_file.status.device
+		return (known_file.status.hard_link_count > 1 or other_known_file.status.hard_link_count > 1) and known_file.status.inode_number == other_known_file.status.inode_number and known_file.status.device_id == other_known_file.status.device_id
 	end
 
 	-- Must use the same fields as the comparison in files.disk_worker_tasks. folders.entity_tags parses this format.
 	local function entity_tag_from_status(status)
 		--: is(status, Status)
 		--: returns(String)
-		local item_tag = ("%s %.0f %.0f %s"):format(status.file_type, status.device, status.number, status.born)
+		local item_tag = ("%s %.0f %.0f %s"):format(status.file_type, status.device_id, status.inode_number, status.birth_time)
 		return status.file_type == "file" and ("%s %.0f %.0f.%09.0f"):format(item_tag, status.size, status.mtime, status.mtime_nsec) or item_tag
 	end
 
@@ -339,7 +339,7 @@ return function(options)
 				return M.file(path, name, new_status, latest_status)
 			end
 			local known_file = { path = path, identity = identities.get_identity(path), status = status } --: is(known_file, KnownFile)
-			local file = { is_same_as = function(other_file) return is_same_file(known_file, known_files_by_file[other_file]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_nsec / 1e9, version = disk_worker_tasks.version_of(status), is_program = status.rights % 128 >= 64,
+			local file = { is_same_as = function(other_file) return is_same_file(known_file, known_files_by_file[other_file]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_nsec / 1e9, version = disk_worker_tasks.version_of(status), is_program = status.permission_bits % 128 >= 64,
 				unpacks_before_bytes = nil, data_losses_on_change = {},
 				read = function(callback) return read(path, nil, 0, nil, callback) end,
 				read_part = function(range, callback) return read(path, status, range.from_byte, range.count_bytes, callback) end,

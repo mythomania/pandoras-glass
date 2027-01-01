@@ -33,7 +33,7 @@ return function(native_root, modules)
 	local system = dofile(native_root .. (is_windows and "/lua/windows.lua" or "/lua/linux.lua"))({ root = native_root, only_c = true, libraries = is_windows and { "win" } or nil })
 	local c, memory = is_windows and system.libraries.win or system.c, system.memory
 	local system_files = modules.require(is_windows and "windows.files" or "linux.files")(c, memory)
-	local files = is_windows and system_files.on_disk or system_files.on_disk()
+	local files = is_windows and system_files.on_disk or system_files.get_file_system()
 	local path, hash = modules.require("path"), modules.require("web.hash")
 	local script_host = { files = files, memory = memory, c = c, native_path_from_path = files.native_path_from_path, os = jit.os, arch = jit.arch }
 
@@ -80,13 +80,13 @@ return function(native_root, modules)
 		if files.find_file_type(folder_path) == "dir" then return end
 		local parent_path = path.dirname(folder_path)
 		if parent_path ~= folder_path then script_host.make_dirs(parent_path) end
-		local is_created, error_message = (files.make_unsynced_dir or files.make_dir)(folder_path)
+		local is_created, error_message = (files.create_directory_without_sync or files.create_directory)(folder_path)
 		if not is_created and files.find_file_type(folder_path) ~= "dir" then fail(error_message) end
 	end
 	-- Returns the sorted names in a folder, only those that match the Lua pattern if there is one.
 	function script_host.list_names(folder, pattern)
 		local names = {}
-		for _, entry in ipairs(require_value(files.list(folder))) do
+		for _, entry in ipairs(require_value(files.list_directory(folder))) do
 			if not pattern or entry.name:find(pattern) then names[#names + 1] = entry.name end
 		end
 		return names
@@ -98,28 +98,28 @@ return function(native_root, modules)
 			if not file_type then return end
 			if file_type == "dir" then
 				for _, name in ipairs(script_host.list_names(removed_path)) do script_host.remove_all(path.join(removed_path, name)) end
-				require_value(files.remove_dir(removed_path))
+				require_value(files.remove_empty_directory(removed_path))
 				return
 			end
 		end
-		require_value(files.remove(removed_path))
+		require_value(files.remove_file_or_link(removed_path))
 	end
 	-- Copies a file or a folder with its content. Keeps links as they are and files executable.
 	function script_host.copy_all(source_path, destination_path)
 		if files.is_link(source_path) then
-			require_value((files.make_unsynced_link or files.make_link)(require_value(files.read_link(source_path)), destination_path))
+			require_value((files.create_link_without_sync or files.create_link)(require_value(files.read_link(source_path)), destination_path))
 		elseif files.find_file_type(source_path) == "dir" then
 			script_host.make_dirs(destination_path)
 			for _, name in ipairs(script_host.list_names(source_path)) do script_host.copy_all(path.join(source_path, name), path.join(destination_path, name)) end
 		else
 			script_host.replace_file(destination_path, script_host.read_file(source_path))
 			local status = not is_windows and files.status(source_path)
-			if status and math.floor(status.rights / 64) % 2 == 1 then require_value(files.set_rights(destination_path, 493)) end -- 0755
+			if status and math.floor(status.permission_bits / 64) % 2 == 1 then require_value(files.set_permissions(destination_path, 493)) end -- 0755
 		end
 	end
 	-- Returns the hash in hexadecimal.
 	function script_host.sha256_hex_from_file(file_path)
-		local file, digest = require_value(files.open(file_path)), hash.create_sha256_digest()
+		local file, digest = require_value(files.open_file_for_reading(file_path)), hash.create_sha256_digest()
 		while true do
 			local bytes = require_value(file:read(1048576))
 			if bytes == "" then break end
@@ -161,7 +161,7 @@ return function(native_root, modules)
 				previous_values[name] = os.getenv(name) or ""
 				ffi.C._putenv(name .. "=" .. (value or ""))
 			end
-			local process, error_message = start_program({ path = program_path, words = { unpack(command, 2) }, directory = options.working_directory or require_value(files.cwd()), most_bytes = options.max_memory_bytes, pipes = c.WIN_USUAL_PIPES })
+			local process, error_message = start_program({ path = program_path, words = { unpack(command, 2) }, directory = options.working_directory or require_value(files.get_working_directory()), most_bytes = options.max_memory_bytes, pipes = c.WIN_USUAL_PIPES })
 			for name, value in pairs(previous_values) do ffi.C._putenv(name .. "=" .. value) end
 			if not process then
 				io.stderr:write(error_message, "\n")
@@ -299,18 +299,18 @@ return function(native_root, modules)
 				end
 				local file
 				if output_target == "text" then
-					file = require_value(files.in_memory("output", ""))
+					file = require_value(files.create_memory_file("output", ""))
 					captured_output = file
 				else
-					if files.find_file_type(output_target[1]) then require_value(files.remove(output_target[1])) end
-					file = require_value(files.create(output_target[1]))
-					require_value(files.set_rights(output_target[1], 420)) -- 0644
+					if files.find_file_type(output_target[1]) then require_value(files.remove_file_or_link(output_target[1])) end
+					file = require_value(files.create_private_file(output_target[1]))
+					require_value(files.set_permissions(output_target[1], 420)) -- 0644
 					child_files[#child_files + 1] = file
 				end
 				return file.fd:get_number()
 			end
 			if options.input then
-				child_files[1] = require_value(files.in_memory("input", options.input))
+				child_files[1] = require_value(files.create_memory_file("input", options.input))
 				require_value(child_files[1]:seek(0))
 			end
 			local stdout_descriptor = options.output and open_output_target(options.output) or c.STDOUT_FILENO
@@ -419,7 +419,7 @@ return function(native_root, modules)
 		local lock_descriptors = {}
 		for index = 1, max_lock_count do
 			local lock_path = ("/tmp/%s-%d-%d"):format(name, c.getuid(), index)
-			local lock_file = files.create(lock_path)
+			local lock_file = files.create_private_file(lock_path)
 			if lock_file then lock_file:close() end
 			-- Without O_CLOEXEC: started programs inherit the lock and hold it as long as they run.
 			lock_descriptors[index] = assert(c.open(lock_path, c.O_RDONLY), "cannot open " .. lock_path)
@@ -432,7 +432,7 @@ return function(native_root, modules)
 	function script_host.create_temporary_folder(parent_folder)
 		parent_folder = parent_folder or require_value(files.path_from_native_path(is_windows and os.getenv("TEMP") or script_host.find_environment_variable("TMPDIR") or "/tmp"))
 		local folder = parent_folder .. "/pdog." .. hash.hex_from_bytes(system_files.random(8))
-		require_value(files.make_private(folder))
+		require_value(files.create_private_directories(folder))
 		return folder
 	end
 	local depth = 0

@@ -66,7 +66,7 @@ end
 
 function T.a_place_for_others_is_used_again_and_tidied()
 	local directory, now = support.directory(), assert((support.files.stat(support.root))).mtime
-	local passed = passing.new({ files = support.files.on_disk(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
+	local passed = passing.new({ files = support.files.get_file_system(), now_unix_seconds = function() return now end, directory = directory.path .. "/handed" })
 	local first = assert((passed.put("a.png", "1")))
 	local second = assert((passed.put("a.png", "2")))
 	assert(first ~= second and first:find("/a%.png$") and second:find("/a%.png$"))

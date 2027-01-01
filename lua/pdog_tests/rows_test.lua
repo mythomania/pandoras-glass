@@ -152,7 +152,7 @@ end
 function T.opening_to_read_makes_no_file()
 	with_file(function(path, directory)
 		eq(select(2, rows.open_database_read_only(library, path)), "cannot open " .. path)
-		eq(#support.files.list(directory.path), 0)
+		eq(#support.files.list_directory(directory.path), 0)
 		local db = open(path)
 		db:execute("create table kept (n); insert into kept values (7)")
 		db:close()
@@ -183,7 +183,7 @@ function T.what_is_wrong_is_said()
 		db:close()
 		fails("closed", query.execute, query, { 1 })
 		fails("closed", db.execute, db, "select 1")
-		for _, one in ipairs(support.files.list(directory.path)) do eq(one.name:find("-wal", 1, true), nil, "closed as a whole") end
+		for _, one in ipairs(support.files.list_directory(directory.path)) do eq(one.name:find("-wal", 1, true), nil, "closed as a whole") end
 	end)
 end
 

@@ -240,7 +240,7 @@ function commands.inside(target, name)
 		local rights, is_folder = assert(files.status(path)).rights % 4096, files.find_file_type(path) == "dir"
 		-- 0444, and 0111 if it's a folder or somebody can run it
 		local wanted = bit.bor(rights, 292, (is_folder or bit.band(rights, 73) ~= 0) and 73 or 0)
-		if wanted ~= rights then assert(files.set_rights(path, wanted)) end
+		if wanted ~= rights then assert(files.set_permissions(path, wanted)) end
 		if is_folder then for _, entry in ipairs(programs.list_names(path)) do open(path .. "/" .. entry) end end
 	end
 	open("/out")
@@ -261,7 +261,7 @@ function commands.place(from, by)
 						local mode = must({ "git", "ls-files", "-s", "--", path:sub(2) }, { working_directory = root, output = "text" }):match("^%d%d%d(%d%d%d)")
 							or (path:find("%.gz$") or path:find("%.txt$") or path:find("%.lua$")) and "644" or "755"
 						programs.replace_file(root .. path, programs.read_file(from .. "/" .. folder .. path))
-						assert(files.set_rights(root .. path, tonumber(mode, 8)))
+						assert(files.set_permissions(root .. path, tonumber(mode, 8)))
 					end
 				end
 			end

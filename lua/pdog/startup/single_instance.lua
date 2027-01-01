@@ -11,7 +11,7 @@ local files_on_disk
  = require("files.file_system")
 local memories = require("bind.memory")
 
---: extends(files_on_disk.Files, asks.Tools)
+--: extends(files_on_disk.FileSystem, asks.Tools)
 
 --: Few = { c = libc.Library, memory = memories.Memory }
 --: Outside = {
@@ -104,7 +104,7 @@ local function passing(outside)
 	if outside.is_linux and not state and not on_web then
 		local few = outside.few(nil)
 		local files = require("linux.files")(few.c, few.memory)
-		local on_disk, join = files.on_disk(), require("path").join
+		local on_disk, join = files.get_file_system(), require("path").join
 		local state_home, token = outside.getenv("XDG_STATE_HOME") or "", outside.getenv("XDG_ACTIVATION_TOKEN")
 		if state_home == "" then state_home = join(outside.getenv("HOME") or "/", ".local/state") end
 		if token == "" then token = nil end

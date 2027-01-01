@@ -33,7 +33,7 @@ return function(opts)
 		--: is(theirs, libc.Descriptor)
 		local arguments = { "luajit", glibc and luajit_gnu or luajit }
 		for _, argument in ipairs(given) do arguments[#arguments + 1] = argument end
-		local open, trouble = files.list("/proc/self/fd")
+		local open, trouble = files.list_directory("/proc/self/fd")
 		if not open then return nil, trouble end
 		local _, actions = c.posix_spawn_file_actions_init()
 		-- What is written to 1 and 2 goes nowhere, as they are opened for reading only.

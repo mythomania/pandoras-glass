@@ -32,7 +32,7 @@ return function(o)
 	local function notebook_kind(path)
 		if sys.files.find_file_type(path .. "/logseq/config.edn") or sys.files.find_file_type(path .. "/logseq/pages-metadata.edn") then return "logseq" end
 		local has_org, has_markdown = false, false
-		for _, one in ipairs(sys.files.list(path) or {}) do
+		for _, one in ipairs(sys.files.list_directory(path) or {}) do
 			local name = one.name
 			if name:lower():match("%.org$") then has_org = true elseif name:lower():match("%.md$") then has_markdown = true end
 		end

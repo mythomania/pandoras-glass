@@ -24,7 +24,7 @@ local words = require("commands.argument_list")
 --: local Changes = running.FileChanges
 --: local Ending = running.ProcessResult
 --: local On = running.ProcessListener
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files, random_bytes = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.FileSystem, random_bytes = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
 --: Seen = { size = Number, mtime = Number, mtime_nsec = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
@@ -67,7 +67,7 @@ return function(opts)
 				return
 			end
 			if status.file_type == "dir" then
-				for _, entry in ipairs(files.list(at) or {}) do
+				for _, entry in ipairs(files.list_directory(at) or {}) do
 					if count <= MOST_FILES then look(path.join(at, entry.name)) end
 				end
 			else seen[at] = { size = status.size, mtime = status.mtime, mtime_nsec = status.mtime_nsec } end

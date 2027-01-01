@@ -24,7 +24,7 @@ local states = require("repositories.folder_state")
 --:   environment = List(String),
 --: }
 --: Options = {
---:   files = on_disk.Files,
+--:   files = on_disk.FileSystem,
 --:   start = Function({}, { Optional(GitRunConfiguration) }),
 --:   max_seconds = Number,
 --: }
@@ -48,7 +48,7 @@ end
 
 -- The repository that a folder is in, from the nearest folder at or above it that has something called ".git"; nil: none.
 local function find(files, folder)
-	--: is(files, on_disk.Files); is(folder, String)
+	--: is(files, on_disk.FileSystem); is(folder, String)
 	--: returns(Optional(Found))
 	local at = folder --: is(at, String)
 	while true do

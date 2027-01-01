@@ -18,7 +18,7 @@ local SMALL = support.root .. "/data/tests/film/small.mkv"
 -- What a process answers about a film, or nil and why; and its shared memory
 -- from the start.
 local function ask(path, text, numbers, bytes)
-	local film = assert(support.files.open(path))
+	local film = assert(support.files.open_file_for_reading(path))
 	local process = assert(start({ module_folder_path = support.root .. "/lua/pdog_tests/", module_name = "film/read", libraries = { "ffmpeg" }, input_file = film, readable_file_paths = {},
 		limits = { max_memory_bytes = 2 ^ 30, max_shared_memory_bytes = 2 ^ 24 }, max_start_cpu_ms = 20000 }))
 	film:close()

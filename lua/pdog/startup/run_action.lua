@@ -36,7 +36,7 @@ return function(o)
 	--: is(o, Options)
 	local c, memory, log = o.c, o.memory, o.log
 	local files = require("linux.files")(c, memory)
-	local on_disk, join = files.on_disk(), require("path").join
+	local on_disk, join = files.get_file_system(), require("path").join
 	local function refuse(why)
 		log(why)
 		o.exit(asks.EXIT.wrong)
@@ -85,8 +85,8 @@ return function(o)
 		local thing = fields.thing
 		if type(thing) == "string" then fields.thing = on_disk.path_from_native_path(thing) or thing end
 		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-		local ok, trouble = on_disk.make_private(folder)
-		if ok then ok, trouble = on_disk.make_private(folder .. "/asked") end
+		local ok, trouble = on_disk.create_private_directories(folder)
+		if ok then ok, trouble = on_disk.create_private_directories(folder .. "/asked") end
 		local input_path = asks.input_path(folder .. "/asked", ticket)
 		local has_input = false
 		if ok and asks.TAKES_INPUT[action] and fields.thing == nil and fields.new == nil then
@@ -115,7 +115,7 @@ return function(o)
 				local path = asks.result_path(one .. "/asked", ticket)
 				local result = on_disk.read_file(path)
 				if result then
-					on_disk.remove(path)
+					on_disk.remove_file_or_link(path)
 					return result
 				end
 			end
@@ -158,8 +158,8 @@ return function(o)
 		local status = said and tonumber(said)
 		if not status or not text then
 			-- If nobody took it, the next start isn't to do what this one gave up on.
-			if carried then on_disk.remove(carried) end
-			if has_input then on_disk.remove(input_path) end
+			if carried then on_disk.remove_file_or_link(carried) end
+			if has_input then on_disk.remove_file_or_link(input_path) end
 			log("No answer: " .. tostring(trouble or "malformed reply"))
 			return o.exit(asks.EXIT.unreachable)
 		end

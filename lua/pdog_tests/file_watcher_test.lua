@@ -9,7 +9,7 @@ local T = {}
 local function watch(max_watched_folders, wrap_folder)
 	local world = neighbors.new(support)
 	local own = world.directory()
-	assert(support.files.make_dir(own.path .. "/below"))
+	assert(support.files.create_directory(own.path .. "/below"))
 	own.write("a.txt", "1")
 	own.write("below/b.txt", "1")
 	-- Files that were changed within the last seconds are always reported again.
@@ -47,7 +47,7 @@ function T.changes_are_reported_as_what_they_are()
 	own.wait_for("changed below/b.txt")
 	own.write("c.txt", "1")
 	own.wait_for("new c.txt")
-	support.files.remove(own.path .. "/a.txt")
+	support.files.remove_file_or_link(own.path .. "/a.txt")
 	own.wait_for("gone a.txt")
 end
 
@@ -59,7 +59,7 @@ function T.folders_beyond_the_maximum_are_listed_again()
 	own.wait_for("changed below/b.txt")
 	own.write("below/c.txt", "1")
 	own.wait_for("new below/c.txt")
-	support.files.remove(own.path .. "/below/b.txt")
+	support.files.remove_file_or_link(own.path .. "/below/b.txt")
 	own.wait_for("gone below/b.txt")
 end
 

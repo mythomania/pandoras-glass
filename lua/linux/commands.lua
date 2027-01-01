@@ -84,7 +84,7 @@ return function(opts)
 				return
 			end
 			if kind == "dir" and not files.is_link(at) then
-				for _, entry in ipairs(files.list(at) or {}) do
+				for _, entry in ipairs(files.list_directory(at) or {}) do
 					if count <= MOST_FILES then look(path.join(at, entry.name)) end
 				end
 			else
@@ -273,7 +273,7 @@ return function(opts)
 		for _, entry in ipairs(opts.environment) do environment[#environment + 1] = entry end
 		for _, entry in ipairs(how.environment or {}) do environment[#environment + 1] = entry end
 
-		local open, trouble = files.list("/proc/self/fd")
+		local open, trouble = files.list_directory("/proc/self/fd")
 		if not open then return nil, trouble, "wrong" end
 		local before = how.records_file_changes and snapshot(writable) or nil
 		local opened = {} --: is(opened, List(libc.Descriptor))

@@ -25,7 +25,7 @@ local M = {}
 
 --: extends(card_writers.Writer, cards.Writer)
 --: Options = { card = cards.Options, share = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), which = String, preferred = Function({}, { Optional(Number), Optional(Number) }),
---:     files = on_disk.Files, reading = readings.ModelReaderOptions }
+--:     files = on_disk.FileSystem, reading = readings.ModelReaderOptions }
 --: Own = { read = Function({ sources.MediaSource, readings.ModelReadCallback }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}),
 --:     limit = Function({ Number, Number }, {}) }
 

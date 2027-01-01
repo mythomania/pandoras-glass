@@ -20,7 +20,7 @@ local zones = require("times.time_zones")
 --: local Noted = trashes.TrashInfo
 --: Options = {
 --:   at = Function({ String }, { folder.Folder }),
---:   files = on_disk.Files,
+--:   files = on_disk.FileSystem,
 --:   home = String,
 --:   data = String,
 --:   user = Number,
@@ -59,12 +59,12 @@ local function trash(o)
 		repeat
 			path = paths.dirname(path)
 			local there = files.status(path)
-			device = there and there.device
+			device = there and there.device_id
 		until device or path == "/"
-		if not mine or not device or device == mine.device then return nil end
+		if not mine or not device or device == mine.device_id then return nil end
 		while path ~= "/" do
 			local above = files.status(paths.dirname(path))
-			if not above or above.device ~= device then break end
+			if not above or above.device_id ~= device then break end
 			path = paths.dirname(path)
 		end
 		return path == "/" and "" or path
@@ -77,7 +77,7 @@ local function trash(o)
 		local trash = top and top .. on_others or own
 		local place = { things = trash .. "/files", notes = trash .. "/info", top = top or "" } --: is(place, Place)
 		for _, one in ipairs({ place.things, place.notes }) do
-			local ok, why = files.make_private(one)
+			local ok, why = files.create_private_directories(one)
 			if not ok then return nil, one .. " can't be created: " .. tostring(why) end
 		end
 		return place, nil
@@ -112,10 +112,10 @@ local function trash(o)
 			--: is(number, Number)
 			--: returns()
 			local free = number == 1 and name or (stem or name) .. " " .. number .. (ending or "")
-			if not files.is_free(there.things .. "/" .. free) then return try(number + 1) end
+			if not files.is_path_free(there.things .. "/" .. free) then return try(number + 1) end
 			add({ name = free .. NOTE, content = note_of(as and as.origin or path, there.top, as and as.trashed_at_unix_seconds) }, function(added)
 				if added.discriminator == "done" then return told(there, free) end
-				if not files.is_free(there.notes .. "/" .. free .. NOTE) then return try(number + 1) end
+				if not files.is_path_free(there.notes .. "/" .. free .. NOTE) then return try(number + 1) end
 				told(nil, results.error_message_from_result(added))
 			end)
 		end
@@ -136,7 +136,7 @@ local function trash(o)
 		--: is(path, String)
 		--: returns()
 		local things, name = path:match("^(.*)/files/([^/]+)$")
-		if things and name and is_in(path) then files.remove(things .. "/info/" .. name .. NOTE) end
+		if things and name and is_in(path) then files.remove_file_or_link(things .. "/info/" .. name .. NOTE) end
 	end
 
 	-- proc_pid_mountinfo(5): what would break the line is written in octal.
@@ -166,7 +166,7 @@ local function trash(o)
 			local top = whole(path)
 			if top == "/" then top = "" end
 			local all = files.status(top .. "/.Trash")
-			if all and all.file_type == "dir" and all.is_sticky then add(top .. shared, top) end
+			if all and all.file_type == "dir" and all.has_sticky_bit then add(top .. shared, top) end
 			add(top .. on_others, top)
 		end
 		return out
@@ -215,14 +215,14 @@ local function trash(o)
 					place = all[of]
 					if not place then return told(out) end
 					names, at = {}, 0
-					for _, one in ipairs(files.list(place.notes) or {}) do
+					for _, one in ipairs(files.list_directory(place.notes) or {}) do
 						if one.name:sub(-#NOTE) == NOTE and #one.name > #NOTE then names[#names + 1] = one.name:sub(1, -#NOTE - 1) end
 					end
 					continue
 				end
 				at = at + 1
 				-- A note alone says nothing: it's made before the item is moved, and can be left over.
-				local noted = not files.is_free(place.things .. "/" .. name) and read_note(place, name) or nil
+				local noted = not files.is_path_free(place.things .. "/" .. name) and read_note(place, name) or nil
 				if noted then out[#out + 1] = noted end
 			end
 			if later then later(go_on) end

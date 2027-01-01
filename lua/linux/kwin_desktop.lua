@@ -7,7 +7,7 @@ local json = require("web.json")
 local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
---: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }) }
+--: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }) }
 --: Options = { bus = services.Bus, script = String, files = Files, directory = String, pid = Number, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 -- KWin answers in a few ms. Until this is over, a window waits for its place.
@@ -31,7 +31,7 @@ local function kwin_desktop(o)
 		if not one then return end
 		waiting[id] = nil
 		o.wake(one.expire, nil)
-		o.files.remove(one.path)
+		o.files.remove_file_or_link(one.path)
 		scripting.call({ interface = "org.kde.kwin.Scripting", member = "unloadScript", signature = "s", write = function(to) to:s(own_name .. "." .. id) end, silent = true }, function() end)
 		one.told(answer, why)
 	end

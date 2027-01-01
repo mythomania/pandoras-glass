@@ -15,8 +15,8 @@ local CHUNK = 65536
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
 --: local Entry = path.DirectoryEntry
---: local Attribute = on_disk.Attribute
---: local Status = on_disk.Status
+--: local Attribute = on_disk.ExtendedAttribute
+--: local Status = on_disk.FileStatus
 --: local Held = on_disk.ItemHandle
 
 -- What C is given for p. No file has a zero byte in its name, but a
@@ -47,8 +47,9 @@ return function(c, memory)
 
 	-- Reads bytes into room, as many as fit unless the file ends before.
 	-- Returns how many, or nil and why.
-	function File:fill(room)
+	function File:read_into(room)
 		--: is(room, memories.Bytes)
+		--: returns(Optional(Number), Optional(String))
 		local fd = self.fd
 		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
 		local got = 0
@@ -67,7 +68,7 @@ return function(c, memory)
 	-- At most n bytes, "" at the end.
 	function File:read(n)
 		local room = memory.Bytes(n)
-		local got, err = self:fill(room)
+		local got, err = self:read_into(room)
 		if not got then return nil, err end
 		return room:text(0, got)
 	end
@@ -92,7 +93,7 @@ return function(c, memory)
 
 	-- Bytes [from, from + count), fewer at the end of the file. No String is
 	-- made of them, and reading on isn't affected.
-	function File:bytes(from, count)
+	function File:read_at(from, count)
 		--: is(from, Number); is(count, Number)
 		--: returns(Optional(View), Optional(String))
 		local fd = self.fd
@@ -125,7 +126,7 @@ return function(c, memory)
 		return file
 	end
 
-	function M.open(p)
+	function M.open_file_for_reading(p)
 		--: is(p, String)
 		-- O_NONBLOCK: a pipe with nobody at its other end would be waited for. Files don't mind.
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC + c.O_NONBLOCK)
@@ -134,7 +135,7 @@ return function(c, memory)
 	end
 
 	function M.read_file(p)
-		local f, err = M.open(p)
+		local f, err = M.open_file_for_reading(p)
 		if not f then return nil, err end
 		-- What it says about its size is enough for a file on a disk; pipes and what /proc has say nothing or 0. Parts of a long one would be in memory twice.
 		local size = f:size() or 0
@@ -165,7 +166,7 @@ return function(c, memory)
 
 	-- p itself, until it's closed, whatever has its name by then: held.path leads to this very thing. In a directory that is held, held.path .. "/NAME" is what has that name
 	-- there. held.status(): as it is now, as M.status. follows: what a link leads to is held, and not the link.
-	function M.hold(p, follows)
+	function M.open_item_handle(p, follows)
 		--: is(p, String)
 		--: is(follows, Boolean)
 		--: returns(Optional(Held), Optional(String))
@@ -178,9 +179,9 @@ return function(c, memory)
 			if not ok then return nil, message("cannot read file information of", p, why) end
 			local mode, says_born = st:get_stx_mode(0), st:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
 			local kind = mode - mode % 4096
-			return { file_type = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, is_sticky = math.floor(mode / 512) % 2 == 1 or nil, number = st:get_stx_ino(0),
-				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), hard_link_count = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_nsec = st:get_stx_mtime_tv_nsec(0),
-				ctime = st:get_stx_ctime_tv_sec(0), ctime_nsec = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
+			return { file_type = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", permission_bits = mode % 512, has_sticky_bit = math.floor(mode / 512) % 2 == 1 or nil, inode_number = st:get_stx_ino(0),
+				device_id = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), hard_link_count = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_nsec = st:get_stx_mtime_tv_nsec(0),
+				ctime = st:get_stx_ctime_tv_sec(0), ctime_nsec = st:get_stx_ctime_tv_nsec(0), birth_time = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
 		end, close = function() c.close(own) end }
 	end
 
@@ -190,7 +191,7 @@ return function(c, memory)
 	function M.status(p)
 		--: is(p, String)
 		--: returns(Optional(Status), Optional(String))
-		local held, why = M.hold(p, false)
+		local held, why = M.open_item_handle(p, false)
 		if not held then return nil, why end
 		local status, trouble = held.status()
 		held.close()
@@ -199,7 +200,7 @@ return function(c, memory)
 
 	-- Of the file system that p itself is on: 32 bits that the file system derives from its own identifier (statvfs gives no more with every C library), and on file systems with
 	-- subvolumes (btrfs, bcachefs) the number of the subvolume, as each has inode numbers of its own. Neither changes when the computer starts anew, as device numbers do on btrfs.
-	function M.volume(p)
+	function M.find_volume_id(p)
 		--: is(p, String)
 		--: returns(Optional(String))
 		local fd = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + c.O_NOFOLLOW)
@@ -216,7 +217,7 @@ return function(c, memory)
 	end
 
 	-- Whether the file system that p is on is only in memory (statfs(2): TMPFS_MAGIC, RAMFS_MAGIC), so that all of it is gone when the computer starts anew. nil: it can't be looked at.
-	function M.is_in_memory(p)
+	function M.is_on_memory_file_system(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean))
 		local about = c.new.statvfs(1)
@@ -226,7 +227,7 @@ return function(c, memory)
 	end
 
 	-- That nothing has this path: not that it can't be looked at.
-	function M.is_free(p)
+	function M.is_path_free(p)
 		--: is(p, String)
 		--: returns(Boolean)
 		local ok, reason = c.lstat(named(p), c.new.stat(1))
@@ -234,10 +235,10 @@ return function(c, memory)
 	end
 
 	-- Whether its file system encrypts it by itself, with a key of its own (fscrypt), apart from what the whole disk is. nil: nobody knows.
-	function M.is_encrypted(p)
+	function M.is_encrypted_individually(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean))
-		local file, st = M.open(p), c.new.statx(1)
+		local file, st = M.open_file_for_reading(p), c.new.statx(1)
 		local fd = file and file.fd
 		if not file or not fd then return nil end
 		local ok = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
@@ -265,7 +266,7 @@ return function(c, memory)
 	end
 
 	-- What a directory holds, sorted by name.
-	function M.list(p)
+	function M.list_directory(p)
 		--: is(p, String)
 		local dir, reason = c.opendir(named(p))
 		if not dir then return nil, message("cannot list", p, reason) end
@@ -300,7 +301,7 @@ return function(c, memory)
 	-- directory, not by a path from the root. The memory for the names is used again by the next directory that is opened after this one is closed.
 	local NAMES = 65536
 	local spare, sized_st = {}, c.new.statx(1) --: is(spare, List(memories.Bytes))
-	function M.list_sized(p)
+	function M.iterate_directory_with_sizes(p)
 		--: is(p, String)
 		--: returns(Optional(on_disk.DirectoryIterator), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
@@ -355,7 +356,7 @@ return function(c, memory)
 			end
 			return nil, false, 0
 		end
-		return { device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), next = next, close = close }
+		return { device_id = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), next = next, close = close }
 	end
 
 	function M.realpath(p)
@@ -366,7 +367,7 @@ return function(c, memory)
 	end
 
 	-- The working directory.
-	function M.cwd()
+	function M.get_working_directory()
 		local dir, reason = c.getcwd(memory.Bytes(c.PATH_MAX))
 		if not dir then return nil, message("cannot find", "the working directory", reason) end
 		return dir
@@ -429,7 +430,7 @@ return function(c, memory)
 	end
 
 	-- A file that only is in memory, with these bytes. name: for what goes wrong.
-	function M.in_memory(name, bytes)
+	function M.create_memory_file(name, bytes)
 		--: is(name, String)
 		--: is(bytes, String)
 		--: returns(Optional(File), Optional(String))
@@ -441,17 +442,17 @@ return function(c, memory)
 		return nil, message("cannot write", name, why)
 	end
 
-	M.sync_dir = sync_dir
+	M.sync_directory = sync_dir
 
 	-- Makes a directory that only this user can look into, unless it's there. It survives a power cut when this returns true.
-	function M.make_private(p)
+	function M.create_private_directories(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		return make_dirs(p, 448) -- 0700
 	end
 
 	-- A new file, to be written, which only this user can read. There must be none with this name.
-	function M.create(p)
+	function M.create_private_file(p)
 		--: is(p, String)
 		--: returns(Optional(File), Optional(String))
 		local fd, reason = c.open_O_CREAT(named(p), c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 384) -- 0600
@@ -481,7 +482,7 @@ return function(c, memory)
 	end
 
 	-- What has the new name already is gone then.
-	function M.rename(from, to)
+	function M.rename_and_replace(from, to)
 		--: is(from, String); is(to, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.rename(named(from), named(to))
@@ -495,7 +496,7 @@ return function(c, memory)
 		return named(p):match("([^/]*)/*$") or ""
 	end
 	-- Fails if there is something with the new name. Some file systems, such as NFS, can't do that in one step: there it's looked for before.
-	function M.rename_to_free(from, to)
+	function M.rename_without_replacing(from, to)
 		--: is(from, String); is(to, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local from_dir, reason = c.open(path.dirname(named(from)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
@@ -512,13 +513,13 @@ return function(c, memory)
 		if cause == c.EXDEV then return nil, on_disk.ELSEWHERE end
 		if cause == c.EINVAL then
 			if M.status(to) then return nil, message("cannot create", to, c.EEXIST) end
-			return M.rename(from, to)
+			return M.rename_and_replace(from, to)
 		end
 		return nil, message(cause == c.EEXIST and "cannot create" or "cannot rename", cause == c.EEXIST and to or from, cause)
 	end
 
 	-- Each gets the other's name, in one step. Fails if one of them isn't there, and where the file system can't do that, such as NFS.
-	function M.exchange(p, other)
+	function M.exchange_names(p, other)
 		--: is(p, String); is(other, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local dir, reason = c.open(path.dirname(named(p)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
@@ -546,7 +547,7 @@ return function(c, memory)
 	end
 
 	-- leads_to: as it's to be written. Fails if there is something called p.
-	function M.make_link(leads_to, p)
+	function M.create_link(leads_to, p)
 		--: is(leads_to, String); is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if leads_to == "" or leads_to:find("%z") then return nil, "the target of the link is invalid" end
@@ -556,7 +557,7 @@ return function(c, memory)
 	end
 
 	-- A second name for a file. Unlike rename, it fails if there is something called that. So do file systems without second names, such as FAT.
-	function M.add_name(from, to)
+	function M.create_hard_link(from, to)
 		--: is(from, String); is(to, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.link(named(from), named(to))
@@ -568,7 +569,7 @@ return function(c, memory)
 	local MOST_KNOWN = 65536
 	-- What programs have written about p, with their names without the "user." that all of them have: extended attributes, xattr(7). None where the file
 	-- system doesn't have them. Those that go in between are left out.
-	function M.attributes(p)
+	function M.list_extended_attributes(p)
 		--: is(p, String)
 		--: returns(Optional(List(Attribute)), Optional(String))
 		local room, found = memory.Bytes(MOST_KNOWN), {}
@@ -588,7 +589,7 @@ return function(c, memory)
 		return found
 	end
 
-	function M.set_attribute(p, name, text)
+	function M.set_extended_attribute(p, name, text)
 		--: is(p, String); is(name, String); is(text, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
@@ -598,7 +599,7 @@ return function(c, memory)
 	end
 
 	-- true, too, if there is none.
-	function M.remove_attribute(p, name)
+	function M.remove_extended_attribute(p, name)
 		--: is(p, String); is(name, String)
 		--: returns(Optional(Boolean), Optional(String))
 		if name == "" or name:find("%z") then return true end
@@ -613,7 +614,7 @@ return function(c, memory)
 		--: returns(Boolean)
 		return (c.access(named(p), c.W_OK))
 	end
-	function M.set_rights(p, rights)
+	function M.set_permissions(p, rights)
 		--: is(p, String); is(rights, Number)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.chmod(named(p), rights)
@@ -622,14 +623,14 @@ return function(c, memory)
 	end
 
 	-- Only where all that is written goes to the disk at once later: sync_file_system.
-	function M.make_unsynced_dir(p)
+	function M.create_directory_without_sync(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
 		if ok then return true end
 		return nil, message("cannot create directory", p, reason)
 	end
-	function M.make_unsynced_link(leads_to, p)
+	function M.create_link_without_sync(leads_to, p)
 		--: is(leads_to, String); is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.symlink(leads_to, named(p))
@@ -649,7 +650,7 @@ return function(c, memory)
 	end
 
 	-- When it was last changed.
-	function M.set_changed(p, seconds, ns)
+	function M.set_modification_time(p, seconds, ns)
 		--: is(p, String); is(seconds, Number); is(ns, Number)
 		--: returns(Optional(Boolean), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
@@ -665,7 +666,7 @@ return function(c, memory)
 	end
 
 	-- One directory, in one that is there. It fails if there is something called that.
-	function M.make_dir(p)
+	function M.create_directory(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
@@ -674,7 +675,7 @@ return function(c, memory)
 	end
 
 	-- Fails if something is in it.
-	function M.remove_dir(p)
+	function M.remove_empty_directory(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.rmdir(named(p))
@@ -682,7 +683,7 @@ return function(c, memory)
 		return nil, message("cannot remove", p, reason)
 	end
 
-	function M.remove(p)
+	function M.remove_file_or_link(p)
 		--: is(p, String)
 		--: returns(Optional(Boolean), Optional(String))
 		local ok, reason = c.unlink(named(p))
@@ -725,7 +726,7 @@ return function(c, memory)
 	function M.random(count)
 		--: is(count, Number)
 		--: returns(String)
-		local source, why = M.open("/dev/urandom")
+		local source, why = M.open_file_for_reading("/dev/urandom")
 		if not source then error(why or "no random bytes", 0) end
 		local bytes, reason = source:read(count)
 		source:close()
@@ -733,26 +734,26 @@ return function(c, memory)
 		return bytes
 	end
 
-	function M.shown(p)
+	function M.native_path_from_path(p)
 		--: is(p, String)
 		--: returns(String)
 		return p
 	end
 
-	function M.written(text)
+	function M.path_from_native_path(text)
 		--: is(text, String)
 		--: returns(Optional(String))
 		if text == "" then return nil end
 		if path.is_absolute(text) then return path.normalize(text) end
-		local from = M.cwd()
+		local from = M.get_working_directory()
 		return from and path.normalize(path.join(from, text)) or nil
 	end
 
-	--: extends(File, on_disk.File)
+	--: extends(File, on_disk.OpenFile)
 	-- These, as files.file_system has them.
-	function M.on_disk()
-		--: returns(on_disk.Files)
-		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, open_item_handle = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, native_path_from_path = M.shown, path_from_native_path = M.written }
+	function M.get_file_system()
+		--: returns(on_disk.FileSystem)
+		return { find_volume_id = M.find_volume_id, is_on_memory_file_system = M.is_on_memory_file_system, open_file_for_reading = M.open_file_for_reading, create_private_file = M.create_private_file, create_memory_file = M.create_memory_file, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_path_free = M.is_path_free, list_directory = M.list_directory, iterate_directory_with_sizes = M.iterate_directory_with_sizes, realpath = M.realpath, get_working_directory = M.get_working_directory, sync_directory = M.sync_directory, create_private_directories = M.create_private_directories, rename_and_replace = M.rename_and_replace, rename_without_replacing = M.rename_without_replacing, is_encrypted_individually = M.is_encrypted_individually, exchange_names = M.exchange_names, open_item_handle = M.open_item_handle, create_hard_link = M.create_hard_link, create_link = M.create_link, read_link = M.read_link, list_extended_attributes = M.list_extended_attributes, set_extended_attribute = M.set_extended_attribute, remove_extended_attribute = M.remove_extended_attribute, can_write = M.can_write, set_permissions = M.set_permissions, create_directory = M.create_directory, create_directory_without_sync = M.create_directory_without_sync, create_link_without_sync = M.create_link_without_sync, sync_file_system = M.sync_file_system, set_modification_time = M.set_modification_time, remove_empty_directory = M.remove_empty_directory, remove_file_or_link = M.remove_file_or_link, native_path_from_path = M.native_path_from_path, path_from_native_path = M.path_from_native_path }
 	end
 
 	return M

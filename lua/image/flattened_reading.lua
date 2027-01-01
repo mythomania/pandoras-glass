@@ -22,7 +22,7 @@ local M = {}
 -- another format or can't be read.
 --: FlattenedImageReader = {
 --:   can_extract_from = Function({ String }, { Boolean }),
---:   extract_image = Function({ file_system.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
+--:   extract_image = Function({ file_system.OpenFile, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}),
 --:   read_facts = Function({ files.File, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}) }, { results.Operation }),
 --:   read_facts_from_bytes = Function({ String, Function({ Optional(FlattenedImageFacts), Optional(String) }, {}) }, { results.Operation }),
 --: }
@@ -58,12 +58,12 @@ function M.create_flattened_image_reader(dependencies)
 
 	-- Adapts an open file to the File interface that the archive reader needs. Reads only the parts that are requested.
 	local function file_from_opened_file(file)
-		--: is(file, file_system.File)
+		--: is(file, file_system.OpenFile)
 		--: returns(files.File)
 		local function read_part(range, callback)
 			--: is(range, files.Range); is(callback, results.ResultCallback(String))
 			--: returns(results.Operation)
-			local view = file:bytes(range.from_byte, range.count_bytes)
+			local view = file:read_at(range.from_byte, range.count_bytes)
 			return results.deliver_later(dependencies, callback, view and results.success(view:text(0, view:size())) or results.failed("the file can't be read"))
 		end
 		local size = file:size() or 0
@@ -106,7 +106,7 @@ function M.create_flattened_image_reader(dependencies)
 	end
 
 	local function extract_image(file, requested_size, callback)
-		--: is(file, file_system.File); is(requested_size, Optional(Size)); is(callback, Function({ Optional(String), Optional(String), Optional(Taken) }, {}))
+		--: is(file, file_system.OpenFile); is(requested_size, Optional(Size)); is(callback, Function({ Optional(String), Optional(String), Optional(Taken) }, {}))
 		--: returns()
 		local operation_sequence = results.create_operation_sequence()
 		open_archive(operation_sequence, file_from_opened_file(file), function(format, archive, error_message)

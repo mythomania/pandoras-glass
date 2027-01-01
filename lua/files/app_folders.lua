@@ -40,7 +40,7 @@ end
 
 -- The folder, or the first one above it that is there: what is so of that one is so of whatever is created in it.
 local function nearest(files, path)
-	--: is(files, on_disk.Files); is(path, String)
+	--: is(files, on_disk.FileSystem); is(path, String)
 	--: returns(String)
 	while files.find_file_type(path) ~= "dir" do
 		local up = paths.dirname(path)
@@ -62,15 +62,15 @@ end
 --: is(M.begins_state, BeginsWith)
 
 function M.app_folder_from_path(files, path)
-	--: is(files, on_disk.Files); is(path, String)
+	--: is(files, on_disk.FileSystem); is(path, String)
 	--: returns(AppFolder)
-	local place = { place_path = path, stands_for = path, is_lasting = not (files.is_in_memory and files.is_in_memory(nearest(files, path))), is_stand_in = false, why_stood_in = nil, begin_stand_in = function() end,
+	local place = { place_path = path, stands_for = path, is_lasting = not (files.is_on_memory_file_system and files.is_on_memory_file_system(nearest(files, path))), is_stand_in = false, why_stood_in = nil, begin_stand_in = function() end,
 		other_paths = function() return {} end, possible_paths = function() return { path } end, find_unmerged_fallback_folder = function() return nil end, go_on_in = function() return M.app_folder_from_path(files, path) end } --: is(place, AppFolder)
 	return place
 end
 
 function M.new(files, random, view, in_memory)
-	--: is(files, on_disk.Files); is(random, Function({ Number }, { String })); is(view, Function({ String }, { memories.View })); is(in_memory, Function({ Number, Boolean }, { Optional(String) }))
+	--: is(files, on_disk.FileSystem); is(random, Function({ Number }, { String })); is(view, Function({ String }, { memories.View })); is(in_memory, Function({ Number, Boolean }, { Optional(String) }))
 	--: returns(ChoosePlace)
 	local filling = stand_ins.new(files, view)
 	-- nil if the folder can be written to, or created and then written to, or why not.
@@ -78,11 +78,11 @@ function M.new(files, random, view, in_memory)
 		--: is(path, String)
 		--: returns(Optional(String))
 		local name = nearest(files, path) .. "/.tried-" .. hex(random(8))
-		local file, trouble = files.create(name)
+		local file, trouble = files.create_private_file(name)
 		if not file then return trouble or "nothing can be created in it" end
 		local ok, why = file:write(view(TRIED))
 		file:close()
-		files.remove(name)
+		files.remove_file_or_link(name)
 		return not ok and (why or "it can't be written to") or nil
 	end
 	local function choose(path, begins)
@@ -135,7 +135,7 @@ function M.new(files, random, view, in_memory)
 			local folder = in_memory(number, true)
 			if not folder then break end
 			local own = folder .. "/pdog" .. mark()
-			if files.find_file_type(folder) == "dir" and files.make_private(own) and not problem_with(own) then return stand_in(own, trouble) end
+			if files.find_file_type(folder) == "dir" and files.create_private_directories(own) and not problem_with(own) then return stand_in(own, trouble) end
 		end
 		place.is_lasting, place.why_stood_in = false, trouble
 		return place

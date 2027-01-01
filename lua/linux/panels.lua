@@ -12,7 +12,7 @@ local M = {}
 
 --: Machine = { devices = Function({ String }, { List(String) }), look = Function({ String }, { Map(String, machines.Reading) }) }
 --: Entry = { name = String, kind = String }
---: Files = { read_link = Function({ String }, { Optional(String), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(Entry)), Optional(String) }) }
+--: Files = { read_link = Function({ String }, { Optional(String), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list_directory = Function({ String }, { Optional(List(Entry)), Optional(String) }) }
 
 local function last_of(path)
 	--: is(path, Optional(String))
@@ -76,7 +76,7 @@ function M.cables(tools, machine, files)
 				-- DisplayPort has a line of its own for it, and the older one for adapters.
 				local bus = nil
 				--: is(bus, Optional(String))
-				for _, entry in ipairs(files.list(path) or {}) do bus = bus or entry.name:match("^i2c%-(%d+)$") end
+				for _, entry in ipairs(files.list_directory(path) or {}) do bus = bus or entry.name:match("^i2c%-(%d+)$") end
 				bus = bus or (last_of((files.read_link(path .. "/ddc"))) or ""):match("^i2c%-(%d+)$")
 				local number = bus and tonumber(bus)
 				if number then all[#all + 1] = { plug_name = plug, screen_name = name_in(edid) or plug, i2c_bus_number = number } end

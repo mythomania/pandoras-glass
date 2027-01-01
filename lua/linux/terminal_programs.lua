@@ -171,7 +171,7 @@ return function(options)
 		--: is(on, On)
 		local path = found(command)
 		if not path then return nil, "there is no program " .. (command.program_and_arguments[1] or "") end
-		local open, trouble = files.list("/proc/self/fd")
+		local open, trouble = files.list_directory("/proc/self/fd")
 		if not open then return nil, trouble end
 		local fd, reason = c.posix_openpt(c.O_RDWR + c.O_NOCTTY + c.O_CLOEXEC + c.O_NONBLOCK)
 		if not fd then return nil, "there is no terminal left: " .. (reason and c.strerror(reason) or "") end

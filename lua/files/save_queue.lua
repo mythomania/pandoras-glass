@@ -19,7 +19,7 @@ local works = require("files.save_worker_tasks")
 
 --: SaveCallback = Function({ Boolean, Optional(String) }, {})
 --: Writer = { append = Function({ String }, {}), call_when_written = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
---: Options = { start = worker_processes.StartWorkerProcess, files = on_disk.Files, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
+--: Options = { start = worker_processes.StartWorkerProcess, files = on_disk.FileSystem, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
 --: Saving = { replace = Function({ String, String, SaveCallback }, {}), create_file_writer = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), read = Function({ String }, { Optional(String) }),
 --:   read_range = Function({ String, Number, Number }, { Optional(String) }), get_unsaved_byte_count = Function({}, { Number }), finish = Function({}, {}) }
 --: Order = { words = List(String), bytes = Number, done = Function({ String }, {}), after = List(Function({}, {})) }
@@ -72,8 +72,8 @@ return function(o)
 	local function go_on_with_files()
 		for path, own in pairs(growing) do
 			if own.saved >= 0 and not own.why and not own.is_removed then
-				local file = o.files.open(path)
-				local bytes = file and file:bytes(0, own.saved)
+				local file = o.files.open_file_for_reading(path)
+				local bytes = file and file:read_at(0, own.saved)
 				if file then file:close() end
 				if bytes then
 					first = first - 1
@@ -162,9 +162,9 @@ return function(o)
 		local out, to = {}, from + count --: is(out, List(String))
 		local in_file = own and math.min(to, own.saved) - from or count
 		if not own or in_file > 0 then
-			local file = o.files.open(path)
+			local file = o.files.open_file_for_reading(path)
 			if not file then return nil end
-			local bytes = file:bytes(from, in_file)
+			local bytes = file:read_at(from, in_file)
 			file:close()
 			if not bytes then return nil end
 			out[1] = bytes:text(0, bytes:size())

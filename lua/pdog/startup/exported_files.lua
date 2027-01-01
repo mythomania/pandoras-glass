@@ -10,7 +10,7 @@ local percent = require("web.percent_encoding")
 return function(o)
 	--: is(o, Options)
 	local sys, hash = o.sys, require("web.hash")
-	local function made(path) return sys.files.make_private(path) and path or nil end
+	local function made(path) return sys.files.create_private_directories(path) and path or nil end
 	-- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 	local cache, KEPT_FOR = sys.create_app_folder("cache"), 7 * 86400
 	local given = cache and made(cache .. "/given")
@@ -18,14 +18,14 @@ return function(o)
 	local function remove_given(path)
 		--: is(path, String)
 		--: returns()
-		for _, each in ipairs(sys.files.list(path) or {}) do
+		for _, each in ipairs(sys.files.list_directory(path) or {}) do
 			local own = path .. "/" .. each.name
 			local there = sys.files.status(own)
-			if there and there.file_type == "dir" then remove_given(own) else sys.files.remove(own) end
+			if there and there.file_type == "dir" then remove_given(own) else sys.files.remove_file_or_link(own) end
 		end
-		sys.files.remove_dir(path)
+		sys.files.remove_empty_directory(path)
 	end
-	local all = given and sys.files.list(given) or {}
+	local all = given and sys.files.list_directory(given) or {}
 	for _, one in ipairs(all) do
 		local own = (given or "") .. "/" .. one.name
 		local there = sys.files.status(own)

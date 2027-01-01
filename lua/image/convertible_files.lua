@@ -27,7 +27,7 @@ local MAX_SLICE_MS, READ_START_BYTES = 10, 2 ^ 16
 -- The same as for other new files (files.disk_worker_tasks): readable by everyone, writable by the user.
 local NEW_FILE_PERMISSIONS = 420
 
---: FileConverterDependencies = { image_files = file_system.Files, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }) }
+--: FileConverterDependencies = { image_files = file_system.FileSystem, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }) }
 --: extends(FileConverterDependencies, archive_writer.ArchiveWriterDependencies)
 -- taken_names: The names in this folder, including those of the planned copies. write_error: Why nothing can be written there, or nil.
 --: CopyFolder = { taken_names = Set(String), write_error = Optional(String) }
@@ -55,7 +55,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		local status = real_path and disk.status(real_path)
 		if not status then return nil, "No longer exists or can't be read.", 0 end
 		if status.file_type ~= "file" then return nil, "Not a file.", 0 end
-		local file, error_message = disk.open(path_to_read)
+		local file, error_message = disk.open_file_for_reading(path_to_read)
 		if not file then return nil, describe_failure("Can't be read", error_message), 0 end
 		local first_bytes, read_error = file:read(READ_START_BYTES)
 		file:close()
@@ -105,7 +105,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			local known_folder = copy_folders[folder]
 			if known_folder then return known_folder end
 			local copy_folder = { taken_names = {}, write_error = nil } --: is(copy_folder, CopyFolder)
-			for _, directory_entry in ipairs(disk.list(folder) or {}) do copy_folder.taken_names[directory_entry.name] = true end
+			for _, directory_entry in ipairs(disk.list_directory(folder) or {}) do copy_folder.taken_names[directory_entry.name] = true end
 			if not disk.can_write(folder) then copy_folder.write_error = "Its folder can't be written to." end
 			copy_folders[folder] = copy_folder
 			return copy_folder
@@ -179,7 +179,7 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 			local folder_to_list = current_folder
 			if not folder_to_list then return false end
 			next_folder_index, next_entry_index, has_counted_folder = next_folder_index + 1, 1, false
-			local entries, error_message = disk.list(folder_to_list.folder_path)
+			local entries, error_message = disk.list_directory(folder_to_list.folder_path)
 			directory_entries = entries or {}
 			if not entries and (selection.includes_subfolders or not folder_to_list.is_subfolder) then callbacks.on_unconvertible_image(folder_to_list.folder_path, describe_failure("Can't be read", error_message)) end
 			return true
@@ -211,31 +211,31 @@ function M.create_file_converter(dependencies, image_cropper, create_png_chunk)
 		--: is(image, batch_conversion.ImageToConvert); is(partial_file_name, String); is(bytes, String)
 		--: returns(Optional(String), Optional(String), Boolean)
 		local part_path = path.join(image.copy_folder, partial_file_name)
-		local file, error_message = disk.create(part_path)
+		local file, error_message = disk.create_private_file(part_path)
 		if not file then return nil, describe_failure("The copy can't be saved", error_message), true end
 		local ok, write_error = file:write(dependencies.memory.view(bytes))
 		if ok then ok, write_error = file:sync() end
 		file:close()
-		if ok then ok, write_error = disk.set_rights(part_path, NEW_FILE_PERMISSIONS) end
+		if ok then ok, write_error = disk.set_permissions(part_path, NEW_FILE_PERMISSIONS) end
 		if not ok then
-			disk.remove(part_path)
+			disk.remove_file_or_link(part_path)
 			return nil, describe_failure("The copy can't be saved", write_error), true
 		end
 		-- Use the planned name unless it was taken in the meantime. Then use the next free number.
 		local stem, extension = image.copy_name:match("^(.+)(%.[^.]+)$")
 		local name, number = image.copy_name, 1
 		while true do
-			local is_renamed, rename_error = disk.rename_to_free(part_path, path.join(image.copy_folder, name))
+			local is_renamed, rename_error = disk.rename_without_replacing(part_path, path.join(image.copy_folder, name))
 			if is_renamed then break end
 			if disk.status(path.join(image.copy_folder, name)) == nil then
-				disk.remove(part_path)
+				disk.remove_file_or_link(part_path)
 				return nil, describe_failure("The copy can't be saved", rename_error), false
 			end
 			number = number + 1
 			name = (stem or image.copy_name) .. " " .. number .. (extension or "")
 		end
 		-- The copy exists. Not every file system can guarantee that its name survives a power failure.
-		disk.sync_dir(image.copy_folder)
+		disk.sync_directory(image.copy_folder)
 		return name, nil, false
 	end
 

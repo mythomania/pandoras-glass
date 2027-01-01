@@ -6,16 +6,16 @@ local T = {}
 
 -- The program's folders below `home`, with `run` as the folder of the session. on_disk: whether the disk is said to be one that lasts, as the tests can be in a memory file system.
 local function places(home, run, on_disk)
-	local files = setmetatable({ on_disk = function()
-		local own = support.files.on_disk()
-		own.is_in_memory = function() return not on_disk end
+	local files = setmetatable({ get_file_system = function()
+		local own = support.files.get_file_system()
+		own.is_on_memory_file_system = function() return not on_disk end
 		return own
 	end }, { __index = support.files })
 	return require("linux.app_folders")(support.libc, support.memory, files, function(name) return ({ HOME = home, XDG_RUNTIME_DIR = run })[name] end, "pdog")
 end
 local function made(...) assert(support.run(5, "mkdir", "-p", ...)) end
 local function rights(mode, ...) assert(support.run(5, "chmod", mode, ...)) end
-local function entries(path) return #assert(support.files.list(path)) end
+local function entries(path) return #assert(support.files.list_directory(path)) end
 
 function T.a_folder_that_can_be_written_to_is_used_itself_and_nothing_is_created()
 	local own = support.directory()
@@ -75,7 +75,7 @@ function T.what_another_start_hands_over_is_found_where_it_could_write()
 	-- It only has what was asked for, and nothing that a run kept.
 	eq(again.find_unmerged_fallback_folder(), nil)
 	-- One that can't be removed would come again each time.
-	local asked = require("pdog.open_requests").new({ files = support.files.on_disk(), directory = own.path .. "/asked", now_unix_seconds = function() return 0 end, random_bytes = support.files.random })
+	local asked = require("pdog.open_requests").new({ files = support.files.get_file_system(), directory = own.path .. "/asked", now_unix_seconds = function() return 0 end, random_bytes = support.files.random })
 	assert(asked.put({ "/one" }))
 	rights("500", own.path .. "/asked") eq(#asked.take(), 0)
 	rights("700", own.path .. "/asked") eq(#asked.take(), 1) eq(#asked.take(), 0)
@@ -111,12 +111,12 @@ function T.what_several_instances_share_stays_as_long_as_one_uses_it()
 	local last = assert(places(home, run, true).resolve_app_folder("data"))
 	eq(last.place_path, data) eq(support.files.find_file_type(shared), nil)
 	eq(support.files.read_file(data .. "/new.txt"), "made in memory") eq(support.files.read_file(data .. "/things.txt"), "on the disk") eq(support.files.read_file(data .. "/things 2.txt"), "changed in memory")
-	eq(require("files.fallback_folders").new(support.files.on_disk(), support.memory.view).renamed_in(data)[shared .. "/things.txt"], data .. "/things 2.txt")
+	eq(require("files.fallback_folders").new(support.files.get_file_system(), support.memory.view).renamed_in(data)[shared .. "/things.txt"], data .. "/things 2.txt")
 	own.remove()
 end
 
 function T.without_any_folder_in_memory_there_is_still_a_path()
-	local choose = own_places.new(support.files.on_disk(), support.files.random, support.memory.view, function() return nil end)
+	local choose = own_places.new(support.files.get_file_system(), support.files.random, support.memory.view, function() return nil end)
 	local place = choose("/proc/none/pdog", function() return "nothing" end)
 	eq(place.place_path, "/proc/none/pdog") eq(place.is_lasting, false) eq(place.why_stood_in ~= nil, true)
 end
@@ -125,7 +125,7 @@ function T.what_fails_to_be_saved_is_told_until_it_is_saved()
 	local own = support.directory()
 	local sockets = support.connections(error)
 	local told = {}
-	local saving = require("files.save_queue")({ start = support.companions(sockets), files = support.files.on_disk(), memory = support.memory, wait = sockets.wait, log = error,
+	local saving = require("files.save_queue")({ start = support.companions(sockets), files = support.files.get_file_system(), memory = support.memory, wait = sockets.wait, log = error,
 		on_write_failure_changed = function(path, is_failing) told[#told + 1] = path:match("[^/]*$") .. (is_failing and " fails" or " is kept") end })
 	made(own.path .. "/state")
 	local function save(bytes)

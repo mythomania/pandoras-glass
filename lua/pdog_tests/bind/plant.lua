@@ -12,11 +12,11 @@ local SECONDS = 60
 -- A repository in which lua/ and what is kept of the claims can be changed, and all else is this one's
 local function copy_to(folder)
 	programs.make_dirs(folder .. "/data/c/kept")
-	for _, name in ipairs({ "bin", "native" }) do assert(files.make_link(root .. "/" .. name, folder .. "/" .. name)) end
+	for _, name in ipairs({ "bin", "native" }) do assert(files.create_link(root .. "/" .. name, folder .. "/" .. name)) end
 	programs.copy_all(root .. "/lua", folder .. "/lua")
 	for _, within in ipairs({ "/data/", "/data/c/" }) do
 		for _, name in ipairs(programs.list_names(root .. within)) do
-			if not files.find_file_type(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
+			if not files.find_file_type(folder .. within .. name) then assert(files.create_link(root .. within .. name, folder .. within .. name)) end
 		end
 	end
 end

@@ -26,7 +26,7 @@ local M = {}
 -- permanent_drives: Removable disks that the user has declared permanent, or nil.
 -- get_max_byte_count(): Returns the limit for the thumbnails that this program created. Above it, the ones that weren't used for the
 -- longest time are deleted.
---: ThumbnailCacheOptions = { files = file_system.Files, memory = memories.Memory, event_loop = results.EventLoop, now_unix_seconds = Function({}, { Number }), get_storage_properties = indexed_source.GetStorageProperties, permanent_drives = Optional(permanent_drives.PermanentDrives), root = String, private_folder_path = String, name = String, get_max_byte_count = Function({}, { Number }), log = Function({ String }, {}) }
+--: ThumbnailCacheOptions = { files = file_system.FileSystem, memory = memories.Memory, event_loop = results.EventLoop, now_unix_seconds = Function({}, { Number }), get_storage_properties = indexed_source.GetStorageProperties, permanent_drives = Optional(permanent_drives.PermanentDrives), root = String, private_folder_path = String, name = String, get_max_byte_count = Function({}, { Number }), log = Function({ String }, {}) }
 -- A thumbnail that this program created.
 -- last_seen_unix_seconds: Updated at most once a day.
 -- permanent_disk_id: The disk of the original if the thumbnail is only allowed because the user declared that disk permanent, or "-".
@@ -112,7 +112,7 @@ function M.create_thumbnail_cache(options)
 	-- By path below the root, such as "x-large/<name>". Stored in a list of its own, because the folder can contain very many thumbnails of
 	-- other programs. The last line for a thumbnail counts.
 	local own_thumbnails, total_byte_count, list_file = nil, 0, nil
-	--: is(own_thumbnails, Optional(Map(String, OwnThumbnail))); is(total_byte_count, Number); is(list_file, Optional(file_system.File))
+	--: is(own_thumbnails, Optional(Map(String, OwnThumbnail))); is(total_byte_count, Number); is(list_file, Optional(file_system.OpenFile))
 	local function create_list_line(name, own_thumbnail)
 		--: is(name, String)
 		--: is(own_thumbnail, OwnThumbnail)
@@ -136,13 +136,13 @@ function M.create_thumbnail_cache(options)
 		own_thumbnails = thumbnails
 		-- Rewrite the list without outdated lines. Later changes are appended to the same file.
 		local new_list_path = options.private_folder_path .. "/made.new"
-		if files.status(new_list_path) then files.remove(new_list_path) end
-		local ok, error_message = files.make_private(options.private_folder_path)
-		local file = nil --: is(file, Optional(file_system.File))
-		if ok then file, error_message = files.create(new_list_path) end
+		if files.status(new_list_path) then files.remove_file_or_link(new_list_path) end
+		local ok, error_message = files.create_private_directories(options.private_folder_path)
+		local file = nil --: is(file, Optional(file_system.OpenFile))
+		if ok then file, error_message = files.create_private_file(new_list_path) end
 		if file then
 			ok, error_message = file:write(options.memory.view(table.concat(lines)))
-			if ok then ok, error_message = files.rename(new_list_path, options.private_folder_path .. "/made") end
+			if ok then ok, error_message = files.rename_and_replace(new_list_path, options.private_folder_path .. "/made") end
 			if ok then list_file = file else file:close() end
 		end
 		if not list_file then options.log("can't save the list of our thumbnails: " .. tostring(error_message)) end
@@ -161,7 +161,7 @@ function M.create_thumbnail_cache(options)
 	local function is_own_file(name)
 		--: is(name, String)
 		--: returns(Boolean)
-		local file = files.open(root .. "/" .. name)
+		local file = files.open_file_for_reading(root .. "/" .. name)
 		local header = file and file:read(MAX_HEADER_BYTES)
 		if file then file:close() end
 		return header ~= nil and read_png_texts(header).Software == options.name
@@ -169,7 +169,7 @@ function M.create_thumbnail_cache(options)
 	local function remove_thumbnail(name)
 		--: is(name, String)
 		--: returns()
-		if is_own_file(name) then files.remove(root .. "/" .. name) end
+		if is_own_file(name) then files.remove_file_or_link(root .. "/" .. name) end
 		record_thumbnail(name, nil)
 	end
 	local function remove_least_recently_seen(new_name)
@@ -233,22 +233,22 @@ function M.create_thumbnail_cache(options)
 		local disk_id = get_storage_permission(path)
 		if not disk_id then return end
 		temporary_file_count = temporary_file_count + 1
-		-- Create each folder separately, because the standard requires all of them to be private, and make_private creates parent folders
+		-- Create each folder separately, because the standard requires all of them to be private, and create_private_directories creates parent folders
 		-- that others can read.
-		local ok, error_message = files.make_private(root)
-		if ok and folder == failed_folder then ok, error_message = files.make_private(root .. "/fail") end
-		if ok then ok, error_message = files.make_private(root .. "/" .. folder) end
+		local ok, error_message = files.create_private_directories(root)
+		if ok and folder == failed_folder then ok, error_message = files.create_private_directories(root .. "/fail") end
+		if ok then ok, error_message = files.create_private_directories(root .. "/" .. folder) end
 		local temporary_path, file = ("%s/%s/%s-%d-%s"):format(root, folder, options.name, temporary_file_count, name), nil
-		--: is(file, Optional(file_system.File))
+		--: is(file, Optional(file_system.OpenFile))
 		if ok then
-			if files.status(temporary_path) then files.remove(temporary_path) end
-			file, error_message = files.create(temporary_path)
+			if files.status(temporary_path) then files.remove_file_or_link(temporary_path) end
+			file, error_message = files.create_private_file(temporary_path)
 		end
 		if file then
 			ok, error_message = file:write(options.memory.view(bytes))
 			file:close()
-			if ok then ok, error_message = files.rename(temporary_path, root .. "/" .. folder .. "/" .. name) end
-			if not ok then files.remove(temporary_path) end
+			if ok then ok, error_message = files.rename_and_replace(temporary_path, root .. "/" .. folder .. "/" .. name) end
+			if not ok then files.remove_file_or_link(temporary_path) end
 		end
 		if not file or not ok then return options.log("can't save a thumbnail: " .. tostring(error_message)) end
 		record_thumbnail(folder .. "/" .. name, { byte_count = #bytes, last_seen_unix_seconds = options.now_unix_seconds(), permanent_disk_id = disk_id })
@@ -332,7 +332,7 @@ function M.create_thumbnail_cache(options)
 		for _, thumbnail_size in ipairs(THUMBNAIL_SIZES) do folders[#folders + 1] = thumbnail_size.name end
 		for _, folder in ipairs(folders) do
 			local thumbnail_path = folder .. "/" .. name
-			if files.status(root .. "/" .. thumbnail_path) then files.remove(root .. "/" .. thumbnail_path) end
+			if files.status(root .. "/" .. thumbnail_path) then files.remove_file_or_link(root .. "/" .. thumbnail_path) end
 			if get_own_thumbnails()[thumbnail_path] then record_thumbnail(thumbnail_path, nil) end
 		end
 	end

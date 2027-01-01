@@ -9,7 +9,7 @@ local path = require("path")
 -- Each file has its own directory, because names can be equal. The directories are reused, so their number is limited.
 local PLACES, OLD = 64, 86400
 
---: Options = { files = on_disk.Files, now_unix_seconds = Function({}, { Number }), directory = String }
+--: Options = { files = on_disk.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
 
 local M = {}
 
@@ -38,7 +38,7 @@ function M.new(o)
 		--: is(place, Number)
 		--: returns(Number)
 		local age = math.huge
-		for _, entry in ipairs(files.list(at(place)) or {}) do
+		for _, entry in ipairs(files.list_directory(at(place)) or {}) do
 			local stat = files.stat(path.join(at(place), entry.name))
 			if stat then age = math.min(age, o.now_unix_seconds() - stat.mtime) end
 		end
@@ -47,7 +47,7 @@ function M.new(o)
 	local function empty(place)
 		--: is(place, Number)
 		--: returns()
-		for _, entry in ipairs(files.list(at(place)) or {}) do files.remove(path.join(at(place), entry.name)) end
+		for _, entry in ipairs(files.list_directory(at(place)) or {}) do files.remove_file_or_link(path.join(at(place), entry.name)) end
 	end
 	return { put = function(name, bytes)
 			--: is(name, String)

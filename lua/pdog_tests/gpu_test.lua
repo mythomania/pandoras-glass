@@ -43,7 +43,7 @@ local function machine(contents, variables, links)
 		architecture = "x86_64",
 		getenv = function(name) return (variables or {})[name] end,
 		realpath = function(path) return links and links[path] or contents[path] and path or nil end,
-		list = function(dir)
+		list_directory = function(dir)
 			local list = {}
 			for path in pairs(contents) do
 				local name = path:sub(1, #dir + 1) == dir .. "/" and path:sub(#dir + 2)
@@ -52,12 +52,12 @@ local function machine(contents, variables, links)
 			table.sort(list, function(a, b) return a.name < b.name end)
 			return #list > 0 and list or nil
 		end,
-		open = function(path)
+		open_file_for_reading = function(path)
 			local text = contents[path]
 			if not text then return nil, "cannot open " .. path end
 			return {
 				size = function() return #text end, close = function() end,
-				bytes = function(_, from, count)
+				read_at = function(_, from, count)
 					local own = text:sub(from + 1, from + count)
 					return { size = function() return #own end, text = function(_, at, n) return own:sub(at + 1, at + n) end }
 				end,

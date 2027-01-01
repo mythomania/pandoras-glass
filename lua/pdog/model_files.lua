@@ -20,7 +20,7 @@ local min = math.min
 local PIECE = 4 * 2 ^ 20
 
 --: Beside = Function({ List(String), results.ResultCallback(files.File) }, {})
---: Options = { files = on_disk.Files, read_model = Function({ sources.MediaSource, reading.ModelReadCallback }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { files = on_disk.FileSystem, read_model = Function({ sources.MediaSource, reading.ModelReadCallback }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: ModelFiles = { on_disk = Function({ String }, { openings.File }), reached = Function({ files.File, Beside }, { openings.File }) }
 
 return function(o)
@@ -39,13 +39,13 @@ return function(o)
 		local own = { read = function(done) o.read_model({ path = path, bytes = nil }, done) end, read_referenced_file = function(names, into, done)
 			local real = path_beside(path, names)
 			if not real then return done("it isn't in the model's folder") end
-			local file = o.files.open(real)
+			local file = o.files.open_file_for_reading(real)
 			if not file then return done("it can't be opened") end
 			-- In pieces, between which everything else gets its turn: the file can be large and on a slow disk.
 			local at, size = 0, into:size()
 			local function go_on()
 				local count = min(PIECE, size - at)
-				local got = count > 0 and file:fill(into:subarray(at, count)) or 0
+				local got = count > 0 and file:read_into(into:subarray(at, count)) or 0
 				at = at + count
 				if got ~= count or at >= size then
 					file:close()

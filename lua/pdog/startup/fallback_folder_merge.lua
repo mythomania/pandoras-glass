@@ -27,7 +27,7 @@ local APART = ".apart"
 local ADDED = ".added"
 
 function M.begun(files, stand_in)
-	--: is(files, on_disk.Files); is(stand_in, String)
+	--: is(files, on_disk.FileSystem); is(stand_in, String)
 	--: returns()
 	local before = stand_in .. "/" .. BEFORE
 	if not files.find_file_type(before) then files.replace_file(before, files.read_file(stand_in .. "/" .. SESSION) or "", true) end
@@ -45,7 +45,7 @@ function M.list_moved_folders(taking, own)
 end
 
 function M.lead_on(files, taking, state, own)
-	--: is(files, on_disk.Files); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.AppFolder))
+	--: is(files, on_disk.FileSystem); is(taking, stand_ins.StandIns); is(state, String); is(own, List(own_places.AppFolder))
 	--: returns()
 	local all_moved = M.list_moved_folders(taking, own)
 	local function change(name, now)
@@ -103,9 +103,9 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 	-- All of it is still in the stand-in. What somebody changed since is no copy any more.
 	local function take_back()
 		for path, mark in pairs(added) do
-			if taking.find_version_tag(path) == mark then files.remove(path) end
+			if taking.find_version_tag(path) == mark then files.remove_file_or_link(path) end
 			-- Only an empty one can be removed.
-			files.remove_dir(path:match("^(.*)/") or path)
+			files.remove_empty_directory(path:match("^(.*)/") or path)
 		end
 		added, tells, planned = {}, {}, ""
 	end
@@ -150,7 +150,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		--: returns()
 		for _, name in ipairs(names) do if since.is_stand_in_changed(name) and is_file_here(name) then must(taking.copy_safely(here(name), there(name))) end end
 		-- Only now is nothing needed any more that the program had removed.
-		for _, name in ipairs(names) do if since.was_in_both(name) and not files.status(here(name)) and files.status(there(name)) then must(files.remove(there(name))) end end
+		for _, name in ipairs(names) do if since.was_in_both(name) and not files.status(here(name)) and files.status(there(name)) then must(files.remove_file_or_link(there(name))) end end
 		for _, name in ipairs(names) do since.now_equal(name) end
 		since.keep_marks()
 	end
@@ -176,9 +176,9 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 			end
 		end
 		-- Asked for by a start that couldn't write to the folder.
-		for _, one in ipairs(files.list(here("asked")) or {}) do
+		for _, one in ipairs(files.list_directory(here("asked")) or {}) do
 			local name = "asked/" .. one.name
-			if is_file_here(name) and files.is_free(there(name)) then must(taking.copy_safely(here(name), there(name))) end
+			if is_file_here(name) and files.is_path_free(there(name)) then must(taking.copy_safely(here(name), there(name))) end
 		end
 	end
 	local function take_stores()
@@ -203,14 +203,14 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 				--: returns()
 				for _, name in ipairs(contents) do
 					local target = to .. "-contents/" .. name:sub(#store + 11)
-					if (is_file_here(name) or is_whole and files.find_file_type(here(name)) == "file") and files.is_free(target) then must(taking.copy_safely(here(name), target, is_whole and adding(target) or nil)) end
+					if (is_file_here(name) or is_whole and files.find_file_type(here(name)) == "file") and files.is_path_free(target) then must(taking.copy_safely(here(name), target, is_whole and adding(target) or nil)) end
 				end
 			end
 			if not any(own, since.is_folder_changed) then
 				take_contents(there(store), false)
 				if moved(there(store), function(mark) since.record_incoming_file(store, mark) end) then
 					-- What was erased for good isn't to stay in the folder.
-					for _, name in ipairs(contents) do if since.was_in_both(name) and not files.status(here(name)) then files.remove(there(name)) end end
+					for _, name in ipairs(contents) do if since.was_in_both(name) and not files.status(here(name)) then files.remove_file_or_link(there(name)) end end
 					for _, name in ipairs({ unpack(own), unpack(contents) }) do since.now_equal(name) end
 					since.keep_marks()
 					continue
@@ -247,7 +247,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 		for _, name in ipairs(names) do
 			if not name:find("^drafts/") or not is_file_here(name) or not since.is_stand_in_changed(name) then continue end
 			local to = there(name)
-			if not files.is_free(to) then
+			if not files.is_path_free(to) then
 				if taking.is_same_file(here(name), to) then continue end
 				if since.is_folder_changed(name) then
 					to = taking.first_free(to)
@@ -319,7 +319,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 	end
 	take_back()
 	local ok, why = pcall(function()
-		must(files.make_private(folder))
+		must(files.create_private_directories(folder))
 		take_files()
 		take_stores()
 		-- Last: after it, the folder has more than the stand-in, so nothing may go wrong that would make the program go on there.
@@ -327,7 +327,7 @@ function M.merge_fallback_folder(o, folder, stand_in, places)
 	end)
 	if not ok then
 		take_back()
-		files.remove(stand_in .. "/" .. ADDED)
+		files.remove_file_or_link(stand_in .. "/" .. ADDED)
 		return nil, why
 	end
 	taking.remove_stand_in(stand_in)

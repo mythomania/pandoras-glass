@@ -108,7 +108,7 @@ local BUS_MS = 250
 
 -- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
 local function watched_folders(about, start, now_ms, is_low, met)
-	--: is(about, watching.Options); is(start, worker_processes.StartWorkerProcess); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
+	--: is(about, watching.Options); is(start, worker_processes.StartWorkerProcess); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.FileStatus }, {})))
 	--: returns(folders.DiskFolders)
 	local watch = watching(about)
 	local disk = folders({ start_worker_process = start, schedule = about.socket.schedule, now_ms = now_ms, watch_folder = watch.file, is_low_priority = is_low, on_entry_found = met })
@@ -159,11 +159,11 @@ return function(opts)
 		--: returns(Optional(String), Optional(String))
 		local directory, trouble = own_path(which)
 		if not directory then return nil, trouble end
-		local ok, why = file.make_private(directory)
+		local ok, why = file.create_private_directories(directory)
 		return ok and directory or nil, why
 	end
 
-	local on_disk = file.on_disk()
+	local on_disk = file.get_file_system()
 
 	-- tzset(3)
 	local function zone()
@@ -304,7 +304,7 @@ return function(opts)
 		return is_there
 	end
 
-	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list, replace_file = file.replace_file, remove = file.remove }, is_alive = process.alive,
+	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list_directory = file.list_directory, replace_file = file.replace_file, remove_file_or_link = file.remove_file_or_link }, is_alive = process.alive,
 		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
 	-- As popups.choose() has it.
 	local popups_way = "by_desktop"
@@ -334,7 +334,7 @@ return function(opts)
 			getenv = opts.getenv, told = function(why, has_drawn) said(why, has_drawn or wanted ~= nil) end, kept_in = function()
 				local directory = own_directory("cache")
 				local inside = directory and path.join(directory, "shaders")
-				return inside and file.make_private(inside) and inside or nil
+				return inside and file.create_private_directories(inside) and inside or nil
 			-- By then the first window is there. If the card took over during the start, its first picture came 30 ms later, as everything is recorded anew then.
 			end, starts_after_ms = 1000 })
 		card = own
@@ -458,7 +458,7 @@ return function(opts)
 		list_desktop_windows = desktops.windows,
 		replace_file = file.replace_file,
 		open_object_store = open_store,
-		system_clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
+		system_clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list_directory = file.list_directory, log = log, connect = start_connection, pipes = descriptor, wake = socket.schedule, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		libarchive = require("linux.libarchive_process")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
@@ -468,7 +468,7 @@ return function(opts)
 			popups_way = way
 		end },
 		gpu_selector = {
-			list_gpus = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
+			list_gpus = function() return gpu_cards.list({ list_directory = file.list_directory, read_file = file.read_file }) end,
 			is_gpu_rendering = function() return card ~= nil and card:shares(nil, nil) end,
 			select_gpu = function(which, told)
 				--: is(which, String); is(told, Function({ String, Boolean }, {}))
@@ -602,7 +602,7 @@ return function(opts)
 			return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log, on_write_failure_changed = told })
 		end,
 		create_disk_folders = function(is_low, met)
-			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.Status }, {})))
+			--: is(is_low, Optional(Boolean)); is(met, Optional(Function({ String, on_disk_files.FileStatus }, {})))
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low, met)
 		end,
 		acquire_single_instance = only_one(opts.c, memory, socket, log),
