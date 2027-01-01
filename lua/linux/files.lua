@@ -254,12 +254,11 @@ return function(c, memory)
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.find_file_type(p)
 		--: is(p, String)
-		local dir = c.opendir(named(p))
-		if dir then
-			c.closedir(dir)
-			return "dir"
-		end
-		return c.access(named(p), c.F_OK) and "file" or nil
+		--: returns(Optional(String))
+		local st = c.new.stat(1)
+		if not c.stat(named(p), st) then return nil end
+		local mode = st:get_st_mode(0)
+		return mode - mode % 4096 == c.S_IFDIR and "dir" or "file"
 	end
 
 	function M.is_link(p)
