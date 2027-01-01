@@ -1,11 +1,6 @@
--- Tables: CSS Tables 3, and where it leaves things open, as browsers do them.
---
---   tables.new(within) -> { widths, width, lay }. within: how what is in a cell is laid out
---   widths(box) -> least, most: of the table with its border, without margins
---   width(box, avail) -> how wide it is. avail: how much room there is
---   lay(box, avail) -> Placed
+-- Lays out tables (CSS Tables 3), like browsers where the specification leaves details open.
 local boxes = require("pages.box_tree")
-local placed = require("pages.layout_boxes")
+local box_fragments = require("pages.box_fragments")
 local properties = require("pages.properties")
 local values = require("pages.css_values")
 
@@ -14,713 +9,718 @@ local M = {}
 local max, min = math.max, math.min
 
 --: local Style = properties.Style
---: local Edge = properties.Edge
---: local Placed = placed.Placed
+--: local BorderSide = properties.BorderSide
+--: local BoxFragment = box_fragments.BoxFragment
 --: local Box = boxes.Box
--- inner_widths: least and most, without border and padding. inside: what is in it, for a width, as children of a Placed as high as they are. block, block_widths: of a caption, with all around it.
---: Within = { inner_widths = Function({ Box }, { Number, Number }), inside = Function({ Box, Number }, { Placed }), block = Function({ Box, Number }, { Placed }), block_widths = Function({ Box }, { Number, Number }) }
---: Tables = { widths = Function({ Box }, { Number, Number }), width = Function({ Box, Number }, { Number }), lay = Function({ Box, Number }, { Placed }) }
--- row, column: from 1. edges: its border and padding, without percentages.
---: Spot = { cell = boxes.Cell, style = Style, row = Number, column = Number, rows = Number, columns = Number, edges = placed.Edges, least = Number, most = Number, percent = Number, is_fixed = Boolean, sides = Optional(Sides) }
---: Side = { edge = Edge, color = Number, rank = Number }
---: Sides = { top = Optional(Side), right = Optional(Side), bottom = Optional(Side), left = Optional(Side) }
--- is_begun: a cell begins in it. gap: the spacing before it; without a cell there is none, as only what reaches over it knows of it.
---: Track = { is_begun = Boolean, gap = Number, least = Number, most = Number, percent = Number, is_fixed = Boolean, column = Optional(boxes.Column) }
---: RowAt = { row = boxes.Row, group = boxes.Group, is_first = Boolean, is_last = Boolean }
--- across: the borders between columns, by row and then column; down: those between rows. Only if they are one with those of the cells.
---: Grid = { spots = List(Spot), rows = List(RowAt), tracks = List(Track), across = Map(Number, Side), down = Map(Number, Side), border = placed.Edges, spacing_x = Number, spacing_y = Number, least = Number, most = Number }
+-- How to lay out the boxes in a table. measure_contents: the min-content and max-content width without border and padding. layout_contents:
+-- gets a width, returns a fragment as high as the content. layout_block, measure_block: for captions, with margins, border and padding.
+--: CellLayout = { measure_contents = Function({ Box }, { Number, Number }), layout_contents = Function({ Box, Number }, { BoxFragment }), layout_block = Function({ Box, Number }, { BoxFragment }), measure_block = Function({ Box }, { Number, Number }) }
+-- measure: the min-content and max-content width of the table's border box. get_used_width, layout: get the available width.
+--: TableLayout = { measure = Function({ Box }, { Number, Number }), get_used_width = Function({ Box, Number }, { Number }), layout = Function({ Box, Number }, { BoxFragment }) }
+-- row, column: from 1. border_and_padding: percentages count as 0. percentage: of `width`, or 0. is_constrained: `width` is a length
+-- ("constrainedness" in CSS Tables 3).
+--: GridCell = { cell = boxes.Cell, style = Style, row = Number, column = Number, row_span = Number, column_span = Number, border_and_padding = box_fragments.EdgeWidths, min_content_width = Number, max_content_width = Number, percentage = Number, is_constrained = Boolean }
+--: BorderCandidate = { border_side = BorderSide, color = Number, origin_rank = Number }
+-- has_starting_cell: a cell starts in this column, or a <col> or <colgroup> defines it. Otherwise only cells that span it reach it, and
+-- spacing_before is 0.
+--: GridColumn = { has_starting_cell = Boolean, spacing_before = Number, min_content_width = Number, max_content_width = Number, percentage = Number, is_constrained = Boolean, column = Optional(boxes.Column) }
+--: GridRow = { row = boxes.Row, row_group = boxes.RowGroup, is_first_in_group = Boolean, is_last_in_group = Boolean }
+-- vertical_borders, horizontal_borders: the collapsed borders at the right and at the bottom of each slot, by row * SLOTS_PER_ROW + column,
+-- with row or column 0 for the table's left and top edge. Empty in the separated borders model.
+--: Grid = { cells = List(GridCell), rows = List(GridRow), columns = List(GridColumn), vertical_borders = Map(Number, BorderCandidate), horizontal_borders = Map(Number, BorderCandidate), border_widths = box_fragments.EdgeWidths, spacing_x = Number, spacing_y = Number, min_content_width = Number, max_content_width = Number }
 
-local FAR = 100000
+local SLOTS_PER_ROW = 100000
 
-local RANKS = { inset = 1, groove = 2, outset = 3, ridge = 4, dotted = 5, dashed = 6, solid = 7, double = 8 }
---: is(RANKS, Map(String, Number))
+local BORDER_STYLE_RANKS = { inset = 1, groove = 2, outset = 3, ridge = 4, dotted = 5, dashed = 6, solid = 7, double = 8 }
+--: is(BORDER_STYLE_RANKS, Map(String, Number))
 
--- Which of two borders at the same place is drawn (CSS 2.2, 17.6.2.1). rank: a cell's counts more than a row's, and so on.
-local function stronger(one, other)
-	--: is(one, Optional(Side)); is(other, Optional(Side))
-	--: returns(Optional(Side))
-	if not one then return other end
-	if not other then return one end
-	if one.edge.style == "hidden" then return one elseif other.edge.style == "hidden" then return other end
-	local a, b = placed.get_used_border_width(one.edge), placed.get_used_border_width(other.edge)
-	if a ~= b then return a > b and one or other end
-	local c, d = RANKS[one.edge.style] or 0, RANKS[other.edge.style] or 0
-	if c ~= d then return c > d and one or other end
-	return other.rank > one.rank and other or one
+-- Resolves the conflict between two collapsing borders (CSS 2.2, 17.6.2.1).
+local function choose_border(first, second)
+	--: is(first, Optional(BorderCandidate)); is(second, Optional(BorderCandidate))
+	--: returns(Optional(BorderCandidate))
+	if not first then return second end
+	if not second then return first end
+	if first.border_side.style == "hidden" then return first elseif second.border_side.style == "hidden" then return second end
+	local first_width, second_width = box_fragments.get_used_border_width(first.border_side), box_fragments.get_used_border_width(second.border_side)
+	if first_width ~= second_width then return first_width > second_width and first or second end
+	local first_rank, second_rank = BORDER_STYLE_RANKS[first.border_side.style] or 0, BORDER_STYLE_RANKS[second.border_side.style] or 0
+	if first_rank ~= second_rank then return first_rank > second_rank and first or second end
+	return second.origin_rank > first.origin_rank and second or first
 end
 
-function M.new(within)
-	--: is(within, Within)
-	--: returns(Tables)
+function M.create(cell_layout)
+	--: is(cell_layout, CellLayout)
+	--: returns(TableLayout)
 	local grids = weak_map()
 	--: is(grids, Map(Box, Grid))
 
-	local function side_width(side)
-		--: is(side, Optional(Side))
+	local function get_candidate_width(candidate)
+		--: is(candidate, Optional(BorderCandidate))
 		--: returns(Number)
-		return side and placed.get_used_border_width(side.edge) or 0
+		return candidate and box_fragments.get_used_border_width(candidate.border_side) or 0
 	end
 
-	local function grid_of(box, made)
-		--: is(box, Box); is(made, boxes.Table)
+	local function get_grid(box, table_content)
+		--: is(box, Box); is(table_content, boxes.TableContent)
 		--: returns(Grid)
-		local known = grids[box]
-		if known then return known end
+		local known_grid = grids[box]
+		if known_grid then return known_grid end
 		local style = box.style
-		local is_joined = style.is_collapsed
-		local rows, spots, taken, count = {}, {}, {}, 0
-		--: is(rows, List(RowAt)); is(spots, List(Spot)); is(taken, Map(Number, Spot))
-		for _, group in ipairs(made.groups) do
-			for i, row in ipairs(group.rows) do rows[#rows + 1] = { row = row, group = group, is_first = i == 1, is_last = i == #group.rows } end
+		local has_collapsed_borders = style.has_collapsed_borders
+		local rows, cells, cell_by_slot, column_count = {}, {}, {}, 0
+		--: is(rows, List(GridRow)); is(cells, List(GridCell)); is(cell_by_slot, Map(Number, GridCell))
+		for _, row_group in ipairs(table_content.row_groups) do
+			for index, row in ipairs(row_group.rows) do rows[#rows + 1] = { row = row, row_group = row_group, is_first_in_group = index == 1, is_last_in_group = index == #row_group.rows } end
 		end
-		-- Which cell is where.
-		local number = 0
-		for _, group in ipairs(made.groups) do
-			local group_end = number + #group.rows
-			for _, row in ipairs(group.rows) do
-				number = number + 1
+		-- Assign cells to slots.
+		local row_number = 0
+		for _, row_group in ipairs(table_content.row_groups) do
+			local last_row_of_group = row_number + #row_group.rows
+			for _, row in ipairs(row_group.rows) do
+				row_number = row_number + 1
 				local column = 1
 				for _, cell in ipairs(row.cells) do
-					while taken[number * FAR + column] do column = column + 1 end
-					local high = cell.rows == 0 and group_end - number + 1 or min(cell.rows, group_end - number + 1)
-					local spot = { cell = cell, style = cell.box.style, row = number, column = column, rows = high, columns = cell.columns, edges = placed.edges(cell.box.style, 0), least = 0, most = 0, percent = 0, is_fixed = false, sides = nil }
-					--: is(spot, Spot)
-					spots[#spots + 1] = spot
-					for r = number, number + high - 1 do for c = column, column + cell.columns - 1 do taken[r * FAR + c] = spot end end
-					column = column + cell.columns
-					count = max(count, column - 1)
+					while cell_by_slot[row_number * SLOTS_PER_ROW + column] do column = column + 1 end
+					local row_span = cell.row_span == 0 and last_row_of_group - row_number + 1 or min(cell.row_span, last_row_of_group - row_number + 1)
+					local grid_cell = { cell = cell, style = cell.box.style, row = row_number, column = column, row_span = row_span, column_span = cell.column_span, border_and_padding = box_fragments.get_border_and_padding(cell.box.style, 0), min_content_width = 0, max_content_width = 0, percentage = 0, is_constrained = false }
+					--: is(grid_cell, GridCell)
+					cells[#cells + 1] = grid_cell
+					for row_index = row_number, row_number + row_span - 1 do for column_index = column, column + cell.column_span - 1 do cell_by_slot[row_index * SLOTS_PER_ROW + column_index] = grid_cell end end
+					column = column + cell.column_span
+					column_count = max(column_count, column - 1)
 				end
 			end
 		end
-		local tracks = {}
-		--: is(tracks, List(Track))
-		for _, column in ipairs(made.columns) do
-			for _ = 1, column.span do
-				local own = column.style.width
-				local track = { is_begun = true, gap = 0, least = 0, most = 0, percent = own and own.percent > 0 and own.percent or 0, is_fixed = own ~= nil and own.percent == 0, column = column }
-				--: is(track, Track)
-				if own and own.percent == 0 then track.most = own.px end
-				if column.style.least_w.px > 0 then track.least, track.most = column.style.least_w.px, max(track.most, column.style.least_w.px) end
-				tracks[#tracks + 1] = track
+		local columns = {}
+		--: is(columns, List(GridColumn))
+		for _, table_column in ipairs(table_content.columns) do
+			for _ = 1, table_column.span do
+				local width = table_column.style.width
+				local grid_column = { has_starting_cell = true, spacing_before = 0, min_content_width = 0, max_content_width = 0, percentage = width and width.percentage > 0 and width.percentage or 0, is_constrained = width ~= nil and width.percentage == 0, column = table_column }
+				--: is(grid_column, GridColumn)
+				if width and width.percentage == 0 then grid_column.max_content_width = width.px end
+				if table_column.style.min_width.px > 0 then grid_column.min_content_width, grid_column.max_content_width = table_column.style.min_width.px, max(grid_column.max_content_width, table_column.style.min_width.px) end
+				columns[#columns + 1] = grid_column
 			end
 		end
-		while #tracks < count do tracks[#tracks + 1] = { is_begun = false, gap = 0, least = 0, most = 0, percent = 0, is_fixed = false, column = nil } end
-		count = #tracks
+		while #columns < column_count do columns[#columns + 1] = { has_starting_cell = false, spacing_before = 0, min_content_width = 0, max_content_width = 0, percentage = 0, is_constrained = false, column = nil } end
+		column_count = #columns
 
-		-- Borders that are one.
-		local across, down = {}, {}
-		--: is(across, Map(Number, Side)); is(down, Map(Number, Side))
-		local border = placed.edges(style, 0)
-		if is_joined then
-			local function put(into, row, column, own, edge, rank)
-				--: is(into, Map(Number, Side)); is(row, Number); is(column, Number); is(own, Style); is(edge, Edge); is(rank, Number)
+		-- Collapse borders.
+		local vertical_borders, horizontal_borders = {}, {}
+		--: is(vertical_borders, Map(Number, BorderCandidate)); is(horizontal_borders, Map(Number, BorderCandidate))
+		local border_widths = box_fragments.get_border_and_padding(style, 0)
+		if has_collapsed_borders then
+			local function add_candidate(borders, row, column, origin_style, border_side, origin_rank)
+				--: is(borders, Map(Number, BorderCandidate)); is(row, Number); is(column, Number); is(origin_style, Style); is(border_side, BorderSide); is(origin_rank, Number)
 				--: returns()
-				if edge.style == "none" then return end
-				local side = { edge = edge, color = edge.color or own.color, rank = rank }
-				--: is(side, Side)
-				into[row * FAR + column] = stronger(into[row * FAR + column], side)
+				if border_side.style == "none" then return end
+				local candidate = { border_side = border_side, color = border_side.color or origin_style.color, origin_rank = origin_rank }
+				--: is(candidate, BorderCandidate)
+				borders[row * SLOTS_PER_ROW + column] = choose_border(borders[row * SLOTS_PER_ROW + column], candidate)
 			end
-			-- Those further up and left are put first: they win if all else is the same.
-			for _, spot in ipairs(spots) do
-				local own = spot.style
-				for r = spot.row, spot.row + spot.rows - 1 do
-					put(across, r, spot.column - 1, own, own.border_left, 6)
-					put(across, r, spot.column + spot.columns - 1, own, own.border_right, 6)
+			-- If borders are otherwise equal, the one further to the top and left wins, so those come first.
+			for _, grid_cell in ipairs(cells) do
+				local cell_style = grid_cell.style
+				for row_index = grid_cell.row, grid_cell.row + grid_cell.row_span - 1 do
+					add_candidate(vertical_borders, row_index, grid_cell.column - 1, cell_style, cell_style.border_left, 6)
+					add_candidate(vertical_borders, row_index, grid_cell.column + grid_cell.column_span - 1, cell_style, cell_style.border_right, 6)
 				end
-				for c = spot.column, spot.column + spot.columns - 1 do
-					put(down, spot.row - 1, c, own, own.border_top, 6)
-					put(down, spot.row + spot.rows - 1, c, own, own.border_bottom, 6)
-				end
-			end
-			for r, at in ipairs(rows) do
-				local own, around = at.row.style, at.group.style
-				put(across, r, 0, own, own.border_left, 5)
-				put(across, r, count, own, own.border_right, 5)
-				put(across, r, 0, around, around.border_left, 4)
-				put(across, r, count, around, around.border_right, 4)
-				for c = 1, count do
-					local above, below = taken[(r - 1) * FAR + c], taken[(r + 1) * FAR + c]
-					local here = taken[r * FAR + c]
-					if not here or here ~= above then put(down, r - 1, c, own, own.border_top, 5) end
-					if not here or here ~= below then put(down, r, c, own, own.border_bottom, 5) end
-					if at.is_first then put(down, r - 1, c, around, around.border_top, 4) end
-					if at.is_last then put(down, r, c, around, around.border_bottom, 4) end
+				for column_index = grid_cell.column, grid_cell.column + grid_cell.column_span - 1 do
+					add_candidate(horizontal_borders, grid_cell.row - 1, column_index, cell_style, cell_style.border_top, 6)
+					add_candidate(horizontal_borders, grid_cell.row + grid_cell.row_span - 1, column_index, cell_style, cell_style.border_bottom, 6)
 				end
 			end
-			for c, track in ipairs(tracks) do
-				local column = track.column
-				if column then
-					local own = column.style
-					for r = 1, #rows do
-						if taken[r * FAR + c] ~= taken[r * FAR + c - 1] or c == 1 then put(across, r, c - 1, own, own.border_left, 3) end
-						if taken[r * FAR + c] ~= taken[r * FAR + c + 1] or c == count then put(across, r, c, own, own.border_right, 3) end
+			for row_index, grid_row in ipairs(rows) do
+				local row_style, group_style = grid_row.row.style, grid_row.row_group.style
+				add_candidate(vertical_borders, row_index, 0, row_style, row_style.border_left, 5)
+				add_candidate(vertical_borders, row_index, column_count, row_style, row_style.border_right, 5)
+				add_candidate(vertical_borders, row_index, 0, group_style, group_style.border_left, 4)
+				add_candidate(vertical_borders, row_index, column_count, group_style, group_style.border_right, 4)
+				for column_index = 1, column_count do
+					local cell_above, cell_below = cell_by_slot[(row_index - 1) * SLOTS_PER_ROW + column_index], cell_by_slot[(row_index + 1) * SLOTS_PER_ROW + column_index]
+					local cell = cell_by_slot[row_index * SLOTS_PER_ROW + column_index]
+					if not cell or cell ~= cell_above then add_candidate(horizontal_borders, row_index - 1, column_index, row_style, row_style.border_top, 5) end
+					if not cell or cell ~= cell_below then add_candidate(horizontal_borders, row_index, column_index, row_style, row_style.border_bottom, 5) end
+					if grid_row.is_first_in_group then add_candidate(horizontal_borders, row_index - 1, column_index, group_style, group_style.border_top, 4) end
+					if grid_row.is_last_in_group then add_candidate(horizontal_borders, row_index, column_index, group_style, group_style.border_bottom, 4) end
+				end
+			end
+			for column_index, grid_column in ipairs(columns) do
+				local table_column = grid_column.column
+				if table_column then
+					local column_style = table_column.style
+					for row_index = 1, #rows do
+						if cell_by_slot[row_index * SLOTS_PER_ROW + column_index] ~= cell_by_slot[row_index * SLOTS_PER_ROW + column_index - 1] or column_index == 1 then add_candidate(vertical_borders, row_index, column_index - 1, column_style, column_style.border_left, 3) end
+						if cell_by_slot[row_index * SLOTS_PER_ROW + column_index] ~= cell_by_slot[row_index * SLOTS_PER_ROW + column_index + 1] or column_index == column_count then add_candidate(vertical_borders, row_index, column_index, column_style, column_style.border_right, 3) end
 					end
-					put(down, 0, c, own, own.border_top, 3)
-					put(down, #rows, c, own, own.border_bottom, 3)
+					add_candidate(horizontal_borders, 0, column_index, column_style, column_style.border_top, 3)
+					add_candidate(horizontal_borders, #rows, column_index, column_style, column_style.border_bottom, 3)
 				end
 			end
-			for r = 1, #rows do
-				put(across, r, 0, style, style.border_left, 1)
-				put(across, r, count, style, style.border_right, 1)
+			for row_index = 1, #rows do
+				add_candidate(vertical_borders, row_index, 0, style, style.border_left, 1)
+				add_candidate(vertical_borders, row_index, column_count, style, style.border_right, 1)
 			end
-			for c = 1, count do
-				put(down, 0, c, style, style.border_top, 1)
-				put(down, #rows, c, style, style.border_bottom, 1)
+			for column_index = 1, column_count do
+				add_candidate(horizontal_borders, 0, column_index, style, style.border_top, 1)
+				add_candidate(horizontal_borders, #rows, column_index, style, style.border_bottom, 1)
 			end
-			border = { top = 0, right = 0, bottom = 0, left = 0 }
-			--: is(border, placed.Edges)
-			for r = 1, #rows do
-				border.left, border.right = max(border.left, side_width(across[r * FAR]) / 2), max(border.right, side_width(across[r * FAR + count]) / 2)
+			border_widths = { top = 0, right = 0, bottom = 0, left = 0 }
+			--: is(border_widths, box_fragments.EdgeWidths)
+			for row_index = 1, #rows do
+				border_widths.left, border_widths.right = max(border_widths.left, get_candidate_width(vertical_borders[row_index * SLOTS_PER_ROW]) / 2), max(border_widths.right, get_candidate_width(vertical_borders[row_index * SLOTS_PER_ROW + column_count]) / 2)
 			end
-			for c = 1, count do
-				border.top, border.bottom = max(border.top, side_width(down[c]) / 2), max(border.bottom, side_width(down[#rows * FAR + c]) / 2)
+			for column_index = 1, column_count do
+				border_widths.top, border_widths.bottom = max(border_widths.top, get_candidate_width(horizontal_borders[column_index]) / 2), max(border_widths.bottom, get_candidate_width(horizontal_borders[#rows * SLOTS_PER_ROW + column_index]) / 2)
 			end
-			for _, spot in ipairs(spots) do
+			for _, grid_cell in ipairs(cells) do
 				local left, right, top, bottom = 0, 0, 0, 0
-				for r = spot.row, spot.row + spot.rows - 1 do
-					left = max(left, side_width(across[r * FAR + spot.column - 1]))
-					right = max(right, side_width(across[r * FAR + spot.column + spot.columns - 1]))
+				for row_index = grid_cell.row, grid_cell.row + grid_cell.row_span - 1 do
+					left = max(left, get_candidate_width(vertical_borders[row_index * SLOTS_PER_ROW + grid_cell.column - 1]))
+					right = max(right, get_candidate_width(vertical_borders[row_index * SLOTS_PER_ROW + grid_cell.column + grid_cell.column_span - 1]))
 				end
-				for c = spot.column, spot.column + spot.columns - 1 do
-					top = max(top, side_width(down[(spot.row - 1) * FAR + c]))
-					bottom = max(bottom, side_width(down[(spot.row + spot.rows - 1) * FAR + c]))
+				for column_index = grid_cell.column, grid_cell.column + grid_cell.column_span - 1 do
+					top = max(top, get_candidate_width(horizontal_borders[(grid_cell.row - 1) * SLOTS_PER_ROW + column_index]))
+					bottom = max(bottom, get_candidate_width(horizontal_borders[(grid_cell.row + grid_cell.row_span - 1) * SLOTS_PER_ROW + column_index]))
 				end
-				local own = spot.style
-				spot.edges = { top = top / 2 + placed.resolve_length(own.padding_top, 0), right = right / 2 + placed.resolve_length(own.padding_right, 0), bottom = bottom / 2 + placed.resolve_length(own.padding_bottom, 0), left = left / 2 + placed.resolve_length(own.padding_left, 0) }
+				local cell_style = grid_cell.style
+				grid_cell.border_and_padding = { top = top / 2 + box_fragments.resolve_length(cell_style.padding_top, 0), right = right / 2 + box_fragments.resolve_length(cell_style.padding_right, 0), bottom = bottom / 2 + box_fragments.resolve_length(cell_style.padding_bottom, 0), left = left / 2 + box_fragments.resolve_length(cell_style.padding_left, 0) }
 			end
 		end
 
-		-- How wide each cell would be.
-		local spacing_x = is_joined and 0 or style.spacing_x
-		for _, track in ipairs(tracks) do if track.column then track.gap = spacing_x end end
-		for _, spot in ipairs(spots) do
-			local first = tracks[spot.column]
-			if first then first.gap, first.is_begun = spacing_x, true end
+		-- Measure cells and columns.
+		local spacing_x = has_collapsed_borders and 0 or style.border_spacing_x
+		for _, grid_column in ipairs(columns) do if grid_column.column then grid_column.spacing_before = spacing_x end end
+		for _, grid_cell in ipairs(cells) do
+			local first_column = columns[grid_cell.column]
+			if first_column then first_column.spacing_before, first_column.has_starting_cell = spacing_x, true end
 		end
-		for _, spot in ipairs(spots) do
-			local own, edges = spot.style, spot.edges.left + spot.edges.right
-			local least, most = within.inner_widths(spot.cell.box)
-			least, most = least + edges, most + edges
-			local width = own.width
-			if width and width.percent > 0 then spot.percent = width.percent
-			elseif width and width.percent == 0 and width.px > 0 then
-				most, spot.is_fixed = max(least, own.has_border_box and width.px or width.px + edges), true
+		for _, grid_cell in ipairs(cells) do
+			local cell_style, horizontal_edges = grid_cell.style, grid_cell.border_and_padding.left + grid_cell.border_and_padding.right
+			local min_content_width, max_content_width = cell_layout.measure_contents(grid_cell.cell.box)
+			min_content_width, max_content_width = min_content_width + horizontal_edges, max_content_width + horizontal_edges
+			local width = cell_style.width
+			if width and width.percentage > 0 then grid_cell.percentage = width.percentage
+			elseif width and width.percentage == 0 and width.px > 0 then
+				max_content_width, grid_cell.is_constrained = max(min_content_width, cell_style.has_border_box and width.px or width.px + horizontal_edges), true
 			end
-			local lowest = own.least_w.px > 0 and (own.has_border_box and own.least_w.px or own.least_w.px + edges) or 0
-			least, most = max(least, lowest), max(most, lowest)
-			local highest = own.most_w
-			if highest and highest.percent == 0 then most = max(least, min(most, own.has_border_box and highest.px or highest.px + edges)) end
-			spot.least, spot.most = least, most
-			if spot.columns == 1 then
-				local track = tracks[spot.column]
-				if track then
-					-- One that says how wide it is counts more than one that doesn't.
-					if spot.is_fixed and not track.is_fixed then track.is_fixed, track.most = true, max(spot.most, track.least)
-					elseif spot.is_fixed or not track.is_fixed then track.most = max(track.most, most) end
-					track.least = max(track.least, least)
-					track.percent = max(track.percent, spot.percent)
+			local min_width = cell_style.min_width.px > 0 and (cell_style.has_border_box and cell_style.min_width.px or cell_style.min_width.px + horizontal_edges) or 0
+			min_content_width, max_content_width = max(min_content_width, min_width), max(max_content_width, min_width)
+			local max_width = cell_style.max_width
+			if max_width and max_width.percentage == 0 then max_content_width = max(min_content_width, min(max_content_width, cell_style.has_border_box and max_width.px or max_width.px + horizontal_edges)) end
+			grid_cell.min_content_width, grid_cell.max_content_width = min_content_width, max_content_width
+			if grid_cell.column_span == 1 then
+				local grid_column = columns[grid_cell.column]
+				if grid_column then
+					-- Constrained cells have priority over others.
+					if grid_cell.is_constrained and not grid_column.is_constrained then grid_column.is_constrained, grid_column.max_content_width = true, max(grid_cell.max_content_width, grid_column.min_content_width)
+					elseif grid_cell.is_constrained or not grid_column.is_constrained then grid_column.max_content_width = max(grid_column.max_content_width, max_content_width) end
+					grid_column.min_content_width = max(grid_column.min_content_width, min_content_width)
+					grid_column.percentage = max(grid_column.percentage, grid_cell.percentage)
 				end
 			end
 		end
-		for _, track in ipairs(tracks) do track.most = max(track.most, track.least) end
-		-- What reaches over several columns, those over few first.
-		local wide = {}
-		--: is(wide, List(Spot))
-		for _, spot in ipairs(spots) do if spot.columns > 1 then wide[#wide + 1] = spot end end
-		table.sort(wide, function(a, b)
-			--: is(a, Spot); is(b, Spot)
-			if a.columns ~= b.columns then return a.columns < b.columns end
+		for _, grid_column in ipairs(columns) do grid_column.max_content_width = max(grid_column.max_content_width, grid_column.min_content_width) end
+		-- Distribute the widths of spanning cells, beginning with the smallest spans.
+		local spanning_cells = {}
+		--: is(spanning_cells, List(GridCell))
+		for _, grid_cell in ipairs(cells) do if grid_cell.column_span > 1 then spanning_cells[#spanning_cells + 1] = grid_cell end end
+		table.sort(spanning_cells, function(a, b)
+			--: is(a, GridCell); is(b, GridCell)
+			if a.column_span ~= b.column_span then return a.column_span < b.column_span end
 			if a.row ~= b.row then return a.row < b.row end
 			return a.column < b.column
 		end)
-		for _, spot in ipairs(wide) do
-			local own = {}
-			--: is(own, List(Track))
-			local least, most, percent = 0, 0, 0
-			for c = spot.column, spot.column + spot.columns - 1 do
-				local track = tracks[c]
-				-- One that nobody begins in has no width of its own.
-				if track and (c == spot.column or track.is_begun) then own[#own + 1], least, most, percent = track, least + track.least, most + track.most, percent + track.percent end
+		for _, grid_cell in ipairs(spanning_cells) do
+			local spanned_columns = {}
+			--: is(spanned_columns, List(GridColumn))
+			local min_content_width, max_content_width, percentage = 0, 0, 0
+			for column_index = grid_cell.column, grid_cell.column + grid_cell.column_span - 1 do
+				local grid_column = columns[column_index]
+				-- Columns without a starting cell get no width.
+				if grid_column and (column_index == grid_cell.column or grid_column.has_starting_cell) then spanned_columns[#spanned_columns + 1], min_content_width, max_content_width, percentage = grid_column, min_content_width + grid_column.min_content_width, max_content_width + grid_column.max_content_width, percentage + grid_column.percentage end
 			end
-			local gaps = 0
-			for i, track in ipairs(own) do if i > 1 then gaps = gaps + track.gap end end
-			if spot.percent > percent then
-				-- Shared among those that have none, by how wide they are.
-				local all, free = 0, 0
-				for _, track in ipairs(own) do if track.percent == 0 then all, free = all + track.most, free + 1 end end
-				for _, track in ipairs(own) do
-					if track.percent == 0 then track.percent = (spot.percent - percent) * (all > 0 and track.most / all or 1 / free) end
+			local inner_spacing = 0
+			for index, grid_column in ipairs(spanned_columns) do if index > 1 then inner_spacing = inner_spacing + grid_column.spacing_before end end
+			if grid_cell.percentage > percentage then
+				-- The columns without a percentage share the rest in proportion to their max-content widths.
+				local total_width, free_count = 0, 0
+				for _, grid_column in ipairs(spanned_columns) do if grid_column.percentage == 0 then total_width, free_count = total_width + grid_column.max_content_width, free_count + 1 end end
+				for _, grid_column in ipairs(spanned_columns) do
+					if grid_column.percentage == 0 then grid_column.percentage = (grid_cell.percentage - percentage) * (total_width > 0 and grid_column.max_content_width / total_width or 1 / free_count) end
 				end
 			end
-			local more = spot.least - gaps - least
-			if more > 0 then
-				-- First up to as wide as they want to be, then by that.
-				local room = most - least
-				local first = min(more, room)
-				for _, track in ipairs(own) do if room > 0 then track.least = track.least + first * (track.most - track.least) / room end end
-				more = more - first
-				if more > 0 then
-					local all, free = 0, 0
-					for _, track in ipairs(own) do if not track.is_fixed and track.percent == 0 then all, free = all + track.most, free + 1 end end
-					local is_any = free == 0
-					if is_any then for _, track in ipairs(own) do all, free = all + track.most, free + 1 end end
-					for _, track in ipairs(own) do
-						if is_any or not track.is_fixed and track.percent == 0 then
-							track.least = track.least + more * (all > 0 and track.most / all or 1 / free)
-							track.most = max(track.most, track.least)
+			local excess = grid_cell.min_content_width - inner_spacing - min_content_width
+			if excess > 0 then
+				-- Columns first grow up to their max-content widths, and then in proportion to these.
+				local growable_width = max_content_width - min_content_width
+				local grown_width = min(excess, growable_width)
+				for _, grid_column in ipairs(spanned_columns) do if growable_width > 0 then grid_column.min_content_width = grid_column.min_content_width + grown_width * (grid_column.max_content_width - grid_column.min_content_width) / growable_width end end
+				excess = excess - grown_width
+				if excess > 0 then
+					local total_width, free_count = 0, 0
+					for _, grid_column in ipairs(spanned_columns) do if not grid_column.is_constrained and grid_column.percentage == 0 then total_width, free_count = total_width + grid_column.max_content_width, free_count + 1 end end
+					local uses_all_columns = free_count == 0
+					if uses_all_columns then for _, grid_column in ipairs(spanned_columns) do total_width, free_count = total_width + grid_column.max_content_width, free_count + 1 end end
+					for _, grid_column in ipairs(spanned_columns) do
+						if uses_all_columns or not grid_column.is_constrained and grid_column.percentage == 0 then
+							grid_column.min_content_width = grid_column.min_content_width + excess * (total_width > 0 and grid_column.max_content_width / total_width or 1 / free_count)
+							grid_column.max_content_width = max(grid_column.max_content_width, grid_column.min_content_width)
 						end
 					end
 				end
 			end
-			most = 0
-			for _, track in ipairs(own) do most = most + track.most end
-			more = spot.most - gaps - most
-			if more > 0 then
-				local all, free = 0, 0
-				for _, track in ipairs(own) do if not track.is_fixed and track.percent == 0 then all, free = all + track.most, free + 1 end end
-				local is_any = free == 0
-				if is_any then for _, track in ipairs(own) do all, free = all + track.most, free + 1 end end
-				for _, track in ipairs(own) do
-					if is_any or not track.is_fixed and track.percent == 0 then track.most = track.most + more * (all > 0 and track.most / all or 1 / free) end
+			max_content_width = 0
+			for _, grid_column in ipairs(spanned_columns) do max_content_width = max_content_width + grid_column.max_content_width end
+			excess = grid_cell.max_content_width - inner_spacing - max_content_width
+			if excess > 0 then
+				local total_width, free_count = 0, 0
+				for _, grid_column in ipairs(spanned_columns) do if not grid_column.is_constrained and grid_column.percentage == 0 then total_width, free_count = total_width + grid_column.max_content_width, free_count + 1 end end
+				local uses_all_columns = free_count == 0
+				if uses_all_columns then for _, grid_column in ipairs(spanned_columns) do total_width, free_count = total_width + grid_column.max_content_width, free_count + 1 end end
+				for _, grid_column in ipairs(spanned_columns) do
+					if uses_all_columns or not grid_column.is_constrained and grid_column.percentage == 0 then grid_column.max_content_width = grid_column.max_content_width + excess * (total_width > 0 and grid_column.max_content_width / total_width or 1 / free_count) end
 				end
 			end
 		end
 
-		-- How wide the whole of it would be.
-		local around = border.left + border.right + (count > 0 and spacing_x or 0)
-		for _, track in ipairs(tracks) do around = around + track.gap end
-		local least, most, percent, rest, by_percent = 0, 0, 0, 0, 0
-		for _, track in ipairs(tracks) do
-			least, most = least + track.least, most + track.most
-			local own = min(track.percent, 100 - percent)
-			if track.percent > 0 then
-				percent = percent + own
-				if own > 0 then by_percent = max(by_percent, track.most * 100 / own) end
-			else rest = rest + track.most end
+		-- Measure the table.
+		local fixed_width = border_widths.left + border_widths.right + (column_count > 0 and spacing_x or 0)
+		for _, grid_column in ipairs(columns) do fixed_width = fixed_width + grid_column.spacing_before end
+		local min_content_width, max_content_width, percentage_sum, non_percentage_width, width_by_percentage = 0, 0, 0, 0, 0
+		for _, grid_column in ipairs(columns) do
+			min_content_width, max_content_width = min_content_width + grid_column.min_content_width, max_content_width + grid_column.max_content_width
+			local percentage = min(grid_column.percentage, 100 - percentage_sum)
+			if grid_column.percentage > 0 then
+				percentage_sum = percentage_sum + percentage
+				if percentage > 0 then width_by_percentage = max(width_by_percentage, grid_column.max_content_width * 100 / percentage) end
+			else non_percentage_width = non_percentage_width + grid_column.max_content_width end
 		end
-		if percent > 0 then
-			most = max(most, by_percent)
-			if rest > 0 then most = max(most, percent < 100 and rest * 100 / (100 - percent) or 1e6) end
+		if percentage_sum > 0 then
+			max_content_width = max(max_content_width, width_by_percentage)
+			if non_percentage_width > 0 then max_content_width = max(max_content_width, percentage_sum < 100 and non_percentage_width * 100 / (100 - percentage_sum) or 1e6) end
 		end
-		local grid = { spots = spots, rows = rows, tracks = tracks, across = across, down = down, border = border, spacing_x = spacing_x, spacing_y = (is_joined or count == 0) and 0 or style.spacing_y, least = least + around, most = max(least, most) + around }
+		local grid = { cells = cells, rows = rows, columns = columns, vertical_borders = vertical_borders, horizontal_borders = horizontal_borders, border_widths = border_widths, spacing_x = spacing_x, spacing_y = (has_collapsed_borders or column_count == 0) and 0 or style.border_spacing_y, min_content_width = min_content_width + fixed_width, max_content_width = max(min_content_width, max_content_width) + fixed_width }
 		--: is(grid, Grid)
 		grids[box] = grid
 		return grid
 	end
 
-	local function caption_least(made)
-		--: is(made, boxes.Table)
+	local function get_caption_min_width(table_content)
+		--: is(table_content, boxes.TableContent)
 		--: returns(Number)
-		local least = 0
-		for _, caption in ipairs(made.captions) do least = max(least, (within.block_widths(caption))) end
-		return least
+		local min_width = 0
+		for _, caption in ipairs(table_content.captions) do min_width = max(min_width, (cell_layout.measure_block(caption))) end
+		return min_width
 	end
 
-	-- What a length that a table has for itself is with its border.
-	local function outer(style, grid, length, of)
-		--: is(style, Style); is(grid, Grid); is(length, values.Length); is(of, Number)
+	-- Resolves a `width`, `min-width` or `max-width` of the table to the width of its border box.
+	local function resolve_border_box_width(style, grid, length, percentage_base)
+		--: is(style, Style); is(grid, Grid); is(length, values.Length); is(percentage_base, Number)
 		--: returns(Number)
-		local own = placed.resolve_length(length, of)
-		if style.has_border_box then return own end
-		return own + grid.border.left + grid.border.right
+		local resolved = box_fragments.resolve_length(length, percentage_base)
+		if style.has_border_box then return resolved end
+		return resolved + grid.border_widths.left + grid.border_widths.right
 	end
 
-	local function widths(box)
+	local function measure(box)
 		--: is(box, Box)
 		--: returns(Number, Number)
-		local made = box.what
-		if made.discriminator ~= "table" then return 0, 0 end
-		local grid, style = grid_of(box, made), box.style
-		local least, most = max(grid.least, caption_least(made)), grid.most
+		local table_content = box.content
+		if table_content.discriminator ~= "table" then return 0, 0 end
+		local grid, style = get_grid(box, table_content), box.style
+		local min_content_width, max_content_width = max(grid.min_content_width, get_caption_min_width(table_content)), grid.max_content_width
 		local width = style.width
-		if width and width.percent == 0 then
-			local own = outer(style, grid, width, 0)
-			if style.is_fixed_table then least, most = own, own else least, most = max(least, own), max(least, own) end
+		if width and width.percentage == 0 then
+			local own_width = resolve_border_box_width(style, grid, width, 0)
+			if style.has_fixed_table_layout then min_content_width, max_content_width = own_width, own_width else min_content_width, max_content_width = max(min_content_width, own_width), max(min_content_width, own_width) end
 		end
-		if style.least_w.percent == 0 then least = max(least, outer(style, grid, style.least_w, 0) * (style.least_w.px > 0 and 1 or 0)) end
-		return least, max(least, most)
+		if style.min_width.percentage == 0 then min_content_width = max(min_content_width, resolve_border_box_width(style, grid, style.min_width, 0) * (style.min_width.px > 0 and 1 or 0)) end
+		return min_content_width, max(min_content_width, max_content_width)
 	end
 
-	-- How wide each column is, for all of them together.
-	local function shares(grid, room, is_fixed)
-		--: is(grid, Grid); is(room, Number); is(is_fixed, Boolean)
+	-- Returns the used width of each column.
+	local function distribute_width(grid, available_width, has_fixed_layout)
+		--: is(grid, Grid); is(available_width, Number); is(has_fixed_layout, Boolean)
 		--: returns(List(Number))
-		local tracks, out = grid.tracks, {}
-		--: is(out, List(Number))
-		if is_fixed then
-			local own = {}
-			--: is(own, List(Track))
-			for i, track in ipairs(tracks) do
-				local column = track.column
-				local width = column and column.style.width
-				own[i] = { is_begun = track.is_begun, gap = track.gap, least = 0, most = width and width.px or 0, percent = width and width.percent or 0, is_fixed = width ~= nil and width.percent == 0, column = column }
+		local columns, column_widths = grid.columns, {}
+		--: is(column_widths, List(Number))
+		if has_fixed_layout then
+			local fixed_columns = {}
+			--: is(fixed_columns, List(GridColumn))
+			for index, grid_column in ipairs(columns) do
+				local table_column = grid_column.column
+				local width = table_column and table_column.style.width
+				fixed_columns[index] = { has_starting_cell = grid_column.has_starting_cell, spacing_before = grid_column.spacing_before, min_content_width = 0, max_content_width = width and width.px or 0, percentage = width and width.percentage or 0, is_constrained = width ~= nil and width.percentage == 0, column = table_column }
 			end
-			for _, spot in ipairs(grid.spots) do
-				local width = spot.style.width
-				if spot.row == 1 and width then
-					local px = width.px + (spot.style.has_border_box and 0 or spot.edges.left + spot.edges.right)
-					for c = spot.column, spot.column + spot.columns - 1 do
-						local track = own[c]
-						if track and not track.is_fixed and track.percent == 0 then
-							if width.percent > 0 then track.percent = width.percent / spot.columns else track.most, track.is_fixed = (px - (spot.columns - 1) * grid.spacing_x) / spot.columns, true end
+			for _, grid_cell in ipairs(grid.cells) do
+				local width = grid_cell.style.width
+				if grid_cell.row == 1 and width then
+					local px = width.px + (grid_cell.style.has_border_box and 0 or grid_cell.border_and_padding.left + grid_cell.border_and_padding.right)
+					for column_index = grid_cell.column, grid_cell.column + grid_cell.column_span - 1 do
+						local grid_column = fixed_columns[column_index]
+						if grid_column and not grid_column.is_constrained and grid_column.percentage == 0 then
+							if width.percentage > 0 then grid_column.percentage = width.percentage / grid_cell.column_span else grid_column.max_content_width, grid_column.is_constrained = (px - (grid_cell.column_span - 1) * grid.spacing_x) / grid_cell.column_span, true end
 						end
 					end
 				end
 			end
-			local used, free = 0, 0
-			for i, track in ipairs(own) do
-				out[i] = track.is_fixed and track.most or track.percent > 0 and track.percent * room / 100 or 0
-				used = used + (out[i] or 0)
-				if not track.is_fixed and track.percent == 0 then free = free + 1 end
+			local used_width, free_count = 0, 0
+			for index, grid_column in ipairs(fixed_columns) do
+				column_widths[index] = grid_column.is_constrained and grid_column.max_content_width or grid_column.percentage > 0 and grid_column.percentage * available_width / 100 or 0
+				used_width = used_width + (column_widths[index] or 0)
+				if not grid_column.is_constrained and grid_column.percentage == 0 then free_count = free_count + 1 end
 			end
-			if free > 0 then
-				for i, track in ipairs(own) do if not track.is_fixed and track.percent == 0 then out[i] = max(0, room - used) / free end end
-			elseif used > 0 and room > used then for i in ipairs(own) do out[i] = (out[i] or 0) * room / used end end
-			return out
+			if free_count > 0 then
+				for index, grid_column in ipairs(fixed_columns) do if not grid_column.is_constrained and grid_column.percentage == 0 then column_widths[index] = max(0, available_width - used_width) / free_count end end
+			elseif used_width > 0 and available_width > used_width then for index in ipairs(fixed_columns) do column_widths[index] = (column_widths[index] or 0) * available_width / used_width end end
+			return column_widths
 		end
-		-- CSS Tables 3, 4.5.3: four guesses, each wider than the one before; the width is between two of them.
+		-- The four sizing guesses of CSS Tables 3, 4.5.3, each at least as wide as the one before. The result is interpolated between two
+		-- of them.
 		local guesses = { {}, {}, {}, {} }
 		--: is(guesses, List(List(Number)))
-		local sums = { 0, 0, 0, 0 }
-		--: is(sums, List(Number))
-		local left = 100
-		for i, track in ipairs(tracks) do
-			local percent = min(track.percent, left)
-			left = left - percent
-			local by_percent = max(track.least, percent * room / 100)
-			for k, guess in ipairs(guesses) do
-				local own = track.least
-				if track.percent > 0 then own = k > 1 and by_percent or track.least
-				elseif track.is_fixed then own = k > 2 and track.most or track.least
-				else own = k > 3 and track.most or track.least end
-				guess[i] = own
-				sums[k] = (sums[k] or 0) + own
+		local guess_widths = { 0, 0, 0, 0 }
+		--: is(guess_widths, List(Number))
+		local remaining_percentage = 100
+		for index, grid_column in ipairs(columns) do
+			local percentage = min(grid_column.percentage, remaining_percentage)
+			remaining_percentage = remaining_percentage - percentage
+			local percentage_width = max(grid_column.min_content_width, percentage * available_width / 100)
+			for guess_index, guess in ipairs(guesses) do
+				local width = grid_column.min_content_width
+				if grid_column.percentage > 0 then width = guess_index > 1 and percentage_width or grid_column.min_content_width
+				elseif grid_column.is_constrained then width = guess_index > 2 and grid_column.max_content_width or grid_column.min_content_width
+				else width = guess_index > 3 and grid_column.max_content_width or grid_column.min_content_width end
+				guess[index] = width
+				guess_widths[guess_index] = (guess_widths[guess_index] or 0) + width
 			end
 		end
-		for k = 1, 3 do
-			local low, high, a, b = guesses[k], guesses[k + 1], sums[k] or 0, sums[k + 1] or 0
-			if low and high and room < b then
-				local part = b > a and max(0, room - a) / (b - a) or 0
-				for i in ipairs(tracks) do out[i] = (low[i] or 0) + ((high[i] or 0) - (low[i] or 0)) * part end
-				return out
+		for guess_index = 1, 3 do
+			local smaller_guess, larger_guess, smaller_width, larger_width = guesses[guess_index], guesses[guess_index + 1], guess_widths[guess_index] or 0, guess_widths[guess_index + 1] or 0
+			if smaller_guess and larger_guess and available_width < larger_width then
+				local fraction = larger_width > smaller_width and max(0, available_width - smaller_width) / (larger_width - smaller_width) or 0
+				for index in ipairs(columns) do column_widths[index] = (smaller_guess[index] or 0) + ((larger_guess[index] or 0) - (smaller_guess[index] or 0)) * fraction end
+				return column_widths
 			end
 		end
-		local widest, more = guesses[4] or {}, room - (sums[4] or 0)
-		--: Kind = Function({ Track }, { Boolean })
-		local kinds = {
-			function(track) return not track.is_fixed and track.percent == 0 and track.most > 0 end,
-			function(track) return track.is_fixed and track.percent == 0 and track.most > 0 end,
-			function(track) return track.percent > 0 end,
+		local max_content_guess, excess = guesses[4] or {}, available_width - (guess_widths[4] or 0)
+		--: IsInGroup = Function({ GridColumn }, { Boolean })
+		local distribution_groups = {
+			function(grid_column) return not grid_column.is_constrained and grid_column.percentage == 0 and grid_column.max_content_width > 0 end,
+			function(grid_column) return grid_column.is_constrained and grid_column.percentage == 0 and grid_column.max_content_width > 0 end,
+			function(grid_column) return grid_column.percentage > 0 end,
 		}
-		--: is(kinds, List(Kind))
-		for i in ipairs(tracks) do out[i] = widest[i] or 0 end
-		if more <= 0 then return out end
-		for k, is_one in ipairs(kinds) do
-			local all = 0
-			for _, track in ipairs(tracks) do if is_one(track) then all = all + (k == 3 and track.percent or track.most) end end
-			if all > 0 then
-				for i, track in ipairs(tracks) do if is_one(track) then out[i] = (out[i] or 0) + more * (k == 3 and track.percent or track.most) / all end end
-				return out
+		--: is(distribution_groups, List(IsInGroup))
+		for index in ipairs(columns) do column_widths[index] = max_content_guess[index] or 0 end
+		if excess <= 0 then return column_widths end
+		for group_index, is_in_group in ipairs(distribution_groups) do
+			local group_total = 0
+			for _, grid_column in ipairs(columns) do if is_in_group(grid_column) then group_total = group_total + (group_index == 3 and grid_column.percentage or grid_column.max_content_width) end end
+			if group_total > 0 then
+				for index, grid_column in ipairs(columns) do if is_in_group(grid_column) then column_widths[index] = (column_widths[index] or 0) + excess * (group_index == 3 and grid_column.percentage or grid_column.max_content_width) / group_total end end
+				return column_widths
 			end
 		end
-		for i in ipairs(tracks) do out[i] = (out[i] or 0) + more / #tracks end
-		return out
+		for index in ipairs(columns) do column_widths[index] = (column_widths[index] or 0) + excess / #columns end
+		return column_widths
 	end
 
-	local function width_in(box, avail)
-		--: is(box, Box); is(avail, Number)
+	local function get_used_width(box, available_width)
+		--: is(box, Box); is(available_width, Number)
 		--: returns(Number)
-		local made, style = box.what, box.style
-		if made.discriminator ~= "table" then return 0 end
-		local grid, width = grid_of(box, made), style.width
-		local is_fixed = style.is_fixed_table and width ~= nil
-		local wide = width and outer(style, grid, width, avail) or min(max(grid.least, avail), grid.most)
-		local most = style.most_w
-		if most then wide = min(wide, outer(style, grid, most, avail)) end
-		if style.least_w.px > 0 or style.least_w.percent > 0 then wide = max(wide, outer(style, grid, style.least_w, avail)) end
-		if not is_fixed then wide = max(wide, grid.least) end
-		return max(wide, caption_least(made))
+		local table_content, style = box.content, box.style
+		if table_content.discriminator ~= "table" then return 0 end
+		local grid, width = get_grid(box, table_content), style.width
+		local has_fixed_layout = style.has_fixed_table_layout and width ~= nil
+		local used_width = width and resolve_border_box_width(style, grid, width, available_width) or min(max(grid.min_content_width, available_width), grid.max_content_width)
+		local max_width = style.max_width
+		if max_width then used_width = min(used_width, resolve_border_box_width(style, grid, max_width, available_width)) end
+		if style.min_width.px > 0 or style.min_width.percentage > 0 then used_width = max(used_width, resolve_border_box_width(style, grid, style.min_width, available_width)) end
+		if not has_fixed_layout then used_width = max(used_width, grid.min_content_width) end
+		return max(used_width, get_caption_min_width(table_content))
 	end
 
-	local function lay(box, avail)
-		--: is(box, Box); is(avail, Number)
-		--: returns(Placed)
-		local made, style = box.what, box.style
-		if made.discriminator ~= "table" then error("not a table", 0) end
-		local grid = grid_of(box, made)
-		local is_fixed = style.is_fixed_table and style.width ~= nil
-		local wide = width_in(box, avail)
-		local count = #grid.tracks
-		local border = grid.border
-		local room = wide - border.left - border.right - (count > 0 and grid.spacing_x or 0)
-		for _, track in ipairs(grid.tracks) do room = room - track.gap end
-		local columns = shares(grid, max(0, room), is_fixed)
-		if is_fixed then
-			local all = 0
-			for _, one in ipairs(columns) do all = all + one end
-			wide = max(wide, wide - room + all)
+	local function layout(box, available_width)
+		--: is(box, Box); is(available_width, Number)
+		--: returns(BoxFragment)
+		local table_content, style = box.content, box.style
+		if table_content.discriminator ~= "table" then error("not a table", 0) end
+		local grid = get_grid(box, table_content)
+		local has_fixed_layout = style.has_fixed_table_layout and style.width ~= nil
+		local table_width = get_used_width(box, available_width)
+		local column_count = #grid.columns
+		local border_widths = grid.border_widths
+		local columns_width = table_width - border_widths.left - border_widths.right - (column_count > 0 and grid.spacing_x or 0)
+		for _, grid_column in ipairs(grid.columns) do columns_width = columns_width - grid_column.spacing_before end
+		local column_widths = distribute_width(grid, max(0, columns_width), has_fixed_layout)
+		if has_fixed_layout then
+			local column_sum = 0
+			for _, column_width in ipairs(column_widths) do column_sum = column_sum + column_width end
+			table_width = max(table_width, table_width - columns_width + column_sum)
 		end
-		-- Where each column begins, from the left edge; in text from right to left the first is on the right.
-		local lefts, x = {}, border.left
-		--: is(lefts, List(Number))
-		for i, one in ipairs(columns) do
-			local track = grid.tracks[i]
-			if track then x = x + track.gap end
-			lefts[i] = x
-			x = x + one
+		-- Calculated as for `direction: ltr` and mirrored later.
+		local column_lefts, x = {}, border_widths.left
+		--: is(column_lefts, List(Number))
+		for index, column_width in ipairs(column_widths) do
+			local grid_column = grid.columns[index]
+			if grid_column then x = x + grid_column.spacing_before end
+			column_lefts[index] = x
+			x = x + column_width
 		end
 
-		--: Held = { spot = Spot, inside = Placed, w = Number, h = Number, baseline = Number }
-		local held, heights, ups = {}, {}, {}
-		--: is(held, List(Held)); is(heights, List(Number)); is(ups, List(Number))
-		local fixed_rows = {}
-		--: is(fixed_rows, Set(Number))
-		for r, at in ipairs(grid.rows) do
-			local own = at.row.style.height
-			heights[r], ups[r] = own and own.percent == 0 and own.px or 0, 0
-			if own and own.percent == 0 and own.px > 0 then fixed_rows[r] = true end
+		--: CellFragment = { grid_cell = GridCell, contents = BoxFragment, width = Number, height = Number, baseline = Number }
+		local cell_fragments, row_heights, row_baselines = {}, {}, {}
+		--: is(cell_fragments, List(CellFragment)); is(row_heights, List(Number)); is(row_baselines, List(Number))
+		local is_row_constrained = {}
+		--: is(is_row_constrained, Set(Number))
+		for row_index, grid_row in ipairs(grid.rows) do
+			local row_height = grid_row.row.style.height
+			row_heights[row_index], row_baselines[row_index] = row_height and row_height.percentage == 0 and row_height.px or 0, 0
+			if row_height and row_height.percentage == 0 and row_height.px > 0 then is_row_constrained[row_index] = true end
 		end
-		for _, spot in ipairs(grid.spots) do
-			local w = 0
-			for c = spot.column, spot.column + spot.columns - 1 do
-				local track = grid.tracks[c]
-				w = w + (columns[c] or 0) + (track and c > spot.column and track.gap or 0)
+		for _, grid_cell in ipairs(grid.cells) do
+			local width = 0
+			for column_index = grid_cell.column, grid_cell.column + grid_cell.column_span - 1 do
+				local grid_column = grid.columns[column_index]
+				width = width + (column_widths[column_index] or 0) + (grid_column and column_index > grid_cell.column and grid_column.spacing_before or 0)
 			end
-			local inside = within.inside(spot.cell.box, max(0, w - spot.edges.left - spot.edges.right))
-			local own, high = spot.style, inside.h + spot.edges.top + spot.edges.bottom
-			local height = own.height
-			if height and height.percent == 0 and height.px > 0 then fixed_rows[spot.row] = true end
-			if height and height.percent == 0 then high = max(high, own.has_border_box and height.px or height.px + spot.edges.top + spot.edges.bottom) end
-			if own.least_h.px > 0 then high = max(high, own.has_border_box and own.least_h.px or own.least_h.px + spot.edges.top + spot.edges.bottom) end
-			local one = { spot = spot, inside = inside, w = w, h = high, baseline = spot.edges.top + (inside.first or inside.h) }
-			--: is(one, Held)
-			held[#held + 1] = one
-			if own.vertical_align ~= "top" and own.vertical_align ~= "middle" and own.vertical_align ~= "bottom" then ups[spot.row] = max(ups[spot.row] or 0, one.baseline) end
+			local contents = cell_layout.layout_contents(grid_cell.cell.box, max(0, width - grid_cell.border_and_padding.left - grid_cell.border_and_padding.right))
+			local cell_style, cell_height = grid_cell.style, contents.height + grid_cell.border_and_padding.top + grid_cell.border_and_padding.bottom
+			local specified_height = cell_style.height
+			if specified_height and specified_height.percentage == 0 and specified_height.px > 0 then is_row_constrained[grid_cell.row] = true end
+			if specified_height and specified_height.percentage == 0 then cell_height = max(cell_height, cell_style.has_border_box and specified_height.px or specified_height.px + grid_cell.border_and_padding.top + grid_cell.border_and_padding.bottom) end
+			if cell_style.min_height.px > 0 then cell_height = max(cell_height, cell_style.has_border_box and cell_style.min_height.px or cell_style.min_height.px + grid_cell.border_and_padding.top + grid_cell.border_and_padding.bottom) end
+			local cell_fragment = { grid_cell = grid_cell, contents = contents, width = width, height = cell_height, baseline = grid_cell.border_and_padding.top + (contents.first_baseline or contents.height) }
+			--: is(cell_fragment, CellFragment)
+			cell_fragments[#cell_fragments + 1] = cell_fragment
+			if cell_style.vertical_align ~= "top" and cell_style.vertical_align ~= "middle" and cell_style.vertical_align ~= "bottom" then row_baselines[grid_cell.row] = max(row_baselines[grid_cell.row] or 0, cell_fragment.baseline) end
 		end
-		local function is_on_baseline(spot)
-			--: is(spot, Spot)
+		local function is_baseline_aligned(grid_cell)
+			--: is(grid_cell, GridCell)
 			--: returns(Boolean)
-			local how = spot.style.vertical_align
-			return how ~= "top" and how ~= "middle" and how ~= "bottom"
+			local vertical_align = grid_cell.style.vertical_align
+			return vertical_align ~= "top" and vertical_align ~= "middle" and vertical_align ~= "bottom"
 		end
-		for _, one in ipairs(held) do
-			local r = one.spot.row
-			if one.spot.rows == 1 then
-				local high = one.h
-				if is_on_baseline(one.spot) then high = max(high, (ups[r] or 0) + one.h - one.baseline) end
-				heights[r] = max(heights[r] or 0, high)
+		for _, cell_fragment in ipairs(cell_fragments) do
+			local row_index = cell_fragment.grid_cell.row
+			if cell_fragment.grid_cell.row_span == 1 then
+				local height = cell_fragment.height
+				if is_baseline_aligned(cell_fragment.grid_cell) then height = max(height, (row_baselines[row_index] or 0) + cell_fragment.height - cell_fragment.baseline) end
+				row_heights[row_index] = max(row_heights[row_index] or 0, height)
 			end
 		end
-		-- What reaches over several rows, those over few first.
-		local tall = {}
-		--: is(tall, List(Held))
-		for _, one in ipairs(held) do if one.spot.rows > 1 then tall[#tall + 1] = one end end
-		table.sort(tall, function(a, b)
-			--: is(a, Held); is(b, Held)
-			if a.spot.rows ~= b.spot.rows then return a.spot.rows < b.spot.rows end
-			return a.spot.row < b.spot.row
+		-- Distribute the heights of spanning cells, beginning with the smallest spans.
+		local spanning_cells = {}
+		--: is(spanning_cells, List(CellFragment))
+		for _, cell_fragment in ipairs(cell_fragments) do if cell_fragment.grid_cell.row_span > 1 then spanning_cells[#spanning_cells + 1] = cell_fragment end end
+		table.sort(spanning_cells, function(a, b)
+			--: is(a, CellFragment); is(b, CellFragment)
+			if a.grid_cell.row_span ~= b.grid_cell.row_span then return a.grid_cell.row_span < b.grid_cell.row_span end
+			return a.grid_cell.row < b.grid_cell.row
 		end)
-		local function share(from, to, more)
-			--: is(from, Number); is(to, Number); is(more, Number)
+		local function distribute_height(first_row, last_row, excess)
+			--: is(first_row, Number); is(last_row, Number); is(excess, Number)
 			--: returns()
-			-- By how high they are, those first that don't say how high.
-			local all, free = 0, 0
-			for r = from, to do if not fixed_rows[r] and (heights[r] or 0) > 0 then all = all + (heights[r] or 0) end end
-			if all == 0 then
-				-- Then those in which nothing is.
-				local empty = {}
-				--: is(empty, List(Number))
-				for r = from, to do if not fixed_rows[r] and heights[r] == 0 then empty[#empty + 1] = r end end
-				for _, r in ipairs(empty) do heights[r] = more / #empty end
-				if #empty > 0 then return end
+			-- In proportion to the heights of the rows without a specified height.
+			local total_height, row_count = 0, 0
+			for row_index = first_row, last_row do if not is_row_constrained[row_index] and (row_heights[row_index] or 0) > 0 then total_height = total_height + (row_heights[row_index] or 0) end end
+			if total_height == 0 then
+				-- If these all have no height, they get equal shares.
+				local empty_rows = {}
+				--: is(empty_rows, List(Number))
+				for row_index = first_row, last_row do if not is_row_constrained[row_index] and row_heights[row_index] == 0 then empty_rows[#empty_rows + 1] = row_index end end
+				for _, row_index in ipairs(empty_rows) do row_heights[row_index] = excess / #empty_rows end
+				if #empty_rows > 0 then return end
 			end
-			local is_any = all == 0
-			if is_any then for r = from, to do all, free = all + (heights[r] or 0), free + 1 end end
-			for r = from, to do
-				local own = heights[r] or 0
-				if is_any or not fixed_rows[r] then heights[r] = own + more * (all > 0 and own / all or is_any and 1 / free or 0) end
-			end
-		end
-		for _, one in ipairs(tall) do
-			local high, last = grid.spacing_y * (one.spot.rows - 1), one.spot.row + one.spot.rows - 1
-			for r = one.spot.row, last do high = high + (heights[r] or 0) end
-			if one.h > high then
-				-- Rows with nothing in them that starts there get it, else all of them.
-				local empty = nil
-				--: is(empty, Optional(Number))
-				for r = one.spot.row, last do if heights[r] == 0 then empty = r end end
-				if empty then heights[empty] = one.h - high else share(one.spot.row, last, one.h - high) end
+			local uses_all_rows = total_height == 0
+			if uses_all_rows then for row_index = first_row, last_row do total_height, row_count = total_height + (row_heights[row_index] or 0), row_count + 1 end end
+			for row_index = first_row, last_row do
+				local row_height = row_heights[row_index] or 0
+				if uses_all_rows or not is_row_constrained[row_index] then row_heights[row_index] = row_height + excess * (total_height > 0 and row_height / total_height or uses_all_rows and 1 / row_count or 0) end
 			end
 		end
-		local total = border.top + border.bottom + grid.spacing_y * (#grid.rows > 0 and #grid.rows + 1 or 0)
-		for _, one in ipairs(heights) do total = total + one end
-		local asked_h = 0
-		local own_h = style.height
-		if own_h and own_h.percent == 0 then asked_h = own_h.px + (style.has_border_box and 0 or border.top + border.bottom) end
-		if style.least_h.px > 0 then asked_h = max(asked_h, style.least_h.px + (style.has_border_box and 0 or border.top + border.bottom)) end
-		if asked_h > total then
+		for _, cell_fragment in ipairs(spanning_cells) do
+			local spanned_height, last_row = grid.spacing_y * (cell_fragment.grid_cell.row_span - 1), cell_fragment.grid_cell.row + cell_fragment.grid_cell.row_span - 1
+			for row_index = cell_fragment.grid_cell.row, last_row do spanned_height = spanned_height + (row_heights[row_index] or 0) end
+			if cell_fragment.height > spanned_height then
+				-- The last row without a height gets all of it.
+				local last_empty_row = nil
+				--: is(last_empty_row, Optional(Number))
+				for row_index = cell_fragment.grid_cell.row, last_row do if row_heights[row_index] == 0 then last_empty_row = row_index end end
+				if last_empty_row then row_heights[last_empty_row] = cell_fragment.height - spanned_height else distribute_height(cell_fragment.grid_cell.row, last_row, cell_fragment.height - spanned_height) end
+			end
+		end
+		local table_height = border_widths.top + border_widths.bottom + grid.spacing_y * (#grid.rows > 0 and #grid.rows + 1 or 0)
+		for _, row_height in ipairs(row_heights) do table_height = table_height + row_height end
+		local min_height = 0
+		local specified_height = style.height
+		if specified_height and specified_height.percentage == 0 then min_height = specified_height.px + (style.has_border_box and 0 or border_widths.top + border_widths.bottom) end
+		if style.min_height.px > 0 then min_height = max(min_height, style.min_height.px + (style.has_border_box and 0 or border_widths.top + border_widths.bottom)) end
+		if min_height > table_height then
 			if #grid.rows > 0 then
-				-- What is more goes to the body, if there is one.
-				local from, to = nil, 0
-				--: is(from, Optional(Number))
-				for r, at in ipairs(grid.rows) do if at.group.what == "table-row-group" then from, to = from or r, r end end
-				share(from or 1, from and to or #grid.rows, asked_h - total)
+				-- The rows from the first to the last body row grow, or all rows if there is no body.
+				local first_body_row, last_body_row = nil, 0
+				--: is(first_body_row, Optional(Number))
+				for row_index, grid_row in ipairs(grid.rows) do if grid_row.row_group.display == "table-row-group" then first_body_row, last_body_row = first_body_row or row_index, row_index end end
+				distribute_height(first_body_row or 1, first_body_row and last_body_row or #grid.rows, min_height - table_height)
 			end
-			total = asked_h
+			table_height = min_height
 		end
-		local tops, y = {}, border.top + grid.spacing_y
-		--: is(tops, List(Number))
-		for r in ipairs(grid.rows) do
-			tops[r] = y
-			y = y + (heights[r] or 0) + grid.spacing_y
+		local row_tops, y = {}, border_widths.top + grid.spacing_y
+		--: is(row_tops, List(Number))
+		for row_index in ipairs(grid.rows) do
+			row_tops[row_index] = y
+			y = y + (row_heights[row_index] or 0) + grid.spacing_y
 		end
 
-		-- Put together.
-		local body = placed.new(0, 0, wide, total)
-		body.style, body.element = style, box.element
-		if style.is_collapsed then
-			-- Its own border is one of the lines.
-			local bare = properties.inherited(style)
-			bare.background, bare.shadows, bare.corner_top_left, bare.corner_top_right, bare.corner_bottom_left, bare.corner_bottom_right = style.background, style.shadows, style.corner_top_left, style.corner_top_right, style.corner_bottom_left, style.corner_bottom_right
-			body.style = bare
+		-- Create the fragments.
+		local table_fragment = box_fragments.create(0, 0, table_width, table_height)
+		table_fragment.style, table_fragment.element = style, box.element
+		if style.has_collapsed_borders then
+			-- The table's border is among the collapsed borders.
+			local background_style = properties.create_inherited_style(style)
+			background_style.background_color, background_style.box_shadows, background_style.border_top_left_radius, background_style.border_top_right_radius, background_style.border_bottom_left_radius, background_style.border_bottom_right_radius = style.background_color, style.box_shadows, style.border_top_left_radius, style.border_top_right_radius, style.border_bottom_left_radius, style.border_bottom_right_radius
+			table_fragment.style = background_style
 		end
-		local group_at = nil
-		--: is(group_at, Optional(Placed))
-		for r, at in ipairs(grid.rows) do
-			local top, high = tops[r] or 0, heights[r] or 0
-			local inner = grid.spacing_x + border.left
-			if at.is_first and at.group.element then
-				group_at = placed.new(inner, top, wide - inner - grid.spacing_x - border.right, high)
-				group_at.element = at.group.element
-				body.children[#body.children + 1] = group_at
+		local group_fragment = nil
+		--: is(group_fragment, Optional(BoxFragment))
+		for row_index, grid_row in ipairs(grid.rows) do
+			local row_top, row_height = row_tops[row_index] or 0, row_heights[row_index] or 0
+			local grid_left = grid.spacing_x + border_widths.left
+			if grid_row.is_first_in_group and grid_row.row_group.element then
+				group_fragment = box_fragments.create(grid_left, row_top, table_width - grid_left - grid.spacing_x - border_widths.right, row_height)
+				group_fragment.element = grid_row.row_group.element
+				table_fragment.children[#table_fragment.children + 1] = group_fragment
 			end
-			if group_at and at.group.element then group_at.h = top + high - group_at.y end
-			if at.row.element then
-				local own = placed.new(inner, top, wide - inner - grid.spacing_x - border.right, high)
-				own.element = at.row.element
-				body.children[#body.children + 1] = own
+			if group_fragment and grid_row.row_group.element then group_fragment.height = row_top + row_height - group_fragment.y end
+			if grid_row.row.element then
+				local row_fragment = box_fragments.create(grid_left, row_top, table_width - grid_left - grid.spacing_x - border_widths.right, row_height)
+				row_fragment.element = grid_row.row.element
+				table_fragment.children[#table_fragment.children + 1] = row_fragment
 			end
 		end
-		local first, last = nil, nil
-		--: is(first, Optional(Number)); is(last, Optional(Number))
-		for _, one in ipairs(held) do
-			local spot, inside = one.spot, one.inside
-			local own = spot.style
-			local high = grid.spacing_y * (spot.rows - 1)
-			for r = spot.row, spot.row + spot.rows - 1 do high = high + (heights[r] or 0) end
-			local left = lefts[spot.column] or 0
-			if style.is_rtl then left = wide - left - one.w end
-			local top = tops[spot.row] or 0
-			local cell = placed.new(left, top, one.w, high)
-			local row = grid.rows[spot.row]
-			local is_shown = own.is_visible and not (own.hides_empty and not style.is_collapsed and #inside.children == 0 and not inside.content)
-			if is_shown then
-				local track = grid.tracks[spot.column]
-				local column = track and track.column
-				if column then
-					if column.group and column.group.background ~= column.style.background then cell.fills[#cell.fills + 1] = column.group.background end
-					cell.fills[#cell.fills + 1] = column.style.background
+		local first_baseline, last_baseline = nil, nil
+		--: is(first_baseline, Optional(Number)); is(last_baseline, Optional(Number))
+		for _, cell_fragment in ipairs(cell_fragments) do
+			local grid_cell, contents = cell_fragment.grid_cell, cell_fragment.contents
+			local cell_style = grid_cell.style
+			local cell_height = grid.spacing_y * (grid_cell.row_span - 1)
+			for row_index = grid_cell.row, grid_cell.row + grid_cell.row_span - 1 do cell_height = cell_height + (row_heights[row_index] or 0) end
+			local cell_left = column_lefts[grid_cell.column] or 0
+			if style.is_rtl then cell_left = table_width - cell_left - cell_fragment.width end
+			local cell_top = row_tops[grid_cell.row] or 0
+			local fragment = box_fragments.create(cell_left, cell_top, cell_fragment.width, cell_height)
+			local grid_row = grid.rows[grid_cell.row]
+			local is_painted = cell_style.is_visible and not (cell_style.hides_empty_cells and not style.has_collapsed_borders and #contents.children == 0 and not contents.content)
+			if is_painted then
+				local grid_column = grid.columns[grid_cell.column]
+				local table_column = grid_column and grid_column.column
+				if table_column then
+					if table_column.column_group_style and table_column.column_group_style.background_color ~= table_column.style.background_color then fragment.table_background_colors[#fragment.table_background_colors + 1] = table_column.column_group_style.background_color end
+					fragment.table_background_colors[#fragment.table_background_colors + 1] = table_column.style.background_color
 				end
-				if row then
-					cell.fills[#cell.fills + 1] = row.group.style.background
-					cell.fills[#cell.fills + 1] = row.row.style.background
+				if grid_row then
+					fragment.table_background_colors[#fragment.table_background_colors + 1] = grid_row.row_group.style.background_color
+					fragment.table_background_colors[#fragment.table_background_colors + 1] = grid_row.row.style.background_color
 				end
-				if style.is_collapsed then cell.fills[#cell.fills + 1] = own.background else cell.style = own end
+				if style.has_collapsed_borders then fragment.table_background_colors[#fragment.table_background_colors + 1] = cell_style.background_color else fragment.style = cell_style end
 			end
-			cell.element, cell.opacity, cell.is_visible = spot.cell.box.element, own.opacity, own.is_visible
-			local down, how = spot.edges.top, own.vertical_align
-			local free = high - spot.edges.top - spot.edges.bottom - inside.h
-			if how == "middle" then down = down + free / 2 elseif how == "bottom" then down = down + free
-			elseif how ~= "top" then down = (ups[spot.row] or 0) - one.baseline + spot.edges.top end
-			inside.x, inside.y = spot.edges.left, down
-			cell.is_cut = own.overflow_x ~= "visible"
-			cell.children[1] = inside
-			local own_first = inside.first
-			if own_first and spot.row == 1 and not first and how ~= "top" and how ~= "middle" and how ~= "bottom" then first = top + down + own_first end
-			if inside.last then last = top + down + inside.last end
-			body.children[#body.children + 1] = cell
+			fragment.element, fragment.opacity, fragment.is_visible = grid_cell.cell.box.element, cell_style.opacity, cell_style.is_visible
+			local content_top, vertical_align = grid_cell.border_and_padding.top, cell_style.vertical_align
+			local free_height = cell_height - grid_cell.border_and_padding.top - grid_cell.border_and_padding.bottom - contents.height
+			if vertical_align == "middle" then content_top = content_top + free_height / 2 elseif vertical_align == "bottom" then content_top = content_top + free_height
+			elseif vertical_align ~= "top" then content_top = (row_baselines[grid_cell.row] or 0) - cell_fragment.baseline + grid_cell.border_and_padding.top end
+			contents.x, contents.y = grid_cell.border_and_padding.left, content_top
+			fragment.clips_overflow = cell_style.overflow_x ~= "visible"
+			fragment.children[1] = contents
+			local contents_baseline = contents.first_baseline
+			if contents_baseline and grid_cell.row == 1 and not first_baseline and vertical_align ~= "top" and vertical_align ~= "middle" and vertical_align ~= "bottom" then first_baseline = cell_top + content_top + contents_baseline end
+			if contents.last_baseline then last_baseline = cell_top + content_top + contents.last_baseline end
+			table_fragment.children[#table_fragment.children + 1] = fragment
 		end
-		if not first then
-			for _, one in ipairs(held) do
-				if one.spot.row == 1 and one.inside.first and not first then first = (tops[1] or 0) + one.inside.y + one.inside.first end
+		if not first_baseline then
+			for _, cell_fragment in ipairs(cell_fragments) do
+				if cell_fragment.grid_cell.row == 1 and cell_fragment.contents.first_baseline and not first_baseline then first_baseline = (row_tops[1] or 0) + cell_fragment.contents.y + cell_fragment.contents.first_baseline end
 			end
 		end
-		if style.is_collapsed then
-			local lines = {}
-			--: is(lines, List(placed.Line))
-			local function x_of(c)
-				--: is(c, Number)
+		if style.has_collapsed_borders then
+			local borders = {}
+			--: is(borders, List(box_fragments.CollapsedBorder))
+			local function get_column_edge_x(column_index)
+				--: is(column_index, Number)
 				--: returns(Number)
-				local at = c < count and lefts[c + 1] or (lefts[count] or border.left) + (columns[count] or 0)
-				return style.is_rtl and wide - at or at
+				local edge_x = column_index < column_count and column_lefts[column_index + 1] or (column_lefts[column_count] or border_widths.left) + (column_widths[column_count] or 0)
+				return style.is_rtl and table_width - edge_x or edge_x
 			end
-			local function y_of(r)
-				--: is(r, Number)
+			local function get_row_edge_y(row_index)
+				--: is(row_index, Number)
 				--: returns(Number)
-				return r < #grid.rows and tops[r + 1] or (tops[#grid.rows] or border.top) + (heights[#grid.rows] or 0)
+				return row_index < #grid.rows and row_tops[row_index + 1] or (row_tops[#grid.rows] or border_widths.top) + (row_heights[#grid.rows] or 0)
 			end
-			local function width_at(map, r, c)
-				--: is(map, Map(Number, Side)); is(r, Number); is(c, Number)
+			local function get_border_width(borders_by_slot, row_index, column_index)
+				--: is(borders_by_slot, Map(Number, BorderCandidate)); is(row_index, Number); is(column_index, Number)
 				--: returns(Number)
-				return side_width(map[r * FAR + c])
+				return get_candidate_width(borders_by_slot[row_index * SLOTS_PER_ROW + column_index])
 			end
-			for r = 1, #grid.rows do
-				for c = 0, count do
-					local side = grid.across[r * FAR + c]
-					local w = side_width(side)
-					if side and w > 0 then lines[#lines + 1] = { x = x_of(c) - w / 2, y = y_of(r - 1), w = w, h = heights[r] or 0, edge = side.edge, color = side.color, is_across = false } end
+			for row_index = 1, #grid.rows do
+				for column_index = 0, column_count do
+					local candidate = grid.vertical_borders[row_index * SLOTS_PER_ROW + column_index]
+					local border_width = get_candidate_width(candidate)
+					if candidate and border_width > 0 then borders[#borders + 1] = { x = get_column_edge_x(column_index) - border_width / 2, y = get_row_edge_y(row_index - 1), width = border_width, height = row_heights[row_index] or 0, border_side = candidate.border_side, color = candidate.color, is_horizontal = false } end
 				end
 			end
-			for r = 0, #grid.rows do
-				for c = 1, count do
-					local side = grid.down[r * FAR + c]
-					local w = side_width(side)
-					if side and w > 0 then
-						-- Over the corners, too.
-						local a, b = max(width_at(grid.across, r, c - 1), width_at(grid.across, r + 1, c - 1)) / 2, max(width_at(grid.across, r, c), width_at(grid.across, r + 1, c)) / 2
-						local from, to = x_of(c - 1), x_of(c)
-						if style.is_rtl then from, to, a, b = to, from, b, a end
-						lines[#lines + 1] = { x = from - a, y = y_of(r) - w / 2, w = to - from + a + b, h = w, edge = side.edge, color = side.color, is_across = true }
+			for row_index = 0, #grid.rows do
+				for column_index = 1, column_count do
+					local candidate = grid.horizontal_borders[row_index * SLOTS_PER_ROW + column_index]
+					local border_width = get_candidate_width(candidate)
+					if candidate and border_width > 0 then
+						-- Horizontal borders include the corners.
+						local left_extension, right_extension = max(get_border_width(grid.vertical_borders, row_index, column_index - 1), get_border_width(grid.vertical_borders, row_index + 1, column_index - 1)) / 2, max(get_border_width(grid.vertical_borders, row_index, column_index), get_border_width(grid.vertical_borders, row_index + 1, column_index)) / 2
+						local left_x, right_x = get_column_edge_x(column_index - 1), get_column_edge_x(column_index)
+						if style.is_rtl then left_x, right_x, left_extension, right_extension = right_x, left_x, right_extension, left_extension end
+						borders[#borders + 1] = { x = left_x - left_extension, y = get_row_edge_y(row_index) - border_width / 2, width = right_x - left_x + left_extension + right_extension, height = border_width, border_side = candidate.border_side, color = candidate.color, is_horizontal = true }
 					end
 				end
 			end
-			local rules = placed.new(0, 0, wide, total)
-			local content = { discriminator = "rules", lines = lines }
-			--: is(content, placed.Rules)
-			rules.content = content
-			body.children[#body.children + 1] = rules
+			local borders_fragment = box_fragments.create(0, 0, table_width, table_height)
+			local collapsed_borders = { discriminator = "collapsed_borders", borders = borders }
+			--: is(collapsed_borders, box_fragments.CollapsedBorders)
+			borders_fragment.content = collapsed_borders
+			table_fragment.children[#table_fragment.children + 1] = borders_fragment
 		end
 
-		if #made.captions == 0 then
-			body.first, body.last = first, last
-			return body
+		if #table_content.captions == 0 then
+			table_fragment.first_baseline, table_fragment.last_baseline = first_baseline, last_baseline
+			return table_fragment
 		end
-		local whole = placed.new(0, 0, wide, 0)
-		local at = 0
-		local function put_captions(is_below)
-			--: is(is_below, Boolean)
+		local wrapper_fragment = box_fragments.create(0, 0, table_width, 0)
+		local next_y = 0
+		local function add_captions(is_at_bottom)
+			--: is(is_at_bottom, Boolean)
 			--: returns()
-			for _, caption in ipairs(made.captions) do
-				if caption.style.is_caption_below == is_below then
-					local own = within.block(caption, wide)
-					own.y = own.y + at
-					whole.children[#whole.children + 1] = own
-					at = own.y + own.h
+			for _, caption in ipairs(table_content.captions) do
+				if caption.style.is_caption_at_bottom == is_at_bottom then
+					local caption_fragment = cell_layout.layout_block(caption, table_width)
+					caption_fragment.y = caption_fragment.y + next_y
+					wrapper_fragment.children[#wrapper_fragment.children + 1] = caption_fragment
+					next_y = caption_fragment.y + caption_fragment.height
 				end
 			end
 		end
-		put_captions(false)
-		whole.element, body.element = box.element, nil
-		body.y = at
-		whole.children[#whole.children + 1] = body
-		at = at + total
-		put_captions(true)
-		whole.h, whole.content_h = at, at
-		whole.first, whole.last = first and first + body.y, last and last + body.y
-		return whole
+		add_captions(false)
+		wrapper_fragment.element, table_fragment.element = box.element, nil
+		table_fragment.y = next_y
+		wrapper_fragment.children[#wrapper_fragment.children + 1] = table_fragment
+		next_y = next_y + table_height
+		add_captions(true)
+		wrapper_fragment.height, wrapper_fragment.content_height = next_y, next_y
+		wrapper_fragment.first_baseline, wrapper_fragment.last_baseline = first_baseline and first_baseline + table_fragment.y, last_baseline and last_baseline + table_fragment.y
+		return wrapper_fragment
 	end
 
-	return { widths = widths, width = width_in, lay = lay }
+	return { measure = measure, get_used_width = get_used_width, layout = layout }
 end
 
 return M

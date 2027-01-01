@@ -1,18 +1,12 @@
--- What a font says about formulas: OpenType's MATH table (OpenType 1.9, "MATH - The mathematical typesetting table"), which HarfBuzz's functions for it would only read once more.
---
---   font.of(face) -> Metrics of a text.fonts Face, kept with it. All in font units
---   Metrics.has_table: whether the font has the table. Without it, constants has nothing and there are no variants
---   Metrics:variants(gid, is_across) -> its glyphs in all sizes it has, itself first
---   Metrics:parts(gid, is_across) -> what it is put together from in any size, bottom to top or left to right, or nil
---   Metrics:advance(gid) -> how wide it is, without variations
---   Metrics:italics(gid) -> its italics correction, 0 if there is none
+-- Reads the metrics that a font has for formulas, from its MATH table (OpenType 1.9, "MATH - The mathematical typesetting table").
+-- HarfBuzz's functions for it would only parse the table again.
 local fonts = require("text.fonts")
 
 --: local Face = fonts.Face
 
 local M = {}
 
--- In the order of the table.
+-- The MathValueRecords of the MathConstants table, in its order.
 local CONSTANTS = "math_leading axis_height accent_base_height flattened_accent_base_height subscript_shift_down subscript_top_max subscript_baseline_drop_min superscript_shift_up " ..
 	"superscript_shift_up_cramped superscript_bottom_min superscript_baseline_drop_max sub_superscript_gap_min superscript_bottom_max_with_subscript space_after_script upper_limit_gap_min " ..
 	"upper_limit_baseline_rise_min lower_limit_gap_min lower_limit_baseline_drop_min stack_top_shift_up stack_top_display_shift_up stack_bottom_shift_down stack_bottom_display_shift_down stack_gap_min " ..
@@ -22,159 +16,166 @@ local CONSTANTS = "math_leading axis_height accent_base_height flattened_accent_
 	"underbar_vertical_gap underbar_rule_thickness underbar_extra_descender radical_vertical_gap radical_display_vertical_gap radical_rule_thickness radical_extra_ascender radical_kern_before_degree " ..
 	"radical_kern_after_degree"
 
---: Part = { gid = Number, from = Number, to = Number, advance = Number, is_extender = Boolean }
--- overlap: how much two parts have to overlap at least.
---: Parts = { list = List(Part), italics = Number, overlap = Number }
-local Metrics = {}
-Metrics.__index = Metrics
+-- All lengths are in font units.
+--: GlyphPart = { glyph_id = Number, start_connector_length = Number, end_connector_length = Number, full_advance = Number, is_extender = Boolean }
+-- Parts that together form a glyph of any size, from bottom to top or from left to right. Extenders can be repeated.
+--: GlyphAssembly = { parts = List(GlyphPart), italic_correction = Number, min_connector_overlap = Number }
+local MathFont = {}
+MathFont.__index = MathFont
 
--- The number of two bytes at an offset, or nil if the table ends before.
-local function number(view, at)
-	--: is(view, String); is(at, Number)
+-- Reads 16 bits. Returns nil if the table ends before that.
+local function read_unsigned(table_bytes, offset)
+	--: is(table_bytes, String); is(offset, Number)
 	--: returns(Optional(Number))
-	local a, b = view:byte(at + 1, at + 2)
-	return a and b and a * 256 + b or nil
+	local high_byte, low_byte = table_bytes:byte(offset + 1, offset + 2)
+	return high_byte and low_byte and high_byte * 256 + low_byte or nil
 end
 
-local function signed(view, at)
-	--: is(view, String); is(at, Number)
+local function read_signed(table_bytes, offset)
+	--: is(table_bytes, String); is(offset, Number)
 	--: returns(Optional(Number))
-	local v = number(view, at)
-	if not v then return nil end
-	return v >= 32768 and v - 65536 or v
+	local value = read_unsigned(table_bytes, offset)
+	if not value then return nil end
+	return value >= 32768 and value - 65536 or value
 end
 
--- The place of a glyph in a coverage table, from 0.
-local function covered(view, at, gid)
-	--: is(view, String); is(at, Number); is(gid, Number)
+-- Returns the index of a glyph in a coverage table. Indexes start at 0.
+local function find_coverage_index(table_bytes, coverage_offset, glyph_id)
+	--: is(table_bytes, String); is(coverage_offset, Number); is(glyph_id, Number)
 	--: returns(Optional(Number))
-	local format, count = number(view, at), number(view, at + 2)
+	local format, count = read_unsigned(table_bytes, coverage_offset), read_unsigned(table_bytes, coverage_offset + 2)
 	if not format or not count then return nil end
-	local size = format == 1 and 2 or 6
+	local record_size = format == 1 and 2 or 6
 	local low, high = 0, count - 1
 	while low <= high do
 		local middle = math.floor((low + high) / 2)
-		local place = at + 4 + middle * size
-		local first = number(view, place)
-		if not first then return nil end
-		local last = first
-		if format == 2 then last = number(view, place + 2) or first end
-		if gid < first then high = middle - 1
-		elseif gid > last then low = middle + 1
+		local record_offset = coverage_offset + 4 + middle * record_size
+		local first_glyph_id = read_unsigned(table_bytes, record_offset)
+		if not first_glyph_id then return nil end
+		local last_glyph_id = first_glyph_id
+		if format == 2 then last_glyph_id = read_unsigned(table_bytes, record_offset + 2) or first_glyph_id end
+		if glyph_id < first_glyph_id then high = middle - 1
+		elseif glyph_id > last_glyph_id then low = middle + 1
 		elseif format == 2 then
-			local start = number(view, place + 4)
-			return start and start + gid - first
+			local start_coverage_index = read_unsigned(table_bytes, record_offset + 4)
+			return start_coverage_index and start_coverage_index + glyph_id - first_glyph_id
 		else return middle end
 	end
 	return nil
 end
 
-local known = weak_map()
---: is(known, Map(Face, Metrics))
+local math_fonts_by_face = weak_map()
+--: is(math_fonts_by_face, Map(Face, MathFont))
 
-function M.get_metrics(face)
+-- Returns the same MathFont each time for a face. Its x_height and constants are in font units, or in percent if their name says so.
+-- has_math_table: if false, there are no constants, variants or assemblies.
+function M.get_math_font(face)
 	--: is(face, Face)
-	--: returns(Metrics)
-	local before = known[face]
-	if before then return before end
-	local view = face.harfbuzz_face:read_table("MATH")
+	--: returns(MathFont)
+	local known_font = math_fonts_by_face[face]
+	if known_font then return known_font end
+	local math_table = face.harfbuzz_face:read_table("MATH")
 	local constants = {}
 	--: is(constants, Map(String, Number))
-	local at = view and number(view, 4)
-	if view and at then
-		constants.script_percent, constants.script_script_percent = signed(view, at), signed(view, at + 2)
-		constants.display_operator_min_height = number(view, at + 6)
-		local place = at + 8
+	local constants_offset = math_table and read_unsigned(math_table, 4)
+	if math_table and constants_offset then
+		constants.script_percent, constants.script_script_percent = read_signed(math_table, constants_offset), read_signed(math_table, constants_offset + 2)
+		constants.display_operator_min_height = read_unsigned(math_table, constants_offset + 6)
+		local value_offset = constants_offset + 8
 		for name in CONSTANTS:gmatch("%S+") do
-			constants[name] = signed(view, place)
-			place = place + 4
+			constants[name] = read_signed(math_table, value_offset)
+			value_offset = value_offset + 4
 		end
-		constants.radical_degree_bottom_raise_percent = signed(view, place)
+		constants.radical_degree_bottom_raise_percent = read_signed(math_table, value_offset)
 	end
-	-- OS/2, sxHeight, from version 2 on.
+	-- OS/2 has sxHeight since version 2.
 	local os2, x_height = face.harfbuzz_face:read_table("OS/2"), nil
 	--: is(x_height, Optional(Number))
-	if os2 and (number(os2, 0) or 0) >= 2 then x_height = signed(os2, 86) end
+	if os2 and (read_unsigned(os2, 0) or 0) >= 2 then x_height = read_signed(os2, 86) end
 	if not x_height or x_height <= 0 then
-		local x = face.harfbuzz_font:find_glyph(0x78)
-		local box = x and face.harfbuzz_font:get_glyph_extents(x)
-		x_height = box and box.y_bearing or face.units_per_em / 2
+		local x_glyph_id = face.harfbuzz_font:find_glyph(0x78)
+		local glyph_extents = x_glyph_id and face.harfbuzz_font:get_glyph_extents(x_glyph_id)
+		x_height = glyph_extents and glyph_extents.y_bearing or face.units_per_em / 2
 	end
-	-- hhea, numberOfHMetrics; hmtx: all after them are as wide as the last.
+	-- numberOfHMetrics in hhea. Glyphs without an entry in hmtx have the advance of the last entry.
 	local hhea = face.harfbuzz_face:read_table("hhea")
-	local width_count = hhea and number(hhea, 34) or 1
-	local made = setmetatable({ widths = face.harfbuzz_face:read_table("hmtx") or "", width_count = width_count, face = face, view = at and view or nil, has_table = at ~= nil and view ~= nil, constants = constants, x_height = x_height }, Metrics)
-	--: is(made.view, Optional(String))
-	known[face] = made
-	return made
+	local width_count = hhea and read_unsigned(hhea, 34) or 1
+	local math_font = setmetatable({ horizontal_metrics_table = face.harfbuzz_face:read_table("hmtx") or "", width_count = width_count, face = face, math_table = constants_offset and math_table or nil, has_math_table = constants_offset ~= nil and math_table ~= nil, constants = constants, x_height = x_height }, MathFont)
+	--: is(math_font.math_table, Optional(String))
+	math_fonts_by_face[face] = math_font
+	return math_font
 end
 
--- Where MathGlyphConstruction of a glyph is.
-local function construction(self, gid, is_across)
-	--: is(self, Metrics); is(gid, Number); is(is_across, Boolean)
+-- Returns the offset of the glyph's MathGlyphConstruction table.
+local function find_glyph_construction(self, glyph_id, is_horizontal)
+	--: is(self, MathFont); is(glyph_id, Number); is(is_horizontal, Boolean)
 	--: returns(Optional(Number))
-	local view = self.view
-	local base = view and number(view, 8)
-	if not view or not base or base == 0 then return nil end
-	local coverage, upward = number(view, base + (is_across and 4 or 2)), number(view, base + 6)
-	if not coverage or coverage == 0 or not upward then return nil end
-	local index = covered(view, base + coverage, gid)
-	local offset = index and number(view, base + 10 + 2 * (index + (is_across and upward or 0)))
-	return offset and offset ~= 0 and base + offset or nil
+	local table_bytes = self.math_table
+	local variants_offset = table_bytes and read_unsigned(table_bytes, 8)
+	if not table_bytes or not variants_offset or variants_offset == 0 then return nil end
+	local coverage_offset, vertical_glyph_count = read_unsigned(table_bytes, variants_offset + (is_horizontal and 4 or 2)), read_unsigned(table_bytes, variants_offset + 6)
+	if not coverage_offset or coverage_offset == 0 or not vertical_glyph_count then return nil end
+	local coverage_index = find_coverage_index(table_bytes, variants_offset + coverage_offset, glyph_id)
+	local offset = coverage_index and read_unsigned(table_bytes, variants_offset + 10 + 2 * (coverage_index + (is_horizontal and vertical_glyph_count or 0)))
+	return offset and offset ~= 0 and variants_offset + offset or nil
 end
 
-function Metrics:variants(gid, is_across)
-	--: is(gid, Number); is(is_across, Boolean)
+-- Returns the glyph itself and its larger variants, from small to large.
+-- is_horizontal: whether the variants are wider, not higher.
+function MathFont:list_glyph_variants(glyph_id, is_horizontal)
+	--: is(glyph_id, Number); is(is_horizontal, Boolean)
 	--: returns(List(Number))
-	local out, view = { gid }, self.view
-	--: is(out, List(Number))
-	local at = construction(self, gid, is_across)
-	if not view or not at then return out end
-	for i = 0, (number(view, at + 2) or 0) - 1 do
-		local one = number(view, at + 4 + 4 * i)
-		if one and one ~= gid then out[#out + 1] = one end
+	local glyph_ids, table_bytes = { glyph_id }, self.math_table
+	--: is(glyph_ids, List(Number))
+	local construction_offset = find_glyph_construction(self, glyph_id, is_horizontal)
+	if not table_bytes or not construction_offset then return glyph_ids end
+	for i = 0, (read_unsigned(table_bytes, construction_offset + 2) or 0) - 1 do
+		local variant_glyph_id = read_unsigned(table_bytes, construction_offset + 4 + 4 * i)
+		if variant_glyph_id and variant_glyph_id ~= glyph_id then glyph_ids[#glyph_ids + 1] = variant_glyph_id end
 	end
-	return out
+	return glyph_ids
 end
 
-function Metrics:parts(gid, is_across)
-	--: is(gid, Number); is(is_across, Boolean)
-	--: returns(Optional(Parts))
-	local view = self.view
-	local at = construction(self, gid, is_across)
-	local base, offset = view and number(view, 8), view and at and number(view, at)
-	if not view or not at or not base or not offset or offset == 0 then return nil end
-	local from = at + offset
-	local list = {}
-	--: is(list, List(Part))
-	for i = 0, (number(view, from + 4) or 0) - 1 do
-		local place = from + 6 + 10 * i
-		local one, first, last, advance, flags = number(view, place), number(view, place + 2), number(view, place + 4), number(view, place + 6),
-			number(view, place + 8)
-		if one and first and last and advance and flags then list[#list + 1] = { gid = one, from = first, to = last, advance = advance, is_extender = flags % 2 == 1 } end
+function MathFont:get_glyph_assembly(glyph_id, is_horizontal)
+	--: is(glyph_id, Number); is(is_horizontal, Boolean)
+	--: returns(Optional(GlyphAssembly))
+	local table_bytes = self.math_table
+	local construction_offset = find_glyph_construction(self, glyph_id, is_horizontal)
+	local variants_offset, assembly_offset = table_bytes and read_unsigned(table_bytes, 8), table_bytes and construction_offset and read_unsigned(table_bytes, construction_offset)
+	if not table_bytes or not construction_offset or not variants_offset or not assembly_offset or assembly_offset == 0 then return nil end
+	local assembly_start = construction_offset + assembly_offset
+	local parts = {}
+	--: is(parts, List(GlyphPart))
+	for i = 0, (read_unsigned(table_bytes, assembly_start + 4) or 0) - 1 do
+		local part_offset = assembly_start + 6 + 10 * i
+		local part_glyph_id, start_connector_length, end_connector_length, full_advance, flags = read_unsigned(table_bytes, part_offset), read_unsigned(table_bytes, part_offset + 2), read_unsigned(table_bytes, part_offset + 4), read_unsigned(table_bytes, part_offset + 6),
+			read_unsigned(table_bytes, part_offset + 8)
+		if part_glyph_id and start_connector_length and end_connector_length and full_advance and flags then parts[#parts + 1] = { glyph_id = part_glyph_id, start_connector_length = start_connector_length, end_connector_length = end_connector_length, full_advance = full_advance, is_extender = flags % 2 == 1 } end
 	end
-	if #list == 0 then return nil end
-	return { list = list, italics = signed(view, from) or 0, overlap = number(view, base) or 0 }
+	if #parts == 0 then return nil end
+	return { parts = parts, italic_correction = read_signed(table_bytes, assembly_start) or 0, min_connector_overlap = read_unsigned(table_bytes, variants_offset) or 0 }
 end
 
-function Metrics:advance(gid)
-	--: is(gid, Number)
+-- Ignores font variations.
+function MathFont:get_advance(glyph_id)
+	--: is(glyph_id, Number)
 	--: returns(Number)
-	local widths, count = self.widths, self.width_count
-	return number(widths, 4 * math.min(gid, count - 1)) or 0
+	local horizontal_metrics_table, width_count = self.horizontal_metrics_table, self.width_count
+	return read_unsigned(horizontal_metrics_table, 4 * math.min(glyph_id, width_count - 1)) or 0
 end
 
-function Metrics:italics(gid)
-	--: is(gid, Number)
+-- Returns 0 if the font has none for the glyph.
+function MathFont:get_italic_correction(glyph_id)
+	--: is(glyph_id, Number)
 	--: returns(Number)
-	local view = self.view
-	local info = view and number(view, 6)
-	local offset = view and info and info ~= 0 and number(view, info)
-	if not view or not info or not offset or offset == 0 then return 0 end
-	local at = info + offset
-	local coverage = number(view, at)
-	local index = coverage and coverage ~= 0 and covered(view, at + coverage, gid)
-	return index and signed(view, at + 4 + 4 * index) or 0
+	local table_bytes = self.math_table
+	local glyph_info_offset = table_bytes and read_unsigned(table_bytes, 6)
+	local italics_offset = table_bytes and glyph_info_offset and glyph_info_offset ~= 0 and read_unsigned(table_bytes, glyph_info_offset)
+	if not table_bytes or not glyph_info_offset or not italics_offset or italics_offset == 0 then return 0 end
+	local italics_start = glyph_info_offset + italics_offset
+	local coverage_offset = read_unsigned(table_bytes, italics_start)
+	local coverage_index = coverage_offset and coverage_offset ~= 0 and find_coverage_index(table_bytes, italics_start + coverage_offset, glyph_id)
+	return coverage_index and read_signed(table_bytes, italics_start + 4 + 4 * coverage_index) or 0
 end
 
 return M

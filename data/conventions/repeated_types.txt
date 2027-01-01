@@ -21,13 +21,13 @@ lua/applications/desktop_entries.lua: Start Place Options
 lua/applications/icon_files.lua: Options Names
 lua/applications/on_linux.lua: Options
 lua/backdrop/backdrop_renderer.lua: Known
-lua/backdrop/effect_interface.lua: Value Effect Rect Kind
+lua/backdrop/effect_interface.lua: Value Rect Kind
 lua/bind/bind.lua: Opened Outside
 lua/bind/lifetimes.lua: Ending Kind Cell Kept Held Waiting Made Shown Outside
 lua/bind/argument_checks.lua: Address
 lua/bind/claims.lua: Trouble Argument Reading
 lua/bind/conventions.lua: Library Function_
-lua/bind/core.lua: Link Layout Memory Loaded Running Shown Region File Callable Value Maker Raw Outside State Core Taken Lent
+lua/bind/core.lua: Link Layout Memory Running Shown Region File Callable Value Raw Outside State Core Taken Lent
 lua/bind/declarations.lua: Attribute Function_ Place
 lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
@@ -101,7 +101,7 @@ lua/data/ini.lua: Options
 lua/data/json.lua: Options Span Group Reader Some Window
 lua/data/language.lua: Entry Listed Edit New Value Place Before Language
 lua/data/languages.lua: Format
-lua/data/records.lua: Options Step Replaced Change
+lua/data/records.lua: Options Step Change
 lua/data/rules.lua: Found Rules
 lua/data/schema_fetching.lua: Allowed Options
 lua/data/schema_settings.lua: Settings
@@ -136,7 +136,7 @@ lua/documents/docx.lua: Style
 lua/documents/markdown.lua: Marker
 lua/documents/odt.lua: Style
 lua/documents/pandoc_tree.lua: Attributes
-lua/downloads/aria2.lua: Options Known Fail
+lua/downloads/aria2.lua: Options Known
 lua/downloads/download.lua: Stage State
 lua/downloads/folder_download.lua: Options Piece Record
 lua/downloads/transmission.lua: Options
@@ -272,7 +272,7 @@ lua/pdog/thumbnails.lua: Kept Options One
 lua/pdog/sound_connections.lua: Thing Connection Graph Shown Tile Pair Line Group Laid Others Unit
 lua/pdog/sound_peaks.lua: Options Service Entry Kept
 lua/pdog/sound_rows.lua: Row Changes Listing
-lua/pdog/sound_spectrograms.lua: Options Step Heard Piece Making Wanted Kept Service
+lua/pdog/sound_spectrograms.lua: Options Step Heard Piece Wanted Kept Service
 lua/pdog/sound_voices.lua: Options
 lua/pdog/palette_sources.lua: Entry SearchFunction Asked Source Use State Chosen
 lua/pdog/treemap.lua: Area Options Laid Rect
@@ -355,7 +355,7 @@ lua/pdog/window_history.lua: Options Stamp
 lua/pdog/window_states.lua: Rect Member State Options
 lua/pdog/display_text.lua: Options Words
 lua/pdog/edited_texts.lua: Entry Live Options
-lua/executable_files/elf.lua: Section Found Load
+lua/executable_files/elf.lua: Section Found
 lua/executable_files/pe.lua: Pair Version Section Found Element Mapped Entry
 lua/executable_files/executable_metadata.lua: Options Found
 lua/executable_files/random_access_reader.lua: View
@@ -404,7 +404,7 @@ lua/graphs/graph.lua: Port Value Node Link Group Graph Row
 lua/graphs/layered.lua: Node Link Spot
 lua/browser_client/resource_requests.lua: Bytes Content Asking
 lua/browser_client/backdrop.lua: Tile
-lua/browser_client/bar.lua: Options Made Bar
+lua/browser_client/bar.lua: Options Made
 lua/browser_client/derived_views.lua: Options Derived Asked
 lua/browser_client/window_layout.lua: Entry At Held Edge Desk
 lua/browser_client/canvas_document.lua: Surface Options One Held Pinch Told
@@ -543,12 +543,12 @@ lua/nearby_devices/nearby_device.lua: Radio
 lua/net/abnf.lua: Node Matcher
 lua/net/irc.lua: Parameter Reply
 lua/net/network.lua: Network
-lua/net/json_schema.lua: Fields
 lua/net/service.lua: Arguments Operation Service Answer Wrong Connection
 lua/net/streams.lua: Stream
 lua/net/service_types.lua: Field
+lua/net/json_schema.lua: Fields
 lua/networks/network.lua: NeedsPassword Joined Network Radio
-lua/networks/network_manager.lua: Settings Profile Active Said Found Way
+lua/networks/network_manager.lua: Settings Profile Said Found Way
 lua/notes/checkbox_tasks.lua: Take
 lua/notes/id_linked_notes.lua: Options Called
 lua/notes/day_names.lua: Clock Names Token
@@ -569,47 +569,33 @@ lua/notifications/desktop_notices.lua: Tools Shown
 lua/notifications/notices.lua: Urgency Notice Came TakenBack Happening Notices
 lua/notifications/notifier.lua: Urgency Chosen Opened Reaction
 lua/notifications/ntfy.lua: Tools
-lua/pages/json_pipe.lua: Fields Told Options Hearing Asked
-lua/pages/engine_element.lua: Screen Options
-lua/pages/box_tree.lua: Marker Replaced Blocks Lines Cell Row Group Column Table Box AtomPiece Piece Text Tree Options Part
-lua/pages/chromium.lua: Png Options
-lua/pages/code_highlighting.lua: Known
-lua/pages/css.lua: Word Rule Sheet StyleRule
-lua/pages/web_engine.lua: Loaded Load Size Source Hearing Pressed Box Found View
-lua/pages/structured_data.lua: Said
-lua/pages/fetched_page.lua: Options
-lua/pages/watched_file.lua: Read Reading Options
+lua/pages/json_pipe.lua: Fields
+lua/pages/engine_element.lua: Options
+lua/pages/box_tree.lua: Marker Cell Row Column Box AtomicInlineItem InlineItem Options
+lua/pages/chromium.lua: Options
+lua/pages/css.lua: Token Rule StyleRule
+lua/pages/watched_file.lua: Options
 lua/pages/fonts.lua: Font Fonts Options
-lua/pages/formulas/font.lua: Part Parts
-lua/pages/formulas/formula_layout.lua: Options Placed Laid Word Bar Lines Piece Box Style Target Work Pair Cell Drawn
-lua/pages/formulas/mathematical_alphanumerics.lua: Places
-lua/pages/formulas/mathml.lua: Length Outside Attributes Properties
-lua/pages/formulas/office.lua: Reader Maker
+lua/pages/formulas/formula_layout.lua: Options Box Style
+lua/pages/formulas/mathml.lua: Length
+lua/pages/formulas/office.lua: Reader
 lua/pages/formulas/operators.lua: Properties
-lua/pages/formulas/symbols.lua: Symbol
-lua/pages/formulas/tex.lua: Atom Wanted State Command Column Table Kind
-lua/pages/from_document.lua: Options Open
-lua/pages/html_tokens.lua: Within Kind
-lua/pages/html_tree.lua: Language Format
-lua/pages/webdriver_page.lua: Options Fail
-lua/pages/inline_formatting.lua: Size Atom AtomPiece Piece Options Span Item Line Laid Prepared Rect Placed Late Part Stretch
-lua/pages/page_layout.lua: Options Container Leaf Margin Layer Waiting Open
-lua/pages/media.lua: Setting Answer
-lua/pages/unsupported_features.lua: Item Wanted Options
-lua/pages/page.lua: Link Choice Field Answer Form Feed Page Web
-lua/pages/page_painter.lua: Range Options Stretch
-lua/pages/document_element.lua: Screen Options Spot Arranged Cell Row Area
-lua/pages/layout_boxes.lua: Thing Symbol Line Rules Content Placed
-lua/pages/properties.lua: Display Edge Shadow Piece Style Making Effect Said Read Copy Property Several
-lua/pages/page_content.lua: Pair Fixed Seen
-lua/pages/selectors.lua: Answer Part Step
-lua/pages/engine_control.lua: Answer Request Done Options Key Waiting
-lua/pages/styles.lua: Place Mark Pending Prepared Unknown Asked Condition Face Found Options Hit Active Match
-lua/pages/tables.lua: Within Tables Spot Side Track Grid Kind Held
+lua/pages/formulas/tex.lua: Column Table
+lua/pages/from_document.lua: Options
+lua/pages/inline_formatting.lua: AtomicInlineItem InlineItem Options Span Interval
+lua/pages/page_layout.lua: Options Container Leaf Open
+lua/pages/unsupported_features.lua: Options
+lua/pages/page.lua: Link Answer Form Page
+lua/pages/page_painter.lua: Highlight Options Interval
+lua/pages/document_element.lua: Screen Options
+lua/pages/box_fragments.lua: Content
+lua/pages/properties.lua: Display Shadow Style Property
+lua/pages/styles.lua: Condition Options
+lua/pages/tables.lua: Grid
 lua/pages/dom_tree.lua: Element Text Node Page
-lua/pages/css_values.lua: Sum Length Color
-lua/pages/document_view.lua: Source Loaded Load Highlight Heading Options Point Said Piece Room Found Held Laid Kept Shown
-lua/pages/webkit.lua: Png Options Node Said Placed
+lua/pages/css_values.lua: Length Color
+lua/pages/document_view.lua: Source Heading Options
+lua/pages/webkit.lua: Options
 lua/pdf/fonts.lua: Sample
 lua/pdf/pdf_text.lua: Rect
 lua/pdf/libraries.lua: Library Options Fetching Member
@@ -661,7 +647,6 @@ lua/processes/qmp.lua: Waiting Following
 lua/processes/running_program.lua: State Use
 lua/processes/systemd.lua: Known
 lua/schedules/cron_tasks.lua: Options Line
-lua/schedules/cron_times.lua: Fixed
 lua/schedules/listed_services.lua: Options Known
 lua/schedules/local_times.lua: Moment Change
 lua/schedules/runit_services.lua: EventLoopWithUnixTime Options
@@ -712,7 +697,7 @@ lua/tables/sqlite.lua: Answer Lane Options Shape Doing Own Found
 lua/tables/sqlite_apart.lua: Files Options Process Lane
 lua/tables/table.lua: Bytes Moment Nested Formula Value ValueType Column Unsaved Row Order Shape Table Moved Called Named Listing Tables Group
 lua/tables/sequential_table.lua: Blocks Options Found Merging Waiting
-lua/tables/xlsx.lua: Options Sheet Shared Cell Line Mark Held Work
+lua/tables/xlsx.lua: Options Shared Cell Line Mark Held Work
 lua/tasks/vtodo_task_list.lua: Options Read
 lua/tasks/task.lua: Task
 lua/tasks/todo_txt.lua: Tools Options Line
@@ -728,7 +713,7 @@ lua/terminals/cell_rows.lua: Placed Row Line
 lua/terminals/screen.lua: Event Colors Options Input Saved Side Act Known
 lua/terminals/server.lua: Options Known
 lua/terminals/starting.lua: Size Command ExitStatus
-lua/terminals/terminal.lua: Color Look Mark Part Stretch Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Happening Typed History Variable
+lua/terminals/terminal.lua: Color Look Mark Part Character Named Key Button Point Size Picture Row Line Cursor ExitStatus Progress Screen Seen Happening Typed History Variable
 lua/terminals/tmux.lua: Options Listing Answered Asked Pane Listener
 lua/terminals/terminal_automation.lua: Found Cell
 lua/terminals/protocol.lua: Sent Got
@@ -737,7 +722,7 @@ lua/text/edit.lua: Selection Edit Options
 lua/text/editor.lua: Preedit
 lua/text/folding.lua: Fold
 lua/text/fontconfig.lua: Value Rule Options TextValue NumberValue FileAccess
-lua/text/fonts.lua: Face Options Fonts FileAccess
+lua/text/fonts.lua: Options Fonts FileAccess
 lua/text/harfbuzz.lua: Color Variations
 lua/text/layout.lua: Line
 lua/text/regular_expression.lua: Span Match Group Node
@@ -754,7 +739,6 @@ lua/ui/desktop_reduced_motion.lua: Source
 lua/ui/grid_view.lua: Colors
 lua/ui/highlight.lua: Highlight
 lua/ui/persistent_state_json.lua: Fields
-lua/ui/layouts/grid_areas.lua: Track
 lua/ui/layouts/layout_interface.lua: Layout LayoutChildren
 lua/ui/markup.lua: Attribute Element
 lua/ui/menu.lua: MenuItem
@@ -788,7 +772,7 @@ lua/web/server.lua: Connection Listener
 lua/model_weights/gguf.lua: Value Pair Header Kind
 lua/model_weights/model_weights.lua: Facts Read
 lua/model_weights/safetensors.lua: Pair Header
-lua/window/popup.lua: Rect Margin Popup
+lua/window/popup.lua: Rect Popup
 lua/window/window.lua: WindowOptions WindowRectCallback Window
 lua/windows/commands.lua: Options Seen Snapshot
 lua/windows/worker_process.lua: Options
@@ -810,8 +794,7 @@ lua/windows/window.lua: Queue
 lua/writing/languages.lua: Grammar Language
 lua/writing/sandboxed_tree_sitter.lua: System
 lua/x11/clipboard.lua: Stream Options Got Reading Sending Client
-lua/pdog_tests/asking_test.lua: Late
-lua/pdog_tests/by_hand/page_test.lua: Png Act Seen Said Asked Made Drawn
+lua/pdog_tests/by_hand/page_test.lua: Act Seen Said Asked Made Drawn
 lua/pdog_tests/by_hand/pages_laid_test.lua: Directory
 lua/pdog_tests/by_hand/pages_styles_test.lua: Made
 lua/pdog_tests/by_hand/plane_test.lua: State

@@ -36,8 +36,8 @@ local CHAT = "sillytavern_chat"
 
 
 local function sheet()
-	local css = from_document.sheet({ text = "inherit", faint = "var(--pale)", background_color = "none", raised = "var(--raised)", line = "var(--line)", accent = "var(--accent)", text_px = 16, families = "FONT", fixed_part = 0.9, fixed_families = "var(--code-font, ui-monospace, monospace)",
-		word = "inherit", number = "inherit", comment = "inherit", name = "inherit", added = "transparent", removed = "transparent", comment_highlight_color = "transparent" })
+	local css = from_document.create_style_sheet({ text_color = "inherit", secondary_text_color = "var(--pale)", background_color = "none", raised_background_color = "var(--raised)", border_color = "var(--line)", accent_color = "var(--accent)", font_size_px = 16, font_families = "FONT", code_font_size_ratio = 0.9, monospace_font_families = "var(--code-font, ui-monospace, monospace)",
+		string_color = "inherit", number_color = "inherit", comment_color = "inherit", name_color = "inherit", insertion_color = "transparent", deletion_color = "transparent", comment_highlight_color = "transparent" })
 	return (css:gsub("html {[^}]*}", ":host { line-height: 1.5 }", 1):gsub("\nbody {", "\n.body {", 1))
 end
 
@@ -95,8 +95,8 @@ return function(o)
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
-			local page, sources = from_document.page(document, { colored = function() return nil end, instead = instead })
-			local body = tree.list_elements_by_name(page.root, "body")[1]
+			local page, sources = from_document.create_page(document, { get_syntax_tree = function() return nil end, get_image_replacement = instead })
+			local body = tree.list_descendant_elements_by_name(page.root, "body")[1]
 			if not body then return told(results.failed("It's empty.")) end
 			found(body, sources, document)
 		end
@@ -108,7 +108,7 @@ return function(o)
 	local function first_text(element, sources)
 		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.DocumentBlock))
 		--: returns(Optional(documents.TextBlock))
-		for _, one in ipairs(tree.list_elements_by_name(element, nil)) do
+		for _, one in ipairs(tree.list_descendant_elements(element)) do
 			local block = sources[one]
 			if not block then continue end
 			if block.discriminator == "paragraph" then if block.text ~= "" then return block end
@@ -123,7 +123,7 @@ return function(o)
 		--: is(body, tree.Element); is(after, Optional(String))
 		--: returns(rendered_texts.Rendered)
 		body.name, body.attributes.class = "div", "body"
-		for _, element in ipairs(tree.list_elements_by_name(body, nil)) do
+		for _, element in ipairs(tree.list_descendant_elements(body)) do
 			local at = element.attributes
 			if element.name == "img" then at["data-src"], at.src = at.src, nil end
 			if at.href and not links.is_followed(at.href) then at.href = nil end
@@ -157,12 +157,12 @@ return function(o)
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
-			local body = tree.list_elements_by_name(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
+			local body = tree.list_descendant_elements_by_name(from_document.create_page(formats.beginning(document), { get_syntax_tree = function() return nil end, get_image_replacement = nil }).root, "body")[1]
 			if not body or #document.blocks == 0 then return told(results.failed("It's empty.")) end
-			for _, element in ipairs(tree.list_elements_by_name(body, "img")) do
+			for _, element in ipairs(tree.list_descendant_elements_by_name(body, "img")) do
 				local alt = element.attributes.alt
 				element.name, element.attributes = "span", {}
-				if alt then tree.append_child(element, tree.text(alt)) end
+				if alt then tree.append_child(element, tree.create_text(alt)) end
 			end
 			told(results.success(handed_out(body, nil)))
 		end
@@ -198,7 +198,7 @@ return function(o)
 	end, find_block = function(wanted, told)
 		return rendered_of(wanted.text, wanted.format, nil, nil, told, function(body, sources, document)
 			local count, block = 0, nil --: is(count, Number); is(block, Optional(documents.TextBlock))
-			for _, node in ipairs(body.nodes) do
+			for _, node in ipairs(body.child_nodes) do
 				if node.discriminator == "element" then
 					count = count + 1
 					if count >= wanted.number and not block then block = first_text(node, sources) end

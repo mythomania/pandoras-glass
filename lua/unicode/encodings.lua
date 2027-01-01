@@ -268,7 +268,7 @@ local function get_single_byte_codes(encoding_id)
 	local loaded_codes = single_byte_codes[encoding_id]
 	if loaded_codes then return loaded_codes end
 	local codes, byte_value = { character_by_code = {}, written_code_by_character = {}, characters_with_other_codes = {} }, 128 --: is(codes, CharacterCodes)
-	for character in (charsets.bytes[encoding_id] or ""):gmatch("[%z\1-\127\192-\255][\128-\191]*") do
+	for character in (charsets.single_byte_characters[encoding_id] or ""):gmatch("[%z\1-\127\192-\255][\128-\191]*") do
 		local code = char(byte_value)
 		if character == "\239\191\189" then codes.character_by_code[code] = character_by_invalid_byte[code] else codes.character_by_code[code], codes.written_code_by_character[character] = character, code end
 		byte_value = byte_value + 1
@@ -509,7 +509,7 @@ local function create_decoder(encoding_id)
 	local encoding_info = create_encoding_info(encoding_id)
 	if encoding_id == "utf-8" then return create_chunk_decoder(encoding_info, function(bytes) return decode_utf8(bytes, encoding_info) end) end
 	if encoding_id == "utf-16le" or encoding_id == "utf-16be" then return create_utf16_decoder(encoding_info) end
-	if not charsets.bytes[encoding_id] then return create_multibyte_decoder(encoding_info) end
+	if not charsets.single_byte_characters[encoding_id] then return create_multibyte_decoder(encoding_info) end
 	local character_by_code = get_single_byte_codes(encoding_id).character_by_code
 	return { encoding_info = encoding_info, decode_chunk = function(bytes)
 		--: is(bytes, String)
@@ -542,7 +542,7 @@ function M.encode_text(text, encoding_info)
 	if encoding_id == "utf-8" then
 		return encoding_info.invalid_code_unit_count > 0 and text:gsub("\239[\158\159][\128-\191]", invalid_byte_by_character) or text, nil
 	end
-	local codes = charsets.bytes[encoding_id] and get_single_byte_codes(encoding_id) or get_multibyte_codes(encoding_id)
+	local codes = charsets.single_byte_characters[encoding_id] and get_single_byte_codes(encoding_id) or get_multibyte_codes(encoding_id)
 	local unencodable_character = nil --: is(unencodable_character, Optional(String))
 	local bytes = text:gsub("[\192-\255][\128-\191]*", function(character)
 		--: is(character, String)
@@ -562,7 +562,7 @@ end
 function M.is_certainly_reversible(text, encoding_id)
 	--: is(text, String); is(encoding_id, String)
 	--: returns(Boolean)
-	return charsets.bytes[encoding_id] ~= nil and not text:find("\239", 1, true)
+	return charsets.single_byte_characters[encoding_id] ~= nil and not text:find("\239", 1, true)
 end
 
 local guess_encoding = encoding_detection.create_encoding_guesser(function(bytes, encoding_id) return (decode_reversibly(bytes, encoding_id)) end,

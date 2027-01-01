@@ -99,7 +99,7 @@ function M.layout_text(element, text_style, context)
 		end
 		open_position_lists[#open_position_lists + 1] = position_lists
 		local preserves_spaces = attributes["xml:space"] == "preserve" or (style["white-space"] or ""):find("^pre") ~= nil or (style["white-space"] == nil and element.attributes["xml:space"] == "preserve")
-		for _, node in ipairs(current_element.nodes) do
+		for _, node in ipairs(current_element.child_nodes) do
 			if node.discriminator == "text" then
 				local text = node.text:gsub("[\t\r\n]", " ")
 				if not preserves_spaces then
@@ -289,7 +289,7 @@ function M.layout_html_text(element, element_style, left, top, width, height, co
 		if style_attribute:find("align%-items:[^;]*center") or style_attribute:find("vertical%-align:%s*middle") then is_vertically_centered = true end
 		if style_attribute:find("justify%-content:[^;]*center") then is_centered = true end
 		if BLOCK_ELEMENTS[current_element.name] or current_element.name == "br" then current_paragraph = nil end
-		for _, node in ipairs(current_element.nodes) do
+		for _, node in ipairs(current_element.child_nodes) do
 			if node.discriminator == "text" then
 				local text = node.text:gsub("%s+", " ")
 				local paragraph = current_paragraph

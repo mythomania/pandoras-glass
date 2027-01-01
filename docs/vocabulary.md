@@ -439,6 +439,27 @@ Sound, video and media:
 | `port`, `connection` | as in PipeWire and JACK: an input or output for one channel of an app or device; an output that is connected to an input |
 | `sink`, `source` of a sound server | as in PulseAudio: a device or stream that takes sound; one that provides it |
 
+HTML pages and formulas, with the terms of the HTML and DOM standards, CSS, MathML Core and OpenType where they exist:
+
+| Term | Meaning |
+|---|---|
+| `quirks_mode`, `is_quirks_mode` | the mode of a page as in the HTML standard; whether it's "quirks", as opposed to "limited" |
+| `token`, `insertion_mode`, `active formatting element` | as in the HTML standard's parsing algorithm |
+| `declaration`, `cascade`, `computed style` | as in CSS: a property with its value; how the winning one is chosen; the result for an element |
+| `box`, `box_fragment` | a box before layout, without a size; a box or a part of one after layout |
+| `inline formatting context`, `line box`, `atomic inline` | as in CSS |
+| `replaced element`, `natural_size` | as in CSS: an element whose content comes from outside of CSS, such as an image; the image's own size |
+| `text_block` | the text of one inline formatting context. A position in a page is a `text_block_index` and a `byte_offset` |
+| `leaf` | a part of a page that is laid out and drawn by itself, one below the other |
+| `activatable` | what a press activates: a link or the `<summary>` of a `<details>` |
+| `unsupported_feature` | a use of HTML, CSS or MathML that isn't supported, with its place in the source |
+| user agent style sheet | the default styles of elements |
+| web engine, `EngineView` | a browser engine in its own process that draws a page; a page that it shows |
+| `PageLoader` | loads a web page to read its text, links and forms, without showing it |
+| structured data, item, property | as in microdata. Also for JSON-LD and Open Graph |
+| `stretchy` operator, `glyph_assembly`, `italic_correction` | as in MathML Core and the MATH table of OpenType |
+| `element_box` | where an element of a formula is, by its baseline |
+
 Documents:
 
 | Term | Meaning |

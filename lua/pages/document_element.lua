@@ -1,655 +1,660 @@
--- A document as a part of a UI that is drawn by ourselves (ui.elements), wherever that stands and as often as somebody wants; it scrolls by itself: scrolled piece by piece, so a long one costs no more than what is seen of it.
---
---   part.new(viewing, options) -> Part. options.name: what it's called. options.kept: ui.persistent_state's, for where it is scrolled to and for time. options.screen(): the screen's size and
---     density. options.ring: the color around a link that has the focus.
---   part:ask(): it wants the keyboard, as soon as it's there
---   part:create_element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
---     Home and End go to its beginning and end. Everything else that scrolls comes with the view
---   part.scroll_bar_state: a scroll bar's (ui.bar). ui.window_renderer takes a Part as it is
---   part:show(key): brings a piece into view, as little as that takes. part.searchable_content: for ui.search, which ui.window_renderer opens with Ctrl+F
---   options.borrowed: pages.engine_element's, if a web engine may show it: then that is shown as soon as it's there, and Ctrl+F searches there
---   part:go(name) -> whether the document has that place: goes there
-local arrange = require("ui.layout_functions")
-local bars = require("ui.bar")
-local borrowing = require("pages.engine_element")
-local controls = require("ui.control")
+-- Shows a pages.document_view as an element of our UI (ui.elements), which scrolls by itself. ui.window_renderer takes a ScrollableDocument
+-- as its DocumentView. Only visible leaves become elements, so a long document costs no more than a short one.
+local layout_functions = require("ui.layout_functions")
+local scroll_bars = require("ui.bar")
+local engine_element = require("pages.engine_element")
+local inline_formatting = require("pages.inline_formatting")
+local ui_control = require("ui.control")
 local elements = require("ui.elements")
-local kept = require("ui.persistent_state")
-local lists = require("draw.display_list")
-local placed = require("pages.layout_boxes")
-local places = require("ui.scroll_position")
-local searching = require("ui.search")
+local persistent_state = require("ui.persistent_state")
+local display_lists = require("draw.display_list")
+local box_fragments = require("pages.box_fragments")
+local scroll_positions = require("ui.scroll_position")
+local ui_search = require("ui.search")
 local timers = require("ui.timer")
-local tree = require("pages.dom_tree")
-local viewings = require("pages.document_view")
+local dom_tree = require("pages.dom_tree")
+local document_view = require("pages.document_view")
 
 local M = {}
 
 local huge, max, min = math.huge, math.max, math.min
 
--- How often it scrolls on while something is dragged beyond its edge (ms), and how much of that way at once.
-local STEP_MS, STEP_PART = 30, 0.2
--- With more cells than this, a table is told as one text to who can't see it, as each cell is an element.
-local MOST_CELLS = 400
+-- While the pointer is dragged beyond the view, each interval scrolls by this fraction of its distance from the edge.
+local AUTOSCROLL_INTERVAL_MS, AUTOSCROLL_FRACTION = 30, 0.2
+-- Each cell needs an element. A table with more cells is a single text for screen readers.
+local MAX_ACCESSIBLE_CELLS = 400
 
---: Screen = { w = Number, h = Number, density = Number }
---: Options = { name = Function({}, { String }), ui_state = kept.UiState, scroll_position_key = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
---: Spot = { y = Number, h = Number }
--- Something in a piece that somebody who can't see it is told of, with where it is.
---: Arranged = { of = Optional(viewings.Piece), made = Map(String, elements.LayoutManager) }
---: Cell = { name = String, is_heading = Boolean, x = Number, y = Number, w = Number, h = Number }
---: Row = { cells = List(Cell), x = Number, y = Number, w = Number, h = Number }
+--: Screen = { width = Number, height = Number, device_pixel_ratio = Number }
+-- scroll_position_key: the key of the scroll position in ui_state.
+-- focus_ring_color: for the ring around the link that has the keyboard focus.
+-- engine_element: shown and searched instead of our own drawing as soon as it's ready.
+--: Options = { get_accessible_name = Function({}, { String }), ui_state = persistent_state.UiState, scroll_position_key = String, get_screen = Function({}, { Screen }), focus_ring_color = Number, engine_element = Optional(engine_element.EngineElement) }
+--: LeafPosition = { y = Number, height = Number }
+-- The layout managers that belong to a version of a leaf's layout.
+--: LeafLayoutManagers = { leaf_layout = Optional(document_view.LeafLayout), layout_managers = Map(String, elements.LayoutManager) }
+-- Positions relative to the leaf.
+--: local Rectangle = inline_formatting.Rectangle
+--: AccessibleTableCell = { name = String, is_heading = Boolean, x = Number, y = Number, width = Number, height = Number }
+--: AccessibleTableRow = { cells = List(AccessibleTableCell), x = Number, y = Number, width = Number, height = Number }
 
-local Part = {}
-Part.__index = Part
+local ScrollableDocument = {}
+ScrollableDocument.__index = ScrollableDocument
 
-local searched
+local create_searchable_content
 
-function M.new(viewing, options)
-	--: is(viewing, viewings.Viewing); is(options, Options)
-	--: returns(Part)
-	local spots, draws, arranges, fills = {}, {}, {}, {}
-	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.DrawFunction)); is(arranges, Map(String, Arranged)); is(fills, Map(String, elements.ScrollingLayout))
-	local known = {}
-	--: is(known, Map(String, elements.Element))
-	local all = {} --: is(all, List(controls.ControlProperties))
-	local self = setmetatable({ has_fixed_size = false, asks = false, controls = all, scroll_bar_state = options.borrowed and options.borrowed.scroll_bar_state or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searchable_content = nil }, Part)
-	--: is(self.has_fixed_size, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searchable_content, Optional(searching.SearchableContent))
-	self.searchable_content = searched(self)
+function M.create(viewed_document, options)
+	--: is(viewed_document, document_view.ViewedDocument); is(options, Options)
+	--: returns(ScrollableDocument)
+	local leaf_positions, draw_functions, leaf_layout_managers, sideways_layouts = {}, {}, {}, {}
+	--: is(leaf_positions, Map(String, LeafPosition)); is(draw_functions, Map(String, elements.DrawFunction)); is(leaf_layout_managers, Map(String, LeafLayoutManagers)); is(sideways_layouts, Map(String, elements.ScrollingLayout))
+	local elements_by_key = {}
+	--: is(elements_by_key, Map(String, elements.Element))
+	local control_properties = {} --: is(control_properties, List(ui_control.ControlProperties))
+	local self = setmetatable({ has_fixed_size = false, requests_focus = false, controls = control_properties, scroll_bar_state = options.engine_element and options.engine_element.scroll_bar_state or scroll_bars.new(), elements_by_key = elements_by_key, viewed_document = viewed_document, options = options, leaf_positions = leaf_positions, draw_functions = draw_functions, leaf_layout_managers = leaf_layout_managers, sideways_layouts = sideways_layouts, view_height = 0, drag_start = nil, autoscroll_timer = nil, pending_search_start = nil, search_start = nil, search_timer = nil, searchable_content = nil }, ScrollableDocument)
+	--: is(self.has_fixed_size, Optional(Boolean)); is(self.drag_start, Optional(document_view.TextBlockPosition)); is(self.autoscroll_timer, Optional(timers.Timer)); is(self.pending_search_start, Optional(document_view.TextBlockPosition)); is(self.search_start, Optional(document_view.TextBlockPosition)); is(self.search_timer, Optional(timers.Timer)); is(self.searchable_content, Optional(ui_search.SearchableContent))
+	self.searchable_content = create_searchable_content(self)
 	return self
 end
 
-local function nothing() end
---: is(nothing, elements.DrawFunction)
-local function canvas(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0xFFFFFFFF) end
---: is(canvas, elements.DrawFunction)
+local function draw_nothing() end
+--: is(draw_nothing, elements.DrawFunction)
+local function draw_canvas(display_list, width, height, draw_arguments) display_list:fill(0, 0, width, height, draw_arguments[1] or 0xFFFFFFFF) end
+--: is(draw_canvas, elements.DrawFunction)
 
--- An element of the view that says where it was put.
-local Noted = {}
-Noted.__index = Noted
-function Noted:measure_intrinsic_widths() return self.child:measure_intrinsic_widths() end
-function Noted:get_min_and_empty_width() return self.child:get_min_and_empty_width() end
-function Noted:get_content_height() return self.child:get_content_height() end
-function Noted:measure(w, h)
-	--: is(w, Number); is(h, Optional(Number))
+-- Records in leaf_position where the layout puts a child.
+local ObservedChild = {}
+ObservedChild.__index = ObservedChild
+function ObservedChild:measure_intrinsic_widths() return self.child:measure_intrinsic_widths() end
+function ObservedChild:get_min_and_empty_width() return self.child:get_min_and_empty_width() end
+function ObservedChild:get_content_height() return self.child:get_content_height() end
+function ObservedChild:measure(width, height)
+	--: is(width, Number); is(height, Optional(Number))
 	--: returns(Number, Number)
-	local wide, high = self.child:measure(w, h)
-	self.spot.h = high
-	return wide, high
+	local measured_width, measured_height = self.child:measure(width, height)
+	self.leaf_position.height = measured_height
+	return measured_width, measured_height
 end
-function Noted:set_position(x, y)
+function ObservedChild:set_position(x, y)
 	--: is(x, Number); is(y, Number)
 	--: returns()
-	self.spot.y = y
+	self.leaf_position.y = y
 	self.child:set_position(x, y)
 end
-local function noted(child, spot)
-	--: is(child, elements.LayoutChild); is(spot, Spot)
-	--: returns(Noted)
-	return setmetatable({ child = child, spot = spot }, Noted)
+local function observe_child(child, leaf_position)
+	--: is(child, elements.LayoutChild); is(leaf_position, LeafPosition)
+	--: returns(ObservedChild)
+	return setmetatable({ child = child, leaf_position = leaf_position }, ObservedChild)
 end
---: extends(Noted, elements.LayoutChild)
+--: extends(ObservedChild, elements.LayoutChild)
 
-local function move(self, key, index, offset)
-	--: is(self, Part); is(key, Optional(String)); is(index, Number); is(offset, Number)
+local function set_scroll_anchor(self, leaf_key, leaf_index, offset)
+	--: is(self, ScrollableDocument); is(leaf_key, Optional(String)); is(leaf_index, Number); is(offset, Number)
 	--: returns()
-	local place, at = self.options.ui_state:get_scroll_position(self.options.scroll_position_key), { item_key = key, item_index = index, item_offset_px = offset, horizontal_offset_px = nil }
-	--: is(at, places.ScrollAnchor)
-	place:set_scroll_anchor(at)
-	place.changes:record_change("")
+	local scroll_position, scroll_anchor = self.options.ui_state:get_scroll_position(self.options.scroll_position_key), { item_key = leaf_key, item_index = leaf_index, item_offset_px = offset, horizontal_offset_px = nil }
+	--: is(scroll_anchor, scroll_positions.ScrollAnchor)
+	scroll_position:set_scroll_anchor(scroll_anchor)
+	scroll_position.changes:record_change("")
 end
 
--- All of a piece, or without what is around it.
-local function drawer(self, key, is_behind, is_body)
-	--: is(self, Part); is(key, String); is(is_behind, Boolean); is(is_body, Boolean)
+-- Returns the same function each time, as an element with another function is drawn again.
+local function get_draw_function(self, leaf_key, leaf_part)
+	--: is(self, ScrollableDocument); is(leaf_key, String); is(leaf_part, document_view.LeafPart)
 	--: returns(elements.DrawFunction)
-	local name = key .. (is_behind and "b" or "") .. (is_body and "c" or "")
-	local made = self.draws[name]
-	if not made then
-		made = function(list)
-			--: is(list, lists.DisplayList)
-			self.viewing:draw(key, list, is_behind, is_body)
+	local name = leaf_key .. " " .. leaf_part
+	local draw_function = self.draw_functions[name]
+	if not draw_function then
+		draw_function = function(display_list)
+			--: is(display_list, display_lists.DisplayList)
+			self.viewed_document:draw_leaf(leaf_key, display_list, leaf_part)
 		end
-		--: is(made, elements.DrawFunction)
-		self.draws[name] = made
+		--: is(draw_function, elements.DrawFunction)
+		self.draw_functions[name] = draw_function
 	end
-	return made
+	return draw_function
 end
 
--- Selecting -----------------------------------------------------------------------------------------------------------------------
+-- Selection -----------------------------------------------------------------------------------------------------------------------
 
-local function stop_timer(self)
-	--: is(self, Part)
+local function stop_autoscroll(self)
+	--: is(self, ScrollableDocument)
 	--: returns()
-	local timer = self.timer
+	local timer = self.autoscroll_timer
 	if timer then
 		self.options.ui_state:get_timer_queue():cancel_timer(timer)
-		self.timer = nil
+		self.autoscroll_timer = nil
 	end
 end
 
--- The letter at a height of the view; x: from the piece's edge.
-local function point_at(self, x, y)
-	--: is(self, Part); is(x, Number); is(y, Number)
-	--: returns(Optional(viewings.Point))
-	local best, nearest, at = nil, huge, 0
-	--: is(best, Optional(String))
-	for key, spot in pairs(self.spots) do
-		local far = max(spot.y - y, y - spot.y - spot.h, 0)
-		if far < nearest and self.viewing:has_text(key) then best, nearest, at = key, far, y - spot.y end
+-- Returns the text position nearest to a point in the view.
+local function find_position_at_point(self, x, y)
+	--: is(self, ScrollableDocument); is(x, Number); is(y, Number)
+	--: returns(Optional(document_view.TextBlockPosition))
+	local nearest_key, nearest_distance, leaf_y = nil, huge, 0
+	--: is(nearest_key, Optional(String))
+	for key, leaf_position in pairs(self.leaf_positions) do
+		local distance = max(leaf_position.y - y, y - leaf_position.y - leaf_position.height, 0)
+		if distance < nearest_distance and self.viewed_document:has_text(key) then nearest_key, nearest_distance, leaf_y = key, distance, y - leaf_position.y end
 	end
-	return best and self.viewing:point(best, x, at)
+	return nearest_key and self.viewed_document:find_position_at_point(nearest_key, x, leaf_y)
 end
 
-local function scroll(self, by)
-	--: is(self, Part); is(by, Number)
+local function scroll_by(self, distance)
+	--: is(self, ScrollableDocument); is(distance, Number)
 	--: returns()
-	local place = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
-	local at = place:get_scroll_anchor()
-	at.item_offset_px = at.item_offset_px - by
-	place:set_scroll_anchor(at)
-	place.changes:record_change("")
+	local scroll_position = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
+	local scroll_anchor = scroll_position:get_scroll_anchor()
+	scroll_anchor.item_offset_px = scroll_anchor.item_offset_px - distance
+	scroll_position:set_scroll_anchor(scroll_anchor)
+	scroll_position.changes:record_change("")
 end
 
-local function drag(self, key, d)
-	--: is(self, Part); is(key, String); is(d, controls.DragEvent)
+local function on_drag(self, leaf_key, event)
+	--: is(self, ScrollableDocument); is(leaf_key, String); is(event, ui_control.DragEvent)
 	--: returns()
-	stop_timer(self)
-	if d.device == "touch" then return end
-	local spot = self.spots[key]
-	local x, y = d.x, (spot and spot.y or 0) + d.y
-	if d.is_start then self.start = self.viewing:point(key, d.x, d.y) end
-	local start = self.start
-	if not start then return end
-	local function extend()
-		local to = point_at(self, x, y)
-		if to then self.viewing:select(start, to) end
+	stop_autoscroll(self)
+	if event.device == "touch" then return end
+	local leaf_position = self.leaf_positions[leaf_key]
+	local x, y = event.x, (leaf_position and leaf_position.y or 0) + event.y
+	if event.is_start then self.drag_start = self.viewed_document:find_position_at_point(leaf_key, event.x, event.y) end
+	local drag_start = self.drag_start
+	if not drag_start then return end
+	local function extend_selection()
+		local focus = find_position_at_point(self, x, y)
+		if focus then self.viewed_document:set_selection(drag_start, focus) end
 	end
-	extend()
-	if d.is_end then
-		self.start = nil
+	extend_selection()
+	if event.is_end then
+		self.drag_start = nil
 		return
 	end
-	-- Beyond the edge it scrolls on, faster the farther away.
-	local function go_on()
-		local beyond = y < 0 and y or y > self.h and y - self.h or 0
-		if beyond == 0 then return end
-		scroll(self, beyond * STEP_PART)
-		extend()
-		self.timer = self.options.ui_state:get_timer_queue():schedule_after(STEP_MS, go_on)
+	local function autoscroll()
+		local overshoot = y < 0 and y or y > self.view_height and y - self.view_height or 0
+		if overshoot == 0 then return end
+		scroll_by(self, overshoot * AUTOSCROLL_FRACTION)
+		extend_selection()
+		self.autoscroll_timer = self.options.ui_state:get_timer_queue():schedule_after(AUTOSCROLL_INTERVAL_MS, autoscroll)
 	end
-	if y < 0 or y > self.h then self.timer = self.options.ui_state:get_timer_queue():schedule_after(STEP_MS, go_on) end
+	if y < 0 or y > self.view_height then self.autoscroll_timer = self.options.ui_state:get_timer_queue():schedule_after(AUTOSCROLL_INTERVAL_MS, autoscroll) end
 end
 
-local function follow(self, lead)
-	--: is(self, Part); is(lead, viewings.Lead)
+local function activate(self, activatable)
+	--: is(self, ScrollableDocument); is(activatable, document_view.Activatable)
 	--: returns()
-	local key = self.viewing:press(lead)
-	if key then self:start_at(key) end
+	local leaf_key = self.viewed_document:activate(activatable)
+	if leaf_key then self:scroll_to_leaf(leaf_key) end
 end
 
-local function press(self, key, p)
-	--: is(self, Part); is(key, String); is(p, controls.PressEvent)
-	local viewing = self.viewing
-	local lead = viewing:link_at(key, p.x, p.y)
-	if lead and p.press_count == 1 and not p.is_shift_pressed then return follow(self, lead) end
-	local at = viewing:point(key, p.x, p.y)
-	if not at then return viewing:unselect() end
-	if p.press_count == 2 then viewing:select_word(at) elseif p.press_count > 2 then viewing:select_block(at)
-	elseif p.is_shift_pressed and viewing.from then viewing:select(viewing.from, at) else viewing:select(at, at) end
+local function on_press(self, leaf_key, event)
+	--: is(self, ScrollableDocument); is(leaf_key, String); is(event, ui_control.PressEvent)
+	local viewed_document = self.viewed_document
+	local activatable = viewed_document:find_activatable_at_point(leaf_key, event.x, event.y)
+	if activatable and event.press_count == 1 and not event.is_shift_pressed then return activate(self, activatable) end
+	local position = viewed_document:find_position_at_point(leaf_key, event.x, event.y)
+	if not position then return viewed_document:clear_selection() end
+	if event.press_count == 2 then viewed_document:select_word(position) elseif event.press_count > 2 then viewed_document:select_text_block(position)
+	elseif event.is_shift_pressed and viewed_document.selection_anchor then viewed_document:set_selection(viewed_document.selection_anchor, position) else viewed_document:set_selection(position, position) end
 end
 
--- One letter or line further, from where the selection ends.
-local function extend(self, how)
-	--: is(self, Part); is(how, String)
+-- Returns whether there is a selection.
+local function move_selection_focus(self, direction)
+	--: is(self, ScrollableDocument); is(direction, document_view.Direction)
 	--: returns(Boolean)
-	local viewing = self.viewing
-	local from, to = viewing.from, viewing.to
-	if not from or not to then return false end
-	local next_to = viewing:beside(to, how)
-	if next_to then
-		viewing:select(from, next_to)
-		local key = viewing:key_with(next_to.text)
-		if key then self:show(key) end
+	local viewed_document = self.viewed_document
+	local anchor, focus = viewed_document.selection_anchor, viewed_document.selection_focus
+	if not anchor or not focus then return false end
+	local new_focus = viewed_document:find_adjacent_position(focus, direction)
+	if new_focus then
+		viewed_document:set_selection(anchor, new_focus)
+		local leaf_key = viewed_document:find_leaf_key_of_text_block(new_focus.text_block_index)
+		if leaf_key then self:scroll_into_view(leaf_key) end
 	end
 	return true
 end
 
-local function set_asks(self, so)
-	--: is(self, Part); is(so, Boolean)
+local function set_requests_focus(self, requests_focus)
+	--: is(self, ScrollableDocument); is(requests_focus, Boolean)
 	--: returns()
-	self.asks = so
-	for _, one in ipairs(self.controls) do one.is_focus_requested = so end
+	self.requests_focus = requests_focus
+	for _, control in ipairs(self.controls) do control.is_focus_requested = requests_focus end
 end
-function Part:ask() set_asks(self, true) end
-function Part:let_go() set_asks(self, false) end
-
-function Part:start_at(key)
-	--: is(key, String)
+-- Gives the document the keyboard focus as soon as its element is there.
+function ScrollableDocument:request_focus()
 	--: returns()
-	local index = self.viewing:index_of(key)
-	move(self, key, index, 0)
+	set_requests_focus(self, true)
 end
-
-function Part:show(key)
-	--: is(key, String)
+function ScrollableDocument:cancel_focus_request()
 	--: returns()
-	local spot = self.spots[key]
-	if spot and spot.y >= 0 and spot.y + spot.h <= self.h then return end
-	local index = self.viewing:index_of(key)
-	-- A piece above comes in at the top, one below at the bottom, and what is farther away where the eye is.
-	local offset = spot and spot.y < 0 and 0 or spot and max(0, self.h - spot.h) or self.h / 3
-	move(self, key, index, offset)
+	set_requests_focus(self, false)
 end
 
--- What Ctrl+F does with it (ui.search) --------------------------------------------------------------------------------------------
+function ScrollableDocument:scroll_to_leaf(leaf_key)
+	--: is(leaf_key, String)
+	--: returns()
+	local index = self.viewed_document:find_leaf_index(leaf_key)
+	set_scroll_anchor(self, leaf_key, index, 0)
+end
 
--- Where one is: at what is selected, or else at the first text that is seen.
-local function here(self)
-	--: is(self, Part)
-	--: returns(viewings.Point)
-	local viewing = self.viewing
-	local point = viewing:begins() or { text = 1, byte = 0 }
-	--: is(point, viewings.Point)
-	if viewing:begins() then return point end
-	local place = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
-	local keys, first = viewing:keys(), place.item_key and viewing:index_of(place.item_key) or 1
+-- Scrolls no further than it takes to show the leaf.
+function ScrollableDocument:scroll_into_view(leaf_key)
+	--: is(leaf_key, String)
+	--: returns()
+	local leaf_position = self.leaf_positions[leaf_key]
+	if leaf_position and leaf_position.y >= 0 and leaf_position.y + leaf_position.height <= self.view_height then return end
+	local index = self.viewed_document:find_leaf_index(leaf_key)
+	-- Leaves just above the view go to its top, leaves just below to its bottom, and others to a third of its height.
+	local offset = leaf_position and leaf_position.y < 0 and 0 or leaf_position and max(0, self.view_height - leaf_position.height) or self.view_height / 3
+	set_scroll_anchor(self, leaf_key, index, offset)
+end
+
+-- Search --------------------------------------------------------------------------------------------------------------------------
+
+-- Returns the start of the selection, or else of the first visible text.
+local function find_search_start(self)
+	--: is(self, ScrollableDocument)
+	--: returns(document_view.TextBlockPosition)
+	local viewed_document = self.viewed_document
+	local position = viewed_document:get_selection_start() or { text_block_index = 1, byte_offset = 0 }
+	--: is(position, document_view.TextBlockPosition)
+	if viewed_document:get_selection_start() then return position end
+	local scroll_position = self.options.ui_state:get_scroll_position(self.options.scroll_position_key)
+	local keys, first = viewed_document:list_leaf_keys(), scroll_position.item_key and viewed_document:find_leaf_index(scroll_position.item_key) or 1
 	for i = first, #keys do
-		local key = keys[i] or ""
-		if viewing:has_text(key) then
-			local piece = viewing:get_block_layout(key)
-			if piece then point.text = piece.from end
-			return point
+		local leaf_key = keys[i] or ""
+		if viewed_document:has_text(leaf_key) then
+			local leaf_layout = viewed_document:get_leaf_layout(leaf_key)
+			if leaf_layout then position.text_block_index = leaf_layout.first_text_block_index end
+			return position
 		end
 	end
-	return point
+	return position
 end
 
--- Looks through some more of it, now and in what follows, and goes to the first from where one was as soon as that is known.
-local function look(self)
-	--: is(self, Part)
+-- Searches in steps until the search is complete. Selects the first match after pending_search_start as soon as it's found.
+local function continue_search(self)
+	--: is(self, ScrollableDocument)
 	--: returns()
-	self.looking = nil
-	local viewing = self.viewing
-	local is_done, from = viewing:find_more(), self.seeks
-	if from and (is_done or viewing:has_found_from(from)) then
-		self.seeks = nil
-		local key = viewing:next(0, from)
-		if key then self:show(key) end
+	self.search_timer = nil
+	local viewed_document = self.viewed_document
+	local is_done, search_start = viewed_document:continue_search(), self.pending_search_start
+	if search_start and (is_done or viewed_document:has_match_from(search_start)) then
+		self.pending_search_start = nil
+		local leaf_key = viewed_document:select_match(0, search_start)
+		if leaf_key then self:scroll_into_view(leaf_key) end
 	end
-	if not is_done then self.looking = self.options.ui_state:get_timer_queue():schedule_after(0, function() look(self) end) end
+	if not is_done then self.search_timer = self.options.ui_state:get_timer_queue():schedule_after(0, function() continue_search(self) end) end
 end
 
-function searched(self)
-	--: is(self, Part)
-	--: returns(searching.SearchableContent)
-	local wanted = ""
-	-- What is searched is what is seen: our own, or an engine's.
-	local function engine()
-		--: returns(Optional(searching.SearchableContent))
-		local borrowed = self.options.borrowed
-		return borrowed and borrowed:is_shown() and borrowed.searchable_content or nil
+function create_searchable_content(self)
+	--: is(self, ScrollableDocument)
+	--: returns(ui_search.SearchableContent)
+	local search_text = ""
+	-- Returns nil while our own drawing is shown.
+	local function get_engine_content()
+		--: returns(Optional(ui_search.SearchableContent))
+		local web_element = self.options.engine_element
+		return web_element and web_element:is_shown() and web_element.searchable_content or nil
 	end
-	local before = nil
-	--: is(before, Optional(searching.SearchableContent))
-	local function find(text)
+	local previous_engine_content = nil
+	--: is(previous_engine_content, Optional(ui_search.SearchableContent))
+	local function set_search_text(text)
 		--: is(text, String)
 		--: returns()
-		local other = engine()
-		wanted, before = text, other
-		if other then return other.set_search_text(text) end
-		-- While somebody types, each letter counts from where they were at the first.
-		local origin = text ~= "" and (self.origin or here(self)) or nil
-		self.origin, self.seeks = origin, origin
-		self.viewing:find(text, true)
-		local looking = self.looking
-		if looking then self.options.ui_state:get_timer_queue():cancel_timer(looking) end
-		look(self)
+		local engine_content = get_engine_content()
+		search_text, previous_engine_content = text, engine_content
+		if engine_content then return engine_content.set_search_text(text) end
+		-- While the user types, each search starts where the first one started.
+		local search_start = text ~= "" and (self.search_start or find_search_start(self)) or nil
+		self.search_start, self.pending_search_start = search_start, search_start
+		self.viewed_document:set_search_text(text, true)
+		local search_timer = self.search_timer
+		if search_timer then self.options.ui_state:get_timer_queue():cancel_timer(search_timer) end
+		continue_search(self)
 	end
-	return { set_search_text = find, move_by_matches = function(by)
-		local other = engine()
-		if other then return other.move_by_matches(by) end
-		self.origin = nil
-		local key = self.viewing:next(by, here(self))
-		if key then self:show(key) end
+	return { set_search_text = set_search_text, move_by_matches = function(offset)
+		local engine_content = get_engine_content()
+		if engine_content then return engine_content.move_by_matches(offset) end
+		self.search_start = nil
+		local leaf_key = self.viewed_document:select_match(offset, find_search_start(self))
+		if leaf_key then self:scroll_into_view(leaf_key) end
 	end, get_state = function()
-		local borrowed, other = self.options.borrowed, engine()
-		if borrowed then borrowed.changes:record_read("") end
-		if other ~= before then
-			-- An engine has taken over, or is gone.
-			before = other
-			self.options.ui_state:get_timer_queue():schedule_after(0, function() find(wanted) end)
+		local web_element, engine_content = self.options.engine_element, get_engine_content()
+		if web_element then web_element.changes:record_read("") end
+		if engine_content ~= previous_engine_content then
+			-- The web engine has just become ready or has ended.
+			previous_engine_content = engine_content
+			self.options.ui_state:get_timer_queue():schedule_after(0, function() set_search_text(search_text) end)
 		end
-		if other then return other.get_state() end
-		local count, at, is_done = self.viewing:found_now()
-		-- The document has changed since.
-		if not is_done and not self.looking then self.looking = self.options.ui_state:get_timer_queue():schedule_after(0, function() look(self) end) end
-		return { match_count = count, current_match_index = at, is_complete = is_done, current_match_text = at and self.viewing:around_found(at) or "" }
+		if engine_content then return engine_content.get_state() end
+		local match_count, match_index, is_done = self.viewed_document:get_search_state()
+		-- After the document changes, its search starts again.
+		if not is_done and not self.search_timer then self.search_timer = self.options.ui_state:get_timer_queue():schedule_after(0, function() continue_search(self) end) end
+		return { match_count = match_count, current_match_index = match_index, is_complete = is_done, current_match_text = match_index and self.viewed_document:get_match_context(match_index) or "" }
 	end }
 end
 
-function Part:scroll_to_element_id(name)
-	--: is(name, String)
+-- Returns whether the document has an element with this id.
+function ScrollableDocument:scroll_to_element_id(element_id)
+	--: is(element_id, String)
 	--: returns(Boolean)
-	local key = self.viewing:go(name)
-	if key then self:start_at(key) end
-	return key ~= nil
+	local leaf_key = self.viewed_document:find_leaf_key_of_element_id(element_id)
+	if leaf_key then self:scroll_to_leaf(leaf_key) end
+	return leaf_key ~= nil
 end
 
--- Its elements --------------------------------------------------------------------------------------------------------------------
+-- Elements ------------------------------------------------------------------------------------------------------------------------
 
--- The rows and cells of a table, with their places in the piece; nil: it isn't one, or too large.
-local function rows_of(one)
-	--: is(one, viewings.Piece)
-	--: returns(Optional(List(Row)))
-	if one.said.role ~= "table" then return nil end
-	local rows, count = {}, 0
-	--: is(rows, List(Row))
-	local function walk(own, x, y, row)
-		--: is(own, placed.Placed); is(x, Number); is(y, Number); is(row, Optional(Row))
+-- Returns nil if the leaf isn't a table or if the table is too large.
+local function list_table_rows(leaf_layout)
+	--: is(leaf_layout, document_view.LeafLayout)
+	--: returns(Optional(List(AccessibleTableRow)))
+	if leaf_layout.accessibility.role ~= "table" then return nil end
+	local rows, cell_count = {}, 0
+	--: is(rows, List(AccessibleTableRow))
+	local function walk(fragment, x, y, row)
+		--: is(fragment, box_fragments.BoxFragment); is(x, Number); is(y, Number); is(row, Optional(AccessibleTableRow))
 		--: returns()
-		x, y = x + own.x, y + own.y
-		local element = own.element
+		x, y = x + fragment.x, y + fragment.y
+		local element = fragment.element
 		if element and element.name == "tr" then
-			row = { cells = {}, x = x, y = y, w = own.w, h = own.h }
-			--: is(row, Row)
+			row = { cells = {}, x = x, y = y, width = fragment.width, height = fragment.height }
+			--: is(row, AccessibleTableRow)
 			rows[#rows + 1] = row
 		elseif element and (element.name == "td" or element.name == "th") then
-			count = count + 1
-			-- Rows can be beside their cells in what is laid out, so they are found by where they are.
+			cell_count = cell_count + 1
+			-- In the fragment tree, cells can be siblings of their row instead of its children, so the row is found by position.
 			local parent = row or rows[#rows]
-			for _, other in ipairs(rows) do if y >= other.y - 0.5 and y < other.y + other.h then parent = other end end
-			if parent then parent.cells[#parent.cells + 1] = { name = tree.get_text_content(element):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", is_heading = element.name == "th", x = x, y = y, w = own.w, h = own.h } end
+			for _, candidate in ipairs(rows) do if y >= candidate.y - 0.5 and y < candidate.y + candidate.height then parent = candidate end end
+			if parent then parent.cells[#parent.cells + 1] = { name = dom_tree.get_text_content(element):gsub("%s+", " "):match("^%s*(.-)%s*$") or "", is_heading = element.name == "th", x = x, y = y, width = fragment.width, height = fragment.height } end
 			return
 		end
-		for _, child in ipairs(own.children) do walk(child, x, y, row) end
+		for _, child in ipairs(fragment.children) do walk(child, x, y, row) end
 	end
-	walk(one.body, 0, one.space_above, nil)
-	if count == 0 or count > MOST_CELLS then return nil end
+	walk(leaf_layout.fragment, 0, leaf_layout.space_above, nil)
+	if cell_count == 0 or cell_count > MAX_ACCESSIBLE_CELLS then return nil end
 	return rows
 end
 
---: Area = { x = Number, y = Number, w = Number, h = Number }
--- Each at its place; the size is that of the first.
-local function at_places(areas)
-	--: is(areas, Function({}, { List(Area) }))
+-- Puts each child into its rectangle. The first rectangle is also the size of the whole.
+local function create_fixed_layout_manager(get_rectangles)
+	--: is(get_rectangles, Function({}, { List(Rectangle) }))
 	--: returns(elements.LayoutManager)
 	return {
 		measure_intrinsic_widths = function() return 0, 0 end,
-		place_children = function(children, room)
-			--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
-			local all = areas()
-			local first = all[1]
+		place_children = function(children, available_space)
+			--: is(children, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
+			local rectangles = get_rectangles()
+			local first_rectangle = rectangles[1]
 			for i = 1, children.count do
-				local child, at = children.get_child(i), all[i]
-				if at then
-					child:measure(at.w, at.h)
-					child:set_position(at.x, at.y)
+				local child, rectangle = children.get_child(i), rectangles[i]
+				if rectangle then
+					child:measure(rectangle.width, rectangle.height)
+					child:set_position(rectangle.x, rectangle.y)
 				end
 			end
-			return first and first.w or room.width, first and first.h or 0
+			return first_rectangle and first_rectangle.width or available_space.width, first_rectangle and first_rectangle.height or 0
 		end,
 	}
 end
 
--- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a picture in it has arrived.
-local function arranged(self, key, name, areas)
-	--: is(self, Part); is(key, String); is(name, String); is(areas, Function({}, { List(Area) }))
+-- Returns the same layout manager as long as the leaf's layout is the same, as an element with another layout manager is laid out again.
+-- That way a leaf gets its new height as soon as an image in it is loaded.
+local function get_layout_manager(self, leaf_key, name, get_rectangles)
+	--: is(self, ScrollableDocument); is(leaf_key, String); is(name, String); is(get_rectangles, Function({}, { List(Rectangle) }))
 	--: returns(elements.LayoutManager)
-	local one, arranges = self.viewing:get_block_layout(key), self.arranges
-	local own = arranges[key]
-	if not own or own.of ~= one then
-		local new = { of = one, made = {} } --: is(new, Arranged)
-		arranges[key] = new
-		own = arranges[key]
+	local leaf_layout, leaf_layout_managers = self.viewed_document:get_leaf_layout(leaf_key), self.leaf_layout_managers
+	local entry = leaf_layout_managers[leaf_key]
+	if not entry or entry.leaf_layout ~= leaf_layout then
+		local new_entry = { leaf_layout = leaf_layout, layout_managers = {} } --: is(new_entry, LeafLayoutManagers)
+		leaf_layout_managers[leaf_key] = new_entry
+		entry = leaf_layout_managers[leaf_key]
 	end
-	local made = own.made[name]
-	if not made then
-		made = at_places(areas)
-		own.made[name] = made
+	local layout_manager = entry.layout_managers[name]
+	if not layout_manager then
+		layout_manager = create_fixed_layout_manager(get_rectangles)
+		entry.layout_managers[name] = layout_manager
 	end
-	return made
+	return layout_manager
 end
 
--- What is wider than its room can be moved from side to side by itself.
-local function sideways(wide, high)
-	--: is(wide, Function({}, { Number })); is(high, Function({}, { Number }))
+-- For a leaf that is wider than the view.
+local function create_sideways_layout(get_width, get_height)
+	--: is(get_width, Function({}, { Number })); is(get_height, Function({}, { Number }))
 	--: returns(elements.ScrollingLayout)
-	return { place_visible_items = function(items, room)
-		--: is(items, elements.LayoutChildren); is(room, elements.AvailableSpace)
-		local w, h = max(room.width, wide()), high()
-		-- From the side where the person begins to read; a page has its own, which is the left one for what reaches beyond.
-		local x = max(min(room.horizontal_scroll_position or 0, 0), room.width - w)
-		if room.is_right_to_left then x = -max(min(-(room.horizontal_scroll_position or 0), 0), room.width - w) end
-		room.horizontal_scroll_position = x
+	return { place_visible_items = function(items, available_space)
+		--: is(items, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
+		local width, height = max(available_space.width, get_width()), get_height()
+		-- In a right-to-left UI, scroll positions start at the right edge. Pages overflow to the right, so they always start at the left
+		-- edge.
+		local x = max(min(available_space.horizontal_scroll_position or 0, 0), available_space.width - width)
+		if available_space.is_right_to_left then x = -max(min(-(available_space.horizontal_scroll_position or 0), 0), available_space.width - width) end
+		available_space.horizontal_scroll_position = x
 		if items.count > 0 then
 			local child = items.get_child(1)
-			child:measure(w, h)
-			child:set_position(room.is_right_to_left and -x or x, 0)
+			child:measure(width, height)
+			child:set_position(available_space.is_right_to_left and -x or x, 0)
 		end
 		return 1, 0
 	end, find_item_delta_for_key = function() return nil end }
 end
 
--- For a view of a single thing.
--- What is in such a view is given to it as `only`.
-local function nobody()
+-- For views whose only item is their single_element.
+local function create_empty_item()
 	--: returns(elements.Element)
-	return { discriminator = "drawing", width = 0, height = 0, draw = nothing, draw_arguments = {} }
+	return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} }
 end
-local ONE = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function() return 1, true end, get_name = function() return "" end }
---: is(ONE, controls.ItemSource)
+local SINGLE_ITEM_SOURCE = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function() return 1, true end, get_name = function() return "" end }
+--: is(SINGLE_ITEM_SOURCE, ui_control.ItemSource)
 
--- The box that all of a link is in.
-local function around(lead)
-	--: is(lead, Optional(viewings.Lead))
-	--: returns(Area)
-	local x0, y0, x1, y1 = huge, huge, 0, 0
-	for _, rect in ipairs(lead and lead.rects or {}) do x0, y0, x1, y1 = min(x0, rect.x), min(y0, rect.y), max(x1, rect.x + rect.w), max(y1, rect.y + rect.h) end
-	if x0 == huge then return { x = 0, y = 0, w = 0, h = 0 } end
-	return { x = x0, y = y0, w = x1 - x0, h = y1 - y0 }
+local function get_bounding_box(activatable)
+	--: is(activatable, Optional(document_view.Activatable))
+	--: returns(Rectangle)
+	local left, top, right, bottom = huge, huge, 0, 0
+	for _, rectangle in ipairs(activatable and activatable.rectangles or {}) do left, top, right, bottom = min(left, rectangle.x), min(top, rectangle.y), max(right, rectangle.x + rectangle.width), max(bottom, rectangle.y + rectangle.height) end
+	if left == huge then return { x = 0, y = 0, width = 0, height = 0 } end
+	return { x = left, y = top, width = right - left, height = bottom - top }
 end
 
-local function item(self, key)
-	--: is(self, Part); is(key, String)
+local function create_leaf_element(self, leaf_key)
+	--: is(self, ScrollableDocument); is(leaf_key, String)
 	--: returns(elements.Element)
-	local viewing = self.viewing
-	local one = viewing:get_block_layout(key)
-	if not one then return { discriminator = "drawing", width = 0, height = 0, draw = nothing, draw_arguments = {} } end
-	local stamp, room = viewing:stamp(key), viewing.room.w
-	local is_wide = one.wide > room + 1
-	-- Whatever is kept from here has to go by what the piece is then.
-	local function now()
-		--: returns(viewings.Piece)
-		return viewing:get_block_layout(key) or one
+	local viewed_document = self.viewed_document
+	local leaf_layout = viewed_document:get_leaf_layout(leaf_key)
+	if not leaf_layout then return { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {} } end
+	local leaf_version, viewport_width = viewed_document:get_leaf_version(leaf_key), viewed_document.viewport.width
+	local needs_sideways_scrolling = leaf_layout.scrollable_width > viewport_width + 1
+	-- Functions that outlive this layout use the one that is current when they're called.
+	local function get_current_layout()
+		--: returns(document_view.LeafLayout)
+		return viewed_document:get_leaf_layout(leaf_key) or leaf_layout
 	end
-	local function whole()
-		--: returns(Area)
-		local own = now()
-		return { x = 0, y = 0, w = viewing.room.w, h = own.h }
+	local function get_leaf_rectangle()
+		--: returns(Rectangle)
+		return { x = 0, y = 0, width = viewed_document.viewport.width, height = get_current_layout().height }
 	end
 	local children = {}
 	--: is(children, List(elements.Element))
-	if is_wide then
-		local across = self.fills[key]
-		if not across then
-			across = sideways(function() return now().wide end, function() return now().h end)
-			self.fills[key] = across
+	if needs_sideways_scrolling then
+		local sideways_layout = self.sideways_layouts[leaf_key]
+		if not sideways_layout then
+			sideways_layout = create_sideways_layout(function() return get_current_layout().scrollable_width end, function() return get_current_layout().height end)
+			self.sideways_layouts[leaf_key] = sideways_layout
 		end
-		local inner = { discriminator = "drawing", width = 0, height = 0, draw = drawer(self, key, false, true), draw_arguments = stamp }
-		--: is(inner, elements.DrawingElement)
-		children[1] = { discriminator = "drawing", width = 0, height = 0, draw = drawer(self, key, true, false), draw_arguments = stamp }
-		children[2] = { discriminator = "view", key = "wide", single_element = inner, item_source = ONE, create_item_element = nobody, should_fit_content = true, scrolling_layout = across }
-	else children[1] = { discriminator = "drawing", width = 0, height = 0, draw = drawer(self, key, true, true), draw_arguments = stamp } end
-	local rows = rows_of(one)
+		local content_drawing = { discriminator = "drawing", width = 0, height = 0, draw = get_draw_function(self, leaf_key, "content"), draw_arguments = leaf_version }
+		--: is(content_drawing, elements.DrawingElement)
+		children[1] = { discriminator = "drawing", width = 0, height = 0, draw = get_draw_function(self, leaf_key, "container backgrounds"), draw_arguments = leaf_version }
+		children[2] = { discriminator = "view", key = "wide", single_element = content_drawing, item_source = SINGLE_ITEM_SOURCE, create_item_element = create_empty_item, should_fit_content = true, scrolling_layout = sideways_layout }
+	else children[1] = { discriminator = "drawing", width = 0, height = 0, draw = get_draw_function(self, leaf_key, "all"), draw_arguments = leaf_version } end
+	local rows = list_table_rows(leaf_layout)
 	if rows then
-		local lines = {}
-		--: is(lines, List(elements.Element))
-		for r, row in ipairs(rows) do
-			local cells = {}
-			--: is(cells, List(elements.Element))
-			for c, cell in ipairs(row.cells) do
-				cells[c] = { discriminator = "drawing", width = 0, height = 0, draw = nothing, draw_arguments = {}, control = { role = cell.is_heading and "columnheader" or "cell", name = cell.name } }
+		local row_elements = {}
+		--: is(row_elements, List(elements.Element))
+		for row_index, row in ipairs(rows) do
+			local cell_elements = {}
+			--: is(cell_elements, List(elements.Element))
+			for cell_index, cell in ipairs(row.cells) do
+				cell_elements[cell_index] = { discriminator = "drawing", width = 0, height = 0, draw = draw_nothing, draw_arguments = {}, control = { role = cell.is_heading and "columnheader" or "cell", name = cell.name } }
 			end
-			lines[r] = { discriminator = "group", control = { role = "row", name = "" }, children = cells, layout_manager = arranged(self, key, "row " .. r, function()
-				local own = rows_of(now())
-				local line, out = own and own[r], {}
-				--: is(out, List(Area))
-				for c, cell in ipairs(line and line.cells or {}) do out[c] = { x = cell.x - (line and line.x or 0), y = cell.y - (line and line.y or 0), w = cell.w, h = cell.h } end
-				return out
+			row_elements[row_index] = { discriminator = "group", control = { role = "row", name = "" }, children = cell_elements, layout_manager = get_layout_manager(self, leaf_key, "row " .. row_index, function()
+				local current_rows = list_table_rows(get_current_layout())
+				local current_row, rectangles = current_rows and current_rows[row_index], {}
+				--: is(rectangles, List(Rectangle))
+				for cell_index, cell in ipairs(current_row and current_row.cells or {}) do rectangles[cell_index] = { x = cell.x - (current_row and current_row.x or 0), y = cell.y - (current_row and current_row.y or 0), width = cell.width, height = cell.height } end
+				return rectangles
 			end) }
 		end
-		children[#children + 1] = { discriminator = "group", control = { role = "table", name = "" }, children = lines, layout_manager = arranged(self, key, "table", function()
-			local out = {}
-			--: is(out, List(Area))
-			for r, row in ipairs(rows_of(now()) or {}) do out[r] = { x = row.x, y = row.y, w = row.w, h = row.h } end
-			return out
+		children[#children + 1] = { discriminator = "group", control = { role = "table", name = "" }, children = row_elements, layout_manager = get_layout_manager(self, leaf_key, "table", function()
+			local rectangles = {}
+			--: is(rectangles, List(Rectangle))
+			for row_index, row in ipairs(list_table_rows(get_current_layout()) or {}) do rectangles[row_index] = { x = row.x, y = row.y, width = row.width, height = row.height } end
+			return rectangles
 		end) }
 	end
-	for i, lead in ipairs(one.leads) do
-		local function area()
-			--: returns(Area)
-			return around(now().leads[i])
+	for activatable_index, activatable in ipairs(leaf_layout.activatables) do
+		local function get_activatable_box()
+			--: returns(Rectangle)
+			return get_bounding_box(get_current_layout().activatables[activatable_index])
 		end
-		local name = key .. "\0" .. i
-		local ring = self.draws[name]
-		if not ring then
-			ring = function(list, _, _, _, status)
-				--: is(list, lists.DisplayList); is(status, elements.DrawingStatus)
+		local draw_key = leaf_key .. "\0" .. activatable_index
+		local draw_focus_ring = self.draw_functions[draw_key]
+		if not draw_focus_ring then
+			draw_focus_ring = function(display_list, _, _, _, status)
+				--: is(display_list, display_lists.DisplayList); is(status, elements.DrawingStatus)
 				if not status.is_focused or not status.is_focused_by_keyboard then return end
-				local own, at = (viewing:get_block_layout(key) or one).leads[i], area()
-				for _, rect in ipairs(own and own.rects or {}) do list:shape({ x = rect.x - at.x - 2, y = rect.y - at.y - 2, width = rect.w + 4, height = rect.h + 4, corner_radius = 3, border = 2 }, self.options.ring) end
+				local current_activatable, bounding_box = (viewed_document:get_leaf_layout(leaf_key) or leaf_layout).activatables[activatable_index], get_activatable_box()
+				for _, rectangle in ipairs(current_activatable and current_activatable.rectangles or {}) do display_list:shape({ x = rectangle.x - bounding_box.x - 2, y = rectangle.y - bounding_box.y - 2, width = rectangle.width + 4, height = rectangle.height + 4, corner_radius = 3, border = 2 }, self.options.focus_ring_color) end
 			end
-			--: is(ring, elements.DrawFunction)
-			self.draws[name] = ring
+			--: is(draw_focus_ring, elements.DrawFunction)
+			self.draw_functions[draw_key] = draw_focus_ring
 		end
-		children[#children + 1] = { discriminator = "drawing", key = "link " .. i, width = 0, height = 0, draw = ring, draw_arguments = { viewing.version }, control = { role = lead.to and "link" or "button", name = lead.name, is_expanded = lead.is_open, is_focusable = true, should_preserve_focus = nil, cursor_shape = "pointer",
-			press = function(p)
-				--: is(p, controls.PressEvent)
-				local own = now().leads[i] or lead
-				if p.device == "keyboard" or p.device == "reader" then return follow(self, own) end
-				-- Its box also has what stands beside it in the same lines.
-				local at = area()
-				press(self, key, { x = p.x + at.x, y = p.y + at.y, element_width = p.element_width, element_height = p.element_height, press_count = p.press_count, is_shift_pressed = p.is_shift_pressed, is_ctrl_pressed = p.is_ctrl_pressed, device = p.device })
+		children[#children + 1] = { discriminator = "drawing", key = "link " .. activatable_index, width = 0, height = 0, draw = draw_focus_ring, draw_arguments = { viewed_document.version }, control = { role = activatable.url and "link" or "button", name = activatable.accessible_name, is_expanded = activatable.is_expanded, is_focusable = true, should_preserve_focus = nil, cursor_shape = "pointer",
+			press = function(event)
+				--: is(event, ui_control.PressEvent)
+				local current_activatable = get_current_layout().activatables[activatable_index] or activatable
+				if event.device == "keyboard" or event.device == "reader" then return activate(self, current_activatable) end
+				-- The bounding box can contain other text from the same lines.
+				local bounding_box = get_activatable_box()
+				on_press(self, leaf_key, { x = event.x + bounding_box.x, y = event.y + bounding_box.y, element_width = event.element_width, element_height = event.element_height, press_count = event.press_count, is_shift_pressed = event.is_shift_pressed, is_ctrl_pressed = event.is_ctrl_pressed, device = event.device })
 			end,
-			on_key = function(e)
-				--: is(e, controls.Key)
-				if e.key_name ~= "enter" and (lead.to or e.key_name ~= " " and e.key_name ~= "space") or e.is_ctrl_pressed or e.is_alt_pressed or e.is_super_pressed then return false end
-				if not e.is_repeat then follow(self, now().leads[i] or lead) end
+			on_key = function(event)
+				--: is(event, ui_control.Key)
+				if event.key_name ~= "enter" and (activatable.url or event.key_name ~= " " and event.key_name ~= "space") or event.is_ctrl_pressed or event.is_alt_pressed or event.is_super_pressed then return false end
+				if not event.is_repeat then activate(self, get_current_layout().activatables[activatable_index] or activatable) end
 				return true
 			end } }
 	end
-	return { discriminator = "group", children = children, layout_manager = arranged(self, key, (is_wide and "wide" or "") .. (rows and " rows" or ""), function()
-		local out = { whole() }
-		--: is(out, List(Area))
-		if is_wide then out[#out + 1] = whole() end
-		if rows then out[#out + 1] = whole() end
-		for _, lead in ipairs(now().leads) do out[#out + 1] = around(lead) end
-		return out
-	end), control = { role = rows and "group" or one.said.role, name = rows and "" or one.said.name, cursor_shape = one.to >= one.from and "text" or nil,
-		press = function(p) press(self, key, p) end, on_drag = function(d) drag(self, key, d) end } }
+	return { discriminator = "group", children = children, layout_manager = get_layout_manager(self, leaf_key, (needs_sideways_scrolling and "wide" or "") .. (rows and " rows" or ""), function()
+		local rectangles = { get_leaf_rectangle() }
+		--: is(rectangles, List(Rectangle))
+		if needs_sideways_scrolling then rectangles[#rectangles + 1] = get_leaf_rectangle() end
+		if rows then rectangles[#rectangles + 1] = get_leaf_rectangle() end
+		for _, activatable in ipairs(get_current_layout().activatables) do rectangles[#rectangles + 1] = get_bounding_box(activatable) end
+		return rectangles
+	end), control = { role = rows and "group" or leaf_layout.accessibility.role, name = rows and "" or leaf_layout.accessibility.name, cursor_shape = leaf_layout.last_text_block_index >= leaf_layout.first_text_block_index and "text" or nil,
+		press = function(event) on_press(self, leaf_key, event) end, on_drag = function(event) on_drag(self, leaf_key, event) end } }
 end
 
-local EXTENDS = { left = "before", right = "after", up = "above", down = "below", home = "first", ["end"] = "last" }
---: is(EXTENDS, Map(String, String))
+local SELECTION_DIRECTIONS_BY_KEY = { left = "before", right = "after", up = "above", down = "below", home = "first", ["end"] = "last" }
+--: is(SELECTION_DIRECTIONS_BY_KEY, Map(String, document_view.Direction))
 
-function Part:create_element(key, grows)
-	--: is(key, String); is(grows, Boolean)
+-- Returns the same element each time for the same arguments. Its content updates by itself.
+-- fits_content: the element is no higher than its content.
+function ScrollableDocument:create_element(key, fits_content)
+	--: is(key, String); is(fits_content, Boolean)
 	--: returns(elements.Element)
-	-- Always the same one for a key: what's in it is made anew by itself.
-	local name = key .. (grows and "\0grows" or "")
-	local known = self.known[name]
-	if known then return known end
-	local viewing, options = self.viewing, self.options
-	local source = { count_items = function() return #viewing:keys() end, find_key_at = function(i) return viewing:keys()[i] end, find_index_of = function(name) return viewing:index_of(name) end, get_name = function() return "" end }
-	--: is(source, controls.ItemSource)
-	-- Notes where each piece is, for what reaches over several of them.
-	local lines = { place_visible_items = function(items, room, index, offset)
-		--: is(items, elements.LayoutChildren); is(room, elements.AvailableSpace); is(index, Number); is(offset, Number)
-		self.spots, self.h = {}, room.height or 0
-		local names = viewing:keys()
-		local own = { count = items.count, get_child = function(i)
+	local element_key = key .. (fits_content and "\0grows" or "")
+	local known_element = self.elements_by_key[element_key]
+	if known_element then return known_element end
+	local viewed_document, options = self.viewed_document, self.options
+	local item_source = { count_items = function() return #viewed_document:list_leaf_keys() end, find_key_at = function(i) return viewed_document:list_leaf_keys()[i] end, find_index_of = function(name) return viewed_document:find_leaf_index(name) end, get_name = function() return "" end }
+	--: is(item_source, ui_control.ItemSource)
+	-- Records the position of each visible leaf, for selections across leaves.
+	local leaf_list_layout = { place_visible_items = function(items, available_space, index, offset)
+		--: is(items, elements.LayoutChildren); is(available_space, elements.AvailableSpace); is(index, Number); is(offset, Number)
+		self.leaf_positions, self.view_height = {}, available_space.height or 0
+		local leaf_keys = viewed_document:list_leaf_keys()
+		local observed_items = { count = items.count, get_child = function(i)
 			--: is(i, Number)
-			local child, name = items.get_child(i), names[i] or ""
-			local spot = { y = huge, h = 0 }
-			--: is(spot, Spot)
-			self.spots[name] = spot
-			return noted(child, spot)
+			local child, leaf_key = items.get_child(i), leaf_keys[i] or ""
+			local leaf_position = { y = huge, height = 0 }
+			--: is(leaf_position, LeafPosition)
+			self.leaf_positions[leaf_key] = leaf_position
+			return observe_child(child, leaf_position)
 		end }
-		--: is(own, elements.LayoutChildren)
-		return arrange.scrolling_list_layout.place_visible_items(own, room, index, offset)
+		--: is(observed_items, elements.LayoutChildren)
+		return layout_functions.scrolling_list_layout.place_visible_items(observed_items, available_space, index, offset)
 	end, find_item_delta_for_key = function() return nil end }
-	--: is(lines, elements.ScrollingLayout)
-	local fitted = {
+	--: is(leaf_list_layout, elements.ScrollingLayout)
+	local layout_manager = {
 		measure_intrinsic_widths = function() return 0, 600 end,
-		place_children = function(children, room)
-			--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
-			local screen = options.screen()
-			viewing:fit(room.width, room.height or 0, screen.w, screen.h, screen.density)
-			local canvas_of, pieces = children.get_child(1), children.get_child(2)
-			local _, high = pieces:measure(room.width, room.height or 0)
-			if not grows then high = room.height or 0 end
-			pieces:set_position(0, 0)
-			canvas_of:measure(room.width, high)
-			canvas_of:set_position(0, 0)
-			return room.width, high
+		place_children = function(children, available_space)
+			--: is(children, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
+			local screen = options.get_screen()
+			local viewport = { width = available_space.width, height = available_space.height or 0, screen_width = screen.width, screen_height = screen.height, device_pixel_ratio = screen.device_pixel_ratio } --: is(viewport, document_view.Viewport)
+			viewed_document:set_viewport(viewport)
+			local canvas_child, view_child = children.get_child(1), children.get_child(2)
+			local _, view_height = view_child:measure(available_space.width, available_space.height or 0)
+			if not fits_content then view_height = available_space.height or 0 end
+			view_child:set_position(0, 0)
+			canvas_child:measure(available_space.width, view_height)
+			canvas_child:set_position(0, 0)
+			return available_space.width, view_height
 		end,
 	}
-	--: is(fitted, elements.LayoutManager)
-	local is = { role = "document", name = options.name(), is_focusable = true, is_focus_requested = self.asks,
-		on_focus_change = function() self:let_go() end,
+	--: is(layout_manager, elements.LayoutManager)
+	local control = { role = "document", name = options.get_accessible_name(), is_focusable = true, is_focus_requested = self.requests_focus,
+		on_focus_change = function() self:cancel_focus_request() end,
 		get_copied_text = function()
-			local text = viewing:selected()
+			local text = viewed_document:get_selected_text()
 			return text ~= "" and text or nil
 		end,
-		on_key = function(e)
-			--: is(e, controls.Key)
-			if e.is_alt_pressed or e.is_super_pressed then return false end
-			if e.is_ctrl_pressed then
-				if e.key_name == "a" and not e.is_shift_pressed then
-					viewing:select_all()
+		on_key = function(event)
+			--: is(event, ui_control.Key)
+			if event.is_alt_pressed or event.is_super_pressed then return false end
+			if event.is_ctrl_pressed then
+				if event.key_name == "a" and not event.is_shift_pressed then
+					viewed_document:select_all()
 					return true
 				end
-				if e.key_name ~= "home" and e.key_name ~= "end" then return false end
+				if event.key_name ~= "home" and event.key_name ~= "end" then return false end
 			end
-			if e.key_name == "escape" and viewing.from then
-				viewing:unselect()
+			if event.key_name == "escape" and viewed_document.selection_anchor then
+				viewed_document:clear_selection()
 				return true
 			end
-			local how = e.is_shift_pressed and EXTENDS[e.key_name or ""]
-			if how then return extend(self, how) end
-			if e.key_name == "home" or e.key_name == "end" then
-				local count = #viewing:keys()
-				if e.key_name == "home" then move(self, nil, 1, 0) else move(self, viewing:keys()[count], max(1, count), -huge) end
+			local direction = event.is_shift_pressed and SELECTION_DIRECTIONS_BY_KEY[event.key_name or ""]
+			if direction then return move_selection_focus(self, direction) end
+			if event.key_name == "home" or event.key_name == "end" then
+				local leaf_count = #viewed_document:list_leaf_keys()
+				if event.key_name == "home" then set_scroll_anchor(self, nil, 1, 0) else set_scroll_anchor(self, viewed_document:list_leaf_keys()[leaf_count], max(1, leaf_count), -huge) end
 				return true
 			end
 			return false
-		end } --: is(is, controls.ControlProperties)
-	self.controls[#self.controls + 1] = is
-	local view = { discriminator = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), scroll_bar_state = self.scroll_bar_state, should_fit_content = grows, item_source = source, scrolling_layout = lines, create_item_element = function(name) return item(self, name) end, control = is }
+		end } --: is(control, ui_control.ControlProperties)
+	self.controls[#self.controls + 1] = control
+	local view = { discriminator = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), scroll_bar_state = self.scroll_bar_state, should_fit_content = fits_content, item_source = item_source, scrolling_layout = leaf_list_layout, create_item_element = function(name) return create_leaf_element(self, name) end, control = control }
 	--: is(view, elements.ViewElement)
-	local whole = { discriminator = "group", key = key, layout_manager = fitted, children = { elements.create_part("canvas", function()
-		return { discriminator = "drawing", width = 0, height = 0, draw = canvas, draw_arguments = { viewing:canvas() } }
+	local document_group = { discriminator = "group", key = key, layout_manager = layout_manager, children = { elements.create_part("canvas", function()
+		return { discriminator = "drawing", width = 0, height = 0, draw = draw_canvas, draw_arguments = { viewed_document:get_canvas_color() } }
 	end, ""), view } }
-	--: is(whole, elements.GroupElement)
-	local borrowed, shown = options.borrowed, whole
-	--: is(shown, elements.Element)
-	if borrowed then
-		local fits = { measure_intrinsic_widths = fitted.measure_intrinsic_widths, place_children = function(children, room)
-			--: is(children, elements.LayoutChildren); is(room, elements.AvailableSpace)
+	--: is(document_group, elements.GroupElement)
+	local web_element, shown_element = options.engine_element, document_group
+	--: is(shown_element, elements.Element)
+	if web_element then
+		local engine_layout_manager = { measure_intrinsic_widths = layout_manager.measure_intrinsic_widths, place_children = function(children, available_space)
+			--: is(children, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
 			local child = children.get_child(1)
-			borrowed:fit(room.width, room.height or 0, options.screen().density)
-			local _, high = child:measure(room.width, room.height or 0)
+			web_element:set_viewport(available_space.width, available_space.height or 0, options.get_screen().device_pixel_ratio)
+			local _, height = child:measure(available_space.width, available_space.height or 0)
 			child:set_position(0, 0)
-			return room.width, high
+			return available_space.width, height
 		end }
-		--: is(fits, elements.LayoutManager)
-		shown = { discriminator = "group", key = key, layout_manager = fits, children = { elements.create_part("way", function() return borrowed:element() or whole end, "") } }
+		--: is(engine_layout_manager, elements.LayoutManager)
+		shown_element = { discriminator = "group", key = key, layout_manager = engine_layout_manager, children = { elements.create_part("way", function() return web_element:create_element() or document_group end, "") } }
 	end
-	self.known[name] = shown
-	return shown
+	self.elements_by_key[element_key] = shown_element
+	return shown_element
 end
 
-M.Part = Part
+M.ScrollableDocument = ScrollableDocument
 
 return M

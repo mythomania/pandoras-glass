@@ -6,7 +6,7 @@ local support = ...
 local eq = support.eq
 local html = require("pages.html")
 local json = require("web.json")
-local tokens = require("pages.html_tokens")
+local tokens = require("pages.html_tokenizer")
 local tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
@@ -77,12 +77,12 @@ function T.trees_are_those_of_browsers()
 				local got = ""
 				if context then
 					local kind, word = context:match("^(%a+) (%S+)$")
-					local at = kind == "svg" and tree.element(word or "", {}, -1, "svg") or kind == "math" and tree.element(word or "", {}, -1, "math") or tree.element(context, {}, -1, "html")
+					local at = kind == "svg" and tree.create_element(word or "", {}, -1, "svg") or kind == "math" and tree.create_element(word or "", {}, -1, "math") or tree.create_element(context, {}, -1, "html")
 					local root, contents = html.parse_fragment(source, at)
 					got = joined(lines_of(root, contents, 0))
 				else
-					local page, contents = html.read(source)
-					local all = tree.element("", {}, -1, "html")
+					local page, contents = html.parse_page(source)
+					local all = tree.create_element("", {}, -1, "html")
 					tree.append_child(all, page.root)
 					got = joined(lines_of(all, contents, 0))
 				end
@@ -97,7 +97,7 @@ function T.trees_are_those_of_browsers()
 	eq(scripts, 14, "the tests of browsers that run scripts")
 end
 
-local STATES = { ["Data state"] = "data", ["PLAINTEXT state"] = "plain", ["RCDATA state"] = "words", ["RAWTEXT state"] = "raw", ["Script data state"] = "script", ["CDATA section state"] = "cdata" }
+local STATES = { ["Data state"] = "data", ["PLAINTEXT state"] = "plaintext", ["RCDATA state"] = "rcdata", ["RAWTEXT state"] = "rawtext", ["Script data state"] = "script_data", ["CDATA section state"] = "cdata" }
 --: is(STATES, Map(String, String))
 
 local function pairs_of(attributes)
@@ -165,24 +165,24 @@ function T.tokens_are_those_of_the_standard()
 			for _, state in ipairs(#states > 0 and states or { "Data state" }) do
 				local within = STATES[text_in(state)] or error("no state " .. text_in(state))
 				local source = said(fields.input)
-				local all = tokens.new(within == "cdata" and "<![CDATA[" .. source or source)
-				all.has_cdata = within == "cdata"
-				all.within = within == "words" and "words" or within == "raw" and "raw" or within == "script" and "script" or within == "plain" and "plain" or "data"
-				all.until_name = fields.lastStartTag and text_in(fields.lastStartTag) or "NONE"
+				local all = tokens.create_tokenizer(within == "cdata" and "<![CDATA[" .. source or source)
+				all.is_cdata_allowed = within == "cdata"
+				all.tokenizer_state = within == "cdata" and "data" or within
+				all.appropriate_end_tag_name = fields.lastStartTag and text_in(fields.lastStartTag) or "NONE"
 				local got, before = {}, ""
 				--: is(got, List(String))
 				while true do
-					local kind = all:next()
-					if kind == "over" then break end
+					local kind = all:read_next_token()
+					if kind == "end_of_file" then break end
 					if kind == "text" then
 						if before == "text" then got[#got] = (got[#got] or "") .. all.text elseif all.text ~= "" then got[#got + 1] = "text " .. all.text end
 					elseif kind == "comment" then got[#got + 1] = "comment"
 					elseif kind == "doctype" then
-						got[#got + 1] = ("doctype %s|%s|%s|%s"):format(all.name, all.has_public and all.public or "-", all.has_system and all.system or "-", tostring(all.is_broken))
-					elseif kind == "start" then got[#got + 1] = "start " .. all.name .. " " .. pairs_of(all.attributes) .. (all.is_closed and "/" or "")
+						got[#got + 1] = ("doctype %s|%s|%s|%s"):format(all.name, all.has_public_identifier and all.public_identifier or "-", all.has_system_identifier and all.system_identifier or "-", tostring(all.is_force_quirks))
+					elseif kind == "start_tag" then got[#got + 1] = "start " .. all.name .. " " .. pairs_of(all.attributes) .. (all.is_self_closing and "/" or "")
 					else
 						got[#got + 1] = "end " .. all.name
-						all.within = "data"
+						all.tokenizer_state = "data"
 					end
 					before = kind
 				end
@@ -198,7 +198,7 @@ end
 local function quiet(source)
 	--: is(source, String)
 	--: returns(String)
-	return html.serialize(html.quieted((html.read(source))).root)
+	return html.serialize(html.sanitize_page((html.parse_page(source))).root)
 end
 
 function T.a_quieted_page_keeps_what_is_shown()
@@ -212,18 +212,18 @@ end
 
 function T.what_is_written_is_the_same_again()
 	for _, source in ipairs({ "<pre>\n\nx</pre><textarea>\n\n&lt;b></textarea>", '<p title="&quot;&nbsp;<&amp;">a&nbsp;&lt;<br>b', "<svg viewBox='0 0 1 1'><foreignObject><p>x</foreignObject></svg>", "<style>a > b & c</style><xmp><b></xmp>" }) do
-		local once = html.serialize(html.read(source).root)
-		eq(html.serialize(html.read(once).root), once)
+		local once = html.serialize(html.parse_page(source).root)
+		eq(html.serialize(html.parse_page(once).root), once)
 	end
-	eq(html.serialize(html.read('<p b="1" a=\'"<>\'>&amp;&lt;&gt;"').root), '<html><head></head><body><p a="&quot;&lt;&gt;" b="1">&amp;&lt;&gt;"</p></body></html>')
+	eq(html.serialize(html.parse_page('<p b="1" a=\'"<>\'>&amp;&lt;&gt;"').root), '<html><head></head><body><p a="&quot;&lt;&gt;" b="1">&amp;&lt;&gt;"</p></body></html>')
 end
 
 function T.elements_know_where_they_began()
 	local source = "<!doctype html>\r\n<body>ä<b>x<p>y</b>z"
-	local page = html.read(source)
+	local page = html.parse_page(source)
 	local places = {}
 	--: is(places, List(String))
-	for i, element in ipairs(tree.list_elements_by_name(page.root, nil)) do places[i] = element.name .. " " .. element.from_byte end
+	for i, element in ipairs(tree.list_descendant_elements(page.root)) do places[i] = element.name .. " " .. element.start_byte end
 	eq(table.concat(places, ", "), "head -1, body 17, b 25, p 29, b 25")
 	eq(source:sub(26, 28), "<b>")
 end
@@ -231,7 +231,7 @@ end
 function T.charsets()
 	local function reads(bytes, said, text)
 		--: is(bytes, String); is(said, Optional(String)); is(text, String)
-		local got, why = html.decoded(bytes, said)
+		local got, why = html.decode_to_utf8(bytes, said)
 		eq(got, text, why)
 	end
 	reads("\239\187\191ä", "windows-1252", "ä")
@@ -252,7 +252,7 @@ function T.charsets()
 	-- As many replacements as browsers make: one for each beginning that could have been a letter.
 	reads("a\240\159\152b\192\175\237\160\128\255", "utf-8", "a\239\191\189b" .. ("\239\191\189"):rep(6))
 	for charset, why in pairs({ ["iso-2022-jp"] = "The character encoding iso-2022-jp isn't supported.", ["klingon"] = "Unknown character encoding “klingon”." }) do
-		local text, told = html.decoded("a", charset)
+		local text, told = html.decode_to_utf8("a", charset)
 		eq(text, nil)
 		eq(told, why)
 	end
@@ -261,24 +261,24 @@ end
 -- Pages made to take long or to be too deep: a quarter of a megabyte of the same.
 function T.hostile_pages_are_read()
 	for _, part in ipairs({ "<div>", "<b>", "<a><div>", "<table><tr><td>", "<table>", "<svg><p>", "<svg>", "<template>", "<select><option>x", "<object><p><b>", "<!--", "</", "<a =", "&a", "<b><i><u></b>x</i>", "</x>", "<title></titl", "<a><table><a>", "<" }) do
-		local page = html.read(part:rep(math.floor(2 ^ 18 / #part)))
+		local page = html.parse_page(part:rep(math.floor(2 ^ 18 / #part)))
 		local deepest, todo, depths = 0, { page.root }, { 1 }
 		--: is(todo, List(tree.Element)); is(depths, List(Number))
 		while #todo > 0 do
 			local element, depth = table.remove(todo), table.remove(depths) or 0
 			deepest = math.max(deepest, depth)
-			for _, node in ipairs(element and element.nodes or {}) do
+			for _, node in ipairs(element and element.child_nodes or {}) do
 				if node.discriminator == "element" then todo[#todo + 1], depths[#depths + 1] = node, depth + 1 else continue end
 			end
 		end
 		assert(deepest <= 513, part .. " is " .. deepest .. " deep")
-		html.serialize(html.quieted(page).root)
+		html.serialize(html.sanitize_page(page).root)
 	end
 	-- Each paragraph opens all of the formats again.
 	local formats = {}
 	--: is(formats, List(String))
 	for i = 1, 500 do formats[i] = "<b a=" .. i .. ">" end
-	assert(#tree.list_elements_by_name(html.read(table.concat(formats) .. ("<p>x"):rep(20000)).root, nil) < 400000)
+	assert(#tree.list_descendant_elements(html.parse_page(table.concat(formats) .. ("<p>x"):rep(20000)).root) < 400000)
 end
 
 return T
