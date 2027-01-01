@@ -1,10 +1,13 @@
--- Carries out what files.save_queue asks for. Used in its companion process, and in the program itself if there is no such process.
+-- Carries out the commands of files.save_queue, in its worker process, or in the app itself if that process can't be started.
 --
---   work(files, memory) -> perform; perform(words) -> "" or what went wrong. It blocks. Each can be repeated without harm:
---     "replace", path, bytes: files.file_system's replace_file
---     "begin", path: an empty file. "write", path, offset, text: into a file that was begun. "end", path: no more is written to it
---     "go on", path, content: more is to be written to a file that another process has begun. content: what is in it already
---     "remove", path
+-- Returns a blocking function that takes the parameters of a command and returns "" or an error message. Each command can be repeated
+-- without harm:
+--   "replace", path, bytes: Calls FileSystem.replace_file.
+--   "create", path: Creates an empty file and keeps it open. Removes an existing one.
+--   "write", path, offset, text: Writes to a file that is open.
+--   "continue", path, content: Opens a file that another process had created. content: What was written to it so far.
+--   "close", path
+--   "remove", path: Succeeds if the file doesn't exist.
 local on_disk = require("files.file_system")
 local memories = require("bind.memory")
 
@@ -40,7 +43,7 @@ return function(files, memory)
 		if is_written then is_written, error_message = file:write(memory.view(text)) end
 		return is_written and "" or error_message or "it can't be written"
 	end
-	-- In a new file, as files.file_system doesn't open existing ones for writing.
+	-- files.file_system doesn't open existing files for writing, so this replaces the file with a copy.
 	local function continue_file(path, content)
 		--: is(path, String); is(content, String)
 		--: returns(String)
@@ -67,10 +70,10 @@ return function(files, memory)
 	return function(command)
 		--: is(command, List(String))
 		local command_name, path = command[1], command[2] or ""
-		if command_name == "begin" then return create_file(path)
+		if command_name == "create" then return create_file(path)
 		elseif command_name == "write" then return write_range(path, tonumber(command[3]) or 0, command[4] or "")
-		elseif command_name == "go on" then return continue_file(path, command[3] or "")
-		elseif command_name == "end" then close_file(path) return ""
+		elseif command_name == "continue" then return continue_file(path, command[3] or "")
+		elseif command_name == "close" then close_file(path) return ""
 		elseif command_name == "remove" then
 			close_file(path)
 			if not files.status(path) then return "" end
@@ -80,6 +83,6 @@ return function(files, memory)
 			local is_written, error_message = files.replace_file(path, command[3] or "")
 			return is_written and "" or error_message or "it can't be written"
 		end
-		return "unknown order"
+		return "unknown command"
 	end
 end

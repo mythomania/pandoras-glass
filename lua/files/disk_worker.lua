@@ -1,7 +1,5 @@
--- Runs in the process that waits for a disk on behalf of the program (files.disks): handles one request at a time until the program exits. If that happens during a write, a temporary
--- file remains, and the target is unchanged.
---
---   companion(sys): worker_process.lua's Inside
+-- Accesses a disk for files.disks in a process of its own. Handles one request at a time until the app closes the connection. If the
+-- process ends during a write, a temporary file can remain, and the destination is unchanged.
 local apart_values = require("library_process.protocol")
 local worker_processes = require("worker_process")
 local disk_work = require("files.disk_worker_tasks")
@@ -31,6 +29,6 @@ return function(sys)
 			own:send(apart_values.write(answer))
 		end
 	end, on_ended = function() is_gone = true end })
-	-- What goes on by itself does so whenever no request is there.
+	-- Background work only continues while there is no request.
 	while not is_gone do sys.wait(go_on() and 0 or -1) end
 end

@@ -1,6 +1,7 @@
--- The entry point of the process that saves files for files.save_queue, a new LuaJIT process. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it should only connect other modules:
+-- The entry point of the process that saves files for files.save_queue. It runs outside of the sandbox (sandbox.lua) and isn't
+-- type-checked, so it must only connect other modules.
 --
---   save_worker_start.lua ROOT PARENT, as described in worker_process.lua
+-- Arguments: ROOT PARENT, as described in worker_process.lua.
 local root, parent = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")

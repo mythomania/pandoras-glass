@@ -1,20 +1,19 @@
--- File identities for implementations that only have paths: a file keeps its identity when it's renamed, and a new file at its old path gets another one. Only knows of changes made
--- through the same `identities`; a file renamed by others counts as another file.
+-- Identifies files for implementations that only know their paths. A file keeps its identity when it's renamed, and a new file at its old
+-- path gets another one. Only considers changes that are recorded here, so a file that others rename counts as another file.
 --
---   identities.new() -> { of(path) -> a String that is unique to this file, renamed(from, to), removed(path), joined(path, other) }: joined: `path` is another place of the file `other`
---   A folder contains everything whose path begins with its own and "/"
+-- Each change also applies to everything below the path.
 local M = {}
 
 --: PathIdentities = { get_identity = Function({ String }, { String }), record_rename = Function({ String, String }, {}), record_removal = Function({ String }, {}), record_hard_link = Function({ String, String }, {}) }
 
 function M.new()
 	--: returns(PathIdentities)
-	-- Only for paths whose file has changed. Others are identified by their folder's identity and their name.
+	-- Only contains paths whose files have changed. All others are identified by the identity of their folder and their name.
 	local identity_by_path, identity_count = {}, 0
 	--: is(identity_by_path, Map(String, String))
 	local function create_identity()
 		identity_count = identity_count + 1
-		-- Can't be a path, because of the zero byte.
+		-- The zero byte distinguishes it from all paths.
 		return "\0" .. identity_count
 	end
 	local function get_identity(path)
@@ -26,7 +25,8 @@ function M.new()
 		if not parent_path or not name then return path end
 		return get_identity(parent_path) .. "/" .. name
 	end
-	-- Removes and returns the identities of the path and everything below it.
+	-- Removes the identities of the path and everything below it, and gives the path a new one. Returns the removed identities by what
+	-- follows the path.
 	local function take_identities(path)
 		--: is(path, String)
 		--: returns(Map(String, String))

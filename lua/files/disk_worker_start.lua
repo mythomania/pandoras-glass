@@ -1,6 +1,7 @@
--- Entry point of the process of files.disks. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it must only connect other modules.
+-- The entry point of the process that accesses a disk for files.disks. It runs outside of the sandbox (sandbox.lua) and isn't type-checked,
+-- so it must only connect other modules.
 --
---   disk_worker_start.lua ROOT PARENT [low], as in worker_process.lua. low: it has low priority
+-- Arguments: ROOT PARENT [low], as described in worker_process.lua. low: Run with low priority.
 local root, parent, how = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")

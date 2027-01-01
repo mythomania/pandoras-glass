@@ -1,19 +1,17 @@
--- Temporary files for other programs that need content as a named file, such as file managers.
---
---   passing({ files, now_unix_seconds, directory }) -> { put, tidy }; files: files.file_system's Files; directory: used by nothing else
---   put(name, bytes) -> the path of a file with these bytes and this name, as far as the name is possible; or nil and why
---   tidy(): removes files older than a day. Programs don't report when they are done, and a clipboard can keep a path for a long time
+-- Temporary files for programs that need content as a named file, such as file managers.
 local on_disk = require("files.file_system")
 local path = require("path")
 
--- Each file has its own directory, because names can be equal. The directories are reused, so their number is limited.
+-- Each file has its own folder, because names can be equal. The folders are reused, so their number is limited.
 local MAX_FOLDERS, MAX_AGE_SECONDS = 64, 86400
 
+-- directory: Must not be used by anything else.
 --: Options = { files = on_disk.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
 
 local M = {}
 
--- Removes characters that names can't have, and anything that would lead to another directory. ext4 and others allow 255 bytes.
+-- Removes control characters and anything that would lead to another directory. Limits the name to 200 bytes, because ext4 and others allow
+-- 255.
 function M.sanitize_file_name(name)
 	--: is(name, String)
 	--: returns(String)
@@ -25,6 +23,11 @@ function M.sanitize_file_name(name)
 	return sanitized_name ~= "" and sanitized_name or "Untitled"
 end
 
+-- Returns two functions:
+-- put(name, bytes): Creates a file with this content, and with this name as far as that is possible. Returns its path, or nil and an error
+--   message.
+-- tidy(): Removes files that are older than a day. Programs don't say when they no longer need a file, and a clipboard can keep a path for
+--   a long time.
 function M.create_temporary_files(options)
 	--: is(options, Options)
 	local files, last_folder_number = options.files, 0
@@ -33,7 +36,7 @@ function M.create_temporary_files(options)
 		--: returns(String)
 		return path.join(options.directory, ("%02d"):format(folder_number))
 	end
-	-- The age of the newest file there in seconds; math.huge if it's empty.
+	-- In seconds. Returns math.huge if the folder is empty.
 	local function get_newest_file_age(folder_number)
 		--: is(folder_number, Number)
 		--: returns(Number)
@@ -52,7 +55,7 @@ function M.create_temporary_files(options)
 	return { put = function(name, bytes)
 			--: is(name, String)
 			--: is(bytes, String)
-			-- An empty directory, or the one with the oldest file.
+			-- Use an empty folder, or else the one whose file is the oldest.
 			local chosen_folder_number, max_age = last_folder_number % MAX_FOLDERS + 1, -1
 			for i = 1, MAX_FOLDERS do
 				local folder_number = (last_folder_number + i - 1) % MAX_FOLDERS + 1

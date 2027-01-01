@@ -1,8 +1,8 @@
--- Saves files for files.save_queue, in a process of its own, as waiting for a disk can take a second and more.
+-- Saves files for files.save_queue in a process of its own, because waiting for a disk can take a second or more. Returns when the app has
+-- closed the connection.
 --
---   saving_companion(sys): returns when the program is gone or has nothing left to save; sys: worker_process.lua's Inside
---
--- Each message is a list of texts for files.save_worker_tasks. They're carried out in order, and each is answered with a list of one text: "", or what went wrong.
+-- Each message contains the parameters of one command for files.save_worker_tasks. The commands are carried out in order, and each is
+-- answered with its error message, or "" if it succeeded.
 local worker_processes = require("worker_process")
 local streams = require("net.streams")
 local telling = require("search.index_protocol")

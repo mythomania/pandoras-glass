@@ -1,32 +1,43 @@
--- What a stand-in (files.app_folders) has of the folder that it stands for, and how what is only in it gets back there.
+-- Copies what an app folder contains to the fallback folder that is used in its place (files.app_folders), finds out what has changed in
+-- either since then, and merges files back.
 --
---   stand_ins.new(files, view) -> StandIns; files: files.file_system's Files; view: bind.memory's
---   StandIns:
---     fill_stand_in(folder, stand_in, begins): gives a new stand-in what can be read in the folder, and notes there how both were then. begins: files.app_folders'. has_marks(stand_in): whether that was done
---     changes_since(folder, stand_in) -> FolderChanges: what is another than it was then
---       all_names(): of all files in either, and of those that were there then, sorted. was_in_both(name): in both then
---       is_folder_changed(name): somebody else changed, made or removed it in the folder. What an earlier attempt has already taken over from the stand-in isn't
---       is_stand_in_changed(name): it was changed, made or removed in the stand-in. A link that is as it was isn't
---       now_equal(name): the folder has it as the stand-in does from now on. keep_marks(): keeps that, so that the next attempt goes on from there
---       comes(name, mark): it's about to be put into the folder, where it will have this mark. For what won't have the same bytes there, so that it's known also if this ends right after
---     copy_safely(from, to, coming) -> true, or nil and why: whole and on the disk when it returns, else what was at `to` is still there. from: links are followed. coming(mark) (optional): called right before
---       the new file gets its name. write_safely(bytes, to, coming): the same with this content
---     mark_at(path): another one for whatever was changed, replaced or removed, and the same after a file only got another name; nil if there's no file
---     is_same_file(one, other): two files with the same bytes. first_free(path) -> the path, or with a number before its ending, where nothing is
---     take_files(folder, stand_in) -> true, or nil and why: for a folder of files that are the person's. Nothing in the folder is replaced or removed: where both have another file of one name, that of the
---       stand-in gets a free one. renamed_in(folder) -> those, ever: { [path in the stand-in] = path in the folder }
---     remove_stand_in(stand_in): with all that is in it, but not what a link leads to. It's gone at once: of one that is only half there, it would seem as if the person had deleted the rest
+-- A version tag changes whenever a file is changed, replaced or removed, and stays the same if it's only renamed.
 local json = require("web.json")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
 local paths = require("path")
 local values = require("web.json_validation")
 
+-- Takes the path of a file, relative to its folder. Returns "copy" for a file that is written in place, "link" for one that is only read or
+-- replaced, which takes no memory, or "nothing" for one that the fallback folder doesn't need.
 --: ChooseInitialContent = Function({ String }, { OneOf("copy", "link", "nothing") })
+-- All paths are relative to the two folders.
+-- list_relative_paths(): Returns the sorted paths of all files in either folder and of those that were there at the initialization. Returns
+--   nil and an error message if the fallback folder can't be read completely.
+-- has_original_changed(path): Returns whether somebody else has changed, created or removed the file in the original folder. Ignores what
+--   an earlier attempt has copied there from the fallback folder.
+-- has_fallback_changed(path): Returns whether the file was changed, created or removed in the fallback folder.
+-- record_as_merged(path): Records that the file is now the same in both folders.
+-- record_incoming_file(path, version_tag): Records which version tag a file will have in the original folder before it gets its name there,
+--   and saves it. For files that won't have the same bytes there.
+-- save_version_tags(): Saves what was recorded, so that the next attempt continues from there.
 --: FolderChanges = { list_relative_paths = Function({}, { Optional(List(String)), Optional(String) }), existed_in_both = Function({ String }, { Boolean }), has_original_changed = Function({ String }, { Boolean }), has_fallback_changed = Function({ String }, { Boolean }),
 --:     record_as_merged = Function({ String }, {}), record_incoming_file = Function({ String, String }, {}), save_version_tags = Function({}, {}) }
+-- Each tag is nil if there was no file.
 --: RecordedVersions = { original_version_tag = Optional(String), fallback_version_tag = Optional(String), incoming_version_tag = Optional(String) }
+-- Takes the version tag of the new file right before it gets its name.
 --: BeforeRenameCallback = Function({ String }, {})
+-- initialize_fallback_folder(folder, fallback_folder, choose_initial_content)
+-- copy_file_atomically(source_path, destination_path, before_rename), write_file_atomically(bytes, destination_path, before_rename): When
+--   they return true, the disk has the whole file. Otherwise, the destination is unchanged. Links in the source path are followed.
+-- find_version_tag(path): Returns nil if there is no file or link.
+-- find_free_path(path): Returns the path itself, or with a number before the file extension.
+-- merge_user_files(folder, fallback_folder): Copies the files of the user to the folder without replacing or removing anything there. If
+--   both have a different file with the same name, the copy gets a free name. Returns nil and an error message if something couldn't be
+--   read or copied. Then the fallback folder must be kept.
+-- read_renamed_paths(folder): Returns the paths of all files that ever got a free name, by their path in the fallback folder.
+-- remove_fallback_folder(fallback_folder): Doesn't follow links. The folder gets another name first, because in one that is only half
+--   removed it would look as if the user had deleted the rest.
 --: FallbackFolders = { initialize_fallback_folder = Function({ String, String, ChooseInitialContent }, {}), is_initialized = Function({ String }, { Boolean }), get_changes_since_initialization = Function({ String, String }, { FolderChanges }),
 --:     copy_file_atomically = Function({ String, String, Optional(BeforeRenameCallback) }, { Optional(Boolean), Optional(String) }), write_file_atomically = Function({ String, String, Optional(BeforeRenameCallback) }, { Optional(Boolean), Optional(String) }),
 --:     find_version_tag = Function({ String }, { Optional(String) }), is_same_file = Function({ String, String }, { Boolean }), find_free_path = Function({ String }, { String }),
@@ -35,11 +46,11 @@ local values = require("web.json_validation")
 local M = {}
 
 local READ_BYTE_COUNT = 2 ^ 20
--- Of the stand-in itself: the marks.
+-- In the fallback folder.
 local VERSIONS_FILE_NAME = ".begun"
--- What got another name when it was put into the folder, by its path in the stand-in: whoever still has that path is led on by it.
+-- In the original folder. Leads whoever still has the path in the fallback folder to the file.
 local RENAMED_PATHS_FILE_NAME = ".renamed"
--- Begins the name of a copy that isn't whole yet. A person's file can have any other name, so nothing else is passed over.
+-- The prefix of an incomplete copy. Files with this prefix are ignored, so it's one that the user doesn't choose.
 local TEMPORARY_FILE_PREFIX = ".pdog-taking-"
 
 function M.new(files, view)
@@ -52,13 +63,13 @@ function M.new(files, view)
 		if not status or status.file_type ~= "file" and status.file_type ~= "link" then return nil end
 		return ("%s %.0f %.0f.%09.0f %.0f"):format(status.file_type, status.size, status.mtime, status.mtime_nsec, status.inode_number)
 	end
-	-- fill(file) -> why it can't be written, or nil
+	-- write_content: Returns an error message, or nil if it succeeded.
 	local function create_file_atomically(destination_path, write_content, before_rename)
 		--: is(destination_path, String); is(write_content, Function({ on_disk.OpenFile }, { Optional(String) })); is(before_rename, Optional(BeforeRenameCallback))
 		--: returns(Optional(Boolean), Optional(String))
 		local is_folder_created, folder_error = files.create_private_directories(paths.dirname(destination_path))
 		if not is_folder_created then return nil, folder_error end
-		-- One that an attempt left which was cut off.
+		-- Remove what an interrupted attempt has left.
 		local parent_folder, name = destination_path:match("^(.*/)([^/]*)$")
 		local temporary_path = (parent_folder or "") .. TEMPORARY_FILE_PREFIX .. (name or destination_path)
 		files.remove_file_or_link(temporary_path)
@@ -118,7 +129,7 @@ function M.new(files, view)
 		if second_file then second_file:close() end
 		return is_same
 	end
-	-- Calls each(name, kind) for all that isn't a folder, and into(name) for folders, before what is in them.
+	-- Calls on_folder before on_file for what is in the folder. Returns the first error, but visits everything that can be read.
 	local function visit_files(folder_path, path_prefix, on_file, on_folder)
 		--: is(folder_path, String); is(path_prefix, String); is(on_file, Function({ String, String }, {})); is(on_folder, Function({ String }, {}))
 		--: returns(Optional(String))
@@ -146,7 +157,7 @@ function M.new(files, view)
 		--: returns(Boolean)
 		local json_fields = {} --: is(json_fields, Map(String, json.Json))
 		for relative_path, versions in pairs(versions_by_path) do json_fields[relative_path] = { discriminator = "list", items = { versions.original_version_tag or "", versions.fallback_version_tag or "", versions.incoming_version_tag or "" } } end
-		-- A name can be any bytes. It isn't to be there half, but it needs no waiting for a disk.
+		-- It has to be complete, but doesn't need to wait for a disk, because it's in memory.
 		return files.replace_file_without_sync(fallback_folder .. "/" .. VERSIONS_FILE_NAME, json.serialize_surrogateescape({ discriminator = "object", fields = json_fields })) == true
 	end
 	local function read_versions(fallback_folder)
@@ -207,21 +218,22 @@ function M.new(files, view)
 		end, before_rename)
 	end, is_same_file = is_same_file, find_free_path = find_free_path, remove_fallback_folder = function(fallback_folder)
 		local removed_path = fallback_folder .. ".gone"
-		-- Of a removal that was cut off.
+		-- Remove what an interrupted removal has left.
 		remove_folder_tree(removed_path)
 		if files.rename_and_replace(fallback_folder, removed_path) then remove_folder_tree(removed_path) end
 	end, is_initialized = function(fallback_folder) return files.find_file_type(fallback_folder .. "/" .. VERSIONS_FILE_NAME) ~= nil end, initialize_fallback_folder = function(folder, stand_in, choose_initial_content)
 		local versions_by_path = {} --: is(versions_by_path, Map(String, RecordedVersions))
 		visit_files(folder, "", function(relative_path, file_type)
 			local initial_content, source_path, copy_path = choose_initial_content(relative_path), folder .. "/" .. relative_path, stand_in .. "/" .. relative_path
-			-- As it is before it's read: what is changed meanwhile is another then.
+			-- Read before the file is copied, so that a change in the meantime counts as a change.
 			local original_version_tag = find_version_tag(source_path)
 			if initial_content == "nothing" or not original_version_tag then return end
 			local is_created
 			if initial_content == "link" then is_created = files.create_link(source_path, copy_path) else is_created = file_type == "file" and copy_file_atomically(source_path, copy_path) end
 			if is_created then versions_by_path[relative_path] = { original_version_tag = original_version_tag, fallback_version_tag = find_version_tag(copy_path), incoming_version_tag = nil } end
 		end, function(relative_path) if choose_initial_content(relative_path) ~= "nothing" then files.create_private_directories(stand_in .. "/" .. relative_path) end end)
-		-- A database without the log that belongs to it isn't what it was. What isn't noted here counts as unknown, so nothing in the folder is taken for older.
+		-- Without the write-ahead log that belongs to it, a database has older content, so it isn't copied either. Files without recorded
+		-- versions count as unknown, so nothing in the folder is considered to be older.
 		for relative_path in pairs(versions_by_path) do
 			local log_path = relative_path .. "-wal"
 			if find_version_tag(folder .. "/" .. log_path) and not versions_by_path[log_path] and choose_initial_content(log_path) ~= "nothing" then
@@ -230,7 +242,8 @@ function M.new(files, view)
 			end
 		end
 		if write_versions(stand_in, versions_by_path) then return end
-		-- What is typed from now on needs the room more, and without the note nobody would find it later.
+		-- What the user types from now on needs the memory more, and without the recorded versions nobody would find the fallback folder
+		-- later.
 		for name in pairs(versions_by_path) do files.remove_file_or_link(stand_in .. "/" .. name) end
 		write_versions(stand_in, {})
 	end, get_changes_since_initialization = function(folder, fallback_folder)
@@ -266,10 +279,10 @@ function M.new(files, view)
 	end, read_renamed_paths = read_renamed_paths, merge_user_files = function(folder, fallback_folder)
 		local new_path_by_old_path, error_message, has_new_renames = read_renamed_paths(folder), nil, false --: is(error_message, Optional(String)); is(has_new_renames, Boolean)
 		local visit_error = visit_files(fallback_folder, "", function(relative_path, file_type)
-			-- A link was there from the beginning, or leads somewhere where nothing is lost.
+			-- Links were created at the initialization, or lead to a file that stays where it is.
 			if error_message or file_type ~= "file" then return end
 			local source_path, destination_path = fallback_folder .. "/" .. relative_path, folder .. "/" .. relative_path
-			-- An attempt before can have given it that name already.
+			-- An earlier attempt can have copied it to this name.
 			local number, original_path, is_already_copied = 1, destination_path, false
 			while not is_already_copied and not files.is_path_free(destination_path) do
 				is_already_copied = is_same_file(source_path, destination_path)

@@ -1,11 +1,8 @@
--- Makes the list of what is in the trash (files.trashed) from a Trash that can be listed (files.trash), on any system.
+-- Lists what is in the trash (files.trashed) on every system whose files.trash can be listed.
 --
---   listed_trash({ trash, at, tools }) -> a trashed.Listing, or nil if this trash can't be listed
---     at(path) -> a folder.Folder, for hearing of changes. tools: results.Tools
---   listed_trash.key(path) -> the key of the row for the item at this path of the trash
---
--- While it's followed, it lists again 100 ms after one of the trash's folders has changed, and looks every 5 s whether the folders are still the same ones: a disk
--- can be mounted or taken away, and the first item on a disk makes its trash. Nothing is watched or read while nobody follows.
+-- While somebody is subscribed, it lists the items again after a folder of the trash has changed, and checks regularly whether the folders
+-- are still the same: disks are mounted and unmounted, and the first item on a disk creates its trash. Otherwise it doesn't watch or read
+-- anything.
 local folder = require("folders.folder")
 local results = require("results")
 local trashed = require("files.trashed")
@@ -19,7 +16,7 @@ local trashes = require("files.trash")
 --:   get_folder = Function({ String }, { folder.Folder }),
 --:   event_loop = results.EventLoop,
 --: }
--- row: as it's told. mark: another one when the row is.
+-- version_tag: Changes whenever the row does.
 --: ListedRow = {
 --:   row = Row,
 --:   version_tag = String,
@@ -27,10 +24,11 @@ local trashes = require("files.trash")
 
 local M = {}
 
--- Rows that are carried cost a third of a millisecond each, so a list is told in parts of this many.
+-- Sending a row to a browser takes a third of a millisecond, so rows are sent in pages.
 local PAGE_SIZE = 32
 local RELIST_DELAY_MS, FOLDER_CHECK_INTERVAL_MS = 100, 5000
 
+-- Returns the key of the row for the item at this path in the trash.
 function M.row_key_from_path(path)
 	--: is(path, String)
 	--: returns(String)
@@ -50,6 +48,7 @@ local function create_row(trash_info)
 	return listed_row
 end
 
+-- Returns nil if this trash can't be listed.
 function M.create_trash_listing(o)
 	--: is(o, Options)
 	--: returns(Optional(trashed.Listing))
@@ -57,11 +56,10 @@ function M.create_trash_listing(o)
 	if not list_trash_items or not list_trash_folders then return nil end
 	local listed_row_by_key, is_listed = {}, false --: is(listed_row_by_key, Map(String, ListedRow))
 	local subscribers = {} --: is(subscribers, List(results.EventListener(Changes)))
-	-- The trash's folders that are followed, by path.
 	local subscription_by_folder = {} --: is(subscription_by_folder, Map(String, Running))
 	local is_relist_scheduled, scheduled_folder_check = false, nil --: is(scheduled_folder_check, Optional(Function({}, {})))
 
-	-- done(rows): all there are now. Followers hear what is different from before.
+	-- Calls back with all rows that there are now. Tells the subscribers what has changed since the last time.
 	local function update_rows(callback)
 		--: is(callback, Function({ List(Row) }, {}))
 		--: returns()
@@ -70,7 +68,7 @@ function M.create_trash_listing(o)
 			for index, trash_info in ipairs(trash_items) do
 				local listed_row = create_row(trash_info)
 				local key, previous_row = listed_row.row.key, listed_row_by_key[listed_row.row.key]
-				-- The same row as before, so that what compares rows finds it unchanged.
+				-- Keep the table of an unchanged row, so that whoever compares rows by identity finds it unchanged.
 				if previous_row and previous_row.version_tag == listed_row.version_tag then listed_row = previous_row else changes.changed_rows[#changes.changed_rows + 1] = listed_row.row end
 				new_row_by_key[key], rows[index] = listed_row, listed_row.row
 			end
@@ -97,7 +95,7 @@ function M.create_trash_listing(o)
 			if #subscribers > 0 then update_rows(function() end) end
 		end, event_loop.now_ms() + RELIST_DELAY_MS)
 	end
-	-- Follows the folders that the trash has now -> whether they are others than before.
+	-- Subscribes to the folders that the trash has now. Returns whether they have changed.
 	local function update_folder_subscriptions()
 		--: returns(Boolean)
 		local is_trash_folder, has_changed = {}, false --: is(is_trash_folder, Set(String))

@@ -1,6 +1,4 @@
--- A File (files.file) without a place, whose content is in memory: only to be read.
---
---   in_memory(tools, content) -> a File
+-- Creates a read-only files.file.File from content in memory.
 local files = require("files.file")
 local results = require("results")
 

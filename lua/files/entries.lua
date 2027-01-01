@@ -1,15 +1,16 @@
--- Random access to the entries of an archive that can only be read sequentially (files.libarchive). All readers share one pass, so reading the files in order needs only one. Going back,
--- or reading two at the same time, starts again from the beginning.
---
---   entries(tools, open) -> stream(index) -> a files.decompressed_random_access Stream of the content of the index-th entry. open() -> an Archive of files.libarchive at its beginning
+-- Random access to the entries of an archive that can only be read sequentially (files.libarchive). All streams share one pass through the
+-- archive, so reading the entries in order needs only one. Reading an earlier entry, or two at the same time, starts again from the
+-- beginning.
 local libarchives = require("files.libarchive")
 local results = require("results")
 local random_access = require("files.decompressed_random_access")
 
+-- open_archive(): Returns the archive at its beginning.
+-- Returns a function that creates the stream of an entry from its index.
 return function(tools, open_archive)
 	--: is(tools, results.EventLoop)
 	--: is(open_archive, Function({}, { libarchives.Archive }))
-	-- at: the index of the current entry. given: how many bytes of its content were read
+	-- entry_bytes_read: How much of the content of the current entry was read.
 	local archive, current_entry_index, entry_bytes_read = nil, 0, 0
 	--: is(archive, Optional(libarchives.Archive))
 	local waiting_reads, is_busy = {}, false
@@ -28,7 +29,6 @@ return function(tools, open_archive)
 	end
 	return function(entry_index)
 		--: is(entry_index, Number)
-		-- How many bytes this stream has returned.
 		local stream_bytes_read, is_closed = 0, false
 		local stream = { close = function() is_closed = true end, read = function(callback)
 			local operation_sequence = results.create_operation_sequence()

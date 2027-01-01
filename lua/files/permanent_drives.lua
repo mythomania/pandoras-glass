@@ -1,26 +1,30 @@
--- Removable disks that the user has declared permanent, such as a USB disk that is always connected. Data about their files may then be stored elsewhere, as for internal disks. Says nothing
--- about encryption.
---
---   staying.new(path, saving) -> a Staying, kept in the file `path`. saving: a files.save_queue
---   Staying: has(disk). disk: as in search.indexed_source's Place, independent of where it's connected. list() -> a list of { disk, name }, including disks that aren't connected
---     set(disk, name, done): declares it permanent; name: for the user. take_back(disk, done): stored data about its files must then be removed; `changes` reports it, with the disk as the key.
---     Both apply at once. done(why): why is nil once it is saved. Otherwise it applies until the program ends, or until a later change is saved, which includes it
+-- Removable drives that the user has declared permanent, such as a USB drive that is always connected. Data about their files may then be
+-- stored elsewhere, as for internal drives. This doesn't say anything about encryption.
 local changes = require("object_store.change_tracking")
 local savings = require("files.save_queue")
 
 local M = {}
 
+-- disk_id: As in search.indexed_source.StorageProperties, regardless of where the drive is connected.
+-- name: For the user.
 --: PermanentDrive = { disk_id = String, name = String }
+-- Takes nil once the change is saved, or an error message. A change that couldn't be saved applies until the app exits, or is saved
+-- together with a later one.
 --: ChangeSavedCallback = Function({ Optional(String) }, {})
+-- list(): Includes drives that aren't connected.
+-- add(disk_id, name, callback), remove(disk_id, callback): Apply at once. After remove, stored data about the files of the drive has to be
+--   deleted.
+-- change_log: Records each change with the disk_id as its key.
 --: PermanentDrives = { is_permanent = Function({ String }, { Boolean }), list = Function({}, { List(PermanentDrive) }), add = Function({ String, String, ChangeSavedCallback }, {}), remove = Function({ String, ChangeSavedCallback }, {}), change_log = changes.ChangeLog }
 
+-- path: The file that the list is stored in.
 function M.open_permanent_drives(path, save_queue)
 	--: is(path, String); is(save_queue, savings.SaveQueue)
 	--: returns(PermanentDrives)
 	local drives, change_log = {}, changes.create_change_log()
 	--: is(drives, List(PermanentDrive))
 	for disk_id, name in (save_queue.read(path) or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do drives[#drives + 1] = { disk_id = disk_id, name = name } end
-	-- one: the new entry for this disk, or nil to remove it.
+	-- new_drive: nil to remove the drive.
 	local function replace_drive(disk_id, new_drive, callback)
 		--: is(disk_id, String); is(callback, ChangeSavedCallback)
 		--: is(new_drive, Optional(PermanentDrive))

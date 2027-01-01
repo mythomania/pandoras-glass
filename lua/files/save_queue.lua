@@ -1,15 +1,9 @@
--- Saves the program's own small files without making the thread that draws wait for the disk: fsync, and even a plain write, can take a second while other programs write a lot. A companion process does
--- it (files.save_worker). Everything is carried out in the order in which it was asked for, except that of several replacements of one file that wait for each other only the last is written.
+-- Saves the app's own small files without blocking the thread that draws: fsync, and even a plain write, can take a second while other
+-- programs write a lot. A worker process (files.save_worker) does it. If that process can't be started or keeps exiting, the app does the
+-- work itself.
 --
---   saving({ start, files, memory, wait, log, told_failing }) -> Saving; told_failing(path, is_failing) (optional): what was to be in this file isn't on the disk, as it couldn't be written, or no longer so; start: worker_process.lua's. files: files.file_system's Files. wait: linux.sockets', to wait for whatever comes next
---     replace(path, bytes, done): all or nothing, also after a power cut. done(ok, why), once it's on the disk or failed. It can be called before replace returns
---     begin(path, failed) -> Writer: creates an empty file that this user alone can read. failed(why): something couldn't be written, and nothing after it will be. Called once
---       Writer: add(text): appends. settled(done): done(ok) when all that was added so far is written, or failed. close()
---     remove(path)
---     read(path) -> bytes, or nil; part(path, from, count) -> bytes, or nil if there is no such file. Both see what isn't on the disk yet
---     waiting() -> how many bytes aren't saved yet. They're in memory
---     finish(): waits until everything is saved, and ends the process. For the end of the program, when no window is open any more
--- If the process can't be started or keeps ending, the program does the work itself.
+-- Everything is carried out in the order in which it was requested. Of several replacements of the same file that are waiting, only the
+-- last one is written.
 local worker_processes = require("worker_process")
 local memories = require("bind.memory")
 local on_disk = require("files.file_system")
@@ -17,25 +11,41 @@ local streams = require("net.streams")
 local message_codec = require("search.index_protocol")
 local save_worker_tasks = require("files.save_worker_tasks")
 
+-- Takes whether the file was saved, and the error message if it wasn't.
 --: SaveCallback = Function({ Boolean, Optional(String) }, {})
+-- append(text)
+-- call_when_written(callback): Calls back when everything that was appended so far is written, with true, or with false if something
+--   couldn't be written.
 --: FileWriter = { append = Function({ String }, {}), call_when_written = Function({ Function({ Boolean }, {}) }, {}), close = Function({}, {}) }
+-- wait(timeout_ms): Waits for the next event and handles it, like linux.sockets.
+-- on_write_failure_changed(path, is_failing): Called when a file couldn't be written, and when it could be written again or was removed.
 --: SaveQueueOptions = { start = worker_processes.StartWorkerProcess, files = on_disk.FileSystem, memory = memories.Memory, wait = Function({ Number }, { Boolean }), log = Function({ String }, {}), on_write_failure_changed = Optional(Function({ String, Boolean }, {})) }
+-- replace(path, bytes, callback): Replaces the file atomically, also if the power fails. Calls back once the disk has it, or when it
+--   failed. This can happen before replace returns.
+-- create_file_writer(path, on_failed): Creates an empty file that only this user can access, and removes an existing one. Calls
+--   on_failed(error_message) once if something couldn't be written. Nothing is written after that.
+-- remove(path)
+-- read(path), read_range(path, start_offset, byte_count): Also return what isn't on the disk yet. They return nil if there is no such file.
+-- get_unsaved_byte_count(): Returns how many bytes are only in memory.
+-- finish(): Waits until everything is saved and ends the worker process. For the end of the app, when no window is open any more.
 --: SaveQueue = { replace = Function({ String, String, SaveCallback }, {}), create_file_writer = Function({ String, Function({ String }, {}) }, { FileWriter }), remove = Function({ String }, {}), read = Function({ String }, { Optional(String) }),
 --:   read_range = Function({ String, Number, Number }, { Optional(String) }), get_unsaved_byte_count = Function({}, { Number }), finish = Function({}, {}) }
 --: SaveCommand = { parameters = List(String), bytes = Number, done = Function({ String }, {}), on_answered = List(Function({}, {})) }
--- following: what is to be there next. done: whoever waits for it.
+-- next_replacement: What replaces the file after this.
 --: PendingReplacement = { bytes = String, next_replacement = Optional({ bytes = String, done = List(SaveCallback) }) }
 --: UnsavedPart = { at = Number, text = String }
--- A file that is written in parts. size: with everything in `pieces`, which isn't confirmed yet. saved: how much of it is.
+-- A file that is written in parts.
+-- size: Includes the unsaved parts.
+-- saved_byte_count: How much the worker process has confirmed. -1 until the file exists.
 --: GrowingFile = { size = Number, saved_byte_count = Number, unsaved_parts = List(UnsavedPart), first_part_index = Number, error_message = Optional(String), is_closed = Boolean, is_removed = Boolean }
 
--- So many processes may end in a row without having done anything.
+-- How many processes may exit in a row without having answered a command.
 local MAX_FAILED_PROCESSES = 2
 
 return function(o)
 	--: is(o, SaveQueueOptions)
 	local perform = save_worker_tasks(o.files, o.memory)
-	-- The orders from `first` on aren't confirmed.
+	-- The commands from first_number to last_number aren't confirmed yet.
 	local command_by_number, first_number, last_number, unsaved_byte_count = {}, 1, 0, 0 --: is(command_by_number, Map(Number, SaveCommand))
 	local worker_link, failed_process_count, is_saving_here = nil, 0, false --: is(worker_link, Optional(streams.Link))
 	local pending_replacement_by_path, growing_file_by_path = {}, {} --: is(pending_replacement_by_path, Map(String, PendingReplacement)); is(growing_file_by_path, Map(String, GrowingFile))
@@ -50,7 +60,7 @@ return function(o)
 		command.done(error_message)
 		for _, callback in ipairs(command.on_answered) do callback() end
 	end
-	-- In a loop, as an order that is done can lead to more.
+	-- A loop, because the callback of a command can add more.
 	local is_performing = false
 	local function perform_commands()
 		if is_performing then return end
@@ -68,7 +78,7 @@ return function(o)
 		local current_link = worker_link
 		if current_link then current_link:send(message_codec.encode_texts({ message_codec.encode_texts(command.parameters) })) end
 	end
-	-- Whoever does the work next hasn't opened the files that were begun.
+	-- Whichever process continues hasn't opened the files that were created.
 	local function continue_files()
 		for path, growing_file in pairs(growing_file_by_path) do
 			if growing_file.saved_byte_count >= 0 and not growing_file.error_message and not growing_file.is_removed then
@@ -77,7 +87,7 @@ return function(o)
 				if file then file:close() end
 				if bytes then
 					first_number = first_number - 1
-					command_by_number[first_number] = { parameters = { "go on", path, bytes:text(0, bytes:size()) }, bytes = 0, done = function() end, on_answered = {} }
+					command_by_number[first_number] = { parameters = { "continue", path, bytes:text(0, bytes:size()) }, bytes = 0, done = function() end, on_answered = {} }
 				end
 			end
 		end
@@ -104,11 +114,11 @@ return function(o)
 			continue_files()
 			if not is_saving_here and first_number <= last_number then
 				start_worker()
-				-- It isn't known which of them were carried out, and none minds being repeated.
+				-- It's unknown which of them were carried out, but repeating them does no harm.
 				local current_link = worker_link
 				for i = first_number, last_number do
 					local command = command_by_number[i]
-					-- It can end while something is sent. Then this was called again.
+					-- The process can exit while a command is sent. Then this function has already been called again.
 					if command and current_link == worker_link then send_command(command) end
 				end
 			end
@@ -197,7 +207,6 @@ return function(o)
 			forget_saved_file(path, removed_file)
 		end)
 	end, create_file_writer = function(path, on_failed)
-		-- saved: -1 until the file is there.
 		local growing_file = { size = 0, saved_byte_count = -1, unsaved_parts = {}, first_part_index = 1, error_message = nil, is_closed = false, is_removed = false } --: is(growing_file, GrowingFile)
 		growing_file_by_path[path] = growing_file
 		local function create_response_callback(size)
@@ -212,7 +221,7 @@ return function(o)
 					return on_failed(error_message)
 				end
 				growing_file.saved_byte_count = size
-				-- The empty file has no piece.
+				-- Creating the empty file has no part.
 				if size > 0 then
 					growing_file.unsaved_parts[growing_file.first_part_index] = { at = 0, text = "" }
 					growing_file.first_part_index = growing_file.first_part_index + 1
@@ -221,7 +230,7 @@ return function(o)
 				forget_saved_file(path, growing_file)
 			end
 		end
-		add_command({ "begin", path }, create_response_callback(0))
+		add_command({ "create", path }, create_response_callback(0))
 		return { append = function(text)
 			if text == "" or growing_file.error_message then return end
 			local offset = growing_file.size
@@ -233,7 +242,7 @@ return function(o)
 			command.on_answered[#command.on_answered + 1] = function() callback(growing_file.error_message == nil) end
 		end, close = function()
 			growing_file.is_closed = true
-			add_command({ "end", path }, function() forget_saved_file(path, growing_file) end)
+			add_command({ "close", path }, function() forget_saved_file(path, growing_file) end)
 		end }
 	end, finish = function()
 		while first_number <= last_number do o.wait(-1) end

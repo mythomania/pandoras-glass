@@ -1,21 +1,19 @@
--- Files that hold only an address of the web, as Windows and browsers write them, which KDE and others read, too.
---
---   link_files.address_of(text) -> the address, if that is all there is in the text, or nil
---   link_files.name(address, title) -> the name of the file. title: what its page is called, if known. link_files.content(address)
+-- Files that contain only a web address, in the format of Windows' internet shortcuts (.url), which other desktops read, too.
 local texts = require("unicode.text_operations")
 
 local M = {}
 
--- In bytes, for file systems that allow 255: what makes the name unique, and the ending, are added.
+-- File systems allow 255 bytes. The rest is for the extension and for what makes the name unique.
 local MAX_NAME_BYTES = 200
 
+-- Returns the web address if the text contains nothing else, or nil.
 function M.find_web_address(text)
 	--: is(text, String)
 	--: returns(Optional(String))
 	return text:match("^%s*([Hh][Tt][Tt][Pp][Ss]?://%S+)%s*$")
 end
 
--- No folders, nothing invisible, not hidden.
+-- Returns a name without directories and control characters that doesn't hide the file.
 local function sanitize_name(name)
 	--: is(name, String)
 	--: returns(String)
@@ -28,6 +26,7 @@ local function sanitize_name(name)
 	return (name:gsub("^[%s.]+", ""):gsub("[%s.]+$", ""))
 end
 
+-- title: The title of the web page, or nil if unknown.
 function M.create_shortcut_file_name(address, title)
 	--: is(address, String); is(title, Optional(String))
 	--: returns(String)

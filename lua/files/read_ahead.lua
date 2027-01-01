@@ -1,18 +1,20 @@
--- Reading many small files one after the other without waiting for each: while one is processed, the next ones are being read.
---
---   read_ahead.of(list) -> read(i, told) -> a Running: reads the file at that index, for whoever reads most of them in this order. The reads of those after it begin as well, up to AHEAD files and BYTES, but
---     not those of files larger than SMALL. What was read ahead is given once; what is never asked for is dropped together with the function
+-- Reads many small files in order without waiting for each: while one is processed, the next ones are being read.
 local files = require("files.file")
 local results = require("results")
 
 local M = {}
 
 --: local Told = results.ResultCallback(results.Content(String))
--- told: who waits for it. got: if nobody has asked yet.
+-- callback: Of whoever waits for the result. nil if nobody has asked for it yet.
+-- result: Set if the file was read before somebody asked for it.
 --: ReadAhead = { callback = Optional(Told), result = Optional(results.Result(results.Content(String))) }
 
+-- How many files and bytes are read in advance. Files that are larger than MAX_FILE_BYTES aren't.
 local MAX_FILES_AHEAD, MAX_BYTES_AHEAD, MAX_FILE_BYTES = 64, 2 ^ 20, 2 ^ 17
 
+-- Returns a function that reads the file at an index and starts to read the files after it. Most of the files should be read in the order
+-- of the list. Each result that was read in advance is returned once. Those that are never requested are released together with the
+-- function.
 function M.create_read_ahead_reader(file_list)
 	--: is(file_list, List(files.File))
 	--: returns(Function({ Number, Told }, { results.Operation }))
@@ -31,7 +33,7 @@ function M.create_read_ahead_reader(file_list)
 	local function start_next_reads(current_index)
 		--: is(current_index, Number)
 		--: returns()
-		-- Only once half of them are used up, so that many are asked for together.
+		-- Wait until half of them are used, so that many are requested together.
 		if last_started_index - current_index > MAX_FILES_AHEAD / 2 then return end
 		local total_bytes = 0
 		for index = current_index + 1, math.min(current_index + MAX_FILES_AHEAD, #file_list) do
