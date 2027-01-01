@@ -457,7 +457,6 @@ lua/browser_client/unsaved_changes.lua: Kept Options Unsaved
 lua/browser_client/upload.lua: State Running Options
 lua/browser_client/viewers.lua: Options
 lua/input/compose.lua: Token Node Range
-lua/input/dbus_value.lua: Text Items Variant Value
 lua/input/dbus_input_method.lua: Waiting Told Attribute
 lua/input/xkb_keymap.lua: Modifier
 lua/kernel/sysfs_documentation.lua: Fact Pattern

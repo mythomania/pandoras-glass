@@ -2152,11 +2152,6 @@ lua/dbus/polled_connection.lua SignalMatchRule: sender path interface member
 lua/dbus/polled_connection.lua IncomingCall: path interface member body sender
 lua/dbus/polled_connection.lua OutgoingReply: signature body error_name
 lua/dbus/polled_connection.lua ParsedMessage: kind body path interface member error_name id silent serial sender
-lua/input/dbus_value.lua Num: discriminator number
-lua/input/dbus_value.lua Text: discriminator text
-lua/input/dbus_value.lua Flag: discriminator flag
-lua/input/dbus_value.lua Items: discriminator items
-lua/input/dbus_value.lua Variant: discriminator signature value
 lua/input/input_method.lua PreeditSegment: start_byte end_byte style
 lua/input/input_method.lua InputMethodPreedit: text segments
 lua/input/dbus_input_method.lua InputMethodDependencies: program_name now_ms
