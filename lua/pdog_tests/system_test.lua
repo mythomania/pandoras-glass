@@ -307,6 +307,30 @@ function T.a_file_is_stored_before_it_has_its_name()
 	support.remove(dir .. "/a", dir)
 end
 
+function T.replacing_a_file_never_widens_its_permissions()
+	local c = support.libc
+	local dir = "/tmp/system_test." .. tostring({}):match("0x(%x+)")
+	local created_with = nil
+	local watched = setmetatable({ open_O_CREAT = function(p, flags, mode)
+		created_with = mode
+		return c.open_O_CREAT(p, flags, mode)
+	end }, { __index = c })
+	local own_files = require("linux.files")(watched, support.memory)
+	local p = dir .. "/a"
+	assert(own_files.replace_file(p, "first"))
+	eq(files.status(p).permission_bits, 420, "a new file")
+	for _, permission_bits in ipairs({ 384, 256, 416, 420, 438, 493 }) do
+		for _, replace in ipairs({ own_files.replace_file, own_files.replace_file_without_sync }) do
+			assert(files.set_permissions(p, permission_bits))
+			assert(replace(p, "next"))
+			local expected = bit.band(permission_bits, 420)
+			eq(files.status(p).permission_bits, expected, ("%o"):format(permission_bits))
+			eq(bit.band(created_with, bit.bnot(permission_bits)), 0, ("%o while it is written"):format(permission_bits))
+		end
+	end
+	support.remove(p, dir)
+end
+
 -- Whoever copies or compares a folder would take the names that are missing for removed ones.
 function T.a_listing_that_breaks_off_is_an_error()
 	local c, count = support.libc, 0

@@ -695,6 +695,18 @@ return function(c, memory)
 		return nil, message("cannot remove", p, reason)
 	end
 
+	-- Returns the permissions for a file that replaces p, which are never wider than those of p, and the group of p. If p is a link, its target
+	-- counts.
+	local function choose_replacement_permissions(p)
+		--: is(p, String)
+		--: returns(Number, Optional(Number))
+		local st = c.new.stat(1)
+		local ok, reason = c.stat(named(p), st)
+		if ok then return bit.band(st:get_st_mode(0), 420), st:get_st_gid(0) end -- 0644
+		-- If the old permissions are unknown, only this user gets access.
+		return reason == c.ENOENT and 420 or 384, nil -- 0644, 0600
+	end
+
 	local function write_and_rename(p, bytes, waits_for_disk)
 		--: is(p, String); is(bytes, String); is(waits_for_disk, Boolean)
 		--: returns(Optional(Boolean), Optional(String))
@@ -703,8 +715,16 @@ return function(c, memory)
 		local tmp = p .. ".tmp" .. c.getpid()
 		-- One left by a process that had this id and died.
 		c.unlink(tmp)
-		local fd, reason = c.open_O_CREAT(tmp, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 420) -- 0644
+		local permission_bits, old_group_id = choose_replacement_permissions(p)
+		-- The new file can belong to another group than the old one. So what only the group may do waits until the group is known.
+		local is_group_checked = permission_bits % 64 >= 32 and permission_bits % 8 < 4
+		local fd, reason = c.open_O_CREAT(tmp, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, is_group_checked and permission_bits - 32 or permission_bits)
 		if not fd then return nil, message("cannot create", tmp, reason) end
+		if is_group_checked then
+			local st = c.new.statx(1)
+			-- If this fails, the group has less access than before.
+			if c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st) and st:get_stx_gid(0) == old_group_id then c.chmod(tmp, permission_bits) end
+		end
 		local written, why = write_all(fd, memory.view(bytes))
 		if written and waits_for_disk then
 			-- Else some file systems store the new name before the bytes, and a power cut leaves an empty file.
