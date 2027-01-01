@@ -384,22 +384,4 @@ lua/text/harfbuzz.lua: return
 lua/wayland/reconnecting_window.lua: ReconnectingWindow.copy_public_fields ReconnectingWindow.try_reconnect ReconnectingWindow.can_draw_frame ReconnectingWindow.close ReconnectingWindow.hide_cursor ReconnectingWindow.begin_move ReconnectingWindow.discard_saved_position ReconnectingWindow.report_placement_change ReconnectingWindow.switch_to_window return
 lua/wayland/window.lua: M.open Window.watch_surface Window.leave_session Window.discard_saved_position Window.schedule_position_check Window.send_window_geometry Window.request_popup_surroundings Window.report_placement_change Window.restore_position Window.switch_to_window Window.move_and_resize Window.create_role_objects Window.destroy_surface Window.on_layer_closed Window.retry_waiting_for_screen Window.apply_pinned_gaps Window.update_pointer_origin Window.handle_toplevel_event Window.remove_output Window.update_scales Window.open_popup Window.begin_move Window.update_seat_devices Window.get_pointer_target Window.handle_pointer_motion Window.handle_pointer_event Window.push_scrolling Window.hide_cursor Window.handle_keyboard_event Window.set_keyboard_focus Window.process_pending_events Window.process_key Window.push_key_event Window.repeat_held_key Window.update_input_method_state Window.read_clipboard_text Window.can_draw_frame Window.remove_floating_size_limits Window.get_next_poll_deadline_ms Window.run_timers Window.poll Window.close
 lua/web/json_validation.lua: M.reject
-lua/windows/buffer_strings.lua: return
-lua/windows/commands.lua: return
-lua/windows/data_exchange.lua: return
-lua/windows/event_loop.lua: return
-lua/windows/file_watcher.lua: return
-lua/windows/files.lua: return
-lua/windows/formats.lua: return
-lua/windows/native_window.lua: Pane.look Pane.ready Pane.framed Pane.close return
 lua/windows/network.lua: return
-lua/windows/popup.lua: Popups.pressed_elsewhere Popups.follow Popup.get_position Popup.can_draw_frame Popup.open_popup Popup.measure Popup.close return
-lua/windows/sandboxed_process.lua: return
-lua/windows/sound_lines.lua: return
-lua/windows/standing.lua: return
-lua/windows/starting.lua: return
-lua/windows/streams.lua: return Stream.close Stream.drop
-lua/windows/system.lua: return
-lua/windows/window.lua: Window.go_to_desktop Window.may_have_moved Window.report_placement_change Window.tell_least Window.be_in_sight Window.switch_to_window Window.shift_now Window.discard_saved_position Window.screen_now Window.screens_changed Window.leave_place Window.open_popup Window.begin_move Window.settle Window.hide_cursor Window.read_clipboard_text Window.can_draw_frame Window.close
-lua/windows/window_events.lua: return
-lua/windows/worker_process.lua: M.new M.inside
