@@ -6,7 +6,6 @@
 --   --in: only changes these files
 -- The standard input lists the files of the repository, each followed by a zero byte: all Lua files, and any other texts in which names are looked for that go. All paths are from its
 --   root, which is the current directory.
--- CHECK_WORKERS: so many processes check files at the same time, 4 without it.
 -- change.lua --found <key> and change.lua --overlay <key> --worker: the processes that it starts
 local outside = ...
 
@@ -504,10 +503,8 @@ if has_check and next(changed) then
 		exception_lists = carry_exceptions(old_declared, declared)
 		local function read_list(path) return exception_lists[path] or outside.read(path) end
 		-- What no longer needs its exception loses it.
-		local _, shorter = conventions.check(repository.conventions, declared, read_list)
-		for path, text in pairs(shorter) do
-			if text ~= outside.read(path) then exception_lists[path] = text end
-		end
+		local broken_now, shorter = conventions.check(repository.conventions, declared, read_list)
+		for _, one in ipairs(broken_now) do exception_lists[one.file] = shorter[one.file] or exception_lists[one.file] end
 		for _, one in ipairs((conventions.check(repository.conventions, declared, read_list))) do errors[#errors + 1] = one end
 		for _, one in ipairs((conventions.check(repository.conventions, old_declared, outside.read))) do old_errors[#old_errors + 1] = one end
 		local had = {}

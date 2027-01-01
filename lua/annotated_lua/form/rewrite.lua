@@ -4,7 +4,7 @@
 --   computed: { ["$name"] = true }: the holes of `write` that `with` gives
 -- M.edit(plan, place, context) -> edits, or nil and why it can't be written. place: { from, to, bound, node?, values = { ["$name"] = text } }. node: unless it's a run of statements
 --   context: { source, chunk, module_name(name) -> the local that stands for it in this file, parent_of(node), gives_one(call) -> whether it has one result }
---   edit = { from, to, parts, place }: these bytes become the parts, each a text, or { from, to }: what becomes of these bytes of the source
+--   edit = { from, to, parts, place }: these bytes become the parts, each a text, or { from, to }: what becomes of these bytes of the source. place: a text for one that no place has
 -- M.apply(source, edits, from?, to?) -> the new source, or what becomes of these bytes of it, pieces, lost. pieces: { old_from, old_to, new_from }[]: what is still there, in the order of the new source
 --   lost: { [place] = true }: those with an edit that is in text which another edit replaces
 local patterns = require("annotated_lua.form.patterns")
@@ -311,6 +311,23 @@ function M.apply(source, edits, from, to)
 			put(source:sub(from, to))
 		end
 	end
+	-- is_open[place]: a part of it is being written
+	local is_open = {}
+	-- The edits of the places in these bytes: what a hole stands for can have places of its own, wherever it goes.
+	local function edits_in(part)
+		local low, high = 1, #sorted + 1
+		while low < high do
+			local middle = math.floor((low + high) / 2)
+			if sorted[middle].from < part.from then low = middle + 1 else high = middle end
+		end
+		local own = {}
+		while sorted[low] and sorted[low].from <= part.to + 1 do
+			local place = sorted[low].place
+			if not is_open[place] and type(place) == "table" and place.from >= part.from and place.to <= part.to then own[#own + 1] = sorted[low] end
+			low = low + 1
+		end
+		return own
+	end
 	local function emit(emit_from, emit_to, list)
 		local at, index = emit_from, 1
 		while index <= #list do
@@ -319,20 +336,11 @@ function M.apply(source, edits, from, to)
 			if edit.from >= at and edit.to <= emit_to then
 				copy(at, edit.from - 1)
 				written[edit] = true
-				local inner = {}
-				while list[index] and list[index].from <= edit.to do
-					inner[#inner + 1] = list[index]
-					index = index + 1
-				end
+				is_open[edit.place] = true
 				for _, part in ipairs(edit.parts) do
-					if type(part) == "string" then put(part) else
-						local own = {}
-						for _, one in ipairs(inner) do
-							if one.from >= part.from and one.to <= part.to then own[#own + 1] = one end
-						end
-						emit(part.from, part.to, own)
-					end
+					if type(part) == "string" then put(part) else emit(part.from, part.to, edits_in(part)) end
 				end
+				is_open[edit.place] = nil
 				at = edit.to + 1
 			end
 		end

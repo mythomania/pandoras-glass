@@ -328,7 +328,8 @@ return function(meaning, world)
 				for name in pairs(symbol.names[1] and meaning.names_of(symbol) or {}) do names[name] = true end
 			end
 			for _, node in ipairs(nodes) do
-				local own = (node.type == "Index" or node.type == "Item" or node.type == "MethodCall") and (node.key or node.method) or (node.type == "Name" or node.type == "Id") and node
+				-- An Id is a local that is declared as the symbol: what it gets is the use.
+				local own = (node.type == "Index" or node.type == "Item" or node.type == "MethodCall") and (node.key or node.method) or node.type == "Name" and node
 				if own and names[own.name or own.type == "String" and own.value or ""] and not is_covered[own.from] then
 					for _, symbol in ipairs(change.symbols) do
 						local does, reason = conditions.decide(function() return meaning.stands_for(node, symbol) end)
@@ -460,7 +461,7 @@ return function(meaning, world)
 				for id in pairs(file.modules) do
 					if used_before[id] and move(id.from) == statement.names[1].from then
 						local after = result.source:match("^[ \t]*\n", statement.to + 1)
-						if after then edits[#edits + 1] = { from = statement.from, to = statement.to + #after, parts = {} } end
+						if after then edits[#edits + 1] = { from = statement.from, to = statement.to + #after, parts = {}, place = "require" } end
 					end
 				end
 			end

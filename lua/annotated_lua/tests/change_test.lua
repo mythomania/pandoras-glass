@@ -1,0 +1,150 @@
+-- change_test.lua: what change.lua changes, leaves and says in files in memory.
+local outside = ...
+local tests, failures = 0, 0
+
+-- No module can be loaded after `cache` was called.
+local program = outside.load(outside.directory .. "change.lua")
+local loaded = {}
+for _, name in ipairs({ "check.lua", "check_names.lua" }) do loaded[outside.directory .. name] = outside.load(outside.directory .. name) end
+for _, name in ipairs({ "checker", "conventions", "workers", "in_order", "errors", "typed", "declared", "signatures_below", "names", "form.changes", "form.meaning", "form.rewrite", "form.same", "source_file", "syntax" }) do
+	require("annotated_lua." .. name)
+end
+require("pdog.conventions")
+local cache = outside.cache()
+
+local LISTS = { ["data/conventions/repeated_types.txt"] = "", ["data/conventions/repeated_members.txt"] = "", ["data/conventions/undeclared_functions.txt"] = "" }
+
+-- Runs change.lua on these sources. how: { arguments, fails_at? }: the file whose new name can't be given. Gives the sources afterwards, what was printed and whether it succeeded.
+local function run(sources, change, how)
+	local paths, printed, disk_files = {}, {}, {}
+	for path, source in pairs(sources) do
+		disk_files[path] = source
+		paths[#paths + 1] = path
+	end
+	for path, text in pairs(LISTS) do disk_files[path] = disk_files[path] or text end
+	table.sort(paths)
+	local arguments = { "change" }
+	for _, argument in ipairs(how and how.arguments or { "--write" }) do arguments[#arguments + 1] = argument end
+	local function print_line(text) printed[#printed + 1] = text end
+	local disk = {
+		status = function() return { rights = 420 } end,
+		replace_file = function(path, text)
+			disk_files[path] = text
+			return true
+		end,
+		set_rights = function() return true end,
+		rename = function(from, to)
+			if how and how.fails_at == to then return nil, "no space" end
+			disk_files[to], disk_files[from] = disk_files[from], nil
+			return true
+		end,
+		remove = function(path) disk_files[path] = nil end,
+	}
+	local is_good = program(setmetatable({
+		arguments = arguments, input = function() return table.concat(paths, "\0") .. "\0" end,
+		read = function(path) return path == "change" and change or disk_files[path] or outside.read(path) end,
+		print = print_line, print_error = print_line, cache = function() return cache end,
+		load = function(path) return loaded[path] end,
+		programs = function() return { files = disk } end,
+	}, { __index = outside }))
+	local after = {}
+	for path, text in pairs(disk_files) do
+		if text ~= (sources[path] or LISTS[path]) then after[path] = text end
+	end
+	return after, table.concat(printed, "\n"), is_good
+end
+
+-- expected: { [path] = new source }: each file that is changed. says: parts of what is printed
+local function expect(name, sources, change, expected, says, how)
+	tests = tests + 1
+	local after, printed = run(sources, change, how)
+	local problems = {}
+	local all = {}
+	for path in pairs(after) do all[path] = true end
+	for path in pairs(expected) do all[path] = true end
+	for path in pairs(all) do
+		if after[path] ~= expected[path] then problems[#problems + 1] = path .. ":\n" .. (after[path] or "(unchanged)") .. "\n  expected:\n" .. (expected[path] or "(unchanged)") end
+	end
+	for _, one in ipairs(says or {}) do
+		if not printed:find(one, 1, true) then problems[#problems + 1] = "not printed: " .. one end
+	end
+	if problems[1] then
+		failures = failures + 1
+		outside.print("FAIL " .. name .. "\n" .. table.concat(problems, "\n") .. "\n  printed:\n" .. printed)
+	end
+end
+-- One step, one untyped file without modules
+local function one(name, source, step, expected, says)
+	expect(name, { ["lua/a.lua"] = source }, "return { steps = { { " .. step .. " } } }", expected and { ["lua/a.lua"] = expected } or {}, says)
+end
+
+local function body(text) return "local function run(f, g, h, a, b)\n\t--: is(f, Function({ Rest(Number) }, { Number })); is(g, Function({ Rest(Number) }, { Number })); is(h, Function({}, { Number, Number })); is(a, Number); is(b, Number)\n" .. text .. "\nend\nreturn { run = run }\n" end
+
+one("nested places change together", body("\treturn f(f(a, 1), 2)"), 'find = "f($x, $y)", write = "g($y, $x)"', body("\treturn g(2, g(1, a))"))
+one("what stays keeps its layout and comments", body("\treturn f(\n\t\ta, -- first\n\t\tb\n\t)"), 'find = "f($$all)", write = "g($$all)"', body("\treturn g(\n\t\ta, -- first\n\t\tb\n\t)"))
+one("a comment isn't lost", body("\treturn f(a, -- first\n\t\tb)"), 'find = "f($x, $y)", write = "g($y, $x)"', nil, { "a comment in it would be gone" })
+one("an empty sequence takes its comma along", body("\treturn f(a)"), 'find = "f($x, $$rest)", write = "g($$rest, $x, 1, $$rest)"', body("\treturn g(a, 1)"))
+one("parentheses where they are needed", body("\treturn f(a + 1, b) ^ 2"), 'find = "f($x, $y)", write = "$x * $y"', body("\treturn ((a + 1) * b) ^ 2"))
+one("no parentheses where they aren't", body("\treturn f(a * 2, b) + 1"), 'find = "f($x, $y)", write = "$x + $y"', body("\treturn a * 2 + b + 1"))
+one("a call that gives several values goes on to give one", body("\treturn f(h(), a)"), 'find = "f($x, $y)", write = "g($y, $x)"', body("\treturn g(a, (h()))"))
+one("no call runs twice", body("\treturn f(h(), a)"), 'find = "f($x, $y)", write = "$x + $x + $y"', nil, { "a call in $x would run more than once" })
+one("no call goes silently", body("\treturn f(a, h())"), 'find = "f($x, $y)", write = "g($x)"', nil, { "a call in $y would be gone" })
+one("a name doesn't become another variable", body("\tlocal c = a\n\tlocal d = b\n\treturn c + d"), 'find = "local c = $x local d = $y", write = "local b = $x local d = $y"', nil, { "would be another variable there" })
+one("statements in any block", body("\tif a > b then\n\t\tlocal c = nil\n\t\tc = a\n\t\treturn c\n\tend\n\treturn b"), 'find = "local $v = nil $v = $x", write = "local $v = $x"', body("\tif a > b then\n\t\tlocal c = a\n\t\treturn c\n\tend\n\treturn b"))
+one("a statement is removed with its line", body("\tf(a)\n\treturn b"), 'find = "f($$_)", write = ""', body("\treturn b"))
+one("several lines get the indentation", body("\tif a > b then\n\t\tf(a, b)\n\tend\n\treturn b"), 'find = "f($x, $y)", write = "local c = $x\\nf(c, $y)"', body("\tif a > b then\n\t\tlocal c = a\n\t\tf(c, b)\n\tend\n\treturn b"))
+one("the same program", body("\tlocal c, d = 1, 2\n\treturn c + d"), 'find = "local $v, $w = $x, $y", write = "local $v = $x\\nlocal $w = $y", same_program = true', body("\tlocal c = 1\n\tlocal d = 2\n\treturn c + d"))
+one("another program", body("\tlocal c, d = 1, 2\n\treturn c + d"), 'find = "$x + $y", write = "$y + $x", same_program = true', nil, { "it would be another program" })
+one("the value of a declaration can have places in it", body("\tlocal c, d = f(function()\n\t\tlocal e, i = 1, 2\n\t\treturn e + i\n\tend), 2\n\treturn c + d"):gsub("Function%({ Rest%(Number%) }, { Number }%)%); is%(g", "Function({ Function({}, { Number }) }, { Number })); is(g"),
+	'find = "local $v, $w = $x, $y", write = "local $v = $x\\nlocal $w = $y"', (body("\tlocal c = f(function()\n\t\tlocal e = 1\n\t\tlocal i = 2\n\t\treturn e + i\n\tend)\n\tlocal d = 2\n\treturn c + d"):gsub("Function%({ Rest%(Number%) }, { Number }%)%); is%(g", "Function({ Function({}, { Number }) }, { Number })); is(g")))
+one("a global is that and no local of its name", "local function run(tostring, a)\n\t--: is(tostring, Function({ Number }, { String })); is(a, Number)\n\t--: returns(String)\n\treturn tostring(a)\nend\nlocal function other(a)\n\t--: is(a, Number)\n\t--: returns(String)\n\treturn tostring(a)\nend\nreturn { run = run, other = other }\n",
+	'find = "tostring($x)", write = "(\\"\\" .. $x)"', "local function run(tostring, a)\n\t--: is(tostring, Function({ Number }, { String })); is(a, Number)\n\t--: returns(String)\n\treturn tostring(a)\nend\nlocal function other(a)\n\t--: is(a, Number)\n\t--: returns(String)\n\treturn (\"\" .. a)\nend\nreturn { run = run, other = other }\n")
+one("nothing is found without a condition", body("\treturn a"), 'find = "$x", write = "b"', nil, { "'where' has to say which" })
+one("a name that no fact has", body("\treturn a"), 'find = "f($x)", where = "knd($x) == Call", write = "$x"', nil, { "is called 'knd'" })
+one("an open question that decides nothing", body("\treturn a"), 'find = "$x", where = [[text($x) == "a" and (wants($x, Number) or not wants($x, Number)) and kind($x) == String]], write = "b"', nil, { "0 places in 0 files, 0 left to look at" })
+one("steps don't get in each other's way silently", body("\treturn f(a, 1)"), 'find = "f($x, 1)", write = "g($x)" }, { find = "$n", where = [[value($n) == 1 and kind($n) == Number]], write = "2"', body("\treturn g(a)"), { "it lies in text that another step replaces" })
+
+-- What names and types mean
+local shapes = "--: Circle = { size = Number, name = String }\n--: Square = { size = Number, sides = Number }\nlocal M = {}\nfunction M.area(shape, factor)\n\t--: is(shape, Circle); is(factor, Number)\n\t--: returns(Number)\n\treturn shape.size * factor\nend\nreturn M\n"
+local user = "local other = require(\"shapes\")\nlocal function sum(circle, square)\n\t--: is(circle, other.Circle); is(square, other.Square)\n\t--: returns(Number)\n\treturn circle.size + square.size\nend\nlocal made = { size = 1, name = \"size\" } --: is(made, other.Circle)\nreturn { total = sum(made, { size = 2, sides = 4 }) }\n"
+expect("a field of one type and not of another", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }',
+	{ ["lua/shapes.lua"] = shapes:gsub("Circle = { size", "Circle = { radius"):gsub("shape%.size", "shape.radius"), ["lua/user.lua"] = user:gsub("circle%.size", "circle.radius"):gsub("made = { size", "made = { radius") },
+	{ "'size' as a whole string", "4 places in 2 files, 0 left to look at, 0 other uses, 0 new errors, saved" })
+expect("an error keeps all files as they were", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$o.$name", where = "refers_to($name, shapes.Circle.size)", write = "$o.radius" } } }', {},
+	{ "no field 'radius' on type Circle", "nothing written", "2 other uses" })
+expect("all files or none", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }', {}, { "no space", "nothing written" }, { arguments = { "--write" }, fails_at = "lua/user.lua" })
+expect("nothing is written unless asked", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "radius" } } }', {}, { "0 new errors, nothing written" }, { arguments = {} })
+expect("a type under condition", { ["lua/shapes.lua"] = shapes, ["lua/user.lua"] = user },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$o.size", where = "is($o, shapes.Square)", write = "$o.sides" } } }', { ["lua/user.lua"] = user:gsub("square%.size", "square.sides") })
+
+local raw = "local json = require(\"json\")\nlocal function read(value)\n\t--: is(value, json.Json)\n\treturn type(value) == \"table\" and value.size or nil\nend\nreturn { read = read }\n"
+local json = "--: Json = OneOf(String, Number, Map(String, Json))\nreturn {}\n"
+expect("raw data and files without types are listed", { ["lua/shapes.lua"] = shapes, ["lua/json.lua"] = json, ["lua/raw.lua"] = raw, ["lua/pdog_tests/untyped.lua"] = "return function(thing) return thing.size end\n" },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size)", write = "size" } } }', {}, { "a key of", "lua/raw.lua:4", "lua/pdog_tests/untyped.lua:1", "2 left to look at" })
+
+local areas = "--: local shapes = require(\"shapes\")\nlocal M = {}\nfunction M.of(circle)\n\t--: is(circle, shapes.Circle)\n\t--: returns(Number)\n\treturn circle.size\nend\nreturn M\n"
+local calls = "local shape_list = require(\"shapes\")\nlocal area = shape_list.area\nlocal circle = { size = 1, name = \"one\" } --: is(circle, shape_list.Circle)\nreturn { first = shape_list.area(circle, 1), second = area(circle, 1), third = area }\n"
+expect("a function under any name, and its module", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = calls },
+	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }',
+	{ ["lua/calls.lua"] = calls:gsub("\n", "\nlocal areas = require(\"areas\")\n", 1):gsub("shape_list%.area%(circle, 1%)", "areas.of(circle)"):gsub("= area%(circle, 1%)", "= areas.of(circle)") }, { "4 other uses" })
+expect("a module that isn't used any more", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = "local shapes = require(\"shapes\")\nreturn { area = function(circle) return shapes.area(circle, 1) end }\n" },
+	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }',
+	{ ["lua/calls.lua"] = "local areas = require(\"areas\")\nreturn { area = function(circle) return areas.of(circle) end }\n" })
+expect("a module whose name is taken", { ["lua/shapes.lua"] = shapes, ["lua/areas.lua"] = areas, ["lua/calls.lua"] = "local shapes = require(\"shapes\")\nreturn { area = function(circle, areas) return shapes.area(circle, 1) + areas end }\n" },
+	'return { modules = { shapes = "shapes", areas = "areas" }, steps = { { find = "shapes.area($shape, 1)", write = "areas.of($shape)" } } }', {}, { "'areas' is something else there" })
+
+local sides = "--: Side = OneOf(\"left\", \"right\")\nlocal M = { Left = \"left\", Right = \"right\" } --: is(M.Left, Side); is(M.Right, Side)\nreturn M\n"
+local placing = "local sides = require(\"sides\")\nlocal function place(side, text)\n\t--: is(side, sides.Side); is(text, String)\n\t--: returns(Boolean)\n\treturn side == \"left\" and text == \"left\"\nend\nreturn { all = { place(\"right\", \"right\") } }\n"
+expect("a text where a type is wanted", { ["lua/sides.lua"] = sides, ["lua/placing.lua"] = placing },
+	'return { modules = { sides = "sides" }, steps = { { find = "$text", where = "kind($text) == String and path() ~= \'lua/sides.lua\' and wants($text, sides.Side)", with = { ["$Name"] = [[value($text):gsub("^%l", ("").upper)]] }, write = "sides.$Name" } } }',
+	{ ["lua/placing.lua"] = placing:gsub('side == "left"', "side == sides.Left"):gsub('place%("right"', "place(sides.Right") }, { "2 places in 1 files, 0 left to look at" })
+
+expect("an exception follows its declaration", { ["lua/shapes.lua"] = shapes, ["data/conventions/repeated_members.txt"] = "# those from the start\nlua/shapes.lua Circle: size\nlua/shapes.lua Square: size\n" },
+	'return { modules = { shapes = "shapes" }, steps = { { find = "$name", where = "refers_to($name, shapes.Circle.size, shapes.Square.size)", write = "width" } } }',
+	{ ["lua/shapes.lua"] = shapes:gsub("size", "width"), ["data/conventions/repeated_members.txt"] = "# those from the start\nlua/shapes.lua Circle: width\nlua/shapes.lua Square: width\n" })
+outside.print(("change: %d tests, %d failures"):format(tests, failures))
+return failures == 0
