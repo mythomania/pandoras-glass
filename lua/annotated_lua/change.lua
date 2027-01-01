@@ -747,7 +747,7 @@ local function save()
 				outside.print_error(path .. " was changed by somebody else meanwhile")
 				return false
 			end
-			all[#all + 1] = { saved_path = path, text_before = old, text_after = text }
+			all[#all + 1] = { saved_path = path, content_before = old, content_after = text }
 		end
 	end
 	table.sort(all, function(one, other) return one.saved_path < other.saved_path end)
